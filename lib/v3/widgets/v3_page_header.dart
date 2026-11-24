@@ -70,7 +70,7 @@ class V3PageHeader extends StatelessWidget {
   }
 }
 
-/// Trailing month picker pill (`"October ⌄"`) for [V3PageHeader].
+/// Trailing month picker pill (`"October ⌄"`, Figma `486:13472`) for [V3PageHeader].
 ///
 /// Draws a `38dp` white squircle pill ([V3Radius.monthPill]) centred inside a
 /// `48×48dp` minimum accessible hit target.
@@ -119,9 +119,11 @@ class V3HeaderMonthPill extends StatelessWidget {
                   minHeight: V3Size.monthPillHeight,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: V3Space.md,
-                    vertical: V3Space.navPadding,
+                  padding: const EdgeInsets.only(
+                    left: V3Space.md,
+                    right: V3Space.gridGap,
+                    top: V3Space.navPadding,
+                    bottom: V3Space.navPadding,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -130,10 +132,10 @@ class V3HeaderMonthPill extends StatelessWidget {
                         label,
                         style: V3Text.pill.copyWith(color: V3Colors.ink),
                       ),
-                      const SizedBox(width: V3Space.xs),
+                      const SizedBox(width: V3Space.navPadding),
                       const Icon(
                         Icons.keyboard_arrow_down_rounded,
-                        size: V3Space.md,
+                        size: V3Size.linkArrow,
                         color: V3Colors.graphite,
                       ),
                     ],
@@ -148,16 +150,17 @@ class V3HeaderMonthPill extends StatelessWidget {
   }
 }
 
-/// Trailing round icon button (`+` round button, settings icon, or search) for
-/// [V3PageHeader].
+/// Trailing round icon button (`+` round button `486:8139`, settings `486:11470`,
+/// or search `486:13476`) for [V3PageHeader].
 ///
-/// Draws a `40×40dp` ([V3Size.iconPlate]) squircle circle inside a `48×48dp`
-/// ([V3Size.minTapTarget]) hit area.
+/// Draws a `36×36dp` (`add`) or `40×40dp` (`iconbtn`) circle centred inside a
+/// `48×48dp` ([V3Size.minTapTarget]) hit area.
 class V3HeaderIconButton extends StatelessWidget {
   final Widget icon;
   final String semanticLabel;
   final VoidCallback? onTap;
   final bool filled;
+  final double circleDiameter;
   final Color? foregroundColor;
 
   const V3HeaderIconButton({
@@ -166,10 +169,13 @@ class V3HeaderIconButton extends StatelessWidget {
     required this.semanticLabel,
     this.onTap,
     this.filled = true,
+    this.circleDiameter = V3Size.iconPlate,
     this.foregroundColor,
   });
 
-  /// Convenience factory for a white `40dp` `+` round action button.
+  /// Matches Figma `486:8139` (`Button / Add (small)` in `486:7974` Components):
+  /// `36×36dp` white circle with a burnt `#B3430F` `14×14dp` (`2dp` stroke) `+`
+  /// inside a `48×48dp` hit target.
   factory V3HeaderIconButton.add({
     Key? key,
     required VoidCallback? onTap,
@@ -180,15 +186,13 @@ class V3HeaderIconButton extends StatelessWidget {
       semanticLabel: semanticLabel,
       onTap: onTap,
       filled: true,
-      icon: const Icon(
-        Icons.add_rounded,
-        size: V3Size.navIcon,
-        color: V3Colors.ink,
-      ),
+      circleDiameter: V3Size.menuIconPlate,
+      foregroundColor: V3Colors.burnt,
+      icon: const _V3SmallPlusGlyph(),
     );
   }
 
-  /// Convenience factory for a settings gear header action.
+  /// Convenience factory for a settings gear header action (`486:11470`).
   factory V3HeaderIconButton.settings({
     Key? key,
     required VoidCallback? onTap,
@@ -203,7 +207,7 @@ class V3HeaderIconButton extends StatelessWidget {
       icon: const Icon(
         Icons.settings_outlined,
         size: V3Size.navIcon,
-        color: V3Colors.ink,
+        color: V3Colors.graphite,
       ),
     );
   }
@@ -231,10 +235,10 @@ class V3HeaderIconButton extends StatelessWidget {
             height: V3Size.minTapTarget,
             child: Center(
               child: Container(
-                width: V3Size.iconPlate,
-                height: V3Size.iconPlate,
+                width: circleDiameter,
+                height: circleDiameter,
                 decoration: CoveShape.decoration(
-                  V3Radius.pill,
+                  circleDiameter / 2,
                   color: filled ? V3Colors.paper : Colors.transparent,
                   smoothing: V3Radius.smoothing,
                 ),
@@ -249,6 +253,41 @@ class V3HeaderIconButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _V3SmallPlusGlyph extends StatelessWidget {
+  const _V3SmallPlusGlyph();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: V3Size.linkArrow,
+      height: V3Size.linkArrow,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: V3Size.linkArrow,
+            height: V3Size.avatarRing,
+            decoration: CoveShape.decoration(
+              V3Size.hairline,
+              color: V3Colors.burnt,
+              smoothing: V3Radius.smoothing,
+            ),
+          ),
+          Container(
+            width: V3Size.avatarRing,
+            height: V3Size.linkArrow,
+            decoration: CoveShape.decoration(
+              V3Size.hairline,
+              color: V3Colors.burnt,
+              smoothing: V3Radius.smoothing,
+            ),
+          ),
+        ],
       ),
     );
   }

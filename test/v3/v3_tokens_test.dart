@@ -55,12 +55,20 @@ void main() {
       expect(V3Space.headerTop, 64.0);
 
       expect(V3Size.navIcon, 22.0);
+      expect(V3Size.avatar, 28.0);
+      expect(V3Size.chipHeight, 36.0);
+      expect(V3Size.toastHeight, 42.0);
+      expect(V3Size.sectionHeight, 44.0);
       expect(V3Size.minTapTarget, 48.0);
       expect(V3Size.navIndicatorHeight, 52.0);
+      expect(V3Size.buttonHeight, 54.0);
       expect(V3Size.navBarHeight, 64.0);
       expect(V3Size.addButton, 64.0);
       expect(V3Size.contentDesignWidth, 353.0);
       expect(V3Size.frameDesignWidth, 393.0);
+      expect(V3Radius.chip, 18.0);
+      expect(V3Radius.sheet, 24.0);
+      expect(V3Radius.button, 27.0);
 
       expect(V3Shadow.bar.single.offset, const Offset(0, 6));
       expect(V3Shadow.bar.single.blurRadius, 18.0);
@@ -84,7 +92,7 @@ void main() {
           ),
         ),
       );
-      expect(normalDuration, const Duration(milliseconds: 200));
+      expect(normalDuration, const Duration(milliseconds: 450));
 
       await tester.pumpWidget(
         MediaQuery(

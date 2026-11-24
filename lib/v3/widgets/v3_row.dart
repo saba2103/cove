@@ -5,9 +5,13 @@ import '../../core/widgets/cove_reflow_row.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
-/// List row for Cove v3 ("Ancy's Cove"): [title], optional [subLine], optional
-/// [trailing], optional bottom `1dp` hairline separator, and an optional
-/// `40×40dp` white rounded-square icon plate ([leadingIcon]) or custom [leading].
+/// List row for Cove v3 ("Ancy's Cove", Figma `486:7981` & `486:11961`):
+/// - [title] (`V3Text.rowTitle` `17` SemiBold), optional [subLine] (`V3Text.secondary`
+///   `15` Medium graphite), and optional [trailing] (`V3Text.monoAmount` `17` Regular for amounts).
+/// - `1dp` [V3Colors.line] hairline separator ([showTopSeparator] for standalone rows
+///   like `486:7981`, [showSeparator] for bottom dividers between list items).
+/// - Optional `40×40dp` white rounded-square (`12dp` squircle) icon plate ([leadingIcon])
+///   or custom [leading] (e.g. `28dp` [V3AvatarStack]).
 class V3Row extends StatelessWidget {
   final String title;
   final String? subLine;
@@ -15,6 +19,8 @@ class V3Row extends StatelessWidget {
   final Widget? leadingIcon;
   final Widget? leading;
   final Color iconPlateColor;
+  final bool showTopSeparator;
+  final Color topSeparatorColor;
   final bool showSeparator;
   final VoidCallback? onTap;
   final String? semanticLabel;
@@ -27,6 +33,8 @@ class V3Row extends StatelessWidget {
     this.leadingIcon,
     this.leading,
     this.iconPlateColor = V3Colors.paper,
+    this.showTopSeparator = false,
+    this.topSeparatorColor = V3Colors.line,
     this.showSeparator = true,
     this.onTap,
     this.semanticLabel,
@@ -60,6 +68,8 @@ class V3Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isScaled = MediaQuery.textScalerOf(context).scale(1.0) > 1.0;
+    final minHeight =
+        subLine != null ? V3Size.rowHeight : V3Size.rowMinHeight;
 
     final bodyColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,24 +83,27 @@ class V3Row extends StatelessWidget {
           const SizedBox(height: V3Space.xxs),
           Text(
             subLine!,
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
         ],
       ],
     );
 
     final rowInner = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: V3Size.rowMinHeight),
+      constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
-        child: CoveReflowRow(
-          leading: _buildLeading(),
-          leadingGap: V3Space.gridGap,
-          trailingGap: V3Space.gridGap,
-          stackGap: V3Space.xs,
-          allowStack: isScaled,
-          body: bodyColumn,
-          trailing: trailing,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: CoveReflowRow(
+            leading: _buildLeading(),
+            leadingGap: V3Space.gridGap,
+            trailingGap: V3Space.gridGap,
+            stackGap: V3Space.xs,
+            allowStack: isScaled,
+            body: bodyColumn,
+            trailing: trailing,
+          ),
         ),
       ),
     );
@@ -99,6 +112,12 @@ class V3Row extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (showTopSeparator)
+          Container(
+            key: const ValueKey('v3_row_top_separator'),
+            height: V3Size.hairline,
+            color: topSeparatorColor,
+          ),
         rowInner,
         if (showSeparator)
           Container(

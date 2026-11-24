@@ -87,8 +87,6 @@ Future<ui.Image> _createPortraitFixture(
   return image!;
 }
 
-/// Pumps a v3 surface at `320` (`cover`), `411` (`phone`), and `840` (`wide`)
-/// in light mode only, using [kDefaultGoldenClock] and enforcing zero overflows.
 Future<void> _pumpV3LightMatrix(
   WidgetTester tester,
   String name,
@@ -155,12 +153,12 @@ void main() {
     (tester) async {
       final sabaImg = await _createPortraitFixture(
         tester,
-        background: V3Colors.categoryTravel,
+        background: V3Colors.graphite,
         foreground: V3Colors.paper,
       );
       final ancyImg = await _createPortraitFixture(
         tester,
-        background: V3Colors.burnt,
+        background: V3Colors.ink,
         foreground: V3Colors.paper,
       );
       addTearDown(sabaImg.dispose);
@@ -223,7 +221,7 @@ void main() {
                         title: 'Home',
                         subtitle: 'Day ${now.day} of $monthName',
                         trailing: V3AvatarStack(
-                          size: V3AvatarSize.s32,
+                          size: V3AvatarSize.s28,
                           ringColor: V3Colors.paper,
                           onTap: _noop,
                           people: [
@@ -245,9 +243,9 @@ void main() {
                       ),
                       const SizedBox(height: V3Space.md),
                       V3PageHeader(
-                        title: 'Our home',
+                        title: 'More',
                         trailing: V3HeaderIconButton.settings(
-                          filled: true,
+                          filled: false,
                           onTap: _noop,
                         ),
                       ),
@@ -287,7 +285,7 @@ void main() {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'PAPER · TAPPABLE',
+                        'SPENT',
                         style: V3Text.widgetCaps.copyWith(
                           color: V3Colors.graphite,
                         ),
@@ -315,19 +313,12 @@ void main() {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'MIST · SOFT SURFACE',
-                        style: V3Text.widgetCaps.copyWith(
-                          color: V3Colors.graphite,
-                        ),
-                      ),
-                      const SizedBox(height: V3Space.sm),
-                      Text(
-                        'Weekend groceries',
+                        'Bills',
                         style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
                       ),
                       const SizedBox(height: V3Space.xs),
                       Text(
-                        '6 left · 3 ticked today',
+                        '${formatCoveCurrency(3600, '₹', compact: true)} left of ${formatCoveCurrency(146000, '₹', compact: true)}',
                         style: V3Text.small.copyWith(color: V3Colors.graphite),
                       ),
                     ],
@@ -340,20 +331,21 @@ void main() {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'BURNT · EMPHASIS',
+                        'LOAN-FREE IN',
                         style: V3Text.widgetCaps.copyWith(
                           color: V3Colors.paper,
                         ),
                       ),
                       const SizedBox(height: V3Space.sm),
                       const CoveAmount(
-                        amount: 4200,
+                        amount: 2330000,
+                        compact: true,
                         style: V3Text.monoCard,
                         color: V3Colors.paper,
                       ),
                       const SizedBox(height: V3Space.xs),
                       Text(
-                        'Ahead of $monthName pace on day ${now.day}',
+                        'Left as of day ${now.day}',
                         style: V3Text.small.copyWith(color: V3Colors.paper),
                       ),
                     ],
@@ -366,23 +358,15 @@ void main() {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'GOOD-TINT · BILLS',
-                        style: V3Text.widgetCaps.copyWith(
-                          color: V3Colors.goodText,
-                        ),
-                      ),
-                      const SizedBox(height: V3Space.sm),
-                      Text(
-                        'All paid for $monthName',
-                        style: V3Text.cardTitle.copyWith(
-                          color: V3Colors.goodText,
-                        ),
+                        'Bills',
+                        style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
                       ),
                       const SizedBox(height: V3Space.xs),
-                      const CoveAmount(
-                        amount: 27500,
-                        style: V3Text.monoRow,
-                        color: V3Colors.ink,
+                      Text(
+                        '${formatCoveCurrency(146000, '₹', compact: true)} paid for $monthName',
+                        style: V3Text.small.copyWith(
+                          color: V3Colors.goodText,
+                        ),
                       ),
                     ],
                   ),
@@ -401,24 +385,23 @@ void main() {
       await _pumpV3LightMatrix(
         tester,
         'v3_buttons_and_chips',
-        height: 760,
+        height: 860,
         () => V3Scaffold(
           hasBottomNav: false,
           header: const V3PageHeader(title: 'Actions'),
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const V3Section(label: 'Buttons', readout: 'Min 48dp'),
-              const SizedBox(height: V3Space.md),
+              const V3Section(label: 'Buttons', readout: '54dp · r27'),
+              const SizedBox(height: V3Space.sm),
               const V3Button.primary(
-                label: 'Save expense',
-                leading: Icon(Icons.check_rounded),
+                label: 'Save changes',
                 expand: true,
                 onPressed: _noop,
               ),
               const SizedBox(height: V3Space.gridGap),
               const V3Button.secondary(
-                label: 'Split differently',
+                label: 'Keep it',
                 expand: true,
                 onPressed: _noop,
               ),
@@ -430,7 +413,9 @@ void main() {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: const [
                   V3Button.quiet(
-                    label: 'Cancel',
+                    label: 'See all',
+                    trailing: Icon(Icons.arrow_forward_rounded),
+                    foregroundColor: V3Colors.midText,
                     onPressed: _noop,
                   ),
                   V3Button.primary(
@@ -440,31 +425,49 @@ void main() {
                 ],
               ),
               const SizedBox(height: V3Space.lg),
-              const V3Section(label: 'Chips', readout: 'Selected = ink'),
-              const SizedBox(height: V3Space.sm),
+              const V3Section(label: 'Paid with', readout: '36dp · r18'),
+              const SizedBox(height: V3Space.xs),
               Wrap(
                 spacing: V3Space.sm,
                 runSpacing: V3Space.xs,
                 children: const [
                   V3Chip(
-                    label: 'All',
-                    count: 14,
+                    label: 'UPI',
+                    selected: false,
+                    onSelected: _noopBool,
+                  ),
+                  V3Chip(
+                    label: 'HDFC Regalia',
                     selected: true,
                     onSelected: _noopBool,
                   ),
                   V3Chip(
-                    label: 'Shared',
-                    count: 9,
+                    label: 'Cash',
                     selected: false,
                     onSelected: _noopBool,
                   ),
-                  V3Chip(
-                    label: 'Saba',
+                ],
+              ),
+              const SizedBox(height: V3Space.md),
+              const V3Section(label: 'View tabs', readout: 'ink fill'),
+              const SizedBox(height: V3Space.xs),
+              Wrap(
+                spacing: V3Space.sm,
+                runSpacing: V3Space.xs,
+                children: const [
+                  V3Chip.solid(
+                    label: 'Categories',
+                    selected: true,
+                    onSelected: _noopBool,
+                  ),
+                  V3Chip.solid(
+                    label: 'Daily',
                     selected: false,
                     onSelected: _noopBool,
                   ),
-                  V3Chip(
-                    label: 'Ancy',
+                  V3Chip.solid(
+                    label: 'All',
+                    count: 14,
                     selected: false,
                     onSelected: _noopBool,
                   ),
@@ -482,12 +485,12 @@ void main() {
     (tester) async {
       final sabaImg = await _createPortraitFixture(
         tester,
-        background: V3Colors.categoryTravel,
+        background: V3Colors.graphite,
         foreground: V3Colors.paper,
       );
       final ancyImg = await _createPortraitFixture(
         tester,
-        background: V3Colors.burnt,
+        background: V3Colors.ink,
         foreground: V3Colors.paper,
       );
       addTearDown(sabaImg.dispose);
@@ -496,7 +499,7 @@ void main() {
       await _pumpV3LightMatrix(
         tester,
         'v3_sections_rows_avatars',
-        height: 860,
+        height: 880,
         () {
           final now = clock.now();
           final monthShort = _kMonthNames[now.month - 1].substring(0, 3);
@@ -508,51 +511,58 @@ void main() {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 V3Section(
-                  label: 'Recent spends',
+                  label: 'Biggest spends',
                   readout: formatCoveCurrency(12840, '₹'),
                 ),
-                const SizedBox(height: V3Space.xs),
+                V3Row(
+                  title: 'Your profile',
+                  subLine: 'Name, photo, phone',
+                  leadingIcon: const Icon(Icons.person_outline_rounded),
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    size: V3Size.chevron,
+                    color: V3Colors.midMark,
+                  ),
+                  onTap: _noop,
+                ),
                 V3Row(
                   title: 'Fresh groceries',
-                  subLine: '$monthShort ${now.day} · Shared',
-                  leadingIcon: const Icon(Icons.shopping_bag_outlined),
+                  subLine: '$monthShort ${now.day} · both of you · UPI',
+                  leading: V3AvatarStack(
+                    size: V3AvatarSize.s28,
+                    people: [
+                      V3AvatarPerson(
+                        name: 'Saba',
+                        imageProvider: _GoldenAvatarImage(sabaImg, 'saba'),
+                      ),
+                    ],
+                  ),
                   trailing: const CoveAmount(
                     amount: 1840,
-                    style: V3Text.monoRow,
+                    style: V3Text.monoAmount,
                     color: V3Colors.ink,
                   ),
                   onTap: _noop,
                 ),
-                V3Row(
-                  title: 'Airport cab',
-                  subLine: '$monthShort ${now.day - 1} · Saba',
-                  leadingIcon: const Icon(Icons.local_taxi_outlined),
-                  trailing: const CoveAmount(
-                    amount: 920,
-                    style: V3Text.monoRow,
-                    color: V3Colors.ink,
-                  ),
-                  onTap: _noop,
-                ),
-                V3Row(
+                const V3Row(
                   title: 'Car insurance',
-                  subLine: 'Due $monthShort 22',
-                  trailing: const CoveAmount(
+                  subLine: 'Due Oct 22',
+                  trailing: CoveAmount(
                     amount: 10080,
-                    style: V3Text.monoRow,
+                    style: V3Text.monoAmount,
                     color: V3Colors.billsText,
                   ),
                   showSeparator: false,
                 ),
                 const SizedBox(height: V3Space.lg),
-                const V3Section(label: 'Avatar stack', readout: '24 & 32dp'),
-                const SizedBox(height: V3Space.md),
+                const V3Section(label: 'Avatar stack', readout: '24 / 28 / 32'),
+                const SizedBox(height: V3Space.sm),
                 V3WidgetCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '32DP · PHOTO + INITIALS FALLBACK',
+                        '28DP COMPONENT & 32DP HEADER (B&W PHOTO + INITIALS)',
                         style: V3Text.tinyCaps.copyWith(
                           color: V3Colors.graphite,
                         ),
@@ -564,7 +574,7 @@ void main() {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           V3AvatarStack(
-                            size: V3AvatarSize.s32,
+                            size: V3AvatarSize.s28,
                             ringColor: V3Colors.paper,
                             people: [
                               V3AvatarPerson(
@@ -598,23 +608,18 @@ void main() {
                             ],
                           ),
                           const V3AvatarStack(
-                            size: V3AvatarSize.s32,
+                            size: V3AvatarSize.s28,
                             ringColor: V3Colors.paper,
                             people: [
                               V3AvatarPerson(name: 'Saba'),
                               V3AvatarPerson(name: 'Ancy'),
                             ],
                           ),
-                          const V3AvatarStack(
-                            size: V3AvatarSize.s32,
-                            ringColor: V3Colors.paper,
-                            people: [V3AvatarPerson(name: 'Ancy')],
-                          ),
                         ],
                       ),
                       const SizedBox(height: V3Space.md),
                       Text(
-                        '24DP · INLINE COMPACT',
+                        '24DP CHIP & INLINE COMPACT',
                         style: V3Text.tinyCaps.copyWith(
                           color: V3Colors.graphite,
                         ),
@@ -627,6 +632,7 @@ void main() {
                         children: [
                           V3AvatarStack(
                             size: V3AvatarSize.s24,
+                            overlap: V3Space.sm,
                             ringColor: V3Colors.paper,
                             people: [
                               V3AvatarPerson(
@@ -677,7 +683,7 @@ void main() {
       await _pumpV3LightMatrix(
         tester,
         'v3_sheet',
-        height: 800,
+        height: 820,
         () {
           final now = clock.now();
           final monthName = _kMonthNames[now.month - 1];
@@ -706,7 +712,7 @@ void main() {
               ),
             ),
             sheet: V3Sheet(
-              capsLabel: '$monthName ${now.day} · Groceries',
+              capsLabel: 'Delete this spend?',
               title: 'Fresh groceries',
               onDismiss: _noop,
               child: Column(
@@ -716,14 +722,14 @@ void main() {
                     title: 'Amount',
                     trailing: CoveAmount(
                       amount: 1840,
-                      style: V3Text.monoRow,
+                      style: V3Text.monoAmount,
                       color: V3Colors.ink,
                     ),
                   ),
-                  const V3Row(
+                  V3Row(
                     title: 'Paid by',
-                    subLine: 'Split equally at home',
-                    trailing: V3AvatarStack(
+                    subLine: '${monthName.substring(0, 3)} ${now.day} · Split evenly',
+                    trailing: const V3AvatarStack(
                       size: V3AvatarSize.s24,
                       people: [
                         V3AvatarPerson(name: 'Saba'),
@@ -733,16 +739,26 @@ void main() {
                     showSeparator: false,
                   ),
                   const SizedBox(height: V3Space.md),
-                  const V3Button.primary(
-                    label: 'Edit expense',
-                    expand: true,
-                    onPressed: _noop,
-                  ),
-                  const SizedBox(height: V3Space.xs),
-                  const V3Button.quiet(
-                    label: 'Delete expense',
-                    expand: true,
-                    onPressed: _noop,
+                  Row(
+                    children: const [
+                      Expanded(
+                        child: V3Button.primary(
+                          label: 'Delete',
+                          size: V3ButtonSize.compact,
+                          expand: true,
+                          onPressed: _noop,
+                        ),
+                      ),
+                      SizedBox(width: V3Space.sheetTopPadding),
+                      Expanded(
+                        child: V3Button.secondary(
+                          label: 'Keep it',
+                          size: V3ButtonSize.compact,
+                          expand: true,
+                          onPressed: _noop,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -775,14 +791,14 @@ void main() {
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const V3Section(label: 'October', readout: '2 items'),
+                  const V3Section(label: 'October', readout: '2'),
                   V3Row(
                     title: 'Airport cab',
                     subLine: '$monthShort ${now.day - 1} · Saba',
                     leadingIcon: const Icon(Icons.local_taxi_outlined),
                     trailing: const CoveAmount(
                       amount: 920,
-                      style: V3Text.monoRow,
+                      style: V3Text.monoAmount,
                       color: V3Colors.ink,
                     ),
                     onTap: _noop,
@@ -793,7 +809,7 @@ void main() {
                     leadingIcon: Icon(Icons.shield_outlined),
                     trailing: CoveAmount(
                       amount: 10080,
-                      style: V3Text.monoRow,
+                      style: V3Text.monoAmount,
                       color: V3Colors.ink,
                     ),
                     showSeparator: false,

@@ -10,13 +10,16 @@ import '../theme/v3_type.dart';
 
 export '../../core/widgets/cove_toast.dart' show CoveToastEntry;
 
-/// Restyled v3 toast / undo bar ("Ancy's Cove"): dark [V3Colors.ink] squircle
-/// pill (`22dp` [V3Radius.toast]), white [V3Text.pill] copy, and warm light-orange
-/// [V3Colors.toastUndo] (`10.75:1`) Undo action with a `48×48dp` hit target.
-///
-/// Reuses [CoveToastEntry] and [CoveToast.kAccessibleUndoDuration] (`20s` WCAG
-/// 2.2.1 extension + focus pause), with v3's `3.2s` ([V3Motion.toast]) default
-/// timeout.
+/// Restyled v3 toast / undo bar ("Ancy's Cove", Figma `486:16377`):
+/// - `42dp` ([V3Size.toastHeight]) dark [V3Colors.ink] squircle pill (`22dp`
+///   [V3Radius.toast], `18dp` horizontal padding).
+/// - White [V3Text.secondary] (`15dp` Medium) message copy.
+/// - Warm light-orange [V3Colors.toastUndo] (`10.75:1`, `15dp` Bold) `Undo`
+///   action backed by a `48×48dp` ([V3Size.minTapTarget]) hit box without
+///   bloating the `42dp` visual pill height.
+/// - Reuses [CoveToastEntry] and [CoveToast.kAccessibleUndoDuration] (`20s`
+///   WCAG 2.2.1 extension + focus pause), with v3's `3.2s` ([V3Motion.toast])
+///   default timeout.
 class V3Toast extends StatefulWidget {
   final String message;
   final String undoLabel;
@@ -57,55 +60,90 @@ class _V3ToastState extends State<V3Toast> {
   Widget build(BuildContext context) {
     final hasUndo = widget.onUndo != null;
     final isScaled = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+    final insetPillVertically = hasUndo && !isScaled;
+    const hitVerticalOverhang =
+        (V3Size.minTapTarget - V3Size.toastHeight) / 2.0;
 
-    final pill = Container(
-      key: const ValueKey('v3_toast_pill'),
-      constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-      padding: EdgeInsets.only(
-        left: V3Space.pageMargin,
-        right: hasUndo ? V3Space.xs : V3Space.pageMargin,
-        top: V3Space.sm,
-        bottom: V3Space.sm,
-      ),
-      decoration: CoveShape.decoration(
-        V3Radius.toast,
-        color: V3Colors.ink,
-        shadows: V3Shadow.bar,
-        smoothing: V3Radius.smoothing,
-      ),
-      child: isScaled && hasUndo
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: V3Space.md),
-                  child: Text(
-                    widget.message,
-                    style: V3Text.pill.copyWith(color: V3Colors.paper),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _buildUndoButton(),
-                ),
-              ],
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    widget.message,
-                    style: V3Text.pill.copyWith(color: V3Colors.paper),
-                  ),
-                ),
-                if (hasUndo) ...[
-                  const SizedBox(width: V3Space.sm),
-                  _buildUndoButton(),
-                ],
-              ],
+    final messageText = Text(
+      widget.message,
+      style: V3Text.secondary.copyWith(color: V3Colors.paper),
+    );
+
+    Widget foreground;
+    if (isScaled && hasUndo) {
+      foreground = Padding(
+        padding: const EdgeInsets.only(
+          left: V3Space.toastHorizontal,
+          right: V3Space.xs,
+          top: V3Space.sm,
+          bottom: V3Space.xs,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: V3Space.cardPadding),
+              child: messageText,
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _buildUndoButton(),
+            ),
+          ],
+        ),
+      );
+    } else if (hasUndo) {
+      foreground = Padding(
+        padding: const EdgeInsets.only(
+          left: V3Space.toastHorizontal,
+          right: V3Space.xs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: messageText),
+            const SizedBox(width: V3Space.xxs),
+            _buildUndoButton(),
+          ],
+        ),
+      );
+    } else {
+      foreground = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: V3Size.toastHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: V3Space.toastHorizontal,
+            vertical: V3Space.sheetTopPadding,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: messageText),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final stack = Stack(
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          top: insetPillVertically ? hitVerticalOverhang : 0.0,
+          bottom: insetPillVertically ? hitVerticalOverhang : 0.0,
+          child: DecoratedBox(
+            key: const ValueKey('v3_toast_pill'),
+            decoration: CoveShape.decoration(
+              V3Radius.toast,
+              color: V3Colors.ink,
+              shadows: V3Shadow.bar,
+              smoothing: V3Radius.smoothing,
+            ),
+          ),
+        ),
+        foreground,
+      ],
     );
 
     return Semantics(
@@ -113,7 +151,7 @@ class _V3ToastState extends State<V3Toast> {
       liveRegion: true,
       child: Material(
         type: MaterialType.transparency,
-        child: pill,
+        child: stack,
       ),
     );
   }
@@ -141,13 +179,16 @@ class _V3ToastState extends State<V3Toast> {
               minHeight: V3Size.minTapTarget,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: V3Space.md),
+              padding: const EdgeInsets.symmetric(horizontal: V3Space.gridGap),
               child: Center(
+                widthFactor: 1.0,
+                heightFactor: 1.0,
                 child: Opacity(
                   opacity: _undoPressed ? 0.75 : 1.0,
                   child: Text(
                     widget.undoLabel,
                     style: V3Text.pill.copyWith(
+                      fontWeight: FontWeight.w700,
                       color: V3Colors.toastUndo,
                     ),
                   ),
@@ -161,9 +202,10 @@ class _V3ToastState extends State<V3Toast> {
   }
 }
 
-/// Overlay host that displays one [V3Toast] at a time above the floating nav
-/// bar, replacing any active toast immediately and honouring WCAG 2.2.1 focus
-/// pause and accessible-navigation timeout extension.
+/// Overlay host that displays one [V3Toast] at a time `16dp` above the floating
+/// nav bar (`100dp` from viewport bottom, Figma `486:16377`), replacing any
+/// active toast immediately and honouring WCAG 2.2.1 focus pause and
+/// accessible-navigation timeout extension.
 class V3ToastHost extends StatefulWidget {
   final Widget child;
   final CoveToastEntry? initialToast;
@@ -268,7 +310,7 @@ class V3ToastHostState extends State<V3ToastHost> {
     final entry = _active;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final bottomOffset =
-        (widget.aboveNavBar ? V3Space.navClearance : V3Space.lg) + safeBottom;
+        (widget.aboveNavBar ? V3Space.toastBottom : V3Space.lg) + safeBottom;
 
     return Stack(
       fit: StackFit.expand,

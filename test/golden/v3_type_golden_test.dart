@@ -12,6 +12,12 @@ class _V3TypeSpecimenSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     const rows = <(String, TextStyle, String, Color)>[
       ('pageTitle · 32w700', V3Text.pageTitle, 'Spends · ₹', V3Colors.ink),
+      (
+        'sheetTitle · 26w700',
+        V3Text.sheetTitle,
+        'What are you adding? · ₹',
+        V3Colors.ink,
+      ),
       ('headline · 26w600', V3Text.headline, 'Free at 7:30. · ₹', V3Colors.ink),
       (
         'headline (line 2) · 26w600',
@@ -19,14 +25,20 @@ class _V3TypeSpecimenSheet extends StatelessWidget {
         'Movie night?',
         V3Colors.ghostLarge,
       ),
-      ('planTitle · 22w700', V3Text.planTitle, 'Goa trip · ₹', V3Colors.ink),
+      ('planTitle · 22w700', V3Text.planTitle, 'Call with Amma · ₹', V3Colors.ink),
       ('rowTitle · 17w600', V3Text.rowTitle, 'Car insurance · ₹', V3Colors.ink),
       ('cardTitle · 17w600', V3Text.cardTitle, 'Biggest spends · ₹', V3Colors.ink),
       ('pill · 15w600', V3Text.pill, 'October · Edit Home · ₹', V3Colors.ink),
       (
+        'secondary · 15w500',
+        V3Text.secondary,
+        'Groceries · both of you · ₹',
+        V3Colors.graphite,
+      ),
+      (
         'small · 13w500',
         V3Text.small,
-        'Two lives. One calm home. · ₹',
+        '2 open · added by both · ₹',
         V3Colors.graphite,
       ),
       ('widgetCaps · 12w700', V3Text.widgetCaps, 'SPENT IN OCTOBER · ₹', V3Colors.graphite),
@@ -35,6 +47,7 @@ class _V3TypeSpecimenSheet extends StatelessWidget {
       ('monoHero · 42w500', V3Text.monoHero, '₹38,420', V3Colors.ink),
       ('monoWidget · 32w400', V3Text.monoWidget, '₹38.4K · 22', V3Colors.burnt),
       ('monoCard · 26w400', V3Text.monoCard, '₹27,500', V3Colors.ink),
+      ('monoAmount · 17w400', V3Text.monoAmount, '₹9,200 · ₹0', V3Colors.ink),
       ('monoRow · 15w600', V3Text.monoRow, '₹9,200 · −₹2.3K', V3Colors.ink),
       ('monoSmall · 13w500', V3Text.monoSmall, 'of ₹50K · ₹11.6K', V3Colors.graphite),
       ('monoCaps · 12w700', V3Text.monoCaps, 'DAY 17 · ₹3.6K LEFT', V3Colors.graphite),
@@ -94,8 +107,8 @@ void main() {
     await loadCoveFonts();
 
     const viewports = <(String, Size)>[
-      ('320dp', Size(320, 1380)),
-      ('411dp', Size(411, 1320)),
+      ('320dp', Size(320, 1580)),
+      ('411dp', Size(411, 1520)),
     ];
 
     for (final (tag, size) in viewports) {
@@ -110,9 +123,9 @@ void main() {
             size: size,
             textScaler: const TextScaler.linear(1.0),
           ),
-          child: MaterialApp(
+          child: const MaterialApp(
             debugShowCheckedModeBanner: false,
-            home: const Scaffold(
+            home: Scaffold(
               backgroundColor: V3Colors.bg,
               body: _V3TypeSpecimenSheet(),
             ),

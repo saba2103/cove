@@ -5,15 +5,27 @@ import '../../features/profile/user_profile_controller.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
-/// Supported diameters for [V3AvatarStack]: `24dp` ([V3Size.avatarSmall]) and
-/// `32dp` ([V3Size.avatarMedium]).
+/// Supported diameters for [V3AvatarStack] measured from Figma:
+/// - [s20]: `20dp` ([V3Size.avatarTiny], e.g. `486:11065` Next plan, `486:8452` Spends who paid).
+/// - [s24]: `24dp` ([V3Size.avatarSmall], e.g. `486:14091` Edit spend `Whose` chip).
+/// - [s28]: `28dp` ([V3Size.avatar], primary `Avatar` component `486:7976`, `Row` `486:7982`, and `Home` header `486:11466`).
+/// - [s32]: `32dp` ([V3Size.avatarMedium]).
 enum V3AvatarSize {
+  s20(V3Size.avatarTiny),
   s24(V3Size.avatarSmall),
+  s28(V3Size.avatar),
   s32(V3Size.avatarMedium);
 
   final double diameter;
   const V3AvatarSize(this.diameter);
 }
+
+const ColorFilter _kGrayscalePhotoFilter = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 1, 0,
+]);
 
 /// Identity descriptor for one person in a [V3AvatarStack].
 ///
@@ -62,23 +74,29 @@ class V3AvatarPerson {
   }
 }
 
-/// Renders one or two overlapping circular photo avatars (`24dp` or `32dp`)
-/// with crisp initials fallback.
+/// Renders one or two overlapping circular black-and-white photo avatars
+/// (`20dp`, `24dp`, `28dp`, or `32dp`) with crisp initials fallback.
 ///
+/// Defaults to `28dp` ([V3AvatarSize.s28]) with `6dp` overlap and a `2dp`
+/// [V3Colors.bg] separator ring on the second circle (`486:7976`, `486:11466`).
 /// When [onTap] is provided, expands its hit target to at least `48×48dp`
 /// ([V3Size.minTapTarget]) and exposes `Semantics(button: true)`.
 class V3AvatarStack extends StatelessWidget {
   final List<V3AvatarPerson> people;
   final V3AvatarSize size;
-  final Color ringColor;
+  final double? overlap;
+  final Color? ringColor;
+  final bool grayscale;
   final VoidCallback? onTap;
   final String? semanticLabel;
 
   const V3AvatarStack({
     super.key,
     required this.people,
-    this.size = V3AvatarSize.s32,
+    this.size = V3AvatarSize.s28,
+    this.overlap,
     this.ringColor = V3Colors.bg,
+    this.grayscale = true,
     this.onTap,
     this.semanticLabel,
   });
@@ -95,8 +113,8 @@ class V3AvatarStack extends StatelessWidget {
       'V3AvatarStack displays one or two people.',
     );
     final d = size.diameter;
-    final overlap = V3Space.navPadding;
-    final totalWidth = people.length == 1 ? d : d * 2 - overlap;
+    final effectiveOverlap = overlap ?? V3Space.navPadding;
+    final totalWidth = people.length == 1 ? d : d * 2 - effectiveOverlap;
 
     final stack = SizedBox(
       width: totalWidth,
@@ -112,17 +130,19 @@ class V3AvatarStack extends StatelessWidget {
               diameter: d,
               fallbackFill: V3Colors.ink,
               ringColor: null,
+              grayscale: grayscale,
             ),
           ),
           if (people.length == 2)
             Positioned(
-              left: d - overlap,
+              left: d - effectiveOverlap,
               top: 0,
               child: _SingleAvatarCircle(
                 person: people[1],
                 diameter: d,
                 fallbackFill: V3Colors.graphite,
                 ringColor: ringColor,
+                grayscale: grayscale,
               ),
             ),
         ],
@@ -167,17 +187,19 @@ class _SingleAvatarCircle extends StatelessWidget {
   final double diameter;
   final Color fallbackFill;
   final Color? ringColor;
+  final bool grayscale;
 
   const _SingleAvatarCircle({
     required this.person,
     required this.diameter,
     required this.fallbackFill,
     required this.ringColor,
+    required this.grayscale,
   });
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = diameter >= V3Size.avatarMedium
+    final textStyle = diameter >= V3Size.avatar
         ? V3Text.small.copyWith(color: V3Colors.paper)
         : V3Text.widgetCaps.copyWith(color: V3Colors.paper, letterSpacing: 0);
 
@@ -189,15 +211,25 @@ class _SingleAvatarCircle extends StatelessWidget {
     );
 
     final img = person.resolvedImage;
-    final content = img == null
-        ? fallback
-        : Image(
-            image: img,
-            width: diameter,
-            height: diameter,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => fallback,
-          );
+    Widget content;
+    if (img == null) {
+      content = fallback;
+    } else {
+      final rawImage = Image(
+        image: img,
+        width: diameter,
+        height: diameter,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+      content = grayscale
+          ? ColorFiltered(
+              colorFilter: _kGrayscalePhotoFilter,
+              child: rawImage,
+            )
+          : rawImage;
+    }
 
     return Container(
       width: diameter,

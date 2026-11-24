@@ -23,10 +23,13 @@ abstract final class V3Text {
   /// Page header title — Urbanist Bold `32`, tracking `-0.48`.
   static const TextStyle pageTitle = V3TypeTokens.pageTitle;
 
+  /// Sheet heading — Urbanist Bold `26` (snapped from Figma `28` to handoff `sheetTitle`).
+  static const TextStyle sheetTitle = V3TypeTokens.sheetTitle;
+
   /// Home two-line headline — Urbanist SemiBold `26`, line height `1.18`.
   static const TextStyle headline = V3TypeTokens.headline;
 
-  /// Primary row title — Urbanist SemiBold `17/20`.
+  /// Primary row and CTA button title — Urbanist SemiBold `17/20`.
   static const TextStyle rowTitle = V3TypeTokens.rowTitle;
 
   /// Card and section title — Urbanist SemiBold `17` (snapped from Figma `16`).
@@ -35,16 +38,19 @@ abstract final class V3Text {
   /// Plan and display card title — Urbanist Bold `22` (snapped from Figma `20`).
   static const TextStyle planTitle = V3TypeTokens.planTitle;
 
-  /// Pill, chip, and active nav label — Urbanist SemiBold `15`.
+  /// Pill, selected chip, and active nav label — Urbanist SemiBold `15/18`.
   static const TextStyle pill = V3TypeTokens.pill;
 
-  /// Secondary / meta small copy — Urbanist Medium `13` (snapped from Figma `12`).
+  /// Row meta sub-line, unselected chip, and toast copy — Urbanist Medium `15` (snapped from `14–15`).
+  static const TextStyle secondary = V3TypeTokens.secondary;
+
+  /// Compact secondary / menu sub-line — Urbanist Medium `13` (snapped from Figma `12–13`).
   static const TextStyle small = V3TypeTokens.small;
 
-  /// Widget header uppercase label — Urbanist Bold `12` (snapped from `11`), `+8%` tracking.
+  /// Widget header and field uppercase label — Urbanist Bold `12` (`+8%` tracking).
   static const TextStyle widgetCaps = V3TypeTokens.widgetCaps;
 
-  /// Quiet uppercase label — Urbanist SemiBold `12` (snapped from `10`), `+7%` tracking.
+  /// Quiet uppercase label — Urbanist SemiBold `12` (snapped from `10`, `+7%` tracking).
   static const TextStyle tinyCaps = V3TypeTokens.tinyCaps;
 
   /// Hero figure — SpaceMonoCove Medium `42`, tracking `-2.52` (`₹` at 50% via `CoveAmount`).
@@ -53,29 +59,34 @@ abstract final class V3Text {
   /// Home widget figure — SpaceMonoCove Regular `32` (snapped from `34`), `-5%` tracking.
   static const TextStyle monoWidget = V3TypeTokens.monoWidget;
 
-  /// Card figure — SpaceMonoCove Regular `26`, tracking `-1.30`.
+  /// Card and sheet figure — SpaceMonoCove Regular `26`, tracking `-1.30`.
   static const TextStyle monoCard = V3TypeTokens.monoCard;
 
   /// Big mono readout — SpaceMonoCove Medium `44`, tracking `-1.76` (`₹` at 50% via `CoveAmount`).
   static const TextStyle monoBig = V3TypeTokens.monoBig;
 
-  /// Spends category and row amounts — SpaceMonoCove SemiBold `15`, `-2%` tracking.
+  /// Standard Row trailing amount — SpaceMonoCove Regular `17/20`, `-2%` tracking (`486:7986`).
+  static const TextStyle monoAmount = V3TypeTokens.monoAmount;
+
+  /// Compact Spends ranked/stat amounts — SpaceMonoCove SemiBold `15/20`, `-2%` tracking (`486:8511`).
   static const TextStyle monoRow = V3TypeTokens.monoRow;
 
   /// Bold mono uppercase caption — SpaceMonoCove Bold `12` (snapped from `10.5`), `+7%` tracking.
   static const TextStyle monoCaps = V3TypeTokens.monoCaps;
 
-  /// Budget/Left captions, compact pills, and bar labels — SpaceMonoCove Medium `13`.
+  /// Section readout, share %, and compact pills — SpaceMonoCove Medium `13`.
   static const TextStyle monoSmall = V3TypeTokens.monoSmall;
 
   /// Ordered map of every [V3Text] style for verification tests and the v3 gallery.
   static const Map<String, TextStyle> allStyles = <String, TextStyle>{
     'pageTitle': pageTitle,
+    'sheetTitle': sheetTitle,
     'headline': headline,
     'rowTitle': rowTitle,
     'cardTitle': cardTitle,
     'planTitle': planTitle,
     'pill': pill,
+    'secondary': secondary,
     'small': small,
     'widgetCaps': widgetCaps,
     'tinyCaps': tinyCaps,
@@ -83,6 +94,7 @@ abstract final class V3Text {
     'monoWidget': monoWidget,
     'monoCard': monoCard,
     'monoBig': monoBig,
+    'monoAmount': monoAmount,
     'monoRow': monoRow,
     'monoCaps': monoCaps,
     'monoSmall': monoSmall,

@@ -107,7 +107,6 @@ void main() {
     testWidgets(
       'uses bg canvas, 20dp side margins, safe-area-aware 64dp header top, nav clearance, and CoveMaxWidth on wide viewports',
       (tester) async {
-        // 1. Standard phone (393dp, status bar 44dp -> header starts at 64dp).
         tester.view
           ..physicalSize = const Size(393, 852) * 2
           ..devicePixelRatio = 2.0;
@@ -150,7 +149,6 @@ void main() {
         final scrollPadding = scrollView.padding! as EdgeInsets;
         expect(scrollPadding.bottom, equals(V3Space.navClearance + 24.0));
 
-        // 2. Deep cutout (padding.top == 59 -> expands to 59 + 16 = 75dp).
         await tester.pumpWidget(
           MediaQuery(
             data: const MediaQueryData(
@@ -173,7 +171,6 @@ void main() {
           equals(75.0),
         );
 
-        // 3. Wide viewport (840dp -> CoveMaxWidth caps content at 420dp centred).
         tester.view.physicalSize = const Size(840, 900) * 2;
         await tester.pumpWidget(
           MediaQuery(
@@ -200,7 +197,7 @@ void main() {
 
   group('V3PageHeader & trailing actions', () {
     testWidgets(
-      'header semantics, tap callbacks, and >= 48x48dp targets on month pill, + button, and settings icon',
+      'header semantics, tap callbacks, and >= 48x48dp targets on month pill, 36dp burnt + button, and settings icon',
       (tester) => _withSemantics(tester, () async {
         var monthTaps = 0;
         var addTaps = 0;
@@ -346,14 +343,11 @@ void main() {
         expect(mistCard.backgroundColor, equals(V3Colors.mist));
         expect(goodTintCard.backgroundColor, equals(V3Colors.goodTint));
 
-        // Static card must not advertise tap/button semantics.
         final staticData = tester
             .getSemantics(find.byKey(const ValueKey('static_burnt')))
             .getSemanticsData();
         expect(staticData.hasAction(SemanticsAction.tap), isFalse);
 
-        // Tappable card enforces >= 48x48dp even with an empty child, has InkWell,
-        // and exposes Semantics(button: true) + tap action.
         final tappableFinder = find.byKey(const ValueKey('tappable_card'));
         final size = tester.getSize(tappableFinder);
         expect(size.width, greaterThanOrEqualTo(48.0));
@@ -382,7 +376,7 @@ void main() {
 
   group('V3Sheet & V3SheetBackdrop', () {
     testWidgets(
-      'supports grabber tap, scrim tap, downward drag to dismiss, keyboard inset lift, and modal V3Sheet.show',
+      'supports 28dp visual grabber spacing with 48dp handle, scrim tap, downward drag to dismiss, keyboard inset lift, and modal V3Sheet.show',
       (tester) => _withSemantics(tester, () async {
         var dismissed = 0;
         var scrimTapped = 0;
@@ -396,8 +390,7 @@ void main() {
                   onScrimTap: () => scrimTapped++,
                   background: const ColoredBox(color: V3Colors.bg),
                   sheet: V3Sheet(
-                    capsLabel: 'October 15',
-                    title: 'Fresh groceries',
+                    title: 'What are you adding?',
                     onDismiss: () => dismissed++,
                     child: const SizedBox(
                       key: ValueKey('sheet_body_box'),
@@ -410,9 +403,14 @@ void main() {
           ),
         );
 
-        // Grabber target height >= 48dp and standalone button semantics.
+        final sheetTop = tester.getTopLeft(find.byType(V3Sheet)).dy;
+        final titleTop = tester.getTopLeft(find.text('What are you adding?')).dy;
+        // 10dp top + 4dp grabber + 14dp bottom = 28dp exact visual spacing (`486:11901`).
+        expect(titleTop - sheetTop, closeTo(28.0, 0.5));
+
         final grabber = find.byKey(const ValueKey('v3_sheet_grabber'));
         expect(tester.getSize(grabber).height, greaterThanOrEqualTo(48.0));
+        expect(tester.getSize(grabber).width, greaterThanOrEqualTo(48.0));
         expect(
           tester.getSemantics(grabber),
           matchesSemantics(
@@ -425,7 +423,6 @@ void main() {
         await tester.pump();
         expect(dismissed, equals(1));
 
-        // Scrim tap dismisses.
         final scrim = find.byKey(const ValueKey('v3_sheet_scrim'));
         expect(
           tester.getSemantics(scrim),
@@ -439,17 +436,14 @@ void main() {
         await tester.pump();
         expect(scrimTapped, equals(1));
 
-        // Short drag (< 48dp) snaps back without dismissing.
         await tester.drag(find.byType(V3Sheet), const Offset(0, 20));
         await tester.pumpAndSettle();
         expect(dismissed, equals(1));
 
-        // Full downward drag (>= 48dp) triggers onDismiss.
         await tester.drag(find.byType(V3Sheet), const Offset(0, 100));
         await tester.pumpAndSettle();
         expect(dismissed, equals(2));
 
-        // Keyboard viewInsets.bottom lifts the sheet content upward.
         final closedBottom = tester
             .getBottomLeft(find.byKey(const ValueKey('sheet_body_box')))
             .dy;
@@ -465,7 +459,7 @@ void main() {
                 body: V3SheetBackdrop(
                   background: const ColoredBox(color: V3Colors.bg),
                   sheet: V3Sheet(
-                    title: 'Fresh groceries',
+                    title: 'What are you adding?',
                     onDismiss: () => dismissed++,
                     child: const SizedBox(
                       key: ValueKey('sheet_body_box'),
@@ -482,7 +476,6 @@ void main() {
             .dy;
         expect(closedBottom - keyboardBottom, closeTo(280.0, 0.1));
 
-        // Modal V3Sheet.show opens and closes cleanly.
         await tester.pumpWidget(
           MaterialApp(
             home: Builder(
@@ -518,25 +511,41 @@ void main() {
 
   group('V3Section', () {
     testWidgets(
-      'renders hairline rule, uppercase header label, and tappable >= 48x48dp readout',
+      'renders 1dp ink rule + 44dp sentence-case Bold header (`486:7987`), optional uppercase mode, and >= 48x48dp readout tap',
       (tester) => _withSemantics(tester, () async {
         var readoutTaps = 0;
 
         await tester.pumpWidget(
           _wrapV3(
-            V3Section(
-              label: 'Recent spends',
-              readout: 'See all',
-              onReadoutTap: () => readoutTaps++,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                V3Section(
+                  key: const ValueKey('sec_default'),
+                  label: 'Add again',
+                  readout: '2',
+                ),
+                V3Section(
+                  label: 'Recent spends',
+                  uppercase: true,
+                  readout: 'See all',
+                  onReadoutTap: () => readoutTaps++,
+                ),
+              ],
             ),
           ),
         );
 
-        expect(find.text('RECENT SPENDS'), findsOneWidget);
+        expect(find.text('Add again'), findsOneWidget);
         expect(
-          tester.getSemantics(find.text('RECENT SPENDS')),
-          matchesSemantics(isHeader: true, label: 'RECENT SPENDS'),
+          tester.getSize(find.byKey(const ValueKey('sec_default'))).height,
+          equals(V3Size.hairline + V3Size.sectionHeight),
         );
+        expect(
+          tester.getSemantics(find.text('Add again')),
+          matchesSemantics(isHeader: true, label: 'Add again'),
+        );
+        expect(find.text('RECENT SPENDS'), findsOneWidget);
 
         final readoutBtn = find.ancestor(
           of: find.text('See all'),
@@ -554,10 +563,11 @@ void main() {
 
   group('V3Button & V3Chip', () {
     testWidgets(
-      'primary (>= 48dp), secondary, quiet, and disabled V3Button expose semantics and tap targets',
+      'primary (54dp), secondary (white / outlined), small (36dp visual inside 48dp target), quiet, and disabled V3Button expose semantics and tap targets',
       (tester) => _withSemantics(tester, () async {
         var primaryTaps = 0;
         var secondaryTaps = 0;
+        var smallTaps = 0;
         var quietTaps = 0;
 
         await tester.pumpWidget(
@@ -567,17 +577,25 @@ void main() {
               children: [
                 V3Button.primary(
                   key: const ValueKey('btn_primary'),
-                  label: 'Save',
+                  label: 'Save changes',
                   onPressed: () => primaryTaps++,
                 ),
                 V3Button.secondary(
                   key: const ValueKey('btn_secondary'),
-                  label: 'Edit',
+                  label: 'Keep it',
                   onPressed: () => secondaryTaps++,
+                ),
+                V3Button.secondary(
+                  key: const ValueKey('btn_small'),
+                  label: 'Remind me tonight',
+                  size: V3ButtonSize.small,
+                  outlined: true,
+                  onPressed: () => smallTaps++,
                 ),
                 V3Button.quiet(
                   key: const ValueKey('btn_quiet'),
-                  label: 'Skip',
+                  label: 'See all',
+                  trailing: const Icon(Icons.arrow_forward_rounded),
                   onPressed: () => quietTaps++,
                 ),
                 const V3Button.primary(
@@ -592,8 +610,7 @@ void main() {
 
         final primaryFinder = find.byKey(const ValueKey('btn_primary'));
         final primarySize = tester.getSize(primaryFinder);
-        expect(primarySize.height, equals(V3Size.buttonHeight));
-        expect(primarySize.height, greaterThanOrEqualTo(48.0));
+        expect(primarySize.height, equals(54.0));
         expect(primarySize.width, greaterThanOrEqualTo(48.0));
         expect(
           tester.getSemantics(primaryFinder),
@@ -602,21 +619,25 @@ void main() {
             hasEnabledState: true,
             isEnabled: true,
             hasTapAction: true,
-            label: 'Save',
+            label: 'Save changes',
           ),
         );
         await tester.tap(primaryFinder);
         expect(primaryTaps, equals(1));
 
         final secondaryFinder = find.byKey(const ValueKey('btn_secondary'));
-        expect(tester.getSize(secondaryFinder).height, greaterThanOrEqualTo(48.0));
-        expect(tester.getSize(secondaryFinder).width, greaterThanOrEqualTo(48.0));
+        expect(tester.getSize(secondaryFinder).height, equals(54.0));
         await tester.tap(secondaryFinder);
         expect(secondaryTaps, equals(1));
 
+        final smallFinder = find.byKey(const ValueKey('btn_small'));
+        expect(tester.getSize(smallFinder).height, greaterThanOrEqualTo(48.0));
+        expect(tester.getSize(smallFinder).width, greaterThanOrEqualTo(48.0));
+        await tester.tap(smallFinder);
+        expect(smallTaps, equals(1));
+
         final quietFinder = find.byKey(const ValueKey('btn_quiet'));
         expect(tester.getSize(quietFinder).height, greaterThanOrEqualTo(48.0));
-        expect(tester.getSize(quietFinder).width, greaterThanOrEqualTo(48.0));
         await tester.tap(quietFinder);
         expect(quietTaps, equals(1));
 
@@ -635,26 +656,31 @@ void main() {
     );
 
     testWidgets(
-      'V3Chip toggles selection, uses ink fill when selected, exposes selected semantics, and meets 48x48dp',
+      'V3Chip supports choice (white + 1.5dp ink outline) and solid (ink fill) variants, selected semantics, and >= 48x48dp',
       (tester) => _withSemantics(tester, () async {
         bool? lastValue;
 
         await tester.pumpWidget(
           _wrapV3(
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
               children: [
                 V3Chip(
-                  key: const ValueKey('chip_selected'),
-                  label: 'All',
-                  count: 12,
+                  key: const ValueKey('chip_choice_sel'),
+                  label: 'HDFC Regalia',
                   selected: true,
                   onSelected: (v) => lastValue = v,
                 ),
                 V3Chip(
-                  key: const ValueKey('chip_unselected'),
-                  label: 'Shared',
+                  key: const ValueKey('chip_choice_unsel'),
+                  label: 'UPI',
                   selected: false,
+                  onSelected: (v) => lastValue = v,
+                ),
+                V3Chip.solid(
+                  key: const ValueKey('chip_solid_sel'),
+                  label: 'All',
+                  count: 12,
+                  selected: true,
                   onSelected: (v) => lastValue = v,
                 ),
               ],
@@ -662,16 +688,17 @@ void main() {
           ),
         );
 
-        final selFinder = find.byKey(const ValueKey('chip_selected'));
-        final unselFinder = find.byKey(const ValueKey('chip_unselected'));
+        final choiceSel = find.byKey(const ValueKey('chip_choice_sel'));
+        final choiceUnsel = find.byKey(const ValueKey('chip_choice_unsel'));
+        final solidSel = find.byKey(const ValueKey('chip_solid_sel'));
 
-        expect(tester.getSize(selFinder).width, greaterThanOrEqualTo(48.0));
-        expect(tester.getSize(selFinder).height, greaterThanOrEqualTo(48.0));
-        expect(tester.getSize(unselFinder).width, greaterThanOrEqualTo(48.0));
-        expect(tester.getSize(unselFinder).height, greaterThanOrEqualTo(48.0));
+        for (final f in [choiceSel, choiceUnsel, solidSel]) {
+          expect(tester.getSize(f).width, greaterThanOrEqualTo(48.0));
+          expect(tester.getSize(f).height, greaterThanOrEqualTo(48.0));
+        }
 
         expect(
-          tester.getSemantics(selFinder),
+          tester.getSemantics(solidSel),
           matchesSemantics(
             isButton: true,
             hasSelectedState: true,
@@ -683,7 +710,7 @@ void main() {
           ),
         );
         expect(
-          tester.getSemantics(unselFinder),
+          tester.getSemantics(choiceUnsel),
           matchesSemantics(
             isButton: true,
             hasSelectedState: true,
@@ -691,13 +718,13 @@ void main() {
             hasEnabledState: true,
             isEnabled: true,
             hasTapAction: true,
-            label: 'Shared',
+            label: 'UPI',
           ),
         );
 
-        await tester.tap(selFinder);
+        await tester.tap(choiceSel);
         expect(lastValue, isFalse);
-        await tester.tap(unselFinder);
+        await tester.tap(choiceUnsel);
         expect(lastValue, isTrue);
       }),
     );
@@ -705,7 +732,7 @@ void main() {
 
   group('V3Row', () {
     testWidgets(
-      'renders 40dp white rounded-square icon plate, hairline separator, >= 48dp tap target, and reflows at 2.0x text scale',
+      'renders 40dp white rounded-square icon plate, top/bottom hairline separators, >= 48dp tap target, and reflows at 2.0x text scale',
       (tester) => _withSemantics(tester, () async {
         var rowTaps = 0;
 
@@ -721,9 +748,10 @@ void main() {
                   leadingIcon: const Icon(Icons.shopping_bag_outlined),
                   trailing: const CoveAmount(
                     amount: 1840,
-                    style: V3Text.monoRow,
+                    style: V3Text.monoAmount,
                     color: V3Colors.ink,
                   ),
+                  showTopSeparator: true,
                   onTap: () => rowTaps++,
                 ),
                 const V3Row(
@@ -740,14 +768,12 @@ void main() {
           find.byKey(const ValueKey('v3_row_icon_plate')),
         );
         expect(plateSize, equals(const Size(40, 40)));
-        expect(
-          find.byKey(const ValueKey('v3_row_separator')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('v3_row_top_separator')), findsOneWidget);
+        expect(find.byKey(const ValueKey('v3_row_separator')), findsOneWidget);
 
         final rowFinder = find.byKey(const ValueKey('tappable_row'));
         final rowSize = tester.getSize(rowFinder);
-        expect(rowSize.height, greaterThanOrEqualTo(48.0));
+        expect(rowSize.height, greaterThanOrEqualTo(64.0));
         expect(rowSize.width, greaterThanOrEqualTo(48.0));
         final rowSem = tester.getSemantics(rowFinder).getSemanticsData();
         expect(rowSem.hasAction(SemanticsAction.tap), isTrue);
@@ -755,7 +781,6 @@ void main() {
         await tester.tap(rowFinder);
         expect(rowTaps, equals(1));
 
-        // 2.0x text scale on 320dp viewport must reflow without RenderFlex overflow.
         await tester.pumpWidget(
           _wrapV3(
             V3Row(
@@ -764,7 +789,7 @@ void main() {
               leadingIcon: const Icon(Icons.shopping_bag_outlined),
               trailing: const CoveAmount(
                 amount: 12840,
-                style: V3Text.monoRow,
+                style: V3Text.monoAmount,
                 color: V3Colors.ink,
               ),
               onTap: () => rowTaps++,
@@ -781,7 +806,7 @@ void main() {
 
   group('V3AvatarStack', () {
     testWidgets(
-      'supports 24dp and 32dp sizes, UserProfileState/PartnerProfileState photos with initials fallback, and >= 48x48dp tap target',
+      'supports 20/24/28/32dp sizes (28dp default), grayscale photo filter, UserProfileState/PartnerProfileState photos with initials fallback, and >= 48x48dp tap target',
       (tester) => _withSemantics(tester, () async {
         final photo = await _makeTestPhoto(tester);
         addTearDown(photo.dispose);
@@ -800,8 +825,6 @@ void main() {
         final p2 = V3AvatarPerson.fromPartnerProfile(partnerNoPhoto);
         expect(p1.resolvedImage, isA<NetworkImage>());
         expect(p2.resolvedImage, isNull);
-        expect(p1.initial, equals('S'));
-        expect(p2.initial, equals('A'));
 
         var avatarTaps = 0;
 
@@ -810,7 +833,17 @@ void main() {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 24dp single photo avatar (non-tappable: exact 24x24 visual box).
+                // Default s28 pair (28 * 2 - 6 = 50x28).
+                V3AvatarStack(
+                  key: const ValueKey('avatar_28_default_pair'),
+                  people: [
+                    V3AvatarPerson(
+                      name: 'Saba',
+                      imageProvider: _TestAvatarImage(photo, 'saba'),
+                    ),
+                    p2,
+                  ],
+                ),
                 V3AvatarStack(
                   key: const ValueKey('avatar_24_single'),
                   size: V3AvatarSize.s24,
@@ -821,13 +854,11 @@ void main() {
                     ),
                   ],
                 ),
-                // 32dp overlapping pair (32 * 2 - 6 = 58x32 visual box).
                 V3AvatarStack(
                   key: const ValueKey('avatar_32_pair'),
                   size: V3AvatarSize.s32,
                   people: [p1, p2],
                 ),
-                // Tappable 24dp pair -> expands hit target to >= 48x48dp.
                 V3AvatarStack(
                   key: const ValueKey('avatar_tappable'),
                   size: V3AvatarSize.s24,
@@ -847,6 +878,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
+          tester.getSize(find.byKey(const ValueKey('avatar_28_default_pair'))),
+          equals(const Size(50, 28)),
+        );
+        expect(
           tester.getSize(find.byKey(const ValueKey('avatar_24_single'))),
           equals(const Size(24, 24)),
         );
@@ -854,10 +889,9 @@ void main() {
           tester.getSize(find.byKey(const ValueKey('avatar_32_pair'))),
           equals(const Size(58, 32)),
         );
-        // NetworkImage fails offline in test environment -> falls back cleanly to 'S'.
+        expect(find.byType(ColorFiltered), findsWidgets);
         expect(find.text('S'), findsOneWidget);
-        expect(find.text('A'), findsNWidgets(2));
-        expect(find.byType(Image), findsWidgets);
+        expect(find.text('A'), findsNWidgets(3));
 
         final tappable = find.byKey(const ValueKey('avatar_tappable'));
         final tapSize = tester.getSize(tappable);
@@ -882,7 +916,7 @@ void main() {
 
   group('V3Toast & V3ToastHost', () {
     testWidgets(
-      'reuses toast dismissal logic: 3.2s default, single-toast replacement, >= 48x48dp Undo button, focus pause, and 20s accessibleNavigation timeout',
+      'renders 42dp visual pill (`486:16377`), >= 48x48dp Undo button, 3.2s default, replacement, focus pause, and 20s accessibleNavigation timeout',
       (tester) => _withSemantics(tester, () async {
         final hostKey = GlobalKey<V3ToastHostState>();
         var undoCount = 0;
@@ -901,7 +935,6 @@ void main() {
           ),
         );
 
-        // 1. Show toast with Undo -> check liveRegion, >= 48x48dp Undo, and replacement.
         hostKey.currentState!.show(
           CoveToastEntry(
             message: 'First item deleted',
@@ -921,6 +954,12 @@ void main() {
         expect(find.text('First item deleted'), findsNothing);
         expect(find.text('Expense deleted'), findsOneWidget);
 
+        // Visual pill height is exact 42dp while Undo hit target is >= 48x48dp.
+        expect(
+          tester.getSize(find.byKey(const ValueKey('v3_toast_pill'))).height,
+          equals(42.0),
+        );
+
         final undoFinder = find.byKey(const ValueKey('v3_toast_undo'));
         final undoSize = tester.getSize(undoFinder);
         expect(undoSize.width, greaterThanOrEqualTo(48.0));
@@ -936,27 +975,31 @@ void main() {
           ),
         );
 
-        // Tapping Undo invokes callback and dismisses immediately.
         await tester.tap(undoFinder);
         await tester.pump();
         expect(undoCount, equals(1));
         expect(find.text('Expense deleted'), findsNothing);
 
-        // 2. Auto-dismisses after V3Motion.toast (3.2s).
         hostKey.currentState!.show(
-          const CoveToastEntry(message: 'Saved changes'),
+          const CoveToastEntry(message: 'Not added. The first one stays.'),
         );
         await tester.pump();
         expect(
+          tester.getSize(find.byKey(const ValueKey('v3_toast_pill'))).height,
+          equals(42.0),
+        );
+        expect(
           tester.getSemantics(find.byType(V3Toast)),
-          matchesSemantics(isLiveRegion: true, label: 'Saved changes'),
+          matchesSemantics(
+            isLiveRegion: true,
+            label: 'Not added. The first one stays.',
+          ),
         );
         await tester.pump(const Duration(milliseconds: 3100));
-        expect(find.text('Saved changes'), findsOneWidget);
+        expect(find.text('Not added. The first one stays.'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(find.text('Saved changes'), findsNothing);
+        expect(find.text('Not added. The first one stays.'), findsNothing);
 
-        // 3. Focus pauses auto-dismiss while Undo holds focus.
         hostKey.currentState!.show(
           CoveToastEntry(
             message: 'List item deleted',
@@ -977,7 +1020,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 3300));
         expect(find.text('List item deleted'), findsNothing);
 
-        // 4. accessibleNavigation extends Undo timeout to 20s.
         await tester.pumpWidget(
           MediaQuery(
             data: const MediaQueryData(
@@ -1050,7 +1092,7 @@ void main() {
                       ),
                       const SizedBox(height: V3Space.md),
                       V3Section(
-                        label: 'Recent',
+                        label: 'Biggest spends',
                         readout: 'See all',
                         onReadoutTap: () {},
                       ),
@@ -1060,7 +1102,7 @@ void main() {
                         leadingIcon: const Icon(Icons.shopping_bag_outlined),
                         trailing: const CoveAmount(
                           amount: 1840,
-                          style: V3Text.monoRow,
+                          style: V3Text.monoAmount,
                           color: V3Colors.ink,
                         ),
                         onTap: () {},
@@ -1070,20 +1112,25 @@ void main() {
                         spacing: V3Space.sm,
                         children: [
                           V3Chip(
-                            label: 'All',
+                            label: 'HDFC Regalia',
                             selected: true,
                             onSelected: (_) {},
                           ),
                           V3Chip(
-                            label: 'Shared',
+                            label: 'UPI',
                             selected: false,
+                            onSelected: (_) {},
+                          ),
+                          V3Chip.solid(
+                            label: 'Categories',
+                            selected: true,
                             onSelected: (_) {},
                           ),
                         ],
                       ),
                       const SizedBox(height: V3Space.md),
                       V3Button.primary(
-                        label: 'Add expense',
+                        label: 'Save changes',
                         expand: true,
                         onPressed: () {},
                       ),

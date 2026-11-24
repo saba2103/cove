@@ -4,14 +4,20 @@ import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
-/// Section header with a `1dp` top hairline rule, uppercase [label], and an
-/// optional right [readout] or custom [trailing] widget.
+/// Section header matching Figma `486:7987` (`Section header`):
+/// - `1dp` solid [V3Colors.ink] top rule (`strongRule == true` by default).
+/// - `44dp` ([V3Size.sectionHeight]) row height below the rule.
+/// - Sentence-case Bold `17dp` ([V3Text.cardTitle] w700, snapped from Figma `16`)
+///   [label] on the left (or uppercase `12dp` [V3Text.widgetCaps] when [uppercase] is `true`).
+/// - Optional right [readout] (`SpaceMonoCove` Regular `13dp` graphite) or custom [trailing].
 class V3Section extends StatelessWidget {
   final String label;
   final String? readout;
   final Widget? trailing;
   final VoidCallback? onReadoutTap;
   final bool strongRule;
+  final bool uppercase;
+  final bool showRule;
 
   const V3Section({
     super.key,
@@ -19,25 +25,35 @@ class V3Section extends StatelessWidget {
     this.readout,
     this.trailing,
     this.onReadoutTap,
-    this.strongRule = false,
+    this.strongRule = true,
+    this.uppercase = false,
+    this.showRule = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final displayText = uppercase ? label.toUpperCase() : label;
+    final labelStyle = uppercase
+        ? V3Text.widgetCaps.copyWith(color: V3Colors.graphite)
+        : V3Text.cardTitle.copyWith(
+            fontWeight: FontWeight.w700,
+            color: V3Colors.ink,
+          );
+
     final labelWidget = Semantics(
       header: true,
-      child: Text(
-        label.toUpperCase(),
-        style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-      ),
+      child: Text(displayText, style: labelStyle),
     );
 
     Widget? rightWidget = trailing;
     if (rightWidget == null && readout != null) {
       final readoutText = Text(
         readout!,
-        style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+        style: V3Text.monoSmall.copyWith(
+          fontWeight: FontWeight.w400,
+          color: V3Colors.graphite,
+        ),
       );
       if (onReadoutTap != null) {
         final shape = CoveShape.border(
@@ -76,37 +92,47 @@ class V3Section extends StatelessWidget {
       }
     }
 
+    final headerBody = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: V3Size.sectionHeight),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: rightWidget == null
+            ? labelWidget
+            : (textScale > 1.5
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: V3Space.sm,
+                      runSpacing: V3Space.xs,
+                      children: [
+                        labelWidget,
+                        rightWidget,
+                      ],
+                    ),
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: labelWidget),
+                      const SizedBox(width: V3Space.sm),
+                      rightWidget,
+                    ],
+                  )),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          height: V3Size.hairline,
-          color: strongRule ? V3Colors.ink : V3Colors.line,
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        if (rightWidget == null)
-          labelWidget
-        else if (textScale > 1.5)
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: V3Space.sm,
-            runSpacing: V3Space.xs,
-            children: [
-              labelWidget,
-              rightWidget,
-            ],
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: labelWidget),
-              const SizedBox(width: V3Space.sm),
-              rightWidget,
-            ],
+        if (showRule)
+          Container(
+            height: V3Size.hairline,
+            color: strongRule ? V3Colors.ink : V3Colors.line,
           ),
+        headerBody,
       ],
     );
   }

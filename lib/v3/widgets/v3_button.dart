@@ -6,25 +6,39 @@ import '../theme/v3_type.dart';
 
 /// Visual hierarchy variants for [V3Button].
 enum V3ButtonVariant {
-  /// Burnt fill, white text, pill (`>= 48dp` height; one per screen).
+  /// Burnt fill (`V3Colors.burnt`), white text, pill (`54dp` regular height; one per screen).
   primary,
 
-  /// Outlined pill (`V3Colors.midMark` border on white/clear plate), ink text.
+  /// White floating pill (`V3Colors.paper`, or outlined on white cards when [V3Button.outlined] is `true`), ink text.
   secondary,
 
-  /// Text-only quiet action (`V3Colors.ink` text, pill ripple).
+  /// Text-only quiet action or link (`V3Colors.midText` `15dp` SemiBold per `486:8135` `See all →`, pill ripple).
   quiet,
+}
+
+/// Height presets for [V3Button] measured from Figma:
+/// - [regular]: `54dp` (`V3Size.buttonHeight`, `r27`, e.g. `486:14126` `Save changes`).
+/// - [compact]: `48dp` (`V3Size.buttonCompactHeight`, `r24`, e.g. `486:14144` side-by-side sheet buttons).
+/// - [small]: `36dp` (`V3Size.buttonSmallHeight`, `r18` visual pill inside a `48dp` hit target, e.g. `486:11710` card actions).
+enum V3ButtonSize {
+  regular,
+  compact,
+  small,
 }
 
 /// Pill action button for Cove v3 ("Ancy's Cove").
 ///
-/// Primary enforces a minimum height of [V3Size.buttonHeight] (`52dp` >= `48dp`),
-/// and secondary/quiet enforce at least [V3Size.minTapTarget] (`48dp`).
+/// Primary defaults to [V3Size.buttonHeight] (`54dp` >= `48dp`, radius `27dp`),
+/// and every size enforces at least [V3Size.minTapTarget] (`48×48dp`).
 class V3Button extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final V3ButtonVariant variant;
+  final V3ButtonSize size;
+  final bool outlined;
   final Widget? leading;
+  final Widget? trailing;
+  final Color? foregroundColor;
   final bool expand;
   final String? semanticLabel;
 
@@ -33,7 +47,11 @@ class V3Button extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.variant = V3ButtonVariant.primary,
+    this.size = V3ButtonSize.regular,
+    this.outlined = false,
     this.leading,
+    this.trailing,
+    this.foregroundColor,
     this.expand = false,
     this.semanticLabel,
   });
@@ -42,57 +60,93 @@ class V3Button extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.size = V3ButtonSize.regular,
     this.leading,
+    this.trailing,
     this.expand = false,
     this.semanticLabel,
-  }) : variant = V3ButtonVariant.primary;
+  })  : variant = V3ButtonVariant.primary,
+        outlined = false,
+        foregroundColor = null;
 
   const V3Button.secondary({
     super.key,
     required this.label,
     required this.onPressed,
+    this.size = V3ButtonSize.regular,
+    this.outlined = false,
     this.leading,
+    this.trailing,
     this.expand = false,
     this.semanticLabel,
-  }) : variant = V3ButtonVariant.secondary;
+  })  : variant = V3ButtonVariant.secondary,
+        foregroundColor = null;
 
   const V3Button.quiet({
     super.key,
     required this.label,
     required this.onPressed,
+    this.size = V3ButtonSize.compact,
     this.leading,
+    this.trailing,
+    this.foregroundColor,
     this.expand = false,
     this.semanticLabel,
-  }) : variant = V3ButtonVariant.quiet;
+  })  : variant = V3ButtonVariant.quiet,
+        outlined = false;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final minHeight = variant == V3ButtonVariant.primary
-        ? V3Size.buttonHeight
-        : V3Size.minTapTarget;
+
+    final visualHeight = switch (variant) {
+      V3ButtonVariant.quiet => V3Size.minTapTarget,
+      V3ButtonVariant.primary || V3ButtonVariant.secondary => switch (size) {
+          V3ButtonSize.regular => V3Size.buttonHeight,
+          V3ButtonSize.compact => V3Size.buttonCompactHeight,
+          V3ButtonSize.small => V3Size.buttonSmallHeight,
+        },
+    };
+
+    final radius = switch (size) {
+      V3ButtonSize.regular => V3Radius.button,
+      V3ButtonSize.compact => V3Radius.sheet,
+      V3ButtonSize.small => V3Radius.chip,
+    };
 
     final fillColor = switch (variant) {
       V3ButtonVariant.primary => V3Colors.burnt,
-      V3ButtonVariant.secondary => V3Colors.paper,
+      V3ButtonVariant.secondary =>
+        outlined ? Colors.transparent : V3Colors.paper,
       V3ButtonVariant.quiet => Colors.transparent,
     };
 
-    final textColor = switch (variant) {
-      V3ButtonVariant.primary => V3Colors.paper,
-      V3ButtonVariant.secondary => V3Colors.ink,
-      V3ButtonVariant.quiet => V3Colors.ink,
-    };
+    final textColor = foregroundColor ??
+        switch (variant) {
+          V3ButtonVariant.primary => V3Colors.paper,
+          V3ButtonVariant.secondary => V3Colors.ink,
+          V3ButtonVariant.quiet => V3Colors.midText,
+        };
 
-    final side = variant == V3ButtonVariant.secondary
+    final side = variant == V3ButtonVariant.secondary && outlined
         ? const BorderSide(color: V3Colors.midMark, width: V3Size.hairline)
         : BorderSide.none;
 
     final shape = CoveShape.border(
-      V3Radius.pill,
+      radius,
       side: side,
       smoothing: V3Radius.smoothing,
     );
+
+    final textStyle = (size == V3ButtonSize.small ||
+                variant == V3ButtonVariant.quiet
+            ? V3Text.pill
+            : V3Text.rowTitle)
+        .copyWith(color: textColor);
+
+    final horizontalPad = size == V3ButtonSize.small
+        ? V3Space.md
+        : (variant == V3ButtonVariant.quiet ? V3Space.sm : V3Space.pageMargin);
 
     final labelRow = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -109,11 +163,59 @@ class V3Button extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: V3Text.rowTitle.copyWith(color: textColor),
+            style: textStyle,
           ),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: V3Space.xs),
+          IconTheme.merge(
+            data: IconThemeData(color: textColor, size: V3Size.linkArrow),
+            child: trailing!,
+          ),
+        ],
       ],
     );
+
+    Widget buttonVisual = ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: expand ? double.infinity : V3Size.minTapTarget,
+        minHeight: visualHeight,
+      ),
+      child: Material(
+        color: fillColor,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onPressed,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPad,
+              vertical: size == V3ButtonSize.small ? V3Space.sm : V3Space.gridGap,
+            ),
+            child: labelRow,
+          ),
+        ),
+      ),
+    );
+
+    if (visualHeight < V3Size.minTapTarget) {
+      buttonVisual = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: expand ? double.infinity : V3Size.minTapTarget,
+            minHeight: V3Size.minTapTarget,
+          ),
+          child: Center(
+            widthFactor: expand ? null : 1.0,
+            heightFactor: 1.0,
+            child: buttonVisual,
+          ),
+        ),
+      );
+    }
 
     return Semantics(
       button: true,
@@ -122,29 +224,8 @@ class V3Button extends StatelessWidget {
       label: semanticLabel ?? label,
       excludeSemantics: true,
       child: Opacity(
-        opacity: enabled ? 1.0 : 0.4,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: expand ? double.infinity : V3Size.minTapTarget,
-            minHeight: minHeight,
-          ),
-          child: Material(
-            color: fillColor,
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: shape,
-              onTap: onPressed,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: V3Space.pageMargin,
-                  vertical: V3Space.gridGap,
-                ),
-                child: labelRow,
-              ),
-            ),
-          ),
-        ),
+        opacity: enabled ? 1.0 : 0.35,
+        child: buttonVisual,
       ),
     );
   }

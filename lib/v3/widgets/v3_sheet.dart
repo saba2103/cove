@@ -5,11 +5,12 @@ import '../../core/widgets/cove_max_width.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
-/// Bottom sheet surface for Cove v3 ("Ancy's Cove").
+/// Bottom sheet surface for Cove v3 ("Ancy's Cove", Figma `486:11901` & `486:14076`).
 ///
 /// - Top corners: [V3Radius.sheet] (`24dp` squircle via [CoveShape]).
 /// - Grabber: `36×4dp` ([V3Size.sheetGrabberWidth] × [V3Size.sheetGrabberHeight])
-///   inside a `48dp`-tall accessible drag handle.
+///   positioned `10dp` from the top with `14dp` below (`28dp` visual zone), backed
+///   by a centred `48dp`-tall accessible tap target.
 /// - Scrim: [V3Colors.scrim] (`42%` ink dim).
 /// - Drag to dismiss: translates with downward drag and calls [onDismiss] once
 ///   the drag exceeds [V3Size.minTapTarget] (`48dp`) or velocity `> 200 px/s`.
@@ -18,6 +19,7 @@ import '../theme/v3_type.dart';
 class V3Sheet extends StatefulWidget {
   final String? capsLabel;
   final String? title;
+  final Widget? topBar;
   final Widget child;
   final bool showGrabber;
   final VoidCallback? onDismiss;
@@ -27,6 +29,7 @@ class V3Sheet extends StatefulWidget {
     super.key,
     this.capsLabel,
     this.title,
+    this.topBar,
     required this.child,
     this.showGrabber = true,
     this.onDismiss,
@@ -146,76 +149,100 @@ class _V3SheetState extends State<V3Sheet> {
                 color: widget.backgroundColor,
                 smoothing: V3Radius.smoothing,
               ),
-              child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.showGrabber)
-                  Semantics(
-                    container: true,
-                    button: widget.onDismiss != null,
-                    label: widget.onDismiss != null ? 'Close sheet' : null,
-                    child: GestureDetector(
-                      key: const ValueKey('v3_sheet_grabber'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: widget.onDismiss,
-                      child: SizedBox(
-                        height: V3Size.minTapTarget,
-                        child: Center(
-                          child: Container(
-                            width: V3Size.sheetGrabberWidth,
-                            height: V3Size.sheetGrabberHeight,
-                            decoration: CoveShape.decoration(
-                              V3Radius.pill,
-                              color: V3Colors.midMark,
-                              smoothing: V3Radius.smoothing,
+              child: Stack(
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.showGrabber)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: V3Space.sheetTopPadding,
+                            bottom: V3Space.cardPadding,
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: V3Size.sheetGrabberWidth,
+                              height: V3Size.sheetGrabberHeight,
+                              decoration: CoveShape.decoration(
+                                V3Radius.pill,
+                                color: V3Colors.midMark,
+                                smoothing: V3Radius.smoothing,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: V3Space.md),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.only(
+                            left: V3Space.pageMargin,
+                            right: V3Space.pageMargin,
+                            bottom: V3Space.sheetBottom + safeBottom,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (widget.topBar != null) ...[
+                                widget.topBar!,
+                                const SizedBox(height: V3Space.gridGap),
+                              ],
+                              if (widget.capsLabel != null) ...[
+                                Text(
+                                  widget.capsLabel!.toUpperCase(),
+                                  style: V3Text.widgetCaps.copyWith(
+                                    color: V3Colors.graphite,
+                                  ),
+                                ),
+                                const SizedBox(height: V3Space.sm),
+                              ],
+                              if (widget.title != null) ...[
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    widget.title!,
+                                    style: V3Text.sheetTitle.copyWith(
+                                      color: V3Colors.ink,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: V3Space.md),
+                              ],
+                              widget.child,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (widget.showGrabber)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: Semantics(
+                          container: true,
+                          button: widget.onDismiss != null,
+                          label: widget.onDismiss != null ? 'Close sheet' : null,
+                          child: GestureDetector(
+                            key: const ValueKey('v3_sheet_grabber'),
+                            behavior: HitTestBehavior.translucent,
+                            onTap: widget.onDismiss,
+                            child: const SizedBox(
+                              width: V3Space.navClearance,
+                              height: V3Size.minTapTarget,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  )
-                else
-                  const SizedBox(height: V3Space.md),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.only(
-                      left: V3Space.pageMargin,
-                      right: V3Space.pageMargin,
-                      bottom: V3Space.lg + safeBottom,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (widget.capsLabel != null) ...[
-                          Text(
-                            widget.capsLabel!.toUpperCase(),
-                            style: V3Text.widgetCaps.copyWith(
-                              color: V3Colors.graphite,
-                            ),
-                          ),
-                          const SizedBox(height: V3Space.navPadding),
-                        ],
-                        if (widget.title != null) ...[
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              widget.title!,
-                              style: V3Text.headline.copyWith(
-                                color: V3Colors.ink,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: V3Space.gridGap),
-                        ],
-                        widget.child,
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                ],
+              ),
             ),
           ),
         ),

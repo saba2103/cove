@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 abstract final class V3Colors {
   /// Page canvas background.
   static const Color bg = Color(0xFFE8E8E8);
-  /// Primary text, active pill fill, and primary icons (15.41:1 on bg).
+  /// Primary text, active pill fill, section header rules, and primary icons (15.41:1 on bg).
   static const Color ink = Color(0xFF111111);
   /// Secondary text and quiet icons (5.21:1 on bg).
   static const Color graphite = Color(0xFF5F5F5F);
@@ -17,17 +17,17 @@ abstract final class V3Colors {
   static const Color mid = Color(0xFF9A9A96);
   /// WCAG 4.5:1 substitute for color.mid on bg (4.56:1), mist (5.08:1), and paper (5.59:1) for small grey text.
   static const Color midText = Color(0xFF686865);
-  /// WCAG 3.0:1 substitute for color.mid / color.line on bg (3.06:1), mist (3.41:1), and paper (3.75:1) for interactive borders and non-text marks.
+  /// WCAG 3.0:1 substitute for color.mid / color.ghost / color.line on bg (3.06:1), mist (3.41:1), and paper (3.75:1) for interactive borders and non-text marks.
   static const Color midMark = Color(0xFF848480);
   /// Raw Figma ghost grey (1.52:1 on bg). Decorative tracks and faint ticks only — use ghostLarge for 26dp headline line 2.
   static const Color ghost = Color(0xFFBEBEBB);
   /// WCAG 3.0:1 large-text substitute for color.ghost on bg (3.72:1), mist (4.14:1), and paper (4.56:1) for 24dp+ regular or 18.66dp+ bold text.
   static const Color ghostLarge = Color(0xFF767672);
-  /// Decorative hairline rules and separators (1.26:1 on bg). Use midMark for interactive control boundaries.
+  /// Decorative hairline rules and row separators (1.26:1 on bg). Use midMark for interactive control boundaries.
   static const Color line = Color(0xFFD0D0CD);
   /// Soft warm off-white surface and mist card variant.
   static const Color mist = Color(0xFFF4F4F2);
-  /// White card, floating bar surface, and white text on ink (18.88:1) or burnt (5.64:1).
+  /// White card, floating bar surface, secondary button fill, and white text on ink (18.88:1) or burnt (5.64:1).
   static const Color paper = Color(0xFFFFFFFF);
   /// Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1).
   static const Color burnt = Color(0xFFB3430F);
@@ -109,21 +109,27 @@ abstract final class V3Colors {
 
 /// Light-only device-scale tokens from design/tokens.v3.json (radius).
 abstract final class V3Radius {
-  /// Leading 40dp rounded-square icon plate.
+  /// Leading 40dp/36dp rounded-square icon plate (486:11963, 486:8109).
   static const double iconPlate = 12.0;
-  /// Widget card corner radius.
+  /// Widget card corner radius (486:11478).
   static const double card = 14.0;
-  /// Header month pill corner radius.
+  /// Menu item highlight plate and avatar-chip corner radius (486:8108, 486:14089).
+  static const double menuItem = 16.0;
+  /// 36dp chip and small button corner radius (486:14108, 486:8139).
+  static const double chip = 18.0;
+  /// 38dp header month pill corner radius (486:13472).
   static const double monthPill = 19.0;
-  /// Toast / undo bar squircle pill radius.
+  /// Toast / undo bar squircle pill radius (486:16377).
   static const double toast = 22.0;
-  /// Top corners of v3 bottom sheets (handoff sheetTop 24dp).
+  /// Top corners of v3 bottom sheets, compact 48dp buttons, and floating menus (486:11901, 486:14144, 486:8105).
   static const double sheet = 24.0;
-  /// Active nav pill indicator radius (52dp height / 2).
+  /// Active nav pill indicator radius (52dp height / 2, 486:7999).
   static const double navIndicator = 26.0;
-  /// Floating nav bar pill radius (64dp height / 2).
+  /// 54dp primary/secondary button pill radius (486:14126, handoff radius.button 27).
+  static const double button = 27.0;
+  /// Floating nav bar pill radius (64dp height / 2, 486:7998).
   static const double navBar = 32.0;
-  /// Full stadium pill radius for chips and buttons.
+  /// Full stadium pill radius.
   static const double pill = 999.0;
   /// Figma corner smoothing (100% squircle via CoveShape).
   static const double smoothing = 1.0;
@@ -132,22 +138,30 @@ abstract final class V3Radius {
 /// Light-only device-scale tokens from design/tokens.v3.json (space).
 abstract final class V3Space {
   static const double xxs = 2.0;
-  /// Tight gap and tick-bar hairline spacing (4dp apart).
+  /// Tight gap, avatar-chip left inset, and tick-bar hairline spacing.
   static const double xs = 4.0;
   /// Inner padding of the 64dp floating nav bar and stacked avatar overlap.
   static const double navPadding = 6.0;
   static const double sm = 8.0;
+  /// Top padding above the 36x4dp sheet grabber (486:11901, 486:14076).
+  static const double sheetTopPadding = 10.0;
   /// Home two-column widget gap, row vertical padding, and nav-to-add-button gap.
   static const double gridGap = 12.0;
-  /// Inner padding of Home widget cards.
+  /// Inner padding of Home widget cards, chip horizontal padding (486:14108), and sheet grabber bottom gap (486:14077).
   static const double cardPadding = 14.0;
   static const double md = 16.0;
+  /// Horizontal padding inside the 42dp toast pill (486:16377).
+  static const double toastHorizontal = 18.0;
   /// Horizontal page margin (353dp content at 393dp frame width) and floating nav bottom margin.
   static const double pageMargin = 20.0;
   static const double lg = 24.0;
   static const double xl = 32.0;
+  /// Bottom padding inside v3 sheets (486:11901, 486:14076).
+  static const double sheetBottom = 34.0;
   /// Page header top offset in the 393dp design frame.
   static const double headerTop = 64.0;
+  /// Toast offset from viewport bottom (16dp above the 64dp nav bar at 20dp margin; 486:16377).
+  static const double toastBottom = 100.0;
   /// Bottom scroll clearance above the 64dp floating nav bar + 20dp margin.
   static const double navClearance = 104.0;
 }
@@ -156,44 +170,68 @@ abstract final class V3Space {
 abstract final class V3Size {
   /// 1dp hairline rules and vertical tick-bar strokes.
   static const double hairline = 1.0;
-  /// Code-drawn icon stroke width and selected chip border.
+  /// Code-drawn icon stroke width and selected chip border (486:14110).
   static const double iconStroke = 1.5;
-  /// Overlap ring separating stacked avatars.
+  /// Overlap ring separating stacked avatars (486:11467).
   static const double avatarRing = 2.0;
-  /// Bottom sheet grabber bar height.
+  /// Bottom sheet grabber bar height (486:11903).
   static const double sheetGrabberHeight = 4.0;
-  /// Inactive nav destination glyph size.
+  /// CTA link arrow, month-pill chevron, and small-add cross size (486:8137, 486:13474, 486:8140).
+  static const double linkArrow = 14.0;
+  /// Row and menu trailing chevron size (486:8120, 486:11969).
+  static const double chevron = 16.0;
+  /// Inline widget/who-paid avatar diameter (486:11065, 486:8452).
+  static const double avatarTiny = 20.0;
+  /// Nav destination and page-header settings/search glyph size (486:8001, 486:11470).
   static const double navIcon = 22.0;
-  /// Compact avatar diameter.
+  /// Chip avatar diameter (486:14091).
   static const double avatarSmall = 24.0;
-  /// Header and stack avatar diameter.
+  /// Plus glyph size inside the 64dp burnt Add circle (486:8014).
+  static const double fabIcon = 24.0;
+  /// Primary Avatar component, Row avatar, and Home header avatar diameter (486:7976, 486:7982, 486:11466).
+  static const double avatar = 28.0;
+  /// 32dp avatar stack diameter.
   static const double avatarMedium = 32.0;
-  /// Visual height of v3 filter/selection chips (inside 48dp hit target).
+  /// Visual height of v3 chips (486:14108).
   static const double chipHeight = 36.0;
-  /// Bottom sheet grabber bar width.
+  /// Menu item 36dp rounded-square icon plate and small 36dp header + circle (486:8109, 486:8139).
+  static const double menuIconPlate = 36.0;
+  /// Inline card action button visual height (486:11710).
+  static const double buttonSmallHeight = 36.0;
+  /// Bottom sheet grabber bar width (486:11903).
   static const double sheetGrabberWidth = 36.0;
-  /// Visual height of the header month pill (inside 48dp hit target).
+  /// Visual height of the header month pill and Edit Home pill (486:13472, 486:11529).
   static const double monthPillHeight = 38.0;
-  /// Leading rounded-square icon plate and round header icon circle.
+  /// Leading 40dp rounded-square door-row icon plate and header icon button (486:11963, 486:13476).
   static const double iconPlate = 40.0;
   /// Digit font-size floor at which CoveAmount renders U+20B9 at 50% of the digit size.
   static const double rupeeSplitThreshold = 40.0;
   /// Relative U+20B9 scale when digit font-size >= rupeeSplitThreshold.
   static const double rupeeHeroScale = 0.5;
-  /// Minimum accessible interactive target height/width.
+  /// Visual height of the dark ink toast pill (486:16377).
+  static const double toastHeight = 42.0;
+  /// Height of the Section header component below its 1dp ink rule (486:7987).
+  static const double sectionHeight = 44.0;
+  /// Minimum accessible interactive target height/width (>= 44dp handoff floor).
   static const double minTapTarget = 48.0;
-  /// Active black pill height inside the floating nav bar.
+  /// Side-by-side sheet action button height (486:14144, 486:14146).
+  static const double buttonCompactHeight = 48.0;
+  /// Active black pill height inside the floating nav bar (486:7999).
   static const double navIndicatorHeight = 52.0;
-  /// Primary v3 pill button height (>= 48dp).
-  static const double buttonHeight = 52.0;
-  /// Minimum top page reveal above full-height sheets.
+  /// Primary and secondary full-width CTA button height (486:14126, handoff size.button 54).
+  static const double buttonHeight = 54.0;
+  /// Minimum top page reveal above full-height sheets (486:16387).
   static const double sheetTopClearance = 54.0;
-  /// Minimum height of a v3 list row.
+  /// Minimum height of a single-line v3 list row.
   static const double rowMinHeight = 56.0;
-  /// Floating white nav bar height.
+  /// Standard two-line Row component height (486:7981).
+  static const double rowHeight = 64.0;
+  /// Floating white nav bar height (486:7998).
   static const double navBarHeight = 64.0;
-  /// Detached burnt Add circle diameter.
+  /// Detached burnt Add circle diameter (486:8013).
   static const double addButton = 64.0;
+  /// More profile hero avatar size (486:11955).
+  static const double avatarHero = 72.0;
   /// Reference content width at 393dp viewport (393 - 2 * 20).
   static const double contentDesignWidth = 353.0;
   /// Figma reference frame width.
@@ -216,22 +254,28 @@ abstract final class V3Shadow {
   static const List<BoxShadow> sheet = [
     BoxShadow(offset: Offset(0.0, -10.0), blurRadius: 30.0, spreadRadius: 0.0, color: Color(0x1F000000)),
   ];
+  /// Floating menu card drop shadow: 0 10 15 rgba(0, 0, 0, 0.12) (486:8105).
+  static const List<BoxShadow> menu = [
+    BoxShadow(offset: Offset(0.0, 10.0), blurRadius: 15.0, spreadRadius: 0.0, color: Color(0x1F000000)),
+  ];
 }
 
 /// Motion durations and easing curves authored in design/tokens.v3.json.
 abstract final class V3Motion {
   /// Short eased fill and micro-interaction duration (150ms).
   static const Duration quick = Duration(milliseconds: 150);
-  /// Floating nav active pill indicator transition (200ms).
-  static const Duration nav = Duration(milliseconds: 200);
   /// Chart and progress bar eased fill duration (150-250ms window).
   static const Duration chart = Duration(milliseconds: 220);
-  /// Bottom sheet entrance and exit duration (320ms).
-  static const Duration sheet = Duration(milliseconds: 320);
+  /// Bottom sheet entrance and exit duration (340ms, handoff motion.sheet).
+  static const Duration sheet = Duration(milliseconds: 340);
+  /// Floating nav active pill indicator glide duration (450ms, handoff motion.tabPill).
+  static const Duration nav = Duration(milliseconds: 450);
   /// Default auto-dismiss duration for v3 toasts (3.2s).
   static const Duration toast = Duration(milliseconds: 3200);
-  /// Standard eased motion curve.
-  static const Curve easing = Cubic(0.2, 0.0, 0.0, 1.0);
+  /// Sheet and surface deceleration curve (cubic-bezier(.2, .8, .2, 1)).
+  static const Curve easing = Cubic(0.2, 0.8, 0.2, 1.0);
+  /// Nav pill glide and tab slide curve (cubic-bezier(.22, 1, .36, 1)).
+  static const Curve flowOut = Cubic(0.22, 1.0, 0.36, 1.0);
   /// Collapses [duration] to [Duration.zero] when Reduce Motion is enabled.
   static Duration resolve(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
@@ -242,7 +286,7 @@ abstract final class V3Motion {
 abstract final class V3TypeTokens {
   static const String familyUi = 'Urbanist';
   static const String familyMono = 'SpaceMonoCove';
-  /// Page header title (Urbanist Bold 32, tracking -0.48dp).
+  /// Page header title (Urbanist Bold 32, tracking -0.48dp; 486:13471).
   static const TextStyle pageTitle = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
@@ -251,7 +295,16 @@ abstract final class V3TypeTokens {
     height: 1.125,
     letterSpacing: -0.48,
   );
-  /// Home two-line headline (Urbanist SemiBold 26, height 1.18).
+  /// Sheet heading (snapped from Figma 28 Bold in 486:11904/486:14084 to handoff sheetTitle 26 Bold).
+  static const TextStyle sheetTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 26.0,
+    fontWeight: FontWeight.w700,
+    height: 1.230769,
+    letterSpacing: -0.26,
+  );
+  /// Home two-line headline (Urbanist SemiBold 26, height 1.18; 486:11473).
   static const TextStyle headline = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
@@ -260,7 +313,7 @@ abstract final class V3TypeTokens {
     height: 1.18,
     letterSpacing: 0.0,
   );
-  /// Primary row title (Urbanist SemiBold 17/20).
+  /// Primary row and button title (Urbanist SemiBold 17/20; 486:7984, 486:14127).
   static const TextStyle rowTitle = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
@@ -278,7 +331,7 @@ abstract final class V3TypeTokens {
     height: 1.294118,
     letterSpacing: 0.0,
   );
-  /// Plan / display card title (snapped from Figma 20 to handoff display step 22, Urbanist Bold, -1% tracking).
+  /// Plan / display card title (snapped from Figma 20 to handoff display step 22, Urbanist Bold, -1% tracking; 486:11067).
   static const TextStyle planTitle = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
@@ -287,25 +340,34 @@ abstract final class V3TypeTokens {
     height: 1.272727,
     letterSpacing: -0.22,
   );
-  /// Pill, chip, and active nav label (Urbanist SemiBold 15).
+  /// Pill, selected chip, and active nav label (Urbanist SemiBold 15/18; 486:8003, 486:11531).
   static const TextStyle pill = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
     fontSize: 15.0,
     fontWeight: FontWeight.w600,
+    height: 1.2,
+    letterSpacing: 0.0,
+  );
+  /// Row meta sub-line, unselected chip, and toast message (snapped from Figma 14-15 Medium to handoff secondary 15 Medium; 486:7985, 486:16378).
+  static const TextStyle secondary = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 15.0,
+    fontWeight: FontWeight.w500,
     height: 1.333333,
     letterSpacing: 0.0,
   );
-  /// Small secondary / meta copy (snapped from Figma 12 to handoff word step 13, Urbanist Medium).
+  /// Compact meta and menu sub-line (snapped from Figma 12-13 Medium to handoff word step 13; 486:8119, 486:11929).
   static const TextStyle small = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
     fontSize: 13.0,
     fontWeight: FontWeight.w500,
-    height: 1.384615,
+    height: 1.230769,
     letterSpacing: 0.0,
   );
-  /// Widget uppercase header label (snapped from Figma 11 to 12 floor, Urbanist Bold, +8% tracking).
+  /// Widget and sheet field uppercase label (snapped from Figma 11-12 Bold to 12, +8% tracking; 486:8107, 486:14086).
   static const TextStyle widgetCaps = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
@@ -314,7 +376,7 @@ abstract final class V3TypeTokens {
     height: 1.333333,
     letterSpacing: 0.96,
   );
-  /// Quiet uppercase label (snapped from Figma 10 Bold to handoff capsLabel 12 SemiBold, +7% tracking).
+  /// Quiet uppercase label (snapped from Figma 10 Bold to handoff capsLabel 12 SemiBold, +7% tracking; 486:13484).
   static const TextStyle tinyCaps = TextStyle(
     fontFamily: 'Urbanist',
     fontFamilyFallback: ['SpaceMonoCove'],
@@ -323,7 +385,7 @@ abstract final class V3TypeTokens {
     height: 1.333333,
     letterSpacing: 0.84,
   );
-  /// Hero figure (SpaceMonoCove Medium 42, tracking -2.52dp; U+20B9 rendered at 50%).
+  /// Hero figure (SpaceMonoCove Medium 42, tracking -2.52dp; U+20B9 rendered at 50%; 486:10582).
   static const TextStyle monoHero = TextStyle(
     fontFamily: 'SpaceMonoCove',
     fontSize: 42.0,
@@ -332,7 +394,7 @@ abstract final class V3TypeTokens {
     letterSpacing: -2.52,
     fontFeatures: [FontFeature.tabularFigures()],
   );
-  /// Home widget figure (snapped from Figma 34 to handoff display step 32, SpaceMonoCove Regular, -5% tracking).
+  /// Home widget figure (snapped from Figma 34 to handoff display step 32, SpaceMonoCove Regular, -5% tracking; 486:11060).
   static const TextStyle monoWidget = TextStyle(
     fontFamily: 'SpaceMonoCove',
     fontSize: 32.0,
@@ -341,7 +403,7 @@ abstract final class V3TypeTokens {
     letterSpacing: -1.6,
     fontFeatures: [FontFeature.tabularFigures()],
   );
-  /// Card figure (SpaceMonoCove Regular 26, tracking -1.30dp).
+  /// Card and sheet figure (SpaceMonoCove Regular 26, tracking -1.30dp; 486:14084).
   static const TextStyle monoCard = TextStyle(
     fontFamily: 'SpaceMonoCove',
     fontSize: 26.0,
@@ -350,7 +412,7 @@ abstract final class V3TypeTokens {
     letterSpacing: -1.3,
     fontFeatures: [FontFeature.tabularFigures()],
   );
-  /// Big mono readout (SpaceMonoCove Medium 44, tracking -1.76dp; U+20B9 rendered at 50%).
+  /// Big mono readout (SpaceMonoCove Medium 44, tracking -1.76dp; U+20B9 rendered at 50%; 486:11301).
   static const TextStyle monoBig = TextStyle(
     fontFamily: 'SpaceMonoCove',
     fontSize: 44.0,
@@ -359,7 +421,16 @@ abstract final class V3TypeTokens {
     letterSpacing: -1.76,
     fontFeatures: [FontFeature.tabularFigures()],
   );
-  /// Spends category and row amounts (SpaceMonoCove SemiBold 15, -2% tracking).
+  /// Standard Row trailing amount (SpaceMonoCove Regular 17/20, -2% tracking; 486:7986, 486:13524, handoff rowAmount).
+  static const TextStyle monoAmount = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 17.0,
+    fontWeight: FontWeight.w400,
+    height: 1.176471,
+    letterSpacing: -0.34,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Compact Spends ranked/stat amounts (SpaceMonoCove SemiBold 15/20, -2% tracking; 486:8511).
   static const TextStyle monoRow = TextStyle(
     fontFamily: 'SpaceMonoCove',
     fontSize: 15.0,
@@ -377,12 +448,12 @@ abstract final class V3TypeTokens {
     letterSpacing: 0.84,
     fontFeatures: [FontFeature.tabularFigures()],
   );
-  /// Budget/Left captions, compact pills, and chart bar labels (snapped from Figma 12-14 to 13, SpaceMonoCove Medium).
+  /// Section readout, share %, and compact pills (snapped from Figma 12-13 to 13, SpaceMonoCove Medium; 486:7989, 486:13489).
   static const TextStyle monoSmall = TextStyle(
     fontFamily: 'SpaceMonoCove',
     fontSize: 13.0,
     fontWeight: FontWeight.w500,
-    height: 1.384615,
+    height: 1.230769,
     letterSpacing: -0.26,
     fontFeatures: [FontFeature.tabularFigures()],
   );
