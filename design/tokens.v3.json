@@ -24,7 +24,10 @@
     "line":       {"$type":"color","$value":"#d0d0cd","$description":"Decorative hairline rules and separators (1.26:1 on bg). Use midMark for interactive control boundaries."},
     "mist":       {"$type":"color","$value":"#f4f4f2","$description":"Soft warm off-white surface and mist card variant."},
     "paper":      {"$type":"color","$value":"#ffffff","$description":"White card, floating bar surface, and white text on ink (18.88:1) or burnt (5.64:1)."},
-    "burnt":      {"$type":"color","$value":"#b3430f","$description":"Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1)."}
+    "burnt":      {"$type":"color","$value":"#b3430f","$description":"Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1)."},
+    "goodTint":   {"$type":"color","$value":"#eef4ea","$description":"Soft celebration green wash for good-tint widget cards (e.g. Bills all paid)."},
+    "scrim":      {"$type":"color","$value":"#1111116B","$description":"42% ink dim backdrop behind bottom sheets and modal overlays."},
+    "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."}
   },
 
   "status": {
@@ -71,8 +74,9 @@
     "iconPlate":    {"$type":"dimension","$value":"12dp","$description":"Leading 40dp rounded-square icon plate."},
     "card":         {"$type":"dimension","$value":"14dp","$description":"Widget card corner radius."},
     "monthPill":    {"$type":"dimension","$value":"19dp","$description":"Header month pill corner radius."},
+    "toast":        {"$type":"dimension","$value":"22dp","$description":"Toast / undo bar squircle pill radius."},
+    "sheet":        {"$type":"dimension","$value":"24dp","$description":"Top corners of v3 bottom sheets (handoff sheetTop 24dp)."},
     "navIndicator": {"$type":"dimension","$value":"26dp","$description":"Active nav pill indicator radius (52dp height / 2)."},
-    "sheet":        {"$type":"dimension","$value":"28dp","$description":"Top corners of v3 bottom sheets."},
     "navBar":       {"$type":"dimension","$value":"32dp","$description":"Floating nav bar pill radius (64dp height / 2)."},
     "pill":         {"$type":"dimension","$value":"999dp","$description":"Full stadium pill radius for chips and buttons."},
     "smoothing":    {"$type":"number","$value":1.0,"$description":"Figma corner smoothing (100% squircle via CoveShape)."}
@@ -81,9 +85,10 @@
   "space": {
     "xxs":          {"$type":"dimension","$value":"2dp"},
     "xs":           {"$type":"dimension","$value":"4dp","$description":"Tight gap and tick-bar hairline spacing (4dp apart)."},
-    "navPadding":   {"$type":"dimension","$value":"6dp","$description":"Inner padding of the 64dp floating nav bar."},
+    "navPadding":   {"$type":"dimension","$value":"6dp","$description":"Inner padding of the 64dp floating nav bar and stacked avatar overlap."},
     "sm":           {"$type":"dimension","$value":"8dp"},
-    "gridGap":      {"$type":"dimension","$value":"12dp","$description":"Home two-column widget gap and nav-to-add-button gap."},
+    "gridGap":      {"$type":"dimension","$value":"12dp","$description":"Home two-column widget gap, row vertical padding, and nav-to-add-button gap."},
+    "cardPadding":  {"$type":"dimension","$value":"14dp","$description":"Inner padding of Home widget cards."},
     "md":           {"$type":"dimension","$value":"16dp"},
     "pageMargin":   {"$type":"dimension","$value":"20dp","$description":"Horizontal page margin (353dp content at 393dp frame width) and floating nav bottom margin."},
     "lg":           {"$type":"dimension","$value":"24dp"},
@@ -94,15 +99,23 @@
 
   "size": {
     "hairline":           {"$type":"dimension","$value":"1dp","$description":"1dp hairline rules and vertical tick-bar strokes."},
-    "iconStroke":         {"$type":"dimension","$value":"1.5dp","$description":"Code-drawn icon stroke width (round caps)."},
+    "iconStroke":         {"$type":"dimension","$value":"1.5dp","$description":"Code-drawn icon stroke width and selected chip border."},
+    "avatarRing":         {"$type":"dimension","$value":"2dp","$description":"Overlap ring separating stacked avatars."},
+    "sheetGrabberHeight": {"$type":"dimension","$value":"4dp","$description":"Bottom sheet grabber bar height."},
     "navIcon":            {"$type":"dimension","$value":"22dp","$description":"Inactive nav destination glyph size."},
     "avatarSmall":        {"$type":"dimension","$value":"24dp","$description":"Compact avatar diameter."},
     "avatarMedium":       {"$type":"dimension","$value":"32dp","$description":"Header and stack avatar diameter."},
-    "iconPlate":          {"$type":"dimension","$value":"40dp","$description":"Leading rounded-square icon plate on rows."},
+    "chipHeight":         {"$type":"dimension","$value":"36dp","$description":"Visual height of v3 filter/selection chips (inside 48dp hit target)."},
+    "sheetGrabberWidth":  {"$type":"dimension","$value":"36dp","$description":"Bottom sheet grabber bar width."},
+    "monthPillHeight":    {"$type":"dimension","$value":"38dp","$description":"Visual height of the header month pill (inside 48dp hit target)."},
+    "iconPlate":          {"$type":"dimension","$value":"40dp","$description":"Leading rounded-square icon plate and round header icon circle."},
     "rupeeSplitThreshold":{"$type":"dimension","$value":"40dp","$description":"Digit font-size floor at which CoveAmount renders U+20B9 at 50% of the digit size."},
     "rupeeHeroScale":     {"$type":"number","$value":0.5,"$description":"Relative U+20B9 scale when digit font-size >= rupeeSplitThreshold."},
     "minTapTarget":       {"$type":"dimension","$value":"48dp","$description":"Minimum accessible interactive target height/width."},
     "navIndicatorHeight": {"$type":"dimension","$value":"52dp","$description":"Active black pill height inside the floating nav bar."},
+    "buttonHeight":       {"$type":"dimension","$value":"52dp","$description":"Primary v3 pill button height (>= 48dp)."},
+    "sheetTopClearance":  {"$type":"dimension","$value":"54dp","$description":"Minimum top page reveal above full-height sheets."},
+    "rowMinHeight":       {"$type":"dimension","$value":"56dp","$description":"Minimum height of a v3 list row."},
     "navBarHeight":       {"$type":"dimension","$value":"64dp","$description":"Floating white nav bar height."},
     "addButton":          {"$type":"dimension","$value":"64dp","$description":"Detached burnt Add circle diameter."},
     "contentDesignWidth": {"$type":"dimension","$value":"353dp","$description":"Reference content width at 393dp viewport (393 - 2 * 20)."},
@@ -120,6 +133,11 @@
       "$type": "shadow",
       "$value": [{"x": 0, "y": 6, "blur": 18, "spread": 0, "color": "#00000014"}],
       "$description": "Detached Add button shadow: 0 6 18 rgba(0, 0, 0, 0.08)."
+    },
+    "sheet": {
+      "$type": "shadow",
+      "$value": [{"x": 0, "y": -10, "blur": 30, "spread": 0, "color": "#0000001F"}],
+      "$description": "Bottom sheet upward shadow: 0 -10 30 rgba(0, 0, 0, 0.12)."
     }
   },
 
@@ -128,6 +146,7 @@
     "nav":    {"$type":"duration","$value":200,"$description":"Floating nav active pill indicator transition (200ms)."},
     "chart":  {"$type":"duration","$value":220,"$description":"Chart and progress bar eased fill duration (150-250ms window)."},
     "sheet":  {"$type":"duration","$value":320,"$description":"Bottom sheet entrance and exit duration (320ms)."},
+    "toast":  {"$type":"duration","$value":3200,"$description":"Default auto-dismiss duration for v3 toasts (3.2s)."},
     "easing": {"$type":"cubicBezier","$value":[0.2,0.0,0.0,1.0],"$description":"Standard eased motion curve."}
   },
 

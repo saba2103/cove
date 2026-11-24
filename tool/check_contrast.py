@@ -327,7 +327,9 @@ for g, n, expected in RAW_V3_FIGMA_VALUES:
             "keep raw Figma value and add a separate substitute token"
         )
 
-v3_surfaces = {k: v3_rgb('color', k) for k in ('bg', 'mist', 'paper')}
+v3_surfaces = {
+    k: v3_rgb('color', k) for k in ('bg', 'mist', 'paper', 'goodTint')
+}
 
 V3_TEXT = [
     ('color', 'ink'),
@@ -368,8 +370,8 @@ for g, n in V3_TEXT:
     for sn, sv in v3_surfaces.items():
         require(f"v3 text: {g}.{n} on color.{sn}", c, sv, 4.5)
 
-# Raw status.goodText (#3f7a2a) passes small text on mist and paper (fails only on bg at 4.25)
-for sn in ('mist', 'paper'):
+# Raw status.goodText (#3f7a2a) passes small text on mist, paper, and goodTint (fails only on bg at 4.25)
+for sn in ('mist', 'paper', 'goodTint'):
     require(
         f"v3 text: status.goodText on color.{sn}",
         v3_rgb('status', 'goodText'),
@@ -377,7 +379,7 @@ for sn in ('mist', 'paper'):
         4.5,
     )
 
-# Inverse white text (color.paper) on ink pill and burnt action/card fills
+# Inverse white text (color.paper) on ink pill and burnt action/card fills, plus toastUndo on ink
 for fill_name in ('ink', 'burnt'):
     require(
         f"v3 inverse text: color.paper on color.{fill_name}",
@@ -385,6 +387,12 @@ for fill_name in ('ink', 'burnt'):
         v3_rgb('color', fill_name),
         4.5,
     )
+require(
+    "v3 toast undo: color.toastUndo on color.ink",
+    v3_rgb('color', 'toastUndo'),
+    v3_rgb('color', 'ink'),
+    4.5,
+)
 
 for g, n in V3_LARGE_TEXT:
     c = v3_rgb(g, n)

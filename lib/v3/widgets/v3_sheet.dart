@@ -1,0 +1,279 @@
+import 'package:flutter/material.dart';
+
+import '../../core/shape/cove_shape.dart';
+import '../../core/widgets/cove_max_width.dart';
+import '../theme/v3_tokens.dart';
+import '../theme/v3_type.dart';
+
+/// Bottom sheet surface for Cove v3 ("Ancy's Cove").
+///
+/// - Top corners: [V3Radius.sheet] (`24dp` squircle via [CoveShape]).
+/// - Grabber: `36×4dp` ([V3Size.sheetGrabberWidth] × [V3Size.sheetGrabberHeight])
+///   inside a `48dp`-tall accessible drag handle.
+/// - Scrim: [V3Colors.scrim] (`42%` ink dim).
+/// - Drag to dismiss: translates with downward drag and calls [onDismiss] once
+///   the drag exceeds [V3Size.minTapTarget] (`48dp`) or velocity `> 200 px/s`.
+/// - Keyboard-aware: pads the bottom by `MediaQuery.viewInsetsOf(context).bottom`
+///   so open keyboards lift the sheet without hiding inputs or buttons.
+class V3Sheet extends StatefulWidget {
+  final String? capsLabel;
+  final String? title;
+  final Widget child;
+  final bool showGrabber;
+  final VoidCallback? onDismiss;
+  final Color backgroundColor;
+
+  const V3Sheet({
+    super.key,
+    this.capsLabel,
+    this.title,
+    required this.child,
+    this.showGrabber = true,
+    this.onDismiss,
+    this.backgroundColor = V3Colors.bg,
+  });
+
+  /// Presents a modal [V3Sheet] over [V3Colors.scrim] respecting Reduce Motion.
+  static Future<T?> show<T>({
+    required BuildContext context,
+    required WidgetBuilder builder,
+    bool barrierDismissible = true,
+    String barrierLabel = 'Dismiss sheet',
+  }) {
+    final duration = V3Motion.resolve(context, V3Motion.sheet);
+
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierLabel: barrierLabel,
+      barrierColor: V3Colors.scrim,
+      transitionDuration: duration,
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: CoveMaxWidth.constraintsFor(dialogContext),
+            child: Material(
+              type: MaterialType.transparency,
+              child: builder(dialogContext),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+        if (duration == Duration.zero) return child;
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: V3Motion.easing,
+          reverseCurve: V3Motion.easing.flipped,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
+    );
+  }
+
+  @override
+  State<V3Sheet> createState() => _V3SheetState();
+}
+
+class _V3SheetState extends State<V3Sheet> {
+  double _dragOffset = 0.0;
+  bool _dragging = false;
+
+  static const double _kFlingVelocityThreshold = 200.0;
+
+  void _handleDragStart(DragStartDetails _) {
+    if (widget.onDismiss == null) return;
+    setState(() => _dragging = true);
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (widget.onDismiss == null) return;
+    final next = (_dragOffset + (details.primaryDelta ?? 0.0)).clamp(
+      0.0,
+      double.infinity,
+    );
+    setState(() => _dragOffset = next);
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (widget.onDismiss == null) return;
+    final velocity = details.primaryVelocity ?? 0.0;
+    final shouldDismiss = _dragOffset >= V3Size.minTapTarget ||
+        velocity > _kFlingVelocityThreshold;
+    setState(() {
+      _dragging = false;
+      _dragOffset = 0.0;
+    });
+    if (shouldDismiss) {
+      widget.onDismiss?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final maxSheetHeight = screenHeight > V3Size.sheetTopClearance * 2
+        ? screenHeight - V3Size.sheetTopClearance
+        : screenHeight;
+    final snapDuration = _dragging
+        ? Duration.zero
+        : V3Motion.resolve(context, V3Motion.quick);
+
+    final sheetContainer = AnimatedSlide(
+      duration: snapDuration,
+      curve: V3Motion.easing,
+      offset: Offset.zero,
+      child: Transform.translate(
+        offset: Offset(0, _dragOffset),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxSheetHeight),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.only(bottom: keyboardInset),
+              decoration: CoveShape.topDecoration(
+                V3Radius.sheet,
+                color: widget.backgroundColor,
+                smoothing: V3Radius.smoothing,
+              ),
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.showGrabber)
+                  Semantics(
+                    container: true,
+                    button: widget.onDismiss != null,
+                    label: widget.onDismiss != null ? 'Close sheet' : null,
+                    child: GestureDetector(
+                      key: const ValueKey('v3_sheet_grabber'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: widget.onDismiss,
+                      child: SizedBox(
+                        height: V3Size.minTapTarget,
+                        child: Center(
+                          child: Container(
+                            width: V3Size.sheetGrabberWidth,
+                            height: V3Size.sheetGrabberHeight,
+                            decoration: CoveShape.decoration(
+                              V3Radius.pill,
+                              color: V3Colors.midMark,
+                              smoothing: V3Radius.smoothing,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(height: V3Space.md),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      left: V3Space.pageMargin,
+                      right: V3Space.pageMargin,
+                      bottom: V3Space.lg + safeBottom,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.capsLabel != null) ...[
+                          Text(
+                            widget.capsLabel!.toUpperCase(),
+                            style: V3Text.widgetCaps.copyWith(
+                              color: V3Colors.graphite,
+                            ),
+                          ),
+                          const SizedBox(height: V3Space.navPadding),
+                        ],
+                        if (widget.title != null) ...[
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              widget.title!,
+                              style: V3Text.headline.copyWith(
+                                color: V3Colors.ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: V3Space.gridGap),
+                        ],
+                        widget.child,
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (widget.onDismiss == null) {
+      return sheetContainer;
+    }
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: _handleDragStart,
+      onVerticalDragUpdate: _handleDragUpdate,
+      onVerticalDragEnd: _handleDragEnd,
+      child: sheetContainer,
+    );
+  }
+}
+
+/// Deterministic composition of a [V3Sheet] over [V3Colors.scrim] and a
+/// [background] widget (used by goldens and inline sheet previews).
+class V3SheetBackdrop extends StatelessWidget {
+  final Widget background;
+  final V3Sheet sheet;
+  final VoidCallback? onScrimTap;
+
+  const V3SheetBackdrop({
+    super.key,
+    required this.background,
+    required this.sheet,
+    this.onScrimTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        background,
+        Semantics(
+          button: onScrimTap != null,
+          label: onScrimTap != null ? 'Dismiss sheet' : null,
+          child: GestureDetector(
+            key: const ValueKey('v3_sheet_scrim'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onScrimTap,
+            child: const ColoredBox(color: V3Colors.scrim),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: CoveMaxWidth.constraintsFor(context),
+            child: sheet,
+          ),
+        ),
+      ],
+    );
+  }
+}

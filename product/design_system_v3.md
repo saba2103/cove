@@ -98,3 +98,19 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
 - **Negatives**: true minus `U+2212` (`−`) before the currency symbol (`−₹2.3K`), colour applied by caller.
 - **`CoveAmount` (`lib/v3/widgets/cove_amount.dart`)**: renders `₹` at `50%` of digit `fontSize` when `fontSize >= 40dp` and `100%` below `40dp`, always in `SpaceMonoCove` with tabular figures, scaling with `MediaQuery.textScalerOf(context)`.
 - **Percent shares (`largestRemainderShares`)**: Hamilton largest-remainder whole-number shares summing to `100`.
+
+---
+
+## 5. Core Surfaces & Interactive Primitives (`lib/v3/widgets/`)
+
+All v3 surfaces use `CoveShape` (`100%` squircle smoothing) for rounded corners, respect system text scaling, and enforce `>= 48×48dp` (`V3Size.minTapTarget`) hit targets with `Semantics` roles and tap actions:
+
+- **`V3Scaffold` (`v3_scaffold.dart`)**: `V3Colors.bg` (`#E8E8E8`) canvas, `20dp` (`V3Space.pageMargin`) side margins, safe-area-aware header slot starting `64dp` (`V3Space.headerTop`) from the top (`max(64, topInset + 16)`), bottom nav scroll clearance (`V3Space.navClearance + bottomInset`), and `CoveMaxWidth` (`420dp`) centring on viewports `>= 600dp`.
+- **`V3PageHeader` (`v3_page_header.dart`)**: `V3Text.pageTitle` (`Semantics(header: true)`) on the left with optional `V3HeaderMonthPill`, `V3AvatarStack`, or `V3HeaderIconButton` (`+` round button / settings icon) on the right.
+- **`V3WidgetCard` (`v3_widget_card.dart`)**: `14dp` (`V3Radius.card`) squircle card with variants `paper` (`#FFFFFF`), `mist` (`#F4F4F2`), `burnt` (`#B3430F`, white text), and `goodTint` (`#EEF4EA`, `16.87:1` ink / `4.66:1` `goodText`), plus optional Material ripple and `Semantics(button: true)`.
+- **`V3Sheet` & `V3SheetBackdrop` (`v3_sheet.dart`)**: bottom sheet with `24dp` (`V3Radius.sheet`) squircle top corners, `36×4dp` grabber inside a `48dp` handle, `42%` ink scrim (`V3Colors.scrim`), downward drag-to-dismiss, and keyboard-aware `MediaQuery.viewInsetsOf(context).bottom` lift.
+- **`V3Section` (`v3_section.dart`)**: `1dp` hairline rule + uppercase `V3Text.widgetCaps` header + optional right `V3Text.monoSmall` readout.
+- **`V3Button` (`v3_button.dart`) & `V3Chip` (`v3_chip.dart`)**: stadium squircle pills (`V3Radius.pill`). `V3Button.primary` uses `V3Colors.burnt` fill + white text at `52dp` (`>= 48dp`) height; `secondary` uses `1dp` `V3Colors.midMark` outline on `paper`; `quiet` is text-only. `V3Chip` uses `V3Colors.ink` fill when `selected == true` inside a `48×48dp` hit target.
+- **`V3Row` (`v3_row.dart`)**: `V3Text.rowTitle`, optional `V3Text.small` sub-line, trailing widget, `1dp` `V3Colors.line` separator, adaptive `CoveReflowRow` stacking when text is scaled, and optional `40×40dp` (`V3Size.iconPlate`) white squircle icon plate (`12dp` `V3Radius.iconPlate`).
+- **`V3AvatarStack` (`v3_avatar_stack.dart`)**: 1 or 2 overlapping circular avatars (`24dp` `s24` and `32dp` `s32`, `6dp` overlap with `2dp` separator ring). Profile photos already exist in the data layer on **`UserProfileState.avatarUrl`** (`lib/features/profile/user_profile_controller.dart`) and **`PartnerProfileState.avatarUrl`** (`lib/features/profile/partner_profile_controller.dart`); `V3AvatarPerson` resolves photos from both profile states and falls back cleanly to uppercase initials (`V3Colors.ink` / `V3Colors.graphite`) when unset or offline.
+- **`V3Toast` & `V3ToastHost` (`v3_toast.dart`)**: `22dp` (`V3Radius.toast`) `V3Colors.ink` squircle pill with white `V3Text.pill` copy and `#F2B68F` (`V3Colors.toastUndo`, `10.75:1` on `ink`) `Undo` button (`>= 48×48dp`), reusing `CoveToastEntry` and WCAG 2.2.1 focus-pause + `20s` accessible-navigation extension (`3.2s` default).

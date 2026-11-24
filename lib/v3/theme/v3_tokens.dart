@@ -31,6 +31,12 @@ abstract final class V3Colors {
   static const Color paper = Color(0xFFFFFFFF);
   /// Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1).
   static const Color burnt = Color(0xFFB3430F);
+  /// Soft celebration green wash for good-tint widget cards (e.g. Bills all paid).
+  static const Color goodTint = Color(0xFFEEF4EA);
+  /// 42% ink dim backdrop behind bottom sheets and modal overlays.
+  static const Color scrim = Color(0x6B111111);
+  /// Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink).
+  static const Color toastUndo = Color(0xFFF2B68F);
   /// Positive state mark, ticked dots, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper).
   static const Color good = Color(0xFF56933A);
   /// Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg).
@@ -109,10 +115,12 @@ abstract final class V3Radius {
   static const double card = 14.0;
   /// Header month pill corner radius.
   static const double monthPill = 19.0;
+  /// Toast / undo bar squircle pill radius.
+  static const double toast = 22.0;
+  /// Top corners of v3 bottom sheets (handoff sheetTop 24dp).
+  static const double sheet = 24.0;
   /// Active nav pill indicator radius (52dp height / 2).
   static const double navIndicator = 26.0;
-  /// Top corners of v3 bottom sheets.
-  static const double sheet = 28.0;
   /// Floating nav bar pill radius (64dp height / 2).
   static const double navBar = 32.0;
   /// Full stadium pill radius for chips and buttons.
@@ -126,11 +134,13 @@ abstract final class V3Space {
   static const double xxs = 2.0;
   /// Tight gap and tick-bar hairline spacing (4dp apart).
   static const double xs = 4.0;
-  /// Inner padding of the 64dp floating nav bar.
+  /// Inner padding of the 64dp floating nav bar and stacked avatar overlap.
   static const double navPadding = 6.0;
   static const double sm = 8.0;
-  /// Home two-column widget gap and nav-to-add-button gap.
+  /// Home two-column widget gap, row vertical padding, and nav-to-add-button gap.
   static const double gridGap = 12.0;
+  /// Inner padding of Home widget cards.
+  static const double cardPadding = 14.0;
   static const double md = 16.0;
   /// Horizontal page margin (353dp content at 393dp frame width) and floating nav bottom margin.
   static const double pageMargin = 20.0;
@@ -146,15 +156,25 @@ abstract final class V3Space {
 abstract final class V3Size {
   /// 1dp hairline rules and vertical tick-bar strokes.
   static const double hairline = 1.0;
-  /// Code-drawn icon stroke width (round caps).
+  /// Code-drawn icon stroke width and selected chip border.
   static const double iconStroke = 1.5;
+  /// Overlap ring separating stacked avatars.
+  static const double avatarRing = 2.0;
+  /// Bottom sheet grabber bar height.
+  static const double sheetGrabberHeight = 4.0;
   /// Inactive nav destination glyph size.
   static const double navIcon = 22.0;
   /// Compact avatar diameter.
   static const double avatarSmall = 24.0;
   /// Header and stack avatar diameter.
   static const double avatarMedium = 32.0;
-  /// Leading rounded-square icon plate on rows.
+  /// Visual height of v3 filter/selection chips (inside 48dp hit target).
+  static const double chipHeight = 36.0;
+  /// Bottom sheet grabber bar width.
+  static const double sheetGrabberWidth = 36.0;
+  /// Visual height of the header month pill (inside 48dp hit target).
+  static const double monthPillHeight = 38.0;
+  /// Leading rounded-square icon plate and round header icon circle.
   static const double iconPlate = 40.0;
   /// Digit font-size floor at which CoveAmount renders U+20B9 at 50% of the digit size.
   static const double rupeeSplitThreshold = 40.0;
@@ -164,6 +184,12 @@ abstract final class V3Size {
   static const double minTapTarget = 48.0;
   /// Active black pill height inside the floating nav bar.
   static const double navIndicatorHeight = 52.0;
+  /// Primary v3 pill button height (>= 48dp).
+  static const double buttonHeight = 52.0;
+  /// Minimum top page reveal above full-height sheets.
+  static const double sheetTopClearance = 54.0;
+  /// Minimum height of a v3 list row.
+  static const double rowMinHeight = 56.0;
   /// Floating white nav bar height.
   static const double navBarHeight = 64.0;
   /// Detached burnt Add circle diameter.
@@ -186,6 +212,10 @@ abstract final class V3Shadow {
   static const List<BoxShadow> addButton = [
     BoxShadow(offset: Offset(0.0, 6.0), blurRadius: 18.0, spreadRadius: 0.0, color: Color(0x14000000)),
   ];
+  /// Bottom sheet upward shadow: 0 -10 30 rgba(0, 0, 0, 0.12).
+  static const List<BoxShadow> sheet = [
+    BoxShadow(offset: Offset(0.0, -10.0), blurRadius: 30.0, spreadRadius: 0.0, color: Color(0x1F000000)),
+  ];
 }
 
 /// Motion durations and easing curves authored in design/tokens.v3.json.
@@ -198,6 +228,8 @@ abstract final class V3Motion {
   static const Duration chart = Duration(milliseconds: 220);
   /// Bottom sheet entrance and exit duration (320ms).
   static const Duration sheet = Duration(milliseconds: 320);
+  /// Default auto-dismiss duration for v3 toasts (3.2s).
+  static const Duration toast = Duration(milliseconds: 3200);
   /// Standard eased motion curve.
   static const Curve easing = Cubic(0.2, 0.0, 0.0, 1.0);
   /// Collapses [duration] to [Duration.zero] when Reduce Motion is enabled.

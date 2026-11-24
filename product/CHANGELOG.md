@@ -7,6 +7,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-alpha.1]
 
 ### Added
+- **Phase 0 (`V3.0c`) — Core Light-Only Surfaces, Interactive Primitives & Multi-Width Goldens (`Nov 24, 2026`)**:
+  - *Outcome*:
+    - Built the core v3 surface and control primitives in [`lib/v3/widgets/`](../lib/v3/widgets/), 100% token-backed (`V3Colors`, `V3Radius`, `V3Space`, `V3Size`, `V3Shadow`, `V3Motion`, `V3Text`) and squircle-shaped via `CoveShape`:
+      - [`V3Scaffold`](../lib/v3/widgets/v3_scaffold.dart): `V3Colors.bg` canvas, `20dp` horizontal margin, safe-area-aware `64dp` header top offset, floating-nav bottom scroll clearance, and `CoveMaxWidth` (`420dp`) centring on wide viewports (`>= 600dp`).
+      - [`V3PageHeader`](../lib/v3/widgets/v3_page_header.dart) (`V3Text.pageTitle` + `V3HeaderMonthPill` and `V3HeaderIconButton` `+` / settings trailing actions).
+      - [`V3WidgetCard`](../lib/v3/widgets/v3_widget_card.dart): `paper`, `mist`, `burnt` (white text), and `goodTint` (`#EEF4EA`) variants at `14dp` squircle radius with optional Material ripple, `48×48dp` min target, and `Semantics(button: true)`.
+      - [`V3Sheet`](../lib/v3/widgets/v3_sheet.dart) & `V3SheetBackdrop`: `24dp` squircle top corners, `36×4dp` grabber inside a `48dp` handle, `42%` ink scrim, downward drag-to-dismiss, and keyboard-inset (`viewInsets.bottom`) padding.
+      - [`V3Section`](../lib/v3/widgets/v3_section.dart) (`1dp` hairline rule + uppercase `V3Text.widgetCaps` label + optional right readout), [`V3Button`](../lib/v3/widgets/v3_button.dart) (`primary` burnt pill `52dp >= 48dp`, `secondary` outlined pill, `quiet` text action), [`V3Chip`](../lib/v3/widgets/v3_chip.dart) (pill with `V3Colors.ink` selected fill inside a `48×48dp` target), and [`V3Row`](../lib/v3/widgets/v3_row.dart) (title, sub-line, trailing, `1dp` separator, adaptive text-scale reflow, and optional `40×40dp` white rounded-square icon plate).
+      - [`V3AvatarStack`](../lib/v3/widgets/v3_avatar_stack.dart): 1–2 overlapping `24dp` or `32dp` avatars resolving profile photos from `UserProfileState.avatarUrl` and `PartnerProfileState.avatarUrl` with crisp uppercase initials fallback.
+      - [`V3Toast`](../lib/v3/widgets/v3_toast.dart) & `V3ToastHost`: restyled `22dp` dark `ink` squircle undo bar with `#F2B68F` (`10.75:1`) `Undo` action reusing `CoveToastEntry` and WCAG 2.2.1 focus-pause + `20s` accessible-navigation timeout logic (`3.2s` default).
+  - *Under the Hood*:
+    - Extended [`design/tokens.v3.json`](../design/tokens.v3.json), [`lib/v3/theme/v3_tokens.dart`](../lib/v3/theme/v3_tokens.dart), and [`tool/check_contrast.py`](../tool/check_contrast.py) with `color.{goodTint,scrim,toastUndo}`, `radius.{sheet,toast}`, `space.cardPadding`, `size.{avatarRing,sheetGrabberHeight,chipHeight,sheetGrabberWidth,monthPillHeight,buttonHeight,sheetTopClearance,rowMinHeight}`, `shadow.sheet`, and `motion.toast`.
+    - Added [`lib/v3/widgets/v3_widgets.dart`](../lib/v3/widgets/v3_widgets.dart), interactive tap/semantics/target-size widget tests in [`test/v3/v3_surfaces_test.dart`](../test/v3/v3_surfaces_test.dart), and 18 light-only fixture goldens across `320`, `411`, and `840` widths in [`test/golden/v3_surfaces_golden_test.dart`](../test/golden/v3_surfaces_golden_test.dart).
 - **Phase 0 (`V3.0b`) — Bundled `Urbanist` + `SpaceMonoCove` Fonts, Snapped `V3Text` Styles & Compact Indian Amounts (`Nov 24, 2026`)**:
   - *Outcome*:
     - Bundled `Urbanist` (`400`/`500`/`600`/`700`) and Saba's custom `SpaceMonoCove` (`400`/`500`/`600`/`700`, native `₹` across all weights) in [`pubspec.yaml`](../pubspec.yaml) alongside the existing v2 fonts, and registered all bundled SIL Open Font Licence texts (`OFL-Urbanist.txt`, `OFL-SpaceMonoCove.txt`, `OFL.txt`) with Flutter's `LicenseRegistry`.
