@@ -266,6 +266,163 @@ for p, l in (('a', 'aLabel'), ('b', 'bLabel')):
         fails.append(f"person.{p} initial across its gradient = {worst:.2f} (need 4.5)")
 # person.both is unfilled: its ring endpoints clear 3:1 or sit beside text.primary ampersand
 
+# 5. Cove v3 light-only tokens (design/tokens.v3.json)
+#    Surfaces: bg (#e8e8e8), mist (#f4f4f2), paper (#ffffff).
+#    Floors:
+#      - normal text >= 4.5:1
+#      - large text (24dp+ regular or 18.66dp+ bold) >= 3.0:1
+#      - meaningful non-text marks & interactive boundaries >= 3.0:1
+#    Raw Figma colours that miss a floor must NOT be altered silently; instead
+#    the raw value is asserted unchanged and its paired accessible substitute
+#    token is verified across bg, mist, and paper.
+v3 = json.load(open(pathlib.Path(__file__).parent.parent / 'design/tokens.v3.json'))
+
+
+def v3_hex(g, n):
+    return v3[g][n]['$value'].lower()
+
+
+def v3_rgb(g, n):
+    return rgb(v3_hex(g, n))
+
+
+RAW_V3_FIGMA_VALUES = [
+    ('color', 'bg', '#e8e8e8'),
+    ('color', 'ink', '#111111'),
+    ('color', 'graphite', '#5f5f5f'),
+    ('color', 'mid', '#9a9a96'),
+    ('color', 'ghost', '#bebebb'),
+    ('color', 'line', '#d0d0cd'),
+    ('color', 'mist', '#f4f4f2'),
+    ('color', 'paper', '#ffffff'),
+    ('color', 'burnt', '#b3430f'),
+    ('status', 'good', '#56933a'),
+    ('status', 'goodText', '#3f7a2a'),
+    ('money', 'billsFill', '#6c8f96'),
+    ('money', 'billsText', '#396d77'),
+    ('category', 'travel', '#165695'),
+    ('category', 'groceries', '#a98822'),
+    ('category', 'health', '#1db4b3'),
+    ('category', 'eatingOut', '#cf7786'),
+    ('category', 'home', '#7160ae'),
+    ('category', 'fuel', '#318dc5'),
+    ('category', 'gifts', '#7b3a6a'),
+    ('category', 'pets', '#a1b866'),
+    ('savings', 'ramp1', '#2f5e1e'),
+    ('savings', 'ramp2', '#3f7a2a'),
+    ('savings', 'ramp3', '#56933a'),
+    ('savings', 'ramp4', '#6fa84f'),
+    ('savings', 'ramp5', '#8eb759'),
+    ('savings', 'ramp6', '#a6c77a'),
+    ('savings', 'ramp7', '#b6d093'),
+    ('savings', 'ramp8', '#bcd39c'),
+    ('savings', 'ramp9', '#cbddb2'),
+]
+
+for g, n, expected in RAW_V3_FIGMA_VALUES:
+    actual = v3_hex(g, n)
+    if actual != expected:
+        fails.append(
+            f"v3 raw design token {g}.{n} changed ({actual} != {expected}); "
+            "keep raw Figma value and add a separate substitute token"
+        )
+
+v3_surfaces = {k: v3_rgb('color', k) for k in ('bg', 'mist', 'paper')}
+
+V3_TEXT = [
+    ('color', 'ink'),
+    ('color', 'graphite'),
+    ('color', 'midText'),
+    ('color', 'burnt'),
+    ('status', 'goodTextOnBg'),
+    ('money', 'billsText'),
+]
+
+V3_LARGE_TEXT = [
+    ('color', 'ghostLarge'),
+    ('status', 'goodText'),
+]
+
+V3_MARKS = [
+    ('color', 'ink'),
+    ('color', 'graphite'),
+    ('color', 'midMark'),
+    ('color', 'burnt'),
+    ('status', 'good'),
+    ('money', 'billsFillMark'),
+    ('category', 'travel'),
+    ('category', 'groceriesMark'),
+    ('category', 'healthMark'),
+    ('category', 'eatingOutMark'),
+    ('category', 'home'),
+    ('category', 'fuelMark'),
+    ('category', 'gifts'),
+    ('category', 'petsMark'),
+    ('savings', 'ramp1'),
+    ('savings', 'ramp2'),
+    ('savings', 'ramp3'),
+]
+
+for g, n in V3_TEXT:
+    c = v3_rgb(g, n)
+    for sn, sv in v3_surfaces.items():
+        require(f"v3 text: {g}.{n} on color.{sn}", c, sv, 4.5)
+
+# Raw status.goodText (#3f7a2a) passes small text on mist and paper (fails only on bg at 4.25)
+for sn in ('mist', 'paper'):
+    require(
+        f"v3 text: status.goodText on color.{sn}",
+        v3_rgb('status', 'goodText'),
+        v3_surfaces[sn],
+        4.5,
+    )
+
+# Inverse white text (color.paper) on ink pill and burnt action/card fills
+for fill_name in ('ink', 'burnt'):
+    require(
+        f"v3 inverse text: color.paper on color.{fill_name}",
+        v3_rgb('color', 'paper'),
+        v3_rgb('color', fill_name),
+        4.5,
+    )
+
+for g, n in V3_LARGE_TEXT:
+    c = v3_rgb(g, n)
+    for sn, sv in v3_surfaces.items():
+        require(f"v3 large text: {g}.{n} on color.{sn}", c, sv, 3.0)
+
+for g, n in V3_MARKS:
+    c = v3_rgb(g, n)
+    for sn, sv in v3_surfaces.items():
+        require(f"v3 mark: {g}.{n} on color.{sn}", c, sv, 3.0)
+
+# Surface-specific passing checks for raw mark colours kept alongside *Mark tokens
+for sn in ('mist', 'paper'):
+    require(
+        f"v3 mark: money.billsFill on color.{sn}",
+        v3_rgb('money', 'billsFill'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 mark: category.groceries on color.{sn}",
+        v3_rgb('category', 'groceries'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 mark: category.fuel on color.{sn}",
+        v3_rgb('category', 'fuel'),
+        v3_surfaces[sn],
+        3.0,
+    )
+require(
+    "v3 mark: category.eatingOut on color.paper",
+    v3_rgb('category', 'eatingOut'),
+    v3_surfaces['paper'],
+    3.0,
+)
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

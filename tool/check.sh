@@ -9,11 +9,11 @@ flutter analyze
 echo "==> token contrast gate"
 python3 tool/check_contrast.py
 
-echo "==> tokens are in sync with design/tokens.json"
+echo "==> tokens are in sync with design/tokens.json and design/tokens.v3.json"
 dart run tool/gen_tokens.dart >/dev/null
-if ! git diff --quiet -- lib/core/theme/cove_tokens.dart; then
-  echo "! cove_tokens.dart is stale or was hand-edited. Commit the regenerated file." >&2
-  git --no-pager diff --stat -- lib/core/theme/cove_tokens.dart >&2
+if ! git diff --quiet -- lib/core/theme/cove_tokens.dart lib/v3/theme/v3_tokens.dart; then
+  echo "! cove_tokens.dart or v3_tokens.dart is stale or was hand-edited. Commit the regenerated files." >&2
+  git --no-pager diff --stat -- lib/core/theme/cove_tokens.dart lib/v3/theme/v3_tokens.dart >&2
   exit 1
 fi
 

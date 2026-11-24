@@ -1,0 +1,455 @@
+# Cove v3 — Phase 0 (Foundation) and Phase 1 (Shell and Home): prompts for Antigravity
+
+*24 Nov 2026.* Design source: Figma file `mElI3UntWaY9jLoFjymoA8`, page "Ancy's Cove" (`437:33077`), final. Plan: `claude/cove-v3-poa.md` (in the Cove project). Run one prompt at a time, in order. Each ends with `tool/check.sh` green and a commit.
+
+## Decisions these prompts rely on (Saba, 24 Nov 2026)
+- The new design is final and complete. The whole app is rebuilt to match it.
+- **The data in the frames is placeholder.** Dates, amounts, names and streaks in Figma are not requirements. Build the *kind* of data; show the real value from the user's records.
+- Light only. No dark mode in v3.
+- Words: "home", never "The Nest". Add types are Spend / Saving / Plan / To-do.
+- Streak flame, rest days and celebration screens are deliberate exceptions to "no gamification". They are silent: no sound, no haptic beyond a normal tap.
+- Each phase is installed on both phones behind a flag, after a fresh Back up now.
+- Light greys approved: where the design's grey fails contrast for small text, use the nearest passing substitute token and keep the design value for decoration only (V3.0a step 5).
+
+## Version
+`3.0.0-alpha.1+3` (display `v3-alpha.1`). Phase 0 and Phase 1 together are alpha.1, the first build you install. Then one alpha per phase that ships (alpha.2 after Phase 2, and so on), `beta.1` at Phase 9, `3.0.0` when everything is done. The build number goes up by one on every install. V3.0a changes pubspec, `kCoveCurrentAppVersion` and the About display together, because `tool/check_version.dart` fails if they drift.
+
+## Before you start
+Already done (Claude, 24 Nov 2026, untracked files in the working tree; they carry over when V3.0a creates the branch):
+1. **Fonts** are in `assets/fonts/`: `Urbanist-Regular/Medium/SemiBold/Bold.ttf` (static cuts of Google's variable font) and `SpaceMonoCove-Regular/Medium/SemiBold/Bold.ttf` (Saba's own family, derived from Space Mono under the OFL: Medium and SemiBold are interpolated, and a few glyphs such as 6, 8, 9 are redrawn; every weight has the ₹ glyph), plus the two OFL licence texts (`OFL-Urbanist.txt`, `OFL-SpaceMonoCove.txt`). There is NO stock Space Mono in the app: every mono number and caps label uses Space Mono Cove. Space Mono Cove Light (300) and the variable file exist but are not used by the design, so they are not bundled. `pubspec.yaml` is not edited yet; V3.0b does it.
+2. **Icons** are in `assets/v3/icons/` as cleaned SVGs (page backgrounds stripped): `alert, arrow-right, backspace, bank, bell, calendar, camera, card, check, chevron-down, chevron-left, chevron-right, chevron-up, clock, close, doc, download, edit, flag, flame, folder, free, gift, handover, home, lock, money, more, note, plus, refresh, repeat, rest, savings, search, settings, shield, smile, steps, tag, tasks, user, wallet`. Notes:
+   - Colours are baked in from the design: most are `#111111`, `chevron-up`, `rest` and `refresh` are `#5F5F5F`, `free` is `#56933A`, `flag` is `#B3430F`. Home, money and similar icons are two-tone by shape (a stroked outline plus a small filled detail), both in `#111111`.
+   - `up`, `down` (the green arrows) and `tick` are separate vectors in the design and were not exported. V3.0f draws them in code.
+Still yours:
+3. **Phones.** Tap Back up now on both before installing alpha.1 (schema goes to v13).
+4. **Branch.** V3.0a creates `feature/v3` from `main`.
+
+## Reference values read from Figma (use these; measure anything else)
+Colours (light): bg `#e8e8e8`, ink `#111111`, graphite `#5f5f5f`, mid `#9a9a96`, ghost `#bebebb`, line `#d0d0cd`, mist `#f4f4f2`, paper `#ffffff`, burnt `#b3430f`, good `#56933a`, good-text `#3f7a2a`. Bills teal fill `#6c8f96`, text `#396d77`. Categories: travel `#165695`, groceries `#a98822`, health `#1db4b3`, eatingOut `#cf7786`, home `#7160ae`, fuel `#318dc5`, gifts `#7b3a6a`, pets `#a1b866`. Savings ramp 1–9: `#2f5e1e #3f7a2a #56933a #6fa84f #8eb759 #a6c77a #b6d093 #bcd39c #cbddb2`.
+Type (Urbanist = UI, Space Mono Cove = every number and mono caps; it is Saba's own family, see Before you start): page title Urbanist Bold 32, tracking −0.48 · headline Urbanist SemiBold 26, line height 1.18 · row title SemiBold 17/20 · card title SemiBold 16 · plan title Bold 20, tracking −0.2 · pill and nav label SemiBold 15 · small Medium 12 · widget caps Bold 11, tracking +0.88, upper · tiny caps Bold 10, tracking +0.8, upper · mono hero 42 (₹ at 23), tracking −2.52 · mono widget figure 34/44, tracking −1.7 · mono card figure 26, tracking −1.3 · mono big readout 44, tracking −1.76 · mono caps 10.5, tracking +0.63, upper · mono small 12–14.
+Shape: widget card radius 14 · nav bar radius 32, height 64, padding 6, indicator 52 high with radius 26 · add button 64 circle · month pill radius 19 · chips pill · page margin 20 (content 353 at 393 wide) · header top 64 · shadows `0 6 18 rgba(0,0,0,.06)` (bar) and `.08` (add button).
+The frames contain one stray DM Sans label ("Day"). Use Urbanist.
+
+---
+
+# PHASE 0 — Foundation
+
+## V3.0a — Branch, version, v3 tokens
+
+````
+Do prompt V3.0a from product/PROMPTS-V3-PHASE0-1.md.
+
+Context: Cove is being rebuilt to the final v3 design (Figma file mElI3UntWaY9jLoFjymoA8,
+page "Ancy's Cove"). v3 is light-only and has its own tokens. v2 screens stay as they are until
+their phase; nothing in v2 is deleted yet.
+
+0. The fonts in assets/fonts and the icons in assets/v3/icons are already in the working tree
+   (untracked); keep them and commit them with this branch.
+1. Create branch feature/v3 from main.
+2. Version: set 3.0.0-alpha.1+3 in pubspec.yaml, kCoveCurrentAppVersion and the About display
+   in one commit. tool/check_version.dart must pass. Start a "3.0.0-alpha.1" section in
+   product/CHANGELOG.md.
+3. Add design/tokens.v3.json (same W3C token format as design/tokens.json, light values only,
+   no dark). Groups: color (bg, ink, graphite, mid, ghost, line, mist, paper, burnt), status
+   (good, goodText), money (billsFill, billsText), category (travel, groceries, health,
+   eatingOut, home, fuel, gifts, pets), savings (ramp 1-9), radius, space, size, shadow, motion.
+   Values are in the "Reference values read from Figma" section near the top of
+   product/PROMPTS-V3-PHASE0-1.md (this same file).
+4. Extend tool/gen_tokens.dart to also read tokens.v3.json and emit
+   lib/v3/theme/v3_tokens.dart (V3Colors, V3Radius, V3Space, V3Size, V3Shadow, V3Motion as
+   const classes, no raw literals elsewhere). tool/check.sh's tokens-in-sync step must cover the
+   new file too: regenerate, git diff, fail if stale.
+5. Contrast. Extend tool/check_contrast.py with the v3 pairs. Rules: text >= 4.5:1 (>= 3:1 for
+   24dp+ regular or 18.66dp+ bold), non-text marks that carry meaning >= 3:1, all on bg, paper
+   and mist. Known failures in the design's raw values (on bg #e8e8e8): ghost 1.52, mid 2.30,
+   goodText 4.25 for small text. DO NOT change the design's colours silently. For each failing
+   pair add the nearest passing token (e.g. ghostLarge for the second headline line, about
+   #767672 which gives about 3.7:1 for 26dp text; midText for small grey text), keep the raw
+   design token for decoration only, and write a table in product/design_system_v3.md: design
+   value, failing pair and ratio, token you used, value. Saba has approved this approach and
+   will take the table back to Figma.
+6. Update tool/style_gate.dart so lib/v3/** has zero tolerance for raw colour, font and radius
+   literals from day one (no allowlist entries ever), and lib/v3/theme/v3_tokens.dart is exempt
+   as the generated source.
+7. tool/check.sh exit 0. Commit: feat(v3): branch, version 3.0.0-alpha.1, v3 tokens and gates.
+````
+
+## V3.0b — Type, amounts, fonts
+
+````
+Do prompt V3.0b from product/PROMPTS-V3-PHASE0-1.md.
+
+1. Bundle the fonts already in assets/fonts (Urbanist 400/500/600/700; family "SpaceMonoCove" 400/500/600/700) in
+   pubspec.yaml, and register the OFL licence texts with the licence registry if the app has one
+   (check how the v2 fonts are credited). Keep the v2 fonts until the v2 screens are retired.
+2. lib/v3/theme/v3_type.dart: a V3Text class with one style per entry of the "Type" line in the
+   prompt doc (pageTitle, headline, rowTitle, cardTitle, planTitle, pill, small, widgetCaps,
+   tinyCaps, monoHero, monoWidget, monoCard, monoBig, monoCaps, monoSmall). Values from tokens
+   (add them to design/tokens.v3.json under "type" and regenerate). Colour is applied by the
+   caller, never baked in. Respect system text scale; set fontFeatures so Space Mono Cove digits are
+   tabular.
+   Mono weights: the design uses four weights of Space Mono Cove. Regular (400) for most mono
+   text, Medium (500) for the Spends hero figure, the Budget/Left captions and ₹50K/₹11K pills,
+   the Spending view bar labels and the Time day numbers (including the 85dp day readout),
+   SemiBold (600) for the Spends category amounts (15dp), Bold (700) for bold captions and
+   figures. Measure each mono style in its frame and set the weight explicitly; do not default
+   everything to Regular. Add the weights to the V3Text entries and to tokens.v3.json.
+   IMPORTANT: Urbanist has no rupee sign (U+20B9). Any text that can contain a currency amount
+   must use Space Mono Cove (which has it), and every Urbanist style must set fontFamilyFallback to
+   SpaceMonoCove so a stray ₹ never falls back to a system font with different metrics. Add a test
+   that renders ₹ in each style and asserts the glyph resolves to the bundled font (or, if that
+   is not testable, a golden that shows it).
+3. Amounts. Extend formatCoveAmount() in cove_currency_formatter.dart with a compact mode used
+   by widgets: en-IN grouping; under 1,00,000 show full (₹38,420); K for thousands only where the
+   design does (₹38.4K, ₹3.6K, ₹50K); L for lakh (₹6.49L, ₹1.46L, ₹23.3L). Rules: at most 2
+   decimals, no trailing zeros, round half up, never show "₹38.4.4K"-style output. Negative and
+   zero handled. A CoveAmount widget renders the rupee sign at 55% of the figure size in the
+   same mono family (design: 23 on 42) and takes a style from V3Text.
+   The existing full format stays the default everywhere else.
+4. Tests: a table-driven test for compact and full formatting (at least 40 cases including
+   99,999, 1,00,000, 1,00,00,000, 0, negatives, .5 rounding), and a golden for every V3Text
+   style on bg at 320 and 411 widths (light only).
+5. tool/check.sh exit 0. Commit: feat(v3): type styles, compact amounts.
+````
+
+## V3.0c — Core surfaces
+
+````
+Do prompt V3.0c from product/PROMPTS-V3-PHASE0-1.md.
+
+Build in lib/v3/widgets/, all token-only, all squircle via CoveShape where a radius is used:
+- V3Scaffold: bg canvas, 20 side margin, header slot starting 64 from the top (safe-area aware),
+  bottom clearance for the nav, uses CoveMaxWidth for wide screens.
+- V3PageHeader: title (V3Text.pageTitle) with optional trailing widget (month pill, avatar, +
+  round button, settings icon).
+- V3WidgetCard: variants paper (white), mist, burnt (white text), good-tint; radius 14; optional
+  tap target with ripple; Semantics button when tappable.
+- V3Sheet: bottom sheet, grabber, top radius from tokens, scrim, drag to dismiss, keyboard-aware.
+- V3Section: hairline rule + caps label + optional right readout.
+- V3Button: primary (burnt fill, white text, pill), secondary (outlined, ink text), quiet (text
+  only). Min 48dp height for primary. V3Chip: pill, selected = ink fill.
+- V3Row: title, sub-line, trailing; hairline separator; optional leading icon plate (white
+  rounded square, 40).
+- V3AvatarStack: one or two overlapping photo avatars with initials fallback, sizes 24 and 32,
+  and the person's photo if the profile has one (find where the profile photo lives; if the data
+  does not have one yet, initials only and say so).
+- V3Toast / undo bar restyled: reuse the existing toast logic, new look.
+Goldens: each at 320, 411, 840, light only, built from fixtures with the fixed clock.
+Add a widget test per interactive piece for tap, semantics and min target size.
+tool/check.sh exit 0. Commit: feat(v3): core surfaces.
+````
+
+## V3.0d — Charts kit
+
+````
+Do prompt V3.0d from product/PROMPTS-V3-PHASE0-1.md.
+
+Pure widgets in lib/v3/charts/, no data access, parameters only, each with goldens at 320/411/840
+and a semantics label that states the figures in words:
+1. V3TickBar: a row of 1dp vertical hairlines, 4dp apart; params: count, filled share, colour,
+   height. Used for the spend track, loan progress, income split. Faint (ghost) vs filled (ink).
+2. V3SplitBars: the "where the income went" layout: stacked rules with a mono caption and caps
+   label each, staircase offsets as in the Money frame (481:12050).
+3. V3ArcGauge: half-circle arc with a filled part, label left and right (Goals widget, 481:11429).
+4. V3TimeStrip: 6 PM to 11 PM ticks with a pin and a black time bubble (Next plan widget).
+5. V3DayRing: ring track with time-left arc and a flame glyph; done state (burnt/green) and
+   not-yet state (grey).
+6. V3WeekDots: M T W T F S S with ticked (green), today (burnt outline), empty (grey outline).
+7. V3Candles: the Loan-free staircase: bars for instalments left, faint paid, solid to go, soft
+   far future; params: counts per period.
+8. V3FreeStrip: 6 AM to 11 PM tick strip with colours for plans, routines, free together, now.
+9. V3GrowthBars: the green growth bars on the Savings worth-now card.
+Animations: 150-250ms eased fills; all respect Reduce Motion (no animation then).
+Do not invent data: every figure comes in as a parameter.
+tool/check.sh exit 0. Commit: feat(v3): charts kit.
+````
+
+## V3.0e — Nav bar
+
+````
+Do prompt V3.0e from product/PROMPTS-V3-PHASE0-1.md.
+
+Build V3Nav in lib/v3/shell/ from the design (Figma node 481:7983, nav component 481:7963):
+- White pill bar (radius 32, height 64, padding 6, shadow from tokens) with four places: Home,
+  Money, Time, More. Only the active place shows its label inside a black (ink) pill 52 high
+  (radius 26) with white SemiBold 15 text; inactive places are icons only (22dp).
+- A separate burnt 64dp circle with a plus icon to the right (gap 12), which opens Add. It is not
+  part of the bar. The plus glyph is white on the burnt circle (assets/v3/icons/plus.svg is
+  exported in ink; recolour it with the icon filter).
+- The indicator animates between places (200ms ease). Reduce Motion: no animation.
+- Accessibility: each place has a Semantics label and "selected" state and a 48dp minimum tap
+  target; the add button reads "Add".
+- Position: bottom, 20 margin; content never hides behind it (V3Scaffold bottom clearance).
+- API: V3Nav(selected, onSelect, onAdd). Android back behaviour stays as in the current shell
+  (see test/back_navigation_test.dart).
+Icons come from assets/v3/icons via V3Icons (create the class and wire flutter_svg if it is not a
+dependency; add it if missing). Goldens for the four selected states at 320/411/840. Widget test
+for selection, semantics and target size.
+tool/check.sh exit 0. Commit: feat(v3): nav bar.
+````
+
+## V3.0f — Icons and the dev gallery
+
+````
+Do prompt V3.0f from product/PROMPTS-V3-PHASE0-1.md.
+
+1. V3Icons: a typed map of every SVG in assets/v3/icons, with a required semanticLabel (or
+   excludeFromSemantics: true for decorative use). Colour: the exported SVGs have their design
+   colours baked in (mostly #111111; chevron-up, rest, refresh #5F5F5F; free #56933A; flag
+   #B3430F). Treat every icon as recolourable with a srcIn ColorFilter EXCEPT free and flag,
+   which keep their baked colours unless a colour is passed explicitly. Home, money and similar
+   icons are two-tone by shape (stroke plus a filled detail) but one colour, so a single srcIn
+   filter is correct. Draw `up`, `down` (green arrows) and `tick` in code (they were not
+   exported), matching the design's weight (1.5 stroke, round caps).
+   A test that every file in the folder has an entry and every entry has either a file or a
+   code-drawn painter.
+2. Illustration slots: V3Illustration(name) that shows the asset if it exists and otherwise a
+   dashed placeholder box labelled with the name (so screens can ship before art does). A test
+   that fails if a placeholder is shown in a release build.
+3. A debug-only gallery route (not reachable in release) listing every v3 primitive from
+   V3.0b-e with realistic fixture data, reachable from the About screen's version tap in debug.
+   This is for Saba to review on his phone.
+4. product/design_system_v3.md: the component catalogue (name, file, params, Figma node) and the
+   contrast substitution table from V3.0a.
+tool/check.sh exit 0. Commit: feat(v3): icons, illustrations, gallery, design system doc.
+````
+
+## V3.0g — Golden harness and gates
+
+````
+Do prompt V3.0g from product/PROMPTS-V3-PHASE0-1.md.
+
+1. test/golden/golden_harness.dart: add a v3 harness: light only, widths 320 / 411 / 840 from
+   CoveWidth, fixed clock, text scale 1.0 and 2.0 variants for screens (not for atoms).
+2. A single "v3 contact sheet" test that renders every primitive from V3.0b-e into
+   build/v3_contact_sheet.png so Saba can eyeball the lot.
+3. Confirm tool/check.sh covers: analyze, contrast (including the v3 pairs), tokens in sync
+   (both files), style gate (lib/v3 zero tolerance), version, full tests.
+4. Document in product/ENGINEERING_PRACTICES.md how a v3 screen is built: fixtures, goldens, the
+   no-literals rule, the real-data rule (frame values are placeholder).
+tool/check.sh exit 0. Commit: test(v3): golden harness and contact sheet.
+````
+
+## V3.0h — Phase 0 review
+
+````
+Do prompt V3.0h from product/PROMPTS-V3-PHASE0-1.md.
+
+Report, do not change anything: (1) a table of every file added and its line count; (2) the
+contrast substitution table; (3) any design value you could not reproduce and why; (4) anything
+in the Figma frames you found inconsistent with the rest (list, do not fix); (5) the contact
+sheet path. Then run tool/check.sh and paste the last 15 lines.
+````
+
+---
+
+# PHASE 1 — Shell and Home
+
+Shared note for every Phase 1 prompt: the Home frames are 481:11429 (Home), 481:11503 (headline
+rules), 481:11562 (Edit), 481:11601 (Add a widget), 481:11656 (Missed a payment). Their numbers
+are placeholder. Real values come from the user's records.
+
+## V3.1a — The v3 shell behind a flag
+
+````
+Do prompt V3.1a from product/PROMPTS-V3-PHASE0-1.md.
+
+1. A persisted flag v3Shell (default off in release builds, on in debug), shown as a row
+   "Try the new Cove" at the bottom of the existing Profile screen (v2 style, temporary). Turning
+   it on force-sets ThemeMode.light for the whole app and swaps lib/features/app_shell.dart's
+   floating bar for V3Nav inside a new lib/v3/shell/v3_shell.dart. Off = v2 exactly as before.
+2. Destinations: Home -> the new V3Home (empty page for now, built in V3.1c-f). Money -> the
+   existing expenses screen. Time -> the existing calendar screen. More -> the existing profile
+   screen. The v3 + button opens the existing Add flow. Those v2 screens appear in light mode
+   inside the v3 shell until their phase; that is expected.
+3. The settings gear on Home's header opens the existing Profile screen for now.
+4. Deep links, notification taps and widget taps still land on the right v2 screen (check
+   notification_pipeline and the home_widget callbacks).
+5. Tests: flag off leaves every existing test green and every existing golden unchanged. Flag on:
+   nav selection, back behaviour, add button.
+tool/check.sh exit 0. Commit: feat(v3): shell behind the v3Shell flag.
+````
+
+## V3.1b — The Home headline
+
+````
+Do prompt V3.1b from product/PROMPTS-V3-PHASE0-1.md.
+
+Pure logic first. lib/v3/home/home_headline.dart:
+  HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now)
+with HomeHeadline = (line1, line2). Rules from the "Home · the headline through the day" frame,
+priority order, first match wins:
+  1. A payment slipped (a due commitment/EMI whose date passed and is not marked paid):
+     "One EMI slipped by." / "Sort it today."  (use "One payment slipped by." when the item is
+     not an EMI; use a count when more than one: "Two EMIs slipped by.")
+  2. The 1st of the month: "Payday! A fresh month." / "Plan it together today."
+  3. Over budget this month: "<Month> ran over budget." / "Go slow till payday."
+  4. By the clock: morning 5-12: "A full day ahead." / "Free together from <time>." ; afternoon
+     12-17: spends on track: "Spends are on track." / "Nice. Keep it going." ; spends running
+     ahead: "Spends are a bit speedy." / "One less takeaway?" ; evening 17-22: "Free at <time>."
+     / "Movie night?" ; night 22-5: "One habit left." / "<habit name>?" and, when every habit is
+     done, "All done for today." / "Sleep well, you two."
+  5. Day one (no records of any kind yet): "Welcome home, <name>." / "Let's set up money first."
+Wording is verbatim from the frame. Put every string in lib/v3/home/home_headline_copy.dart so
+Saba can edit them in one place. Where the frame has no state (for example morning with no free
+window), fall back to the next rule and list those gaps in your report.
+HomeSignals comes from existing data only: commitments/EMIs paid state (subscriptions), the
+monthly budget and spend pace, habits and check-ins, calendar events and routines for both
+people today. "Month starts on" is a constant provider defaulting to day 1 for now.
+Free together = minutes between now (or 06:00) and 22:30 not covered by any calendar event or
+routine of either person; a window counts if it is 15 minutes or longer; the time shown is the
+window start rounded up to the next 5 minutes. Report this definition back so Saba can confirm.
+Tests: table-driven, at least 30 cases covering every rule, the priority order, the boundaries
+(04:59, 05:00, 11:59, 12:00, 16:59, 17:00, 21:59, 22:00), the 1st, an over-budget day-one,
+zero habits, all habits done, time zones (use the injected clock).
+tool/check.sh exit 0. Commit: feat(v3): home headline engine.
+````
+
+## V3.1c — Home grid and the first widgets
+
+````
+Do prompt V3.1c from product/PROMPTS-V3-PHASE0-1.md.
+
+lib/v3/home/: the page, the grid, the widget registry and four widgets.
+1. HomeWidgetKind enum: spent, bills, nextPlan, habit, todo, bigDays, goal, loanFree, savings,
+   moneyLeft, photo. A registry maps each kind to: size (half or wide), a builder, and
+   isAvailable(data). Kinds whose data does not exist yet (bigDays, goal, savings, moneyLeft)
+   report unavailable and are hidden everywhere (grid and the Add a widget sheet) until their phase.
+2. The grid: 353dp content width at 393, two half columns with 12 gap, wide widgets span both;
+   rows pack top to bottom; the header is avatars + "SABA & ANCY" caps + gear, then the
+   headline (V3.1b) in ink with line 2 in the accessible ghost token, then the grid, then an
+   "Edit Home" pill, then the foot line "Two lives. One calm home." Read home members and names
+   from the profile; never hard-code Saba/Ancy.
+3. Widgets, each its own file, each a V3WidgetCard, each with every state in the design:
+   - Spent (half): tick track showing share of the monthly budget spent, caps label, "of ₹50K"
+     pill showing the real budget (hidden if none), figure via CoveAmount compact. Burnt figure
+     only when over budget; ink otherwise. Opens the expenses screen.
+   - Bills (half): the next unpaid commitment: name, "₹X left of ₹Y" for the month, due day big
+     with month, bill name caps, tap-to-mark-paid check circle using the EXISTING mark-paid flow
+     and its undo. All paid: good-tint card, "All paid!", "Nothing due till <date>".
+   - Next plan (wide): next calendar event or routine today: title, "in N min", avatars, the
+     V3TimeStrip with the pin at the event's time. No plan today: a quiet one-line state.
+   - To-do (wide): open count, first two open items with checkbox and assignee avatar, tapping a
+     checkbox completes it with the existing undo, "Add to the list" inline row opens Add.
+4. All data through existing providers (todayDataProvider and friends). If a provider is missing
+   a field, add it additively and say so. No new tables in this prompt.
+5. Goldens for every widget in every state at 320/411/840, plus the whole page with realistic
+   fixtures and with an empty home. Semantics: each widget reads as one sentence with its figures.
+tool/check.sh exit 0. Commit: feat(v3): home grid and first widgets.
+````
+
+## V3.1d — More widgets
+
+````
+Do prompt V3.1d from product/PROMPTS-V3-PHASE0-1.md.
+
+1. Habit (half, tall): a chosen habit (dropdown at the top, default the first due habit),
+   V3DayRing showing time left today, "DAY n" with the real streak, V3WeekDots for the current
+   week, flame glyph grey until the habit is done today. The streak rule stays the existing
+   check-in logic; do not change how it is computed.
+2. "Show the streak for" sheet (V3Sheet): lists the user's habits, the chosen one has a check.
+   The frame shows no names; use the real habit names. The choice is stored per person in
+   V3.1e's layout record.
+3. Loan-free (half, burnt card): the real last-instalment month from the existing EMI data
+   (subscriptions with totalInstallments and paidInstallments), "N EMIs to go" shown on the
+   Money screen later; here show "₹X left of ₹Y" from remaining and total instalment amounts,
+   V3Candles for instalments left, month and year as "Aug 2029". Hidden when the home has no
+   EMIs. Opens the existing EMI tracker.
+4. Photo (half): a photo the user picks (image_picker is a dependency), stored in the app's
+   documents folder for this device only, not synced and not in the backup yet. Empty state is a
+   dashed tile "Add a photo of the two of you". Replace and remove from the Edit mode.
+   Record in product/ that photos are device-local for now.
+5. Goldens and semantics as before.
+tool/check.sh exit 0. Commit: feat(v3): habit, loan-free and photo widgets.
+````
+
+## V3.1e — Edit Home, Add a widget, layout storage
+
+````
+Do prompt V3.1e from product/PROMPTS-V3-PHASE0-1.md.
+
+Schema v13 (additive only, follow product/ENGINEERING_PRACTICES.md, snapshot into drift_schemas/,
+migration test v12 -> v13).
+1. Table LocalHomeLayouts: id, homeId, memberId, layoutJson (ordered list of {kind, size,
+   options}), updatedAt. One row per person per home. It is LOCAL ONLY: it never enters
+   LocalOutboxEvents and is never synced to the partner ("Each of you has your own Home").
+   It IS included in the backup and restored from it. Check how backup/ serialises tables and add
+   it there with a round-trip test.
+2. Default layout when no row exists: Spent, Bills, Next plan, Habit, To-do, Loan-free, then any
+   other available kind; kinds with no data are skipped, and appear in the layout once their data
+   exists and the person has not removed them.
+3. Edit Home (frame 481:11562): "Edit Home" title, "Hold and drag to move. Tap – to take one
+   off." text, Done pill; a "−" badge on each widget; drag to reorder with a drop indicator; a
+   dashed "Add a widget" tile at the end.
+   NON-DRAG ALTERNATIVE (WCAG 2.5.7): tapping a widget body in Edit mode opens a small sheet
+   "Move earlier / Move later / Remove"; and each widget exposes the same as Semantics custom
+   actions. Haptic: selection tick only.
+4. Add a widget sheet (frame 481:11601): "YOUR HOME" caps, "Add a widget", "Tap one to add it.
+   <Partner name>'s Home stays as she/he set it." (use the partner's name; avoid pronouns: write
+   "<Name>'s Home stays as it is."), a live preview of each available widget not on the Home, and
+   the foot line "More come with Routines, Mood and Documents." Tapping one adds it at the end and
+   closes the sheet with an undo toast.
+5. Tests: layout round trip through backup/restore, default-layout rules, reorder, remove, add,
+   undo, the non-drag path, and that no outbox event is ever written for a layout change.
+tool/check.sh exit 0. Commit: feat(v3): edit home, add a widget, layout storage (schema v13).
+````
+
+## V3.1f — State cards and empty states
+
+````
+Do prompt V3.1f from product/PROMPTS-V3-PHASE0-1.md.
+
+1. Missed-payment card (frame 481:11656), pinned above the grid when V3.1b rule 1 applies:
+   a white card with a dashed burnt circle, "Missed ₹<amount> for <name>", "Due <weekday> <day>
+   <month>. Pay it today, then mark it paid.", buttons "Mark it paid" (primary) and "Remind me
+   tonight" (secondary). Mark it paid uses the EXISTING mark-paid flow with its undo. Remind me
+   tonight schedules one local notification at 20:00 today through the existing notification
+   pipeline with copy in notification_copy.dart (calm: no "overdue", no red). With several missed
+   items the card shows the oldest and a count.
+2. The Bills widget's all-paid and nothing-due states, and the Spent widget's day-one state
+   (empty track, ₹0, no budget pill) as in frames 481:11711 and 481:11780.
+3. Reserve slots (not rendered yet, tested to be absent): the "<Month> report is ready" card and
+   the payday "Give it a job" card. They arrive in Phase 3 when Income and reports exist.
+4. Day one: a home with no records shows the day-one headline, empty widgets, and nothing else.
+   No illustrations yet.
+5. Goldens for each state at 320/411/840. Notification copy test.
+tool/check.sh exit 0. Commit: feat(v3): home state cards and empty states.
+````
+
+## V3.1g — Accessibility, responsive, performance
+
+````
+Do prompt V3.1g from product/PROMPTS-V3-PHASE0-1.md.
+
+1. Text at 200%: every Home state reflows without clipping (the repo already has the pattern from
+   Phase 5.2; follow it). Mono figures may scale down with FittedBox only down to a floor and then
+   wrap the caption, never truncate a number.
+2. Narrow: 320dp (Fold folded). Widgets stay two columns down to 320; below 300 they go to one.
+   Wide: 840dp uses CoveMaxWidth, centred, same grid.
+3. Screen reader: a reading order test for Home (headline, state card, widgets in layout order,
+   Edit Home); each widget one focus stop with its action; tick bars and charts excluded from
+   focus and described by their widget's sentence; the nav announces the selected place.
+4. Reduce Motion and bold text honoured. Contrast gate green.
+5. Performance: profile Home on the Pixel 6 profile build; no frame over 16ms while scrolling and
+   while the indicator animates; report the numbers. Layout code must not rebuild the whole grid
+   when one widget's data changes (per-widget providers).
+tool/check.sh exit 0. Commit: feat(v3): home accessibility and responsiveness.
+````
+
+## V3.1h — Alpha 1 release
+
+````
+Do prompt V3.1h from product/PROMPTS-V3-PHASE0-1.md.
+
+1. Finish the 3.0.0-alpha.1 changelog entry (Outcome and Under the Hood), including: schema v13,
+   the v3Shell flag, light-only, device-local photos, the contrast substitution table.
+2. product/: record the decisions of 24 Nov 2026 listed at the top of the prompt doc.
+3. A rollout note in product/ for Saba: take Back up now on both phones, adb install -r (never
+   uninstall), turn on "Try the new Cove", what is new and what still looks v2, how to turn it off.
+4. Build the release APK and the commands to install it, but do not install.
+5. Report the numbers: files added, tests added, goldens added, check.sh result, Home frame times.
+tool/check.sh exit 0. Commit: release: v3-alpha.1.
+````
+
+## What comes next
+Phase 2: Add flows, Spends, budgets (about 12 prompts). It starts after you have lived with alpha.1 on both phones for a day or two.

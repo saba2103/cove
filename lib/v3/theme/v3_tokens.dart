@@ -1,0 +1,202 @@
+// GENERATED FILE — do not edit by hand.
+// Source: design/tokens.v3.json   Regenerate: dart run tool/gen_tokens.dart
+
+import 'package:flutter/widgets.dart';
+
+/// Light-only colour tokens for Cove v3 ("Ancy's Cove").
+/// Raw Figma values that miss WCAG 2.2 AA are preserved for decoration
+/// alongside nearest hue-preserving passing substitutes.
+abstract final class V3Colors {
+  /// Page canvas background.
+  static const Color bg = Color(0xFFE8E8E8);
+  /// Primary text, active pill fill, and primary icons (15.41:1 on bg).
+  static const Color ink = Color(0xFF111111);
+  /// Secondary text and quiet icons (5.21:1 on bg).
+  static const Color graphite = Color(0xFF5F5F5F);
+  /// Raw Figma mid grey (2.30:1 on bg). Decorative only — use midText for small text and midMark for meaningful marks.
+  static const Color mid = Color(0xFF9A9A96);
+  /// WCAG 4.5:1 substitute for color.mid on bg (4.56:1), mist (5.08:1), and paper (5.59:1) for small grey text.
+  static const Color midText = Color(0xFF686865);
+  /// WCAG 3.0:1 substitute for color.mid / color.line on bg (3.06:1), mist (3.41:1), and paper (3.75:1) for interactive borders and non-text marks.
+  static const Color midMark = Color(0xFF848480);
+  /// Raw Figma ghost grey (1.52:1 on bg). Decorative tracks and faint ticks only — use ghostLarge for 26dp headline line 2.
+  static const Color ghost = Color(0xFFBEBEBB);
+  /// WCAG 3.0:1 large-text substitute for color.ghost on bg (3.72:1), mist (4.14:1), and paper (4.56:1) for 24dp+ regular or 18.66dp+ bold text.
+  static const Color ghostLarge = Color(0xFF767672);
+  /// Decorative hairline rules and separators (1.26:1 on bg). Use midMark for interactive control boundaries.
+  static const Color line = Color(0xFFD0D0CD);
+  /// Soft warm off-white surface and mist card variant.
+  static const Color mist = Color(0xFFF4F4F2);
+  /// White card, floating bar surface, and white text on ink (18.88:1) or burnt (5.64:1).
+  static const Color paper = Color(0xFFFFFFFF);
+  /// Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1).
+  static const Color burnt = Color(0xFFB3430F);
+  /// Positive state mark, ticked dots, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper).
+  static const Color good = Color(0xFF56933A);
+  /// Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg).
+  static const Color goodText = Color(0xFF3F7A2A);
+  /// WCAG 4.5:1 substitute for status.goodText when small text sits directly on bg (4.61:1 on bg, 5.12:1 on mist, 5.64:1 on paper).
+  static const Color goodTextOnBg = Color(0xFF3C7428);
+  /// Raw Figma bills teal fill (3.17:1 on mist, 3.50:1 on paper; 2.85:1 on bg — use billsFillMark for meaningful marks on bg).
+  static const Color billsFill = Color(0xFF6C8F96);
+  /// WCAG 3.0:1 substitute for money.billsFill on bg (3.05:1), mist (3.40:1), and paper (3.74:1).
+  static const Color billsFillMark = Color(0xFF678A90);
+  /// Bills teal text (4.72:1 on bg, 5.26:1 on mist, 5.79:1 on paper).
+  static const Color billsText = Color(0xFF396D77);
+  /// Travel category (6.12:1 on bg).
+  static const Color categoryTravel = Color(0xFF165695);
+  /// Raw Figma groceries gold (3.06:1 on mist, 3.37:1 on paper; 2.75:1 on bg — use groceriesMark on bg).
+  static const Color categoryGroceries = Color(0xFFA98822);
+  /// WCAG 3.0:1 substitute for category.groceries on bg (3.06:1), mist (3.40:1), and paper (3.75:1).
+  static const Color categoryGroceriesMark = Color(0xFFA08020);
+  /// Raw Figma health teal (2.08:1 on bg, 2.32:1 on mist, 2.55:1 on paper). Decorative only — use healthMark for meaningful marks.
+  static const Color categoryHealth = Color(0xFF1DB4B3);
+  /// WCAG 3.0:1 substitute for category.health on bg (3.08:1), mist (3.43:1), and paper (3.77:1).
+  static const Color categoryHealthMark = Color(0xFF189292);
+  /// Raw Figma eatingOut rose (3.16:1 on paper; 2.58:1 on bg, 2.87:1 on mist — use eatingOutMark on bg/mist).
+  static const Color categoryEatingOut = Color(0xFFCF7786);
+  /// WCAG 3.0:1 substitute for category.eatingOut on bg (3.06:1), mist (3.40:1), and paper (3.75:1).
+  static const Color categoryEatingOutMark = Color(0xFFC96576);
+  /// Home category mark (4.30:1 on bg, 4.78:1 on mist, 5.27:1 on paper).
+  static const Color categoryHome = Color(0xFF7160AE);
+  /// Raw Figma fuel blue (3.32:1 on mist, 3.65:1 on paper; 2.98:1 on bg — use fuelMark on bg).
+  static const Color categoryFuel = Color(0xFF318DC5);
+  /// WCAG 3.0:1 substitute for category.fuel on bg (3.06:1), mist (3.40:1), and paper (3.75:1).
+  static const Color categoryFuelMark = Color(0xFF308BC3);
+  /// Gifts category (6.45:1 on bg).
+  static const Color categoryGifts = Color(0xFF7B3A6A);
+  /// Raw Figma pets olive (1.79:1 on bg, 1.99:1 on mist, 2.20:1 on paper). Decorative only — use petsMark for meaningful marks.
+  static const Color categoryPets = Color(0xFFA1B866);
+  /// WCAG 3.0:1 substitute for category.pets on bg (3.05:1), mist (3.40:1), and paper (3.74:1).
+  static const Color categoryPetsMark = Color(0xFF778C41);
+  /// Savings ramp step 1 — deepest green (6.25:1 on bg).
+  static const Color savingsRamp1 = Color(0xFF2F5E1E);
+  /// Savings ramp step 2 (4.25:1 on bg, 4.73:1 on mist, 5.21:1 on paper).
+  static const Color savingsRamp2 = Color(0xFF3F7A2A);
+  /// Savings ramp step 3 — lightest green clearing 3.0:1 across all surfaces (3.04:1 on bg).
+  static const Color savingsRamp3 = Color(0xFF56933A);
+  /// Savings ramp step 4 (2.32:1 on bg). Sequential tint fill — pair with text or ramp3 stroke if standalone.
+  static const Color savingsRamp4 = Color(0xFF6FA84F);
+  /// Savings ramp step 5 (1.89:1 on bg). Sequential tint fill.
+  static const Color savingsRamp5 = Color(0xFF8EB759);
+  /// Savings ramp step 6 (1.55:1 on bg). Sequential tint fill.
+  static const Color savingsRamp6 = Color(0xFFA6C77A);
+  /// Savings ramp step 7 (1.38:1 on bg). Sequential tint fill.
+  static const Color savingsRamp7 = Color(0xFFB6D093);
+  /// Savings ramp step 8 (1.32:1 on bg). Sequential tint fill and good-tint wash.
+  static const Color savingsRamp8 = Color(0xFFBCD39C);
+  /// Savings ramp step 9 — palest green wash (1.18:1 on bg).
+  static const Color savingsRamp9 = Color(0xFFCBDDB2);
+  /// Ordered 9-step sequential green ramp from deepest to palest.
+  static const List<Color> savingsRamp = [
+    savingsRamp1,
+    savingsRamp2,
+    savingsRamp3,
+    savingsRamp4,
+    savingsRamp5,
+    savingsRamp6,
+    savingsRamp7,
+    savingsRamp8,
+    savingsRamp9,
+  ];
+}
+
+/// Light-only device-scale tokens from design/tokens.v3.json (radius).
+abstract final class V3Radius {
+  /// Leading 40dp rounded-square icon plate.
+  static const double iconPlate = 12.0;
+  /// Widget card corner radius.
+  static const double card = 14.0;
+  /// Header month pill corner radius.
+  static const double monthPill = 19.0;
+  /// Active nav pill indicator radius (52dp height / 2).
+  static const double navIndicator = 26.0;
+  /// Top corners of v3 bottom sheets.
+  static const double sheet = 28.0;
+  /// Floating nav bar pill radius (64dp height / 2).
+  static const double navBar = 32.0;
+  /// Full stadium pill radius for chips and buttons.
+  static const double pill = 999.0;
+  /// Figma corner smoothing (100% squircle via CoveShape).
+  static const double smoothing = 1.0;
+}
+
+/// Light-only device-scale tokens from design/tokens.v3.json (space).
+abstract final class V3Space {
+  static const double xxs = 2.0;
+  /// Tight gap and tick-bar hairline spacing (4dp apart).
+  static const double xs = 4.0;
+  /// Inner padding of the 64dp floating nav bar.
+  static const double navPadding = 6.0;
+  static const double sm = 8.0;
+  /// Home two-column widget gap and nav-to-add-button gap.
+  static const double gridGap = 12.0;
+  static const double md = 16.0;
+  /// Horizontal page margin (353dp content at 393dp frame width) and floating nav bottom margin.
+  static const double pageMargin = 20.0;
+  static const double lg = 24.0;
+  static const double xl = 32.0;
+  /// Page header top offset in the 393dp design frame.
+  static const double headerTop = 64.0;
+  /// Bottom scroll clearance above the 64dp floating nav bar + 20dp margin.
+  static const double navClearance = 104.0;
+}
+
+/// Light-only device-scale tokens from design/tokens.v3.json (size).
+abstract final class V3Size {
+  /// 1dp hairline rules and vertical tick-bar strokes.
+  static const double hairline = 1.0;
+  /// Code-drawn icon stroke width (round caps).
+  static const double iconStroke = 1.5;
+  /// Inactive nav destination glyph size.
+  static const double navIcon = 22.0;
+  /// Compact avatar diameter.
+  static const double avatarSmall = 24.0;
+  /// Header and stack avatar diameter.
+  static const double avatarMedium = 32.0;
+  /// Leading rounded-square icon plate on rows.
+  static const double iconPlate = 40.0;
+  /// Minimum accessible interactive target height/width.
+  static const double minTapTarget = 48.0;
+  /// Active black pill height inside the floating nav bar.
+  static const double navIndicatorHeight = 52.0;
+  /// Floating white nav bar height.
+  static const double navBarHeight = 64.0;
+  /// Detached burnt Add circle diameter.
+  static const double addButton = 64.0;
+  /// Reference content width at 393dp viewport (393 - 2 * 20).
+  static const double contentDesignWidth = 353.0;
+  /// Figma reference frame width.
+  static const double frameDesignWidth = 393.0;
+  /// Wide-screen content cap via CoveMaxWidth.
+  static const double maxContent = 420.0;
+}
+
+/// Box shadows authored in design/tokens.v3.json.
+abstract final class V3Shadow {
+  /// Floating nav bar shadow: 0 6 18 rgba(0, 0, 0, 0.06).
+  static const List<BoxShadow> bar = [
+    BoxShadow(offset: Offset(0.0, 6.0), blurRadius: 18.0, spreadRadius: 0.0, color: Color(0x0F000000)),
+  ];
+  /// Detached Add button shadow: 0 6 18 rgba(0, 0, 0, 0.08).
+  static const List<BoxShadow> addButton = [
+    BoxShadow(offset: Offset(0.0, 6.0), blurRadius: 18.0, spreadRadius: 0.0, color: Color(0x14000000)),
+  ];
+}
+
+/// Motion durations and easing curves authored in design/tokens.v3.json.
+abstract final class V3Motion {
+  /// Short eased fill and micro-interaction duration (150ms).
+  static const Duration quick = Duration(milliseconds: 150);
+  /// Floating nav active pill indicator transition (200ms).
+  static const Duration nav = Duration(milliseconds: 200);
+  /// Chart and progress bar eased fill duration (150-250ms window).
+  static const Duration chart = Duration(milliseconds: 220);
+  /// Bottom sheet entrance and exit duration (320ms).
+  static const Duration sheet = Duration(milliseconds: 320);
+  /// Standard eased motion curve.
+  static const Curve easing = Cubic(0.2, 0.0, 0.0, 1.0);
+  /// Collapses [duration] to [Duration.zero] when Reduce Motion is enabled.
+  static Duration resolve(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+}

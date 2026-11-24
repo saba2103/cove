@@ -1,0 +1,131 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "$description": "Cove v3 design tokens (light-only). Source: Figma mElI3UntWaY9jLoFjymoA8, page 'Ancy's Cove' (437:33077). Run `dart run tool/gen_tokens.dart` to regenerate lib/v3/theme/v3_tokens.dart.",
+  "$extensions": {
+    "cove.v3": {
+      "figmaFile": "mElI3UntWaY9jLoFjymoA8",
+      "figmaPage": "Ancy's Cove (437:33077)",
+      "mode": "light-only",
+      "frameDesignWidth": 393,
+      "contentDesignWidth": 353,
+      "maxContentWidth": 420
+    }
+  },
+
+  "color": {
+    "bg":         {"$type":"color","$value":"#e8e8e8","$description":"Page canvas background."},
+    "ink":        {"$type":"color","$value":"#111111","$description":"Primary text, active pill fill, and primary icons (15.41:1 on bg)."},
+    "graphite":   {"$type":"color","$value":"#5f5f5f","$description":"Secondary text and quiet icons (5.21:1 on bg)."},
+    "mid":        {"$type":"color","$value":"#9a9a96","$description":"Raw Figma mid grey (2.30:1 on bg). Decorative only — use midText for small text and midMark for meaningful marks."},
+    "midText":    {"$type":"color","$value":"#686865","$description":"WCAG 4.5:1 substitute for color.mid on bg (4.56:1), mist (5.08:1), and paper (5.59:1) for small grey text."},
+    "midMark":    {"$type":"color","$value":"#848480","$description":"WCAG 3.0:1 substitute for color.mid / color.line on bg (3.06:1), mist (3.41:1), and paper (3.75:1) for interactive borders and non-text marks."},
+    "ghost":      {"$type":"color","$value":"#bebebb","$description":"Raw Figma ghost grey (1.52:1 on bg). Decorative tracks and faint ticks only — use ghostLarge for 26dp headline line 2."},
+    "ghostLarge": {"$type":"color","$value":"#767672","$description":"WCAG 3.0:1 large-text substitute for color.ghost on bg (3.72:1), mist (4.14:1), and paper (4.56:1) for 24dp+ regular or 18.66dp+ bold text."},
+    "line":       {"$type":"color","$value":"#d0d0cd","$description":"Decorative hairline rules and separators (1.26:1 on bg). Use midMark for interactive control boundaries."},
+    "mist":       {"$type":"color","$value":"#f4f4f2","$description":"Soft warm off-white surface and mist card variant."},
+    "paper":      {"$type":"color","$value":"#ffffff","$description":"White card, floating bar surface, and white text on ink (18.88:1) or burnt (5.64:1)."},
+    "burnt":      {"$type":"color","$value":"#b3430f","$description":"Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1)."}
+  },
+
+  "status": {
+    "good":         {"$type":"color","$value":"#56933a","$description":"Positive state mark, ticked dots, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper)."},
+    "goodText":     {"$type":"color","$value":"#3f7a2a","$description":"Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg)."},
+    "goodTextOnBg": {"$type":"color","$value":"#3c7428","$description":"WCAG 4.5:1 substitute for status.goodText when small text sits directly on bg (4.61:1 on bg, 5.12:1 on mist, 5.64:1 on paper)."}
+  },
+
+  "money": {
+    "billsFill":     {"$type":"color","$value":"#6c8f96","$description":"Raw Figma bills teal fill (3.17:1 on mist, 3.50:1 on paper; 2.85:1 on bg — use billsFillMark for meaningful marks on bg)."},
+    "billsFillMark": {"$type":"color","$value":"#678a90","$description":"WCAG 3.0:1 substitute for money.billsFill on bg (3.05:1), mist (3.40:1), and paper (3.74:1)."},
+    "billsText":     {"$type":"color","$value":"#396d77","$description":"Bills teal text (4.72:1 on bg, 5.26:1 on mist, 5.79:1 on paper)."}
+  },
+
+  "category": {
+    "travel":        {"$type":"color","$value":"#165695","$description":"Travel category (6.12:1 on bg)."},
+    "groceries":     {"$type":"color","$value":"#a98822","$description":"Raw Figma groceries gold (3.06:1 on mist, 3.37:1 on paper; 2.75:1 on bg — use groceriesMark on bg)."},
+    "groceriesMark": {"$type":"color","$value":"#a08020","$description":"WCAG 3.0:1 substitute for category.groceries on bg (3.06:1), mist (3.40:1), and paper (3.75:1)."},
+    "health":        {"$type":"color","$value":"#1db4b3","$description":"Raw Figma health teal (2.08:1 on bg, 2.32:1 on mist, 2.55:1 on paper). Decorative only — use healthMark for meaningful marks."},
+    "healthMark":    {"$type":"color","$value":"#189292","$description":"WCAG 3.0:1 substitute for category.health on bg (3.08:1), mist (3.43:1), and paper (3.77:1)."},
+    "eatingOut":     {"$type":"color","$value":"#cf7786","$description":"Raw Figma eatingOut rose (3.16:1 on paper; 2.58:1 on bg, 2.87:1 on mist — use eatingOutMark on bg/mist)."},
+    "eatingOutMark": {"$type":"color","$value":"#c96576","$description":"WCAG 3.0:1 substitute for category.eatingOut on bg (3.06:1), mist (3.40:1), and paper (3.75:1)."},
+    "home":          {"$type":"color","$value":"#7160ae","$description":"Home category mark (4.30:1 on bg, 4.78:1 on mist, 5.27:1 on paper)."},
+    "fuel":          {"$type":"color","$value":"#318dc5","$description":"Raw Figma fuel blue (3.32:1 on mist, 3.65:1 on paper; 2.98:1 on bg — use fuelMark on bg)."},
+    "fuelMark":      {"$type":"color","$value":"#308bc3","$description":"WCAG 3.0:1 substitute for category.fuel on bg (3.06:1), mist (3.40:1), and paper (3.75:1)."},
+    "gifts":         {"$type":"color","$value":"#7b3a6a","$description":"Gifts category (6.45:1 on bg)."},
+    "pets":          {"$type":"color","$value":"#a1b866","$description":"Raw Figma pets olive (1.79:1 on bg, 1.99:1 on mist, 2.20:1 on paper). Decorative only — use petsMark for meaningful marks."},
+    "petsMark":      {"$type":"color","$value":"#778c41","$description":"WCAG 3.0:1 substitute for category.pets on bg (3.05:1), mist (3.40:1), and paper (3.74:1)."}
+  },
+
+  "savings": {
+    "ramp1": {"$type":"color","$value":"#2f5e1e","$description":"Savings ramp step 1 — deepest green (6.25:1 on bg)."},
+    "ramp2": {"$type":"color","$value":"#3f7a2a","$description":"Savings ramp step 2 (4.25:1 on bg, 4.73:1 on mist, 5.21:1 on paper)."},
+    "ramp3": {"$type":"color","$value":"#56933a","$description":"Savings ramp step 3 — lightest green clearing 3.0:1 across all surfaces (3.04:1 on bg)."},
+    "ramp4": {"$type":"color","$value":"#6fa84f","$description":"Savings ramp step 4 (2.32:1 on bg). Sequential tint fill — pair with text or ramp3 stroke if standalone."},
+    "ramp5": {"$type":"color","$value":"#8eb759","$description":"Savings ramp step 5 (1.89:1 on bg). Sequential tint fill."},
+    "ramp6": {"$type":"color","$value":"#a6c77a","$description":"Savings ramp step 6 (1.55:1 on bg). Sequential tint fill."},
+    "ramp7": {"$type":"color","$value":"#b6d093","$description":"Savings ramp step 7 (1.38:1 on bg). Sequential tint fill."},
+    "ramp8": {"$type":"color","$value":"#bcd39c","$description":"Savings ramp step 8 (1.32:1 on bg). Sequential tint fill and good-tint wash."},
+    "ramp9": {"$type":"color","$value":"#cbddb2","$description":"Savings ramp step 9 — palest green wash (1.18:1 on bg)."}
+  },
+
+  "radius": {
+    "iconPlate":    {"$type":"dimension","$value":"12dp","$description":"Leading 40dp rounded-square icon plate."},
+    "card":         {"$type":"dimension","$value":"14dp","$description":"Widget card corner radius."},
+    "monthPill":    {"$type":"dimension","$value":"19dp","$description":"Header month pill corner radius."},
+    "navIndicator": {"$type":"dimension","$value":"26dp","$description":"Active nav pill indicator radius (52dp height / 2)."},
+    "sheet":        {"$type":"dimension","$value":"28dp","$description":"Top corners of v3 bottom sheets."},
+    "navBar":       {"$type":"dimension","$value":"32dp","$description":"Floating nav bar pill radius (64dp height / 2)."},
+    "pill":         {"$type":"dimension","$value":"999dp","$description":"Full stadium pill radius for chips and buttons."},
+    "smoothing":    {"$type":"number","$value":1.0,"$description":"Figma corner smoothing (100% squircle via CoveShape)."}
+  },
+
+  "space": {
+    "xxs":          {"$type":"dimension","$value":"2dp"},
+    "xs":           {"$type":"dimension","$value":"4dp","$description":"Tight gap and tick-bar hairline spacing (4dp apart)."},
+    "navPadding":   {"$type":"dimension","$value":"6dp","$description":"Inner padding of the 64dp floating nav bar."},
+    "sm":           {"$type":"dimension","$value":"8dp"},
+    "gridGap":      {"$type":"dimension","$value":"12dp","$description":"Home two-column widget gap and nav-to-add-button gap."},
+    "md":           {"$type":"dimension","$value":"16dp"},
+    "pageMargin":   {"$type":"dimension","$value":"20dp","$description":"Horizontal page margin (353dp content at 393dp frame width) and floating nav bottom margin."},
+    "lg":           {"$type":"dimension","$value":"24dp"},
+    "xl":           {"$type":"dimension","$value":"32dp"},
+    "headerTop":    {"$type":"dimension","$value":"64dp","$description":"Page header top offset in the 393dp design frame."},
+    "navClearance": {"$type":"dimension","$value":"104dp","$description":"Bottom scroll clearance above the 64dp floating nav bar + 20dp margin."}
+  },
+
+  "size": {
+    "hairline":           {"$type":"dimension","$value":"1dp","$description":"1dp hairline rules and vertical tick-bar strokes."},
+    "iconStroke":         {"$type":"dimension","$value":"1.5dp","$description":"Code-drawn icon stroke width (round caps)."},
+    "navIcon":            {"$type":"dimension","$value":"22dp","$description":"Inactive nav destination glyph size."},
+    "avatarSmall":        {"$type":"dimension","$value":"24dp","$description":"Compact avatar diameter."},
+    "avatarMedium":       {"$type":"dimension","$value":"32dp","$description":"Header and stack avatar diameter."},
+    "iconPlate":          {"$type":"dimension","$value":"40dp","$description":"Leading rounded-square icon plate on rows."},
+    "minTapTarget":       {"$type":"dimension","$value":"48dp","$description":"Minimum accessible interactive target height/width."},
+    "navIndicatorHeight": {"$type":"dimension","$value":"52dp","$description":"Active black pill height inside the floating nav bar."},
+    "navBarHeight":       {"$type":"dimension","$value":"64dp","$description":"Floating white nav bar height."},
+    "addButton":          {"$type":"dimension","$value":"64dp","$description":"Detached burnt Add circle diameter."},
+    "contentDesignWidth": {"$type":"dimension","$value":"353dp","$description":"Reference content width at 393dp viewport (393 - 2 * 20)."},
+    "frameDesignWidth":   {"$type":"dimension","$value":"393dp","$description":"Figma reference frame width."},
+    "maxContent":         {"$type":"dimension","$value":"420dp","$description":"Wide-screen content cap via CoveMaxWidth."}
+  },
+
+  "shadow": {
+    "bar": {
+      "$type": "shadow",
+      "$value": [{"x": 0, "y": 6, "blur": 18, "spread": 0, "color": "#0000000F"}],
+      "$description": "Floating nav bar shadow: 0 6 18 rgba(0, 0, 0, 0.06)."
+    },
+    "addButton": {
+      "$type": "shadow",
+      "$value": [{"x": 0, "y": 6, "blur": 18, "spread": 0, "color": "#00000014"}],
+      "$description": "Detached Add button shadow: 0 6 18 rgba(0, 0, 0, 0.08)."
+    }
+  },
+
+  "motion": {
+    "quick":  {"$type":"duration","$value":150,"$description":"Short eased fill and micro-interaction duration (150ms)."},
+    "nav":    {"$type":"duration","$value":200,"$description":"Floating nav active pill indicator transition (200ms)."},
+    "chart":  {"$type":"duration","$value":220,"$description":"Chart and progress bar eased fill duration (150-250ms window)."},
+    "sheet":  {"$type":"duration","$value":320,"$description":"Bottom sheet entrance and exit duration (320ms)."},
+    "easing": {"$type":"cubicBezier","$value":[0.2,0.0,0.0,1.0],"$description":"Standard eased motion curve."}
+  }
+}

@@ -4,6 +4,22 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.0.0-alpha.1]
+
+### Added
+- **Phase 0 (`V3.0a`) — Branch `feature/v3`, Version `3.0.0-alpha.1+3`, Light-Only v3 Design Tokens & Zero-Tolerance Gates (`Nov 24, 2026`)**:
+  - *Outcome*:
+    - Started `feature/v3` from `main` for the final light-only Cove v3 rebuild ("Ancy's Cove", Figma `mElI3UntWaY9jLoFjymoA8`), keeping all existing v2 screens untouched until their respective phases and committing the bundled `Urbanist` + `SpaceMonoCove` static font cuts (`assets/fonts/`) and 43 cleaned v3 SVG icons (`assets/v3/icons/`).
+    - Bumped version strings in lockstep to `3.0.0-alpha.1+3` (`kCoveCurrentAppVersion = '3.0.0-alpha.1'`, About display `Cove v3-alpha.1 (3) · Designed for Two`) and strengthened `tool/check_version.dart` so `pubspec.yaml`, `kCoveCurrentAppVersion`, and `AboutCoveScreen` can never drift.
+    - Added [`design/tokens.v3.json`](../design/tokens.v3.json) (W3C DTCG light-only palette, status, money, category, 9-step savings ramp, radius, space, size, shadow, and motion tokens) and generated `V3Colors`, `V3Radius`, `V3Space`, `V3Size`, `V3Shadow`, and `V3Motion` in [`lib/v3/theme/v3_tokens.dart`](../lib/v3/theme/v3_tokens.dart).
+    - Preserved every raw Figma hex untouched while adding nearest hue-preserving WCAG 2.2 AA substitute tokens (`ghostLarge`, `midText`, `midMark`, `goodTextOnBg`, `billsFillMark`, `groceriesMark`, `healthMark`, `eatingOutMark`, `fuelMark`, `petsMark`) for pairs that miss `4.5:1` normal text or `3.0:1` large-text / non-text mark floors across `bg` (`#e8e8e8`), `mist` (`#f4f4f2`), and `paper` (`#ffffff`), documented in [`product/design_system_v3.md`](./design_system_v3.md).
+    - Enforced zero tolerance for raw colour, font-size, and radius literals across `lib/v3/**` (no allowlist entries ever permitted; generated `lib/v3/theme/v3_tokens.dart` exempt) in [`tool/style_gate.dart`](../tool/style_gate.dart).
+  - *Under the Hood*:
+    - Added [`design/tokens.v3.json`](../design/tokens.v3.json), [`lib/v3/theme/v3_tokens.dart`](../lib/v3/theme/v3_tokens.dart), [`product/design_system_v3.md`](./design_system_v3.md), `assets/fonts/` (`Urbanist-*`, `SpaceMonoCove-*`, OFL licences), and `assets/v3/icons/*.svg`.
+    - Extended [`tool/gen_tokens.dart`](../tool/gen_tokens.dart), [`tool/check.sh`](../tool/check.sh), [`tool/check_contrast.py`](../tool/check_contrast.py), [`tool/style_gate.dart`](../tool/style_gate.dart), and [`tool/check_version.dart`](../tool/check_version.dart); updated [`pubspec.yaml`](../pubspec.yaml), [`lib/features/changelog/changelog_models.dart`](../lib/features/changelog/changelog_models.dart), [`lib/features/home/about_cove_screen.dart`](../lib/features/home/about_cove_screen.dart), and version-display golden baselines.
+
+---
+
 ## [Unreleased]
 
 ### Added

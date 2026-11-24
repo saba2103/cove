@@ -1,6 +1,7 @@
-// Reads design/tokens.json and writes lib/core/theme/cove_tokens.dart.
+// Reads design/tokens.json -> lib/core/theme/cove_tokens.dart
+// and design/tokens.v3.json -> lib/v3/theme/v3_tokens.dart.
 // Run from the repo root:  dart run tool/gen_tokens.dart
-// The generated file is committed. After running, `git diff` must be empty.
+// The generated files are committed. After running, `git diff` must be empty.
 import 'dart:convert';
 import 'dart:io';
 
@@ -144,4 +145,128 @@ void main() {
   Directory('lib/core/theme').createSync(recursive: true);
   File('lib/core/theme/cove_tokens.dart').writeAsStringSync(b.toString());
   stdout.writeln('wrote lib/core/theme/cove_tokens.dart (${fields.length} colours x 2 modes)');
+
+  _generateV3Tokens();
+}
+
+String _cap(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+void _generateV3Tokens() {
+  final j = jsonDecode(File('design/tokens.v3.json').readAsStringSync())
+      as Map<String, dynamic>;
+
+  final b = StringBuffer();
+  b.writeln('// GENERATED FILE — do not edit by hand.');
+  b.writeln(
+      '// Source: design/tokens.v3.json   Regenerate: dart run tool/gen_tokens.dart');
+  b.writeln("\nimport 'package:flutter/widgets.dart';\n");
+
+  b.writeln('/// Light-only colour tokens for Cove v3 ("Ancy\'s Cove").');
+  b.writeln('/// Raw Figma values that miss WCAG 2.2 AA are preserved for decoration');
+  b.writeln('/// alongside nearest hue-preserving passing substitutes.');
+  b.writeln('abstract final class V3Colors {');
+  var colorCount = 0;
+
+  void emitColorGroup(String grp, {String prefix = ''}) {
+    (j[grp] as Map).forEach((k, v) {
+      final key = k as String;
+      final map = v as Map;
+      final name = prefix.isEmpty ? key : '$prefix${_cap(key)}';
+      final d = map[r'$description'];
+      if (d != null) b.writeln('  /// $d');
+      b.writeln('  static const Color $name = ${hex(map[r'$value'] as String)};');
+      colorCount++;
+    });
+  }
+
+  emitColorGroup('color');
+  emitColorGroup('status');
+  emitColorGroup('money');
+  emitColorGroup('category', prefix: 'category');
+  emitColorGroup('savings', prefix: 'savings');
+
+  final rampKeys = (j['savings'] as Map)
+      .keys
+      .cast<String>()
+      .map((k) => 'savings${_cap(k)}')
+      .toList();
+  b.writeln(
+      '  /// Ordered 9-step sequential green ramp from deepest to palest.');
+  b.writeln('  static const List<Color> savingsRamp = [');
+  for (final rk in rampKeys) {
+    b.writeln('    $rk,');
+  }
+  b.writeln('  ];');
+  b.writeln('}\n');
+
+  void v3Scale(String cls, String grp) {
+    b.writeln('/// Light-only device-scale tokens from design/tokens.v3.json ($grp).');
+    b.writeln('abstract final class $cls {');
+    (j[grp] as Map).forEach((k, v) {
+      final map = v as Map;
+      final raw = map[r'$value'];
+      final n = raw is String
+          ? double.parse(raw.replaceAll(RegExp(r'[^0-9.]'), ''))
+          : (raw as num).toDouble();
+      final d = map[r'$description'];
+      if (d != null) b.writeln('  /// $d');
+      b.writeln('  static const double $k = $n;');
+    });
+    b.writeln('}\n');
+  }
+
+  v3Scale('V3Radius', 'radius');
+  v3Scale('V3Space', 'space');
+  v3Scale('V3Size', 'size');
+
+  b.writeln('/// Box shadows authored in design/tokens.v3.json.');
+  b.writeln('abstract final class V3Shadow {');
+  (j['shadow'] as Map).forEach((k, v) {
+    final map = v as Map;
+    final d = map[r'$description'];
+    if (d != null) b.writeln('  /// $d');
+    b.writeln('  static const List<BoxShadow> $k = [');
+    for (final rawShadow in (map[r'$value'] as List)) {
+      final s = rawShadow as Map;
+      final x = ((s['x'] ?? 0) as num).toDouble();
+      final y = ((s['y'] ?? 0) as num).toDouble();
+      final blur = ((s['blur'] ?? 0) as num).toDouble();
+      final spread = ((s['spread'] ?? 0) as num).toDouble();
+      final color = hex(s['color'] as String);
+      b.writeln(
+          '    BoxShadow(offset: Offset($x, $y), blurRadius: $blur, spreadRadius: $spread, color: $color),');
+    }
+    b.writeln('  ];');
+  });
+  b.writeln('}\n');
+
+  b.writeln('/// Motion durations and easing curves authored in design/tokens.v3.json.');
+  b.writeln('abstract final class V3Motion {');
+  (j['motion'] as Map).forEach((k, v) {
+    final map = v as Map;
+    final type = map[r'$type'] as String;
+    final d = map[r'$description'];
+    if (d != null) b.writeln('  /// $d');
+    if (type == 'duration') {
+      b.writeln(
+          '  static const Duration $k = Duration(milliseconds: ${map[r'$value']});');
+    } else if (type == 'cubicBezier') {
+      final pts = (map[r'$value'] as List)
+          .map((x) => (x as num).toDouble())
+          .join(', ');
+      b.writeln('  static const Curve $k = Cubic($pts);');
+    }
+  });
+  b.writeln(
+      '  /// Collapses [duration] to [Duration.zero] when Reduce Motion is enabled.');
+  b.writeln(
+      '  static Duration resolve(BuildContext context, Duration duration) =>');
+  b.writeln(
+      '      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;');
+  b.writeln('}');
+
+  Directory('lib/v3/theme').createSync(recursive: true);
+  File('lib/v3/theme/v3_tokens.dart').writeAsStringSync(b.toString());
+  stdout.writeln(
+      'wrote lib/v3/theme/v3_tokens.dart ($colorCount colours, light-only)');
 }

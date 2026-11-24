@@ -613,7 +613,7 @@ class AboutCoveScreen extends ConsumerWidget {
             child: Column(
               children: [
                 Text(
-                  'Cove v2.0-alpha.1 (2) · Designed for Two',
+                  'Cove v3-alpha.1 (3) · Designed for Two',
                   textAlign: TextAlign.center,
                   style: CoveType.rowSub.copyWith(
                     fontWeight: FontWeight.w600,

@@ -4,7 +4,13 @@
 //
 // Files listed in tool/style_allowlist.txt are exempt WITH A BUDGET: the number
 // is how many raw literals that file is still allowed. Converting a screen means
-// deleting its line. The shape gate is a hard rule: zero raw shapes are allowed
+// deleting its line.
+//
+// lib/v3/** has ZERO tolerance for raw colour, font, and radius literals from
+// day one (no allowlist entries ever permitted; lib/v3/theme/v3_tokens.dart is
+// exempt solely as the generated token source).
+//
+// The shape gate is a hard rule across lib/: zero raw shapes are allowed
 // anywhere outside lib/core/shape/.
 import 'dart:io';
 
@@ -14,6 +20,8 @@ final _stylePatterns = <String, RegExp>{
   'radius': RegExp(r'BorderRadius\.circular\(\s*[0-9.]+\s*\)'),
 };
 const _styleRoots = ['lib/features', 'lib/core/widgets'];
+const _v3StyleRoots = ['lib/v3'];
+const _v3GeneratedTokenFiles = ['lib/v3/theme/v3_tokens.dart'];
 
 final _shapePatterns = <String, RegExp>{
   'BorderRadius.circular': RegExp(r'\bBorderRadius\.circular\b'),
@@ -51,6 +59,7 @@ bool _runGate({
   required String unitLabel,
   required String convertedHint,
   List<String> excludedPrefixes = const [],
+  List<String> excludedFiles = const [],
 }) {
   final budgets =
       allowlistPath != null ? _readAllowlist(allowlistPath) : <String, int>{};
@@ -68,6 +77,7 @@ bool _runGate({
         continue;
       }
       if (excludedPrefixes.any((p) => e.path.startsWith(p))) continue;
+      if (excludedFiles.contains(e.path)) continue;
       files.add(e);
     }
   }
@@ -129,6 +139,20 @@ bool _runGate({
 }
 
 void main() {
+  final allowlist = _readAllowlist('tool/style_allowlist.txt');
+  final forbiddenV3Entries = allowlist.keys
+      .where((p) => p == 'lib/v3' || p.startsWith('lib/v3/'))
+      .toList();
+  var v3AllowlistOk = true;
+  if (forbiddenV3Entries.isNotEmpty) {
+    stderr.writeln('\nV3 ALLOWLIST CHECK FAILED');
+    for (final p in forbiddenV3Entries) {
+      stderr.writeln(
+          '  ! $p: lib/v3/** has zero tolerance — allowlist entries are never allowed.');
+    }
+    v3AllowlistOk = false;
+  }
+
   final styleOk = _runGate(
     name: 'style gate',
     allowlistPath: 'tool/style_allowlist.txt',
@@ -137,6 +161,16 @@ void main() {
     unitLabel: 'raw literals',
     convertedHint:
         'this file is converted, so every value must come from CoveTokens / CoveType / CoveSpace / CoveRadius.',
+  );
+
+  final v3StyleOk = _runGate(
+    name: 'v3 style gate',
+    roots: _v3StyleRoots,
+    patterns: _stylePatterns,
+    unitLabel: 'raw literals',
+    convertedHint:
+        'lib/v3/** has zero tolerance — every colour, font size, and radius must come from V3 tokens.',
+    excludedFiles: _v3GeneratedTokenFiles,
   );
 
   final shapeOk = _runGate(
@@ -149,7 +183,7 @@ void main() {
     excludedPrefixes: _shapeExcludedPrefixes,
   );
 
-  if (!styleOk || !shapeOk) {
+  if (!v3AllowlistOk || !styleOk || !v3StyleOk || !shapeOk) {
     exit(1);
   }
 }
