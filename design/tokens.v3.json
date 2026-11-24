@@ -99,6 +99,8 @@
     "avatarSmall":        {"$type":"dimension","$value":"24dp","$description":"Compact avatar diameter."},
     "avatarMedium":       {"$type":"dimension","$value":"32dp","$description":"Header and stack avatar diameter."},
     "iconPlate":          {"$type":"dimension","$value":"40dp","$description":"Leading rounded-square icon plate on rows."},
+    "rupeeSplitThreshold":{"$type":"dimension","$value":"40dp","$description":"Digit font-size floor at which CoveAmount renders U+20B9 at 50% of the digit size."},
+    "rupeeHeroScale":     {"$type":"number","$value":0.5,"$description":"Relative U+20B9 scale when digit font-size >= rupeeSplitThreshold."},
     "minTapTarget":       {"$type":"dimension","$value":"48dp","$description":"Minimum accessible interactive target height/width."},
     "navIndicatorHeight": {"$type":"dimension","$value":"52dp","$description":"Active black pill height inside the floating nav bar."},
     "navBarHeight":       {"$type":"dimension","$value":"64dp","$description":"Floating white nav bar height."},
@@ -127,5 +129,26 @@
     "chart":  {"$type":"duration","$value":220,"$description":"Chart and progress bar eased fill duration (150-250ms window)."},
     "sheet":  {"$type":"duration","$value":320,"$description":"Bottom sheet entrance and exit duration (320ms)."},
     "easing": {"$type":"cubicBezier","$value":[0.2,0.0,0.0,1.0],"$description":"Standard eased motion curve."}
+  },
+
+  "type": {
+    "familyUi":   {"$type":"fontFamily","$value":"Urbanist","$description":"UI prose and headings. Paired with SpaceMonoCove in fontFamilyFallback because Urbanist has no U+20B9 glyph."},
+    "familyMono": {"$type":"fontFamily","$value":"SpaceMonoCove","$description":"Custom Space Mono Cove family (400/500/600/700, native U+20B9 across all weights, tabular figures)."},
+    "pageTitle":  {"$type":"typography","$value":{"family":"ui","size":32,"weight":700,"lineHeight":36,"letterSpacing":-0.015},"$description":"Page header title (Urbanist Bold 32, tracking -0.48dp)."},
+    "headline":   {"$type":"typography","$value":{"family":"ui","size":26,"weight":600,"lineHeight":30.68,"letterSpacing":0},"$description":"Home two-line headline (Urbanist SemiBold 26, height 1.18)."},
+    "rowTitle":   {"$type":"typography","$value":{"family":"ui","size":17,"weight":600,"lineHeight":20,"letterSpacing":0},"$description":"Primary row title (Urbanist SemiBold 17/20)."},
+    "cardTitle":  {"$type":"typography","$value":{"family":"ui","size":17,"weight":600,"lineHeight":22,"letterSpacing":0},"$description":"Card / section title (snapped from Figma 16 to handoff word step 17, Urbanist SemiBold)."},
+    "planTitle":  {"$type":"typography","$value":{"family":"ui","size":22,"weight":700,"lineHeight":28,"letterSpacing":-0.01},"$description":"Plan / display card title (snapped from Figma 20 to handoff display step 22, Urbanist Bold, -1% tracking)."},
+    "pill":       {"$type":"typography","$value":{"family":"ui","size":15,"weight":600,"lineHeight":20,"letterSpacing":0},"$description":"Pill, chip, and active nav label (Urbanist SemiBold 15)."},
+    "small":      {"$type":"typography","$value":{"family":"ui","size":13,"weight":500,"lineHeight":18,"letterSpacing":0},"$description":"Small secondary / meta copy (snapped from Figma 12 to handoff word step 13, Urbanist Medium)."},
+    "widgetCaps": {"$type":"typography","$value":{"family":"ui","size":12,"weight":700,"lineHeight":16,"letterSpacing":0.08,"upper":true},"$description":"Widget uppercase header label (snapped from Figma 11 to 12 floor, Urbanist Bold, +8% tracking)."},
+    "tinyCaps":   {"$type":"typography","$value":{"family":"ui","size":12,"weight":600,"lineHeight":16,"letterSpacing":0.07,"upper":true},"$description":"Quiet uppercase label (snapped from Figma 10 Bold to handoff capsLabel 12 SemiBold, +7% tracking)."},
+    "monoHero":   {"$type":"typography","$value":{"family":"mono","size":42,"weight":500,"lineHeight":50,"letterSpacing":-0.06},"$description":"Hero figure (SpaceMonoCove Medium 42, tracking -2.52dp; U+20B9 rendered at 50%)."},
+    "monoWidget": {"$type":"typography","$value":{"family":"mono","size":32,"weight":400,"lineHeight":42,"letterSpacing":-0.05},"$description":"Home widget figure (snapped from Figma 34 to handoff display step 32, SpaceMonoCove Regular, -5% tracking)."},
+    "monoCard":   {"$type":"typography","$value":{"family":"mono","size":26,"weight":400,"lineHeight":32,"letterSpacing":-0.05},"$description":"Card figure (SpaceMonoCove Regular 26, tracking -1.30dp)."},
+    "monoBig":    {"$type":"typography","$value":{"family":"mono","size":44,"weight":500,"lineHeight":52,"letterSpacing":-0.04},"$description":"Big mono readout (SpaceMonoCove Medium 44, tracking -1.76dp; U+20B9 rendered at 50%)."},
+    "monoRow":    {"$type":"typography","$value":{"family":"mono","size":15,"weight":600,"lineHeight":20,"letterSpacing":-0.02},"$description":"Spends category and row amounts (SpaceMonoCove SemiBold 15, -2% tracking)."},
+    "monoCaps":   {"$type":"typography","$value":{"family":"mono","size":12,"weight":700,"lineHeight":16,"letterSpacing":0.07,"upper":true},"$description":"Bold mono uppercase caption (snapped from Figma 10.5 to 12 floor, SpaceMonoCove Bold, +7% tracking)."},
+    "monoSmall":  {"$type":"typography","$value":{"family":"mono","size":13,"weight":500,"lineHeight":18,"letterSpacing":-0.02},"$description":"Budget/Left captions, compact pills, and chart bar labels (snapped from Figma 12-14 to 13, SpaceMonoCove Medium)."}
   }
 }

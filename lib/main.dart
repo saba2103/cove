@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/theme/cove_font_licenses.dart';
 import 'core/theme/cove_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'core/widgets/widgets.dart';
@@ -118,6 +119,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerCoveFontLicenses();
 
   // Strictly lock app to portrait orientation and enable edge-to-edge system chrome
   await SystemChrome.setPreferredOrientations([

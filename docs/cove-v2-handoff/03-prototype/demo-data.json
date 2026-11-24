@@ -1,0 +1,1684 @@
+{
+ "_note": "Prototype demo data, Today scenario (Wed 21 Oct 2026). Prototype shape, not the v2 shape: see 01-spec/02-data-model.md.",
+ "day": 21,
+ "monthName": "October",
+ "daysInMonth": 31,
+ "spends": [
+  {
+   "id": "s1",
+   "day": 1,
+   "name": "Swiggy, dinner",
+   "cat": "Eating out",
+   "amt": 520,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "9:05 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s2",
+   "day": 1,
+   "name": "Milk and eggs",
+   "cat": "Groceries",
+   "amt": 300,
+   "who": "You",
+   "pay": "UPI",
+   "time": "9:50 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s3",
+   "day": 2,
+   "name": "Thick & Thin bakery",
+   "cat": "Eating out",
+   "amt": 340,
+   "who": "You",
+   "pay": "UPI",
+   "time": "10:40 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s4",
+   "day": 2,
+   "name": "Cab to office",
+   "cat": "Fuel",
+   "amt": 300,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "11:25 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s5",
+   "day": 3,
+   "name": "Pet food top-up",
+   "cat": "Pets",
+   "amt": 720,
+   "who": "Ancy",
+   "pay": "Amazon Pay ICICI",
+   "time": "12:10 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s6",
+   "day": 3,
+   "name": "Vegetables",
+   "cat": "Groceries",
+   "amt": 400,
+   "who": "Ancy",
+   "pay": "Cash",
+   "time": "1:55 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s7",
+   "day": 4,
+   "name": "Dry cleaning",
+   "cat": "Home",
+   "amt": 450,
+   "who": "You",
+   "pay": "UPI",
+   "time": "2:45 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s8",
+   "day": 5,
+   "name": "Bulb and switch fix",
+   "cat": "Home",
+   "amt": 890,
+   "who": "Ancy",
+   "pay": "Cash",
+   "time": "5:35 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s9",
+   "day": 5,
+   "name": "Lunch at Truffles",
+   "cat": "Eating out",
+   "amt": 600,
+   "who": "Ancy",
+   "pay": "HDFC Regalia",
+   "time": "6:20 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s10",
+   "day": 6,
+   "name": "Blinkit, fruits",
+   "cat": "Groceries",
+   "amt": 460,
+   "who": "Ancy",
+   "pay": "Cred",
+   "time": "7:05 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s11",
+   "day": 6,
+   "name": "Auto",
+   "cat": "Fuel",
+   "amt": 300,
+   "who": "You",
+   "pay": "Cash",
+   "time": "8:50 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s12",
+   "day": 7,
+   "name": "Flight tickets to Chennai",
+   "cat": "Travel",
+   "amt": 9200,
+   "who": "You",
+   "pay": "HDFC Regalia",
+   "time": "10:15 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s13",
+   "day": 8,
+   "name": "Third Wave Coffee",
+   "cat": "Eating out",
+   "amt": 380,
+   "who": "You",
+   "pay": "UPI",
+   "time": "9:25 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s14",
+   "day": 8,
+   "name": "Plants for the balcony",
+   "cat": "Home",
+   "amt": 600,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "10:10 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s15",
+   "day": 9,
+   "name": "Cabo's vet check-up",
+   "cat": "Pets",
+   "amt": 530,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "11:55 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s16",
+   "day": 10,
+   "name": "Cushion covers",
+   "cat": "Home",
+   "amt": 780,
+   "who": "Ancy",
+   "pay": "Amazon Pay ICICI",
+   "time": "12:45 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s17",
+   "day": 10,
+   "name": "Vegetables",
+   "cat": "Groceries",
+   "amt": 400,
+   "who": "You",
+   "pay": "Cash",
+   "time": "1:35 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s18",
+   "day": 11,
+   "name": "Monthly stock-up",
+   "cat": "Groceries",
+   "amt": 2860,
+   "who": "Ancy",
+   "pay": "Bank ••7781",
+   "time": "10:40 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s19",
+   "day": 12,
+   "name": "Meghana's, dinner",
+   "cat": "Eating out",
+   "amt": 490,
+   "who": "You",
+   "pay": "HDFC Regalia",
+   "time": "5:05 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s20",
+   "day": 12,
+   "name": "Chai and snacks",
+   "cat": "Eating out",
+   "amt": 200,
+   "who": "Ancy",
+   "pay": "Cash",
+   "time": "6:50 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s21",
+   "day": 13,
+   "name": "Luca's fish food",
+   "cat": "Pets",
+   "amt": 250,
+   "who": "Ancy",
+   "pay": "Amazon Pay ICICI",
+   "time": "7:40 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s22",
+   "day": 13,
+   "name": "Cleaning supplies",
+   "cat": "Home",
+   "amt": 620,
+   "who": "You",
+   "pay": "UPI",
+   "time": "8:25 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s23",
+   "day": 14,
+   "name": "Milk and bread",
+   "cat": "Groceries",
+   "amt": 404,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "8:10 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s24",
+   "day": 14,
+   "name": "Pizza night",
+   "cat": "Eating out",
+   "amt": 700,
+   "who": "Ancy",
+   "pay": "HDFC Regalia",
+   "time": "8:50 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s25",
+   "day": 15,
+   "name": "Dentist, both of us",
+   "cat": "Health",
+   "amt": 4480,
+   "who": "You",
+   "pay": "HDFC Regalia",
+   "time": "6:10 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s26",
+   "day": 16,
+   "name": "Lyla's grooming",
+   "cat": "Pets",
+   "amt": 524,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "11:35 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s27",
+   "day": 16,
+   "name": "Auto",
+   "cat": "Fuel",
+   "amt": 236,
+   "who": "You",
+   "pay": "Cash",
+   "time": "12:20 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s28",
+   "day": 17,
+   "name": "Kitchen towels and soap",
+   "cat": "Home",
+   "amt": 440,
+   "who": "You",
+   "pay": "UPI",
+   "time": "1:05 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s29",
+   "day": 17,
+   "name": "Fruits and curd",
+   "cat": "Groceries",
+   "amt": 500,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "2:50 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s30",
+   "day": 18,
+   "name": "Momos",
+   "cat": "Eating out",
+   "amt": 500,
+   "who": "Ancy",
+   "pay": "UPI",
+   "time": "7:30 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s31",
+   "day": 18,
+   "name": "Auto",
+   "cat": "Fuel",
+   "amt": 164,
+   "who": "You",
+   "pay": "Cash",
+   "time": "6:25 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s32",
+   "day": 18,
+   "name": "Bread",
+   "cat": "Groceries",
+   "amt": 96,
+   "who": "Ancy",
+   "pay": "Cash",
+   "time": "7:10 PM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s33",
+   "day": 19,
+   "name": "Petrol",
+   "cat": "Fuel",
+   "amt": 1680,
+   "who": "Ancy",
+   "pay": "IndusInd",
+   "time": "8:55 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s34",
+   "day": 19,
+   "name": "Blinkit, milk and bread",
+   "cat": "Groceries",
+   "amt": 570,
+   "who": "Ancy",
+   "pay": "Cred",
+   "time": "8:45 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s35",
+   "day": 20,
+   "name": "Toit",
+   "cat": "Eating out",
+   "amt": 620,
+   "who": "You",
+   "pay": "HDFC Regalia",
+   "time": "9:40 PM",
+   "note": "Friday drinks with Ria",
+   "for": "Both of you"
+  },
+  {
+   "id": "s36",
+   "day": 20,
+   "name": "Luca's filter cartridge",
+   "cat": "Pets",
+   "amt": 285,
+   "who": "Ancy",
+   "pay": "Amazon Pay ICICI",
+   "time": "10:20 AM",
+   "note": "",
+   "for": "Both of you"
+  },
+  {
+   "id": "s37",
+   "day": 21,
+   "name": "Diwali gifts for Amma, Appa",
+   "cat": "Gifts",
+   "amt": 2491,
+   "who": "Ancy",
+   "pay": "HDFC Regalia",
+   "time": "4:30 PM",
+   "note": "Silk saree and a watch",
+   "for": "Both of you"
+  },
+  {
+   "id": "s38",
+   "day": 21,
+   "name": "Namdhari's, the big run",
+   "cat": "Groceries",
+   "amt": 2640,
+   "who": "You",
+   "pay": "Bank ••7781",
+   "time": "11:20 AM",
+   "note": "Diwali week stock-up",
+   "for": "Both of you"
+  },
+  {
+   "id": "s39",
+   "day": 21,
+   "name": "Auto to the market",
+   "cat": "Fuel",
+   "amt": 500,
+   "who": "You",
+   "pay": "Cash",
+   "time": "11:05 AM",
+   "note": "",
+   "for": "Both of you"
+  }
+ ],
+ "budget": 50000,
+ "catBudgets": {
+  "Groceries": 12000,
+  "Eating out": 4000,
+  "Home": 6000,
+  "Fuel": 5000,
+  "Pets": 3000
+ },
+ "warnAt": 80,
+ "income": [
+  {
+   "id": "i1",
+   "name": "Salary",
+   "who": "You",
+   "amt": 320000,
+   "kind": "Every month",
+   "from": "Studio Nine",
+   "into": "Bank ••7781",
+   "day": 1,
+   "cat": "Salary"
+  },
+  {
+   "id": "i2",
+   "name": "Salary",
+   "who": "Ancy",
+   "amt": 190000,
+   "kind": "Every month",
+   "from": "",
+   "into": "Bank ••2290",
+   "day": 1,
+   "cat": "Salary"
+  },
+  {
+   "id": "i3",
+   "name": "Logo for Ria’s café",
+   "who": "You",
+   "amt": 40000,
+   "kind": "One-time",
+   "from": "Ria’s café",
+   "into": "Bank ••7781",
+   "day": 21,
+   "cat": "Freelance"
+  }
+ ],
+ "emis": [
+  {
+   "id": "e1",
+   "name": "Wedding loan",
+   "amt": 25201,
+   "lender": "Cred",
+   "kind": "Bank loan",
+   "ends": "Jul ’29",
+   "left": 34,
+   "total": 48,
+   "due": 25,
+   "who": "You",
+   "how": "you"
+  },
+  {
+   "id": "e2",
+   "name": "Moneyview",
+   "amt": 13141,
+   "lender": "Moneyview app",
+   "kind": "Bank loan",
+   "ends": "Mar ’27",
+   "left": 5,
+   "total": 18,
+   "due": 3,
+   "who": "You",
+   "how": "auto"
+  },
+  {
+   "id": "e3",
+   "name": "Personal loan",
+   "amt": 12350,
+   "lender": "HDFC",
+   "kind": "Bank loan",
+   "ends": "Dec ’27",
+   "left": 14,
+   "total": 36,
+   "due": 1,
+   "who": "You",
+   "how": "auto"
+  },
+  {
+   "id": "e4",
+   "name": "Gold loan",
+   "amt": 12019,
+   "lender": "HDFC",
+   "kind": "Bank loan",
+   "ends": "Jan ’28",
+   "left": 15,
+   "total": 24,
+   "due": 7,
+   "who": "You",
+   "how": "auto"
+  },
+  {
+   "id": "e5",
+   "name": "Renovation loan",
+   "amt": 12000,
+   "lender": "Bajaj Finance",
+   "kind": "Bank loan",
+   "ends": "Aug ’28",
+   "left": 22,
+   "total": 36,
+   "due": 2,
+   "who": "You",
+   "how": "auto"
+  },
+  {
+   "id": "e6",
+   "name": "Bike loan",
+   "amt": 6870,
+   "lender": "Hero FinCorp",
+   "kind": "Bank loan",
+   "ends": "Sep ’27",
+   "left": 11,
+   "total": 24,
+   "due": 10,
+   "who": "You",
+   "how": "auto"
+  },
+  {
+   "id": "e7",
+   "name": "iPhone EMI",
+   "amt": 5000,
+   "lender": "Amex card",
+   "kind": "Card EMI",
+   "ends": "Jan ’28",
+   "left": 15,
+   "total": 24,
+   "due": 18,
+   "who": "You",
+   "how": "card"
+  },
+  {
+   "id": "e8",
+   "name": "Fridge EMI",
+   "amt": 4999,
+   "lender": "HDFC card",
+   "kind": "Card EMI",
+   "ends": "Apr ’27",
+   "left": 6,
+   "total": 12,
+   "due": 12,
+   "who": "You",
+   "how": "card"
+  },
+  {
+   "id": "e9",
+   "name": "Sofa EMI",
+   "amt": 4000,
+   "lender": "Pepperfry",
+   "kind": "Merchant EMI",
+   "ends": "Aug ’28",
+   "left": 22,
+   "total": 24,
+   "due": 20,
+   "who": "You",
+   "how": "you"
+  },
+  {
+   "id": "e10",
+   "name": "AC instalment",
+   "amt": 3974,
+   "lender": "Bajaj Finserv",
+   "kind": "Merchant EMI",
+   "ends": "Dec ’26",
+   "left": 3,
+   "total": 12,
+   "due": 22,
+   "who": "You",
+   "how": "you"
+  },
+  {
+   "id": "e11",
+   "name": "TV EMI",
+   "amt": 3749,
+   "lender": "HDFC card",
+   "kind": "Card EMI",
+   "ends": "Apr ’27",
+   "left": 6,
+   "total": 12,
+   "due": 12,
+   "who": "You",
+   "how": "card"
+  },
+  {
+   "id": "e12",
+   "name": "Camera EMI",
+   "amt": 3000,
+   "lender": "SBI card",
+   "kind": "Card EMI",
+   "ends": "Sep ’27",
+   "left": 11,
+   "total": 12,
+   "due": 15,
+   "who": "You",
+   "how": "card"
+  },
+  {
+   "id": "e13",
+   "name": "Watch EMI",
+   "amt": 3000,
+   "lender": "Amex card",
+   "kind": "Card EMI",
+   "ends": "Jan ’28",
+   "left": 15,
+   "total": 18,
+   "due": 18,
+   "who": "You",
+   "how": "card"
+  },
+  {
+   "id": "e14",
+   "name": "Mattress EMI",
+   "amt": 2250,
+   "lender": "Amazon Pay Later",
+   "kind": "Merchant EMI",
+   "ends": "Apr ’27",
+   "left": 6,
+   "total": 9,
+   "due": 15,
+   "who": "You",
+   "how": "you"
+  },
+  {
+   "id": "e15",
+   "name": "Merchant loan",
+   "amt": 1300,
+   "lender": "Paytm",
+   "kind": "Merchant EMI",
+   "ends": "Jan ’27",
+   "left": 4,
+   "total": 24,
+   "due": 22,
+   "who": "You",
+   "how": "you"
+  },
+  {
+   "id": "e16",
+   "name": "Earbuds EMI",
+   "amt": 1247,
+   "lender": "SBI card",
+   "kind": "Card EMI",
+   "ends": "Apr ’27",
+   "left": 6,
+   "total": 9,
+   "due": 15,
+   "who": "You",
+   "how": "card"
+  },
+  {
+   "id": "e17",
+   "name": "Education loan",
+   "amt": 16511,
+   "lender": "SBI",
+   "kind": "Bank loan",
+   "ends": "May ’28",
+   "left": 20,
+   "total": 60,
+   "due": 7,
+   "who": "Ancy",
+   "how": "auto"
+  },
+  {
+   "id": "e18",
+   "name": "Laptop EMI",
+   "amt": 6200,
+   "lender": "ICICI card",
+   "kind": "Card EMI",
+   "ends": "Feb ’27",
+   "left": 5,
+   "total": 12,
+   "due": 8,
+   "who": "Ancy",
+   "how": "card"
+  },
+  {
+   "id": "e19",
+   "name": "Phone EMI",
+   "amt": 2499,
+   "lender": "HDFC card",
+   "kind": "Card EMI",
+   "ends": "Jun ’27",
+   "left": 8,
+   "total": 12,
+   "due": 5,
+   "who": "Ancy",
+   "how": "card"
+  }
+ ],
+ "subs": [
+  {
+   "id": "u11",
+   "name": "Cult gym",
+   "amt": 2999,
+   "due": 9,
+   "cat": "Fitness",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u13",
+   "name": "Netflix",
+   "amt": 649,
+   "due": 11,
+   "cat": "Streaming",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u15",
+   "name": "iCloud",
+   "amt": 219,
+   "due": 13,
+   "cat": "Cloud",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u18",
+   "name": "Spotify",
+   "amt": 179,
+   "due": 16,
+   "cat": "Music",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u19",
+   "name": "YouTube Premium",
+   "amt": 299,
+   "due": 19,
+   "cat": "Streaming",
+   "how": "auto",
+   "who": "Both"
+  }
+ ],
+ "bills": [
+  {
+   "id": "u1",
+   "name": "Rent",
+   "amt": 85000,
+   "due": 2,
+   "cat": "Rent",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u2",
+   "name": "Car parking",
+   "amt": 2500,
+   "due": 2,
+   "cat": "Car",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u3",
+   "name": "Lyla & Cabo’s food",
+   "amt": 6800,
+   "due": 4,
+   "cat": "Lyla & Cabo",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u4",
+   "name": "Home Wi-Fi",
+   "amt": 1178,
+   "due": 5,
+   "cat": "Internet",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u5",
+   "name": "Dog walker",
+   "amt": 4000,
+   "due": 6,
+   "cat": "Lyla & Cabo",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u6",
+   "name": "Milk",
+   "amt": 2700,
+   "due": 6,
+   "cat": "Home",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u7",
+   "name": "Newspaper",
+   "amt": 450,
+   "due": 6,
+   "cat": "Home",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u8",
+   "name": "House help",
+   "amt": 9000,
+   "due": 7,
+   "cat": "Home",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u9",
+   "name": "Cook",
+   "amt": 7500,
+   "due": 7,
+   "cat": "Home",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u10",
+   "name": "Mobile plans",
+   "amt": 1198,
+   "due": 9,
+   "cat": "Phone",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u12",
+   "name": "Water cans",
+   "amt": 600,
+   "due": 10,
+   "cat": "Home",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u14",
+   "name": "Car wash",
+   "amt": 900,
+   "due": 12,
+   "cat": "Car",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u16",
+   "name": "Electricity",
+   "amt": 5736,
+   "due": 14,
+   "cat": "Home",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u17",
+   "name": "Piped gas",
+   "amt": 900,
+   "due": 14,
+   "cat": "Home",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u20",
+   "name": "Laundry",
+   "amt": 1500,
+   "due": 20,
+   "cat": "Home",
+   "how": "you",
+   "who": "Both"
+  },
+  {
+   "id": "u21",
+   "name": "Pet daycare",
+   "amt": 8000,
+   "due": 20,
+   "cat": "Lyla & Cabo",
+   "how": "auto",
+   "who": "Both"
+  },
+  {
+   "id": "u22",
+   "name": "Car insurance",
+   "amt": 3600,
+   "due": 22,
+   "cat": "Insurance",
+   "how": "auto",
+   "who": "Both"
+  }
+ ],
+ "goals": [
+  {
+   "id": "g1",
+   "name": "Emergency fund",
+   "target": 300000,
+   "saved": 180000,
+   "by": "May 2027",
+   "sip": 15000,
+   "how": "Auto",
+   "kind": "Mutual funds",
+   "who": "Both",
+   "start": "Apr 2026"
+  },
+  {
+   "id": "g2",
+   "name": "Amma & Appa’s gift",
+   "target": 40000,
+   "saved": 27500,
+   "by": "Jan 2027",
+   "sip": 4000,
+   "how": "By you",
+   "kind": "Gold",
+   "who": "Ancy",
+   "start": "Apr 2026"
+  },
+  {
+   "id": "g3",
+   "name": "Goa trip",
+   "target": 50000,
+   "saved": 0,
+   "by": "Mar 2027",
+   "sip": 10000,
+   "how": "Auto",
+   "kind": "Mutual funds",
+   "who": "Both",
+   "start": "Nov 2026",
+   "starts": "25 Nov"
+  }
+ ],
+ "holdings": [
+  {
+   "id": "h1",
+   "name": "Mutual funds",
+   "worth": 242500,
+   "put": 220000,
+   "where": "Groww"
+  },
+  {
+   "id": "h2",
+   "name": "Indian stocks",
+   "worth": 110000,
+   "put": 100000,
+   "where": "Zerodha"
+  },
+  {
+   "id": "h3",
+   "name": "PPF",
+   "worth": 75000,
+   "put": 70000,
+   "where": "7.1% a year",
+   "extra": "rate"
+  },
+  {
+   "id": "h4",
+   "name": "Fixed deposit",
+   "worth": 60000,
+   "put": 57000,
+   "where": "7% a year · SBI",
+   "extra": "rate"
+  },
+  {
+   "id": "h5",
+   "name": "NPS",
+   "worth": 56000,
+   "put": 50000,
+   "where": "Tier 1"
+  },
+  {
+   "id": "h6",
+   "name": "International stocks",
+   "worth": 45000,
+   "put": 48000,
+   "where": "INDmoney"
+  },
+  {
+   "id": "h7",
+   "name": "Gold",
+   "worth": 40000,
+   "put": 34000,
+   "where": "Digital gold, coins"
+  },
+  {
+   "id": "h8",
+   "name": "Silver",
+   "worth": 12000,
+   "put": 10000,
+   "where": "Coins"
+  },
+  {
+   "id": "h9",
+   "name": "Crypto",
+   "worth": 8000,
+   "put": 12000,
+   "where": "CoinDCX"
+  }
+ ],
+ "history": [
+  {
+   "month": "OCTOBER",
+   "goal": "Emergency fund",
+   "amt": 10000,
+   "line": "2 Oct · One-time · Fixed deposit · Ancy"
+  },
+  {
+   "month": "SEPTEMBER",
+   "goal": "Emergency fund",
+   "amt": 15000,
+   "line": "25 Sep · SIP · Mutual funds · Both"
+  },
+  {
+   "month": "SEPTEMBER",
+   "goal": "Amma & Appa’s gift",
+   "amt": 4000,
+   "line": "25 Sep · SIP · Gold · Ancy"
+  },
+  {
+   "month": "SEPTEMBER",
+   "goal": "Emergency fund",
+   "amt": 20000,
+   "line": "12 Sep · One-time · Fixed deposit · You"
+  }
+ ],
+ "savDue": [
+  {
+   "id": "c1",
+   "goal": "g2",
+   "amt": 4000,
+   "date": "Sun 25 Oct",
+   "how": "By you",
+   "state": "by"
+  },
+  {
+   "id": "c2",
+   "goal": "g1",
+   "amt": 15000,
+   "date": "Sun 25 Oct",
+   "how": "Auto",
+   "state": "auto"
+  },
+  {
+   "id": "c3",
+   "goal": "g3",
+   "amt": 10000,
+   "date": "Wed 25 Nov",
+   "how": "Auto",
+   "state": "auto"
+  }
+ ],
+ "valuesFrom": "1 Oct",
+ "plans": [
+  {
+   "id": "p1",
+   "day": 19,
+   "time": "10 AM",
+   "end": "",
+   "name": "Plumber visit",
+   "who": "You",
+   "kind": "plan"
+  },
+  {
+   "id": "p2",
+   "day": 21,
+   "time": "11 AM",
+   "end": "",
+   "name": "Grocery run, Namdhari’s",
+   "who": "You",
+   "kind": "plan"
+  },
+  {
+   "id": "p3",
+   "day": 21,
+   "time": "1 PM",
+   "end": "",
+   "name": "Lunch with Meera",
+   "who": "Ancy",
+   "kind": "plan"
+  },
+  {
+   "id": "p4",
+   "day": 21,
+   "time": "4 PM",
+   "end": "",
+   "name": "Diwali shopping, Commercial Street",
+   "who": "Ancy",
+   "kind": "plan"
+  },
+  {
+   "id": "p5",
+   "day": 21,
+   "time": "7 PM",
+   "end": "7:30",
+   "name": "Call with Amma",
+   "who": "Both",
+   "kind": "plan",
+   "mins": 30,
+   "h": 19
+  },
+  {
+   "id": "p6",
+   "day": 22,
+   "time": "5:30 PM",
+   "end": "",
+   "name": "Lyla and Cabo, vet",
+   "who": "You",
+   "kind": "plan"
+  },
+  {
+   "id": "p7",
+   "day": 23,
+   "time": "8 PM",
+   "end": "",
+   "name": "Dinner at Riya and Karan’s",
+   "who": "Both",
+   "kind": "plan"
+  },
+  {
+   "id": "p8",
+   "day": 24,
+   "time": "9:40 AM",
+   "end": "",
+   "name": "Amma and Appa land",
+   "who": "You",
+   "kind": "big"
+  },
+  {
+   "id": "p10",
+   "day": 23,
+   "time": "8 PM",
+   "end": "",
+   "name": "Team dinner, Indiranagar",
+   "who": "Ancy",
+   "kind": "plan"
+  }
+ ],
+ "todos": [
+  {
+   "id": "t1",
+   "text": "Dishwasher tablets",
+   "list": "Groceries",
+   "by": "Ancy",
+   "done": false
+  },
+  {
+   "id": "t2",
+   "text": "Gas cylinder",
+   "list": "General",
+   "by": "You",
+   "done": false,
+   "mins": "5 min"
+  },
+  {
+   "id": "t3",
+   "text": "Clean the guest room",
+   "list": "General",
+   "by": "Ancy",
+   "done": false,
+   "mins": "45 min",
+   "due": "Tomorrow",
+   "hidden": true
+  },
+  {
+   "id": "t4",
+   "text": "Return the Myntra parcel",
+   "list": "General",
+   "by": "You",
+   "done": true
+  },
+  {
+   "id": "t5",
+   "text": "Sunscreen",
+   "list": "Goa packing",
+   "by": "Ancy",
+   "done": true
+  },
+  {
+   "id": "t6",
+   "text": "Swimwear",
+   "list": "Goa packing",
+   "by": "Ancy",
+   "done": false
+  },
+  {
+   "id": "t7",
+   "text": "Power bank",
+   "list": "Goa packing",
+   "by": "You",
+   "done": false
+  },
+  {
+   "id": "t8",
+   "text": "Flip-flops",
+   "list": "Goa packing",
+   "by": "You",
+   "done": true
+  }
+ ],
+ "habits": [
+  {
+   "id": "h1",
+   "name": "Morning walk",
+   "freq": "Every day",
+   "with": true,
+   "when": "Morning",
+   "streak": 23,
+   "unit": "day",
+   "done": true
+  },
+  {
+   "id": "h2",
+   "name": "Gym",
+   "freq": "3 a week",
+   "with": false,
+   "when": "Evening",
+   "streak": 6,
+   "unit": "week",
+   "done": false,
+   "week": [
+    2,
+    3
+   ]
+  },
+  {
+   "id": "h3",
+   "name": "Cook at home",
+   "freq": "5 a week",
+   "with": true,
+   "when": "Evening",
+   "streak": 4,
+   "unit": "week",
+   "done": false,
+   "week": [
+    2,
+    5
+   ]
+  },
+  {
+   "id": "h4",
+   "name": "Read before bed",
+   "freq": "Every day",
+   "with": true,
+   "when": "Night",
+   "streak": 17,
+   "unit": "day",
+   "done": false
+  }
+ ],
+ "mood": null,
+ "routines": [
+  {
+   "id": "r0c",
+   "name": "Coffee together",
+   "rep": "Every day",
+   "time": "6:00 AM",
+   "mins": 30,
+   "who": "Both",
+   "done": true,
+   "grp": "day"
+  },
+  {
+   "id": "r0b",
+   "name": "Lyla and Cabo’s breakfast",
+   "rep": "Every day",
+   "time": "7:00 AM",
+   "mins": 15,
+   "who": "You",
+   "done": true,
+   "grp": "day"
+  },
+  {
+   "id": "r0w",
+   "name": "Water the plants",
+   "rep": "Mon, Wed, Fri",
+   "time": "7:30 AM",
+   "mins": 20,
+   "who": "Ancy",
+   "done": true,
+   "grp": "day"
+  },
+  {
+   "id": "r1",
+   "name": "Lyla and Cabo’s dinner",
+   "rep": "Every day",
+   "time": "6:35 PM",
+   "mins": 20,
+   "who": "Ancy",
+   "done": false,
+   "grp": "day"
+  },
+  {
+   "id": "r2",
+   "name": "Dinner",
+   "rep": "Every day",
+   "time": "8:00 PM",
+   "mins": 45,
+   "who": "Both",
+   "done": false,
+   "grp": "day"
+  },
+  {
+   "id": "r3",
+   "name": "Evening walk, Lyla and Cabo",
+   "rep": "Every day",
+   "time": "9:00 PM",
+   "mins": 30,
+   "who": "You",
+   "done": false,
+   "grp": "day"
+  },
+  {
+   "id": "r5",
+   "name": "Lights out",
+   "rep": "Every day",
+   "time": "10:30 PM",
+   "mins": 30,
+   "who": "Both",
+   "done": false,
+   "grp": "day"
+  },
+  {
+   "id": "rw1",
+   "name": "Change the bedsheets",
+   "rep": "Saturdays",
+   "time": "10:00 AM",
+   "mins": 30,
+   "who": "Ancy",
+   "done": false,
+   "grp": "week"
+  },
+  {
+   "id": "rw2",
+   "name": "Plan the week’s meals",
+   "rep": "Sundays",
+   "time": "6:00 PM",
+   "mins": 20,
+   "who": "You",
+   "done": false,
+   "grp": "week"
+  },
+  {
+   "id": "rm1",
+   "name": "Book the gas cylinder",
+   "rep": "On the 1st",
+   "time": "",
+   "mins": 5,
+   "who": "Ancy",
+   "done": false,
+   "grp": "month"
+  },
+  {
+   "id": "rm2",
+   "name": "Service the water purifier",
+   "rep": "On the 15th",
+   "time": "",
+   "mins": 15,
+   "who": "You",
+   "done": false,
+   "grp": "month"
+  }
+ ],
+ "folders": [
+  "IDs",
+  "Insurance",
+  "Education",
+  "Medical",
+  "Work",
+  "Home",
+  "Vehicle",
+  "Warranties"
+ ],
+ "docs": [
+  {
+   "id": "d1",
+   "name": "Ancy’s passport",
+   "f": "IDs",
+   "who": "Ancy",
+   "sees": "Both",
+   "ends": "4 Mar 2027",
+   "soon": "Renew it now",
+   "due": 134
+  },
+  {
+   "id": "d2",
+   "name": "Your passport",
+   "f": "IDs",
+   "who": "You",
+   "sees": "Both",
+   "ends": "18 Jan 2031"
+  },
+  {
+   "id": "d3",
+   "name": "PAN cards, both",
+   "f": "IDs",
+   "who": "Both",
+   "sees": "Both"
+  },
+  {
+   "id": "d4",
+   "name": "Driving licence",
+   "f": "IDs",
+   "who": "You",
+   "sees": "You",
+   "ends": "9 Aug 2034"
+  },
+  {
+   "id": "d5",
+   "name": "Car insurance",
+   "f": "Insurance",
+   "who": "Both",
+   "sees": "Both",
+   "ends": "22 Nov 2026",
+   "soon": "Renews",
+   "due": 32,
+   "by": "ACKO",
+   "pages": 3,
+   "added": "2 Dec 2025"
+  },
+  {
+   "id": "d6",
+   "name": "Health insurance, family",
+   "f": "Insurance",
+   "who": "Both",
+   "sees": "Both",
+   "ends": "14 Mar 2027"
+  },
+  {
+   "id": "d7",
+   "name": "Term life cover",
+   "f": "Insurance",
+   "who": "You",
+   "sees": "You",
+   "ends": "Jun 2051"
+  },
+  {
+   "id": "d8",
+   "name": "Degree certificates",
+   "f": "Education",
+   "who": "Both",
+   "sees": "Both"
+  },
+  {
+   "id": "d9",
+   "name": "Ancy’s design course",
+   "f": "Education",
+   "who": "Ancy",
+   "sees": "Ancy"
+  },
+  {
+   "id": "d10",
+   "name": "Lyla’s vaccination card",
+   "f": "Medical",
+   "who": "Both",
+   "sees": "Both"
+  },
+  {
+   "id": "d11",
+   "name": "Cabo’s vaccination card",
+   "f": "Medical",
+   "who": "Both",
+   "sees": "Both"
+  },
+  {
+   "id": "d12",
+   "name": "Ancy’s prescriptions",
+   "f": "Medical",
+   "who": "Ancy",
+   "sees": "Ancy"
+  },
+  {
+   "id": "d13",
+   "name": "Offer letter, Studio Nine",
+   "f": "Work",
+   "who": "You",
+   "sees": "You"
+  },
+  {
+   "id": "d14",
+   "name": "Rent agreement",
+   "f": "Home",
+   "who": "Both",
+   "sees": "Both",
+   "ends": "31 Mar 2027"
+  },
+  {
+   "id": "d15",
+   "name": "Society parking pass",
+   "f": "Home",
+   "who": "Both",
+   "sees": "Both"
+  },
+  {
+   "id": "d16",
+   "name": "Car registration",
+   "f": "Vehicle",
+   "who": "Both",
+   "sees": "Both"
+  },
+  {
+   "id": "d17",
+   "name": "Bike papers",
+   "f": "Vehicle",
+   "who": "You",
+   "sees": "Both"
+  },
+  {
+   "id": "d18",
+   "name": "Fridge warranty",
+   "f": "Warranties",
+   "who": "Both",
+   "sees": "Both",
+   "ends": "14 Dec 2026",
+   "soon": "Ends",
+   "due": 54
+  },
+  {
+   "id": "d19",
+   "name": "TV warranty",
+   "f": "Warranties",
+   "who": "Both",
+   "sees": "Both",
+   "ends": "Apr 2028"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "name": "HDFC Regalia",
+   "who": "You",
+   "stmt": 12,
+   "pay": 2,
+   "spendKey": "HDFC Regalia",
+   "emis": [
+    "e8",
+    "e11"
+   ],
+   "lastStmt": 26872,
+   "lastN": 11,
+   "checked": false
+  },
+  {
+   "id": "k2",
+   "name": "Amex",
+   "who": "You",
+   "stmt": 18,
+   "pay": 7,
+   "emis": [
+    "e7",
+    "e13"
+   ]
+  },
+  {
+   "id": "k3",
+   "name": "SBI card",
+   "who": "You",
+   "stmt": 15,
+   "pay": 4,
+   "emis": [
+    "e12",
+    "e16"
+   ]
+  },
+  {
+   "id": "k4",
+   "name": "Amazon Pay ICICI",
+   "who": "Ancy",
+   "stmt": 8,
+   "pay": 26,
+   "spendKey": "Amazon Pay ICICI",
+   "emis": [
+    "e18"
+   ]
+  },
+  {
+   "id": "k5",
+   "name": "HDFC Millennia",
+   "who": "Ancy",
+   "stmt": 5,
+   "pay": 25,
+   "emis": [
+    "e19"
+   ]
+  },
+  {
+   "id": "k6",
+   "name": "IndusInd",
+   "who": "Ancy",
+   "stmt": 20,
+   "pay": 9,
+   "spendKey": "IndusInd",
+   "emis": []
+  }
+ ],
+ "home": [
+  "spent",
+  "bills",
+  "nextPlan",
+  "streak",
+  "gallery",
+  "bigDays",
+  "goal",
+  "todoWide",
+  "loanFree",
+  "savings"
+ ]
+}

@@ -1,0 +1,75 @@
+{
+  "nest": {
+    "id": "nest_01", "name": "The Nest", "monthStartsOn": 1, "currency": "INR", "schemaVersion": 2,
+    "members": [
+      { "id": "p_saba", "name": "Saba", "joinedAt": "2026-06-01T09:12:00+05:30", "googleAccount": "(Saba's Google account)" },
+      { "id": "p_ancy", "name": "Ancy", "joinedAt": "2026-06-01T21:40:00+05:30", "googleAccount": "(Ancy's Google account)" }
+    ]
+  },
+  "categories": [
+    { "id": "c_groceries", "name": "Groceries", "color": "#A98822", "budget": 12000, "order": 1, "createdAt": "2026-06-01T09:20:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:20:00+05:30", "updatedBy": "p_saba" },
+    { "id": "c_eatingout", "name": "Eating out", "color": "#CF7786", "budget": 4000, "order": 2, "createdAt": "2026-06-01T09:20:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:20:00+05:30", "updatedBy": "p_saba" },
+    { "id": "c_gifts", "name": "Gifts", "color": "#7B3A6A", "order": 7, "createdAt": "2026-06-01T09:20:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:20:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "budgets": [
+    { "id": "b_default", "month": "default", "amount": 50000, "warnAt": 0.8, "createdAt": "2026-06-01T09:25:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:25:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "spends": [
+    { "id": "s_37", "date": "2026-10-21", "time": "16:30", "name": "Diwali gifts for Amma, Appa", "categoryId": "c_gifts", "amount": 2491, "paidBy": "p_ancy", "forWhom": "both", "paidWith": "HDFC Regalia", "note": "Silk saree and a watch", "createdAt": "2026-10-21T16:31:00+05:30", "createdBy": "p_ancy", "updatedAt": "2026-10-21T16:31:00+05:30", "updatedBy": "p_ancy" },
+    { "id": "s_35", "date": "2026-10-20", "time": "21:40", "name": "Toit", "categoryId": "c_eatingout", "amount": 620, "paidBy": "p_saba", "forWhom": "both", "paidWith": "HDFC Regalia", "note": "Friday drinks with Ria", "createdAt": "2026-10-20T21:45:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-10-20T21:45:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "income": [
+    { "id": "i_1", "kind": "monthly", "name": "Salary", "category": "Salary", "from": "Studio Nine", "amount": 320000, "personId": "p_saba", "dayOfMonth": 1, "marked": "auto", "intoAccountId": "a_bank7781", "startsOn": "2026-06-01", "createdAt": "2026-06-01T09:14:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:14:00+05:30", "updatedBy": "p_saba" },
+    { "id": "i_3", "kind": "one-time", "name": "Logo for Ria’s café", "category": "Freelance", "amount": 40000, "personId": "p_saba", "date": "2026-10-21", "marked": "tick", "createdAt": "2026-10-21T12:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-10-21T12:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "bills": [
+    { "id": "u_1", "kind": "monthly-bill", "name": "Rent", "category": "Rent", "amount": 85000, "repeats": "monthly", "dueDay": 2, "how": "by-you", "owner": "both", "createdAt": "2026-06-01T09:30:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:30:00+05:30", "updatedBy": "p_saba" },
+    { "id": "u_11", "kind": "subscription", "name": "Cult gym", "category": "Fitness", "amount": 2999, "repeats": "monthly", "dueDay": 9, "how": "auto", "owner": "both", "lastCheckedOn": "2026-07-09", "createdAt": "2026-06-01T09:31:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-07-09T08:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "billPayments": [
+    { "id": "bp_1", "billId": "u_1", "month": "2026-10", "paidOn": "2026-10-02", "amount": 85000, "by": "p_saba", "createdAt": "2026-10-02T10:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-10-02T10:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "loans": [
+    { "id": "e_1", "name": "Wedding loan", "type": "Bank loan", "lender": "Cred", "emi": 25201, "totalEmis": 48, "firstEmiMonth": "2025-08", "dueDay": 25, "how": "by-you", "owner": "p_saba", "createdAt": "2026-06-01T09:40:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:40:00+05:30", "updatedBy": "p_saba" },
+    { "id": "e_7", "name": "iPhone EMI", "type": "Card EMI", "lender": "Amex card", "emi": 5000, "totalEmis": 24, "firstEmiMonth": "2026-02", "dueDay": 18, "how": "by-you", "owner": "p_saba", "boughtFor": 120000, "createdAt": "2026-06-01T09:41:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:41:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "holdings": [
+    { "id": "h_1", "kind": "Mutual funds", "where": "Groww", "putIn": 220000, "worthNow": 242500, "valuesAsOf": "2026-10-01", "createdAt": "2026-06-01T09:50:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-10-01T09:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "goals": [
+    { "id": "g_1", "name": "Emergency fund", "target": 300000, "by": "2027-05", "owner": "both", "isEmergencyFund": true, "createdAt": "2026-04-01T09:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-04-01T09:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "savingPlans": [
+    { "id": "sp_1", "kind": "SIP", "amount": 15000, "dayOfMonth": 25, "goalId": "g_1", "holdingKind": "Mutual funds", "fundName": "Liquid fund", "how": "auto", "owner": "both", "startsOn": "2026-04-25", "createdAt": "2026-04-01T09:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-04-01T09:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "savingEntries": [
+    { "id": "se_1", "planId": "sp_1", "goalId": "g_1", "holdingKind": "Mutual funds", "date": "2026-09-25", "amount": 15000, "state": "put-in", "createdAt": "2026-09-25T09:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-09-25T09:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "plans": [
+    { "id": "pl_1", "name": "Call with Amma", "date": "2026-10-21", "start": "19:00", "end": "19:30", "who": "both", "kind": "plan", "createdAt": "2026-10-18T10:00:00+05:30", "createdBy": "p_ancy", "updatedAt": "2026-10-18T10:00:00+05:30", "updatedBy": "p_ancy" },
+    { "id": "pl_2", "name": "Diwali", "date": "2026-11-08", "allDay": true, "who": "both", "kind": "big-day", "repeats": "yearly", "createdAt": "2026-06-01T10:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T10:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "routines": [
+    { "id": "r_1", "name": "Lyla and Cabo’s dinner", "repeats": "every-day", "time": "18:35", "minutes": 20, "owner": "p_ancy", "remind": true, "createdAt": "2026-06-02T10:00:00+05:30", "createdBy": "p_ancy", "updatedAt": "2026-06-02T10:00:00+05:30", "updatedBy": "p_ancy" }
+  ],
+  "habits": [
+    { "id": "hb_1", "name": "Morning walk", "cadence": "daily", "partOfDay": "morning", "withPartner": true, "owner": "p_saba", "startsOn": "2026-08-16", "createdAt": "2026-08-15T21:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-08-15T21:00:00+05:30", "updatedBy": "p_saba" },
+    { "id": "hb_2", "name": "Gym", "cadence": "times-a-week", "timesAWeek": 3, "partOfDay": "evening", "withPartner": false, "owner": "p_saba", "startsOn": "2026-08-10", "createdAt": "2026-08-09T21:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-08-09T21:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "habitChecks": [
+    { "id": "hc_1", "habitId": "hb_1", "date": "2026-10-21", "done": true, "createdAt": "2026-10-21T07:10:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-10-21T07:10:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "todoLists": [ { "id": "tl_1", "name": "Groceries", "order": 2, "createdAt": "2026-06-01T10:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T10:00:00+05:30", "updatedBy": "p_saba" } ],
+  "todos": [ { "id": "t_1", "listId": "tl_1", "text": "Dishwasher tablets", "createdAt": "2026-10-20T19:00:00+05:30", "createdBy": "p_ancy", "updatedAt": "2026-10-20T19:00:00+05:30", "updatedBy": "p_ancy" } ],
+  "folders": [ { "id": "f_ids", "name": "IDs", "order": 1, "createdAt": "2026-06-01T10:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T10:00:00+05:30", "updatedBy": "p_saba" } ],
+  "documents": [
+    { "id": "d_1", "name": "Ancy’s passport", "folderId": "f_ids", "files": [], "owner": "p_ancy", "visibleTo": "both", "endsOn": "2027-03-04", "createdAt": "2026-07-01T10:00:00+05:30", "createdBy": "p_ancy", "updatedAt": "2026-07-01T10:00:00+05:30", "updatedBy": "p_ancy" }
+  ],
+  "accounts": [
+    { "id": "a_bank7781", "kind": "bank", "nickname": "Bank", "last4": "7781", "owner": "p_saba", "createdAt": "2026-06-01T10:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T10:00:00+05:30", "updatedBy": "p_saba" },
+    { "id": "a_regalia", "kind": "card", "nickname": "HDFC Regalia", "last4": "4521", "owner": "p_saba", "statementDay": 12, "payDay": 2, "createdAt": "2026-06-01T10:00:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T10:00:00+05:30", "updatedBy": "p_saba" }
+  ],
+  "personSettings": [
+    { "id": "ps_saba", "personId": "p_saba", "homeWidgets": ["spent", "bills", "nextPlan", "streak", "gallery", "bigDays", "goal", "todoWide", "loanFree", "savings"], "reminders": { "endOfDay": "21:30", "billsDaysBefore": 1, "savings": true }, "dayOneDone": {}, "createdAt": "2026-06-01T09:12:00+05:30", "createdBy": "p_saba", "updatedAt": "2026-06-01T09:12:00+05:30", "updatedBy": "p_saba" }
+  ]
+}

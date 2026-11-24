@@ -8,6 +8,9 @@
 - Light only. No dark mode in v3.
 - Words: "home", never "The Nest". Add types are Spend / Saving / Plan / To-do.
 - Streak flame, rest days and celebration screens are deliberate exceptions to "no gamification". They are silent: no sound, no haptic beyond a normal tap.
+- **Handoff pack (24 Nov, evening).** Ancy's `cove-v2-handoff` pack is a reference for look, copy, rules and behaviour. Its data layer (Google Drive, `04-data-move/`, "v1 files") is NOT ours: we keep Drift + Supabase relay + event sourcing. Ignore anything about Drive, the data move, or "never touch v1's files".
+- **Type steps follow the handoff** (it says Figma is behind the prototype here): words 13 / 15 / 17, display 22 / 26 / 32 / 42, nothing under 12.
+- **Amount short forms follow the handoff rules** (see "Rules for every prompt").
 - Each phase is installed on both phones behind a flag, after a fresh Back up now.
 - Light greys approved: where the design's grey fails contrast for small text, use the nearest passing substitute token and keep the design value for decoration only (V3.0a step 5).
 
@@ -16,11 +19,12 @@
 
 ## Before you start
 Already done (Claude, 24 Nov 2026, untracked files in the working tree; they carry over when V3.0a creates the branch):
-1. **Fonts** are in `assets/fonts/`: `Urbanist-Regular/Medium/SemiBold/Bold.ttf` (static cuts of Google's variable font) and `SpaceMonoCove-Regular/Medium/SemiBold/Bold.ttf` (Saba's own family, derived from Space Mono under the OFL: Medium and SemiBold are interpolated, and a few glyphs such as 6, 8, 9 are redrawn; every weight has the ₹ glyph), plus the two OFL licence texts (`OFL-Urbanist.txt`, `OFL-SpaceMonoCove.txt`). There is NO stock Space Mono in the app: every mono number and caps label uses Space Mono Cove. Space Mono Cove Light (300) and the variable file exist but are not used by the design, so they are not bundled. `pubspec.yaml` is not edited yet; V3.0b does it.
+1. **Fonts** are in `assets/fonts/`: `Urbanist-Regular/Medium/SemiBold/Bold.ttf` (static cuts of Google's variable font) and `SpaceMonoCove-Regular/Medium/SemiBold/Bold.ttf` (Saba's own family, derived from Space Mono under the OFL: Regular and Bold are the original Space Mono outlines, Medium and SemiBold are interpolated, Light is extrapolated; every weight has the ₹ glyph), plus the two OFL licence texts (`OFL-Urbanist.txt`, `OFL-SpaceMonoCove.txt`). There is NO stock Space Mono in the app: every mono number and caps label uses Space Mono Cove. Space Mono Cove Light (300) and the variable file exist but are not used by the design, so they are not bundled. `pubspec.yaml` is not edited yet; V3.0b does it.
 2. **Icons** are in `assets/v3/icons/` as cleaned SVGs (page backgrounds stripped): `alert, arrow-right, backspace, bank, bell, calendar, camera, card, check, chevron-down, chevron-left, chevron-right, chevron-up, clock, close, doc, download, edit, flag, flame, folder, free, gift, handover, home, lock, money, more, note, plus, refresh, repeat, rest, savings, search, settings, shield, smile, steps, tag, tasks, user, wallet`. Notes:
    - Colours are baked in from the design: most are `#111111`, `chevron-up`, `rest` and `refresh` are `#5F5F5F`, `free` is `#56933A`, `flag` is `#B3430F`. Home, money and similar icons are two-tone by shape (a stroked outline plus a small filled detail), both in `#111111`.
    - `up`, `down` (the green arrows) and `tick` are separate vectors in the design and were not exported. V3.0f draws them in code.
 Still yours:
+2b. **Handoff pack.** Unzip `cove-v2-handoff.zip` into the repo at `docs/cove-v2-handoff/`, then delete its `04-data-move/` folder, its `05-build-plan/` folder and its own `AGENTS.md` / `CLAUDE.md` (they describe the Drive build and would conflict with this repo's AGENTS.md). Keep `01-spec/`, `02-design/`, `03-prototype/`, `screens/`, `README.md`. Do not commit the 18 MB `screens/` folder if the repo size matters; add it to `.gitignore` and keep it local.
 3. **Phones.** Tap Back up now on both before installing alpha.1 (schema goes to v13).
 4. **Branch.** V3.0a creates `feature/v3` from `main`.
 
@@ -29,6 +33,18 @@ Colours (light): bg `#e8e8e8`, ink `#111111`, graphite `#5f5f5f`, mid `#9a9a96`,
 Type (Urbanist = UI, Space Mono Cove = every number and mono caps; it is Saba's own family, see Before you start): page title Urbanist Bold 32, tracking −0.48 · headline Urbanist SemiBold 26, line height 1.18 · row title SemiBold 17/20 · card title SemiBold 16 · plan title Bold 20, tracking −0.2 · pill and nav label SemiBold 15 · small Medium 12 · widget caps Bold 11, tracking +0.88, upper · tiny caps Bold 10, tracking +0.8, upper · mono hero 42 (₹ at 23), tracking −2.52 · mono widget figure 34/44, tracking −1.7 · mono card figure 26, tracking −1.3 · mono big readout 44, tracking −1.76 · mono caps 10.5, tracking +0.63, upper · mono small 12–14.
 Shape: widget card radius 14 · nav bar radius 32, height 64, padding 6, indicator 52 high with radius 26 · add button 64 circle · month pill radius 19 · chips pill · page margin 20 (content 353 at 393 wide) · header top 64 · shadows `0 6 18 rgba(0,0,0,.06)` (bar) and `.08` (add button).
 The frames contain one stray DM Sans label ("Day"). Use Urbanist.
+**Fonts in Figma vs the build.** Many Figma layers still say stock "Space Mono" (Regular and Bold) where the build uses Space Mono Cove. This is deliberate: Figma was not switched; the build is the source of truth. Always use SpaceMonoCove for every mono text, whatever the Figma layer says. Weights and spacing can differ slightly from stock Space Mono, so a pixel comparison against Figma may show tiny differences; that is expected, not a bug. Medium (500) and SemiBold (600) mono layers are already Space Mono Cove in Figma.
+
+## Rules for every prompt (from the handoff; apply from V3.0b on)
+Where to look: Figma (`mElI3UntWaY9jLoFjymoA8`) is the source for layout and colour. `docs/cove-v2-handoff/` is the source for type steps, copy, rules, maths and behaviour: `01-spec/03-rules-and-maths.md`, `01-spec/05-copy.md`, `01-spec/04-states-and-reminders.md`, `02-design/components.md`, `03-prototype/` (behaviour reference, open `index.html` in Chrome), `screens/` (visual reference at 393 wide). If they disagree on a measured value, Figma wins for layout and colour, the handoff wins for type steps, copy and behaviour. List every disagreement in your report; do not silently pick.
+1. Never invent copy. Take every string from the screens, Figma or `05-copy.md`. If a string is missing, stop and list it. No long dashes (— or –) in UI copy; sentence case; say each fact once. Avoid the words "going out", "came in", "went out", "kept", "fixed costs".
+2. One burnt (primary) button per screen. Burnt is only for now / next / today / add / warnings. Green only for done / good, always with a tick or words. Grey ground; white only for floating things (cards, sheets, nav bar, chips).
+3. Amounts (V3.0b builds this; later prompts only call it): the hero number of a page is written in full with Indian grouping (₹5,50,000). Everything else, and every chart label, is short: K with one decimal from ₹1,000 (₹38.4K, ₹19K, a trailing .0 is dropped), L with two decimals from ₹1L to ₹9.99L (₹1.46L), one decimal from ₹10L (₹23.3L). Never mix full and short inside one block. Negatives use a true minus U+2212 in burnt ("Left −₹2.3K"); a phrase that already says it ("₹2,340 over budget") keeps the plain number. Percent shares side by side use largest-remainder rounding so they sum to 100.
+4. Fonts: words Urbanist, every digit and every ₹ Space Mono Cove. Inside a sentence only the number is mono; a full stop or comma after it stays Urbanist. ₹ is drawn at half the digit size from 40 up (tracking −4% to −7% on heroes); below 40 it is the same size as the digits.
+5. Every page works in five states: Today, Day one, Missed a payment, Over budget, Month end (`04-states-and-reminders.md`). Each page prompt builds the five states as fixtures and tests them.
+6. Behaviour: every add, edit and delete shows a toast (3.2 s), delete and Auto marks have Undo; closing an add sheet with something typed asks "Discard this?"; back, swipe back and drag-down-to-close work; tapping the current tab scrolls to top; tap targets at least 44 × 44; chips 36 tall; cards radius 14; sheets radius 24 on top.
+7. Privacy: the mood line, the journal line and any paper marked "just me" never reach the relay. No full card or account numbers anywhere.
+8. Before you report done, run the QA checklist (`docs/cove-v2-handoff/05-build-plan/qa-checklist.md` if you kept it, otherwise rules 1 to 7 here) and compare each new screen with its `screens/` image at 393 wide. List anything that does not match.
 
 ---
 
@@ -86,7 +102,13 @@ Do prompt V3.0b from product/PROMPTS-V3-PHASE0-1.md.
    prompt doc (pageTitle, headline, rowTitle, cardTitle, planTitle, pill, small, widgetCaps,
    tinyCaps, monoHero, monoWidget, monoCard, monoBig, monoCaps, monoSmall). Values from tokens
    (add them to design/tokens.v3.json under "type" and regenerate). Colour is applied by the
-   caller, never baked in. Respect system text scale; set fontFeatures so Space Mono Cove digits are
+   caller, never baked in. TYPE STEPS: the Figma sizes in the "Type" line are the starting point, but snap them to the
+   handoff scale (docs/cove-v2-handoff/02-design/tokens.json, "type"): words 13 / 15 / 17 and
+   display 22 / 26 / 32 / 42; no text under 12 (caps labels 12 SemiBold/Bold, +7% to +8%
+   tracking, graphite). Every Figma size under 12 becomes 12; other sizes go to the nearest step.
+   Put the final sizes in tokens.v3.json and list every size you changed (Figma value, new value,
+   style name) in your report. Hero and big mono numbers keep their own sizes.
+   Respect system text scale; set fontFeatures so Space Mono Cove digits are
    tabular.
    Mono weights: the design uses four weights of Space Mono Cove. Regular (400) for most mono
    text, Medium (500) for the Spends hero figure, the Budget/Left captions and ₹50K/₹11K pills,
@@ -100,14 +122,17 @@ Do prompt V3.0b from product/PROMPTS-V3-PHASE0-1.md.
    that renders ₹ in each style and asserts the glyph resolves to the bundled font (or, if that
    is not testable, a golden that shows it).
 3. Amounts. Extend formatCoveAmount() in cove_currency_formatter.dart with a compact mode used
-   by widgets: en-IN grouping; under 1,00,000 show full (₹38,420); K for thousands only where the
-   design does (₹38.4K, ₹3.6K, ₹50K); L for lakh (₹6.49L, ₹1.46L, ₹23.3L). Rules: at most 2
-   decimals, no trailing zeros, round half up, never show "₹38.4.4K"-style output. Negative and
-   zero handled. A CoveAmount widget renders the rupee sign at 55% of the figure size in the
-   same mono family (design: 23 on 42) and takes a style from V3Text.
+   by widgets: en-IN grouping. Follow rule 3 of "Rules for every prompt" exactly: full (hero) mode
+   with Indian grouping; short mode with K from ₹1,000 (one decimal, trailing .0 dropped:
+   ₹38.4K, ₹19K, ₹1K), L from ₹1,00,000 (two decimals up to ₹9.99L, one decimal from ₹10L:
+   ₹1.46L, ₹23.3L; no trailing zeros), round half up, below ₹1,000 show the whole number. True
+   minus U+2212 for negatives (colour is the caller's job). A helper for largest-remainder
+   percent shares. Zero handled. A CoveAmount widget renders the rupee sign at 50% of the digit
+   size when the digits are 40 or larger (design: 23 on 42, close enough; use 50%) and at the
+   same size below 40, always in Space Mono Cove, and takes a style from V3Text.
    The existing full format stays the default everywhere else.
-4. Tests: a table-driven test for compact and full formatting (at least 40 cases including
-   99,999, 1,00,000, 1,00,00,000, 0, negatives, .5 rounding), and a golden for every V3Text
+4. Tests: a table-driven test for compact and full formatting (at least 50 cases including
+   999, 1,000, 1,049, 1,050, 99,999, 1,00,000, 9,99,999, 10,00,000, 1,00,00,000, 0, negatives, .5 rounding), and a golden for every V3Text
    style on bg at 320 and 411 widths (light only).
 5. tool/check.sh exit 0. Commit: feat(v3): type styles, compact amounts.
 ````
@@ -284,20 +309,21 @@ priority order, first match wins:
      not an EMI; use a count when more than one: "Two EMIs slipped by.")
   2. The 1st of the month: "Payday! A fresh month." / "Plan it together today."
   3. Over budget this month: "<Month> ran over budget." / "Go slow till payday."
-  4. By the clock: morning 5-12: "A full day ahead." / "Free together from <time>." ; afternoon
+  4. Day one (no records of any kind yet): "Welcome home, <name>." / "Let's set up money first."
+  5. By the clock: morning 5-12: "A full day ahead." / "Free together from <time>." ; afternoon
      12-17: spends on track: "Spends are on track." / "Nice. Keep it going." ; spends running
      ahead: "Spends are a bit speedy." / "One less takeaway?" ; evening 17-22: "Free at <time>."
      / "Movie night?" ; night 22-5: "One habit left." / "<habit name>?" and, when every habit is
      done, "All done for today." / "Sleep well, you two."
-  5. Day one (no records of any kind yet): "Welcome home, <name>." / "Let's set up money first."
-Wording is verbatim from the frame. Put every string in lib/v3/home/home_headline_copy.dart so
+Day one sits before the clock rules on purpose: the clock rules always match, so anything after
+them would never run. Wording is verbatim from the frame. Put every string in lib/v3/home/home_headline_copy.dart so
 Saba can edit them in one place. Where the frame has no state (for example morning with no free
 window), fall back to the next rule and list those gaps in your report.
 HomeSignals comes from existing data only: commitments/EMIs paid state (subscriptions), the
 monthly budget and spend pace, habits and check-ins, calendar events and routines for both
 people today. "Month starts on" is a constant provider defaulting to day 1 for now.
-Free together = minutes between now (or 06:00) and 22:30 not covered by any calendar event or
-routine of either person; a window counts if it is 15 minutes or longer; the time shown is the
+Free together = minutes between now (or 06:00) and 23:00 not covered by any calendar event or
+routine of either person; a window counts if it is 30 minutes or longer (the handoff suggests 30; Ancy has not confirmed, so keep it one constant); the time shown is the
 window start rounded up to the next 5 minutes. Report this definition back so Saba can confirm.
 Tests: table-driven, at least 30 cases covering every rule, the priority order, the boundaries
 (04:59, 05:00, 11:59, 12:00, 16:59, 17:00, 21:59, 22:00), the 1st, an over-budget day-one,

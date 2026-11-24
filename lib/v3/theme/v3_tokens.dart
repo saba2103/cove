@@ -156,6 +156,10 @@ abstract final class V3Size {
   static const double avatarMedium = 32.0;
   /// Leading rounded-square icon plate on rows.
   static const double iconPlate = 40.0;
+  /// Digit font-size floor at which CoveAmount renders U+20B9 at 50% of the digit size.
+  static const double rupeeSplitThreshold = 40.0;
+  /// Relative U+20B9 scale when digit font-size >= rupeeSplitThreshold.
+  static const double rupeeHeroScale = 0.5;
   /// Minimum accessible interactive target height/width.
   static const double minTapTarget = 48.0;
   /// Active black pill height inside the floating nav bar.
@@ -199,4 +203,155 @@ abstract final class V3Motion {
   /// Collapses [duration] to [Duration.zero] when Reduce Motion is enabled.
   static Duration resolve(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+}
+
+/// Colourless typography tokens generated from design/tokens.v3.json.
+/// Re-exposed via V3Text in lib/v3/theme/v3_type.dart; callers supply colour.
+abstract final class V3TypeTokens {
+  static const String familyUi = 'Urbanist';
+  static const String familyMono = 'SpaceMonoCove';
+  /// Page header title (Urbanist Bold 32, tracking -0.48dp).
+  static const TextStyle pageTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 32.0,
+    fontWeight: FontWeight.w700,
+    height: 1.125,
+    letterSpacing: -0.48,
+  );
+  /// Home two-line headline (Urbanist SemiBold 26, height 1.18).
+  static const TextStyle headline = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 26.0,
+    fontWeight: FontWeight.w600,
+    height: 1.18,
+    letterSpacing: 0.0,
+  );
+  /// Primary row title (Urbanist SemiBold 17/20).
+  static const TextStyle rowTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 17.0,
+    fontWeight: FontWeight.w600,
+    height: 1.176471,
+    letterSpacing: 0.0,
+  );
+  /// Card / section title (snapped from Figma 16 to handoff word step 17, Urbanist SemiBold).
+  static const TextStyle cardTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 17.0,
+    fontWeight: FontWeight.w600,
+    height: 1.294118,
+    letterSpacing: 0.0,
+  );
+  /// Plan / display card title (snapped from Figma 20 to handoff display step 22, Urbanist Bold, -1% tracking).
+  static const TextStyle planTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 22.0,
+    fontWeight: FontWeight.w700,
+    height: 1.272727,
+    letterSpacing: -0.22,
+  );
+  /// Pill, chip, and active nav label (Urbanist SemiBold 15).
+  static const TextStyle pill = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 15.0,
+    fontWeight: FontWeight.w600,
+    height: 1.333333,
+    letterSpacing: 0.0,
+  );
+  /// Small secondary / meta copy (snapped from Figma 12 to handoff word step 13, Urbanist Medium).
+  static const TextStyle small = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 13.0,
+    fontWeight: FontWeight.w500,
+    height: 1.384615,
+    letterSpacing: 0.0,
+  );
+  /// Widget uppercase header label (snapped from Figma 11 to 12 floor, Urbanist Bold, +8% tracking).
+  static const TextStyle widgetCaps = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 12.0,
+    fontWeight: FontWeight.w700,
+    height: 1.333333,
+    letterSpacing: 0.96,
+  );
+  /// Quiet uppercase label (snapped from Figma 10 Bold to handoff capsLabel 12 SemiBold, +7% tracking).
+  static const TextStyle tinyCaps = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 12.0,
+    fontWeight: FontWeight.w600,
+    height: 1.333333,
+    letterSpacing: 0.84,
+  );
+  /// Hero figure (SpaceMonoCove Medium 42, tracking -2.52dp; U+20B9 rendered at 50%).
+  static const TextStyle monoHero = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 42.0,
+    fontWeight: FontWeight.w500,
+    height: 1.190476,
+    letterSpacing: -2.52,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Home widget figure (snapped from Figma 34 to handoff display step 32, SpaceMonoCove Regular, -5% tracking).
+  static const TextStyle monoWidget = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 32.0,
+    fontWeight: FontWeight.w400,
+    height: 1.3125,
+    letterSpacing: -1.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Card figure (SpaceMonoCove Regular 26, tracking -1.30dp).
+  static const TextStyle monoCard = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 26.0,
+    fontWeight: FontWeight.w400,
+    height: 1.230769,
+    letterSpacing: -1.3,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Big mono readout (SpaceMonoCove Medium 44, tracking -1.76dp; U+20B9 rendered at 50%).
+  static const TextStyle monoBig = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 44.0,
+    fontWeight: FontWeight.w500,
+    height: 1.181818,
+    letterSpacing: -1.76,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Spends category and row amounts (SpaceMonoCove SemiBold 15, -2% tracking).
+  static const TextStyle monoRow = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 15.0,
+    fontWeight: FontWeight.w600,
+    height: 1.333333,
+    letterSpacing: -0.3,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Bold mono uppercase caption (snapped from Figma 10.5 to 12 floor, SpaceMonoCove Bold, +7% tracking).
+  static const TextStyle monoCaps = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 12.0,
+    fontWeight: FontWeight.w700,
+    height: 1.333333,
+    letterSpacing: 0.84,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Budget/Left captions, compact pills, and chart bar labels (snapped from Figma 12-14 to 13, SpaceMonoCove Medium).
+  static const TextStyle monoSmall = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 13.0,
+    fontWeight: FontWeight.w500,
+    height: 1.384615,
+    letterSpacing: -0.26,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
 }

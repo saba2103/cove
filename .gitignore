@@ -52,3 +52,6 @@ supabase/.temp/
 
 # Chat handoff scratch directory
 Claude outputs/
+
+# Local 18 MB v3 handoff reference screenshots
+docs/cove-v2-handoff/screens/

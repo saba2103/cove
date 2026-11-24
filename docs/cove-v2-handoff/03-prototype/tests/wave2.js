@@ -1,0 +1,33 @@
+// Wave 2: Time, Routines (owner, hand over, add), Time bought, Habits (66, fresh start), Mood, Documents, Accounts and cards, Profile.
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 393, height: 852 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + require('path').resolve(__dirname, '../index.html')); await p.waitForTimeout(500);
+  const txt = () => p.evaluate(() => (sheets.length ? sheets[sheets.length - 1].body : cur().el).innerText);
+  const ok = async (s, l) => { const t = await txt(); if (!t.replace(/\s+/g, ' ').toLowerCase().includes(s.toLowerCase())) { console.log('MISSING', l, JSON.stringify(s)); errs.push(l); } };
+  const ev = async c => { await p.evaluate(c); await p.waitForTimeout(450); };
+  await ev("root('time')"); await ok('Call with Amma', 'time next'); await ok('Routines today', 'routines today'); await ok('See all routines', 'routines link');
+  await ev("ACT.rtDone('r1')"); await ok('3 left', 'tick routine');
+  await ev("go('routines',{back:1})"); await ok('40h', 'time bought'); await ok('Every month', 'month group');
+  await ev("ACT.rtFilter('Yours')"); await ok('Service the water purifier', 'yours filter'); const t1 = await txt(); if (t1.includes('Change the bedsheets')) errs.push('filter leak');
+  await ev("ACT.rtFilter('All'); sheet('routineSheet',{id:'r3'})"); await ok('Yours, from noticing to done.', 'owner line'); await ok('Can you take this?', 'hand over btn');
+  await ev("ACT.rtAsk('r3')"); await ok('Just tonight', 'hand over sheet'); await ev("ACT.hoSet('good')"); await ok('It leaves your list', 'for good copy');
+  await ev("ACT.hoSend('r3')"); await ok('Asked Ancy', 'asked tag');
+  await ev("sheet('routineSheet',{id:'r1'})"); await ok('I’ll take it', 'take Ancy’s'); await ev("ACT.rtTake('r1')"); await ev("closeSheet(true)");
+  await ev("sheet('addRoutine',{})"); await ev("RT.name='Take out the recycling'; ACT.rtset('rep','Some days')"); await ok('One owner notices it', 'owner copy'); await ev("ACT.rtsave()"); await ok('Take out the recycling', 'saved routine');
+  await ev("closeSheet(true); sheet('subSheet',{id:'u9'})"); await ok('About 22 hours a month', 'cook time bought');
+  await ev("closeSheet(true); root('habits')"); await ok('One miss is fine', 'one miss'); const th = await txt(); if (th.includes('Three good things\n1')) errs.push('end of day still on habits');
+  await ev("go('habit',{id:'h1'})"); await ok('7 days to go', 'till it sticks');
+  await ev("sheet('addHabit')"); await ok('A Monday or the 1st', 'fresh start'); await ev("ACT.habStart('Sun 1 Nov')");
+  await ev("closeSheet(true); root('more')"); await ok('Statement check', 'nudge'); await ok('19 papers · 3 due', 'docs door');
+  await ev("go('moodDay',{back:1})"); await ev("ACT.mood(3)"); await ok('Saved', 'mood saves');
+  await ev("go('docs',{back:1})"); await ok('Coming up', 'docs soon'); await ev("go('doc',{id:'d5'})"); await ok('22 Nov', 'renews date'); await ok('Add the new policy', 'renew cta');
+  await ev("sheet('addDoc',{f:'Warranties'})"); await ev("DC.name='Mixer warranty'; ACT.dcsave()"); await ok('Mixer warranty', 'paper saved');
+  await ev("root('more'); go('accounts',{back:1})"); await ok('Keep in Bank ••7781', 'keep in'); await ok('Nothing yet', 'empty cycle');
+  await ev("go('card',{id:'k1'})"); await ok('12 Nov', 'statement date'); await ev("sheet('stmtCheck',{id:'k1'})"); await ev("ACT.stmtOk('k1')"); await ok('statement matched', 'matched');
+  await ev("go('bank',{id:'7781'})"); await ok('Auto-debits', 'bank list');
+  await ev("go('profile')"); await ok('The Nest', 'profile');
+  await ev("setScenario('dayone'); root('time')"); await ok('Your time, together', 'time day one');
+  console.log('errors', errs.length, errs); await b.close();
+})();

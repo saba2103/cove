@@ -263,7 +263,49 @@ void _generateV3Tokens() {
       '  static Duration resolve(BuildContext context, Duration duration) =>');
   b.writeln(
       '      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;');
-  b.writeln('}');
+  b.writeln('}\n');
+
+  if (j.containsKey('type')) {
+    final typeMap = j['type'] as Map;
+    final uiFam = typeMap['familyUi'][r'$value'] as String;
+    final monoFam = typeMap['familyMono'][r'$value'] as String;
+    b.writeln(
+        '/// Colourless typography tokens generated from design/tokens.v3.json.');
+    b.writeln(
+        '/// Re-exposed via V3Text in lib/v3/theme/v3_type.dart; callers supply colour.');
+    b.writeln('abstract final class V3TypeTokens {');
+    b.writeln("  static const String familyUi = '$uiFam';");
+    b.writeln("  static const String familyMono = '$monoFam';");
+    typeMap.forEach((k, v) {
+      final map = v as Map;
+      if (map[r'$type'] != 'typography') return;
+      final s = map[r'$value'] as Map;
+      final isMono = s['family'] == 'mono';
+      final fam = isMono ? monoFam : uiFam;
+      final size = (s['size'] as num).toDouble();
+      final weight = s['weight'] as int;
+      final lineHeight = (s['lineHeight'] as num).toDouble();
+      final height = double.parse((lineHeight / size).toStringAsFixed(6));
+      final tracking = double.parse(
+          (((s['letterSpacing'] as num) * size)).toStringAsFixed(3));
+      final d = map[r'$description'];
+      if (d != null) b.writeln('  /// $d');
+      b.writeln('  static const TextStyle $k = TextStyle(');
+      b.writeln("    fontFamily: '$fam',");
+      if (!isMono) {
+        b.writeln("    fontFamilyFallback: ['$monoFam'],");
+      }
+      b.writeln('    fontSize: $size,');
+      b.writeln('    fontWeight: FontWeight.w$weight,');
+      b.writeln('    height: $height,');
+      b.writeln('    letterSpacing: $tracking,');
+      if (isMono) {
+        b.writeln('    fontFeatures: [FontFeature.tabularFigures()],');
+      }
+      b.writeln('  );');
+    });
+    b.writeln('}');
+  }
 
   Directory('lib/v3/theme').createSync(recursive: true);
   File('lib/v3/theme/v3_tokens.dart').writeAsStringSync(b.toString());

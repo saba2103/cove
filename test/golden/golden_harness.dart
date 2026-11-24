@@ -79,6 +79,18 @@ Future<void> loadCoveFonts() async {
       'assets/fonts/LibreBodoni-Italic.ttf',
       'assets/fonts/LibreBodoni-Medium.ttf',
     ],
+    'Urbanist': [
+      'assets/fonts/Urbanist-Regular.ttf',
+      'assets/fonts/Urbanist-Medium.ttf',
+      'assets/fonts/Urbanist-SemiBold.ttf',
+      'assets/fonts/Urbanist-Bold.ttf',
+    ],
+    'SpaceMonoCove': [
+      'assets/fonts/SpaceMonoCove-Regular.ttf',
+      'assets/fonts/SpaceMonoCove-Medium.ttf',
+      'assets/fonts/SpaceMonoCove-SemiBold.ttf',
+      'assets/fonts/SpaceMonoCove-Bold.ttf',
+    ],
   };
   for (final entry in families.entries) {
     final loader = FontLoader(entry.key);
