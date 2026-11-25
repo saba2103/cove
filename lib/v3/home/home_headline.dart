@@ -622,9 +622,10 @@ String _formatIsoDate(DateTime date) {
 ///
 /// Priority order (first match wins):
 /// 1. A payment slipped (commitment/EMI due date passed and unpaid).
-/// 2. The 1st of the month (`now.day == s.monthStartDay`).
-/// 3. Over budget this month.
-/// 4. Day one (no records of any kind yet).
+/// 2. Day one (no records of any kind yet — beats payday because with no
+///    records there is nothing to plan).
+/// 3. Payday / the 1st of the month (`now.day == s.monthStartDay`).
+/// 4. Over budget this month.
 /// 5. By the clock (`now`'s wall-clock hour/minute):
 ///    - Morning (`05:00`–`11:59`): free together window -> falls back to
 ///      Afternoon spend pace when no `>= 30m` free window exists today.
@@ -649,26 +650,26 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
     return (line1, HomeHeadlineCopy.paymentSlippedLine2);
   }
 
-  // 2. The 1st of the month (or configured cycle start day).
+  // 2. Day one (beats payday and over budget: with no records there is nothing to plan).
+  if (s.isDayOne) {
+    return (
+      HomeHeadlineCopy.dayOneLine1(s.userName),
+      HomeHeadlineCopy.dayOneLine2,
+    );
+  }
+
+  // 3. Payday: the 1st of the month (or configured cycle start day).
   final safeStartDay = s.monthStartDay.clamp(1, 28);
   if (now.day == safeStartDay) {
     return (HomeHeadlineCopy.paydayLine1, HomeHeadlineCopy.paydayLine2);
   }
 
-  // 3. Over budget this month.
+  // 4. Over budget this month.
   if (s.isOverBudget) {
     final cycleMonth = s.cycleStartFor(now).month;
     return (
       HomeHeadlineCopy.overBudgetLine1(HomeHeadlineCopy.monthName(cycleMonth)),
       HomeHeadlineCopy.overBudgetLine2,
-    );
-  }
-
-  // 4. Day one (before the clock rules, which always match).
-  if (s.isDayOne) {
-    return (
-      HomeHeadlineCopy.dayOneLine1(s.userName),
-      HomeHeadlineCopy.dayOneLine2,
     );
   }
 

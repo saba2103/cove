@@ -179,29 +179,29 @@ void main() {
         expected: ('Spends are on track.', 'Nice. Keep it going.'),
       ),
 
-      // --- Rule 4: Day one ---
+      // --- Rule 2: Day one ---
       _TableCase(
-        name: '15. Day one with userName "Saba" -> "Welcome home, Saba." / "Let\'s set up money first."',
+        name: '15. Day one with userName "Saba" -> "Welcome home, Saba." / "Let’s set up money first."',
         signals: const HomeSignals(isDayOne: true, userName: 'Saba'),
         now: DateTime(2026, 10, 14, 9, 12),
-        expected: ('Welcome home, Saba.', "Let's set up money first."),
+        expected: ('Welcome home, Saba.', 'Let’s set up money first.'),
       ),
       _TableCase(
         name: '16. Day one at night still beats Night clock rule',
         signals: const HomeSignals(isDayOne: true, userName: 'Ancy'),
         now: DateTime(2026, 10, 14, 23, 30),
-        expected: ('Welcome home, Ancy.', "Let's set up money first."),
+        expected: ('Welcome home, Ancy.', 'Let’s set up money first.'),
       ),
       _TableCase(
         name: '17. Day one with placeholder "You" omits awkward vocative',
         signals: const HomeSignals(isDayOne: true, userName: 'You'),
         now: DateTime(2026, 10, 14, 14, 0),
-        expected: ('Welcome home.', "Let's set up money first."),
+        expected: ('Welcome home.', 'Let’s set up money first.'),
       ),
 
-      // --- Priority order collisions ---
+      // --- Priority order collisions (1 slipped -> 2 day one -> 3 payday -> 4 over budget -> 5 clock) ---
       _TableCase(
-        name: '18. Priority: slipped EMI beats 1st of month, over budget, and day one',
+        name: '18. Priority: slipped EMI beats day one, 1st of month, and over budget',
         signals: const HomeSignals(
           slippedEmiCount: 1,
           monthlyBudget: 50000,
@@ -211,6 +211,16 @@ void main() {
         ),
         now: DateTime(2026, 10, 1, 9, 0),
         expected: ('One EMI slipped by.', 'Sort it today.'),
+      ),
+      _TableCase(
+        name: '18b. Priority: slipped non-EMI payment beats day one',
+        signals: const HomeSignals(
+          slippedPaymentCount: 1,
+          isDayOne: true,
+          userName: 'Saba',
+        ),
+        now: DateTime(2026, 6, 1, 9, 12),
+        expected: ('One payment slipped by.', 'Sort it today.'),
       ),
       _TableCase(
         name: '19. Priority: 1st of month beats over budget and morning clock',
@@ -223,13 +233,19 @@ void main() {
         expected: ('Payday! A fresh month.', 'Plan it together today.'),
       ),
       _TableCase(
-        name: '20. Priority: 1st of month beats day one when monthStartDay == 1',
+        name: '20. Priority: day one on the 1st of the month gives "Welcome home, Saba." (beats payday)',
         signals: const HomeSignals(isDayOne: true, userName: 'Saba'),
         now: DateTime(2026, 6, 1, 9, 12),
-        expected: ('Payday! A fresh month.', 'Plan it together today.'),
+        expected: ('Welcome home, Saba.', 'Let’s set up money first.'),
       ),
       _TableCase(
-        name: '21. Priority: over-budget day-one -> Over budget (#3) beats Day one (#4)',
+        name: '20b. Priority: unnamed day one on the 1st of the month gives "Welcome home."',
+        signals: const HomeSignals(isDayOne: true),
+        now: DateTime(2026, 10, 1, 10, 0),
+        expected: ('Welcome home.', 'Let’s set up money first.'),
+      ),
+      _TableCase(
+        name: '21. Priority: day one beats over budget (#2 beats #4)',
         signals: const HomeSignals(
           monthlyBudget: 50000,
           monthlySpent: 52000,
@@ -237,7 +253,7 @@ void main() {
           userName: 'Saba',
         ),
         now: DateTime(2026, 10, 15, 11, 0),
-        expected: ('October ran over budget.', 'Go slow till payday.'),
+        expected: ('Welcome home, Saba.', 'Let’s set up money first.'),
       ),
 
       // --- Clock boundaries (04:59, 05:00, 11:59, 12:00, 16:59, 17:00, 21:59, 22:00) ---

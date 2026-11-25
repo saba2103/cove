@@ -7,6 +7,12 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-alpha.1]
 
 ### Fixed
+- **Phase 1 (`V3.1b-fix`) — Day One Outranks Payday & Curly Apostrophe in Home Headline (`Nov 25, 2026`)**:
+  - *Outcome*:
+    - Reordered [`composeHomeHeadline`](../lib/v3/home/home_headline.dart) priorities to `(1)` payment slipped, `(2)` day one, `(3)` payday / the 1st, `(4)` over budget, `(5)` clock so brand-new homes opening on the 1st see `"Welcome home, <name>."` rather than payday planning copy.
+    - Updated `HomeHeadlineCopy.dayOneLine2` in [`lib/v3/home/home_headline_copy.dart`](../lib/v3/home/home_headline_copy.dart) to use Figma `486:11586`'s curly apostrophe (`"Let’s set up money first."`).
+  - *Under the Hood*:
+    - Updated [`lib/v3/home/home_headline.dart`](../lib/v3/home/home_headline.dart), [`lib/v3/home/home_headline_copy.dart`](../lib/v3/home/home_headline_copy.dart), [`test/v3/home_headline_test.dart`](../test/v3/home_headline_test.dart) (`45` table-driven cases covering day one on the 1st, slipped payment beating day one, and day one beating over budget), and [`product/design_system_v3.md`](./design_system_v3.md).
 - **Phase 0 (`V3.0c-check`) — Align V3.0a–c Tokens, Typography & Surfaces with Live Figma (`Nov 24, 2026`)**:
   - *Outcome*:
     - Audited all V3.0a–c tokens, `V3Text` styles, and `lib/v3/widgets/` primitives against live Figma nodes (`486:7974` `Components`, `486:11897` `Add picker`, `486:14073` `Edit spend`, `486:11462` `Home`, `486:16377` `Toast`, `486:14128` `Delete this spend?`, `486:11689` `Missed a payment`, `486:13469` `Spends`, `486:11950` `More`), the `1x` frame exports in `docs/figma-v3/`, and the interactive HTML prototype (`docs/cove-v2-handoff/03-prototype/index.html#today`), arbitrating disagreements so Figma wins on layout/colour, the handoff wins on type steps/behaviour, and all interactive hit boxes stay `>= 48×48dp`.

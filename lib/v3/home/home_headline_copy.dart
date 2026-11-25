@@ -38,7 +38,7 @@ abstract final class HomeHeadlineCopy {
     return 'Welcome home, $trimmed.';
   }
 
-  static const String dayOneLine2 = "Let's set up money first.";
+  static const String dayOneLine2 = 'Let’s set up money first.';
 
   // --- 5a. Morning (05:00 – 11:59) ---
 
