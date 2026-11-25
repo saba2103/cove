@@ -2,6 +2,7 @@ export 'cove_amount.dart';
 export 'v3_avatar_stack.dart';
 export 'v3_button.dart';
 export 'v3_chip.dart';
+export 'v3_icons.dart';
 export 'v3_page_header.dart';
 export 'v3_row.dart';
 export 'v3_scaffold.dart';

@@ -308,6 +308,8 @@ abstract final class V3Shadow {
 abstract final class V3Motion {
   /// Short eased fill and micro-interaction duration (150ms).
   static const Duration quick = Duration(milliseconds: 150);
+  /// Active black pill indicator glide between V3Nav places (200ms ease).
+  static const Duration navIndicator = Duration(milliseconds: 200);
   /// Chart and progress bar eased fill duration (150-250ms window).
   static const Duration chart = Duration(milliseconds: 220);
   /// Bottom sheet entrance and exit duration (340ms, handoff motion.sheet).

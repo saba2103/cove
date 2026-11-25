@@ -188,8 +188,9 @@
   },
 
   "motion": {
-    "quick":   {"$type":"duration","$value":150,"$description":"Short eased fill and micro-interaction duration (150ms)."},
-    "chart":   {"$type":"duration","$value":220,"$description":"Chart and progress bar eased fill duration (150-250ms window)."},
+    "quick":        {"$type":"duration","$value":150,"$description":"Short eased fill and micro-interaction duration (150ms)."},
+    "navIndicator": {"$type":"duration","$value":200,"$description":"Active black pill indicator glide between V3Nav places (200ms ease)."},
+    "chart":        {"$type":"duration","$value":220,"$description":"Chart and progress bar eased fill duration (150-250ms window)."},
     "sheet":   {"$type":"duration","$value":340,"$description":"Bottom sheet entrance and exit duration (340ms, handoff motion.sheet)."},
     "nav":     {"$type":"duration","$value":450,"$description":"Floating nav active pill indicator glide duration (450ms, handoff motion.tabPill)."},
     "toast":   {"$type":"duration","$value":3200,"$description":"Default auto-dismiss duration for v3 toasts (3.2s)."},

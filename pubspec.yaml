@@ -59,6 +59,7 @@ dependencies:
   workmanager: ^0.10.10
   home_widget: ^0.10.0
   figma_squircle: 0.6.3
+  flutter_svg: ^2.5.0
 
 dev_dependencies:
   flutter_test:
@@ -92,6 +93,7 @@ flutter:
     - assets/fonts/OFL.txt
     - assets/fonts/OFL-Urbanist.txt
     - assets/fonts/OFL-SpaceMonoCove.txt
+    - assets/v3/icons/
 
   fonts:
     - family: LibreBodoni
