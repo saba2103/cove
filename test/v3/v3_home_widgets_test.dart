@@ -385,17 +385,45 @@ void main() {
         );
       }
 
-      // V3.1d kinds also report unavailable in V3.1c until their cards land.
-      for (final v31dKind in <HomeWidgetKind>[
-        HomeWidgetKind.habit,
-        HomeWidgetKind.loanFree,
-        HomeWidgetKind.photo,
-      ]) {
-        expect(
-          HomeWidgetRegistry.specFor(v31dKind).isAvailable(dummyData),
-          isFalse,
-        );
-      }
+      // V3.1d: habit and photo are available; loanFree is hidden when loanFree == null
+      // and available when active EMIs exist.
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.habit).isAvailable(dummyData),
+        isTrue,
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.habit).isTall,
+        isTrue,
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.photo).isAvailable(dummyData),
+        isTrue,
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.loanFree).isAvailable(dummyData),
+        isFalse,
+      );
+
+      final withEmiData = V3HomeData(
+        viewer: const V3AvatarPerson(name: 'Priya'),
+        partner: const V3AvatarPerson(name: 'Rohan'),
+        headline: ('Free at 7:30.', 'Movie night?'),
+        spent: const V3SpentWidgetData(spent: 38400, budget: 50000),
+        bills: const V3BillsWidgetData.empty(),
+        nextPlan: V3NextPlanWidgetData(now: DateTime(2026, 10, 21, 18, 30)),
+        todo: const V3TodoWidgetData(openCount: 0, items: <V3TodoItemEntry>[]),
+        loanFree: V3LoanFreeWidgetData(
+          remainingAmount: 2330000,
+          totalAmount: 4390000,
+          lastInstalmentMonth: DateTime(2029, 8, 1),
+          candleCounts: const <num>[48, 40, 32, 24, 16, 8],
+          paidCandleCount: 2,
+        ),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.loanFree).isAvailable(withEmiData),
+        isTrue,
+      );
 
       final visible = HomeWidgetRegistry.resolveAvailableKinds(dummyData);
       expect(
@@ -404,6 +432,8 @@ void main() {
           HomeWidgetKind.spent,
           HomeWidgetKind.bills,
           HomeWidgetKind.nextPlan,
+          HomeWidgetKind.habit,
+          HomeWidgetKind.photo,
           HomeWidgetKind.todo,
         ]),
       );
@@ -419,6 +449,18 @@ void main() {
       expect(
         HomeWidgetRegistry.specFor(HomeWidgetKind.nextPlan).size,
         equals(HomeWidgetSize.wide),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.habit).size,
+        equals(HomeWidgetSize.half),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.photo).size,
+        equals(HomeWidgetSize.half),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.loanFree).size,
+        equals(HomeWidgetSize.half),
       );
       expect(
         HomeWidgetRegistry.specFor(HomeWidgetKind.todo).size,
@@ -489,6 +531,12 @@ void main() {
         final nextPlanRect = tester.getRect(
           find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.nextPlan)),
         );
+        final habitRect = tester.getRect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.habit)),
+        );
+        final photoRect = tester.getRect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.photo)),
+        );
         final todoRect = tester.getRect(
           find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.todo)),
         );
@@ -498,9 +546,21 @@ void main() {
         expect(billsRect.width, closeTo(170.5, 0.01));
         expect(billsRect.left - spentRect.right, closeTo(12.0, 0.01));
         expect(nextPlanRect.width, closeTo(353.0, 0.01));
+        expect(habitRect.width, closeTo(170.5, 0.01));
+        expect(photoRect.width, closeTo(170.5, 0.01));
+        expect(photoRect.left - habitRect.right, closeTo(12.0, 0.01));
         expect(todoRect.width, closeTo(353.0, 0.01));
         expect(nextPlanRect.top - spentRect.bottom, closeTo(12.0, 0.01));
-        expect(todoRect.top - nextPlanRect.bottom, closeTo(12.0, 0.01));
+        expect(habitRect.top - nextPlanRect.bottom, closeTo(12.0, 0.01));
+        expect(todoRect.top - habitRect.bottom, closeTo(12.0, 0.01));
+
+        // Edit Home pill and foot line sit below the taller grid — scroll to reveal.
+        await tester.scrollUntilVisible(
+          find.byKey(V3Home.footLineKey),
+          200.0,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
 
         // Edit Home pill (>= 48dp tap target) and foot line.
         final editPillFinder = find.byKey(V3Home.editHomePillKey);

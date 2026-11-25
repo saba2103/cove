@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/auth_controller.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
+import '../../features/habits/habit_schedule.dart';
+import '../../features/habits/habit_streak_calculator.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
 import '../../features/subscriptions/commitment_models.dart';
@@ -13,8 +18,10 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../charts/v3_week_dots.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
+import 'v3_home_photo_controller.dart';
 
 /// Immutable input model for `Widget/Spent` (`486:11051`, `486:11478`).
 @immutable
@@ -167,6 +174,157 @@ class V3TodoWidgetData {
   });
 }
 
+/// Single habit option entry for `Widget/Habits` and `Sheet · Show the streak for`
+/// (`486:11283`, `486:11868`).
+@immutable
+class V3HabitOptionItem {
+  final String id;
+  final String name;
+  final int streak;
+  final bool isDoneToday;
+  final bool isDueToday;
+  final bool isWeekly;
+  final int? targetPerWeek;
+  final String frequencyLabel;
+  final bool canCheckIn;
+  final LocalHabit? localHabit;
+
+  const V3HabitOptionItem({
+    required this.id,
+    required this.name,
+    required this.streak,
+    required this.isDoneToday,
+    required this.isDueToday,
+    this.isWeekly = false,
+    this.targetPerWeek,
+    this.frequencyLabel = 'Every day',
+    this.canCheckIn = false,
+    this.localHabit,
+  });
+}
+
+/// Immutable input model for `Widget/Habits` (`486:11283`).
+@immutable
+class V3HabitWidgetData {
+  final DateTime now;
+  final List<V3HabitOptionItem> habits;
+  final V3HabitOptionItem? selectedHabit;
+  final List<V3WeekDotState> weekStates;
+
+  const V3HabitWidgetData({
+    required this.now,
+    this.habits = const <V3HabitOptionItem>[],
+    this.selectedHabit,
+    this.weekStates = const <V3WeekDotState>[
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+      V3WeekDotState.today,
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+    ],
+  });
+}
+
+/// Immutable input model for `Widget/Loan-free` (`486:11123`).
+@immutable
+class V3LoanFreeWidgetData {
+  /// Remaining instalment amount across active EMIs (`₹X` in `"₹X left"`).
+  final double remainingAmount;
+
+  /// Total instalment amount across active EMIs (`₹Y` in `"of ₹Y"`).
+  final double totalAmount;
+
+  /// Month and year of the final EMI instalment (`"Aug 2029"`).
+  final DateTime lastInstalmentMonth;
+
+  /// Descending balance periods fed into [V3Candles.onBurnt].
+  final List<num> candleCounts;
+
+  /// Number of leading periods already paid (`paidCount` in [V3Candles.onBurnt]).
+  final int paidCandleCount;
+
+  const V3LoanFreeWidgetData({
+    required this.remainingAmount,
+    required this.totalAmount,
+    required this.lastInstalmentMonth,
+    required this.candleCounts,
+    required this.paidCandleCount,
+  });
+}
+
+/// Per-person chosen habit ID for Home's `Habit` widget (`V3.1d`; moves into
+/// `LocalHomeLayouts.layoutJson` options in `V3.1e`).
+class SelectedHomeHabitIdNotifier extends Notifier<String?> {
+  static const String prefKeyPrefix = 'v3_home_habit_pick_';
+  static final Map<String, String> cachedSelections = <String, String>{};
+
+  static void resetTestState() {
+    cachedSelections.clear();
+  }
+
+  static String _scopeKey(String? homeId, String? userId) {
+    final h = (homeId ?? 'default').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final u = (userId ?? 'viewer').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return '${h}_$u';
+  }
+
+  @override
+  String? build() {
+    final homeId = ref.watch(activeHomeIdProvider);
+    final userId = ref.watch(authProvider).value?.id;
+    final scope = _scopeKey(homeId, userId);
+    final cached = cachedSelections[scope];
+    if (cached != null) return cached;
+    _hydrate(scope);
+    return null;
+  }
+
+  Future<void> _hydrate(String scope) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('$prefKeyPrefix$scope');
+      if (saved == null || saved.isEmpty) return;
+      cachedSelections[scope] = saved;
+      final currentScope = _scopeKey(
+        ref.read(activeHomeIdProvider),
+        ref.read(authProvider).value?.id,
+      );
+      if (currentScope == scope && state != saved) {
+        state = saved;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> selectHabit(String? habitId) async {
+    final scope = _scopeKey(
+      ref.read(activeHomeIdProvider),
+      ref.read(authProvider).value?.id,
+    );
+    if (habitId == null || habitId.isEmpty) {
+      cachedSelections.remove(scope);
+      state = null;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('$prefKeyPrefix$scope');
+      } catch (_) {}
+      return;
+    }
+    cachedSelections[scope] = habitId;
+    state = habitId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$prefKeyPrefix$scope', habitId);
+    } catch (_) {}
+  }
+}
+
+final selectedHomeHabitIdProvider =
+    NotifierProvider<SelectedHomeHabitIdNotifier, String?>(
+  SelectedHomeHabitIdNotifier.new,
+);
+
 /// Aggregated Home widget data assembled from existing Cove providers.
 @immutable
 class V3HomeData {
@@ -176,17 +334,25 @@ class V3HomeData {
   final V3SpentWidgetData spent;
   final V3BillsWidgetData bills;
   final V3NextPlanWidgetData nextPlan;
+  final V3HabitWidgetData habit;
   final V3TodoWidgetData todo;
+  final V3LoanFreeWidgetData? loanFree;
+  final V3HomePhotoState photo;
+  final bool isEditing;
 
-  const V3HomeData({
+  V3HomeData({
     required this.viewer,
     this.partner,
     required this.headline,
     required this.spent,
     required this.bills,
     required this.nextPlan,
+    V3HabitWidgetData? habit,
     required this.todo,
-  });
+    this.loanFree,
+    this.photo = const V3HomePhotoState(),
+    this.isEditing = false,
+  }) : habit = habit ?? V3HabitWidgetData(now: nextPlan.now);
 
   List<V3AvatarPerson> get headerPeople => <V3AvatarPerson>[
         viewer,
@@ -315,6 +481,238 @@ V3BillsWidgetData computeV3BillsWidgetData({
   );
 }
 
+/// Computes [V3HabitWidgetData] using the existing [HabitStreakCalculator]
+/// check-in and streak rules (unchanged).
+V3HabitWidgetData computeV3HabitWidgetData({
+  required List<LocalHabit> habits,
+  required List<LocalHabitCheckin> allCheckins,
+  required DateTime now,
+  String? currentUserId,
+  String? preferredHabitId,
+}) {
+  final nonArchived = habits.where((h) => !h.isArchived).toList(growable: false);
+  final userHabits = (currentUserId != null && currentUserId.isNotEmpty)
+      ? () {
+          final mine = nonArchived
+              .where((h) => h.createdBy == currentUserId)
+              .toList(growable: false);
+          return mine.isNotEmpty ? mine : nonArchived;
+        }()
+      : nonArchived;
+
+  List<V3WeekDotState> buildWeekDotsFor(Set<String> checkedDates) {
+    final todayIndex = now.weekday - 1;
+    final monday = DateTime(now.year, now.month, now.day - todayIndex);
+    return List<V3WeekDotState>.generate(7, (i) {
+      final date = DateTime(monday.year, monday.month, monday.day + i);
+      final key = HabitStreakCalculator.formatDate(date);
+      if (checkedDates.contains(key)) {
+        return V3WeekDotState.ticked;
+      }
+      if (i == todayIndex) {
+        return V3WeekDotState.today;
+      }
+      return V3WeekDotState.empty;
+    });
+  }
+
+  if (userHabits.isEmpty) {
+    return V3HabitWidgetData(
+      now: now,
+      habits: const <V3HabitOptionItem>[],
+      selectedHabit: null,
+      weekStates: buildWeekDotsFor(const <String>{}),
+    );
+  }
+
+  final checkinsByHabitId = <String, List<LocalHabitCheckin>>{};
+  for (final c in allCheckins) {
+    (checkinsByHabitId[c.habitId] ??= <LocalHabitCheckin>[]).add(c);
+  }
+
+  final optionItems = <V3HabitOptionItem>[];
+  final checkedDatesMap = <String, Set<String>>{};
+
+  for (final h in userHabits) {
+    final habitCheckins =
+        checkinsByHabitId[h.id] ?? const <LocalHabitCheckin>[];
+    final streakResult = HabitStreakCalculator.calculate(
+      habit: h,
+      checkins: habitCheckins,
+      referenceDate: now,
+      currentUserId: h.createdBy,
+    );
+    final schedule = HabitSchedule.parse(
+      h.cadence,
+      targetDays: h.targetDaysPerWeek,
+    );
+    final isWeekly = h.cadence.toLowerCase().startsWith('weekly');
+    final absTarget = h.targetDaysPerWeek.abs().clamp(1, 7);
+    final int? targetPerWeek = schedule.frequency == 'daily'
+        ? null
+        : (schedule.daysOfWeek.isNotEmpty && schedule.daysOfWeek.length < 7
+            ? schedule.daysOfWeek.length
+            : absTarget);
+    final freqLabel = schedule.frequency == 'daily'
+        ? 'Every day'
+        : '${targetPerWeek ?? absTarget} a week';
+
+    final validDates = habitCheckins
+        .where((c) => !c.memberId.startsWith('ack:'))
+        .map((c) => c.checkinDate)
+        .toSet();
+    checkedDatesMap[h.id] = validDates;
+
+    final canCheckIn = currentUserId == null ||
+        currentUserId.isEmpty ||
+        h.createdBy == currentUserId;
+
+    optionItems.add(
+      V3HabitOptionItem(
+        id: h.id,
+        name: h.name,
+        streak: streakResult.currentStreak,
+        isDoneToday: streakResult.isCheckedToday,
+        isDueToday: schedule.isDueOn(now),
+        isWeekly: isWeekly,
+        targetPerWeek: targetPerWeek,
+        frequencyLabel: freqLabel,
+        canCheckIn: canCheckIn,
+        localHabit: h,
+      ),
+    );
+  }
+
+  V3HabitOptionItem? selected;
+  if (preferredHabitId != null && preferredHabitId.isNotEmpty) {
+    for (final item in optionItems) {
+      if (item.id == preferredHabitId) {
+        selected = item;
+        break;
+      }
+    }
+  }
+  // Default: the first due habit (preferring one not yet done today).
+  selected ??= optionItems
+      .where((item) => item.isDueToday && !item.isDoneToday)
+      .firstOrNull;
+  selected ??= optionItems.where((item) => item.isDueToday).firstOrNull;
+  selected ??= optionItems.first;
+
+  return V3HabitWidgetData(
+    now: now,
+    habits: optionItems,
+    selectedHabit: selected,
+    weekStates: buildWeekDotsFor(
+      checkedDatesMap[selected.id] ?? const <String>{},
+    ),
+  );
+}
+
+/// Computes [V3LoanFreeWidgetData] from active EMI subscriptions, returning
+/// `null` when the household has no active EMIs (`HomeWidgetKind.loanFree` is
+/// hidden).
+V3LoanFreeWidgetData? computeV3LoanFreeWidgetData({
+  required List<LocalSubscription> subscriptions,
+  required DateTime now,
+}) {
+  final activeEmis = subscriptions
+      .where((s) => s.isActive && s.isEmi && !s.isEmiFinished)
+      .toList(growable: false);
+  if (activeEmis.isEmpty) return null;
+
+  var remainingTotal = 0.0;
+  var takenTotal = 0.0;
+  DateTime? latestLastMonth;
+
+  final emiSpecs = <({double amount, int paid, int rem, int total, int cycleMonths})>[];
+  var maxPaidMonths = 0;
+  var maxRemMonths = 0;
+
+  for (final emi in activeEmis) {
+    final prog = emi.emiProgress;
+    final total = math.max(
+      1,
+      emi.totalInstallments ?? prog?.totalInstallments ?? 1,
+    );
+    final paid =
+        (emi.paidInstallments ?? prog?.paidInstallments ?? 0).clamp(0, total);
+    final rem = (total - paid).clamp(0, total);
+    if (rem <= 0) continue;
+
+    final cycleMonths = getBillingCycleMonths(emi.billingCycle);
+    remainingTotal += emi.amount * rem;
+    takenTotal += emi.amount * total;
+
+    final DateTime lastMonth;
+    if (emi.totalInstallments != null && emi.totalInstallments! > 0) {
+      final nextLocal = emi.nextBillingDate.toLocal();
+      lastMonth = DateTime(
+        nextLocal.year,
+        nextLocal.month + (rem - 1) * cycleMonths,
+        1,
+      );
+    } else if (emi.endDate != null) {
+      final endLocal = emi.endDate!.toLocal();
+      lastMonth = DateTime(endLocal.year, endLocal.month, 1);
+    } else {
+      final nextLocal = emi.nextBillingDate.toLocal();
+      lastMonth = DateTime(
+        nextLocal.year,
+        nextLocal.month + (rem - 1) * cycleMonths,
+        1,
+      );
+    }
+
+    if (latestLastMonth == null || lastMonth.isAfter(latestLastMonth)) {
+      latestLastMonth = lastMonth;
+    }
+
+    final paidMonths = paid * cycleMonths;
+    final remMonths = rem * cycleMonths;
+    if (remMonths > maxRemMonths ||
+        (remMonths == maxRemMonths && paidMonths > maxPaidMonths)) {
+      maxRemMonths = remMonths;
+      maxPaidMonths = paidMonths;
+    }
+
+    emiSpecs.add((
+      amount: emi.amount,
+      paid: paid,
+      rem: rem,
+      total: total,
+      cycleMonths: cycleMonths,
+    ));
+  }
+
+  if (emiSpecs.isEmpty || latestLastMonth == null) return null;
+
+  final spanMonths = math.max(1, maxPaidMonths + maxRemMonths);
+  final stepMonths = math.max(1, (spanMonths / 12).ceil());
+  final periodCount = math.max(2, (spanMonths / stepMonths).ceil());
+  final paidCandles = (maxPaidMonths ~/ stepMonths).clamp(0, periodCount - 1);
+
+  final counts = List<num>.generate(periodCount, (i) {
+    final monthOffset = i * stepMonths - maxPaidMonths;
+    var balance = 0.0;
+    for (final spec in emiSpecs) {
+      final instOffset = monthOffset / spec.cycleMonths;
+      final remAtStep =
+          (spec.rem - instOffset).clamp(0.0, spec.total.toDouble());
+      balance += spec.amount * remAtStep;
+    }
+    return balance;
+  });
+
+  return V3LoanFreeWidgetData(
+    remainingAmount: remainingTotal,
+    totalAmount: takenTotal,
+    lastInstalmentMonth: latestLastMonth,
+    candleCounts: counts,
+    paidCandleCount: paidCandles,
+  );
+}
+
 /// Selects the next relevant plan today from [todayPlans] at [now].
 V3PlanItem? selectNextPlanToday({
   required List<TodayEventItem> todayPlans,
@@ -374,6 +772,8 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final headline = ref.watch(homeHeadlineProvider);
   final todayData = ref.watch(todayDataProvider);
   final monthlyBudget = ref.watch(monthlyBudgetProvider);
+  final selectedHabitId = ref.watch(selectedHomeHabitIdProvider);
+  final photoState = ref.watch(v3HomePhotoProvider);
 
   final userProfile = ref.watch(userProfileProvider);
   final authUser = ref.watch(authProvider).value;
@@ -402,11 +802,21 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final pendingCommitmentIds = ref.watch(
     pendingDeleteIdsProvider(PendingDeleteKind.commitment),
   );
+  final pendingHabitIds = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.habit),
+  );
+
   final subscriptions =
       (ref.watch(activeHomeSubscriptionsProvider).value ??
               const <LocalSubscription>[])
           .where((s) => !pendingCommitmentIds.contains(s.id))
           .toList(growable: false);
+  final habits =
+      (ref.watch(activeHomeHabitsProvider).value ?? const <LocalHabit>[])
+          .where((h) => !pendingHabitIds.contains(h.id))
+          .toList(growable: false);
+  final allCheckins = ref.watch(activeHomeAllHabitCheckinsProvider).value ??
+      const <LocalHabitCheckin>[];
 
   final spentData = V3SpentWidgetData(
     spent: todayData.nonTransferMonthSpendTotal,
@@ -425,6 +835,19 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     partnerUserId: partnerProfile.userId,
     viewer: viewer,
     partner: partner,
+  );
+
+  final habitData = computeV3HabitWidgetData(
+    habits: habits,
+    allCheckins: allCheckins,
+    now: now,
+    currentUserId: authUser?.id,
+    preferredHabitId: selectedHabitId,
+  );
+
+  final loanFreeData = computeV3LoanFreeWidgetData(
+    subscriptions: subscriptions,
+    now: now,
   );
 
   final todoEntries = todayData.focusTasks
@@ -458,11 +881,14 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
       now: now,
       nextPlan: nextPlanItem,
     ),
+    habit: habitData,
     todo: V3TodoWidgetData(
       openCount: todayData.openTasksCount,
       items: todoEntries,
       primaryListId: todayData.listsSummary.firstOrNull?.listId,
       anchorDate: now,
     ),
+    loanFree: loanFreeData,
+    photo: photoState,
   );
 });

@@ -93,7 +93,7 @@ class V3TimeStrip extends StatelessWidget {
 
     // Grow total height smoothly when system text scaling enlarges the bubble
     // and bottom hour labels.
-    final scaledExtra = math.max(0.0, textScaler.scale(13.0) - 13.0) * 2.0;
+    final scaledExtra = math.max(0.0, textScaler.scale(12.0) - 12.0) * 2.0;
 
     return Semantics(
       container: true,
@@ -167,9 +167,10 @@ class _V3TimeStripPainter extends CustomPainter {
         children: [
           TextSpan(
             text: digits,
-            style: V3Text.monoSmall.copyWith(
+            style: V3Text.monoCaps.copyWith(
               color: V3Colors.paper,
               fontWeight: FontWeight.w400,
+              letterSpacing: 0,
             ),
           ),
           TextSpan(
@@ -186,10 +187,10 @@ class _V3TimeStripPainter extends CustomPainter {
       maxLines: 1,
     )..layout();
 
-    final bubbleWidth = bubbleTextPainter.width + V3Space.md;
+    final bubbleWidth = bubbleTextPainter.width + V3Space.cardPadding;
     final bubbleHeight = math.max(
-      V3Size.avatarSmall,
-      bubbleTextPainter.height + V3Space.navPadding,
+      V3Size.avatarTiny,
+      bubbleTextPainter.height + V3Space.xs,
     );
     const pointerHeight = V3Space.xs;
     final pinTopY = bubbleHeight + pointerHeight;
@@ -200,7 +201,7 @@ class _V3TimeStripPainter extends CustomPainter {
     final usableWidth = math.max(1.0, size.width - sideInset * 2.0);
     final pinX = sideInset + pinFraction * usableWidth;
 
-    // 1. Faint 10-minute ticks (skipping the tick occupied by the burnt pin).
+    // 1. Faint 10-minute ticks (14dp high per 486:11068, skipping the burnt pin).
     final totalIntervals = (endHour - startHour) * ticksPerHour;
     final tickPaint = Paint()
       ..color = tickColor
@@ -217,15 +218,17 @@ class _V3TimeStripPainter extends CustomPainter {
       );
     }
 
-    // 2. Burnt vertical event pin.
+    // 2. Burnt vertical event pin (20dp outer span per 486:11098, round caps inset
+    //    so top and bottom land flush at pinTopY and tickBottomY).
+    const halfPinCap = V3Size.timePinStroke / 2.0;
     final pinPaint = Paint()
       ..color = pinColor
       ..strokeWidth = V3Size.timePinStroke
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
-      Offset(pinX, pinTopY),
-      Offset(pinX, tickBottomY),
+      Offset(pinX, pinTopY + halfPinCap),
+      Offset(pinX, tickBottomY - halfPinCap),
       pinPaint,
     );
 
@@ -282,12 +285,20 @@ class _V3TimeStripPainter extends CustomPainter {
           children: [
             TextSpan(
               text: '$h12',
-              style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+              style: V3Text.monoCaps.copyWith(
+                fontWeight: FontWeight.w400,
+                letterSpacing: 0,
+                color: V3Colors.midText,
+              ),
             ),
             if (suffix.isNotEmpty)
               TextSpan(
                 text: suffix,
-                style: V3Text.small.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0,
+                  color: V3Colors.midText,
+                ),
               ),
           ],
         ),

@@ -1,6 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:clock/clock.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/expenses/monthly_budget_controller.dart';
+import 'package:cove/features/habits/habit_streak_calculator.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/features/routines/routine_controller.dart';
@@ -9,9 +12,11 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
+import 'package:cove/v3/charts/v3_week_dots.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
-import 'package:cove/v3/widgets/v3_avatar_stack.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -81,9 +86,129 @@ class _GoldenMonthlyBudgetNotifier extends MonthlyBudgetNotifier {
   double? build() => initial;
 }
 
+class _GoldenHomePhotoNotifier extends V3HomePhotoNotifier {
+  final V3HomePhotoState initial;
+  _GoldenHomePhotoNotifier(this.initial);
+
+  @override
+  V3HomePhotoState build() => initial;
+}
+
 class _GoldenStubDb extends Fake implements AppDatabase {
   @override
   Future<void> close() async {}
+}
+
+/// Deterministic synchronous [ImageProvider] backed by a painted [ui.Image] so
+/// golden renders never block on platform codecs.
+class _DeterministicCoupleImage extends ImageProvider<_DeterministicCoupleImage> {
+  final ui.Image image;
+  final String tag;
+
+  const _DeterministicCoupleImage(this.image, this.tag);
+
+  @override
+  Future<_DeterministicCoupleImage> obtainKey(ImageConfiguration configuration) {
+    return SynchronousFuture<_DeterministicCoupleImage>(this);
+  }
+
+  @override
+  ImageStreamCompleter loadImage(
+    _DeterministicCoupleImage key,
+    ImageDecoderCallback decode,
+  ) {
+    return OneFrameImageStreamCompleter(
+      SynchronousFuture<ImageInfo>(ImageInfo(image: image.clone())),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DeterministicCoupleImage && other.tag == tag;
+
+  @override
+  int get hashCode => tag.hashCode;
+}
+
+Future<ImageProvider> _createCouplePhotoFixture(WidgetTester tester) async {
+  const w = 342.0;
+  const h = 328.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+
+  // Soft sunlit park backdrop + warm couple silhouettes (rendered B&W by widget).
+  final bgPaint = Paint()
+    ..shader = ui.Gradient.linear(
+      const Offset(0, 0),
+      const Offset(0, h),
+      const <Color>[
+        Color(0xFF9EA49D),
+        Color(0xFF6B706A),
+        Color(0xFFD2D5CE),
+      ],
+      const <double>[0.0, 0.58, 1.0],
+    );
+  canvas.drawRect(const Rect.fromLTWH(0, 0, w, h), bgPaint);
+
+  // Soft bokeh foliage circles in background.
+  for (final (dx, dy, r, alpha) in <(double, double, double, double)>[
+    (56, 62, 42, 0.22),
+    (148, 44, 54, 0.18),
+    (272, 68, 48, 0.24),
+    (310, 128, 36, 0.16),
+  ]) {
+    canvas.drawCircle(
+      Offset(dx, dy),
+      r,
+      Paint()..color = Color.fromRGBO(245, 245, 242, alpha),
+    );
+  }
+
+  // Rolling lawn foreground.
+  final lawnPath = Path()
+    ..moveTo(0, h * 0.68)
+    ..quadraticBezierTo(w * 0.5, h * 0.60, w, h * 0.70)
+    ..lineTo(w, h)
+    ..lineTo(0, h)
+    ..close();
+  canvas.drawPath(lawnPath, Paint()..color = const Color(0xFFB7BBB3));
+
+  // Left partner silhouette (light linen shirt + dark hair).
+  canvas.drawRRect(
+    RRect.fromRectAndCorners(
+      const Rect.fromLTWH(78, 152, 98, 134),
+      topLeft: const Radius.circular(44),
+      topRight: const Radius.circular(44),
+    ),
+    Paint()..color = const Color(0xFFE6E6E2),
+  );
+  canvas.drawCircle(
+    const Offset(128, 118),
+    28,
+    Paint()..color = const Color(0xFF3A3A38),
+  );
+
+  // Right partner silhouette leaning in.
+  canvas.drawRRect(
+    RRect.fromRectAndCorners(
+      const Rect.fromLTWH(154, 162, 104, 128),
+      topLeft: const Radius.circular(46),
+      topRight: const Radius.circular(46),
+    ),
+    Paint()..color = const Color(0xFFDADAD5),
+  );
+  canvas.drawCircle(
+    const Offset(198, 128),
+    27,
+    Paint()..color = const Color(0xFF2B2B29),
+  );
+
+  final picture = recorder.endRecording();
+  final image = await tester.runAsync(
+    () => picture.toImage(w.toInt(), h.toInt()),
+  );
+  picture.dispose();
+  return _DeterministicCoupleImage(image!, 'couple_home_photo_v3');
 }
 
 final LocalHome _kGoldenHome = LocalHome(
@@ -122,6 +247,32 @@ LocalSubscription _bill({
   );
 }
 
+LocalSubscription _emi({
+  required String id,
+  required String name,
+  required double amount,
+  required DateTime nextDue,
+  required int totalInstallments,
+  required int paidInstallments,
+}) {
+  return LocalSubscription(
+    id: id,
+    homeId: 'home_golden',
+    name: name,
+    amount: amount,
+    currency: 'INR',
+    billingCycle: 'monthly',
+    nextBillingDate: nextDue,
+    category: 'EMI',
+    isActive: true,
+    isPrivate: false,
+    totalInstallments: totalInstallments,
+    paidInstallments: paidInstallments,
+    createdBy: 'user_priya',
+    createdAt: DateTime(2026, 1, 1),
+  );
+}
+
 Widget _halfColumnSlot(Widget child) {
   return LayoutBuilder(
     builder: (context, constraints) {
@@ -140,7 +291,7 @@ Widget _halfColumnSlot(Widget child) {
   );
 }
 
-List<Override> _buildPopulatedHomeOverrides() {
+List<Override> _buildPopulatedHomeOverrides({required ImageProvider couplePhoto}) {
   final list = LocalList(
     id: 'list_1',
     homeId: 'home_golden',
@@ -171,6 +322,39 @@ List<Override> _buildPopulatedHomeOverrides() {
       createdBy: 'user_priya',
     ),
   ];
+
+  final readHabit = LocalHabit(
+    id: 'hab_read',
+    homeId: 'home_golden',
+    name: 'Read before bed',
+    cadence: 'daily',
+    targetDaysPerWeek: 7,
+    isArchived: false,
+    createdBy: 'user_priya',
+    createdAt: DateTime(2026, 1, 1),
+  );
+  final walkHabit = LocalHabit(
+    id: 'hab_walk',
+    homeId: 'home_golden',
+    name: 'Morning walk',
+    cadence: 'daily',
+    targetDaysPerWeek: 7,
+    isArchived: false,
+    createdBy: 'user_priya',
+    createdAt: DateTime(2026, 1, 1),
+  );
+  final readCheckins = List<LocalHabitCheckin>.generate(17, (i) {
+    final day = DateTime(2026, 10, 20 - i);
+    final dateStr = HabitStreakCalculator.formatDate(day);
+    return LocalHabitCheckin(
+      id: 'chk_read_$i',
+      homeId: 'home_golden',
+      habitId: 'hab_read',
+      memberId: 'user_priya',
+      checkinDate: dateStr,
+      createdAt: day,
+    );
+  });
 
   return <Override>[
     appDatabaseProvider.overrideWithValue(_GoldenStubDb()),
@@ -203,6 +387,11 @@ List<Override> _buildPopulatedHomeOverrides() {
     monthlyBudgetProvider.overrideWith(
       () => _GoldenMonthlyBudgetNotifier(50000),
     ),
+    v3HomePhotoProvider.overrideWith(
+      () => _GoldenHomePhotoNotifier(
+        V3HomePhotoState(imageOverride: couplePhoto),
+      ),
+    ),
     activeHomeExpensesProvider.overrideWith(
       (ref) => Stream.value(<LocalExpense>[
         LocalExpense(
@@ -233,6 +422,22 @@ List<Override> _buildPopulatedHomeOverrides() {
           amount: 142400,
           due: DateTime(2026, 11, 2),
         ),
+        _emi(
+          id: 'emi_wedding',
+          name: 'Wedding loan',
+          amount: 55000,
+          nextDue: DateTime(2026, 11, 5),
+          totalInstallments: 60,
+          paidInstallments: 26,
+        ),
+        _emi(
+          id: 'emi_car',
+          name: 'Car loan',
+          amount: 23000,
+          nextDue: DateTime(2026, 11, 10),
+          totalInstallments: 47,
+          paidInstallments: 27,
+        ),
       ]),
     ),
     activeHomeCalendarEventsProvider.overrideWith(
@@ -257,10 +462,10 @@ List<Override> _buildPopulatedHomeOverrides() {
       (ref) => Stream.value(const <RoutineEvent>[]),
     ),
     activeHomeHabitsProvider.overrideWith(
-      (ref) => Stream.value(const <LocalHabit>[]),
+      (ref) => Stream.value(<LocalHabit>[readHabit, walkHabit]),
     ),
     activeHomeAllHabitCheckinsProvider.overrideWith(
-      (ref) => Stream.value(const <LocalHabitCheckin>[]),
+      (ref) => Stream.value(readCheckins),
     ),
     activeHomeListsProvider.overrideWith(
       (ref) => Stream.value(<LocalList>[list]),
@@ -301,6 +506,9 @@ List<Override> _buildEmptyHomeOverrides() {
     ),
     monthlyBudgetProvider.overrideWith(
       () => _GoldenMonthlyBudgetNotifier(null),
+    ),
+    v3HomePhotoProvider.overrideWith(
+      () => _GoldenHomePhotoNotifier(const V3HomePhotoState()),
     ),
     activeHomeExpensesProvider.overrideWith(
       (ref) => Stream.value(const <LocalExpense>[]),
@@ -564,8 +772,234 @@ void main() {
     });
   });
 
-  group('V3.1c — Full Home page goldens (320 / 411 / 840, 1x + 2x)', () {
+  group('V3.1d — Habit widget & Show the streak for sheet goldens (320 / 411 / 840)', () {
+    const readOption = V3HabitOptionItem(
+      id: 'h_read',
+      name: 'Read before bed',
+      streak: 17,
+      isDoneToday: false,
+      isDueToday: true,
+    );
+    const walkOption = V3HabitOptionItem(
+      id: 'h_walk',
+      name: 'Morning walk',
+      streak: 23,
+      isDoneToday: true,
+      isDueToday: true,
+    );
+    const gymOption = V3HabitOptionItem(
+      id: 'h_gym',
+      name: 'Gym',
+      streak: 6,
+      isDoneToday: false,
+      isDueToday: true,
+      isWeekly: true,
+      targetPerWeek: 3,
+      frequencyLabel: '3 a week',
+    );
+    const allOptions = <V3HabitOptionItem>[walkOption, readOption, gymOption];
+
+    const midWeekDots = <V3WeekDotState>[
+      V3WeekDotState.ticked,
+      V3WeekDotState.ticked,
+      V3WeekDotState.today,
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+      V3WeekDotState.empty,
+    ];
+
+    testWidgets('to do state (grey flame, 5h 30m left)', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_habit_todo',
+        () => _halfColumnSlot(
+          V3HabitWidget(
+            data: V3HabitWidgetData(
+              now: _kEveningNow,
+              habits: allOptions,
+              selectedHabit: readOption,
+              weekStates: midWeekDots,
+            ),
+          ),
+        ),
+        height: 430,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('running out state (< 3h left, burnt arc)', (tester) async {
+      final lateNight = DateTime(2026, 10, 21, 22, 30);
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_habit_urgent',
+        () => _halfColumnSlot(
+          V3HabitWidget(
+            data: V3HabitWidgetData(
+              now: lateNight,
+              habits: allOptions,
+              selectedHabit: readOption,
+              weekStates: midWeekDots,
+            ),
+          ),
+        ),
+        height: 430,
+        clock: Clock.fixed(lateNight),
+      );
+    });
+
+    testWidgets('done for today state (lit burnt flame, DAY 18)', (tester) async {
+      const doneRead = V3HabitOptionItem(
+        id: 'h_read',
+        name: 'Read before bed',
+        streak: 18,
+        isDoneToday: true,
+        isDueToday: true,
+      );
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_habit_done',
+        () => _halfColumnSlot(
+          V3HabitWidget(
+            data: V3HabitWidgetData(
+              now: _kEveningNow,
+              habits: const <V3HabitOptionItem>[walkOption, doneRead, gymOption],
+              selectedHabit: doneRead,
+              weekStates: const <V3WeekDotState>[
+                V3WeekDotState.ticked,
+                V3WeekDotState.ticked,
+                V3WeekDotState.ticked,
+                V3WeekDotState.empty,
+                V3WeekDotState.empty,
+                V3WeekDotState.empty,
+                V3WeekDotState.empty,
+              ],
+            ),
+          ),
+        ),
+        height: 430,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('empty no-habits state', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_habit_empty',
+        () => _halfColumnSlot(
+          V3HabitWidget(
+            data: V3HabitWidgetData(now: _kEveningNow),
+          ),
+        ),
+        height: 430,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('Show the streak for sheet', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_habit_streak_sheet',
+        () => V3Sheet(
+          capsLabel: 'SHOW THE STREAK FOR',
+          onDismiss: () {},
+          child: V3HabitStreakSheet(
+            habits: allOptions,
+            selectedHabitId: 'h_read',
+            onSelectHabit: (_) {},
+          ),
+        ),
+        height: 360,
+        clock: _kEveningClock,
+      );
+    });
+  });
+
+  group('V3.1d — Loan-free widget goldens (320 / 411 / 840)', () {
+    testWidgets('active EMIs burnt card state', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_loan_free',
+        () => _halfColumnSlot(
+          V3LoanFreeWidget(
+            data: V3LoanFreeWidgetData(
+              remainingAmount: 2330000,
+              totalAmount: 4390000,
+              lastInstalmentMonth: DateTime(2029, 8, 1),
+              candleCounts: const <num>[
+                48,
+                44,
+                40,
+                34,
+                28,
+                22,
+                16,
+                11,
+                8,
+                5,
+                3,
+                1,
+              ],
+              paidCandleCount: 3,
+            ),
+          ),
+        ),
+        height: 260,
+        clock: _kEveningClock,
+      );
+    });
+  });
+
+  group('V3.1d — Photo widget goldens (320 / 411 / 840)', () {
+    testWidgets('empty dashed tile state', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_photo_empty',
+        () => _halfColumnSlot(
+          const V3PhotoWidget(
+            state: V3HomePhotoState(),
+          ),
+        ),
+        height: 260,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('filled B&W photo state', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_photo_filled',
+        () => _halfColumnSlot(
+          V3PhotoWidget(
+            state: V3HomePhotoState(imageOverride: couplePhoto),
+          ),
+        ),
+        height: 260,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('edit mode Replace and Remove overlay state', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_photo_editing',
+        () => _halfColumnSlot(
+          V3PhotoWidget(
+            state: V3HomePhotoState(imageOverride: couplePhoto),
+            isEditing: true,
+          ),
+        ),
+        height: 260,
+        clock: _kEveningClock,
+      );
+    });
+  });
+
+  group('V3.1d — Full Home page goldens (320 / 411 / 840, 1x + 2x)', () {
     testWidgets('populated household fixture', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
       await v3ScreenGoldenMatrix(
         tester,
         'v3_home_populated',
@@ -574,7 +1008,7 @@ void main() {
           onSelect: (_) {},
           onAdd: () {},
         ),
-        overrides: _buildPopulatedHomeOverrides(),
+        overrides: _buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
         clock: _kEveningClock,
       );
     });

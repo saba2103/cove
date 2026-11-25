@@ -10,20 +10,24 @@ import '../../features/app_shell.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/expenses/expense_controller.dart';
 import '../../features/expenses/expenses_screen.dart';
+import '../../features/habits/habit_controller.dart';
+import '../../features/habits/habits_screen.dart';
 import '../../features/lists/list_controller.dart';
 import '../../features/lists/lists_screen.dart';
+import '../../features/subscriptions/emi_tracker_screen.dart';
 import '../../features/subscriptions/subscription_controller.dart';
 import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
 import '../widgets/v3_toast.dart';
+import 'v3_home_photo_controller.dart';
 
-/// Shows an undo toast inside the nearest [V3ToastHost] (`3.2s` v3 dark ink
-/// pill with warm orange `Undo`), falling back to [CoveUndoToast.show] when the
-/// widget is rendered standalone outside [V3ToastHost].
+/// Shows an undo/info toast inside the nearest [V3ToastHost] (`3.2s` v3 dark
+/// ink pill), falling back to [CoveUndoToast.show] or [ScaffoldMessenger] when
+/// rendered standalone outside [V3ToastHost].
 void showV3OrLegacyUndoToast(
   BuildContext context, {
   required String message,
-  required FutureOr<void> Function() onUndo,
+  FutureOr<void> Function()? onUndo,
 }) {
   final v3Host = V3ToastHost.maybeOf(context);
   if (v3Host != null) {
@@ -31,19 +35,27 @@ void showV3OrLegacyUndoToast(
       CoveToastEntry(
         message: message,
         undoLabel: 'Undo',
-        onUndo: () {
-          unawaited(Future<void>.sync(onUndo));
-        },
+        onUndo: onUndo == null
+            ? null
+            : () {
+                unawaited(Future<void>.sync(onUndo));
+              },
       ),
     );
     return;
   }
-  CoveUndoToast.show(
-    context,
-    message: message,
-    actionLabel: 'Undo',
-    onUndo: onUndo,
-  );
+  if (onUndo != null) {
+    CoveUndoToast.show(
+      context,
+      message: message,
+      actionLabel: 'Undo',
+      onUndo: onUndo,
+    );
+    return;
+  }
+  ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Navigates to [ExpensesScreen] via [AppShell] when mounted, or pushes it.
@@ -78,6 +90,21 @@ void openV3Lists(BuildContext context) {
   );
 }
 
+/// Navigates to [HabitsScreen] via [AppShell] when mounted, or pushes it.
+void openV3Habits(BuildContext context) {
+  if (AppShell.maybeNavigateTo(context, 'habits')) return;
+  Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(builder: (_) => const HabitsScreen()),
+  );
+}
+
+/// Pushes the existing [EmiTrackerScreen].
+void openV3EmiTracker(BuildContext context) {
+  Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(builder: (_) => const EmiTrackerScreen()),
+  );
+}
+
 /// Opens the existing [AddFlow] directly on the task/list-item step.
 Future<void> openV3AddListItem(
   BuildContext context, {
@@ -88,6 +115,18 @@ Future<void> openV3AddListItem(
     context,
     kind: AddKind.task,
     listId: listId,
+    anchor: anchor,
+  );
+}
+
+/// Opens the existing [AddFlow] directly on the habit step.
+Future<void> openV3AddHabit(
+  BuildContext context, {
+  DateTime? anchor,
+}) async {
+  await AddFlow.show(
+    context,
+    kind: AddKind.habit,
     anchor: anchor,
   );
 }
@@ -168,5 +207,74 @@ Future<void> completeV3TodoItemWithUndo(
         listName: listName,
       );
     },
+  );
+}
+
+/// Toggles today's check-in on [habit] via the existing [HabitController.toggleCheckin]
+/// flow and shows an Undo toast when marking done.
+Future<void> toggleV3HabitTodayWithUndo(
+  BuildContext context,
+  WidgetRef ref, {
+  required LocalHabit habit,
+  required DateTime now,
+  required bool nextChecked,
+}) async {
+  final habitController = ref.read(habitControllerProvider);
+  await habitController.toggleCheckin(
+    habit: habit,
+    date: now,
+    checked: nextChecked,
+  );
+
+  if (!context.mounted || !nextChecked) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: '${habit.name} done',
+    onUndo: () async {
+      await habitController.toggleCheckin(
+        habit: habit,
+        date: now,
+        checked: false,
+      );
+    },
+  );
+}
+
+/// Picks and saves a device-local Home photo, showing `'Photo added to Home'`.
+Future<void> pickV3HomePhoto(BuildContext context, WidgetRef ref) async {
+  final saved = await ref.read(v3HomePhotoProvider.notifier).pickAndSavePhoto();
+  if (!saved || !context.mounted) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: 'Photo added to Home',
+  );
+}
+
+/// Replaces the device-local Home photo in Edit mode.
+Future<void> replaceV3HomePhoto(BuildContext context, WidgetRef ref) async {
+  final saved = await ref.read(v3HomePhotoProvider.notifier).replacePhoto();
+  if (!saved || !context.mounted) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: 'Photo added to Home',
+  );
+}
+
+/// Removes the device-local Home photo in Edit mode with a `3.2s` Undo toast.
+Future<void> removeV3HomePhotoWithUndo(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final notifier = ref.read(v3HomePhotoProvider.notifier);
+  final removed = await notifier.removePhoto();
+  if (!context.mounted) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: 'Photos taken off Home',
+    onUndo: removed == null
+        ? null
+        : () async {
+            await notifier.restoreRemovedPhoto(removed);
+          },
   );
 }

@@ -2,7 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import 'v3_home_data.dart';
 import 'widgets/bills_widget.dart';
+import 'widgets/habit_widget.dart';
+import 'widgets/loan_free_widget.dart';
 import 'widgets/next_plan_widget.dart';
+import 'widgets/photo_widget.dart';
 import 'widgets/spent_widget.dart';
 import 'widgets/todo_widget.dart';
 
@@ -39,13 +42,17 @@ typedef HomeWidgetBuilder = Widget Function(
 /// Availability predicate for a registered Home widget.
 typedef HomeWidgetAvailability = bool Function(V3HomeData data);
 
-/// Registry descriptor mapping a [HomeWidgetKind] to its [size], [builder],
-/// and [isAvailable] predicate.
+/// Registry descriptor mapping a [HomeWidgetKind] to its [size], [isTall]
+/// two-row span, [builder], and [isAvailable] predicate.
 @immutable
 class HomeWidgetSpec {
   final HomeWidgetKind kind;
   final String displayName;
   final HomeWidgetSize size;
+
+  /// When `true` (`HomeWidgetKind.habit`), the half-width widget spans two
+  /// vertical rows (`340dp` at `1.0x`, `486:11482`).
+  final bool isTall;
   final HomeWidgetBuilder builder;
   final HomeWidgetAvailability isAvailable;
 
@@ -53,6 +60,7 @@ class HomeWidgetSpec {
     required this.kind,
     required this.displayName,
     required this.size,
+    this.isTall = false,
     required this.builder,
     required this.isAvailable,
   });
@@ -60,19 +68,21 @@ class HomeWidgetSpec {
 
 bool _alwaysAvailable(V3HomeData _) => true;
 
+bool _loanFreeAvailable(V3HomeData data) => data.loanFree != null;
+
 bool _unavailableUntilFuturePhase(V3HomeData _) => false;
 
 Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
     const SizedBox.shrink();
 
-/// Central registry for all 11 [HomeWidgetKind] entries (`V3.1c`).
+/// Central registry for all 11 [HomeWidgetKind] entries (`V3.1c`–`V3.1d`).
 ///
 /// - Kinds whose data layer does not exist yet (`bigDays`, `goal`, `savings`,
 ///   `moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
 ///   (both in [V3HomeGrid] and in `V3.1e`'s `Add a widget` sheet) until their
 ///   phase lands.
-/// - `habit`, `loanFree`, and `photo` arrive in `V3.1d` and report unavailable
-///   here until `V3.1d` registers their widget cards.
+/// - `loanFree` reports `isAvailable(data) == (data.loanFree != null)` so it is
+///   hidden automatically when the household has no active EMIs.
 abstract final class HomeWidgetRegistry {
   /// Default Home placement order (`486:11462`, `home.js` `HOME_DEFAULT`).
   static const List<HomeWidgetKind> defaultOrder = <HomeWidgetKind>[
@@ -113,12 +123,13 @@ abstract final class HomeWidgetRegistry {
         isAvailable: _alwaysAvailable,
         builder: (context, data) => V3NextPlanWidget(data: data.nextPlan),
       ),
-      HomeWidgetKind.habit: const HomeWidgetSpec(
+      HomeWidgetKind.habit: HomeWidgetSpec(
         kind: HomeWidgetKind.habit,
         displayName: 'Streak',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isTall: true,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => V3HabitWidget(data: data.habit),
       ),
       HomeWidgetKind.todo: HomeWidgetSpec(
         kind: HomeWidgetKind.todo,
@@ -141,12 +152,14 @@ abstract final class HomeWidgetRegistry {
         isAvailable: _unavailableUntilFuturePhase,
         builder: _unbuiltPlaceholder,
       ),
-      HomeWidgetKind.loanFree: const HomeWidgetSpec(
+      HomeWidgetKind.loanFree: HomeWidgetSpec(
         kind: HomeWidgetKind.loanFree,
         displayName: 'Loan-free in',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _loanFreeAvailable,
+        builder: (context, data) => data.loanFree == null
+            ? const SizedBox.shrink()
+            : V3LoanFreeWidget(data: data.loanFree!),
       ),
       HomeWidgetKind.savings: const HomeWidgetSpec(
         kind: HomeWidgetKind.savings,
@@ -162,12 +175,15 @@ abstract final class HomeWidgetRegistry {
         isAvailable: _unavailableUntilFuturePhase,
         builder: _unbuiltPlaceholder,
       ),
-      HomeWidgetKind.photo: const HomeWidgetSpec(
+      HomeWidgetKind.photo: HomeWidgetSpec(
         kind: HomeWidgetKind.photo,
         displayName: 'Photos',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => V3PhotoWidget(
+          state: data.photo,
+          isEditing: data.isEditing,
+        ),
       ),
     },
   );

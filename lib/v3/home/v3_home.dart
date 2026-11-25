@@ -15,8 +15,13 @@ import 'v3_home_headline.dart';
 export 'home_widget_registry.dart';
 export 'v3_home_data.dart';
 export 'v3_home_grid.dart';
+export 'v3_home_photo_controller.dart';
 export 'widgets/bills_widget.dart';
+export 'widgets/habit_streak_sheet.dart';
+export 'widgets/habit_widget.dart';
+export 'widgets/loan_free_widget.dart';
 export 'widgets/next_plan_widget.dart';
+export 'widgets/photo_widget.dart';
 export 'widgets/spent_widget.dart';
 export 'widgets/todo_widget.dart';
 
@@ -25,7 +30,8 @@ export 'widgets/todo_widget.dart';
 /// Vertical composition:
 /// 1. Household header (`V3AvatarStack` + live uppercase member names + settings gear)
 /// 2. Two-line [V3HomeHeadline] (`V3Colors.ink` + `V3Colors.ghostLarge`)
-/// 3. Two-column [V3HomeGrid] (`Spent`, `Bills`, `Next plan`, `To-do` in `V3.1c`)
+/// 3. Two-column [V3HomeGrid] (`Spent`, `Bills`, `Next plan`, `Habit`, `Photo`,
+///    `Loan-free`, `To-do` in `V3.1c`–`V3.1d`)
 /// 4. Centred `"Edit Home"` pill (`486:11529`; edit mode arrives in `V3.1e`)
 /// 5. Centred foot line `"Two lives. One calm home."` (`486:11533`)
 class V3Home extends ConsumerWidget {

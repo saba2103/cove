@@ -202,7 +202,7 @@ class V3NextPlanWidget extends StatelessWidget {
               style: V3Text.planTitle.copyWith(color: V3Colors.ink),
             ),
             if (!plan.isAllDay) ...[
-              const SizedBox(height: V3Space.sm),
+              const SizedBox(height: V3Space.navPadding),
               V3TimeStrip(
                 startHour: startHour,
                 endHour: endHour,
