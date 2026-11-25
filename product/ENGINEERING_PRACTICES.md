@@ -18,7 +18,7 @@ No feature, architectural refactor, or bug fix is considered **"Done"** until ev
 
 ```markdown
 - [ ] 1. Code Quality & Formatting
-      - Respects existing architecture (W3C DTCG token pipeline via `design/tokens.json` → `lib/core/theme/cove_tokens.dart`, Indian numbering via `formatCoveAmount`, Drift SQLite offline-first).
+      - Respects existing architecture (W3C DTCG token pipeline via `design/tokens.json` → `lib/core/theme/cove_tokens.dart` and light-only `design/tokens.v3.json` → `lib/v3/theme/v3_tokens.dart`, Indian numbering via `formatCoveAmount` / `CoveAmount`, Drift SQLite offline-first).
       - Preserves comments, documentation, and existing docstrings.
       - Scoped strictly to the active Home (`LocalHomes`).
 
@@ -139,3 +139,41 @@ Every text label (`>= 4.5:1`) and every meaningful UI boundary, control outline,
    - `cv.paperEdge` (`>= 3.0:1` against both outer light-mode surfaces and inner `paper.{from, via, to}` stops) frames light-mode `CoveSlip` artifacts at a full `1.0dp` clipped stroke.
    - Inside `CoveSlip` artifacts (`CoveVoucher`, `CoveDial`, slip-hosted `CoveCheckbox`), non-text marks use `CoveSlipPalette.mark` (`paper.ink3` on `paper`, `slip.inkMark` on `ink`, both `>= 3.0:1` across every gradient stop).
 4. **Automated Gate**: Enforced mechanically in `./tool/check.sh` by [`tool/check_contrast.py`](../tool/check_contrast.py) and runtime pixel-level `textContrastGuideline` checks across all 115 surfaces in [`test/a11y/`](../test/a11y/).
+
+---
+
+## 9. Building a Cove v3 Screen ("Ancy's Cove")
+
+Cove v3 (`lib/v3/**`, Figma `mElI3UntWaY9jLoFjymoA8` page **"Ancy's Cove"**, design system catalogue in [`product/design_system_v3.md`](./design_system_v3.md)) is **light-only** and ships phase-by-phase alongside legacy v2 screens until each v2 screen is retired. Every v3 screen and sheet must follow four rules:
+
+### 1. The Real-Data Rule (Figma Frame Values Are Placeholder)
+- **Frame values are never product constants**: Dates (`"14 Oct"`), amounts (`"₹38,420"`), names, merchants (`"Namdhari’s"`), and streak counts inside Figma frames and the HTML prototype (`docs/cove-v2-handoff/03-prototype/`) illustrate the *kind* of data, never hardcoded literals in `lib/v3/**`.
+- **Read from user records**: Every v3 screen binds to real household records from Drift + Riverpod providers scoped to the active `LocalHome`. Keep Drift + Supabase blind relay + event sourcing intact (ignore any Google Drive data-layer notes in the handoff pack), and never send mood lines, journal lines, or `"just me"` papers to the relay.
+- **Formatting & copy**:
+  - Format every displayed amount through [`CoveAmount`](../lib/v3/widgets/cove_amount.dart) or `formatCoveAmount()` (`compact: false` full `en-IN` grouping on the single page hero figure; `compact: true` short `K`/`L` notation everywhere else and on every chart label; never mix full and short inside one block; never call `toStringAsFixed` in display code). Negatives use true minus `U+2212` (`−`) in `V3Colors.burnt`; sibling percentages use `largestRemainderShares()` so they sum to `100`.
+  - Take UI copy verbatim from Figma or `docs/cove-v2-handoff/01-spec/05-copy.md` (sentence case, `"home"` never `"The Nest"`, no em/en dashes `—` or `–`, and at most one primary `V3Colors.burnt` button per screen).
+
+### 2. The Zero-Literals & Squircle Rule (`lib/v3/**`)
+- **Single token source**: Author light-only tokens in [`design/tokens.v3.json`](../design/tokens.v3.json) and regenerate [`lib/v3/theme/v3_tokens.dart`](../lib/v3/theme/v3_tokens.dart) via `dart run tool/gen_tokens.dart`.
+- **Zero tolerance from day one**: [`tool/style_gate.dart`](../tool/style_gate.dart) rejects any `Color(0x...)`, `fontSize: <num>`, or `BorderRadius.*` / `ClipRRect` / `RoundedRectangleBorder` anywhere under `lib/v3/**` (excluding generated `v3_tokens.dart`) and permanently forbids `lib/v3/**` entries in `tool/style_allowlist.txt`.
+- **Tokens, type & shapes**:
+  - Colours come from `V3Colors` (using the WCAG 2.2 AA passing substitutes `ghostLarge`, `midText`, `midMark`, `goodTextOnBg`, `billsFillMark`, and `category.*Mark` documented in [`product/design_system_v3.md`](./design_system_v3.md), enforced by [`tool/check_contrast.py`](../tool/check_contrast.py)).
+  - Typography comes from [`V3Text`](../lib/v3/theme/v3_type.dart) (`Urbanist` for prose with `SpaceMonoCove` fallback so `₹` never hits a system font; `SpaceMonoCove` with tabular figures for every digit and `₹`).
+  - Rounded corners use [`CoveShape`](../lib/core/shape/cove_shape.dart) / `smoothCornerPath` (`100%` squircle smoothing; `0.0` only where concentric full-stadium geometry requires exact circular caps such as `V3Nav`).
+  - Illustrations go through [`V3Illustration`](../lib/v3/widgets/v3_illustration.dart), which shows a dashed squircle placeholder in debug/test builds before artwork lands and throws a `FlutterError` if a placeholder would render in `kReleaseMode`.
+
+### 3. Deterministic Fixtures & Five Canonical States
+- Every v3 page must work in — and define pure, deterministic fixture builders for — all **five** states from `04-states-and-reminders.md`:
+  1. **Today** (steady mid-month household day)
+  2. **Day one** (empty/onboarding state before records exist)
+  3. **Missed a payment** (overdue bill/EMI warning state)
+  4. **Over budget** (spending past monthly budget)
+  5. **Month end** (wrap-up / payday report state)
+- Fixtures must inject data via constructor parameters or Riverpod `ProviderScope(overrides: ...)`, pin time to `kDefaultGoldenClock` (`2026-10-15 10:30`), use deterministic in-memory `ImageProvider` portraits (never live network URLs), and respect Reduce Motion (`MediaQuery.disableAnimationsOf(context)` / `V3Motion.resolve`).
+
+### 4. v3 Goldens, Contact Sheet & Pre-Commit Gate
+- Use the v3 harness in [`test/golden/golden_harness.dart`](../test/golden/golden_harness.dart):
+  - **Screens (`v3ScreenGoldenMatrix`)**: light-only across [`CoveWidth.cover`](../test/golden/golden_harness.dart) (`320×780`), `CoveWidth.phone` (`411×914`), and `CoveWidth.wide` (`840×900`, verifying [`CoveMaxWidth`](../lib/core/widgets/cove_max_width.dart) `420dp` centring) at **both `1.0x` and `2.0x` text scales** (`goldens/<name>.{320dp,411dp,840dp}.light.png` and `.2x.light.png`), pinned to `kDefaultGoldenClock` with zero overflow tolerance.
+  - **Atoms (`v3AtomGoldenMatrix`)**: light-only across `320`, `411`, and `840` widths from `CoveWidth` at **`1.0x` text scale only** (`goldens/<name>.{320dp,411dp,840dp}.light.png` — `2.0x` reflow is asserted on full screens, not isolated atoms).
+  - **Phase 0 Contact Sheet**: [`test/golden/v3_contact_sheet_test.dart`](../test/golden/v3_contact_sheet_test.dart) renders every `V3.0b`–`V3.0e` primitive into gitignored `build/v3_contact_sheet.png` on every `flutter test` run for single-glance visual review.
+- Before committing any v3 screen, render a `393dp` screenshot side-by-side against its Figma export in gitignored `build/compare/` to resolve any visual discrepancy, then run `./tool/check.sh` and require `all green` (`exit 0`).

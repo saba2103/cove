@@ -9,6 +9,9 @@
 import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
+import 'package:cove/core/widgets/cove_max_width.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,3 +214,231 @@ Future<void> goldenMatrix(
 /// Resolves the Cove theme for [b] with both [CoveTokens] and legacy [CoveColors].
 ThemeData coveThemeFor(Brightness b) =>
     b == Brightness.dark ? CoveTheme.darkTheme : CoveTheme.lightTheme;
+
+// ---------------------------------------------------------------------------
+// Cove v3 ("Ancy's Cove") Golden Harness — light only, 320 / 411 / 840
+// ---------------------------------------------------------------------------
+
+/// Canonical v3 golden viewport sizes (`320`, `411`, `840` from [CoveWidth]).
+const List<Size> kV3GoldenWidths = <Size>[
+  CoveWidth.cover,
+  CoveWidth.phone,
+  CoveWidth.wide,
+];
+
+/// Canonical v3 screen text-scale factors (`1.0x` baseline and `2.0x` WCAG 1.4.4).
+/// Atoms use `1.0x` only via [v3AtomGoldenMatrix].
+const List<double> kV3ScreenTextScales = <double>[1.0, 2.0];
+
+bool _v3AssetsWarm = false;
+
+/// Loads bundled fonts (`Urbanist`, `SpaceMonoCove`, v2 families, `MaterialIcons`)
+/// and pre-caches all v3 SVG icons once per test isolate.
+Future<void> loadV3GoldenAssets(WidgetTester tester) async {
+  if (_v3AssetsWarm) return;
+  await loadCoveFonts();
+  await tester.runAsync(() => V3Icons.precacheAll());
+  _v3AssetsWarm = true;
+}
+
+/// Formats the width segment (`320dp`, `411dp`, `840dp`) used in v3 golden filenames.
+String v3WidthLabel(Size size) => '${size.width.toInt()}dp';
+
+/// Builds the light-only Material [ThemeData] used by v3 golden surfaces.
+ThemeData buildV3GoldenTheme() => CoveTheme.lightTheme.copyWith(
+      scaffoldBackgroundColor: V3Colors.bg,
+    );
+
+/// Callback invoked after each pumped v3 golden configuration.
+/// Defaults to `expectLater(find.byType(MaterialApp), matchesGoldenFile(goldenPath))`.
+typedef V3GoldenCaptureCallback = Future<void> Function(
+  WidgetTester tester,
+  String goldenPath,
+  Size size,
+  double textScale,
+);
+
+/// Pumps a **v3 screen** in **light mode only** across [CoveWidth.cover] (`320`),
+/// [CoveWidth.phone] (`411`), and [CoveWidth.wide] (`840`) at **both** `1.0x`
+/// and `2.0x` text scales ([kV3ScreenTextScales]) under a fixed clock
+/// ([kDefaultGoldenClock] by default), failing immediately on any layout overflow.
+///
+/// Produces:
+/// - `goldens/<name>.{320dp,411dp,840dp}.light.png` (`1.0x`)
+/// - `goldens/<name>.{320dp,411dp,840dp}.2x.light.png` (`2.0x`)
+Future<void> v3ScreenGoldenMatrix(
+  WidgetTester tester,
+  String name,
+  Widget screen, {
+  List<Size> widths = kV3GoldenWidths,
+  List<double> textScales = kV3ScreenTextScales,
+  List<Override> overrides = const [],
+  Widget Function(Widget)? wrap,
+  Clock? clock,
+  EdgeInsets insets = EdgeInsets.zero,
+  String goldenDirectory = 'goldens',
+  V3GoldenCaptureCallback? onCapture,
+}) async {
+  await loadV3GoldenAssets(tester);
+  final theme = buildV3GoldenTheme();
+
+  await withClock(clock ?? kDefaultGoldenClock, () async {
+    for (final size in widths) {
+      final wTag = v3WidthLabel(size);
+      for (final scale in textScales) {
+        final scaleSuffix = scale == 1.0
+            ? ''
+            : '.${scale == scale.roundToDouble() ? scale.toInt() : scale}x';
+        final goldenPath = '$goldenDirectory/$name.$wTag$scaleSuffix.light.png';
+        await _pumpSingleV3Golden(
+          tester: tester,
+          label: '$name.$wTag$scaleSuffix.light',
+          goldenPath: goldenPath,
+          size: size,
+          textScale: scale,
+          insets: insets,
+          theme: theme,
+          overrides: overrides,
+          home: wrap != null ? wrap(screen) : screen,
+          onCapture: onCapture,
+        );
+      }
+    }
+  });
+}
+
+/// Pumps a **v3 atom / pure primitive** in **light mode only** across `320`,
+/// `411`, and `840` widths from [CoveWidth] ([kV3GoldenWidths]) at **`1.0x`
+/// text scale only** (never `2.0x` — scaled reflow belongs on screens) under a
+/// fixed clock ([kDefaultGoldenClock] by default).
+///
+/// Produces:
+/// - `goldens/<name>.{320dp,411dp,840dp}.light.png`
+Future<void> v3AtomGoldenMatrix(
+  WidgetTester tester,
+  String name,
+  Widget Function() buildAtom, {
+  double? height,
+  List<Size> widths = kV3GoldenWidths,
+  List<Override> overrides = const [],
+  Clock? clock,
+  EdgeInsets padding = const EdgeInsets.all(V3Space.pageMargin),
+  bool constrainMaxWidth = true,
+  AlignmentGeometry alignment = Alignment.topCenter,
+  String goldenDirectory = 'goldens',
+  V3GoldenCaptureCallback? onCapture,
+}) async {
+  await loadV3GoldenAssets(tester);
+  final theme = buildV3GoldenTheme();
+
+  await withClock(clock ?? kDefaultGoldenClock, () async {
+    for (final baseSize in widths) {
+      final size = Size(baseSize.width, height ?? baseSize.height);
+      final wTag = v3WidthLabel(size);
+      final goldenPath = '$goldenDirectory/$name.$wTag.light.png';
+
+      Widget content = buildAtom();
+      if (constrainMaxWidth) {
+        content = CoveMaxWidth(child: content);
+      }
+
+      final home = Material(
+        type: MaterialType.transparency,
+        child: ColoredBox(
+          color: V3Colors.bg,
+          child: Padding(
+            padding: padding,
+            child: Align(
+              alignment: alignment,
+              child: content,
+            ),
+          ),
+        ),
+      );
+
+      await _pumpSingleV3Golden(
+        tester: tester,
+        label: '$name.$wTag.light',
+        goldenPath: goldenPath,
+        size: size,
+        textScale: 1.0,
+        insets: EdgeInsets.zero,
+        theme: theme,
+        overrides: overrides,
+        home: home,
+        onCapture: onCapture,
+      );
+    }
+  });
+}
+
+Future<void> _pumpSingleV3Golden({
+  required WidgetTester tester,
+  required String label,
+  required String goldenPath,
+  required Size size,
+  required double textScale,
+  required EdgeInsets insets,
+  required ThemeData theme,
+  required List<Override> overrides,
+  required Widget home,
+  required V3GoldenCaptureCallback? onCapture,
+}) async {
+  final originalOnError = FlutterError.onError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    if (details.exceptionAsString().contains('A RenderFlex overflowed by')) {
+      fail('Layout overflow in $label: ${details.exceptionAsString()}');
+    }
+    originalOnError?.call(details);
+  };
+
+  try {
+    tester.view
+      ..physicalSize = size * 2
+      ..devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final scaler = TextScaler.linear(textScale);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            textScaler: scaler,
+            padding: insets,
+            viewPadding: insets,
+            disableAnimations: true,
+          ),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            builder: (context, navChild) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                size: size,
+                textScaler: scaler,
+                padding: insets,
+                viewPadding: insets,
+                disableAnimations: true,
+              ),
+              child: navChild ?? const SizedBox.shrink(),
+            ),
+            home: home,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    if (onCapture != null) {
+      await onCapture(tester, goldenPath, size, textScale);
+    } else {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(goldenPath),
+      );
+    }
+  } finally {
+    FlutterError.onError = originalOnError;
+  }
+}
