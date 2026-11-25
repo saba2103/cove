@@ -1,0 +1,188 @@
+import 'package:flutter/widgets.dart';
+
+import 'v3_home_data.dart';
+import 'widgets/bills_widget.dart';
+import 'widgets/next_plan_widget.dart';
+import 'widgets/spent_widget.dart';
+import 'widgets/todo_widget.dart';
+
+/// Every Home widget kind in Cove v3 ("Ancy's Cove", `486:11462`).
+enum HomeWidgetKind {
+  spent,
+  bills,
+  nextPlan,
+  habit,
+  todo,
+  bigDays,
+  goal,
+  loanFree,
+  savings,
+  moneyLeft,
+  photo,
+}
+
+/// Column span of a Home widget inside [V3HomeGrid].
+enum HomeWidgetSize {
+  /// Occupies one of the two half-width columns (`170.5dp` at `393dp`).
+  half,
+
+  /// Spans both columns (`353dp` at `393dp`).
+  wide,
+}
+
+/// Builder signature for a registered Home widget.
+typedef HomeWidgetBuilder = Widget Function(
+  BuildContext context,
+  V3HomeData data,
+);
+
+/// Availability predicate for a registered Home widget.
+typedef HomeWidgetAvailability = bool Function(V3HomeData data);
+
+/// Registry descriptor mapping a [HomeWidgetKind] to its [size], [builder],
+/// and [isAvailable] predicate.
+@immutable
+class HomeWidgetSpec {
+  final HomeWidgetKind kind;
+  final String displayName;
+  final HomeWidgetSize size;
+  final HomeWidgetBuilder builder;
+  final HomeWidgetAvailability isAvailable;
+
+  const HomeWidgetSpec({
+    required this.kind,
+    required this.displayName,
+    required this.size,
+    required this.builder,
+    required this.isAvailable,
+  });
+}
+
+bool _alwaysAvailable(V3HomeData _) => true;
+
+bool _unavailableUntilFuturePhase(V3HomeData _) => false;
+
+Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
+    const SizedBox.shrink();
+
+/// Central registry for all 11 [HomeWidgetKind] entries (`V3.1c`).
+///
+/// - Kinds whose data layer does not exist yet (`bigDays`, `goal`, `savings`,
+///   `moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
+///   (both in [V3HomeGrid] and in `V3.1e`'s `Add a widget` sheet) until their
+///   phase lands.
+/// - `habit`, `loanFree`, and `photo` arrive in `V3.1d` and report unavailable
+///   here until `V3.1d` registers their widget cards.
+abstract final class HomeWidgetRegistry {
+  /// Default Home placement order (`486:11462`, `home.js` `HOME_DEFAULT`).
+  static const List<HomeWidgetKind> defaultOrder = <HomeWidgetKind>[
+    HomeWidgetKind.spent,
+    HomeWidgetKind.bills,
+    HomeWidgetKind.nextPlan,
+    HomeWidgetKind.habit,
+    HomeWidgetKind.photo,
+    HomeWidgetKind.bigDays,
+    HomeWidgetKind.goal,
+    HomeWidgetKind.todo,
+    HomeWidgetKind.loanFree,
+    HomeWidgetKind.savings,
+  ];
+
+  /// Complete map from every [HomeWidgetKind] to its [HomeWidgetSpec].
+  static final Map<HomeWidgetKind, HomeWidgetSpec> entries =
+      Map<HomeWidgetKind, HomeWidgetSpec>.unmodifiable(
+    <HomeWidgetKind, HomeWidgetSpec>{
+      HomeWidgetKind.spent: HomeWidgetSpec(
+        kind: HomeWidgetKind.spent,
+        displayName: 'Spent',
+        size: HomeWidgetSize.half,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => V3SpentWidget(data: data.spent),
+      ),
+      HomeWidgetKind.bills: HomeWidgetSpec(
+        kind: HomeWidgetKind.bills,
+        displayName: 'Bills',
+        size: HomeWidgetSize.half,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => V3BillsWidget(data: data.bills),
+      ),
+      HomeWidgetKind.nextPlan: HomeWidgetSpec(
+        kind: HomeWidgetKind.nextPlan,
+        displayName: 'Next plan',
+        size: HomeWidgetSize.wide,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => V3NextPlanWidget(data: data.nextPlan),
+      ),
+      HomeWidgetKind.habit: const HomeWidgetSpec(
+        kind: HomeWidgetKind.habit,
+        displayName: 'Streak',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.todo: HomeWidgetSpec(
+        kind: HomeWidgetKind.todo,
+        displayName: 'To-do',
+        size: HomeWidgetSize.wide,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => V3TodoWidget(data: data.todo),
+      ),
+      HomeWidgetKind.bigDays: const HomeWidgetSpec(
+        kind: HomeWidgetKind.bigDays,
+        displayName: 'Big days',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.goal: const HomeWidgetSpec(
+        kind: HomeWidgetKind.goal,
+        displayName: 'Goals',
+        size: HomeWidgetSize.wide,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.loanFree: const HomeWidgetSpec(
+        kind: HomeWidgetKind.loanFree,
+        displayName: 'Loan-free in',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.savings: const HomeWidgetSpec(
+        kind: HomeWidgetKind.savings,
+        displayName: 'Savings',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.moneyLeft: const HomeWidgetSpec(
+        kind: HomeWidgetKind.moneyLeft,
+        displayName: 'Money left',
+        size: HomeWidgetSize.wide,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.photo: const HomeWidgetSpec(
+        kind: HomeWidgetKind.photo,
+        displayName: 'Photos',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+    },
+  );
+
+  /// Looks up the [HomeWidgetSpec] for [kind].
+  static HomeWidgetSpec specFor(HomeWidgetKind kind) => entries[kind]!;
+
+  /// Filters [order] (defaulting to [defaultOrder]) to widgets currently
+  /// reporting `isAvailable(data) == true`.
+  static List<HomeWidgetKind> resolveAvailableKinds(
+    V3HomeData data, {
+    List<HomeWidgetKind> order = defaultOrder,
+  }) {
+    return order
+        .where((kind) => specFor(kind).isAvailable(data))
+        .toList(growable: false);
+  }
+}

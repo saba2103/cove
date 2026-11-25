@@ -10,6 +10,7 @@ class TodayEventItem {
   final bool isAllDay;
   final String? location;
   final bool isSubscription;
+  final bool isRoutine;
   final String? amountFormatted;
   final String? subtitle;
   final String owner;
@@ -22,6 +23,7 @@ class TodayEventItem {
     this.isAllDay = false,
     this.location,
     this.isSubscription = false,
+    this.isRoutine = false,
     this.amountFormatted,
     this.subtitle,
     this.owner = 'both',
@@ -112,12 +114,21 @@ class TodayListSummary {
 class TodayData {
   final List<TodayEventItem> events;
   final int eventsOnlyCount;
+
+  /// Timed and all-day calendar events plus scheduled routine blocks falling on
+  /// today (excluding subscription renewals), ordered chronologically for v3
+  /// Home's `Next plan` widget.
+  final List<TodayEventItem> todayPlans;
   final List<TodayHabitItem> habits;
   final List<TodayListItem> focusTasks;
   final List<TodayListSummary> listsSummary;
   final List<TodayExpenseItem> todayExpenses;
   final double todaySpendTotal;
   final double sharedMonthExpensesTotal;
+
+  /// Non-transfer expenses logged in the active budget cycle (`!isTransfer`),
+  /// consumed by v3 Home's `Spent` widget.
+  final double nonTransferMonthSpendTotal;
   final String userName;
   final String partnerName;
   final bool hasPartner;
@@ -132,6 +143,7 @@ class TodayData {
   TodayData({
     required this.events,
     required this.eventsOnlyCount,
+    List<TodayEventItem>? todayPlans,
     required this.habits,
     required this.focusTasks,
     int? openTasksCount,
@@ -139,11 +151,17 @@ class TodayData {
     required this.todayExpenses,
     required this.todaySpendTotal,
     required this.sharedMonthExpensesTotal,
+    double? nonTransferMonthSpendTotal,
     required this.userName,
     required this.partnerName,
     required this.hasPartner,
     required this.morningQuote,
-  }) : openTasksCount =
+  }) : todayPlans =
+           todayPlans ??
+           events.where((e) => !e.isSubscription).toList(growable: false),
+       nonTransferMonthSpendTotal =
+           nonTransferMonthSpendTotal ?? sharedMonthExpensesTotal,
+       openTasksCount =
            openTasksCount ??
            (listsSummary.isNotEmpty
                ? listsSummary.fold<int>(0, (sum, l) => sum + l.openCount)
@@ -153,6 +171,7 @@ class TodayData {
     return TodayData(
       events: const [],
       eventsOnlyCount: 0,
+      todayPlans: const [],
       habits: const [],
       focusTasks: const [],
       openTasksCount: 0,
@@ -160,6 +179,7 @@ class TodayData {
       todayExpenses: const [],
       todaySpendTotal: 0.0,
       sharedMonthExpensesTotal: 0.0,
+      nonTransferMonthSpendTotal: 0.0,
       userName: '',
       partnerName: 'Partner',
       hasPartner: false,

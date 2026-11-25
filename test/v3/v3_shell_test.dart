@@ -575,7 +575,7 @@ void main() {
         expect(find.byType(V3Home), findsOneWidget);
         expect(find.text('ALEX & SOPHIA'), findsOneWidget);
         expect(
-          tester.getTopLeft(find.byType(V3AvatarStack)),
+          tester.getTopLeft(find.byKey(V3Home.headerAvatarsKey)),
           equals(const Offset(20, 64)),
         );
         final settingsSize = tester.getSize(

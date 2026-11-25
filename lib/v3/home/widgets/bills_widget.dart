@@ -1,0 +1,605 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/shape/cove_shape.dart';
+import '../../../core/utils/cove_currency_formatter.dart';
+import '../../theme/v3_tokens.dart';
+import '../../theme/v3_type.dart';
+import '../../widgets/v3_widgets.dart';
+import '../v3_home_actions.dart';
+import '../v3_home_data.dart';
+
+/// Half-width Home `Bills` widget (`486:11196`, `486:11479`, `486:11727`).
+///
+/// Covers every state in Figma `486:11196` plus an empty-home state:
+/// - [V3BillsState.toPay]: `mist` card, `"Bills"`, `"₹X left of ₹Y"`, big due
+///   day + month, uppercase bill name, and a top-right tap-to-mark-paid check
+///   circle (`48×48dp` hit target) wired to [markV3CommitmentPaidWithUndo].
+/// - [V3BillsState.paid]: `mist` card, `"All ₹Y paid"`, filled green check.
+/// - [V3BillsState.allPaid]: `goodTint` card, `"₹Y paid for <Month>"`,
+///   `"All paid!"`, `"Nothing due till <date>"`, and decorative confetti around
+///   the green check circle.
+/// - [V3BillsState.upcoming]: `mist` card, `"Upcoming bills"`, `"From <date>"`,
+///   compact total, and `"N BILLS · <FIRST> FIRST"`.
+/// - [V3BillsState.empty]: `mist` card, `"Bills"`, `"₹0"`, `"Add your bills"`.
+class V3BillsWidget extends ConsumerWidget {
+  static const ValueKey<String> cardKey = ValueKey<String>('v3_bills_widget');
+  static const ValueKey<String> markPaidButtonKey =
+      ValueKey<String>('v3_bills_mark_paid_button');
+
+  static const double _kCheckCircleDiameter =
+      V3Size.avatarSmall + V3Space.xxs;
+  static const double _kInnerMinHeight =
+      V3Size.spentTrackHeight + V3Size.illustrationSmall - V3Space.navPadding;
+
+  final V3BillsWidgetData data;
+  final VoidCallback? onTap;
+  final VoidCallback? onMarkPaid;
+
+  const V3BillsWidget({
+    super.key,
+    required this.data,
+    this.onTap,
+    this.onMarkPaid,
+  });
+
+  String _composeSemanticSummary() {
+    switch (data.state) {
+      case V3BillsState.toPay:
+        final leftStr = '₹${formatCoveAmount(data.leftAmount, compact: true)}';
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        final name = data.nextCommitment?.name ?? 'Bill';
+        final due = data.dueDate != null
+            ? DateFormat('d MMM').format(data.dueDate!)
+            : 'soon';
+        return 'Bills: $leftStr left of $totStr this month, $name due $due.';
+      case V3BillsState.paid:
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        final name = data.nextCommitment?.name ?? 'Bill';
+        return 'Bills: All $totStr paid, $name paid.';
+      case V3BillsState.allPaid:
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        final mName = data.monthName.isNotEmpty ? ' for ${data.monthName}' : '';
+        if (data.dueDate != null) {
+          final tillStr = DateFormat('d MMM').format(data.dueDate!);
+          return 'Bills: All paid, $totStr paid$mName, nothing due till $tillStr.';
+        }
+        return 'Bills: All paid, $totStr paid$mName.';
+      case V3BillsState.upcoming:
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        final fromStr = data.dueDate != null
+            ? DateFormat('d MMM').format(data.dueDate!)
+            : 'next month';
+        return 'Upcoming bills: $totStr from $fromStr, ${data.upcomingBillCount} bills.';
+      case V3BillsState.empty:
+        return 'Bills: ₹0 this month, add your bills.';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAllPaid = data.state == V3BillsState.allPaid;
+    final variant = isAllPaid ? V3CardVariant.goodTint : V3CardVariant.mist;
+    final handleOpenBills = onTap ?? () => openV3Bills(context);
+    final summary = _composeSemanticSummary();
+
+    final hasMarkPaidAction = data.state == V3BillsState.toPay &&
+        (onMarkPaid != null || data.nextCommitment != null);
+
+    if (!hasMarkPaidAction) {
+      return V3WidgetCard(
+        key: cardKey,
+        variant: variant,
+        semanticLabel: summary,
+        onTap: handleOpenBills,
+        child: ExcludeSemantics(
+          child: _buildCardBody(context),
+        ),
+      );
+    }
+
+    final nextSub = data.nextCommitment;
+    final billLabel = nextSub?.name ?? 'bill';
+    void handleMarkPaid() {
+      if (onMarkPaid != null) {
+        onMarkPaid!();
+        return;
+      }
+      if (nextSub != null) {
+        markV3CommitmentPaidWithUndo(context, ref, nextSub);
+      }
+    }
+
+    final shape = CoveShape.border(
+      V3Radius.card,
+      smoothing: V3Radius.smoothing,
+    );
+
+    return Stack(
+      key: cardKey,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: CoveShape.decoration(
+                V3Radius.card,
+                color: V3Colors.mist,
+                smoothing: V3Radius.smoothing,
+              ),
+            ),
+          ),
+        ),
+        Semantics(
+          container: true,
+          button: true,
+          label: summary,
+          excludeSemantics: true,
+          child: Material(
+            color: V3Colors.mist,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: shape,
+              onTap: handleOpenBills,
+              child: Padding(
+                padding: const EdgeInsets.all(V3Space.cardPadding),
+                child: _buildCardBody(context),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: _MarkPaidCheckButton(
+            key: markPaidButtonKey,
+            semanticLabel: 'Mark $billLabel paid',
+            onTap: handleMarkPaid,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCardBody(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _kInnerMinHeight),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (data.state == V3BillsState.paid)
+            const Positioned(
+              top: -V3Space.xs,
+              right: 0,
+              child: _FilledPaidCheckCircle(showConfetti: false),
+            ),
+          if (data.state == V3BillsState.allPaid)
+            const Positioned(
+              top: -V3Space.xs,
+              right: 0,
+              child: _FilledPaidCheckCircle(showConfetti: true),
+            ),
+          if (data.state == V3BillsState.upcoming)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: V3Icons.of(
+                V3IconKey.doc,
+                size: V3Size.chevron,
+                color: V3Colors.burnt,
+                excludeFromSemantics: true,
+              ),
+            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildTopSection(),
+              const SizedBox(height: V3Space.sm),
+              _buildMiddleSection(),
+              const SizedBox(height: V3Space.sm),
+              _buildBottomSection(),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopSection() {
+    final reserveRight = data.state == V3BillsState.empty
+        ? 0.0
+        : _kCheckCircleDiameter + V3Space.sm;
+
+    final title = data.state == V3BillsState.upcoming
+        ? 'Upcoming bills'
+        : 'Bills';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(right: reserveRight),
+          child: Text(
+            title,
+            style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+          ),
+        ),
+        const SizedBox(height: V3Space.xs),
+        _buildSubtitleLine(),
+      ],
+    );
+  }
+
+  Widget _buildSubtitleLine() {
+    switch (data.state) {
+      case V3BillsState.toPay:
+        final leftStr = '₹${formatCoveAmount(data.leftAmount, compact: true)}';
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: leftStr,
+                style: V3Text.monoSmall.copyWith(color: V3Colors.ink),
+              ),
+              TextSpan(
+                text: ' left ',
+                style: V3Text.small.copyWith(color: V3Colors.ink),
+              ),
+              TextSpan(
+                text: 'of ',
+                style: V3Text.small.copyWith(color: V3Colors.graphite),
+              ),
+              TextSpan(
+                text: totStr,
+                style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.paid:
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'All ',
+                style: V3Text.small.copyWith(color: V3Colors.goodText),
+              ),
+              TextSpan(
+                text: totStr,
+                style: V3Text.monoSmall.copyWith(color: V3Colors.goodText),
+              ),
+              TextSpan(
+                text: ' paid',
+                style: V3Text.small.copyWith(color: V3Colors.goodText),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.allPaid:
+        final totStr =
+            '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
+        final suffix = data.monthName.isNotEmpty
+            ? ' paid for ${data.monthName}'
+            : ' paid';
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: totStr,
+                style: V3Text.monoSmall.copyWith(color: V3Colors.goodText),
+              ),
+              TextSpan(
+                text: suffix,
+                style: V3Text.small.copyWith(color: V3Colors.goodText),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.upcoming:
+        final date = data.dueDate;
+        if (date == null) {
+          return Text(
+            'Next month',
+            style: V3Text.small.copyWith(color: V3Colors.graphite),
+          );
+        }
+        final weekday = DateFormat('EEE').format(date);
+        final mon = DateFormat('MMM').format(date);
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'From $weekday, ',
+                style: V3Text.small.copyWith(color: V3Colors.graphite),
+              ),
+              TextSpan(
+                text: '${date.day}',
+                style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+              ),
+              TextSpan(
+                text: ' $mon',
+                style: V3Text.small.copyWith(color: V3Colors.graphite),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.empty:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildMiddleSection() {
+    switch (data.state) {
+      case V3BillsState.toPay:
+      case V3BillsState.paid:
+        final date = data.dueDate;
+        final dayText = date != null ? '${date.day}' : '1';
+        final monText = date != null ? ' ${DateFormat('MMM').format(date)}' : '';
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: dayText,
+                  style: V3Text.monoBig.copyWith(color: V3Colors.ink),
+                ),
+                TextSpan(
+                  text: monText,
+                  style: V3Text.small.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: V3Colors.graphite,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      case V3BillsState.allPaid:
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'All paid!',
+            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+          ),
+        );
+      case V3BillsState.upcoming:
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: CoveAmount(
+            amount: data.totalMonthAmount,
+            compact: true,
+            style: V3Text.monoHero,
+            color: V3Colors.ink,
+          ),
+        );
+      case V3BillsState.empty:
+        return CoveAmount(
+          amount: 0,
+          compact: true,
+          style: V3Text.monoWidget,
+          color: V3Colors.ink,
+        );
+    }
+  }
+
+  Widget _buildBottomSection() {
+    switch (data.state) {
+      case V3BillsState.toPay:
+      case V3BillsState.paid:
+        final name = (data.nextCommitment?.name ?? '').toUpperCase();
+        return Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+        );
+      case V3BillsState.allPaid:
+        final date = data.dueDate;
+        if (date == null) {
+          return const SizedBox.shrink();
+        }
+        final mon = DateFormat('MMM').format(date);
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'Nothing due till ',
+                style: V3Text.small.copyWith(color: V3Colors.goodText),
+              ),
+              TextSpan(
+                text: '${date.day}',
+                style: V3Text.monoSmall.copyWith(color: V3Colors.goodText),
+              ),
+              TextSpan(
+                text: ' $mon',
+                style: V3Text.small.copyWith(color: V3Colors.goodText),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.upcoming:
+        final first = (data.firstUpcomingBillName ?? 'RENT').toUpperCase();
+        return Text.rich(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          TextSpan(
+            children: [
+              TextSpan(
+                text: '${data.upcomingBillCount}',
+                style: V3Text.monoCaps.copyWith(color: V3Colors.midText),
+              ),
+              TextSpan(
+                text: ' BILLS · $first FIRST',
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.empty:
+        return Text(
+          'Add your bills',
+          style: V3Text.small.copyWith(color: V3Colors.graphite),
+        );
+    }
+  }
+}
+
+class _MarkPaidCheckButton extends StatelessWidget {
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  const _MarkPaidCheckButton({
+    super.key,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      onTap: onTap,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: V3Size.minTapTarget,
+            height: V3Size.minTapTarget,
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  top: V3Space.sheetTopPadding,
+                  right: V3Space.cardPadding,
+                ),
+                child: Container(
+                  width: V3BillsWidget._kCheckCircleDiameter,
+                  height: V3BillsWidget._kCheckCircleDiameter,
+                  decoration: const ShapeDecoration(
+                    shape: CircleBorder(
+                      side: BorderSide(
+                        color: V3Colors.midMark,
+                        width: V3Size.iconStroke,
+                      ),
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: V3Icons.of(
+                    V3IconKey.tick,
+                    size: V3Size.linkArrow,
+                    color: V3Colors.midMark,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilledPaidCheckCircle extends StatelessWidget {
+  final bool showConfetti;
+
+  const _FilledPaidCheckCircle({
+    required this.showConfetti,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final circle = Container(
+      width: V3BillsWidget._kCheckCircleDiameter,
+      height: V3BillsWidget._kCheckCircleDiameter,
+      decoration: const ShapeDecoration(
+        color: V3Colors.good,
+        shape: CircleBorder(),
+      ),
+      alignment: Alignment.center,
+      child: V3Icons.of(
+        V3IconKey.tick,
+        size: V3Size.linkArrow,
+        color: V3Colors.paper,
+        excludeFromSemantics: true,
+      ),
+    );
+
+    if (!showConfetti) return circle;
+
+    return SizedBox(
+      width: V3BillsWidget._kCheckCircleDiameter,
+      height: V3BillsWidget._kCheckCircleDiameter,
+      child: CustomPaint(
+        painter: const _ConfettiSpecksPainter(),
+        child: circle,
+      ),
+    );
+  }
+}
+
+class _ConfettiSpecksPainter extends CustomPainter {
+  const _ConfettiSpecksPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const specs = <(double, double, double, Color)>[
+      (-6.0, 14.0, 30.0, V3Colors.burnt),
+      (4.0, -3.0, -20.0, V3Colors.good),
+      (15.0, -4.0, 50.0, V3Colors.mid),
+      (30.0, 6.0, -40.0, V3Colors.burnt),
+      (-12.0, 26.0, 70.0, V3Colors.good),
+      (31.0, 24.0, 15.0, V3Colors.mid),
+    ];
+
+    for (final (dx, dy, deg, col) in specs) {
+      canvas.save();
+      canvas.translate(dx, dy);
+      canvas.rotate(deg * math.pi / 180.0);
+      final paint = Paint()
+        ..color = col
+        ..style = PaintingStyle.fill;
+      final rect = const Rect.fromLTWH(
+        -V3Size.iconStroke,
+        -V3Size.candleWidth / 2,
+        V3Size.ringStroke,
+        V3Size.candleWidth,
+      );
+      canvas.drawPath(
+        smoothCornerPath(
+          rect,
+          radius: V3Radius.growthBar,
+          smoothing: V3Radius.smoothing,
+        ),
+        paint,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiSpecksPainter oldDelegate) => false;
+}

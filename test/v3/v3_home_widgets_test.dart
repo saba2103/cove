@@ -1,0 +1,979 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:cove/features/add/add_flow.dart';
+import 'package:cove/features/auth/auth_controller.dart';
+import 'package:cove/features/calendar/calendar_screen.dart';
+import 'package:cove/features/expenses/expense_controller.dart';
+import 'package:cove/features/expenses/expenses_screen.dart';
+import 'package:cove/features/expenses/monthly_budget_controller.dart';
+import 'package:cove/features/lists/list_controller.dart';
+import 'package:cove/features/lists/lists_screen.dart';
+import 'package:cove/features/profile/partner_profile_controller.dart';
+import 'package:cove/features/profile/user_profile_controller.dart';
+import 'package:cove/features/reminders/reminder_controller.dart';
+import 'package:cove/features/reminders/reminder_models.dart';
+import 'package:cove/features/routines/routine_controller.dart';
+import 'package:cove/features/routines/routine_models.dart';
+import 'package:cove/features/subscriptions/subscription_controller.dart';
+import 'package:cove/features/subscriptions/subscriptions_screen.dart';
+import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/sync/providers/active_home_provider.dart';
+import 'package:cove/sync/providers/cove_sync_providers.dart';
+import 'package:cove/sync/providers/first_run_provider.dart';
+import 'package:cove/v3/charts/v3_time_strip.dart';
+import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../golden/golden_harness.dart';
+
+class _TestAuthNotifier extends Notifier<AsyncValue<CoveUser?>>
+    implements AuthNotifier {
+  final CoveUser user;
+  _TestAuthNotifier(this.user);
+
+  @override
+  AsyncValue<CoveUser?> build() => AsyncData(user);
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  void signInWithDemoUser([
+    String name = 'Priya',
+    String email = 'priya@cove.local',
+  ]) {}
+
+  @override
+  Future<void> signOut() async {}
+}
+
+class _TestActiveHomeNotifier extends Notifier<String?>
+    implements ActiveHomeNotifier {
+  @override
+  String? build() => 'home_v3';
+
+  @override
+  void setActiveHome(String homeId) => state = homeId;
+}
+
+class _TestHasPartnerNotifier extends ActiveHomePartnerNotifier {
+  final bool hasPartner;
+  _TestHasPartnerNotifier(this.hasPartner);
+
+  @override
+  bool build() => hasPartner;
+}
+
+class _TestUserProfileNotifier extends UserProfileNotifier {
+  final UserProfileState initial;
+  _TestUserProfileNotifier(this.initial);
+
+  @override
+  UserProfileState build() => initial;
+}
+
+class _TestPartnerProfileNotifier extends PartnerProfileNotifier {
+  final PartnerProfileState initial;
+  _TestPartnerProfileNotifier(this.initial);
+
+  @override
+  PartnerProfileState build() => initial;
+}
+
+class _TestMonthlyBudgetNotifier extends MonthlyBudgetNotifier {
+  final double? initial;
+  _TestMonthlyBudgetNotifier(this.initial);
+
+  @override
+  double? build() => initial;
+}
+
+class _StubAppDatabase extends Fake implements AppDatabase {
+  @override
+  Future<int> purgeOrphanedAndArchivedListItems([String? activeHomeId]) async =>
+      0;
+
+  @override
+  Future<int> clearProfileActivityEvents() async => 0;
+
+  @override
+  Future<void> close() async {}
+}
+
+class _FakeReminderNotifier extends ReminderNotifier {
+  @override
+  List<CheckinReminder> build() => const <CheckinReminder>[];
+}
+
+final _kTestHome = LocalHome(
+  id: 'home_v3',
+  name: 'Our Cove',
+  createdAt: DateTime(2026, 1, 1),
+  createdBy: 'user_priya',
+  currency: 'INR',
+);
+
+class _RecordingSubscriptionController extends Fake
+    implements SubscriptionController {
+  final List<String> renewedIds = <String>[];
+  final List<Map<String, Object?>> updatedCalls = <Map<String, Object?>>[];
+  final ValueNotifier<List<LocalSubscription>>? liveSubs;
+
+  _RecordingSubscriptionController({this.liveSubs});
+
+  @override
+  Future<String?> renewOrPaySubscription(
+    String id, {
+    required bool isPrivate,
+    bool logExpense = false,
+  }) async {
+    renewedIds.add(id);
+    if (liveSubs != null) {
+      liveSubs!.value = liveSubs!.value.map((s) {
+        if (s.id != id) return s;
+        return s.copyWith(
+          nextBillingDate: DateTime(
+            s.nextBillingDate.year,
+            s.nextBillingDate.month + 1,
+            s.nextBillingDate.day,
+          ),
+        );
+      }).toList();
+    }
+    return null;
+  }
+
+  @override
+  Future<void> updateSubscription({
+    required String id,
+    required String name,
+    required double amount,
+    String? currency,
+    String billingCycle = 'monthly',
+    required DateTime nextBillingDate,
+    String? category,
+    required bool isPrivate,
+    DateTime? endDate,
+    String? paidBy,
+    String? financedThrough,
+    int? totalInstallments,
+    int? paidInstallments,
+  }) async {
+    updatedCalls.add(<String, Object?>{
+      'id': id,
+      'name': name,
+      'nextBillingDate': nextBillingDate,
+    });
+    if (liveSubs != null) {
+      liveSubs!.value = liveSubs!.value.map((s) {
+        if (s.id != id) return s;
+        return s.copyWith(nextBillingDate: nextBillingDate);
+      }).toList();
+    }
+  }
+}
+
+class _NoopExpenseController extends Fake implements ExpenseController {}
+
+class _RecordingListController extends Fake implements ListController {
+  final List<(String id, bool completed)> toggles = <(String, bool)>[];
+  final StreamController<List<LocalListItem>>? itemsStream;
+  List<LocalListItem> currentItems;
+
+  _RecordingListController({
+    this.itemsStream,
+    this.currentItems = const <LocalListItem>[],
+  });
+
+  @override
+  Future<void> ensureDefaultLists() async {}
+
+  @override
+  Future<void> toggleItem({
+    required String itemId,
+    required bool isCompleted,
+    String? itemTitle,
+    String? listName,
+  }) async {
+    toggles.add((itemId, isCompleted));
+    if (itemsStream != null) {
+      currentItems = currentItems.map((item) {
+        if (item.id != itemId) return item;
+        return item.copyWith(isCompleted: isCompleted);
+      }).toList();
+      itemsStream!.add(currentItems);
+    }
+  }
+}
+
+final _kNow = DateTime(2026, 10, 21, 18, 30);
+
+LocalSubscription _makeBill({
+  required String id,
+  required String name,
+  required double amount,
+  required DateTime due,
+}) {
+  return LocalSubscription(
+    id: id,
+    homeId: 'home_v3',
+    name: name,
+    amount: amount,
+    currency: 'INR',
+    billingCycle: 'monthly',
+    nextBillingDate: due,
+    category: 'Utilities',
+    isActive: true,
+    isPrivate: false,
+    createdBy: 'user_priya',
+    createdAt: DateTime(2026, 1, 1),
+  );
+}
+
+List<Override> _buildHomeOverrides({
+  String viewerName = 'Priya',
+  String partnerName = 'Rohan',
+  bool hasPartner = true,
+  double? monthlyBudget = 50000,
+  List<LocalExpense> expenses = const <LocalExpense>[],
+  List<LocalSubscription> subscriptions = const <LocalSubscription>[],
+  List<LocalCalendarEvent> calendarEvents = const <LocalCalendarEvent>[],
+  List<Routine> routines = const <Routine>[],
+  List<RoutineEvent> routineEvents = const <RoutineEvent>[],
+  List<LocalList> lists = const <LocalList>[],
+  List<LocalListItem> listItems = const <LocalListItem>[],
+  Stream<List<LocalListItem>>? listItemsStream,
+  SubscriptionController? subController,
+  ListController? listController,
+}) {
+  return <Override>[
+    appDatabaseProvider.overrideWithValue(_StubAppDatabase()),
+    activeHomeProvider.overrideWith((ref) => Stream.value(_kTestHome)),
+    checkinRemindersProvider.overrideWith(_FakeReminderNotifier.new),
+    for (final screen in CoveScreen.values)
+      firstRunProvider(screen).overrideWithValue(FirstRunState.inUse),
+    authProvider.overrideWith(
+      () => _TestAuthNotifier(
+        CoveUser(
+          id: 'user_priya',
+          email: 'priya@cove.test',
+          displayName: viewerName,
+        ),
+      ),
+    ),
+    activeHomeIdProvider.overrideWith(_TestActiveHomeNotifier.new),
+    activeHomeHasPartnerProvider.overrideWith(
+      () => _TestHasPartnerNotifier(hasPartner),
+    ),
+    userProfileProvider.overrideWith(
+      () => _TestUserProfileNotifier(
+        UserProfileState(displayName: viewerName, email: 'priya@cove.test'),
+      ),
+    ),
+    partnerProfileProvider.overrideWith(
+      () => _TestPartnerProfileNotifier(
+        PartnerProfileState(displayName: partnerName, userId: 'user_rohan'),
+      ),
+    ),
+    monthlyBudgetProvider.overrideWith(
+      () => _TestMonthlyBudgetNotifier(monthlyBudget),
+    ),
+    activeHomeExpensesProvider.overrideWith((ref) => Stream.value(expenses)),
+    activeHomeSubscriptionsProvider.overrideWith(
+      (ref) => Stream.value(subscriptions),
+    ),
+    activeHomeCalendarEventsProvider.overrideWith(
+      (ref) => Stream.value(calendarEvents),
+    ),
+    activeHomeRoutinesProvider.overrideWith((ref) => Stream.value(routines)),
+    activeHomeAllRoutineEventsProvider.overrideWith(
+      (ref) => Stream.value(routineEvents),
+    ),
+    activeHomeHabitsProvider.overrideWith(
+      (ref) => Stream.value(const <LocalHabit>[]),
+    ),
+    activeHomeAllHabitCheckinsProvider.overrideWith(
+      (ref) => Stream.value(const <LocalHabitCheckin>[]),
+    ),
+    activeHomeListsProvider.overrideWith((ref) => Stream.value(lists)),
+    activeHomeListItemsProvider.overrideWith(
+      (ref, listId) => listItemsStream ?? Stream.value(listItems),
+    ),
+    activeHomeAllListItemsProvider.overrideWith(
+      (ref) => listItemsStream ?? Stream.value(listItems),
+    ),
+    activeHomeOutboxProvider.overrideWith((ref) => Stream.value(const [])),
+    expenseControllerProvider.overrideWithValue(_NoopExpenseController()),
+    listControllerProvider.overrideWithValue(
+      listController ?? _RecordingListController(),
+    ),
+    if (subController != null)
+      subscriptionControllerProvider.overrideWithValue(subController),
+  ];
+}
+
+Widget _wrapMaterial(
+  Widget child, {
+  List<Override> overrides = const <Override>[],
+  Size size = const Size(393, 852),
+  double textScale = 1.0,
+}) {
+  return ProviderScope(
+    overrides: overrides,
+    child: MediaQuery(
+      data: MediaQueryData(
+        size: size,
+        textScaler: TextScaler.linear(textScale),
+        disableAnimations: true,
+      ),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildV3GoldenTheme(),
+        home: V3ToastHost(
+          autoDismiss: false,
+          child: Scaffold(
+            backgroundColor: V3Colors.bg,
+            body: child,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await loadCoveFonts();
+    await V3Icons.precacheAll();
+  });
+
+  group('HomeWidgetRegistry', () {
+    test('registers all 11 HomeWidgetKind values and hides future-phase kinds', () {
+      expect(HomeWidgetKind.values.length, equals(11));
+      for (final kind in HomeWidgetKind.values) {
+        expect(HomeWidgetRegistry.entries.containsKey(kind), isTrue);
+      }
+
+      final dummyData = V3HomeData(
+        viewer: const V3AvatarPerson(name: 'Priya'),
+        partner: const V3AvatarPerson(name: 'Rohan'),
+        headline: ('Free at 7:30.', 'Movie night?'),
+        spent: const V3SpentWidgetData(spent: 38400, budget: 50000),
+        bills: const V3BillsWidgetData.empty(),
+        nextPlan: V3NextPlanWidgetData(now: DateTime(2026, 10, 21, 18, 30)),
+        todo: const V3TodoWidgetData(openCount: 0, items: <V3TodoItemEntry>[]),
+      );
+
+      // Kinds whose data does not exist yet MUST report unavailable.
+      for (final unavailable in <HomeWidgetKind>[
+        HomeWidgetKind.bigDays,
+        HomeWidgetKind.goal,
+        HomeWidgetKind.savings,
+        HomeWidgetKind.moneyLeft,
+      ]) {
+        expect(
+          HomeWidgetRegistry.specFor(unavailable).isAvailable(dummyData),
+          isFalse,
+          reason: '${unavailable.name} must report unavailable until its phase',
+        );
+      }
+
+      // V3.1d kinds also report unavailable in V3.1c until their cards land.
+      for (final v31dKind in <HomeWidgetKind>[
+        HomeWidgetKind.habit,
+        HomeWidgetKind.loanFree,
+        HomeWidgetKind.photo,
+      ]) {
+        expect(
+          HomeWidgetRegistry.specFor(v31dKind).isAvailable(dummyData),
+          isFalse,
+        );
+      }
+
+      final visible = HomeWidgetRegistry.resolveAvailableKinds(dummyData);
+      expect(
+        visible,
+        equals(const <HomeWidgetKind>[
+          HomeWidgetKind.spent,
+          HomeWidgetKind.bills,
+          HomeWidgetKind.nextPlan,
+          HomeWidgetKind.todo,
+        ]),
+      );
+
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.spent).size,
+        equals(HomeWidgetSize.half),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.bills).size,
+        equals(HomeWidgetSize.half),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.nextPlan).size,
+        equals(HomeWidgetSize.wide),
+      );
+      expect(
+        HomeWidgetRegistry.specFor(HomeWidgetKind.todo).size,
+        equals(HomeWidgetSize.wide),
+      );
+    });
+  });
+
+  group('V3HomeGrid & V3Home page geometry and live profile names', () {
+    testWidgets('393dp viewport renders 353dp content, 170.5dp half columns with 12dp gap, live names, Edit Home & foot line', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await withClock(Clock.fixed(_kNow), () async {
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const V3Home(),
+            overrides: _buildHomeOverrides(
+              viewerName: 'Meera',
+              partnerName: 'Kabir',
+              expenses: <LocalExpense>[
+                LocalExpense(
+                  id: 'e1',
+                  homeId: 'home_v3',
+                  title: 'Groceries',
+                  amount: 12000,
+                  currency: 'INR',
+                  paidBy: 'user_priya',
+                  splitRatio: 0.5,
+                  isTransfer: false,
+                  expenseDate: _kNow,
+                  createdAt: _kNow,
+                ),
+                // Transfer expense must be excluded from Spent!
+                LocalExpense(
+                  id: 'e_transfer',
+                  homeId: 'home_v3',
+                  title: 'Settlement',
+                  amount: 9000,
+                  currency: 'INR',
+                  paidBy: 'user_priya',
+                  splitRatio: 1.0,
+                  isTransfer: true,
+                  expenseDate: _kNow,
+                  createdAt: _kNow,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Live uppercase profile names — never hardcoded Saba/Ancy.
+        expect(find.text('MEERA & KABIR'), findsOneWidget);
+        expect(find.textContaining('SABA'), findsNothing);
+        expect(find.textContaining('ANCY'), findsNothing);
+
+        // Spent excludes transfer: ₹12K, not ₹21K.
+        expect(find.text('₹12K', findRichText: true), findsOneWidget);
+
+        // Two half columns (170.5dp each with 12dp gap = 353dp) + wide widgets (353dp).
+        final spentRect = tester.getRect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.spent)),
+        );
+        final billsRect = tester.getRect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.bills)),
+        );
+        final nextPlanRect = tester.getRect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.nextPlan)),
+        );
+        final todoRect = tester.getRect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.todo)),
+        );
+
+        expect(spentRect.left, closeTo(20.0, 0.01));
+        expect(spentRect.width, closeTo(170.5, 0.01));
+        expect(billsRect.width, closeTo(170.5, 0.01));
+        expect(billsRect.left - spentRect.right, closeTo(12.0, 0.01));
+        expect(nextPlanRect.width, closeTo(353.0, 0.01));
+        expect(todoRect.width, closeTo(353.0, 0.01));
+        expect(nextPlanRect.top - spentRect.bottom, closeTo(12.0, 0.01));
+        expect(todoRect.top - nextPlanRect.bottom, closeTo(12.0, 0.01));
+
+        // Edit Home pill (>= 48dp tap target) and foot line.
+        final editPillFinder = find.byKey(V3Home.editHomePillKey);
+        expect(editPillFinder, findsOneWidget);
+        expect(find.text('Edit Home'), findsOneWidget);
+        final editSize = tester.getSize(editPillFinder);
+        expect(editSize.height, greaterThanOrEqualTo(48.0));
+        expect(editSize.width, greaterThanOrEqualTo(48.0));
+
+        expect(find.text('Two lives. One calm home.'), findsOneWidget);
+      });
+    });
+
+    testWidgets('solo home renders viewer name only without "&"', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await withClock(Clock.fixed(_kNow), () async {
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const V3Home(),
+            overrides: _buildHomeOverrides(
+              viewerName: 'Ananya',
+              hasPartner: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('ANANYA'), findsOneWidget);
+        expect(find.textContaining('&'), findsNothing);
+      });
+    });
+  });
+
+  group('V3SpentWidget states, burnt-only-when-over rule, navigation & semantics', () {
+    Color extractAmountColor(WidgetTester tester) {
+      final richTexts = tester.widgetList<RichText>(
+        find.descendant(
+          of: find.byKey(V3SpentWidget.amountKey),
+          matching: find.byType(RichText),
+        ),
+      );
+      return richTexts.first.text.style!.color!;
+    }
+
+    testWidgets('ink figure when ahead of pace (under budget) and burnt ONLY when over budget', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        // 1. Ahead of pace (₹38.4K of ₹50K on 15 Oct > pro-rata) -> STILL INK!
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const SizedBox(
+              width: 170.5,
+              child: V3SpentWidget(
+                data: V3SpentWidgetData(spent: 38400, budget: 50000),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(extractAmountColor(tester), equals(V3Colors.ink));
+        expect(find.byKey(V3SpentWidget.budgetPillKey), findsOneWidget);
+        expect(
+          tester.getSemantics(find.byKey(V3SpentWidget.cardKey)).label,
+          equals('Spent ₹38.4K of ₹50K budget this month.'),
+        );
+
+        // 2. Over budget (₹52.3K of ₹50K) -> BURNT!
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const SizedBox(
+              width: 170.5,
+              child: V3SpentWidget(
+                data: V3SpentWidgetData(spent: 52300, budget: 50000),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(extractAmountColor(tester), equals(V3Colors.burnt));
+        expect(
+          tester.getSemantics(find.byKey(V3SpentWidget.cardKey)).label,
+          equals('Spent ₹52.3K of ₹50K budget this month, ₹2.3K over budget.'),
+        );
+
+        // 3. No budget -> budget pill hidden, figure is ink.
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const SizedBox(
+              width: 170.5,
+              child: V3SpentWidget(
+                data: V3SpentWidgetData(spent: 4200),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(V3SpentWidget.budgetPillKey), findsNothing);
+        expect(extractAmountColor(tester), equals(V3Colors.ink));
+        expect(
+          tester.getSemantics(find.byKey(V3SpentWidget.cardKey)).label,
+          equals('Spent ₹4.2K this month, no budget set.'),
+        );
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
+    testWidgets('tapping Spent opens ExpensesScreen', (tester) async {
+      await tester.pumpWidget(
+        _wrapMaterial(
+          const SizedBox(
+            width: 170.5,
+            child: V3SpentWidget(
+              data: V3SpentWidgetData(spent: 18500, budget: 50000),
+            ),
+          ),
+          overrides: _buildHomeOverrides(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(V3SpentWidget.cardKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ExpensesScreen), findsOneWidget);
+    });
+  });
+
+  group('V3BillsWidget states, mark-paid + undo flow, navigation & semantics', () {
+    testWidgets('marks next commitment paid via SubscriptionController and undoes cleanly via V3Toast', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        final carInsurance = _makeBill(
+          id: 'bill_car',
+          name: 'Car insurance',
+          amount: 3600,
+          due: DateTime(2026, 10, 22),
+        );
+        final paidRent = _makeBill(
+          id: 'bill_rent',
+          name: 'House rent',
+          amount: 142400,
+          due: DateTime(2026, 11, 2),
+        );
+
+        final liveSubs = ValueNotifier<List<LocalSubscription>>(
+          <LocalSubscription>[carInsurance, paidRent],
+        );
+        addTearDown(liveSubs.dispose);
+        final subCtrl = _RecordingSubscriptionController(liveSubs: liveSubs);
+
+        await withClock(Clock.fixed(_kNow), () async {
+          await tester.pumpWidget(
+            ValueListenableBuilder<List<LocalSubscription>>(
+              valueListenable: liveSubs,
+              builder: (context, subs, _) {
+                final billsData = computeV3BillsWidgetData(
+                  subscriptions: subs,
+                  now: _kNow,
+                );
+                return _wrapMaterial(
+                  SizedBox(
+                    width: 170.5,
+                    child: V3BillsWidget(data: billsData),
+                  ),
+                  overrides: _buildHomeOverrides(
+                    subscriptions: subs,
+                    subController: subCtrl,
+                  ),
+                );
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('CAR INSURANCE'), findsOneWidget);
+          expect(find.text('₹3.6K left of ₹1.46L', findRichText: true), findsOneWidget);
+
+          final markBtn = find.byKey(V3BillsWidget.markPaidButtonKey);
+          expect(markBtn, findsOneWidget);
+          final markSize = tester.getSize(markBtn);
+          expect(markSize.width, greaterThanOrEqualTo(48.0));
+          expect(markSize.height, greaterThanOrEqualTo(48.0));
+          expect(
+            tester.getSemantics(markBtn).label,
+            equals('Mark Car insurance paid'),
+          );
+
+          // Tap check circle -> marks paid, flips card to All paid!, shows V3Toast with Undo.
+          await tester.tap(markBtn);
+          await tester.pumpAndSettle();
+
+          expect(subCtrl.renewedIds, equals(<String>['bill_car']));
+          expect(find.text('All paid!'), findsOneWidget);
+          expect(
+            find.text('Nothing due till 2 Nov', findRichText: true),
+            findsOneWidget,
+          );
+          expect(find.text('Marked paid'), findsOneWidget);
+          expect(find.text('Undo'), findsOneWidget);
+
+          // Tap Undo -> restores commitment due date and returns card to To pay!
+          await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
+          await tester.pumpAndSettle();
+
+          expect(subCtrl.updatedCalls, hasLength(1));
+          expect(subCtrl.updatedCalls.first['id'], equals('bill_car'));
+          expect(find.text('CAR INSURANCE'), findsOneWidget);
+        });
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
+    testWidgets('tapping Bills card body opens SubscriptionsScreen', (tester) async {
+      final allPaidData = V3BillsWidgetData(
+        state: V3BillsState.allPaid,
+        totalMonthAmount: 146000,
+        monthName: 'October',
+        dueDate: DateTime(2026, 11, 2),
+      );
+
+      await tester.pumpWidget(
+        _wrapMaterial(
+          SizedBox(
+            width: 170.5,
+            child: V3BillsWidget(data: allPaidData),
+          ),
+          overrides: _buildHomeOverrides(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(V3BillsWidget.cardKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SubscriptionsScreen), findsOneWidget);
+    });
+  });
+
+  group('V3NextPlanWidget calendar/routine selection, quiet empty state & navigation', () {
+    testWidgets('projects scheduled routine from todayDataProvider when no calendar event precedes it', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        final weekdayRoutine = Routine(
+          id: 'r1',
+          homeId: 'home_v3',
+          name: 'Evenings',
+          days: const <int>[1, 2, 3, 4, 5], // 21 Oct 2026 is Wednesday (3)
+          createdAt: DateTime(2026, 1, 1),
+        );
+        final walkBlock = RoutineEvent(
+          id: 're1',
+          routineId: 'r1',
+          homeId: 'home_v3',
+          title: 'Walk Lyla & Cabo',
+          startMinutes: 19 * 60, // 7:00 PM (30 min from 6:30 PM)
+          endMinutes: 19 * 60 + 45,
+          owner: 'both',
+          createdAt: DateTime(2026, 1, 1),
+        );
+
+        await withClock(Clock.fixed(_kNow), () async {
+          await tester.pumpWidget(
+            _wrapMaterial(
+              Consumer(
+                builder: (context, ref, _) {
+                  final homeData = ref.watch(v3HomeDataProvider);
+                  return SizedBox(
+                    width: 353,
+                    child: V3NextPlanWidget(data: homeData.nextPlan),
+                  );
+                },
+              ),
+              overrides: _buildHomeOverrides(
+                routines: <Routine>[weekdayRoutine],
+                routineEvents: <RoutineEvent>[walkBlock],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Walk Lyla & Cabo'), findsOneWidget);
+          expect(find.text('in 30 min', findRichText: true), findsOneWidget);
+          expect(find.byType(V3TimeStrip), findsOneWidget);
+          expect(
+            tester.getSemantics(find.byKey(V3NextPlanWidget.cardKey)).label,
+            equals('Next plan: Walk Lyla & Cabo at 7:00 PM, in 30 min.'),
+          );
+        });
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
+    testWidgets('renders quiet one-line state when no plan exists today and opens CalendarScreen on tap', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          _wrapMaterial(
+            SizedBox(
+              width: 353,
+              child: V3NextPlanWidget(
+                data: V3NextPlanWidgetData(now: _kNow),
+              ),
+            ),
+            overrides: _buildHomeOverrides(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nothing planned yet.'), findsOneWidget);
+        expect(find.byType(V3TimeStrip), findsNothing);
+        expect(
+          tester.getSemantics(find.byKey(V3NextPlanWidget.cardKey)).label,
+          equals('Next plan: Nothing planned yet.'),
+        );
+
+        await tester.tap(find.byKey(V3NextPlanWidget.cardKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(CalendarScreen), findsOneWidget);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+  });
+
+  group('V3TodoWidget checkbox completion + undo, Add inline row & navigation', () {
+    testWidgets('caps visible rows at 2, completes item with V3Toast Undo, and opens AddFlow / ListsScreen', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        final list = LocalList(
+          id: 'list_home',
+          homeId: 'home_v3',
+          name: 'General',
+          isArchived: false,
+          createdAt: _kNow,
+          createdBy: 'user_priya',
+        );
+        final initialItems = <LocalListItem>[
+          LocalListItem(
+            id: 't1',
+            homeId: 'home_v3',
+            listId: 'list_home',
+            title: 'Dishwasher tablets',
+            isCompleted: false,
+            owner: 'user_rohan',
+            createdAt: _kNow,
+            createdBy: 'user_rohan',
+          ),
+          LocalListItem(
+            id: 't2',
+            homeId: 'home_v3',
+            listId: 'list_home',
+            title: 'Gas cylinder',
+            isCompleted: false,
+            owner: 'user_priya',
+            createdAt: _kNow,
+            createdBy: 'user_priya',
+          ),
+          LocalListItem(
+            id: 't3',
+            homeId: 'home_v3',
+            listId: 'list_home',
+            title: 'Call plumber',
+            isCompleted: false,
+            createdAt: _kNow,
+            createdBy: 'user_priya',
+          ),
+        ];
+
+        final itemsStream = StreamController<List<LocalListItem>>.broadcast();
+        addTearDown(itemsStream.close);
+        final listCtrl = _RecordingListController(
+          itemsStream: itemsStream,
+          currentItems: initialItems,
+        );
+
+        await withClock(Clock.fixed(_kNow), () async {
+          await tester.pumpWidget(
+            _wrapMaterial(
+              Consumer(
+                builder: (context, ref, _) {
+                  final homeData = ref.watch(v3HomeDataProvider);
+                  return SizedBox(
+                    width: 353,
+                    child: V3TodoWidget(data: homeData.todo),
+                  );
+                },
+              ),
+              overrides: _buildHomeOverrides(
+                lists: <LocalList>[list],
+                listItemsStream: itemsStream.stream,
+                listController: listCtrl,
+              ),
+            ),
+          );
+          itemsStream.add(initialItems);
+          await tester.pumpAndSettle();
+
+          // Open count reflects all 3 open items while showing only the first 2 rows.
+          expect(find.text('3 OPEN', findRichText: true), findsOneWidget);
+          expect(find.text('Dishwasher tablets'), findsOneWidget);
+          expect(find.text('Gas cylinder'), findsOneWidget);
+          expect(find.text('Call plumber'), findsNothing);
+          expect(
+            tester.getSemantics(find.byKey(V3TodoWidget.headerButtonKey)).label,
+            equals('To-do: 3 open, Dishwasher tablets and Gas cylinder.'),
+          );
+
+          final checkbox1 = find.byKey(V3TodoWidget.checkboxKey('t1'));
+          final cbSize = tester.getSize(checkbox1);
+          expect(cbSize.width, greaterThanOrEqualTo(48.0));
+          expect(cbSize.height, greaterThanOrEqualTo(48.0));
+
+          // Tap checkbox -> completes item & shows Undo toast.
+          await tester.tap(checkbox1);
+          await tester.pumpAndSettle();
+
+          expect(listCtrl.toggles, equals(<(String, bool)>[('t1', true)]));
+          expect(find.text('Ticked off Dishwasher tablets'), findsOneWidget);
+          expect(find.text('2 OPEN', findRichText: true), findsOneWidget);
+          expect(find.text('Call plumber'), findsOneWidget);
+
+          // Tap Undo -> uncompletes item!
+          await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
+          await tester.pumpAndSettle();
+          expect(
+            listCtrl.toggles,
+            equals(<(String, bool)>[('t1', true), ('t1', false)]),
+          );
+          expect(find.text('Dishwasher tablets'), findsOneWidget);
+
+          // Tap "Add to the list" -> opens AddFlow.
+          await tester.tap(find.byKey(V3TodoWidget.addRowKey));
+          await tester.pumpAndSettle();
+          expect(find.byType(AddFlow), findsOneWidget);
+        });
+      } finally {
+        semanticsHandle.dispose();
+      }
+    });
+
+    testWidgets('tapping To-do header opens ListsScreen and 0 open renders ALL DONE', (tester) async {
+      await tester.pumpWidget(
+        _wrapMaterial(
+          const SizedBox(
+            width: 353,
+            child: V3TodoWidget(
+              data: V3TodoWidgetData(
+                openCount: 0,
+                items: <V3TodoItemEntry>[],
+              ),
+            ),
+          ),
+          overrides: _buildHomeOverrides(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('ALL DONE'), findsOneWidget);
+      await tester.tap(find.byKey(V3TodoWidget.headerButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ListsScreen), findsOneWidget);
+    });
+  });
+}
