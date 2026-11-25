@@ -17,6 +17,7 @@ import '../../core/widgets/cove_toggle_switch.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../v3/shell/v3_shell_flag.dart';
 import '../auth/auth_controller.dart';
 import '../backup/drive_backup_controller.dart';
 import '../backup/drive_backup_section.dart';
@@ -80,6 +81,7 @@ class ProfileScreen extends ConsumerWidget {
     final HomeMetadataState homeMeta =
         initialHomeMetadata ?? ref.watch(homeMetadataProvider);
     final currentTheme = ref.watch(themeModeProvider);
+    final isV3Shell = ref.watch(v3ShellProvider);
     final currency = ref.watch(currencyPreferenceProvider);
     final monthlyBudget = ref.watch(monthlyBudgetProvider);
     final notificationPrefs = ref.watch(notificationPreferencesProvider);
@@ -522,6 +524,35 @@ class ProfileScreen extends ConsumerWidget {
                               ref: ref,
                               activeHome: activeHome,
                             ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: CoveSpace.section),
+
+                      // Temporary v3 shell preview toggle (V3.1a)
+                      _buildSectionCard(
+                        cv: cv,
+                        children: [
+                          CoveRow(
+                            key: const ValueKey('profile_try_v3_shell_row'),
+                            leading: _buildRowIcon(
+                              Icons.layers_outlined,
+                              cv,
+                            ),
+                            title: 'Try the new Cove',
+                            isLast: true,
+                            trailing: _V3ShellPreviewSwitch(
+                              key: const ValueKey(
+                                'profile_try_v3_shell_toggle',
+                              ),
+                              value: isV3Shell,
+                              onChanged: (enabled) => ref
+                                  .read(v3ShellProvider.notifier)
+                                  .setEnabled(enabled),
+                            ),
+                            onTap: () =>
+                                ref.read(v3ShellProvider.notifier).toggle(),
                           ),
                         ],
                       ),
@@ -1153,5 +1184,67 @@ class ProfileScreen extends ConsumerWidget {
     if (confirm == true) {
       await homeController.leaveHome(activeHome.id);
     }
+  }
+}
+
+class _V3ShellPreviewSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  static const double _kKnobSize =
+      20.0; // (literal) 20dp switch thumb diameter (28dp track - 2 * 4dp inset)
+  static const double _kBorderWidth =
+      1.5; // (literal) 1.5dp off-track border stroke
+
+  const _V3ShellPreviewSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cv = context.cv;
+    final duration = CoveMotion.q(context);
+
+    return Semantics(
+      toggled: value,
+      button: true,
+      label: 'Try the new Cove',
+      child: GestureDetector(
+        onTap: () => onChanged(!value),
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: CoveMotion.easing,
+          width: CoveSize.hit,
+          height: CoveSize.avatarRow,
+          padding: const EdgeInsets.all(CoveSpace.xs),
+          decoration: CoveShape.decoration(
+            CoveRadius.pill,
+            color: value ? cv.accentFill : Colors.transparent,
+            side: value
+                ? BorderSide.none
+                : BorderSide(
+                    color: cv.lineControl,
+                    width: _kBorderWidth,
+                  ),
+          ),
+          child: AnimatedAlign(
+            duration: duration,
+            curve: CoveMotion.easing,
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: _kKnobSize,
+              height: _kKnobSize,
+              decoration: CoveShape.decoration(
+                CoveRadius.pill,
+                color: value ? cv.textOnAccent : cv.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

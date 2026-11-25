@@ -206,17 +206,26 @@ void main() {
       );
     });
 
-    testWidgets('recolours every SVG except free and flag unless color is explicit', (tester) async {
-      // Standalone without V3IconTheme: monochrome SVGs (including #5F5F5F exports
-      // like chevronUp/rest/refresh) receive srcIn(V3Colors.ink), whereas free and
-      // flag keep their baked colours (colorFilter == null).
+    testWidgets('recolours every SVG except free and flag unless color is explicit, with graphite default on chevronUp/rest/refresh', (tester) async {
+      // Confirm check.svg has been centred inside its 24x24 viewBox at 1.5 stroke.
+      final checkSvgSource = File('assets/v3/icons/check.svg').readAsStringSync();
+      expect(checkSvgSource, contains('viewBox="0 0 24 24"'));
+      expect(checkSvgSource, contains('d="M5.5 12.5L9.5 16.5L18.5 7.5"'));
+      expect(checkSvgSource, contains('stroke-width="1.5"'));
+
+      // Standalone without V3IconTheme: standard monochrome SVGs (home, check)
+      // default to V3Colors.ink; chevronUp/rest/refresh default to V3Colors.graphite
+      // as drawn in Figma 486:8639; free and flag preserve baked colours.
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
           child: Column(
             children: [
               V3Icons.of(V3IconKey.home, semanticLabel: 'Home'),
+              V3Icons.of(V3IconKey.check, semanticLabel: 'Selected'),
               V3Icons.of(V3IconKey.chevronUp, semanticLabel: 'Collapse'),
+              V3Icons.of(V3IconKey.rest, semanticLabel: 'Rest'),
+              V3Icons.of(V3IconKey.refresh, semanticLabel: 'Refresh'),
               V3Icons.of(V3IconKey.free, semanticLabel: 'Free'),
               V3Icons.of(V3IconKey.flag, semanticLabel: 'Flagged'),
             ],
@@ -225,7 +234,7 @@ void main() {
       );
 
       final defaultSvgs = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).toList();
-      expect(defaultSvgs, hasLength(4));
+      expect(defaultSvgs, hasLength(7));
       expect(
         defaultSvgs[0].colorFilter,
         equals(const ColorFilter.mode(V3Colors.ink, BlendMode.srcIn)),
@@ -234,19 +243,33 @@ void main() {
         defaultSvgs[1].colorFilter,
         equals(const ColorFilter.mode(V3Colors.ink, BlendMode.srcIn)),
       );
-      expect(defaultSvgs[2].colorFilter, isNull, reason: 'free keeps baked #56933A');
-      expect(defaultSvgs[3].colorFilter, isNull, reason: 'flag keeps baked #B3430F');
+      expect(
+        defaultSvgs[2].colorFilter,
+        equals(const ColorFilter.mode(V3Colors.graphite, BlendMode.srcIn)),
+      );
+      expect(
+        defaultSvgs[3].colorFilter,
+        equals(const ColorFilter.mode(V3Colors.graphite, BlendMode.srcIn)),
+      );
+      expect(
+        defaultSvgs[4].colorFilter,
+        equals(const ColorFilter.mode(V3Colors.graphite, BlendMode.srcIn)),
+      );
+      expect(defaultSvgs[5].colorFilter, isNull, reason: 'free keeps baked #56933A');
+      expect(defaultSvgs[6].colorFilter, isNull, reason: 'flag keeps baked #B3430F');
 
-      // Inside V3IconTheme: monochrome icons pick up ambient colour, while free
-      // and flag still preserve baked colours until `color:` is passed explicitly.
+      // Inside V3IconTheme: monochrome icons (including chevronUp/rest/refresh)
+      // pick up ambient colour, while free and flag still preserve baked colours
+      // until `color:` is passed explicitly.
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
           child: V3IconTheme(
-            color: V3Colors.graphite,
+            color: V3Colors.ink,
             child: Column(
               children: [
                 V3Icons.of(V3IconKey.money, semanticLabel: 'Money'),
+                V3Icons.of(V3IconKey.chevronUp, semanticLabel: 'Collapse'),
                 V3Icons.of(V3IconKey.free, semanticLabel: 'Free'),
                 V3Icons.of(V3IconKey.flag, semanticLabel: 'Flag'),
                 V3Icons.of(
@@ -266,19 +289,23 @@ void main() {
       );
 
       final themedSvgs = tester.widgetList<SvgPicture>(find.byType(SvgPicture)).toList();
-      expect(themedSvgs, hasLength(5));
+      expect(themedSvgs, hasLength(6));
       expect(
         themedSvgs[0].colorFilter,
-        equals(const ColorFilter.mode(V3Colors.graphite, BlendMode.srcIn)),
+        equals(const ColorFilter.mode(V3Colors.ink, BlendMode.srcIn)),
       );
-      expect(themedSvgs[1].colorFilter, isNull);
-      expect(themedSvgs[2].colorFilter, isNull);
       expect(
-        themedSvgs[3].colorFilter,
+        themedSvgs[1].colorFilter,
+        equals(const ColorFilter.mode(V3Colors.ink, BlendMode.srcIn)),
+      );
+      expect(themedSvgs[2].colorFilter, isNull);
+      expect(themedSvgs[3].colorFilter, isNull);
+      expect(
+        themedSvgs[4].colorFilter,
         equals(const ColorFilter.mode(V3Colors.paper, BlendMode.srcIn)),
       );
       expect(
-        themedSvgs[4].colorFilter,
+        themedSvgs[5].colorFilter,
         equals(const ColorFilter.mode(V3Colors.paper, BlendMode.srcIn)),
       );
     });

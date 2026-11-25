@@ -10,6 +10,9 @@ import '../core/widgets/cove_web_sidebar.dart';
 import '../sync/pending_delete_service.dart';
 import '../sync/providers/active_home_provider.dart';
 import '../sync/providers/cove_sync_providers.dart';
+import '../v3/shell/v3_shell.dart';
+import '../v3/theme/v3_tokens.dart';
+import '../v3/theme/v3_type.dart';
 import 'activity/activity_screen.dart';
 import 'add/add_flow.dart';
 import 'backup/drive_backup_controller.dart';
@@ -62,6 +65,8 @@ class _AppShellState extends ConsumerState<AppShell>
   String _moneySeatId = 'expenses';
   CoveFloatingBarState _barState =
       const CoveFloatingBarState.rest(selectedId: 'home');
+  V3NavPlace _v3Place = V3NavPlace.home;
+  String? _v3DeepLinkDestination;
   DateTime? _selectedCalendarDate;
   DateTime? _lastBackPressed;
   StreamSubscription? _navSub;
@@ -300,7 +305,36 @@ class _AppShellState extends ConsumerState<AppShell>
     }
   }
 
+  void _handleV3PlaceSelect(V3NavPlace place) {
+    setState(() {
+      _lastBackPressed = null;
+      _v3Place = place;
+      _v3DeepLinkDestination = null;
+      switch (place) {
+        case V3NavPlace.home:
+          _activeDestination = 'home';
+          _currentIndex = 0;
+          _barState = const CoveFloatingBarState.rest(selectedId: 'home');
+        case V3NavPlace.money:
+          _activeDestination = 'expenses';
+          _moneySeatId = 'expenses';
+          _currentIndex = 4;
+          _barState = const CoveFloatingBarState.money(selectedId: 'expenses');
+        case V3NavPlace.time:
+          _activeDestination = 'day';
+          _currentIndex = 2;
+          _selectedCalendarDate ??= clock.now();
+          _barState = const CoveFloatingBarState.calendar(selectedId: 'day');
+        case V3NavPlace.more:
+          _activeDestination = 'home';
+          _currentIndex = 0;
+          _barState = const CoveFloatingBarState.rest(selectedId: 'home');
+      }
+    });
+  }
+
   void _handleSeatTap(String id) {
+    final isV3Shell = ref.read(v3ShellProvider);
     setState(() {
       _lastBackPressed = null;
       switch (id) {
@@ -308,6 +342,8 @@ class _AppShellState extends ConsumerState<AppShell>
           _activeDestination = 'home';
           _currentIndex = 0;
           _barState = const CoveFloatingBarState.rest(selectedId: 'home');
+          _v3Place = V3NavPlace.home;
+          _v3DeepLinkDestination = null;
           break;
         case 'money':
         case 'expenses':
@@ -315,6 +351,8 @@ class _AppShellState extends ConsumerState<AppShell>
           _moneySeatId = 'expenses';
           _currentIndex = 4;
           _barState = const CoveFloatingBarState.money(selectedId: 'expenses');
+          _v3Place = V3NavPlace.money;
+          _v3DeepLinkDestination = null;
           break;
         case 'commitments':
           _activeDestination = 'commitments';
@@ -322,9 +360,18 @@ class _AppShellState extends ConsumerState<AppShell>
           _currentIndex = 1;
           _barState =
               const CoveFloatingBarState.money(selectedId: 'commitments');
+          _v3Place = V3NavPlace.money;
+          _v3DeepLinkDestination = 'commitments';
+          break;
+        case 'profile':
+          _v3Place = V3NavPlace.more;
+          _v3DeepLinkDestination = null;
           break;
         case 'more':
-          if (_barState.mode == CoveFloatingBarMode.more) {
+          if (isV3Shell) {
+            _v3Place = V3NavPlace.more;
+            _v3DeepLinkDestination = null;
+          } else if (_barState.mode == CoveFloatingBarMode.more) {
             _barState = CoveFloatingBarState.money(selectedId: _moneySeatId);
           } else {
             _barState = CoveFloatingBarState.more(selectedId: _moneySeatId);
@@ -335,10 +382,14 @@ class _AppShellState extends ConsumerState<AppShell>
           _activeDestination = 'todo';
           _currentIndex = 3;
           _barState = const CoveFloatingBarState.tasks(selectedId: 'todo');
+          _v3Place = V3NavPlace.more;
+          _v3DeepLinkDestination = 'todo';
           break;
         case 'habits':
           _activeDestination = 'habits';
           _barState = const CoveFloatingBarState.tasks(selectedId: 'habits');
+          _v3Place = V3NavPlace.time;
+          _v3DeepLinkDestination = 'habits';
           break;
         case 'calendar':
         case 'day':
@@ -346,11 +397,15 @@ class _AppShellState extends ConsumerState<AppShell>
           _currentIndex = 2;
           _selectedCalendarDate ??= clock.now();
           _barState = const CoveFloatingBarState.calendar(selectedId: 'day');
+          _v3Place = V3NavPlace.time;
+          _v3DeepLinkDestination = null;
           break;
         case 'routines':
           _activeDestination = 'routines';
           _barState =
               const CoveFloatingBarState.calendar(selectedId: 'routines');
+          _v3Place = V3NavPlace.time;
+          _v3DeepLinkDestination = 'routines';
           break;
       }
     });
@@ -378,15 +433,29 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   void _handleAddTap() {
-    if (_barState.mode == CoveFloatingBarMode.more) {
+    final isV3Shell = ref.read(v3ShellProvider);
+    if (!isV3Shell && _barState.mode == CoveFloatingBarMode.more) {
       setState(() {
         _barState = CoveFloatingBarState.money(selectedId: _moneySeatId);
       });
     }
-    final anchor = _activeDestination == 'day'
+    final isOnCalendarDay = isV3Shell
+        ? (_v3Place == V3NavPlace.time && _v3DeepLinkDestination == null)
+        : (_activeDestination == 'day');
+    final anchor = isOnCalendarDay
         ? (_selectedCalendarDate ?? clock.now())
         : clock.now();
     AddFlow.show(context, anchor: anchor);
+  }
+
+  Widget? _buildV3DeepLinkOverride() {
+    return switch (_v3DeepLinkDestination) {
+      'commitments' => const SubscriptionsScreen(),
+      'todo' => const ListsScreen(),
+      'habits' => const HabitsScreen(),
+      'routines' => const RoutineScreen(),
+      _ => null,
+    };
   }
 
   void _navigateToModule(NotificationModule module) {
@@ -528,6 +597,7 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isV3Shell = ref.watch(v3ShellProvider);
     ref.watch(coveWidgetAutoSyncProvider);
 
     ref.listen<NotificationModule?>(notificationNavigationProvider, (
@@ -540,7 +610,8 @@ class _AppShellState extends ConsumerState<AppShell>
       }
     });
 
-    final isDesktop = kIsWeb && MediaQuery.sizeOf(context).width >= 840;
+    final isDesktop =
+        !isV3Shell && kIsWeb && MediaQuery.sizeOf(context).width >= 840;
 
     return PopScope(
       canPop: false,
@@ -553,7 +624,12 @@ class _AppShellState extends ConsumerState<AppShell>
           return;
         }
 
-        if (isDesktop) {
+        if (isV3Shell) {
+          if (_v3Place != V3NavPlace.home || _v3DeepLinkDestination != null) {
+            _handleV3PlaceSelect(V3NavPlace.home);
+            return;
+          }
+        } else if (isDesktop) {
           if (_currentIndex != 0) {
             setState(() {
               _currentIndex = 0;
@@ -577,24 +653,48 @@ class _AppShellState extends ConsumerState<AppShell>
           _lastBackPressed = now;
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Press back again to exit',
-                textAlign: TextAlign.center,
-                style: CoveType.rowSub.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              duration: const Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.only(bottom: 76, left: 48, right: 48),
-              shape: CoveShape.border(
-                CoveRadius.card,
-                side: BorderSide(color: colors.borderHairline),
-              ),
-              backgroundColor: colors.surfaceCard,
-            ),
+            isV3Shell
+                ? SnackBar(
+                    content: Text(
+                      V3NavBackScope.exitPromptCopy,
+                      textAlign: TextAlign.center,
+                      style: V3Text.secondary.copyWith(color: V3Colors.paper),
+                    ),
+                    duration: V3NavBackScope.exitDoublePressWindow,
+                    behavior: SnackBarBehavior.floating,
+                    margin: const EdgeInsets.only(
+                      bottom: V3Space.toastBottom,
+                      left: V3Space.xl,
+                      right: V3Space.xl,
+                    ),
+                    shape: CoveShape.border(
+                      V3Radius.toast,
+                      smoothing: V3Radius.smoothing,
+                    ),
+                    backgroundColor: V3Colors.ink,
+                  )
+                : SnackBar(
+                    content: Text(
+                      'Press back again to exit',
+                      textAlign: TextAlign.center,
+                      style: CoveType.rowSub.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    duration: const Duration(seconds: 2),
+                    behavior: SnackBarBehavior.floating,
+                    margin: const EdgeInsets.only(
+                      bottom: 76,
+                      left: 48,
+                      right: 48,
+                    ),
+                    shape: CoveShape.border(
+                      CoveRadius.card,
+                      side: BorderSide(color: colors.borderHairline),
+                    ),
+                    backgroundColor: colors.surfaceCard,
+                  ),
           );
           return;
         }
@@ -602,7 +702,18 @@ class _AppShellState extends ConsumerState<AppShell>
         // Second back press within 2 seconds: close app
         SystemNavigator.pop();
       },
-      child: Scaffold(
+      child: isV3Shell
+          ? V3Shell(
+              selected: _v3Place,
+              onSelect: _handleV3PlaceSelect,
+              onAdd: _handleAddTap,
+              selectedCalendarDate: _selectedCalendarDate,
+              onSelectedCalendarDateChanged: (d) {
+                _selectedCalendarDate = d;
+              },
+              v2OverrideChild: _buildV3DeepLinkOverride(),
+            )
+          : Scaffold(
         backgroundColor: colors.background,
         body: isDesktop
             ? Row(

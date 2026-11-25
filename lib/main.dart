@@ -43,6 +43,7 @@ import 'sync/key_management/pairing_crypto.dart';
 import 'sync/pending_delete_service.dart';
 import 'sync/providers/active_home_provider.dart';
 import 'sync/providers/cove_sync_providers.dart';
+import 'v3/shell/v3_shell_flag.dart';
 
 const String _kSupabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',
@@ -179,6 +180,9 @@ Future<void> main() async {
     if (prefSlipListId != null && prefSlipListId.isNotEmpty) {
       SlipSelectedListIdNotifier.cachedInitialListId = prefSlipListId;
     }
+    V3ShellFlagNotifier.useRuntimeBuildDefault = true;
+    V3ShellFlagNotifier.cachedInitialValue =
+        prefs.getBool(V3ShellFlagNotifier.prefKey);
   } catch (e) {
     debugPrint('Failed to preload preferences: $e');
   }
@@ -210,10 +214,13 @@ class CoveApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final isV3Shell = ref.watch(v3ShellProvider);
     final urlTheme = Uri.base.queryParameters['theme'];
-    final effectiveTheme = urlTheme == 'light'
+    final effectiveTheme = isV3Shell
         ? ThemeMode.light
-        : (urlTheme == 'dark' ? ThemeMode.dark : themeMode);
+        : (urlTheme == 'light'
+            ? ThemeMode.light
+            : (urlTheme == 'dark' ? ThemeMode.dark : themeMode));
 
     final isShowcase = Uri.base.queryParameters['showcase'] == 'true';
     final preview = Uri.base.queryParameters['preview'];

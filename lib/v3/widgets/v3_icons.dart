@@ -19,23 +19,26 @@ class V3IconSpec {
   final V3IconPainterBuilder? painterBuilder;
 
   /// Whether ambient [V3IconTheme] recolouring is skipped (`true` for `free`
-  /// `#56933A` and `flag` `#B3430F`, which keep their baked brand colours unless
-  /// an explicit `color` argument is passed).
+  /// `#56933A`, `flag` `#B3430F`, and green code-drawn arrows `up` / `down`,
+  /// which keep their baked/semantic colours unless `color` is passed explicitly).
   final bool preservesBakedColor;
 
-  /// Default colour for code-drawn icons when neither an explicit `color` nor
-  /// an ambient [V3IconTheme] overrides it.
-  final Color? defaultCodeColor;
+  /// Sensible fallback colour when neither an explicit `color` nor an ambient
+  /// [V3IconTheme] overrides the icon (`V3Colors.ink` for standard monochrome
+  /// icons, `V3Colors.graphite` for `chevron-up`, `rest`, and `refresh` as drawn
+  /// in Figma `486:8639`, `V3Colors.good` for `up`/`down`, and `null` for
+  /// baked-colour SVGs `free` and `flag`).
+  final Color? defaultColor;
 
   const V3IconSpec.svg(
     String this.fileName, {
     this.preservesBakedColor = false,
-  }) : painterBuilder = null,
-       defaultCodeColor = null;
+    this.defaultColor = V3Colors.ink,
+  }) : painterBuilder = null;
 
   const V3IconSpec.painted(
     V3IconPainterBuilder this.painterBuilder, {
-    required Color this.defaultCodeColor,
+    required Color this.defaultColor,
     this.preservesBakedColor = false,
   }) : fileName = null;
 
@@ -113,11 +116,14 @@ enum V3IconKey {
   bool get isCodeDrawn => spec.isCodeDrawn;
 }
 
-/// Ambient icon-colour scope for v3 surfaces (such as widget header rows).
+/// Ambient icon-colour scope for v3 surfaces.
 ///
-/// Recolours every SVG icon via `BlendMode.srcIn` **except** `free` and `flag`
-/// ([V3IconSpec.preservesBakedColor]), which keep their baked design colours
-/// unless `color` is passed directly to [V3Icon] / [V3Icons.of].
+/// Recolours every monochrome icon via `BlendMode.srcIn` **except** `free` and
+/// `flag` (plus semantic green `up`/`down`), which keep their baked design
+/// colours unless `color` is passed directly to [V3Icon] / [V3Icons.of].
+/// When no [V3IconTheme] ancestor is mounted, [of] returns [fallback]
+/// (`V3Colors.ink` by default, or `V3Colors.graphite` for `chevron-up`, `rest`,
+/// and `refresh` via [V3IconSpec.defaultColor]).
 class V3IconTheme extends InheritedWidget {
   final Color color;
 
@@ -129,6 +135,10 @@ class V3IconTheme extends InheritedWidget {
 
   static Color? maybeOf(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<V3IconTheme>()?.color;
+  }
+
+  static Color of(BuildContext context, {Color fallback = V3Colors.ink}) {
+    return maybeOf(context) ?? fallback;
   }
 
   @override
@@ -154,7 +164,10 @@ abstract final class V3Icons {
         V3IconKey.chevronDown: const V3IconSpec.svg('chevron-down.svg'),
         V3IconKey.chevronLeft: const V3IconSpec.svg('chevron-left.svg'),
         V3IconKey.chevronRight: const V3IconSpec.svg('chevron-right.svg'),
-        V3IconKey.chevronUp: const V3IconSpec.svg('chevron-up.svg'),
+        V3IconKey.chevronUp: const V3IconSpec.svg(
+          'chevron-up.svg',
+          defaultColor: V3Colors.graphite,
+        ),
         V3IconKey.clock: const V3IconSpec.svg('clock.svg'),
         V3IconKey.close: const V3IconSpec.svg('close.svg'),
         V3IconKey.doc: const V3IconSpec.svg('doc.svg'),
@@ -163,12 +176,14 @@ abstract final class V3Icons {
         V3IconKey.flag: const V3IconSpec.svg(
           'flag.svg',
           preservesBakedColor: true,
+          defaultColor: null,
         ),
         V3IconKey.flame: const V3IconSpec.svg('flame.svg'),
         V3IconKey.folder: const V3IconSpec.svg('folder.svg'),
         V3IconKey.free: const V3IconSpec.svg(
           'free.svg',
           preservesBakedColor: true,
+          defaultColor: null,
         ),
         V3IconKey.gift: const V3IconSpec.svg('gift.svg'),
         V3IconKey.handover: const V3IconSpec.svg('handover.svg'),
@@ -178,9 +193,15 @@ abstract final class V3Icons {
         V3IconKey.more: const V3IconSpec.svg('more.svg'),
         V3IconKey.note: const V3IconSpec.svg('note.svg'),
         V3IconKey.plus: const V3IconSpec.svg('plus.svg'),
-        V3IconKey.refresh: const V3IconSpec.svg('refresh.svg'),
+        V3IconKey.refresh: const V3IconSpec.svg(
+          'refresh.svg',
+          defaultColor: V3Colors.graphite,
+        ),
         V3IconKey.repeat: const V3IconSpec.svg('repeat.svg'),
-        V3IconKey.rest: const V3IconSpec.svg('rest.svg'),
+        V3IconKey.rest: const V3IconSpec.svg(
+          'rest.svg',
+          defaultColor: V3Colors.graphite,
+        ),
         V3IconKey.savings: const V3IconSpec.svg('savings.svg'),
         V3IconKey.search: const V3IconSpec.svg('search.svg'),
         V3IconKey.settings: const V3IconSpec.svg('settings.svg'),
@@ -196,7 +217,7 @@ abstract final class V3Icons {
             kind: _V3CodeIconKind.up,
             color: color,
           ),
-          defaultCodeColor: V3Colors.good,
+          defaultColor: V3Colors.good,
           preservesBakedColor: true,
         ),
         V3IconKey.down: V3IconSpec.painted(
@@ -204,7 +225,7 @@ abstract final class V3Icons {
             kind: _V3CodeIconKind.down,
             color: color,
           ),
-          defaultCodeColor: V3Colors.good,
+          defaultColor: V3Colors.good,
           preservesBakedColor: true,
         ),
         V3IconKey.tick: V3IconSpec.painted(
@@ -212,7 +233,7 @@ abstract final class V3Icons {
             kind: _V3CodeIconKind.tick,
             color: color,
           ),
-          defaultCodeColor: V3Colors.ink,
+          defaultColor: V3Colors.ink,
         ),
       });
 
@@ -302,13 +323,15 @@ class V3Icon extends StatelessWidget {
     );
 
     final spec = icon.spec;
-    final ambientColor = V3IconTheme.maybeOf(context);
 
     if (spec.isCodeDrawn) {
       final paintColor = color ??
           (spec.preservesBakedColor
-              ? (spec.defaultCodeColor ?? V3Colors.good)
-              : (ambientColor ?? spec.defaultCodeColor ?? V3Colors.ink));
+              ? (spec.defaultColor ?? V3Colors.good)
+              : V3IconTheme.of(
+                  context,
+                  fallback: spec.defaultColor ?? V3Colors.ink,
+                ));
       final painted = SizedBox(
         width: size,
         height: size,
@@ -326,13 +349,17 @@ class V3Icon extends StatelessWidget {
       );
     }
 
-    // Every exported SVG is treated as recolourable via BlendMode.srcIn
-    // (normalising #111111 and #5F5F5F/#9A9A96 exports to color / ambient / ink)
-    // EXCEPT `free` (#56933A) and `flag` (#B3430F), which keep their baked
-    // design colours unless `color` is passed explicitly.
+    // Every monochrome SVG resolves a sensible default via V3IconTheme.of
+    // (`ink`, or `graphite` for `chevron-up`, `rest`, and `refresh` as drawn in
+    // Figma `486:8639`) EXCEPT `free` (#56933A) and `flag` (#B3430F), which
+    // preserve their baked colours unless `color` is passed explicitly.
     final Color? filterColor = spec.preservesBakedColor
         ? color
-        : (color ?? ambientColor ?? V3Colors.ink);
+        : (color ??
+              V3IconTheme.of(
+                context,
+                fallback: spec.defaultColor ?? V3Colors.ink,
+              ));
     final filter = filterColor != null
         ? ColorFilter.mode(filterColor, BlendMode.srcIn)
         : null;
@@ -395,7 +422,7 @@ class _V3CodeIconPainter extends CustomPainter {
       case _V3CodeIconKind.tick:
         path
           ..moveTo(dx + 5.5 * scale, dy + 12.5 * scale)
-          ..lineTo(dx + 10.0 * scale, dy + 17.0 * scale)
+          ..lineTo(dx + 9.5 * scale, dy + 16.5 * scale)
           ..lineTo(dx + 18.5 * scale, dy + 7.5 * scale);
     }
     canvas.drawPath(path, paint);

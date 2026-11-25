@@ -23,6 +23,7 @@ class V3Scaffold extends StatelessWidget {
   final bool scrollable;
   final bool hasBottomNav;
   final double headerGap;
+  final double? topPadding;
   final Color backgroundColor;
 
   const V3Scaffold({
@@ -34,6 +35,7 @@ class V3Scaffold extends StatelessWidget {
     this.scrollable = true,
     this.hasBottomNav = true,
     this.headerGap = V3Space.md,
+    this.topPadding,
     this.backgroundColor = V3Colors.bg,
   });
 
@@ -57,7 +59,7 @@ class V3Scaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPad = topPaddingFor(context);
+    final topPad = topPadding ?? topPaddingFor(context);
     final bottomPad = bottomClearanceFor(context, hasBottomNav: hasBottomNav);
 
     Widget content;
