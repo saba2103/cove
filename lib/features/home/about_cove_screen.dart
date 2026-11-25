@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,7 @@ import '../../core/widgets/cove_sync_tick.dart';
 import '../../sync/crypto/deterministic_home_icon.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../v3/gallery/v3_gallery_screen.dart';
 import '../auth/auth_controller.dart';
 import '../profile/currency_selector_sheet.dart';
 import '../profile/edit_home_dialog.dart';
@@ -612,15 +614,31 @@ class AboutCoveScreen extends ConsumerWidget {
           Center(
             child: Column(
               children: [
-                Text(
-                  'Cove v3-alpha.1 (3) · Designed for Two',
-                  textAlign: TextAlign.center,
-                  style: CoveType.rowSub.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: cv.textSecondary,
-                    letterSpacing: 0.5,
+                if (kDebugMode)
+                  GestureDetector(
+                    key: const ValueKey<String>('about_version_debug_tap'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => V3DebugGallery.pushIfDebug(context),
+                    child: Text(
+                      'Cove v3-alpha.1 (3) · Designed for Two',
+                      textAlign: TextAlign.center,
+                      style: CoveType.rowSub.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: cv.textSecondary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    'Cove v3-alpha.1 (3) · Designed for Two',
+                    textAlign: TextAlign.center,
+                    style: CoveType.rowSub.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: cv.textSecondary,
+                      letterSpacing: 0.5,
+                    ),
                   ),
-                ),
                 const SizedBox(height: CoveSpace.xs),
                 Text(
                   'Crafted with love for the two of you ❤️',

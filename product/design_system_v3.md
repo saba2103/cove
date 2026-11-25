@@ -7,14 +7,50 @@
 
 ## 1. Architecture & Non-Negotiable Rules
 
-1. **Light Only**: Cove v3 has no dark mode. Every v3 token in `design/tokens.v3.json` holds a single light value and compiles to `abstract final` `const` classes (`V3Colors`, `V3Radius`, `V3Space`, `V3Size`, `V3Shadow`, `V3Motion`).
+1. **Light Only**: Cove v3 has no dark mode. Every v3 token in `design/tokens.v3.json` holds a single light value and compiles to `abstract final` `const` classes (`V3Colors`, `V3Radius`, `V3Space`, `V3Size`, `V3Shadow`, `V3Motion`, `V3TypeTokens`).
 2. **Zero Literals in `lib/v3/**`**: Enforced from day one by [`tool/style_gate.dart`](../tool/style_gate.dart). No raw `Color(0x...)`, `fontSize:`, or `BorderRadius.circular(...)` is allowed anywhere under `lib/v3/**` (except the generated `lib/v3/theme/v3_tokens.dart`), and `lib/v3/**` paths are forbidden in `tool/style_allowlist.txt`. All rounded corners use `CoveShape` (`100%` squircle smoothing).
 3. **Typography Families**: `Urbanist` (`400`/`500`/`600`/`700`) for UI prose and labels; `SpaceMonoCove` (`400`/`500`/`600`/`700`, Saba's custom OFL family with native `₹` across all weights) for every figure and mono caps label.
 4. **Raw Figma Values Preserved**: Where a raw Figma colour misses its WCAG 2.2 AA floor, the raw token is kept untouched in `design/tokens.v3.json` for decorative use only, and a nearest hue-preserving passing token is added alongside it and enforced by [`tool/check_contrast.py`](../tool/check_contrast.py).
 
 ---
 
-## 2. WCAG 2.2 AA Contrast Substitution Table (for Figma Sync)
+## 2. Component Catalogue (`V3.0b` – `V3.0f`)
+
+Every v3 primitive built across Phase 0, its source file, constructor parameters, and live Figma node in `mElI3UntWaY9jLoFjymoA8`:
+
+| Component | File | Key Parameters | Figma Node(s) |
+|---|---|---|---|
+| `V3Text` | [`lib/v3/theme/v3_type.dart`](../lib/v3/theme/v3_type.dart) | Static `TextStyle` getters (`pageTitle`, `sheetTitle`, `headline`, `rowTitle`, `cardTitle`, `planTitle`, `pill`, `secondary`, `small`, `widgetCaps`, `tinyCaps`, `monoHero`, `monoWidget`, `monoCard`, `monoBig`, `monoAmount`, `monoRow`, `monoCaps`, `monoSmall`); caller supplies `color` | `486:7974`, `486:11462`, `486:13469`, `486:14073` (snapped to handoff scale `13/15/17` & `22/26/32/42`, `>= 12dp` floor) |
+| `CoveAmount` | [`lib/v3/widgets/cove_amount.dart`](../lib/v3/widgets/cove_amount.dart) | `amount`, `style`, `color`, `compact` (`false` full `en-IN` / `true` `K` & `L`), `symbol` (`'₹'`), `textAlign`, `maxLines` (`50%` `₹` when `fontSize >= 40dp`, `U+2212` `−` for negatives) | `486:10582` (hero), `486:11060` (widget), `486:14084` (sheet), `486:7986` (row) |
+| `V3Scaffold` | [`lib/v3/widgets/v3_scaffold.dart`](../lib/v3/widgets/v3_scaffold.dart) | `header`, `body`, `bottomBar`, `controller`, `scrollable`, `hasBottomNav`, `headerGap`, `backgroundColor` (`V3Colors.bg`, `20dp` side margin, `64dp` safe-area header top, `104dp + bottomInset` nav clearance, `CoveMaxWidth` `420dp`) | `486:11462` (`Home`), `486:12083` (`Money`), `486:26276` (`Time`), `486:11950` (`More`) |
+| `V3PageHeader` | [`lib/v3/widgets/v3_page_header.dart`](../lib/v3/widgets/v3_page_header.dart) | `title`, `subtitle`, `trailing` | `486:11464` (`Home`), `486:13471` (`Spends`), `486:11953` (`More`) |
+| `V3HeaderMonthPill` | [`lib/v3/widgets/v3_page_header.dart`](../lib/v3/widgets/v3_page_header.dart) | `label`, `onTap`, `semanticLabel` (`38dp` `r19` white pill inside `48×48dp` target) | `486:13472` (`Spends` month pill) |
+| `V3HeaderIconButton` | [`lib/v3/widgets/v3_page_header.dart`](../lib/v3/widgets/v3_page_header.dart) | `icon`, `semanticLabel`, `onTap`, `filled`, `circleDiameter`, `foregroundColor`; `.add(...)`, `.settings(...)` (`36dp` / `40dp` visual inside `48×48dp` target) | `486:8139` (`Button / Add (small)`), `486:11470` (`Home` settings), `486:13476` (`Spends` search) |
+| `V3WidgetCard` | [`lib/v3/widgets/v3_widget_card.dart`](../lib/v3/widgets/v3_widget_card.dart) | `variant` (`paper`, `mist`, `burnt`, `goodTint`), `child`, `padding` (`14dp`), `onTap`, `semanticLabel` (`14dp` squircle) | `486:11478` (`Home` widgets), `486:11123` (`burnt`), `486:10496` (`goodTint` / `mist`) |
+| `V3Sheet` & `V3SheetBackdrop` | [`lib/v3/widgets/v3_sheet.dart`](../lib/v3/widgets/v3_sheet.dart) | `capsLabel`, `title`, `topBar`, `child`, `showGrabber`, `onDismiss`, `backgroundColor`; static `V3Sheet.show(...)` (`24dp` top squircle, `36×4dp` grabber, `42%` ink scrim, drag-to-dismiss, `viewInsets.bottom` lift) | `486:11897` / `486:11901` (`Add picker`), `486:14073` / `486:14076` (`Edit spend`) |
+| `V3Section` | [`lib/v3/widgets/v3_section.dart`](../lib/v3/widgets/v3_section.dart) | `label`, `readout`, `trailing`, `onReadoutTap`, `strongRule` (`1dp` `ink`), `uppercase`, `showRule` (`44dp` height) | `486:7987` (`Section header` in `Components` `486:7974`), `486:11922` |
+| `V3Button` | [`lib/v3/widgets/v3_button.dart`](../lib/v3/widgets/v3_button.dart) | `label`, `onPressed`, `variant` (`primary`, `secondary`, `quiet`), `size` (`regular` `54dp`, `compact` `48dp`, `small` `36dp` in `48dp` target), `outlined`, `leading`, `trailing`, `foregroundColor`, `expand`, `semanticLabel` | `486:14126` (`Save changes`), `486:14144` / `486:14146` (`Delete this spend?`), `486:11710` / `486:11712` (`Missed a payment`), `486:8135` (`See all →`) |
+| `V3Chip` | [`lib/v3/widgets/v3_chip.dart`](../lib/v3/widgets/v3_chip.dart) | `label`, `selected`, `onSelected`, `variant` (`choice`, `.solid`), `leading`, `hasLeadingAvatar`, `count`, `semanticLabel` (`36dp` `r18` pill in `48×48dp` target) | `486:14108` (`Category` choice chips), `486:14089` (`Whose` avatar chip), `486:13504` (`Spends` solid sub-tabs) |
+| `V3Row` | [`lib/v3/widgets/v3_row.dart`](../lib/v3/widgets/v3_row.dart) | `title`, `subLine`, `trailing`, `leadingIcon` (`40dp` `r12` plate), `leading`, `iconPlateColor`, `showTopSeparator`, `topSeparatorColor`, `showSeparator`, `onTap`, `semanticLabel` (`64dp` two-line / `56dp` single-line) | `486:7981` (`Row` in `Components`), `486:11961` (`More` door rows), `486:13519` (`Spends` rows) |
+| `V3AvatarStack` | [`lib/v3/widgets/v3_avatar_stack.dart`](../lib/v3/widgets/v3_avatar_stack.dart) | `people` (`V3AvatarPerson`: `name`, `avatarUrl`, `imageProvider`; `.fromUserProfile`, `.fromPartnerProfile`), `size` (`s20`, `s24`, `s28`, `s32`), `overlap`, `ringColor`, `grayscale`, `onTap`, `semanticLabel` | `486:7976` (`Avatars` in `Components`), `486:11466` (`Home` header), `486:14091` (`Edit spend`) |
+| `V3Toast` & `V3ToastHost` | [`lib/v3/widgets/v3_toast.dart`](../lib/v3/widgets/v3_toast.dart) | `V3Toast(message, undoLabel, onUndo, onFocusChanged)`; `V3ToastHost(child, initialToast, autoDismiss, aboveNavBar)` (`42dp` `r22` `ink` pill `100dp` from bottom, `3.2s` default / `20s` accessible / focus-paused) | `486:16377` (`Toast` frame) |
+| `V3TickBar` | [`lib/v3/charts/v3_tick_bar.dart`](../lib/v3/charts/v3_tick_bar.dart) | `count`, `filledShare`, `color`, `unfilledColor`, `height`, `gap` (`4dp`), `expand`, `trackColor`, `trackPadding`, `semanticLabel` | `486:11051` (`Widget/Spent`), `486:8074` (`Tick bars` in `Components`), `486:16930` (`Loan`), `486:24198` (`Goal`) |
+| `V3SplitBars` | [`lib/v3/charts/v3_split_bars.dart`](../lib/v3/charts/v3_split_bars.dart) | `items` (`V3SplitBarItem`: `label`, `amount`, `barColor`, `amountColor`, `labelColor`), `total`, `compactAmounts`, `semanticLabel` | `486:12096` (`Money` `486:12083`), `486:10496` (`Charts kit`) |
+| `V3ArcGauge` | [`lib/v3/charts/v3_arc_gauge.dart`](../lib/v3/charts/v3_arc_gauge.dart) | `progress`, `nextShare`, `center`, `centerSemanticValue`, `leftLabel`, `leftValue`, `rightLabel`, `rightValue`, `fillColor`, `trackColor`, `semanticLabel` | `486:11155` (`Widget/Goals` inside `Home` `486:11462` & `Charts kit` `486:10496`) |
+| `V3TimeStrip` | [`lib/v3/charts/v3_time_strip.dart`](../lib/v3/charts/v3_time_strip.dart) | `pinHour`, `startHour` (`18`), `endHour` (`23`), `ticksPerHour` (`6`), `bubbleLabel`, `semanticLabel` | `486:11061` / `486:11480` (`Widget/Next plan` in `486:10496` & `486:11462`) |
+| `V3DayRing` | [`lib/v3/charts/v3_day_ring.dart`](../lib/v3/charts/v3_day_ring.dart) | `remainingShare`, `isDone`, `isUrgent`, `doneTone` (`burnt`, `good`), `timeLeftText`, `onTap`, `semanticLabel` | `486:11283` (`To do` `486:11284`, `Running out` `486:11332`, `Done` `486:11381` in `486:10496`) |
+| `V3WeekDots` | [`lib/v3/charts/v3_week_dots.dart`](../lib/v3/charts/v3_week_dots.dart) | `states` (`ticked`, `today`, `empty`), `dayLabels`, `dotSize` (`16dp`), `semanticLabel` | `486:11302` / `486:11395` (`Widget/Habits` in `486:10496` & `486:11462`) |
+| `V3Candles` | [`lib/v3/charts/v3_candles.dart`](../lib/v3/charts/v3_candles.dart) | `counts`, `paidCount`, `solidCount`, `color` (`.onBurnt` factory), `showCurrentDot`, `semanticLabel` | `486:11123` / `486:11130` (`Widget/Loan-free` in `486:10496` & `486:11462`) |
+| `V3FreeStrip` | [`lib/v3/charts/v3_free_strip.dart`](../lib/v3/charts/v3_free_strip.dart) | `slots` (`quiet`, `plan`, `routine`, `freeTogether`), `nowIndex`, `showAxisLabels`, `showLegend`, `semanticLabel` | `486:26294` (`Time` `486:26276`), `486:26489` (`Calendar · Day`) |
+| `V3GrowthBars` | [`lib/v3/charts/v3_growth_bars.dart`](../lib/v3/charts/v3_growth_bars.dart) | `pastPutIn`, `pastWorth`, `futureWorth`, `maxBars` (`17`), `projectionSuffix`, `startLabel`, `endLabel`, `semanticLabel` | `486:10801` (`486:10496`), `486:23715` (`Savings · Portfolio` `486:23678`) |
+| `V3Nav` & `V3NavBackScope` | [`lib/v3/shell/v3_nav.dart`](../lib/v3/shell/v3_nav.dart) | `V3Nav(selected, onSelect, onAdd, includeMargins)`; `V3NavBackScope(selected, onSelect, child, onShowExitHint)` | `486:7996` (`Active=Home` `486:7997`, `Active=Money` `486:8016`, `Active=Time` `486:8035`, `Active=More` `486:8054`) |
+| `V3Icons`, `V3Icon`, `V3IconTheme` | [`lib/v3/widgets/v3_icons.dart`](../lib/v3/widgets/v3_icons.dart) | `V3Icons.entries` (`46` `V3IconKey` → `V3IconSpec`: `43` SVGs + code-drawn `up`, `down`, `tick`); `V3Icon(icon, size, color, semanticLabel, excludeFromSemantics)`; `V3IconTheme(color, child)` | `486:8639` (`Cove · Icons`), `486:34425` (`Isometric icons (draft for review)`) |
+| `V3Illustration` | [`lib/v3/widgets/v3_illustration.dart`](../lib/v3/widgets/v3_illustration.dart) | `name`, `size` (`64` / `140` / `200dp`), `width`, `height`, `semanticLabel`, `excludeFromSemantics` (shows `assets/v3/illustrations/<name>.{svg,webp,png}` when bundled, dashed squircle placeholder in non-release, throws `FlutterError` if missing in `kReleaseMode`) | `486:35617` (`Home · Day one`), `486:11744` (`Month end`), handoff `02-design/components.md` (`S 64 · M 140 · L 200`) |
+| `V3GalleryScreen` & `V3DebugGallery` | [`lib/v3/gallery/v3_gallery_screen.dart`](../lib/v3/gallery/v3_gallery_screen.dart) | `V3DebugGallery.pushIfDebug(context)` (`kDebugMode`-gated route `/debug/v3-gallery`, reachable from `AboutCoveScreen` version tap in debug; unreachable in release) | Debug review harness across `486:7974`, `486:10496`, `486:8639` |
+
+---
+
+## 3. WCAG 2.2 AA Contrast Substitution Table (from `V3.0a`, for Figma Sync)
 
 Surfaces checked in [`tool/check_contrast.py`](../tool/check_contrast.py):
 - **`bg`**: `#e8e8e8` (page canvas — darkest surface, so anything clearing on `bg` also clears with higher contrast on `mist` and `paper`)
@@ -49,6 +85,8 @@ Floors:
   - `money.billsText` (`#396d77`): `4.72:1` / `5.26:1` / `5.79:1`
   - `color.paper` (`#ffffff`) on `color.ink` (`#111111`): `18.88:1`
   - `color.paper` (`#ffffff`) on `color.burnt` (`#b3430f`): `5.64:1`
+  - `color.toastUndo` (`#f2b68f`) on `color.ink` (`#111111`): `10.75:1`
+  - `status.goodText` (`#3f7a2a`) on `color.goodTint` (`#eef4ea`): `4.66:1`
 - **Meaningful non-text marks (`>= 3.0:1` on `bg` / `mist` / `paper`)**:
   - `status.good` (`#56933a`): `3.04:1` / `3.39:1` / `3.73:1`
   - `category.travel` (`#165695`): `6.12:1` / `6.81:1` / `7.50:1`
@@ -60,7 +98,7 @@ Floors:
 
 ---
 
-## 3. Typography (`V3Text` in `lib/v3/theme/v3_type.dart`)
+## 4. Typography (`V3Text` in `lib/v3/theme/v3_type.dart`)
 
 Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"type"`):
 - **Words (`Urbanist`, `fontFamilyFallback: ['SpaceMonoCove']`)**: `13 / 15 / 17`, display `22 / 26 / 32 / 42`, nothing under `12` (`caps` `12` SemiBold/Bold, `+7%` to `+8%` tracking).
@@ -69,7 +107,7 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
 | `V3Text` Style | Family | Weight | Figma Size | Final Token Size | Tracking | Notes |
 |---|---|---|---|---|---|---|
 | `pageTitle` | `Urbanist` | `700` (Bold) | `32` | **`32`** | `-0.48dp` (`-1.5%`) | Unchanged (display step) |
-| `sheetTitle` | `Urbanist` | `700` (Bold) | `28` | **`26`** | `-0.39dp` (`-1.5%`) | Snapped `28 → 26` (display step; `486:11904` sheet title) |
+| `sheetTitle` | `Urbanist` | `700` (Bold) | `28` | **`26`** | `-0.26dp` (`-1.0%`) | Snapped `28 → 26` (display step; `486:11904` sheet title) |
 | `headline` | `Urbanist` | `600` (SemiBold) | `26` | **`26`** | `0` | Unchanged (display step, height `1.18`) |
 | `planTitle` | `Urbanist` | `700` (Bold) | `20` | **`22`** | `-0.22dp` (`-1%`) | Snapped `20 → 22` (display step) |
 | `rowTitle` | `Urbanist` | `600` (SemiBold) | `17` | **`17`** | `0` | Unchanged (word step `17/20`) |
@@ -90,59 +128,14 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
 
 ---
 
-## 4. Amounts (`formatCoveAmount` & `CoveAmount`)
+## 5. Icons, Illustrations & Debug Gallery (`V3.0f`)
 
-- **Full (hero) mode (`compact: false`, default)**: `en-IN` grouping (`₹38,420`, `₹5,50,000`, `₹1,00,00,000`), `.00` omitted for whole numbers.
-- **Short (compact) mode (`compact: true`)**:
-  - `< ₹1,000`: whole number rounded half-up (`₹0`, `₹842`, `₹999`; `999.5 → ₹1K`).
-  - `₹1,000` to `₹99,999`: `K` with 1 decimal, trailing `.0` dropped (`₹1K`, `₹19K`, `₹38.4K`; `99,950..99,999 → ₹1L`).
-  - `₹1,00,000` to `₹9,99,999`: `L` with up to 2 decimals, trailing zeros dropped (`₹1L`, `₹1.46L`, `₹5.1L`; `9,99,500..9,99,999 → ₹10L`).
-  - `>= ₹10,00,000`: `L` with 1 decimal, trailing `.0` dropped (`₹10L`, `₹23.3L`, `₹100L`).
-- **Negatives**: true minus `U+2212` (`−`) before the currency symbol (`−₹2.3K`), colour applied by caller.
-- **`CoveAmount` (`lib/v3/widgets/cove_amount.dart`)**: renders `₹` at `50%` of digit `fontSize` when `fontSize >= 40dp` and `100%` below `40dp`, always in `SpaceMonoCove` with tabular figures, scaling with `MediaQuery.textScalerOf(context)`.
-- **Percent shares (`largestRemainderShares`)**: Hamilton largest-remainder whole-number shares summing to `100`.
-
----
-
-## 5. Core Surfaces & Interactive Primitives (`lib/v3/widgets/`)
-
-All v3 surfaces use `CoveShape` (`100%` squircle smoothing) for rounded corners, respect system text scaling, and enforce `>= 48×48dp` (`V3Size.minTapTarget`) hit targets with `Semantics` roles and tap actions:
-
-- **`V3Scaffold` (`v3_scaffold.dart`)**: `V3Colors.bg` (`#E8E8E8`) canvas, `20dp` (`V3Space.pageMargin`) side margins, safe-area-aware header slot starting `64dp` (`V3Space.headerTop`) from the top (`max(64, topInset + 16)`), bottom nav scroll clearance (`V3Space.navClearance + bottomInset`), and `CoveMaxWidth` (`420dp`) centring on viewports `>= 600dp`.
-- **`V3PageHeader` (`v3_page_header.dart`)**: `V3Text.pageTitle` (`Semantics(header: true)`) on the left with optional `V3HeaderMonthPill` (`38dp`, `r19`, `14dp` chevron; `486:13472`), `V3AvatarStack`, or `V3HeaderIconButton` (`+` = `36×36dp` white circle + `14×14dp` `2dp` burnt `#B3430F` cross inside a `48×48dp` target per `486:8139`; `settings` = `22dp` `graphite` icon per `486:11470`) on the right.
-- **`V3WidgetCard` (`v3_widget_card.dart`)**: `14dp` (`V3Radius.card`) squircle card with variants `paper` (`#FFFFFF`), `mist` (`#F4F4F2`), `burnt` (`#B3430F`, white text), and `goodTint` (`#EEF4EA`, `16.87:1` ink / `4.66:1` `goodText`), plus optional Material ripple and `Semantics(button: true)`.
-- **`V3Sheet` & `V3SheetBackdrop` (`v3_sheet.dart`)**: bottom sheet with `24dp` (`V3Radius.sheet`) squircle top corners, `10dp + 4dp + 14dp = 28dp` visual grabber zone (`36×4dp` `V3Colors.midMark` bar with overlaid `104×48dp` accessible handle; `486:11901`, `486:14076`), `26dp` Bold `V3Text.sheetTitle`, optional `topBar` (`<` + centred title), `34dp` (`V3Space.sheetBottom`) bottom inset, `42%` ink scrim (`V3Colors.scrim`), downward drag-to-dismiss, `340ms` (`V3Motion.sheet`) curve, and keyboard-aware `MediaQuery.viewInsetsOf(context).bottom` lift.
-- **`V3Section` (`v3_section.dart`)**: `1dp` `V3Colors.ink` top rule, `44dp` (`V3Size.sectionHeight`) height below the rule, sentence-case Bold `17dp` `ink` title on the left + optional `13dp` Regular `SpaceMonoCove` `graphite` readout on the right (`486:7987`, `486:11922`; optional `uppercase: true` mode).
-- **`V3Button` (`v3_button.dart`) & `V3Chip` (`v3_chip.dart`)**: squircle pills via `CoveShape`. `V3Button` supports `primary` (`54dp` `r27` `V3Colors.burnt` fill + white `17dp` SemiBold text; `486:14126`), `secondary` (`54dp` `r27` borderless white `V3Colors.paper` fill on `bg` per `486:14146`, or `outlined: true` `1dp` `midMark` border on white cards per `486:11712`), and `quiet` (`13dp` SemiBold `midText` + optional `14dp` arrow per `486:8135`), plus `compact` (`48dp` `r24`) and `small` (`36dp` `r18` inside `48dp` target) sizes and `0.35` disabled opacity. `V3Chip` (`36dp` `r18` `px-14` inside a `48×48dp` hit target; `486:14108`) defaults to `choice` (selected = white `paper` + `1.5dp` `ink` border + `15dp` SemiBold `ink`; unselected = transparent + `1dp` `midMark` border + `15dp` Medium `graphite`), with `hasLeadingAvatar: true` (`r16`, `pl-4` for `24dp` avatars; `486:14089`) and `V3Chip.solid` (selected = `ink` fill + white text; unselected = `mist` fill; `486:13504`).
-- **`V3Row` (`v3_row.dart`)**: `64dp` (`V3Size.rowHeight`) standard two-line height (`56dp` `V3Size.rowMinHeight` single-line; `486:7981`), `V3Text.rowTitle`, optional `15dp` Medium `V3Text.secondary` sub-line, trailing widget (`V3Text.monoAmount` `17dp` Regular for row amounts), configurable `showTopSeparator` / `showSeparator` (`1dp` `V3Colors.line`), adaptive `CoveReflowRow` stacking when text is scaled, and optional `40×40dp` (`V3Size.iconPlate`) white squircle icon plate (`12dp` `V3Radius.iconPlate`).
-- **`V3AvatarStack` (`v3_avatar_stack.dart`)**: 1 or 2 overlapping circular avatars across `20dp` (`s20`), `24dp` (`s24`), default **`28dp` (`s28`)**, and `32dp` (`s32`), with configurable overlap (`6dp` default, `2dp` separator ring) and a default luminance grayscale `ColorFilter` matching Figma's black-and-white portraits (`486:7976`). Profile photos already exist in the data layer on **`UserProfileState.avatarUrl`** (`lib/features/profile/user_profile_controller.dart`) and **`PartnerProfileState.avatarUrl`** (`lib/features/profile/partner_profile_controller.dart`); `V3AvatarPerson` resolves photos from both profile states and falls back cleanly to uppercase initials (`V3Colors.ink` / `V3Colors.graphite`) when unset or offline.
-- **`V3Toast` & `V3ToastHost` (`v3_toast.dart`)**: `42dp` (`V3Size.toastHeight`) visual height, `22dp` (`V3Radius.toast`) `V3Colors.ink` squircle pill (`18dp` horizontal padding, `100dp` from bottom = `16dp` above the `64dp` nav bar; `486:16377`) with white `15dp` Medium `V3Text.secondary` copy and `15dp` Bold `#F2B68F` (`V3Colors.toastUndo`, `10.75:1` on `ink`) `Undo` button (`>= 48×48dp` via `3dp` vertical overhang), reusing `CoveToastEntry` and WCAG 2.2.1 focus-pause + `20s` accessible-navigation extension (`3.2s` default).
-
----
-
-## 6. Pure Charts Kit (`lib/v3/charts/`)
-
-All nine v3 chart primitives take 100% of their figures and labels as constructor parameters (zero repository/provider access, zero invented data), expose spoken `Semantics` labels stating the figures in words, use `smoothCornerPath` / `CoveShape` for rounded geometry, and animate fills over `V3Motion.chart` (`220ms`, `V3Motion.easing`) via `V3ChartTween` while snapping immediately with zero animation when `MediaQuery.disableAnimationsOf(context)` is `true` (Reduce Motion):
-
-| Widget | File | Key Parameters | Figma Source Nodes | Accessibility & Deliberate Substitutions |
-|---|---|---|---|---|
-| `V3TickBar` | `v3_tick_bar.dart` | `count`, `filledShare`, `color`, `unfilledColor`, `height`, `gap` (`4dp`), `expand`, `trackColor` | `486:11051` (`Widget/Spent`), `486:16930` (`Loan`), `486:24198` (`Goal`) | Speaks `%` filled and `k of count ticks`; compresses pitch automatically on narrow `320dp` viewports so `71+` hairlines never overflow. |
-| `V3SplitBars` | `v3_split_bars.dart` | `items` (`label`, `amount`, `barColor`, `amountColor`, `labelColor`), `total`, `compactAmounts` | `486:12096` (`Money` `486:12083`), `486:10496` | Speaks every slice's formatted `K`/`L` figure and `largestRemainderShares` `%`; uses `goodTextOnBg`, `midMark`, and `billsFillMark` for WCAG 2.2 AA contrast on `bg`. |
-| `V3ArcGauge` | `v3_arc_gauge.dart` | `progress`, `nextShare`, `leftLabel`, `leftValue`, `rightLabel`, `rightValue`, `center` | `486:11155` (`Widget/Goals` inside `486:11462` & `486:10496`) | Shallow circular chord (`s = 54/321 * W`) with `5dp` `good` fill and `2dp` `line` track; uses `graphite` (`5.80:1` on `mist`) for endpoint captions instead of raw `mid`. |
-| `V3TimeStrip` | `v3_time_strip.dart` | `pinHour`, `startHour` (`18`), `endHour` (`23`), `ticksPerHour` (`6`) | `486:11061` / `486:11480` (`Widget/Next plan`) | Edge-clamps the `24dp` `ink` squircle bubble (`r7`) while keeping the pointer tip aligned over the `2.5dp` `burnt` pin; speaks event time and window bounds. |
-| `V3DayRing` | `v3_day_ring.dart` | `remainingShare`, `isDone`, `isUrgent`, `doneTone` (`burnt`/`good`), `onTap` | `486:11283` (`To do` `486:11284`, `Running out` `486:11332`, `Done` `486:11381`) | `>= 85×85dp` (`>= 48dp` floor) circular button when interactive; speaks done / remaining `%` / urgent warning. |
-| `V3WeekDots` | `v3_week_dots.dart` | `states` (`ticked`, `today`, `empty`), `dayLabels`, `dotSize` (`16dp`) | `486:11302` / `486:11395` (`Widget/Habits`) | Empty day circles use `V3Colors.midMark` (`#848480`, `3.75:1` on `paper`) instead of raw `ghost` (`1.86:1`) to satisfy WCAG 1.4.11; speaks ticked count, today, and per-day state. |
-| `V3Candles` | `v3_candles.dart` | `counts`, `paidCount`, `solidCount`, `color` / `.onBurnt`, `showCurrentDot` | `486:11123` / `486:11130` (`Widget/Loan-free`) | Faint paid (`0.30`), solid to-go (`1.0` + `6.3dp` top dot), and soft far-future (`0.62`) squircle bars; speaks total, paid, and remaining periods. |
-| `V3FreeStrip` | `v3_free_strip.dart` | `slots` (`quiet`, `plan`, `routine`, `freeTogether`), `nowIndex`, `showAxisLabels`, `showLegend` | `486:26276` → `486:26294` (`Time`), `486:26489` (`Calendar · Day`) | Encodes slot types redundantly by height (`14 / 20 / 27 / 30 / 34dp`) and colour (`ghost / graphite / good / ink / burnt`); axis uses `midText` (`4.56:1` on `bg`). |
-| `V3GrowthBars` | `v3_growth_bars.dart` | `pastPutIn`, `pastWorth`, `futureWorth`, `maxBars` (`17`), `projectionSuffix`, `startLabel`, `endLabel` | `486:10801` (`486:10496`), `486:23715` (`Savings · Portfolio`) | Solid `5dp` `V3Colors.good` (`3.73:1` on `paper`) growth bars + dotted projection + `Today` squircle pill; speaks put-in, today worth, and projected worth in short `K`/`L` form. |
-
----
-
-## 7. Icons & Floating Shell Navigation (`lib/v3/widgets/v3_icons.dart` & `lib/v3/shell/`)
-
-- **`V3Icons` & `V3IconKey` (`lib/v3/widgets/v3_icons.dart`)**: typed registry for all 43 cleaned SVGs in `assets/v3/icons/` rendered via `flutter_svg` without mutating SVG root `viewBox` attributes. Requires either a non-empty `semanticLabel` or `excludeFromSemantics: true`. Passing `color` applies a `BlendMode.srcIn` `ColorFilter` (recolouring single-hue two-tone icons like `home.svg`/`money.svg` and recolouring `plus.svg` from `#111111` to white on the burnt Add circle), while omitting `color` preserves baked design colours (`#56933A` on `free.svg`, `#B3430F` on `flag.svg`, `#5F5F5F` on `chevron-up`/`rest`/`refresh`, `#111111` elsewhere).
-- **`V3Nav` & `V3NavBackScope` (`lib/v3/shell/v3_nav.dart`, Figma `486:7996`)**:
-  - **White pill bar (`Bar` `486:7998`)**: `64dp` (`V3Size.navBarHeight`), concentric stadium `r32` (`V3Radius.navBar`), `6dp` (`V3Space.navPadding`) inner moat, `V3Shadow.bar`, holding `Home` (`home.svg`), `Money` (`money.svg`), `Time` (`clock.svg`), and `More` (`more.svg`).
-  - **Active black pill (`Indicator` `486:7999`)**: `52dp` (`V3Size.navIndicatorHeight`), concentric `r26` (`V3Radius.navIndicator`), `V3Colors.ink` fill, `22dp` white icon + `15dp` SemiBold white label (`V3Text.pill`, `16dp` left / `18dp` right optical padding). Inactive places show `22dp` `ink` icons only. On compact `< 360dp` cover screens (`320dp`) or large text scales where the label would squeeze inactive places under `48dp`, collapses to a `52×52dp` black circle so all four places keep `>= 48×64dp` hit targets.
-  - **Detached Add circle (`Add` `486:8013`)**: separate `64×64dp` (`V3Size.addButton`) `V3Colors.burnt` circle `12dp` (`V3Space.gridGap`) to the right with `V3Shadow.addButton` and `24dp` (`V3Size.fabIcon`) white `plus.svg`, `Semantics(button: true, label: 'Add')`.
-  - **Motion & Clearance**: `200ms` (`V3Motion.navIndicator`, `V3Motion.easing`) glide between places (`Duration.zero` under Reduce Motion); `20dp` (`V3Space.pageMargin`) side and safe-area-aware bottom margins paired with `V3Scaffold.bottomClearanceFor` (`104dp + bottomInset`) so scrolled items never hide behind the bar; `V3NavBackScope` preserves Cove's shell Android back rules (`pop` pushed route → non-Home returns to `Home` → `2s` double-press exit on `Home`).
+- **`V3Icons` (`lib/v3/widgets/v3_icons.dart`, Figma `486:8639`)**:
+  - Typed registry (`V3Icons.entries`) mapping all `46` `V3IconKey` values: `43` cleaned SVGs in `assets/v3/icons/` plus `3` code-drawn `CustomPainter` icons (`up` and `down` green `#56933A` arrows, and `tick` centred checkmark, all at `1.5dp` stroke with round caps/joins).
+  - **Semantics**: `V3Icon` requires either a non-empty `semanticLabel` or `excludeFromSemantics: true`.
+  - **Colour rules**: Every exported SVG is recoloured with `ColorFilter.mode(color ?? V3IconTheme.maybeOf(context) ?? V3Colors.ink, BlendMode.srcIn)` (normalising `#111111`, `#5F5F5F` `chevron-up`/`rest`/`refresh`, and `#9A9A96` `arrow-right` exports, as well as single-colour stroke+fill shapes like `home` and `money`) **except `free` (`#56933A`) and `flag` (`#B3430F`)**, which preserve their baked design colours unless `color:` is passed explicitly.
+- **`V3Illustration` (`lib/v3/widgets/v3_illustration.dart`)**:
+  - Resolves `assets/v3/illustrations/<name>.{svg,webp,png}` at `V3Size.illustrationSmall` (`64dp`), `V3Size.illustrationMedium` (`140dp`), or `V3Size.illustrationLarge` (`200dp`).
+  - When an artwork file has not shipped yet, renders `V3IllustrationPlaceholder` (`14dp` `mist` squircle with `1.5dp` dashed `midMark` border and `SpaceMonoCove` `name` label) in debug/profile builds, and **throws a `FlutterError` in `kReleaseMode`** so a placeholder can never ship in release.
+- **`V3GalleryScreen` (`lib/v3/gallery/v3_gallery_screen.dart`)**:
+  - Gated behind `kDebugMode` via `V3DebugGallery.pushIfDebug(context)` (opened by tapping `'Cove v3-alpha.1 (3) · Designed for Two'` on `AboutCoveScreen` in debug builds; unreachable no-op in release).

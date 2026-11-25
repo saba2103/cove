@@ -274,8 +274,14 @@ abstract final class V3Size {
   static const double spentTrackHeight = 77.0;
   /// Outer diameter of V3DayRing (486:11294).
   static const double dayRing = 85.0;
+  /// Small illustration slot size (handoff components.md S 64).
+  static const double illustrationSmall = 64.0;
+  /// Medium day-one illustration slot size (handoff components.md M 140).
+  static const double illustrationMedium = 140.0;
   /// Canvas height of V3GrowthBars on the Worth now card (486:10807).
   static const double growthChartHeight = 170.0;
+  /// Large welcome/celebration illustration slot size (handoff components.md L 200).
+  static const double illustrationLarge = 200.0;
   /// Reference content width at 393dp viewport (393 - 2 * 20).
   static const double contentDesignWidth = 353.0;
   /// Figma reference frame width.

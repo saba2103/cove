@@ -71,13 +71,20 @@ void main() {
           .map((f) => f.uri.pathSegments.last)
           .toSet();
 
-      final mappedFiles = V3IconKey.values.map((k) => k.fileName).toSet();
+      final mappedFiles = V3IconKey.values
+          .map((k) => k.fileName)
+          .whereType<String>()
+          .toSet();
       expect(mappedFiles, equals(svgFiles));
 
       for (final key in V3IconKey.values) {
-        final f = File(key.assetPath);
-        expect(f.existsSync(), isTrue, reason: 'Missing ${key.assetPath}');
-        expect(f.lengthSync(), greaterThan(0));
+        if (key.isCodeDrawn) {
+          expect(key.spec.painterBuilder, isNotNull);
+        } else {
+          final f = File(key.assetPath!);
+          expect(f.existsSync(), isTrue, reason: 'Missing ${key.assetPath}');
+          expect(f.lengthSync(), greaterThan(0));
+        }
       }
     });
   });

@@ -158,7 +158,10 @@
     "avatarHero":          {"$type":"dimension","$value":"72dp","$description":"More profile hero avatar size (486:11955)."},
     "spentTrackHeight":    {"$type":"dimension","$value":"77dp","$description":"Mist tick-bar container height in Widget/Spent (486:11052)."},
     "dayRing":             {"$type":"dimension","$value":"85dp","$description":"Outer diameter of V3DayRing (486:11294)."},
+    "illustrationSmall":   {"$type":"dimension","$value":"64dp","$description":"Small illustration slot size (handoff components.md S 64)."},
+    "illustrationMedium":  {"$type":"dimension","$value":"140dp","$description":"Medium day-one illustration slot size (handoff components.md M 140)."},
     "growthChartHeight":   {"$type":"dimension","$value":"170dp","$description":"Canvas height of V3GrowthBars on the Worth now card (486:10807)."},
+    "illustrationLarge":   {"$type":"dimension","$value":"200dp","$description":"Large welcome/celebration illustration slot size (handoff components.md L 200)."},
     "contentDesignWidth":  {"$type":"dimension","$value":"353dp","$description":"Reference content width at 393dp viewport (393 - 2 * 20)."},
     "frameDesignWidth":    {"$type":"dimension","$value":"393dp","$description":"Figma reference frame width."},
     "maxContent":          {"$type":"dimension","$value":"420dp","$description":"Wide-screen content cap via CoveMaxWidth."}
