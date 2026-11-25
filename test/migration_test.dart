@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'drift/generated/schema.dart';
 import 'drift/generated/schema_v11.dart' as v11;
+import 'drift/generated/schema_v12.dart' as v12;
 
 class _FakeNotificationSink implements LocalNotificationSink {
   final List<RenderedNotification> shown = <RenderedNotification>[];
@@ -37,22 +38,46 @@ class _FakeNotificationSink implements LocalNotificationSink {
 
 /// Simulates a v11 `AppDatabase` instance (`schemaVersion == 11`, only the 17
 /// v11 tables) so `BackupSnapshotService.export()` and `.restore()` can be run
-/// against a real v11 schema without creating or querying v12 tables.
+/// against a real v11 schema without creating or querying v12+ tables.
 class _AppDatabaseAtV11 extends AppDatabase {
   _AppDatabaseAtV11(super.executor);
 
-  static const Set<String> _v12AddedTables = <String>{
+  static const Set<String> _postV11Tables = <String>{
     'local_pets',
     'local_pet_tags',
+    'local_home_layouts',
   };
 
   @override
   int get schemaVersion => 11;
 
   @override
-  Iterable<TableInfo<Table, Object?>> get allTables => super
-      .allTables
-      .where((t) => !_v12AddedTables.contains(t.actualTableName));
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      super.allTables.where((t) => !_postV11Tables.contains(t.actualTableName));
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {},
+        onUpgrade: (m, from, to) async {},
+      );
+}
+
+/// Simulates a v12 `AppDatabase` instance (`schemaVersion == 12`, only the 19
+/// v12 tables) so `BackupSnapshotService.export()` and `.restore()` can be
+/// verified across the `v12 <-> v13` boundary.
+class _AppDatabaseAtV12 extends AppDatabase {
+  _AppDatabaseAtV12(super.executor);
+
+  static const Set<String> _postV12Tables = <String>{
+    'local_home_layouts',
+  };
+
+  @override
+  int get schemaVersion => 12;
+
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      super.allTables.where((t) => !_postV12Tables.contains(t.actualTableName));
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -715,7 +740,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 12);
+      expect(db.schemaVersion, 13);
       expect(
         db.schemaVersion,
         lessThanOrEqualTo(newestSnapshot),
@@ -731,7 +756,7 @@ void main() {
       );
     });
 
-    test('SchemaVerifier validates v11 -> v12 migration and v12 snapshot',
+    test('SchemaVerifier validates v11 -> v13 migration and v13 snapshot',
         () async {
       final connection = await verifier.startAt(11);
       final db = AppDatabase(connection);
@@ -739,13 +764,13 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        12,
+        13,
         options: const ValidationOptions(validateDropped: true),
       );
     });
 
     test(
-        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v12 -> identical rows, defaults set, outbox untouched, user_version = 12',
+        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v13 -> identical rows, defaults set, outbox untouched, user_version = 13',
         () async {
       final schema = await verifier.schemaAt(11);
 
@@ -755,24 +780,24 @@ void main() {
       final beforeV11 = await _dumpRawTables(oldDb, _v11TableNames);
       await oldDb.close();
 
-      // 2. Run migration from v11 to v12 and validate schema.
+      // 2. Run migration from v11 to v13 and validate schema.
       final migratedDb = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        12,
+        13,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
 
-      // 3. Re-open with AppDatabase and verify user_version = 12, all 17 v11 tables,
-      //    the new defaults, the untouched outbox, and the 2 new empty tables.
+      // 3. Re-open with AppDatabase and verify user_version = 13, all 17 v11 tables,
+      //    the new defaults, the untouched outbox, and the 3 post-v11 empty tables.
       final db = AppDatabase(schema.newConnection());
       addTearDown(db.close);
 
       final userVersionRow =
           await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(userVersionRow.read<int>('user_version'), 12);
-      expect(db.allTables.length, 19);
+      expect(userVersionRow.read<int>('user_version'), 13);
+      expect(db.allTables.length, 20);
 
       final afterV12 = await _dumpRawTables(db, _v11TableNames);
       _assertV11ToV12RowsAndDefaults(
@@ -828,11 +853,11 @@ void main() {
       final beforeV11 = await _dumpRawTables(v11OnDisk, _v11TableNames);
       await v11OnDisk.close();
 
-      // 2. First open with v12 AppDatabase -> migrates 11 -> 12.
+      // 2. First open with AppDatabase -> migrates 11 -> 13.
       final firstOpenDb = AppDatabase(NativeDatabase(dbFile));
       final verAfterFirst =
           await firstOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterFirst.read<int>('user_version'), 12);
+      expect(verAfterFirst.read<int>('user_version'), 13);
 
       // Also insert a pet and a custom owner on one event after first migration
       // to prove a second open doesn't overwrite or reset anything.
@@ -852,7 +877,7 @@ void main() {
 
       final verAfterSecond =
           await secondOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterSecond.read<int>('user_version'), 12);
+      expect(verAfterSecond.read<int>('user_version'), 13);
 
       final snapshotAfterSecondOpen =
           await _dumpRawTables(secondOpenDb, allTableNames);
@@ -955,34 +980,34 @@ void main() {
       );
       const passphrase = 'correct horse battery staple';
 
-      // 1. Export and seal a backup from a v12 AppDatabase.
-      final v12Db = AppDatabase(NativeDatabase.memory());
-      addTearDown(v12Db.close);
+      // 1. Export and seal a backup from a current AppDatabase (v13).
+      final v13Db = AppDatabase(NativeDatabase.memory());
+      addTearDown(v13Db.close);
       final keyStore = HomeKeyStore();
-      final v12Exporter = BackupSnapshotService(
-        db: v12Db,
+      final v13Exporter = BackupSnapshotService(
+        db: v13Db,
         keyStore: keyStore,
       );
-      final v12Payload = await v12Exporter.export();
-      expect(v12Payload['schemaVersion'], 12);
+      final v13Payload = await v13Exporter.export();
+      expect(v13Payload['schemaVersion'], 13);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
-      final sealedV12Bytes = BackupCrypto.seal(
-        payload: v12Payload,
+      final sealedV13Bytes = BackupCrypto.seal(
+        payload: v13Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 12,
-        appVersion: '2.0.3+32',
+        schemaVersion: 13,
+        appVersion: '3.0.0-alpha.1+3',
         createdAt: _t2,
       );
 
-      final openedV12 = await BackupCrypto.open(
-        envelopeBytes: sealedV12Bytes,
+      final openedV13 = await BackupCrypto.open(
+        envelopeBytes: sealedV13Bytes,
         passphrase: passphrase,
       );
-      expect(openedV12.envelope.schemaVersion, 12);
+      expect(openedV13.envelope.schemaVersion, 13);
 
-      // 2. Attempt to restore the v12 backup into a v11 app -> refused.
+      // 2. Attempt to restore the v13 backup into a v11 app -> refused.
       final schema11 = await verifier.schemaAt(11);
       final v11AppDb = _AppDatabaseAtV11(schema11.newConnection());
       addTearDown(v11AppDb.close);
@@ -993,7 +1018,7 @@ void main() {
       );
 
       await expectLater(
-        () => v11Restorer.restore(openedV12.payload),
+        () => v11Restorer.restore(openedV13.payload),
         throwsA(
           isA<BackupFormatException>().having(
             (e) => e.message,
@@ -1104,13 +1129,13 @@ void main() {
         expect(itemStillOpen.isCompleted, 0);
         await v11Check.close();
 
-        // 5. Now the v12 app opens the file -> migrates 11 -> 12 -> replays the queued intent.
+        // 5. Now the current app opens the file -> migrates 11 -> 13 -> replays the queued intent.
         final appDb = AppDatabase(NativeDatabase(dbFile));
         addTearDown(appDb.close);
 
         final verAfterMigrate =
             await appDb.customSelect('PRAGMA user_version;').getSingle();
-        expect(verAfterMigrate.read<int>('user_version'), 12);
+        expect(verAfterMigrate.read<int>('user_version'), 13);
 
         final mainTickService = CoveWidgetTickService(
           appDatabase: appDb,
@@ -1274,6 +1299,258 @@ void main() {
       expect(tagsOnB, hasLength(1));
       expect(tagsOnB.single.petId, 'pet_milo');
       expect(tagsOnB.single.id, 'tag_ancy_pixel');
+    });
+  });
+
+  group('Drift schema & migration safety (v12 -> v13, LocalHomeLayouts)', () {
+    test('SchemaVerifier validates v12 -> v13 migration and v13 snapshot',
+        () async {
+      final connection = await verifier.startAt(12);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        13,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test(
+        'populated v12 database (including pets, pet tags, and pending outbox) -> migrate to v13 -> identical rows, local_home_layouts created with unique (home_id, member_id)',
+        () async {
+      final schema12 = await verifier.schemaAt(12);
+      final oldV12 = v12.DatabaseAtV12(schema12.newConnection());
+
+      await oldV12.into(oldV12.localHomes).insert(
+            v12.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV12.into(oldV12.localPets).insert(
+            v12.LocalPetsCompanion.insert(
+              id: 'pet_lyla',
+              homeId: 'home_cove_1',
+              name: 'Lyla',
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV12.into(oldV12.localPetTags).insert(
+            v12.LocalPetTagsCompanion.insert(
+              id: 'ptag_1',
+              homeId: 'home_cove_1',
+              petId: 'pet_lyla',
+              recordKind: 'expense',
+              recordId: 'exp_vet_1',
+              createdAt: _sec(_t2),
+            ),
+          );
+      await oldV12.into(oldV12.localOutboxEvents).insert(
+            v12.LocalOutboxEventsCompanion.insert(
+              id: 'outbox_v12_pending',
+              homeId: 'home_cove_1',
+              actorId: 'user_saba',
+              eventType: 'expense_logged',
+              payloadJson: '{"id":"exp_vet_1"}',
+              encryptedPayload: 'nonce_v12:cipher_v12',
+              createdAt: _sec(_t2),
+              syncStatus: const Value('savedLocally'),
+            ),
+          );
+
+      final v12TableNames =
+          oldV12.allTables.map((t) => t.actualTableName).toList();
+      expect(v12TableNames, hasLength(19));
+      final beforeV12 = await _dumpRawTables(oldV12, v12TableNames);
+      await oldV12.close();
+
+      // Migrate v12 -> v13 and validate schema.
+      final migratedDb = AppDatabase(schema12.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        13,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema12.newConnection());
+      addTearDown(db.close);
+
+      final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
+      expect(verRow.read<int>('user_version'), 13);
+      expect(db.allTables.length, 20);
+
+      final afterV13 = await _dumpRawTables(db, v12TableNames);
+      expect(afterV13, equals(beforeV12));
+      expect(await db.select(db.localHomeLayouts).get(), isEmpty);
+
+      // Verify unique constraint on (home_id, member_id) and local-only upsert
+      // leaving local_outbox_events untouched.
+      await db.upsertHomeLayout(
+        id: 'layout_saba_1',
+        homeId: 'home_cove_1',
+        memberId: 'user_saba',
+        layoutJson: '[{"kind":"spent","size":"half","options":{}}]',
+        updatedAt: _t2,
+      );
+      await db.upsertHomeLayout(
+        id: 'layout_saba_second_id',
+        homeId: 'home_cove_1',
+        memberId: 'user_saba',
+        layoutJson: '[{"kind":"bills","size":"half","options":{}}]',
+        updatedAt: _t3,
+      );
+
+      final layouts = await db.select(db.localHomeLayouts).get();
+      expect(layouts, hasLength(1));
+      expect(layouts.single.id, 'layout_saba_1');
+      expect(
+        layouts.single.layoutJson,
+        '[{"kind":"bills","size":"half","options":{}}]',
+      );
+
+      // Outbox is completely untouched by LocalHomeLayouts writes.
+      final outboxAfter = await db.select(db.localOutboxEvents).get();
+      expect(outboxAfter, hasLength(1));
+      expect(outboxAfter.single.id, 'outbox_v12_pending');
+    });
+
+    test(
+        'v12 backup restores cleanly into v13 app; v13 backup with LocalHomeLayouts round-trips to v13 and is refused by v12 app',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'two lives one calm home';
+
+      // 1. Export a v12 backup and restore into v13 -> succeeds with empty LocalHomeLayouts.
+      final schema12 = await verifier.schemaAt(12);
+      final v12RawDb = v12.DatabaseAtV12(schema12.newConnection());
+      await v12RawDb.into(v12RawDb.localHomes).insert(
+            v12.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Our Cove',
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await v12RawDb.close();
+
+      final v12KeyStore = HomeKeyStore();
+      final homeKey = BackupCrypto.randomBytes(32);
+      await v12KeyStore.saveKey('home_cove_1', homeKey);
+
+      final v12AppDb = _AppDatabaseAtV12(schema12.newConnection());
+      final v12Payload = await BackupSnapshotService(
+        db: v12AppDb,
+        keyStore: v12KeyStore,
+      ).export();
+      expect(v12Payload['schemaVersion'], 12);
+      expect(
+        (v12Payload['tables'] as Map).containsKey('local_home_layouts'),
+        isFalse,
+      );
+
+      final v13TargetFromV12 = AppDatabase(NativeDatabase.memory());
+      addTearDown(v13TargetFromV12.close);
+      await BackupSnapshotService(
+        db: v13TargetFromV12,
+        keyStore: HomeKeyStore(),
+      ).restore(v12Payload);
+      expect(
+        await v13TargetFromV12.select(v13TargetFromV12.localHomes).get(),
+        hasLength(1),
+      );
+      expect(
+        await v13TargetFromV12.select(v13TargetFromV12.localHomeLayouts).get(),
+        isEmpty,
+      );
+
+      // 2. Populate LocalHomeLayouts on v13, seal backup, restore into fresh v13,
+      //    and verify full round-trip + refusal on v12.
+      await v13TargetFromV12.upsertHomeLayout(
+        id: 'home_layout_home_cove_1_user_saba',
+        homeId: 'home_cove_1',
+        memberId: 'user_saba',
+        layoutJson:
+            '[{"kind":"bills","size":"half","options":{}},{"kind":"habit","size":"half","options":{"habitId":"hab_walk"}}]',
+        updatedAt: _t2,
+      );
+      await v13TargetFromV12.upsertHomeLayout(
+        id: 'home_layout_home_cove_1_user_ancy',
+        homeId: 'home_cove_1',
+        memberId: 'user_ancy',
+        layoutJson: '[{"kind":"spent","size":"half","options":{}}]',
+        updatedAt: _t3,
+      );
+
+      final v13Payload = await BackupSnapshotService(
+        db: v13TargetFromV12,
+        keyStore: v12KeyStore,
+      ).export();
+      expect(v13Payload['schemaVersion'], 13);
+      expect(
+        (v13Payload['tables'] as Map)['local_home_layouts'],
+        hasLength(2),
+      );
+
+      final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+      final sealedV13 = BackupCrypto.seal(
+        payload: v13Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 13,
+        appVersion: '3.0.0-alpha.1+3',
+        createdAt: _t3,
+      );
+      final openedV13 = await BackupCrypto.open(
+        envelopeBytes: sealedV13,
+        passphrase: passphrase,
+      );
+
+      final freshV13 = AppDatabase(NativeDatabase.memory());
+      addTearDown(freshV13.close);
+      await BackupSnapshotService(
+        db: freshV13,
+        keyStore: HomeKeyStore(),
+      ).restore(openedV13.payload);
+
+      final sabaRestored =
+          await freshV13.getHomeLayout('home_cove_1', 'user_saba');
+      final ancyRestored =
+          await freshV13.getHomeLayout('home_cove_1', 'user_ancy');
+      expect(sabaRestored, isNotNull);
+      expect(
+        sabaRestored!.layoutJson,
+        '[{"kind":"bills","size":"half","options":{}},{"kind":"habit","size":"half","options":{"habitId":"hab_walk"}}]',
+      );
+      expect(ancyRestored, isNotNull);
+      expect(
+        ancyRestored!.layoutJson,
+        '[{"kind":"spent","size":"half","options":{}}]',
+      );
+
+      await expectLater(
+        () => BackupSnapshotService(
+          db: v12AppDb,
+          keyStore: HomeKeyStore(),
+        ).restore(openedV13.payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+      await v12AppDb.close();
     });
   });
 }

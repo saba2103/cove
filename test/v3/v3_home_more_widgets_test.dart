@@ -364,6 +364,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     SelectedHomeHabitIdNotifier.resetTestState();
+    V3HomeLayoutNotifier.resetTestState();
     V3HomePhotoNotifier.resetTestState();
   });
 
@@ -897,11 +898,11 @@ void main() {
 
         expect(habitRect.left, closeTo(20.0, 0.01));
         expect(habitRect.width, closeTo(170.5, 0.01));
-        expect(photoRect.left, closeTo(202.5, 0.01));
         expect(loanFreeRect.left, closeTo(202.5, 0.01));
-        expect(photoRect.top, closeTo(habitRect.top, 0.01));
-        expect(loanFreeRect.top - photoRect.bottom, closeTo(12.0, 0.01));
-        expect(loanFreeRect.bottom, closeTo(habitRect.bottom, 0.01));
+        expect(photoRect.left, closeTo(202.5, 0.01));
+        expect(loanFreeRect.top, closeTo(habitRect.top, 0.01));
+        expect(photoRect.top - loanFreeRect.bottom, closeTo(12.0, 0.01));
+        expect(photoRect.bottom, closeTo(habitRect.bottom, 0.01));
       });
     });
   });

@@ -300,6 +300,28 @@ class LocalPetTags extends Table {
       ];
 }
 
+/// Per-person, per-home widget layout for Cove v3 Home (`V3.1e`, schema v13).
+///
+/// Strictly **LOCAL ONLY**: rows in this table never enter [LocalOutboxEvents]
+/// and are never synced over the relay (`"Each of you has your own Home"`).
+/// Included automatically in encrypted backups and restores via [allTables] in
+/// `BackupSnapshotService`.
+class LocalHomeLayouts extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get memberId => text()();
+  TextColumn get layoutJson => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {homeId, memberId},
+      ];
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -373,6 +395,7 @@ class FirstRunCounts {
   LocalCheckinReminders,
   LocalPets,
   LocalPetTags,
+  LocalHomeLayouts,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -454,7 +477,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 12;
+  static const int currentSchemaVersion = 13;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -622,9 +645,78 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(localPetTags);
             await m.createIndex(idxLocalPetTagsRecord);
           }
+          if (from < 13) {
+            await m.createTable(localHomeLayouts);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
+
+  // --- LOCAL HOME LAYOUTS (v3 Home, local-only, never synced) ---
+
+  Future<LocalHomeLayout?> getHomeLayout(String homeId, String memberId) {
+    if (_isClosed || homeId.isEmpty || memberId.isEmpty) {
+      return Future<LocalHomeLayout?>.value(null);
+    }
+    return (select(localHomeLayouts)
+          ..where(
+            (t) => t.homeId.equals(homeId) & t.memberId.equals(memberId),
+          ))
+        .getSingleOrNull();
+  }
+
+  Stream<LocalHomeLayout?> watchHomeLayout(String homeId, String memberId) {
+    if (_isClosed || homeId.isEmpty || memberId.isEmpty) {
+      return Stream<LocalHomeLayout?>.value(null);
+    }
+    return Stream<LocalHomeLayout?>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final row = await getHomeLayout(homeId, memberId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(row);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localHomeLayouts))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  /// Writes or updates the local-only Home layout row for `(homeId, memberId)`.
+  /// Never writes to [LocalOutboxEvents] or triggers relay sync.
+  Future<void> upsertHomeLayout({
+    required String id,
+    required String homeId,
+    required String memberId,
+    required String layoutJson,
+    required DateTime updatedAt,
+  }) async {
+    if (_isClosed || homeId.isEmpty || memberId.isEmpty) return;
+    final existing = await getHomeLayout(homeId, memberId);
+    final effectiveId = existing?.id ?? id;
+    await into(localHomeLayouts).insertOnConflictUpdate(
+      LocalHomeLayoutsCompanion.insert(
+        id: effectiveId,
+        homeId: homeId,
+        memberId: memberId,
+        layoutJson: layoutJson,
+        updatedAt: updatedAt,
+      ),
+    );
+  }
 
   /// Inserts a pet tag if `(pet_id, record_kind, record_id)` is not already
   /// tagged (`INSERT OR IGNORE`). Whichever device's `id` arrives second is a

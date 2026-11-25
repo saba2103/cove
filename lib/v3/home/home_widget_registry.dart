@@ -84,18 +84,20 @@ Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
 /// - `loanFree` reports `isAvailable(data) == (data.loanFree != null)` so it is
 ///   hidden automatically when the household has no active EMIs.
 abstract final class HomeWidgetRegistry {
-  /// Default Home placement order (`486:11462`, `home.js` `HOME_DEFAULT`).
+  /// Default Home placement order when no `LocalHomeLayouts` row exists (`V3.1e` Step 2):
+  /// `Spent, Bills, Next plan, Habit, To-do, Loan-free`, then any other available kind.
   static const List<HomeWidgetKind> defaultOrder = <HomeWidgetKind>[
     HomeWidgetKind.spent,
     HomeWidgetKind.bills,
     HomeWidgetKind.nextPlan,
     HomeWidgetKind.habit,
+    HomeWidgetKind.todo,
+    HomeWidgetKind.loanFree,
     HomeWidgetKind.photo,
     HomeWidgetKind.bigDays,
     HomeWidgetKind.goal,
-    HomeWidgetKind.todo,
-    HomeWidgetKind.loanFree,
     HomeWidgetKind.savings,
+    HomeWidgetKind.moneyLeft,
   ];
 
   /// Complete map from every [HomeWidgetKind] to its [HomeWidgetSpec].

@@ -7,8 +7,10 @@ import '../../charts/v3_week_dots.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
+import '../home_widget_registry.dart';
 import '../v3_home_actions.dart';
 import '../v3_home_data.dart';
+import '../v3_home_layout_controller.dart';
 import 'habit_streak_sheet.dart';
 
 /// Half-width, two-row tall Home `Habit` widget (`486:11283`: `To do`
@@ -132,6 +134,11 @@ class V3HabitWidget extends ConsumerWidget {
             onSelectHabit!(habitId);
             return;
           }
+          ref.read(v3HomeLayoutProvider.notifier).setWidgetOption(
+                HomeWidgetKind.habit,
+                'habitId',
+                habitId,
+              );
           ref.read(selectedHomeHabitIdProvider.notifier).selectHabit(habitId);
         },
       );

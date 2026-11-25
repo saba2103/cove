@@ -9914,6 +9914,372 @@ class LocalPetTagsCompanion extends UpdateCompanion<LocalPetTag> {
   }
 }
 
+class $LocalHomeLayoutsTable extends LocalHomeLayouts
+    with TableInfo<$LocalHomeLayoutsTable, LocalHomeLayout> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalHomeLayoutsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberIdMeta = const VerificationMeta(
+    'memberId',
+  );
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+    'member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _layoutJsonMeta = const VerificationMeta(
+    'layoutJson',
+  );
+  @override
+  late final GeneratedColumn<String> layoutJson = GeneratedColumn<String>(
+    'layout_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    memberId,
+    layoutJson,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_home_layouts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalHomeLayout> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(
+        _memberIdMeta,
+        memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('layout_json')) {
+      context.handle(
+        _layoutJsonMeta,
+        layoutJson.isAcceptableOrUnknown(data['layout_json']!, _layoutJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_layoutJsonMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {homeId, memberId},
+  ];
+  @override
+  LocalHomeLayout map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalHomeLayout(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      memberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_id'],
+      )!,
+      layoutJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}layout_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalHomeLayoutsTable createAlias(String alias) {
+    return $LocalHomeLayoutsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalHomeLayout extends DataClass implements Insertable<LocalHomeLayout> {
+  final String id;
+  final String homeId;
+  final String memberId;
+  final String layoutJson;
+  final DateTime updatedAt;
+  const LocalHomeLayout({
+    required this.id,
+    required this.homeId,
+    required this.memberId,
+    required this.layoutJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['member_id'] = Variable<String>(memberId);
+    map['layout_json'] = Variable<String>(layoutJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalHomeLayoutsCompanion toCompanion(bool nullToAbsent) {
+    return LocalHomeLayoutsCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      memberId: Value(memberId),
+      layoutJson: Value(layoutJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalHomeLayout.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalHomeLayout(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      layoutJson: serializer.fromJson<String>(json['layoutJson']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'memberId': serializer.toJson<String>(memberId),
+      'layoutJson': serializer.toJson<String>(layoutJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalHomeLayout copyWith({
+    String? id,
+    String? homeId,
+    String? memberId,
+    String? layoutJson,
+    DateTime? updatedAt,
+  }) => LocalHomeLayout(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    memberId: memberId ?? this.memberId,
+    layoutJson: layoutJson ?? this.layoutJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalHomeLayout copyWithCompanion(LocalHomeLayoutsCompanion data) {
+    return LocalHomeLayout(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      layoutJson: data.layoutJson.present
+          ? data.layoutJson.value
+          : this.layoutJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalHomeLayout(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('memberId: $memberId, ')
+          ..write('layoutJson: $layoutJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, homeId, memberId, layoutJson, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalHomeLayout &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.memberId == this.memberId &&
+          other.layoutJson == this.layoutJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalHomeLayoutsCompanion extends UpdateCompanion<LocalHomeLayout> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> memberId;
+  final Value<String> layoutJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LocalHomeLayoutsCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.layoutJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalHomeLayoutsCompanion.insert({
+    required String id,
+    required String homeId,
+    required String memberId,
+    required String layoutJson,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       memberId = Value(memberId),
+       layoutJson = Value(layoutJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalHomeLayout> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? memberId,
+    Expression<String>? layoutJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (memberId != null) 'member_id': memberId,
+      if (layoutJson != null) 'layout_json': layoutJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalHomeLayoutsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? memberId,
+    Value<String>? layoutJson,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalHomeLayoutsCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      memberId: memberId ?? this.memberId,
+      layoutJson: layoutJson ?? this.layoutJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (layoutJson.present) {
+      map['layout_json'] = Variable<String>(layoutJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalHomeLayoutsCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('memberId: $memberId, ')
+          ..write('layoutJson: $layoutJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9947,6 +10313,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalCheckinRemindersTable(this);
   late final $LocalPetsTable localPets = $LocalPetsTable(this);
   late final $LocalPetTagsTable localPetTags = $LocalPetTagsTable(this);
+  late final $LocalHomeLayoutsTable localHomeLayouts = $LocalHomeLayoutsTable(
+    this,
+  );
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -9975,6 +10344,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localCheckinReminders,
     localPets,
     localPetTags,
+    localHomeLayouts,
     idxLocalPetTagsRecord,
   ];
 }
@@ -15329,6 +15699,223 @@ typedef $$LocalPetTagsTableProcessedTableManager =
       LocalPetTag,
       PrefetchHooks Function()
     >;
+typedef $$LocalHomeLayoutsTableCreateCompanionBuilder =
+    LocalHomeLayoutsCompanion Function({
+      required String id,
+      required String homeId,
+      required String memberId,
+      required String layoutJson,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalHomeLayoutsTableUpdateCompanionBuilder =
+    LocalHomeLayoutsCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> memberId,
+      Value<String> layoutJson,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalHomeLayoutsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalHomeLayoutsTable> {
+  $$LocalHomeLayoutsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get layoutJson => $composableBuilder(
+    column: $table.layoutJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalHomeLayoutsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalHomeLayoutsTable> {
+  $$LocalHomeLayoutsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get layoutJson => $composableBuilder(
+    column: $table.layoutJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalHomeLayoutsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalHomeLayoutsTable> {
+  $$LocalHomeLayoutsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<String> get layoutJson => $composableBuilder(
+    column: $table.layoutJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalHomeLayoutsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalHomeLayoutsTable,
+          LocalHomeLayout,
+          $$LocalHomeLayoutsTableFilterComposer,
+          $$LocalHomeLayoutsTableOrderingComposer,
+          $$LocalHomeLayoutsTableAnnotationComposer,
+          $$LocalHomeLayoutsTableCreateCompanionBuilder,
+          $$LocalHomeLayoutsTableUpdateCompanionBuilder,
+          (
+            LocalHomeLayout,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalHomeLayoutsTable,
+              LocalHomeLayout
+            >,
+          ),
+          LocalHomeLayout,
+          PrefetchHooks Function()
+        > {
+  $$LocalHomeLayoutsTableTableManager(
+    _$AppDatabase db,
+    $LocalHomeLayoutsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalHomeLayoutsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalHomeLayoutsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalHomeLayoutsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> memberId = const Value.absent(),
+                Value<String> layoutJson = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalHomeLayoutsCompanion(
+                id: id,
+                homeId: homeId,
+                memberId: memberId,
+                layoutJson: layoutJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String memberId,
+                required String layoutJson,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalHomeLayoutsCompanion.insert(
+                id: id,
+                homeId: homeId,
+                memberId: memberId,
+                layoutJson: layoutJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalHomeLayoutsTable, LocalHomeLayout>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalHomeLayoutsTable,
+                    LocalHomeLayout
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalHomeLayoutsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalHomeLayoutsTable,
+      LocalHomeLayout,
+      $$LocalHomeLayoutsTableFilterComposer,
+      $$LocalHomeLayoutsTableOrderingComposer,
+      $$LocalHomeLayoutsTableAnnotationComposer,
+      $$LocalHomeLayoutsTableCreateCompanionBuilder,
+      $$LocalHomeLayoutsTableUpdateCompanionBuilder,
+      (
+        LocalHomeLayout,
+        BaseReferences<_$AppDatabase, $LocalHomeLayoutsTable, LocalHomeLayout>,
+      ),
+      LocalHomeLayout,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15378,4 +15965,6 @@ class $AppDatabaseManager {
       $$LocalPetsTableTableManager(_db, _db.localPets);
   $$LocalPetTagsTableTableManager get localPetTags =>
       $$LocalPetTagsTableTableManager(_db, _db.localPetTags);
+  $$LocalHomeLayoutsTableTableManager get localHomeLayouts =>
+      $$LocalHomeLayoutsTableTableManager(_db, _db.localHomeLayouts);
 }

@@ -433,8 +433,8 @@ void main() {
           HomeWidgetKind.bills,
           HomeWidgetKind.nextPlan,
           HomeWidgetKind.habit,
-          HomeWidgetKind.photo,
           HomeWidgetKind.todo,
+          HomeWidgetKind.photo,
         ]),
       );
 

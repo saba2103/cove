@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
+import 'v3_home_edit_sheets.dart';
 
 /// Visual block emitted by [V3HomeGrid]'s dense 2-column bin-packer.
 sealed class _PackedGridBlock {
@@ -41,7 +44,19 @@ final class _TallSpanBlock extends _PackedGridBlock {
   });
 }
 
-/// Packs available [HomeWidgetKind] cards into a two-column Home grid (`486:11475`):
+/// Callback invoked when dragging or moving a visible widget from [fromIndex]
+/// to [toIndex].
+typedef V3HomeReorderCallback = void Function(int fromIndex, int toIndex);
+
+/// Callback invoked when tapping a widget body in Edit mode (`WCAG 2.5.7`).
+typedef V3HomeEditSlotTapCallback = void Function(
+  HomeWidgetKind kind,
+  int visibleIndex,
+  int visibleCount,
+);
+
+/// Packs available [HomeWidgetKind] cards into a two-column Home grid (`486:11475`,
+/// Edit Home `486:11595`, and Add a widget preview `486:11634`):
 /// - At `393dp` viewport (`353dp` content width), two `half` columns sit `12dp`
 ///   ([V3Space.gridGap]) apart (`170.5dp` each), `wide` widgets span all
 ///   `353dp`, and `isTall` widgets (`Habit`) span two rows (`340dp`) alongside
@@ -49,18 +64,53 @@ final class _TallSpanBlock extends _PackedGridBlock {
 /// - Under large accessibility text scales (`>= 1.5x`, e.g. `2.0x` WCAG 1.4.4),
 ///   all cards stack cleanly into single-column rows so enlarged figures never
 ///   clip or overflow.
-class V3HomeGrid extends StatelessWidget {
+/// - In Edit mode ([isEditing] == `true`), each widget renders a top-left `"−"`
+///   remove badge (`26×26dp` ink circle backed by a `48×48dp` target), supports
+///   long-press drag-to-reorder with a dashed burnt squircle drop indicator,
+///   opens the non-drag move/remove sheet on body tap (`WCAG 2.5.7`), and
+///   exposes `"Move earlier"`, `"Move later"`, and `"Remove"` as
+///   [CustomSemanticsAction]s.
+class V3HomeGrid extends StatefulWidget {
+  static const CustomSemanticsAction moveEarlierSemanticsAction =
+      CustomSemanticsAction(label: 'Move earlier');
+  static const CustomSemanticsAction moveLaterSemanticsAction =
+      CustomSemanticsAction(label: 'Move later');
+  static const CustomSemanticsAction removeSemanticsAction =
+      CustomSemanticsAction(label: 'Remove');
+
   final V3HomeData data;
   final List<HomeWidgetKind>? order;
+  final bool isEditing;
+  final VoidCallback? onLongPressEnterEdit;
+  final V3HomeReorderCallback? onReorderVisible;
+  final ValueChanged<HomeWidgetKind>? onRemoveWidget;
+  final ValueChanged<HomeWidgetKind>? onMoveEarlier;
+  final ValueChanged<HomeWidgetKind>? onMoveLater;
+  final V3HomeEditSlotTapCallback? onTapEditSlot;
+  final ValueChanged<HomeWidgetKind>? onTapPreview;
 
   const V3HomeGrid({
     super.key,
     required this.data,
     this.order,
+    this.isEditing = false,
+    this.onLongPressEnterEdit,
+    this.onReorderVisible,
+    this.onRemoveWidget,
+    this.onMoveEarlier,
+    this.onMoveLater,
+    this.onTapEditSlot,
+    this.onTapPreview,
   });
 
   static ValueKey<String> slotKey(HomeWidgetKind kind) =>
       ValueKey<String>('v3_home_slot_${kind.name}');
+
+  static ValueKey<String> removeBadgeKey(HomeWidgetKind kind) =>
+      ValueKey<String>('v3_home_remove_${kind.name}');
+
+  static ValueKey<String> dropIndicatorKey(HomeWidgetKind kind) =>
+      ValueKey<String>('v3_home_drop_indicator_${kind.name}');
 
   /// Computes half-column card width for a given [contentWidth] (`(w - 12) / 2`).
   static double halfColumnWidthFor(double contentWidth) =>
@@ -93,10 +143,8 @@ class V3HomeGrid extends StatelessWidget {
     for (final kind in kinds) {
       final spec = HomeWidgetRegistry.specFor(kind);
       final w = spec.size == HomeWidgetSize.wide ? 2 : 1;
-      var h = spec.isTall ? 2 : 1;
+      final h = spec.isTall ? 2 : 1;
 
-      // Avoid placing two tall widgets overlapping across staggered rows; if the
-      // opposite column already holds an unaligned tall span at r, keep scanning.
       for (var r = 0; ; r++) {
         var placed = false;
         for (var c = 0; c + w <= 2; c++) {
@@ -110,8 +158,6 @@ class V3HomeGrid extends StatelessWidget {
             }
             if (!fits) break;
           }
-          // Prevent staggered 2-row overlap across rows (where one tall starts
-          // at r-1 and another starts at r).
           if (fits && h == 2 && r > 0) {
             final otherCol = 1 - c;
             final aboveOther = grid.length > r ? grid[r][otherCol] : null;
@@ -211,10 +257,253 @@ class V3HomeGrid extends StatelessWidget {
   }
 
   @override
+  State<V3HomeGrid> createState() => _V3HomeGridState();
+}
+
+class _V3HomeGridState extends State<V3HomeGrid> {
+  HomeWidgetKind? _draggingKind;
+  HomeWidgetKind? _hoverTargetKind;
+
+  @override
+  void didUpdateWidget(covariant V3HomeGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.isEditing && oldWidget.isEditing) {
+      _draggingKind = null;
+      _hoverTargetKind = null;
+    }
+  }
+
+  Widget _buildPreviewSlot({
+    required BuildContext context,
+    required HomeWidgetKind kind,
+    required Widget builtCard,
+  }) {
+    final spec = HomeWidgetRegistry.specFor(kind);
+    final shape = CoveShape.border(
+      V3Radius.card,
+      smoothing: V3Radius.smoothing,
+    );
+
+    return KeyedSubtree(
+      key: V3AddWidgetSheet.previewKey(kind),
+      child: Semantics(
+        container: true,
+        button: true,
+        enabled: true,
+        label: 'Add ${spec.displayName}',
+        onTap: () => widget.onTapPreview?.call(kind),
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onTapPreview?.call(kind),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: IgnorePointer(
+              ignoring: true,
+              child: ExcludeSemantics(child: builtCard),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEditSlot({
+    required BuildContext context,
+    required HomeWidgetKind kind,
+    required Widget builtCard,
+    required double slotWidth,
+    required List<HomeWidgetKind> visibleKinds,
+  }) {
+    final spec = HomeWidgetRegistry.specFor(kind);
+    final visibleIndex = visibleKinds.indexOf(kind);
+    final visibleCount = visibleKinds.length;
+    final canMoveEarlier = visibleIndex > 0;
+    final canMoveLater = visibleIndex >= 0 && visibleIndex < visibleCount - 1;
+
+    final keepPhotoEditButtonsInteractive =
+        kind == HomeWidgetKind.photo &&
+        widget.data.photo.resolveImageProvider() != null;
+
+    final customActions = <CustomSemanticsAction, VoidCallback>{
+      if (canMoveEarlier)
+        V3HomeGrid.moveEarlierSemanticsAction: () {
+          HapticFeedback.selectionClick();
+          widget.onMoveEarlier?.call(kind);
+        },
+      if (canMoveLater)
+        V3HomeGrid.moveLaterSemanticsAction: () {
+          HapticFeedback.selectionClick();
+          widget.onMoveLater?.call(kind);
+        },
+      V3HomeGrid.removeSemanticsAction: () {
+        HapticFeedback.selectionClick();
+        widget.onRemoveWidget?.call(kind);
+      },
+    };
+
+    void handleBodyTap() {
+      HapticFeedback.selectionClick();
+      widget.onTapEditSlot?.call(kind, visibleIndex, visibleCount);
+    }
+
+    final bodyCard = keepPhotoEditButtonsInteractive
+        ? builtCard
+        : IgnorePointer(
+            ignoring: true,
+            child: ExcludeSemantics(child: builtCard),
+          );
+
+    final isDraggingSelf = _draggingKind == kind;
+    final isHoverTarget =
+        _hoverTargetKind == kind &&
+        _draggingKind != null &&
+        _draggingKind != kind;
+
+    final decoratedBody = Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      onTap: handleBodyTap,
+      customSemanticsActions: customActions,
+      label:
+          '${spec.displayName}, position ${visibleIndex + 1} of $visibleCount',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: handleBodyTap,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Opacity(
+              opacity: isDraggingSelf ? 0.35 : 1.0,
+              child: bodyCard,
+            ),
+            if (isHoverTarget)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: V3HomeGrid.dropIndicatorKey(kind),
+                    foregroundPainter: const _DropIndicatorBorderPainter(),
+                    child: DecoratedBox(
+                      decoration: CoveShape.decoration(
+                        V3Radius.card,
+                        color: V3Colors.burnt.withValues(alpha: 0.08),
+                        smoothing: V3Radius.smoothing,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    final feedbackCard = Material(
+      type: MaterialType.transparency,
+      child: SizedBox(
+        width: slotWidth,
+        child: DecoratedBox(
+          decoration: CoveShape.decoration(
+            V3Radius.card,
+            shadows: V3Shadow.menu,
+            smoothing: V3Radius.smoothing,
+          ),
+          child: IgnorePointer(
+            child: ExcludeSemantics(child: spec.builder(context, widget.data)),
+          ),
+        ),
+      ),
+    );
+
+    final draggableBody = LongPressDraggable<HomeWidgetKind>(
+      data: kind,
+      feedback: feedbackCard,
+      onDragStarted: () {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _draggingKind = kind;
+          _hoverTargetKind = null;
+        });
+      },
+      onDraggableCanceled: (_, _) {
+        if (!mounted) return;
+        setState(() {
+          _draggingKind = null;
+          _hoverTargetKind = null;
+        });
+      },
+      onDragEnd: (_) {
+        if (!mounted) return;
+        setState(() {
+          _draggingKind = null;
+          _hoverTargetKind = null;
+        });
+      },
+      child: DragTarget<HomeWidgetKind>(
+        onWillAcceptWithDetails: (details) {
+          final incoming = details.data;
+          if (incoming == kind) return false;
+          if (_hoverTargetKind != kind) {
+            HapticFeedback.selectionClick();
+            setState(() => _hoverTargetKind = kind);
+          }
+          return true;
+        },
+        onLeave: (_) {
+          if (_hoverTargetKind == kind && mounted) {
+            setState(() => _hoverTargetKind = null);
+          }
+        },
+        onAcceptWithDetails: (details) {
+          final fromIndex = visibleKinds.indexOf(details.data);
+          final toIndex = visibleKinds.indexOf(kind);
+          HapticFeedback.selectionClick();
+          setState(() {
+            _draggingKind = null;
+            _hoverTargetKind = null;
+          });
+          if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+            widget.onReorderVisible?.call(fromIndex, toIndex);
+          }
+        },
+        builder: (context, candidateData, rejectedData) => decoratedBody,
+      ),
+    );
+
+    return KeyedSubtree(
+      key: V3HomeGrid.slotKey(kind),
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.passthrough,
+        children: [
+          draggableBody,
+          Positioned(
+            left: 0,
+            top: 0,
+            width: V3Size.minTapTarget,
+            height: V3Size.minTapTarget,
+            child: _RemoveWidgetBadgeButton(
+              key: V3HomeGrid.removeBadgeKey(kind),
+              semanticLabel: 'Take ${spec.displayName} off Home',
+              onTap: () {
+                HapticFeedback.selectionClick();
+                widget.onRemoveWidget?.call(kind);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final visibleKinds = HomeWidgetRegistry.resolveAvailableKinds(
-      data,
-      order: order ?? HomeWidgetRegistry.defaultOrder,
+      widget.data,
+      order: widget.order ?? HomeWidgetRegistry.defaultOrder,
     );
     if (visibleKinds.isEmpty) {
       return const SizedBox.shrink();
@@ -222,7 +511,7 @@ class V3HomeGrid extends StatelessWidget {
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final stackHalfCards = textScale >= 1.5;
-    final blocks = _packBlocks(
+    final blocks = V3HomeGrid._packBlocks(
       visibleKinds,
       stackHalfCards: stackHalfCards,
     );
@@ -232,14 +521,45 @@ class V3HomeGrid extends StatelessWidget {
         final totalWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : V3Size.contentDesignWidth;
-        final halfWidth = halfColumnWidthFor(totalWidth);
+        final halfWidth = V3HomeGrid.halfColumnWidthFor(totalWidth);
 
-        Widget buildSlot(HomeWidgetKind kind) {
+        Widget buildSlot(HomeWidgetKind kind, {required double slotWidth}) {
           final spec = HomeWidgetRegistry.specFor(kind);
-          return KeyedSubtree(
-            key: slotKey(kind),
-            child: spec.builder(context, data),
+          final card = spec.builder(context, widget.data);
+
+          if (widget.onTapPreview != null) {
+            return _buildPreviewSlot(
+              context: context,
+              kind: kind,
+              builtCard: card,
+            );
+          }
+
+          if (widget.isEditing) {
+            return _buildEditSlot(
+              context: context,
+              kind: kind,
+              builtCard: card,
+              slotWidth: slotWidth,
+              visibleKinds: visibleKinds,
+            );
+          }
+
+          Widget normalSlot = KeyedSubtree(
+            key: V3HomeGrid.slotKey(kind),
+            child: card,
           );
+          if (widget.onLongPressEnterEdit != null) {
+            normalSlot = GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onLongPress: () {
+                HapticFeedback.selectionClick();
+                widget.onLongPressEnterEdit!();
+              },
+              child: normalSlot,
+            );
+          }
+          return normalSlot;
         }
 
         final rowWidgets = <Widget>[];
@@ -253,7 +573,7 @@ class V3HomeGrid extends StatelessWidget {
               rowWidgets.add(
                 SizedBox(
                   width: totalWidth,
-                  child: buildSlot(kind),
+                  child: buildSlot(kind, slotWidth: totalWidth),
                 ),
               );
             case _SingleHalfBlock(:final kind, :final column):
@@ -263,7 +583,7 @@ class V3HomeGrid extends StatelessWidget {
                       column == 0 ? Alignment.topLeft : Alignment.topRight,
                   child: SizedBox(
                     width: halfWidth,
-                    child: buildSlot(kind),
+                    child: buildSlot(kind, slotWidth: halfWidth),
                   ),
                 ),
               );
@@ -272,8 +592,8 @@ class V3HomeGrid extends StatelessWidget {
                 _EqualHeightPairRow(
                   halfWidth: halfWidth,
                   gap: V3Space.gridGap,
-                  left: buildSlot(left),
-                  right: buildSlot(right),
+                  left: buildSlot(left, slotWidth: halfWidth),
+                  right: buildSlot(right, slotWidth: halfWidth),
                 ),
               );
             case _TallSpanBlock(
@@ -286,9 +606,9 @@ class V3HomeGrid extends StatelessWidget {
                   halfWidth: halfWidth,
                   gap: V3Space.gridGap,
                   tallInLeftColumn: tallColumn == 0,
-                  tallChild: buildSlot(tallKind),
+                  tallChild: buildSlot(tallKind, slotWidth: halfWidth),
                   companionChildren: companionHalfs
-                      .map(buildSlot)
+                      .map((k) => buildSlot(k, slotWidth: halfWidth))
                       .toList(growable: false),
                 ),
               );
@@ -303,6 +623,115 @@ class V3HomeGrid extends StatelessWidget {
       },
     );
   }
+}
+
+/// Top-left `"−"` remove badge (`486:11608` / `486:11434`):
+/// - Visual: `26×26dp` ([V3Radius.navIndicator]) `V3Colors.ink` circle with a
+///   `2dp` ([V3Size.avatarRing]) `V3Colors.bg` outline and centred `10×2dp`
+///   `V3Colors.paper` minus bar, offset `(-7, -7)` over the card's corner.
+/// - Hit target: `48×48dp` ([V3Size.minTapTarget]) anchored inside the card's
+///   top-left bounds so Flutter hit testing always reaches it cleanly.
+class _RemoveWidgetBadgeButton extends StatelessWidget {
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  const _RemoveWidgetBadgeButton({
+    super.key,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      onTap: onTap,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Transform.translate(
+            offset: const Offset(-V3Size.candleWidth, -V3Size.candleWidth),
+            child: Container(
+              width: V3Radius.navIndicator,
+              height: V3Radius.navIndicator,
+              decoration: const ShapeDecoration(
+                color: V3Colors.ink,
+                shape: CircleBorder(
+                  side: BorderSide(
+                    color: V3Colors.bg,
+                    width: V3Size.avatarRing,
+                  ),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Container(
+                width: V3Space.sheetTopPadding,
+                height: V3Size.avatarRing,
+                decoration: CoveShape.decoration(
+                  V3Radius.growthBar,
+                  color: V3Colors.paper,
+                  smoothing: V3Radius.smoothing,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Paints a `1.5dp` dashed `V3Colors.burnt` squircle drop-indicator border when
+/// dragging another widget over a target slot in Edit Home.
+class _DropIndicatorBorderPainter extends CustomPainter {
+  const _DropIndicatorBorderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+
+    const strokeW = V3Size.iconStroke;
+    final inset = strokeW / 2.0;
+    final rect = Rect.fromLTWH(
+      inset,
+      inset,
+      math.max(0.0, size.width - strokeW),
+      math.max(0.0, size.height - strokeW),
+    );
+    final outline = smoothCornerPath(
+      rect,
+      radius: V3Radius.card,
+      smoothing: V3Radius.smoothing,
+    );
+
+    final paint = Paint()
+      ..color = V3Colors.burnt
+      ..strokeWidth = strokeW
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    const dashLength = V3Space.navPadding;
+    const gapLength = V3Space.xs + V3Size.hairline;
+
+    for (final metric in outline.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = math.min(distance + dashLength, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DropIndicatorBorderPainter oldDelegate) =>
+      false;
 }
 
 /// Lays out two half-width children side by side and stretches the shorter card
@@ -538,8 +967,6 @@ class _RenderTallTwoRowBlock extends RenderBox
       );
     }
 
-    // If two companion half cards sit beside a taller Habit card, stretch the
-    // second companion so the bottom edges of both columns align flush.
     if (companions.length == 2 && companionStackHeight + 0.01 < blockHeight) {
       final secondTargetHeight =
           math.max(0.0, blockHeight - companions[0].size.height - _gap);

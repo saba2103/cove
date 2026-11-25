@@ -21,6 +21,7 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../charts/v3_week_dots.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
+import 'v3_home_layout_controller.dart';
 import 'v3_home_photo_controller.dart';
 
 /// Immutable input model for `Widget/Spent` (`486:11051`, `486:11478`).
@@ -361,6 +362,34 @@ class V3HomeData {
 
   String get headerNamesLabel =>
       partner != null ? '${viewer.name} & ${partner!.name}' : viewer.name;
+
+  V3HomeData copyWith({
+    V3AvatarPerson? viewer,
+    V3AvatarPerson? partner,
+    HomeHeadline? headline,
+    V3SpentWidgetData? spent,
+    V3BillsWidgetData? bills,
+    V3NextPlanWidgetData? nextPlan,
+    V3HabitWidgetData? habit,
+    V3TodoWidgetData? todo,
+    V3LoanFreeWidgetData? loanFree,
+    V3HomePhotoState? photo,
+    bool? isEditing,
+  }) {
+    return V3HomeData(
+      viewer: viewer ?? this.viewer,
+      partner: partner ?? this.partner,
+      headline: headline ?? this.headline,
+      spent: spent ?? this.spent,
+      bills: bills ?? this.bills,
+      nextPlan: nextPlan ?? this.nextPlan,
+      habit: habit ?? this.habit,
+      todo: todo ?? this.todo,
+      loanFree: loanFree ?? this.loanFree,
+      photo: photo ?? this.photo,
+      isEditing: isEditing ?? this.isEditing,
+    );
+  }
 }
 
 /// Resolves viewer/partner [V3AvatarPerson] avatars for an `owner` or `createdBy` token.
@@ -772,8 +801,11 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final headline = ref.watch(homeHeadlineProvider);
   final todayData = ref.watch(todayDataProvider);
   final monthlyBudget = ref.watch(monthlyBudgetProvider);
-  final selectedHabitId = ref.watch(selectedHomeHabitIdProvider);
+  final layoutState = ref.watch(v3HomeLayoutProvider);
+  final legacyHabitId = ref.watch(selectedHomeHabitIdProvider);
+  final selectedHabitId = layoutState.selectedHabitId ?? legacyHabitId;
   final photoState = ref.watch(v3HomePhotoProvider);
+  final isEditing = ref.watch(v3HomeEditingProvider);
 
   final userProfile = ref.watch(userProfileProvider);
   final authUser = ref.watch(authProvider).value;
@@ -890,5 +922,6 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     ),
     loanFree: loanFreeData,
     photo: photoState,
+    isEditing: isEditing,
   );
 });

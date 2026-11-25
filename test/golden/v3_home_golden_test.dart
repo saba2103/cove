@@ -94,6 +94,14 @@ class _GoldenHomePhotoNotifier extends V3HomePhotoNotifier {
   V3HomePhotoState build() => initial;
 }
 
+class _GoldenHomeEditingNotifier extends V3HomeEditingNotifier {
+  final bool initial;
+  _GoldenHomeEditingNotifier(this.initial);
+
+  @override
+  bool build() => initial;
+}
+
 class _GoldenStubDb extends Fake implements AppDatabase {
   @override
   Future<void> close() async {}
@@ -542,6 +550,12 @@ List<Override> _buildEmptyHomeOverrides() {
 }
 
 void main() {
+  setUp(() {
+    SelectedHomeHabitIdNotifier.resetTestState();
+    V3HomeLayoutNotifier.resetTestState();
+    V3HomePhotoNotifier.resetTestState();
+  });
+
   group('V3.1c — Spent widget goldens (320 / 411 / 840)', () {
     testWidgets('on track / ink state', (tester) async {
       await v3AtomGoldenMatrix(
@@ -1023,6 +1037,111 @@ void main() {
           onAdd: () {},
         ),
         overrides: _buildEmptyHomeOverrides(),
+        clock: _kEveningClock,
+      );
+    });
+  });
+
+  group('V3.1e — Edit Home, Add a widget & non-drag sheet goldens (320 / 411 / 840)', () {
+    testWidgets('Edit Home full screen (1x + 2x)', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_edit',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+        ),
+        overrides: <Override>[
+          ..._buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
+          v3HomeEditingProvider.overrideWith(
+            () => _GoldenHomeEditingNotifier(true),
+          ),
+        ],
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('Add a widget sheet with live previews', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      const readOption = V3HabitOptionItem(
+        id: 'h_read',
+        name: 'Read before bed',
+        streak: 17,
+        isDoneToday: false,
+        isDueToday: true,
+      );
+      final sheetData = V3HomeData(
+        viewer: _kPriya,
+        partner: _kRohan,
+        headline: ('Free at 7:30.', 'Movie night?'),
+        spent: const V3SpentWidgetData(spent: 38400, budget: 50000),
+        bills: const V3BillsWidgetData.empty(monthName: 'October'),
+        nextPlan: V3NextPlanWidgetData(now: _kEveningNow),
+        habit: V3HabitWidgetData(
+          now: _kEveningNow,
+          habits: const <V3HabitOptionItem>[readOption],
+          selectedHabit: readOption,
+          weekStates: const <V3WeekDotState>[
+            V3WeekDotState.ticked,
+            V3WeekDotState.ticked,
+            V3WeekDotState.today,
+            V3WeekDotState.empty,
+            V3WeekDotState.empty,
+            V3WeekDotState.empty,
+            V3WeekDotState.empty,
+          ],
+        ),
+        todo: const V3TodoWidgetData(openCount: 0, items: <V3TodoItemEntry>[]),
+        loanFree: V3LoanFreeWidgetData(
+          remainingAmount: 2330000,
+          totalAmount: 4390000,
+          lastInstalmentMonth: DateTime(2029, 8, 1),
+          candleCounts: const <num>[48, 44, 40, 34, 28, 22, 16, 11, 8, 5, 3, 1],
+          paidCandleCount: 3,
+        ),
+        photo: V3HomePhotoState(imageOverride: couplePhoto),
+      );
+
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_add_widget_sheet',
+        () => V3Sheet(
+          onDismiss: () {},
+          child: V3AddWidgetSheet(
+            data: sheetData,
+            addableKinds: const <HomeWidgetKind>[
+              HomeWidgetKind.habit,
+              HomeWidgetKind.photo,
+              HomeWidgetKind.loanFree,
+            ],
+            onAddWidget: (_) {},
+          ),
+        ),
+        height: 620,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('WCAG 2.5.7 non-drag widget actions sheet', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_edit_actions_sheet',
+        () => V3Sheet(
+          capsLabel: 'EDIT HOME',
+          title: 'Bills',
+          onDismiss: () {},
+          child: V3EditWidgetActionsSheet(
+            widgetTitle: 'Bills',
+            canMoveEarlier: true,
+            canMoveLater: true,
+            onMoveEarlier: () {},
+            onMoveLater: () {},
+            onRemove: () {},
+          ),
+        ),
+        height: 360,
         clock: _kEveningClock,
       );
     });
