@@ -109,6 +109,14 @@ abstract final class V3Colors {
 
 /// Light-only device-scale tokens from design/tokens.v3.json (radius).
 abstract final class V3Radius {
+  /// Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809).
+  static const double growthBar = 1.0;
+  /// Half-width stadium radius of 7dp V3Candles bars (486:11130).
+  static const double candle = 3.5;
+  /// Corner radius of the dark ink time bubble in V3TimeStrip (486:11085).
+  static const double timeBubble = 7.0;
+  /// Stadium radius of the 22dp dark ink Today pill in V3GrowthBars (486:10847).
+  static const double todayPill = 11.0;
   /// Leading 40dp/36dp rounded-square icon plate (486:11963, 486:8109).
   static const double iconPlate = 12.0;
   /// Widget card corner radius (486:11478).
@@ -174,16 +182,32 @@ abstract final class V3Size {
   static const double iconStroke = 1.5;
   /// Overlap ring separating stacked avatars (486:11467).
   static const double avatarRing = 2.0;
+  /// Track stroke width of V3ArcGauge (486:11155).
+  static const double arcTrackStroke = 2.0;
+  /// Burnt event pin stroke width in V3TimeStrip (486:11084).
+  static const double timePinStroke = 2.5;
+  /// Countdown ring stroke width of V3DayRing (486:11294).
+  static const double ringStroke = 3.0;
   /// Bottom sheet grabber bar height (486:11903).
   static const double sheetGrabberHeight = 4.0;
+  /// Filled arc stroke width of V3ArcGauge (486:11155).
+  static const double arcFillStroke = 5.0;
+  /// Projection bar width in V3GrowthBars (486:10809).
+  static const double growthBarWidth = 5.0;
+  /// Candle bar width in V3Candles (486:11130).
+  static const double candleWidth = 7.0;
   /// CTA link arrow, month-pill chevron, and small-add cross size (486:8137, 486:13474, 486:8140).
   static const double linkArrow = 14.0;
   /// Row and menu trailing chevron size (486:8120, 486:11969).
   static const double chevron = 16.0;
+  /// Default circle diameter in V3WeekDots (486:11302).
+  static const double weekDot = 16.0;
   /// Inline widget/who-paid avatar diameter (486:11065, 486:8452).
   static const double avatarTiny = 20.0;
   /// Nav destination and page-header settings/search glyph size (486:8001, 486:11470).
   static const double navIcon = 22.0;
+  /// Height of the dark ink Today pill in V3GrowthBars (486:10847).
+  static const double todayPillHeight = 22.0;
   /// Chip avatar diameter (486:14091).
   static const double avatarSmall = 24.0;
   /// Plus glyph size inside the 64dp burnt Add circle (486:8014).
@@ -192,6 +216,8 @@ abstract final class V3Size {
   static const double avatar = 28.0;
   /// 32dp avatar stack diameter.
   static const double avatarMedium = 32.0;
+  /// Height of the 6 AM to 11 PM tick strip in V3FreeStrip (486:26294).
+  static const double freeStripHeight = 34.0;
   /// Visual height of v3 chips (486:14108).
   static const double chipHeight = 36.0;
   /// Menu item 36dp rounded-square icon plate and small 36dp header + circle (486:8109, 486:8139).
@@ -202,6 +228,8 @@ abstract final class V3Size {
   static const double sheetGrabberWidth = 36.0;
   /// Visual height of the header month pill and Edit Home pill (486:13472, 486:11529).
   static const double monthPillHeight = 38.0;
+  /// Height of the Loan-free V3Candles staircase (486:11130).
+  static const double candleChartHeight = 39.0;
   /// Leading 40dp rounded-square door-row icon plate and header icon button (486:11963, 486:13476).
   static const double iconPlate = 40.0;
   /// Digit font-size floor at which CoveAmount renders U+20B9 at 50% of the digit size.
@@ -210,8 +238,12 @@ abstract final class V3Size {
   static const double rupeeHeroScale = 0.5;
   /// Visual height of the dark ink toast pill (486:16377).
   static const double toastHeight = 42.0;
+  /// Vertical step per tier in V3SplitBars (486:12096).
+  static const double splitBarsStep = 42.0;
   /// Height of the Section header component below its 1dp ink rule (486:7987).
   static const double sectionHeight = 44.0;
+  /// Centred flame glyph size inside V3DayRing (486:11295).
+  static const double flameGlyph = 46.0;
   /// Minimum accessible interactive target height/width (>= 44dp handoff floor).
   static const double minTapTarget = 48.0;
   /// Side-by-side sheet action button height (486:14144, 486:14146).
@@ -224,14 +256,26 @@ abstract final class V3Size {
   static const double sheetTopClearance = 54.0;
   /// Minimum height of a single-line v3 list row.
   static const double rowMinHeight = 56.0;
+  /// Total height of V3TimeStrip with bubble, ticks, and hour labels (486:11068).
+  static const double timeStripHeight = 62.0;
   /// Standard two-line Row component height (486:7981).
   static const double rowHeight = 64.0;
   /// Floating white nav bar height (486:7998).
   static const double navBarHeight = 64.0;
   /// Detached burnt Add circle diameter (486:8013).
   static const double addButton = 64.0;
+  /// Shallow circular chord arc height in V3ArcGauge (486:11155).
+  static const double arcGaugeHeight = 68.0;
+  /// Inner circular tap area of V3DayRing (486:11295).
+  static const double flameTapTarget = 70.0;
   /// More profile hero avatar size (486:11955).
   static const double avatarHero = 72.0;
+  /// Mist tick-bar container height in Widget/Spent (486:11052).
+  static const double spentTrackHeight = 77.0;
+  /// Outer diameter of V3DayRing (486:11294).
+  static const double dayRing = 85.0;
+  /// Canvas height of V3GrowthBars on the Worth now card (486:10807).
+  static const double growthChartHeight = 170.0;
   /// Reference content width at 393dp viewport (393 - 2 * 20).
   static const double contentDesignWidth = 353.0;
   /// Figma reference frame width.
