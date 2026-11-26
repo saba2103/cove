@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,15 +15,15 @@ const ColorFilter _kPhotoGrayscaleFilter = ColorFilter.matrix(<double>[
   0, 0, 0, 1, 0,
 ]);
 
-/// Half-width Home `Photo` widget (`486:11273`, `486:11484`).
+/// Half-width Home `Photo` widget (`486:11273`, `486:11275`, `486:11484`).
 ///
-/// - **Empty state**: dashed `r14` squircle tile reading
-///   `"Add a photo of the two of you"`, opening `image_picker` and storing the
+/// - **Empty state (`486:11275`)**: solid white `paper` `r14` squircle card
+///   with a `40×40dp` `mist` icon circle at top-left, `"Add a photo of you two"`,
+///   and `"Pin a favourite to Home."`, opening `image_picker` and storing the
 ///   chosen photo locally in the app's documents folder (`v3_home_photos/`).
 /// - **Filled state**: full-bleed black-and-white `r14` squircle photo.
 /// - **Edit mode ([isEditing] == `true`)**: exposes accessible `48×48dp`
-///   `Replace` and `Remove` controls (`V3.1e` Edit Home wires directly to
-///   [isEditing]).
+///   `Replace` and `Remove` controls.
 class V3PhotoWidget extends ConsumerWidget {
   static const ValueKey<String> cardKey = ValueKey<String>('v3_photo_widget');
   static const ValueKey<String> emptyTileKey =
@@ -57,7 +55,7 @@ class V3PhotoWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final resolvedImage = state.resolveImageProvider();
     if (resolvedImage == null) {
-      return _EmptyDashedPhotoTile(
+      return _EmptyPhotoCard(
         key: cardKey,
         onTap: onPickPhoto ?? () => pickV3HomePhoto(context, ref),
       );
@@ -70,7 +68,7 @@ class V3PhotoWidget extends ConsumerWidget {
         image: resolvedImage,
         fit: BoxFit.cover,
         alignment: Alignment.center,
-        errorBuilder: (context, error, stackTrace) => _EmptyDashedPhotoTile(
+        errorBuilder: (context, error, stackTrace) => _EmptyPhotoCard(
           onTap: onPickPhoto ?? () => pickV3HomePhoto(context, ref),
         ),
       ),
@@ -158,10 +156,10 @@ class V3PhotoWidget extends ConsumerWidget {
   }
 }
 
-class _EmptyDashedPhotoTile extends StatelessWidget {
+class _EmptyPhotoCard extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _EmptyDashedPhotoTile({
+  const _EmptyPhotoCard({
     super.key,
     required this.onTap,
   });
@@ -178,7 +176,7 @@ class _EmptyDashedPhotoTile extends StatelessWidget {
       button: true,
       enabled: true,
       onTap: onTap,
-      label: 'Photo: Add a photo of the two of you.',
+      label: 'Photo: Add a photo of you two. Pin a favourite to Home.',
       excludeSemantics: true,
       child: ConstrainedBox(
         key: V3PhotoWidget.emptyTileKey,
@@ -186,43 +184,51 @@ class _EmptyDashedPhotoTile extends StatelessWidget {
           minWidth: V3Size.minTapTarget,
           minHeight: V3PhotoWidget._kMinCardHeight,
         ),
-        child: CustomPaint(
-          foregroundPainter: const _DashedPhotoCardBorderPainter(),
-          child: Material(
-            color: V3Colors.paper.withValues(alpha: 0.65),
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: shape,
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(V3Space.cardPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      width: V3Size.iconPlate,
-                      height: V3Size.iconPlate,
-                      decoration: const ShapeDecoration(
-                        color: V3Colors.paper,
-                        shape: CircleBorder(),
-                      ),
-                      alignment: Alignment.center,
-                      child: V3Icons.of(
-                        V3IconKey.camera,
-                        size: V3Size.navIcon,
-                        color: V3Colors.graphite,
-                        excludeFromSemantics: true,
-                      ),
+        child: Material(
+          color: V3Colors.paper,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: shape,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(V3Space.cardPadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: V3Size.iconPlate,
+                    height: V3Size.iconPlate,
+                    decoration: const ShapeDecoration(
+                      color: V3Colors.mist,
+                      shape: CircleBorder(),
                     ),
-                    const SizedBox(height: V3Space.md),
-                    Text(
-                      'Add a photo of the two of you',
-                      style: V3Text.pill.copyWith(color: V3Colors.ink),
+                    alignment: Alignment.center,
+                    child: V3Icons.of(
+                      V3IconKey.camera,
+                      size: V3Size.navIcon,
+                      color: V3Colors.graphite,
+                      excludeFromSemantics: true,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: V3Space.gridGap),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Add a photo of you two',
+                        style: V3Text.pill.copyWith(color: V3Colors.ink),
+                      ),
+                      const SizedBox(height: V3Space.xxs),
+                      Text(
+                        'Pin a favourite to Home.',
+                        style: V3Text.small.copyWith(color: V3Colors.graphite),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -280,7 +286,8 @@ class _EditPhotoOverlayAction extends StatelessWidget {
                 onTap: onTap,
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: label != null ? V3Space.sheetTopPadding : V3Space.sm,
+                    horizontal:
+                        label != null ? V3Space.sheetTopPadding : V3Space.sm,
                     vertical: V3Space.navPadding,
                   ),
                   child: Row(
@@ -312,49 +319,4 @@ class _EditPhotoOverlayAction extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedPhotoCardBorderPainter extends CustomPainter {
-  const _DashedPhotoCardBorderPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-
-    const strokeW = V3Size.iconStroke;
-    final inset = strokeW / 2.0;
-    final rect = Rect.fromLTWH(
-      inset,
-      inset,
-      math.max(0.0, size.width - strokeW),
-      math.max(0.0, size.height - strokeW),
-    );
-    final outline = smoothCornerPath(
-      rect,
-      radius: V3Radius.card,
-      smoothing: V3Radius.smoothing,
-    );
-
-    final paint = Paint()
-      ..color = V3Colors.midMark
-      ..strokeWidth = strokeW
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    const dashLength = V3Space.navPadding;
-    const gapLength = V3Space.xs + V3Size.hairline;
-
-    for (final metric in outline.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final next = math.min(distance + dashLength, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance += dashLength + gapLength;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedPhotoCardBorderPainter oldDelegate) =>
-      false;
 }

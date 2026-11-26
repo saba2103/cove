@@ -29,12 +29,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeNotificationSink implements LocalNotificationSink {
   final List<RenderedNotification> shown = <RenderedNotification>[];
+  final List<({RenderedNotification notification, DateTime scheduledAt})>
+      scheduled = <({RenderedNotification notification, DateTime scheduledAt})>[];
   final List<({int id, String? tag})> cancelled = <({int id, String? tag})>[];
   int cancelAllCount = 0;
 
   @override
   Future<void> show(RenderedNotification notification) async {
     shown.add(notification);
+  }
+
+  @override
+  Future<void> schedule(
+    RenderedNotification notification, {
+    required DateTime scheduledAt,
+  }) async {
+    scheduled.add((notification: notification, scheduledAt: scheduledAt));
   }
 
   @override

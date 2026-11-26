@@ -711,7 +711,7 @@ void main() {
         expect(find.byType(V3Candles), findsOneWidget);
         expect(find.text('₹23.3L left', findRichText: true), findsOneWidget);
         expect(find.text('of ₹43.8L', findRichText: true), findsOneWidget);
-        expect(find.text('Aug 2029', findRichText: true), findsOneWidget);
+        expect(find.text('Aug ’29', findRichText: true), findsOneWidget);
         expect(
           tester.getSemantics(find.byKey(V3LoanFreeWidget.cardKey)).label,
           equals('Loan-free in August 2029, ₹23.3L left of ₹43.8L.'),
@@ -794,12 +794,13 @@ void main() {
         );
         await tester.pump();
 
-        // 1. Empty dashed tile state.
+        // 1. Empty paper card state (486:11275).
         expect(find.byKey(V3PhotoWidget.emptyTileKey), findsOneWidget);
-        expect(find.text('Add a photo of the two of you'), findsOneWidget);
+        expect(find.text('Add a photo of you two'), findsOneWidget);
+        expect(find.text('Pin a favourite to Home.'), findsOneWidget);
         expect(
           tester.getSemantics(find.byKey(V3PhotoWidget.cardKey)).label,
-          equals('Photo: Add a photo of the two of you.'),
+          equals('Photo: Add a photo of you two. Pin a favourite to Home.'),
         );
 
         // 2. Tap to pick -> writes to <tempDocsDir>/v3_home_photos/ ONLY, zero sync events!

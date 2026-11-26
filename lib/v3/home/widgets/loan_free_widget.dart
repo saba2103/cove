@@ -11,10 +11,11 @@ import '../v3_home_data.dart';
 
 /// Half-width burnt Home `Loan-free` widget (`486:11123`, `486:11525`).
 ///
-/// - Displays the household's real last-instalment month (`"Aug 2029"`) from
-///   active EMI subscriptions (`totalInstallments` and `paidInstallments`),
-///   [V3Candles.onBurnt] for instalments left, and `"₹X left of ₹Y"` from
-///   remaining and total instalment amounts.
+/// - Displays the household's real last-instalment month (`"Aug ’29"` per
+///   Home frame `486:11525`) from active EMI subscriptions
+///   (`totalInstallments` and `paidInstallments`), [V3Candles.onBurnt] for
+///   instalments left, and `"₹X left of ₹Y"` from remaining and total
+///   instalment amounts.
 /// - Hidden via `HomeWidgetRegistry.isAvailable` when the home has no EMIs.
 /// - Tapping opens the existing [EmiTrackerScreen].
 class V3LoanFreeWidget extends StatelessWidget {
@@ -47,7 +48,8 @@ class V3LoanFreeWidget extends StatelessWidget {
         '₹${formatCoveAmount(data.remainingAmount, compact: true)}';
     final totalStr = '₹${formatCoveAmount(data.totalAmount, compact: true)}';
     final monthShort = DateFormat('MMM').format(data.lastInstalmentMonth);
-    final yearStr = '${data.lastInstalmentMonth.year}';
+    final twoDigitYear =
+        (data.lastInstalmentMonth.year % 100).toString().padLeft(2, '0');
     final softPaper = V3Colors.paper.withValues(alpha: 0.86);
 
     return V3WidgetCard(
@@ -151,7 +153,14 @@ class V3LoanFreeWidget extends StatelessWidget {
                         ),
                       ),
                       TextSpan(
-                        text: yearStr,
+                        text: '’',
+                        style: V3Text.sheetTitle.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: V3Colors.paper,
+                        ),
+                      ),
+                      TextSpan(
+                        text: twoDigitYear,
                         style: V3Text.monoCard.copyWith(
                           color: V3Colors.paper,
                         ),

@@ -14,11 +14,15 @@ import '../../features/habits/habit_controller.dart';
 import '../../features/habits/habits_screen.dart';
 import '../../features/lists/list_controller.dart';
 import '../../features/lists/lists_screen.dart';
+import '../../features/notifications/notification_controller.dart';
+import '../../features/profile/preferences_controller.dart';
 import '../../features/subscriptions/emi_tracker_screen.dart';
 import '../../features/subscriptions/subscription_controller.dart';
 import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../widgets/v3_toast.dart';
+import 'home_headline.dart';
 import 'v3_home_photo_controller.dart';
 
 /// Shows an undo/info toast inside the nearest [V3ToastHost] (`3.2s` v3 dark
@@ -175,6 +179,34 @@ Future<void> markV3CommitmentPaidWithUndo(
         paidInstallments: subscription.paidInstallments,
       );
     },
+  );
+}
+
+/// Schedules one calm `20:00` (`8:00 PM`) local notification today for
+/// [subscription] through [NotificationService] and shows a `3.2s` toast.
+Future<void> remindV3MissedPaymentTonight(
+  BuildContext context,
+  WidgetRef ref,
+  LocalSubscription subscription, {
+  int additionalCount = 0,
+}) async {
+  final now = ref.read(homeClockNowProvider);
+  final homeId = ref.read(activeHomeIdProvider) ?? subscription.homeId;
+  final currencySymbol = ref.read(currencyPreferenceProvider).symbol;
+  await ref.read(notificationServiceProvider).scheduleMissedPaymentTonightReminder(
+        subscriptionId: subscription.id,
+        name: subscription.name,
+        amount: subscription.amount,
+        homeId: homeId,
+        currencySymbol: currencySymbol,
+        additionalCount: additionalCount,
+        now: now,
+      );
+
+  if (!context.mounted) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: 'Cove reminds you at 8 PM',
   );
 }
 

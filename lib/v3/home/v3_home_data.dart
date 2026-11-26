@@ -57,6 +57,9 @@ enum V3BillsState {
   /// Every bill for the current month is paid (`486:11221`, `486:11727`).
   allPaid,
 
+  /// Active bills exist in later months, with nothing due or paid in this month.
+  nothingDue,
+
   /// Upcoming bills preview at the tail of the month (`486:11243`).
   upcoming,
 
@@ -326,12 +329,35 @@ final selectedHomeHabitIdProvider =
   SelectedHomeHabitIdNotifier.new,
 );
 
+/// Immutable input model for `V3MissedPaymentCard` (`486:11689`).
+@immutable
+class V3MissedPaymentCardData {
+  /// Oldest unpaid commitment whose due date is strictly before today.
+  final LocalSubscription oldestCommitment;
+
+  /// Zoned due date of [oldestCommitment].
+  final DateTime dueDate;
+
+  /// Total number of slipped commitments (`>= 1`).
+  final int totalCount;
+
+  const V3MissedPaymentCardData({
+    required this.oldestCommitment,
+    required this.dueDate,
+    this.totalCount = 1,
+  });
+
+  /// Extra slipped commitments beyond [oldestCommitment] (`0` when single).
+  int get additionalCount => math.max(0, totalCount - 1);
+}
+
 /// Aggregated Home widget data assembled from existing Cove providers.
 @immutable
 class V3HomeData {
   final V3AvatarPerson viewer;
   final V3AvatarPerson? partner;
   final HomeHeadline headline;
+  final V3MissedPaymentCardData? missedPayment;
   final V3SpentWidgetData spent;
   final V3BillsWidgetData bills;
   final V3NextPlanWidgetData nextPlan;
@@ -339,12 +365,14 @@ class V3HomeData {
   final V3TodoWidgetData todo;
   final V3LoanFreeWidgetData? loanFree;
   final V3HomePhotoState photo;
+  final bool isDayOne;
   final bool isEditing;
 
   V3HomeData({
     required this.viewer,
     this.partner,
     required this.headline,
+    this.missedPayment,
     required this.spent,
     required this.bills,
     required this.nextPlan,
@@ -352,6 +380,7 @@ class V3HomeData {
     required this.todo,
     this.loanFree,
     this.photo = const V3HomePhotoState(),
+    this.isDayOne = false,
     this.isEditing = false,
   }) : habit = habit ?? V3HabitWidgetData(now: nextPlan.now);
 
@@ -367,6 +396,8 @@ class V3HomeData {
     V3AvatarPerson? viewer,
     V3AvatarPerson? partner,
     HomeHeadline? headline,
+    V3MissedPaymentCardData? missedPayment,
+    bool clearMissedPayment = false,
     V3SpentWidgetData? spent,
     V3BillsWidgetData? bills,
     V3NextPlanWidgetData? nextPlan,
@@ -374,12 +405,16 @@ class V3HomeData {
     V3TodoWidgetData? todo,
     V3LoanFreeWidgetData? loanFree,
     V3HomePhotoState? photo,
+    bool? isDayOne,
     bool? isEditing,
   }) {
     return V3HomeData(
       viewer: viewer ?? this.viewer,
       partner: partner ?? this.partner,
       headline: headline ?? this.headline,
+      missedPayment: clearMissedPayment
+          ? null
+          : (missedPayment ?? this.missedPayment),
       spent: spent ?? this.spent,
       bills: bills ?? this.bills,
       nextPlan: nextPlan ?? this.nextPlan,
@@ -387,6 +422,7 @@ class V3HomeData {
       todo: todo ?? this.todo,
       loanFree: loanFree ?? this.loanFree,
       photo: photo ?? this.photo,
+      isDayOne: isDayOne ?? this.isDayOne,
       isEditing: isEditing ?? this.isEditing,
     );
   }
@@ -494,19 +530,69 @@ V3BillsWidgetData computeV3BillsWidgetData({
   }
 
   final earliestUpcoming = activeBills.first;
-  final totalPaid = paidThisMonthAmount > 0
-      ? paidThisMonthAmount
-      : activeBills.fold<double>(
-          0.0,
-          (sum, s) => sum + s.amount / getBillingCycleMonths(s.billingCycle),
-        );
+  if (paidThisMonthAmount <= 0) {
+    return V3BillsWidgetData(
+      state: V3BillsState.nothingDue,
+      leftAmount: 0.0,
+      totalMonthAmount: 0.0,
+      monthName: monthName,
+      dueDate: earliestUpcoming.nextBillingDate.toLocal(),
+    );
+  }
 
   return V3BillsWidgetData(
     state: V3BillsState.allPaid,
     leftAmount: 0.0,
-    totalMonthAmount: totalPaid,
+    totalMonthAmount: paidThisMonthAmount,
     monthName: monthName,
     dueDate: earliestUpcoming.nextBillingDate.toLocal(),
+  );
+}
+
+/// Computes [V3MissedPaymentCardData] when `V3.1b` rule 1 applies (at least one
+/// active, unfinished commitment whose due date is strictly before today),
+/// selecting the oldest due item and returning the total slipped count.
+V3MissedPaymentCardData? computeV3MissedPaymentCardData({
+  required List<LocalSubscription> subscriptions,
+  required DateTime now,
+  Duration? timeZoneOffset,
+}) {
+  DateTime alignZone(DateTime dt) {
+    if (timeZoneOffset != null) {
+      return dt.toUtc().add(timeZoneOffset);
+    }
+    return now.isUtc ? dt.toUtc() : dt.toLocal();
+  }
+
+  final zonedNow =
+      timeZoneOffset != null && now.isUtc ? now.add(timeZoneOffset) : now;
+  final today = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
+
+  final slipped = <({LocalSubscription sub, DateTime dueDay, DateTime dueZoned})>[];
+  for (final sub in subscriptions) {
+    if (!sub.isActive || sub.isEmiFinished) continue;
+    final dueZoned = alignZone(sub.nextBillingDate);
+    final dueDay = DateTime(dueZoned.year, dueZoned.month, dueZoned.day);
+    if (dueDay.isBefore(today)) {
+      slipped.add((sub: sub, dueDay: dueDay, dueZoned: dueZoned));
+    }
+  }
+
+  if (slipped.isEmpty) return null;
+
+  slipped.sort((a, b) {
+    final dueCmp = a.dueDay.compareTo(b.dueDay);
+    if (dueCmp != 0) return dueCmp;
+    final createdCmp = a.sub.createdAt.compareTo(b.sub.createdAt);
+    if (createdCmp != 0) return createdCmp;
+    return a.sub.id.compareTo(b.sub.id);
+  });
+
+  final oldest = slipped.first;
+  return V3MissedPaymentCardData(
+    oldestCommitment: oldest.sub,
+    dueDate: oldest.dueZoned,
+    totalCount: slipped.length,
   );
 }
 
@@ -798,6 +884,8 @@ V3PlanItem? selectNextPlanToday({
 /// Reactive provider composing all Home widget data from existing Cove providers.
 final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final now = ref.watch(homeClockNowProvider);
+  final timeZoneOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final signals = ref.watch(homeSignalsProvider);
   final headline = ref.watch(homeHeadlineProvider);
   final todayData = ref.watch(todayDataProvider);
   final monthlyBudget = ref.watch(monthlyBudgetProvider);
@@ -882,6 +970,12 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     now: now,
   );
 
+  final missedPaymentData = computeV3MissedPaymentCardData(
+    subscriptions: subscriptions,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+  );
+
   final todoEntries = todayData.focusTasks
       .where((t) => !t.isCompleted)
       .take(2)
@@ -907,6 +1001,7 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     viewer: viewer,
     partner: partner,
     headline: headline,
+    missedPayment: missedPaymentData,
     spent: spentData,
     bills: billsData,
     nextPlan: V3NextPlanWidgetData(
@@ -922,6 +1017,7 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     ),
     loanFree: loanFreeData,
     photo: photoState,
+    isDayOne: signals.isDayOne,
     isEditing: isEditing,
   );
 });

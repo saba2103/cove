@@ -591,6 +591,20 @@ NotificationCopy? composeNotification(
       );
     }
 
+    case 'missed_payment_tonight_reminder': {
+      final name = _extractString(p, const ['name', 'title']) ?? 'Payment';
+      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+      final extra = (p['additional_count'] as num?)?.toInt() ?? 0;
+      return composeMissedPaymentTonightReminder(
+        name: name,
+        amount: amount,
+        currencySymbol: ctx.currencySymbol,
+        additionalCount: extra,
+        homeId: event.homeId,
+        subscriptionId: event.id,
+      );
+    }
+
     // -------------------------------------------------------------------------
     // NEVER SENT (§3)
     // -------------------------------------------------------------------------
@@ -637,6 +651,42 @@ NotificationCopy composeCheckinReminder({String? label}) {
     batchLine: null,
     canStartCard: true,
     eventType: 'checkin_reminder',
+  );
+}
+
+/// Composes the calm `20:00` local reminder scheduled by Home's missed-payment
+/// card (`"Remind me tonight"`, `486:11689`).
+///
+/// Calm voice (`05-copy.md`, `04-states-and-reminders.md`): no `"overdue"`,
+/// no `"late"`, no `"missed"`, no long dashes, and amounts formatted through
+/// [formatCoveAmount].
+NotificationCopy composeMissedPaymentTonightReminder({
+  required String name,
+  required double amount,
+  String currencySymbol = '₹',
+  int additionalCount = 0,
+  String homeId = '',
+  String subscriptionId = '',
+}) {
+  final cleanName = name.trim().isNotEmpty ? name.trim() : 'Payment';
+  final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
+  final title = additionalCount > 0
+      ? '$cleanName · +$additionalCount more'
+      : cleanName;
+  final body = additionalCount > 0
+      ? 'Did you pay $cleanName? $amountText and ${formatCountWordUpToTen(additionalCount)} more to sort tonight.'
+      : 'Did you pay $cleanName? $amountText is ready to mark paid.';
+  return NotificationCopy(
+    title: title,
+    body: body,
+    batchKey: null,
+    groupKey: NotificationModule.subscriptions,
+    batchLine: null,
+    canStartCard: true,
+    eventId: subscriptionId,
+    homeId: homeId,
+    eventType: 'missed_payment_tonight_reminder',
   );
 }
 

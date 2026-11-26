@@ -23,10 +23,20 @@ import 'drift/generated/schema_v12.dart' as v12;
 
 class _FakeNotificationSink implements LocalNotificationSink {
   final List<RenderedNotification> shown = <RenderedNotification>[];
+  final List<({RenderedNotification notification, DateTime scheduledAt})>
+      scheduled = <({RenderedNotification notification, DateTime scheduledAt})>[];
 
   @override
   Future<void> show(RenderedNotification notification) async {
     shown.add(notification);
+  }
+
+  @override
+  Future<void> schedule(
+    RenderedNotification notification, {
+    required DateTime scheduledAt,
+  }) async {
+    scheduled.add((notification: notification, scheduledAt: scheduledAt));
   }
 
   @override

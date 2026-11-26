@@ -151,3 +151,18 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
   - When an artwork file has not shipped yet, renders `V3IllustrationPlaceholder` (`14dp` `mist` squircle with `1.5dp` dashed `midMark` border and `SpaceMonoCove` `name` label) in debug/profile builds, and **throws a `FlutterError` in `kReleaseMode`** so a placeholder can never ship in release.
 - **`V3GalleryScreen` (`lib/v3/gallery/v3_gallery_screen.dart`)**:
   - Gated behind `kDebugMode` via `V3DebugGallery.pushIfDebug(context)` (opened by tapping `'Cove v3-alpha.1 (3) · Designed for Two'` on `AboutCoveScreen` in debug builds; unreachable no-op in release).
+
+---
+
+## 6. Home State Cards, Empty States & 5 Canonical States (`V3.1f`)
+
+- **Pinned State Card Slot (`lib/v3/home/v3_home_state_card.dart`, `04-states-and-reminders.md`)**:
+  - `V3HomeStateCardSlot` sits `20dp` below `V3HomeHeadline` and `16dp` above `V3HomeGrid` in normal mode (`!isEditing`), rendering at most one non-removable card:
+    1. **`V3HomeStateCardKind.missedPayment` (`V3MissedPaymentCard`, Figma `486:11689`)**: active whenever `V3.1b` rule 1 applies (`computeV3MissedPaymentCardData` finds at least one active, unfinished commitment whose due date is strictly before today). Shows a `24×24dp` `1.5dp` dashed `V3Colors.burnt` circle, `"Missed ₹<amount> for <name>"` (`" · +<n> more"` when several items slipped, ordered oldest due date first), `"Due <weekday> <day> <month>. Pay it today, then mark it paid."`, `"Mark it paid"` (`markV3CommitmentPaidWithUndo`), and `"Remind me tonight"` (`remindV3MissedPaymentTonight` scheduling one calm `20:00` local notification via `NotificationPipeline.scheduleLocalReminder` and `composeMissedPaymentTonightReminder` in `notification_copy.dart`, using `CoveTokens.light.accentFill` `#A97C4F` with no `"overdue"` and no red).
+    2. **`V3HomeStateCardKind.monthReportReady` (`486:11757`) & `V3HomeStateCardKind.paydayGiveItAJob` (`486:11826`)**: reserved slots (`isMonthReportReadyEnabled = false`, `isPaydayGiveItAJobEnabled = false`), tested absent until Phase 3 ships Income and monthly reports.
+- **Widget State Refinements (`V3.1f`)**:
+  - **`V3LoanFreeWidget` (`486:11525`)**: renders the target month and two-digit year as `"Aug ’29"` (`Urbanist` Medium month + `Urbanist` Bold curly apostrophe + `SpaceMonoCove` Regular two-digit year) while keeping full `"August 2029"` in spoken `Semantics`.
+  - **`V3PhotoWidget` Empty State (`486:11275`)**: solid white `paper` `r14` card (`40×40dp` `mist` circle with `22dp` `graphite` camera icon, `"Add a photo of you two"`, `"Pin a favourite to Home."`), keeping `Replace` and `Remove` in Edit mode.
+  - **`V3BillsWidget` (`486:11196`, `486:11727`)**: distinguishes `allPaid` (`goodTint` celebration card when current-month bills were paid), `nothingDue` (`mist` card, `"Nothing due in <Month>"`, `"₹0"`, `"Nothing due till <d> <Mon>"` when active bills exist only in later months), and `empty` (`mist` card, `"Bills"`, `"₹0"`, `"Add your bills"` on Day one).
+  - **`V3SpentWidget` Day-One State**: empty `77dp` `mist` track (`0` ticks), `"₹0"` in `V3Colors.ink`, and no budget pill when `budget == null`.
+  - **Day-One Home (`486:35617` + prototype `#dayone`)**: household header + `"Welcome home, <name>."` / `"Let’s set up money first."` + empty widget grid + `"Edit Home"` pill + Day-one foot line `"Add a few things and Home fills in."` (no illustrations or `START HERE` step cards yet).

@@ -624,6 +624,56 @@ class NotificationService {
     }
   }
 
+  /// Schedules one calm local reminder at `20:00` (`8:00 PM`) today through
+  /// [pipeline] using [composeMissedPaymentTonightReminder] (`486:11689`).
+  Future<RenderedNotification?> scheduleMissedPaymentTonightReminder({
+    required String subscriptionId,
+    required String name,
+    required double amount,
+    String? homeId,
+    String? currencySymbol,
+    int additionalCount = 0,
+    DateTime? now,
+  }) async {
+    if (kIsWeb) return null;
+    final effectiveNow = now ?? clock.now();
+    final tonightAt20 = DateTime(
+      effectiveNow.year,
+      effectiveNow.month,
+      effectiveNow.day,
+      20,
+    );
+    final resolvedSymbol =
+        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final copy = composeMissedPaymentTonightReminder(
+      name: name,
+      amount: amount,
+      currencySymbol: resolvedSymbol,
+      additionalCount: additionalCount,
+      homeId: homeId ?? '',
+      subscriptionId: subscriptionId,
+    );
+    try {
+      return await pipeline.scheduleLocalReminder(
+        copy: copy,
+        scheduledAt: tonightAt20,
+        tag: 'cove_missed_tonight_$subscriptionId',
+        color: CoveTokens.light.accentFill,
+        payload: <String, dynamic>{
+          'subscription_id': subscriptionId,
+          'name': name,
+          'amount': amount,
+          if (additionalCount > 0) 'additional_count': additionalCount,
+        },
+      );
+    } catch (e) {
+      debugPrint(
+        '[NotificationService] Error scheduling tonight reminder: $e',
+      );
+      return null;
+    }
+  }
+
   String? _lastTappedKey;
   DateTime? _lastTappedAt;
 

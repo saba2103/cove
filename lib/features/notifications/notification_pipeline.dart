@@ -8,6 +8,10 @@ import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+// ignore: depend_on_referenced_packages
+import 'package:timezone/data/latest_all.dart' as tz_data;
+// ignore: depend_on_referenced_packages
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/theme/cove_tokens.dart';
 import '../../sync/crypto/sodium_crypto_service.dart';
@@ -82,15 +86,27 @@ class RenderedNotification {
   bool get usesInboxStyle => inboxLines.isNotEmpty;
 }
 
-/// Pluggable sink for displaying and cancelling local notifications.
+/// Pluggable sink for displaying, scheduling, and cancelling local notifications.
 abstract class LocalNotificationSink {
   Future<void> show(RenderedNotification notification);
+  Future<void> schedule(
+    RenderedNotification notification, {
+    required DateTime scheduledAt,
+  });
   Future<void> cancel({required int id, String? tag});
   Future<void> cancelAll();
 }
 
 /// Production [LocalNotificationSink] backed by [FlutterLocalNotificationsPlugin].
 class FlutterLocalNotificationSink implements LocalNotificationSink {
+  static bool _tzInitialized = false;
+
+  static void _ensureTimeZonesInitialized() {
+    if (_tzInitialized) return;
+    tz_data.initializeTimeZones();
+    _tzInitialized = true;
+  }
+
   final FlutterLocalNotificationsPlugin plugin;
   final Future<void> Function()? ensureInitialized;
 
@@ -98,6 +114,43 @@ class FlutterLocalNotificationSink implements LocalNotificationSink {
     required this.plugin,
     this.ensureInitialized,
   });
+
+  NotificationDetails _buildDetails(RenderedNotification notification) {
+    final StyleInformation styleInfo = notification.usesInboxStyle
+        ? InboxStyleInformation(
+            notification.inboxLines,
+            contentTitle: notification.title,
+            summaryText: notification.body,
+          )
+        : const DefaultStyleInformation(false, false);
+
+    final androidDetails = AndroidNotificationDetails(
+      notification.channelId,
+      'Partner Activity',
+      channelDescription:
+          'Realtime updates and notifications for household activity',
+      importance: Importance.max,
+      priority: Priority.high,
+      ticker: notification.title,
+      icon: notification.icon,
+      color: notification.color,
+      groupKey: notification.groupKey,
+      onlyAlertOnce: notification.onlyAlertOnce,
+      tag: notification.tag,
+      styleInformation: styleInfo,
+    );
+
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    );
+
+    return NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+  }
 
   @override
   Future<void> show(RenderedNotification notification) async {
@@ -107,51 +160,49 @@ class FlutterLocalNotificationSink implements LocalNotificationSink {
         await ensureInitialized!();
       }
 
-      final StyleInformation styleInfo = notification.usesInboxStyle
-          ? InboxStyleInformation(
-              notification.inboxLines,
-              contentTitle: notification.title,
-              summaryText: notification.body,
-            )
-          : const DefaultStyleInformation(false, false);
-
-      final androidDetails = AndroidNotificationDetails(
-        notification.channelId,
-        'Partner Activity',
-        channelDescription:
-            'Realtime updates and notifications for household activity',
-        importance: Importance.max,
-        priority: Priority.high,
-        ticker: notification.title,
-        icon: notification.icon,
-        color: notification.color,
-        groupKey: notification.groupKey,
-        onlyAlertOnce: notification.onlyAlertOnce,
-        tag: notification.tag,
-        styleInformation: styleInfo,
-      );
-
-      const iosDetails = DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: true,
-        presentSound: true,
-      );
-
-      final details = NotificationDetails(
-        android: androidDetails,
-        iOS: iosDetails,
-      );
-
       await plugin.show(
         id: notification.id,
         title: notification.title,
         body: notification.body,
-        notificationDetails: details,
+        notificationDetails: _buildDetails(notification),
         payload: jsonEncode(notification.tapPayload.toMap()),
       );
     } catch (e) {
       debugPrint(
         '[FlutterLocalNotificationSink] Error displaying local notification: $e',
+      );
+    }
+  }
+
+  @override
+  Future<void> schedule(
+    RenderedNotification notification, {
+    required DateTime scheduledAt,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      if (ensureInitialized != null) {
+        await ensureInitialized!();
+      }
+      _ensureTimeZonesInitialized();
+      final nowUtc = tz.TZDateTime.from(clock.now().toUtc(), tz.UTC);
+      final targetUtc = tz.TZDateTime.from(scheduledAt.toUtc(), tz.UTC);
+      final effectiveSchedule = targetUtc.isAfter(nowUtc)
+          ? targetUtc
+          : nowUtc.add(const Duration(minutes: 1));
+
+      await plugin.zonedSchedule(
+        id: notification.id,
+        title: notification.title,
+        body: notification.body,
+        scheduledDate: effectiveSchedule,
+        notificationDetails: _buildDetails(notification),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: jsonEncode(notification.tapPayload.toMap()),
+      );
+    } catch (e) {
+      debugPrint(
+        '[FlutterLocalNotificationSink] Error scheduling local notification: $e',
       );
     }
   }
@@ -509,6 +560,51 @@ class NotificationPipeline {
       message.data,
       hasNotificationBlock: message.notification != null,
     );
+  }
+
+  /// Schedules a local reminder [copy] for [scheduledAt] through [sink],
+  /// respecting module mute preferences and using a calm non-red accent colour
+  /// (`CoveTokens.light.accentFill`).
+  Future<RenderedNotification?> scheduleLocalReminder({
+    required NotificationCopy copy,
+    required DateTime scheduledAt,
+    int? idOverride,
+    String? tag,
+    Color? color,
+    Map<String, dynamic>? payload,
+  }) async {
+    final prefs = await _readNotificationPreferences();
+    if (prefs.isMuted(copy.groupKey)) {
+      return null;
+    }
+
+    final notificationId = idOverride ??
+        ((copy.eventId.isNotEmpty ? copy.eventId.hashCode : copy.title.hashCode) &
+            0x7fffffff);
+
+    final tapPayload = CoveNotificationPayload(
+      homeId: copy.homeId,
+      module: copy.groupKey,
+      eventType: copy.eventType,
+      eventId: copy.eventId.isNotEmpty ? copy.eventId : null,
+      title: copy.title,
+      body: copy.body,
+      payload: payload,
+    );
+
+    final rendered = RenderedNotification(
+      id: notificationId,
+      tag: tag,
+      groupKey: 'cove_group_${copy.groupKey.name}',
+      module: copy.groupKey,
+      color: color ?? CoveTokens.light.accentFill,
+      title: copy.title,
+      body: copy.body,
+      tapPayload: tapPayload,
+    );
+
+    await sink.schedule(rendered, scheduledAt: scheduledAt);
+    return rendered;
   }
 
   /// Processes a data message through:

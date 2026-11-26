@@ -299,7 +299,12 @@ Widget _halfColumnSlot(Widget child) {
   );
 }
 
-List<Override> _buildPopulatedHomeOverrides({required ImageProvider couplePhoto}) {
+List<Override> _buildPopulatedHomeOverrides({
+  required ImageProvider couplePhoto,
+  List<LocalExpense>? expenses,
+  List<LocalSubscription>? subscriptions,
+  List<LocalCalendarEvent>? calendarEvents,
+}) {
   final list = LocalList(
     id: 'list_1',
     homeId: 'home_golden',
@@ -401,67 +406,76 @@ List<Override> _buildPopulatedHomeOverrides({required ImageProvider couplePhoto}
       ),
     ),
     activeHomeExpensesProvider.overrideWith(
-      (ref) => Stream.value(<LocalExpense>[
-        LocalExpense(
-          id: 'exp_1',
-          homeId: 'home_golden',
-          title: 'Monthly groceries & dining',
-          amount: 38400,
-          currency: 'INR',
-          paidBy: 'user_priya',
-          splitRatio: 0.5,
-          isTransfer: false,
-          expenseDate: _kEveningNow,
-          createdAt: _kEveningNow,
-        ),
-      ]),
+      (ref) => Stream.value(
+        expenses ??
+            <LocalExpense>[
+              LocalExpense(
+                id: 'exp_1',
+                homeId: 'home_golden',
+                title: 'Monthly groceries & dining',
+                amount: 38400,
+                currency: 'INR',
+                paidBy: 'user_priya',
+                splitRatio: 0.5,
+                isTransfer: false,
+                expenseDate: _kEveningNow,
+                createdAt: _kEveningNow,
+              ),
+            ],
+      ),
     ),
     activeHomeSubscriptionsProvider.overrideWith(
-      (ref) => Stream.value(<LocalSubscription>[
-        _bill(
-          id: 'sub_1',
-          name: 'Car insurance',
-          amount: 3600,
-          due: DateTime(2026, 10, 22),
-        ),
-        _bill(
-          id: 'sub_2',
-          name: 'House rent & utilities',
-          amount: 142400,
-          due: DateTime(2026, 11, 2),
-        ),
-        _emi(
-          id: 'emi_wedding',
-          name: 'Wedding loan',
-          amount: 55000,
-          nextDue: DateTime(2026, 11, 5),
-          totalInstallments: 60,
-          paidInstallments: 26,
-        ),
-        _emi(
-          id: 'emi_car',
-          name: 'Car loan',
-          amount: 23000,
-          nextDue: DateTime(2026, 11, 10),
-          totalInstallments: 47,
-          paidInstallments: 27,
-        ),
-      ]),
+      (ref) => Stream.value(
+        subscriptions ??
+            <LocalSubscription>[
+              _bill(
+                id: 'sub_1',
+                name: 'Car insurance',
+                amount: 3600,
+                due: DateTime(2026, 10, 22),
+              ),
+              _bill(
+                id: 'sub_2',
+                name: 'House rent & utilities',
+                amount: 142400,
+                due: DateTime(2026, 11, 2),
+              ),
+              _emi(
+                id: 'emi_wedding',
+                name: 'Wedding loan',
+                amount: 55000,
+                nextDue: DateTime(2026, 11, 5),
+                totalInstallments: 60,
+                paidInstallments: 26,
+              ),
+              _emi(
+                id: 'emi_car',
+                name: 'Car loan',
+                amount: 23000,
+                nextDue: DateTime(2026, 11, 10),
+                totalInstallments: 47,
+                paidInstallments: 27,
+              ),
+            ],
+      ),
     ),
     activeHomeCalendarEventsProvider.overrideWith(
-      (ref) => Stream.value(<LocalCalendarEvent>[
-        LocalCalendarEvent(
-          id: 'ev_1',
-          homeId: 'home_golden',
-          title: 'Call with Amma',
-          startTime: DateTime(2026, 10, 21, 19, 0),
-          endTime: DateTime(2026, 10, 21, 19, 30),
-          isAllDay: false,
-          owner: 'both',
-          createdBy: 'user_priya',
-          createdAt: _kEveningNow,
-        ),
-      ]),
+      (ref) => Stream.value(
+        calendarEvents ??
+            <LocalCalendarEvent>[
+              LocalCalendarEvent(
+                id: 'ev_1',
+                homeId: 'home_golden',
+                title: 'Call with Amma',
+                startTime: DateTime(2026, 10, 21, 19, 0),
+                endTime: DateTime(2026, 10, 21, 19, 30),
+                isAllDay: false,
+                owner: 'both',
+                createdBy: 'user_priya',
+                createdAt: _kEveningNow,
+              ),
+            ],
+      ),
     ),
     activeHomeRoutinesProvider.overrideWith(
       (ref) => Stream.value(const <Routine>[]),
@@ -965,7 +979,7 @@ void main() {
   });
 
   group('V3.1d — Photo widget goldens (320 / 411 / 840)', () {
-    testWidgets('empty dashed tile state', (tester) async {
+    testWidgets('empty white card state (486:11275)', (tester) async {
       await v3AtomGoldenMatrix(
         tester,
         'v3_home_photo_empty',
@@ -1143,6 +1157,257 @@ void main() {
         ),
         height: 360,
         clock: _kEveningClock,
+      );
+    });
+  });
+
+  group('V3.1f — State cards, empty states & 5-state Home goldens (320 / 411 / 840)', () {
+    final missedNow = DateTime(2026, 10, 26, 9, 40);
+    final missedClock = Clock.fixed(missedNow);
+    final overNow = DateTime(2026, 10, 30, 8, 10);
+    final overClock = Clock.fixed(overNow);
+    final monthEndNow = DateTime(2026, 11, 1, 10, 20);
+    final monthEndClock = Clock.fixed(monthEndNow);
+
+    final weddingEmiSlipped = _emi(
+      id: 'emi_wedding',
+      name: 'Wedding loan',
+      amount: 25201,
+      nextDue: DateTime(2026, 10, 25),
+      totalInstallments: 60,
+      paidInstallments: 26,
+    );
+
+    testWidgets('missed-payment card — single slipped EMI (486:11689)', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_missed_payment_card',
+        () => V3MissedPaymentCard(
+          data: V3MissedPaymentCardData(
+            oldestCommitment: weddingEmiSlipped,
+            dueDate: DateTime(2026, 10, 25),
+            totalCount: 1,
+          ),
+        ),
+        height: 300,
+        clock: missedClock,
+      );
+    });
+
+    testWidgets('missed-payment card — multiple slipped items (oldest + count)', (tester) async {
+      final oldestBill = _bill(
+        id: 'b_car',
+        name: 'Car insurance',
+        amount: 3600,
+        due: DateTime(2026, 10, 20),
+      );
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_missed_payment_multiple',
+        () => V3MissedPaymentCard(
+          data: V3MissedPaymentCardData(
+            oldestCommitment: oldestBill,
+            dueDate: DateTime(2026, 10, 20),
+            totalCount: 3,
+          ),
+        ),
+        height: 300,
+        clock: missedClock,
+      );
+    });
+
+    testWidgets('Bills nothing-due state (future-only commitment)', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_bills_nothing_due',
+        () => _halfColumnSlot(
+          V3BillsWidget(
+            data: V3BillsWidgetData(
+              state: V3BillsState.nothingDue,
+              monthName: 'October',
+              dueDate: DateTime(2027, 3, 15),
+            ),
+          ),
+        ),
+        height: 260,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('Spent day-one state (empty track, ₹0, no budget pill)', (tester) async {
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_spent_day_one',
+        () => _halfColumnSlot(
+          const V3SpentWidget(
+            data: V3SpentWidgetData(spent: 0),
+          ),
+        ),
+        height: 260,
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('Full Home — Missed a payment state (486:11689, 1x + 2x)', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_missed_payment',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+        ),
+        overrides: _buildPopulatedHomeOverrides(
+          couplePhoto: couplePhoto,
+          expenses: <LocalExpense>[
+            LocalExpense(
+              id: 'exp_oct',
+              homeId: 'home_golden',
+              title: 'October spends',
+              amount: 48000,
+              currency: 'INR',
+              paidBy: 'user_priya',
+              splitRatio: 0.5,
+              isTransfer: false,
+              expenseDate: DateTime(2026, 10, 24),
+              createdAt: DateTime(2026, 10, 24),
+            ),
+          ],
+          subscriptions: <LocalSubscription>[
+            _bill(
+              id: 'sub_rent',
+              name: 'House rent & utilities',
+              amount: 146000,
+              due: DateTime(2026, 11, 2),
+            ),
+            weddingEmiSlipped,
+            _emi(
+              id: 'emi_car',
+              name: 'Car loan',
+              amount: 23000,
+              nextDue: DateTime(2026, 11, 10),
+              totalInstallments: 47,
+              paidInstallments: 27,
+            ),
+          ],
+          calendarEvents: <LocalCalendarEvent>[
+            LocalCalendarEvent(
+              id: 'ev_missed_day',
+              homeId: 'home_golden',
+              title: 'Call with Amma',
+              startTime: DateTime(2026, 10, 26, 10, 10),
+              endTime: DateTime(2026, 10, 26, 10, 40),
+              isAllDay: false,
+              owner: 'both',
+              createdBy: 'user_priya',
+              createdAt: missedNow,
+            ),
+          ],
+        ),
+        clock: missedClock,
+      );
+    });
+
+    testWidgets('Full Home — Over budget state (1x + 2x)', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_over_budget',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+        ),
+        overrides: _buildPopulatedHomeOverrides(
+          couplePhoto: couplePhoto,
+          expenses: <LocalExpense>[
+            LocalExpense(
+              id: 'exp_over',
+              homeId: 'home_golden',
+              title: 'October spends over budget',
+              amount: 52300,
+              currency: 'INR',
+              paidBy: 'user_priya',
+              splitRatio: 0.5,
+              isTransfer: false,
+              expenseDate: DateTime(2026, 10, 29),
+              createdAt: DateTime(2026, 10, 29),
+            ),
+          ],
+          subscriptions: <LocalSubscription>[
+            _bill(
+              id: 'sub_rent',
+              name: 'House rent & utilities',
+              amount: 146000,
+              due: DateTime(2026, 11, 2),
+            ),
+            _emi(
+              id: 'emi_wedding',
+              name: 'Wedding loan',
+              amount: 55000,
+              nextDue: DateTime(2026, 11, 5),
+              totalInstallments: 60,
+              paidInstallments: 26,
+            ),
+          ],
+        ),
+        clock: overClock,
+      );
+    });
+
+    testWidgets('Full Home — Month end / Payday state (486:11744, 1x + 2x)', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_month_end',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+        ),
+        overrides: _buildPopulatedHomeOverrides(
+          couplePhoto: couplePhoto,
+          expenses: const <LocalExpense>[],
+          subscriptions: <LocalSubscription>[
+            _bill(
+              id: 'sub_rent',
+              name: 'Rent',
+              amount: 146000,
+              due: DateTime(2026, 11, 2),
+            ),
+            _emi(
+              id: 'emi_wedding',
+              name: 'Wedding loan',
+              amount: 55000,
+              nextDue: DateTime(2026, 11, 5),
+              totalInstallments: 60,
+              paidInstallments: 26,
+            ),
+            _emi(
+              id: 'emi_car',
+              name: 'Car loan',
+              amount: 23000,
+              nextDue: DateTime(2026, 11, 10),
+              totalInstallments: 47,
+              paidInstallments: 27,
+            ),
+          ],
+          calendarEvents: <LocalCalendarEvent>[
+            LocalCalendarEvent(
+              id: 'ev_payday',
+              homeId: 'home_golden',
+              title: 'Call with Amma',
+              startTime: DateTime(2026, 11, 1, 10, 50),
+              endTime: DateTime(2026, 11, 1, 11, 20),
+              isAllDay: false,
+              owner: 'both',
+              createdBy: 'user_priya',
+              createdAt: monthEndNow,
+            ),
+          ],
+        ),
+        clock: monthEndClock,
       );
     });
   });

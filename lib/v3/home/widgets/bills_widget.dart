@@ -14,7 +14,7 @@ import '../v3_home_data.dart';
 
 /// Half-width Home `Bills` widget (`486:11196`, `486:11479`, `486:11727`).
 ///
-/// Covers every state in Figma `486:11196` plus an empty-home state:
+/// Covers every state in Figma `486:11196` plus nothing-due and empty-home states:
 /// - [V3BillsState.toPay]: `mist` card, `"Bills"`, `"₹X left of ₹Y"`, big due
 ///   day + month, uppercase bill name, and a top-right tap-to-mark-paid check
 ///   circle (`48×48dp` hit target) wired to [markV3CommitmentPaidWithUndo].
@@ -22,6 +22,8 @@ import '../v3_home_data.dart';
 /// - [V3BillsState.allPaid]: `goodTint` card, `"₹Y paid for <Month>"`,
 ///   `"All paid!"`, `"Nothing due till <date>"`, and decorative confetti around
 ///   the green check circle.
+/// - [V3BillsState.nothingDue]: `mist` card, `"Bills"`, `"Nothing due in <Month>"`,
+///   `"₹0"`, and `"Nothing due till <date>"`.
 /// - [V3BillsState.upcoming]: `mist` card, `"Upcoming bills"`, `"From <date>"`,
 ///   compact total, and `"N BILLS · <FIRST> FIRST"`.
 /// - [V3BillsState.empty]: `mist` card, `"Bills"`, `"₹0"`, `"Add your bills"`.
@@ -71,6 +73,15 @@ class V3BillsWidget extends ConsumerWidget {
           return 'Bills: All paid, $totStr paid$mName, nothing due till $tillStr.';
         }
         return 'Bills: All paid, $totStr paid$mName.';
+      case V3BillsState.nothingDue:
+        final inMonth = data.monthName.isNotEmpty
+            ? 'nothing due in ${data.monthName}'
+            : 'nothing due this month';
+        if (data.dueDate != null) {
+          final tillStr = DateFormat('d MMM').format(data.dueDate!);
+          return 'Bills: ₹0, $inMonth, nothing due till $tillStr.';
+        }
+        return 'Bills: ₹0, $inMonth.';
       case V3BillsState.upcoming:
         final totStr =
             '₹${formatCoveAmount(data.totalMonthAmount, compact: true)}';
@@ -214,7 +225,8 @@ class V3BillsWidget extends ConsumerWidget {
   }
 
   Widget _buildTopSection() {
-    final reserveRight = data.state == V3BillsState.empty
+    final reserveRight = data.state == V3BillsState.empty ||
+            data.state == V3BillsState.nothingDue
         ? 0.0
         : _kCheckCircleDiameter + V3Space.sm;
 
@@ -308,6 +320,14 @@ class V3BillsWidget extends ConsumerWidget {
             ],
           ),
         );
+      case V3BillsState.nothingDue:
+        final text = data.monthName.isNotEmpty
+            ? 'Nothing due in ${data.monthName}'
+            : 'Nothing due this month';
+        return Text(
+          text,
+          style: V3Text.small.copyWith(color: V3Colors.graphite),
+        );
       case V3BillsState.upcoming:
         final date = data.dueDate;
         if (date == null) {
@@ -389,6 +409,7 @@ class V3BillsWidget extends ConsumerWidget {
             color: V3Colors.ink,
           ),
         );
+      case V3BillsState.nothingDue:
       case V3BillsState.empty:
         return CoveAmount(
           amount: 0,
@@ -430,6 +451,30 @@ class V3BillsWidget extends ConsumerWidget {
               TextSpan(
                 text: ' $mon',
                 style: V3Text.small.copyWith(color: V3Colors.goodText),
+              ),
+            ],
+          ),
+        );
+      case V3BillsState.nothingDue:
+        final date = data.dueDate;
+        if (date == null) {
+          return const SizedBox.shrink();
+        }
+        final mon = DateFormat('MMM').format(date);
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'Nothing due till ',
+                style: V3Text.small.copyWith(color: V3Colors.graphite),
+              ),
+              TextSpan(
+                text: '${date.day}',
+                style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+              ),
+              TextSpan(
+                text: ' $mon',
+                style: V3Text.small.copyWith(color: V3Colors.graphite),
               ),
             ],
           ),

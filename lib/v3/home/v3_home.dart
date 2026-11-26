@@ -18,6 +18,7 @@ import 'v3_home_edit_sheets.dart';
 import 'v3_home_grid.dart';
 import 'v3_home_headline.dart';
 import 'v3_home_layout_controller.dart';
+import 'v3_home_state_card.dart';
 
 export 'home_widget_registry.dart';
 export 'v3_home_data.dart';
@@ -25,10 +26,12 @@ export 'v3_home_edit_sheets.dart';
 export 'v3_home_grid.dart';
 export 'v3_home_layout_controller.dart';
 export 'v3_home_photo_controller.dart';
+export 'v3_home_state_card.dart';
 export 'widgets/bills_widget.dart';
 export 'widgets/habit_streak_sheet.dart';
 export 'widgets/habit_widget.dart';
 export 'widgets/loan_free_widget.dart';
+export 'widgets/missed_payment_card.dart';
 export 'widgets/next_plan_widget.dart';
 export 'widgets/photo_widget.dart';
 export 'widgets/spent_widget.dart';
@@ -379,6 +382,7 @@ class _V3HomeContent extends ConsumerWidget {
           children: [
             V3HomeHeadline(headline: homeData.headline),
             const SizedBox(height: V3Space.pageMargin),
+            V3HomeStateCardSlot(data: homeData),
             V3HomeGrid(
               data: homeData,
               order: effectiveOrder,
@@ -396,7 +400,9 @@ class _V3HomeContent extends ConsumerWidget {
             ),
             const SizedBox(height: V3Space.lg),
             Text(
-              'Two lives. One calm home.',
+              homeData.isDayOne
+                  ? 'Add a few things and Home fills in.'
+                  : 'Two lives. One calm home.',
               key: V3Home.footLineKey,
               textAlign: TextAlign.center,
               style: V3Text.rowTitle.copyWith(color: V3Colors.graphite),
