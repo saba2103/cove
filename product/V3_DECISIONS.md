@@ -1,0 +1,65 @@
+# Cove v3 Product & Architectural Decisions (24 Nov 2026)
+
+*Status:* Active (`3.0.0-alpha.1` / `v3-alpha.1` onwards)  
+*Design source:* Figma file `mElI3UntWaY9jLoFjymoA8`, page **"Ancy's Cove"** (`437:33077`)  
+*Handoff reference:* `docs/cove-v2-handoff/` (`01-spec/`, `02-design/`, `03-prototype/`, `screens/`)  
+*Companion records:* [`design_system_v3.md`](./design_system_v3.md), [`HOME_LAYOUTS_V3.md`](./HOME_LAYOUTS_V3.md), [`HOME_PHOTOS_V3.md`](./HOME_PHOTOS_V3.md), [`ENGINEERING_PRACTICES.md`](./ENGINEERING_PRACTICES.md), [`ROLLOUT_V3_ALPHA1.md`](./ROLLOUT_V3_ALPHA1.md)
+
+---
+
+## Decisions Established on 24 Nov 2026 (Saba)
+
+1. **Final Design & Full Rebuild**
+   - Figma file `mElI3UntWaY9jLoFjymoA8` (page **"Ancy's Cove"**, `437:33077`) is final and complete.
+   - The whole app is rebuilt phase-by-phase to match this design; existing v2 screens stay intact until the phase that replaces them.
+
+2. **Frame Data Is Placeholder (The Real-Data Rule)**
+   - Dates (`"14 Oct"`, `"22 Oct"`), amounts (`"₹38,420"`), merchant/item names, and streak counts in Figma and the HTML prototype are **illustrative placeholders**, never product constants.
+   - Every v3 surface builds the *kind* of data shown in the frame and renders real values from the household's local Drift records.
+
+3. **Light Only**
+   - Cove v3 has **no dark mode**.
+   - [`design/tokens.v3.json`](../design/tokens.v3.json) defines single-mode light values only (`#e8e8e8` `bg` canvas, `#f4f4f2` `mist`, `#ffffff` `paper` for floating cards, sheets, chips, and the nav bar), compiled to `const` classes in [`lib/v3/theme/v3_tokens.dart`](../lib/v3/theme/v3_tokens.dart) with zero raw literals allowed anywhere under `lib/v3/**` ([`tool/style_gate.dart`](../tool/style_gate.dart)).
+   - Enabling `v3Shell` force-sets `ThemeMode.light` across the entire app.
+
+4. **Vocabulary & Copy Rules**
+   - Say **"home"**, never **"The Nest"**.
+   - Top-level Add types are **Spend / Saving / Plan / To-do**.
+   - Take UI strings verbatim from Figma, the prototype, or `05-copy.md`: sentence case, say each fact once per page, **no long dashes (`—` or `–`)**, and avoid `"going out"`, `"came in"`, `"went out"`, `"kept"`, and `"fixed costs"`.
+   - Colour semantics: at most **one `burnt` (`#b3430f`) primary button per screen** (`burnt` is reserved for now / next / today / add / warnings; `good` green `#56933a` is only for done / good, always paired with a tick or words).
+
+5. **Deliberate Exceptions to "No Gamification" (Silent)**
+   - The **streak flame**, **rest days**, and **celebration screens** are deliberate product exceptions to Cove's "no gamification" rule.
+   - They are **strictly silent**: no sound effects and no haptics beyond a normal tap (`HapticFeedback.selectionClick()`).
+
+6. **Handoff Pack Scope (`24 Nov 2026, evening`) & Data-Layer Invariant**
+   - Ancy's `cove-v2-handoff` pack is authoritative for **type steps, copy, rules, maths, and interactive behaviour**, while live Figma (`mElI3UntWaY9jLoFjymoA8`) is authoritative for **layout and colour** whenever a measured value disagrees.
+   - The handoff pack's data layer (Google Drive JSON storage, `04-data-move/`, `"v1 files"`, `"never touch v1's files"`) is **rejected and ignored**.
+   - Cove keeps its production architecture unchanged: **offline-first Drift SQLite + client-side Libsodium E2EE event sourcing + Supabase blind relay + Argon2id/AES-256-GCM encrypted `.covebackup` snapshots**.
+   - Privacy invariants remain absolute: the mood line, journal line, and any paper marked `"just me"` never reach the relay, and full card or bank account numbers are never stored anywhere.
+
+7. **Typography Families & Handoff Type Steps**
+   - **Families**: `Urbanist` (`400 / 500 / 600 / 700`, with `fontFamilyFallback: ['SpaceMonoCove']` so `₹` never hits a system font) for all prose and UI labels; Saba's custom OFL family **`SpaceMonoCove`** (`400 / 500 / 600 / 700`, native `₹` across all weights, tabular figures) for every digit, `₹`, and mono caps label. No stock Space Mono is bundled or used.
+   - **Snapped scale**: Type steps follow the handoff scale (`13 / 15 / 17` words, `22 / 26 / 32 / 42` display, **`12dp` minimum floor** with caps at `12dp` SemiBold/Bold and `+7%` to `+8%` tracking); hero (`42dp`) and big (`44dp`) mono figures keep their own sizes. Inside a sentence, only the number/time uses `SpaceMonoCove`; trailing punctuation stays `Urbanist`.
+
+8. **Indian Currency & Compact Amount Rules**
+   - Implemented in [`cove_currency_formatter.dart`](../lib/core/utils/cove_currency_formatter.dart) (`formatCoveAmount`, `largestRemainderShares`) and [`CoveAmount`](../lib/v3/widgets/cove_amount.dart):
+     - **Page hero figure (`compact: false`)**: full Indian grouping (`₹5,50,000`).
+     - **Widgets, cards & chart labels (`compact: true`)**: whole numbers below `₹1,000`; `K` with 1 decimal from `₹1,000` (`₹38.4K`, `₹19K`, trailing `.0` dropped); `L` with up to 2 decimals from `₹1,00,000` to `₹9.99L` (`₹1.46L`) and 1 decimal from `₹10L` (`₹23.3L`); round half up. Never mix full and short forms inside one block.
+     - **Negatives & shares**: true minus `U+2212` (`−`) in `burnt` (`"Left −₹2.3K"`), except when the surrounding phrase already states it (`"₹2,340 over budget"`); sibling percentages use largest-remainder rounding so they sum to `100`.
+     - **Rupee glyph sizing**: `₹` renders at `50%` of digit size when digits are `>= 40dp` and `100%` below `40dp`.
+
+9. **Phased Flagged Rollout, Backups & Versioning**
+   - Every v3 phase ships on both founders' phones behind the persisted `v3Shell` flag (`"Try the new Cove"`, default `off` in release, `on` in debug), installed via `adb install -r` (never uninstall) only after taking a fresh **Back Up Now** on both phones.
+   - Versioning cadence ([`versioning_and_git_strategy.md`](./versioning_and_git_strategy.md)): Phases 0 + 1 ship together as **`3.0.0-alpha.1+3`** (display **`v3-alpha.1`**), then one `alpha.N` per shipped phase (`alpha.2` after Phase 2, etc.), `beta.1` at Phase 9, and `3.0.0` at completion, incrementing `+BUILD` on every install (`tool/check_version.dart`).
+
+10. **Approved Light-Grey WCAG 2.2 AA Contrast Substitutions**
+    - Where a raw Figma colour fails WCAG 2.2 AA (`>= 4.5:1` normal text, `>= 3.0:1` `24dp+`/`18.66dp+ bold` large text and meaningful non-text marks across `bg` `#e8e8e8`, `mist` `#f4f4f2`, and `paper` `#ffffff`), the raw Figma hex is kept untouched in `design/tokens.v3.json` for decoration only, and the nearest hue-preserving passing token (`ghostLarge` `#767672`, `midText` `#686865`, `midMark` `#848480`, `goodTextOnBg` `#3c7428`, `billsFillMark` `#678a90`, `category.{groceries,health,eatingOut,fuel,pets}Mark`, `savingsRamp3` `#56933a`) is enforced by [`tool/check_contrast.py`](../tool/check_contrast.py) and catalogued in [`design_system_v3.md`](./design_system_v3.md) §3 for syncing back to Figma.
+
+---
+
+## Phase 1 Companion Decisions Recorded During `3.0.0-alpha.1`
+
+- **Per-Person Local Home Layouts (`Schema v13`, 26 Nov 2026)**: `LocalHomeLayouts` stores widget order and per-widget options (such as pinned `Habit` streak ID) per member per home on the local device only—never written to `LocalOutboxEvents` or synced over the relay (`"<Name>’s Home stays as it is."`), while included in encrypted `.covebackup` exports and restores ([`HOME_LAYOUTS_V3.md`](./HOME_LAYOUTS_V3.md)).
+- **Device-Local Home Photos (`V3.1d`, 25 Nov 2026)**: Couple photos on `V3PhotoWidget` live in `<ApplicationDocumentsDirectory>/v3_home_photos/` on the picking device only, not synced to the relay and not bundled into backups yet ([`HOME_PHOTOS_V3.md`](./HOME_PHOTOS_V3.md)).
+- **`"Remind me tonight"` Scheduled at `9 PM` (`21:00`, confirmed 26 Nov 2026)**: Tapping `"Remind me tonight"` on Home's missed-payment card schedules one calm local notification at **`21:00` (`9:00 PM`)** today (`kMissedPaymentTonightReminderHour = 21`, toast `"Cove reminds you at 9 PM"`), matching the prototype (`ACT.remind`).
