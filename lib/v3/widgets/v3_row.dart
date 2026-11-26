@@ -14,7 +14,9 @@ import '../theme/v3_type.dart';
 ///   or custom [leading] (e.g. `28dp` [V3AvatarStack]).
 class V3Row extends StatelessWidget {
   final String title;
+  final Widget? titleWidget;
   final String? subLine;
+  final Widget? subLineWidget;
   final Widget? trailing;
   final Widget? leadingIcon;
   final Widget? leading;
@@ -24,11 +26,14 @@ class V3Row extends StatelessWidget {
   final bool showSeparator;
   final VoidCallback? onTap;
   final String? semanticLabel;
+  final bool excludeSemanticsWhenLabeled;
 
   const V3Row({
     super.key,
     required this.title,
+    this.titleWidget,
     this.subLine,
+    this.subLineWidget,
     this.trailing,
     this.leadingIcon,
     this.leading,
@@ -38,6 +43,7 @@ class V3Row extends StatelessWidget {
     this.showSeparator = true,
     this.onTap,
     this.semanticLabel,
+    this.excludeSemanticsWhenLabeled = false,
   }) : assert(
           leadingIcon == null || leading == null,
           'Pass either leadingIcon (for the 40dp icon plate) or leading, not both.',
@@ -68,23 +74,25 @@ class V3Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isScaled = MediaQuery.textScalerOf(context).scale(1.0) > 1.0;
-    final minHeight =
-        subLine != null ? V3Size.rowHeight : V3Size.rowMinHeight;
+    final hasSubLine = subLine != null || subLineWidget != null;
+    final minHeight = hasSubLine ? V3Size.rowHeight : V3Size.rowMinHeight;
 
     final bodyColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title,
-          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-        ),
-        if (subLine != null) ...[
+        titleWidget ??
+            Text(
+              title,
+              style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+            ),
+        if (hasSubLine) ...[
           const SizedBox(height: V3Space.xxs),
-          Text(
-            subLine!,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
+          subLineWidget ??
+              Text(
+                subLine!,
+                style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              ),
         ],
       ],
     );
@@ -129,13 +137,27 @@ class V3Row extends StatelessWidget {
     );
 
     if (onTap == null) {
+      if (excludeSemanticsWhenLabeled && semanticLabel != null) {
+        return Semantics(
+          container: true,
+          label: semanticLabel,
+          excludeSemantics: true,
+          child: contentWithDivider,
+        );
+      }
       return contentWithDivider;
     }
+
+    final mergeExclusive =
+        excludeSemanticsWhenLabeled && semanticLabel != null;
 
     return Semantics(
       container: true,
       button: true,
+      enabled: true,
+      onTap: mergeExclusive ? onTap : null,
       label: semanticLabel,
+      excludeSemantics: mergeExclusive,
       child: Material(
         color: Colors.transparent,
         child: InkWell(

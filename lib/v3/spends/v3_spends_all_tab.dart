@@ -1,0 +1,415 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/shape/cove_shape.dart';
+import '../../core/utils/cove_currency_formatter.dart';
+import '../../sync/db/app_database.dart';
+import '../add/v3_inline_mono_text.dart';
+import '../home/v3_home_data.dart';
+import '../theme/v3_tokens.dart';
+import '../theme/v3_type.dart';
+import '../widgets/v3_widgets.dart';
+import 'spend_maths.dart';
+import 'spend_providers.dart';
+import 'v3_spends_categories_sections.dart';
+
+/// Immutable flattened entry in the `All` tab's lazy [SliverList.builder] so
+/// scrolling hundreds of spends performs zero per-frame list allocations.
+@immutable
+sealed class V3AllTabListEntry {
+  const V3AllTabListEntry();
+}
+
+/// Day group header (`"21 OCT · TODAY"` + `"₹5,631"`) in the `All` tab (`486:13837`).
+@immutable
+class V3AllTabDayHeaderEntry extends V3AllTabListEntry {
+  final DaySpendGroup group;
+  final bool isFirstGroup;
+
+  const V3AllTabDayHeaderEntry({
+    required this.group,
+    required this.isFirstGroup,
+  });
+}
+
+/// Spend row entry inside a day group in the `All` tab (`486:13842`), with
+/// display labels precomputed once per month change so scroll frames perform
+/// zero string/category/currency formatting.
+@immutable
+class V3AllTabSpendRowEntry extends V3AllTabListEntry {
+  final LocalExpense expense;
+  final String whoLabel;
+  final Color precomputedDotColor;
+  final String precomputedMetaStr;
+  final String precomputedSemanticSummary;
+  final bool isLastInDay;
+
+  const V3AllTabSpendRowEntry({
+    required this.expense,
+    required this.whoLabel,
+    required this.precomputedDotColor,
+    required this.precomputedMetaStr,
+    required this.precomputedSemanticSummary,
+    required this.isLastInDay,
+  });
+}
+
+/// Memoized flattened entries for a given `'YYYY-MM'` [month] on the `All` tab.
+final v3AllTabEntriesForMonthProvider =
+    Provider.family<List<V3AllTabListEntry>, String>((ref, month) {
+  final groups = ref.watch(v3DaySpendGroupsForMonthProvider(month));
+  if (groups.isEmpty) return const <V3AllTabListEntry>[];
+
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Partner';
+
+  final entries = <V3AllTabListEntry>[];
+  for (var gIdx = 0; gIdx < groups.length; gIdx++) {
+    final group = groups[gIdx];
+    entries.add(
+      V3AllTabDayHeaderEntry(
+        group: group,
+        isFirstGroup: gIdx == 0,
+      ),
+    );
+    final spends = group.spends;
+    for (var sIdx = 0; sIdx < spends.length; sIdx++) {
+      final exp = spends[sIdx];
+      final byYou = isSpendPaidByViewer(
+        exp,
+        currentUserId: header.currentUserId,
+        viewerName: header.viewer.name,
+      );
+      final whoLabel = byYou ? 'You' : partnerLabel;
+      final categoryLabel = resolveSpendCategoryLabel(exp.category);
+      final dotColor = resolveV3SpendCategoryMarkColor(exp.category);
+      final howLabel = formatSpendPaymentMethodLabel(exp.paymentMethod);
+      final metaParts = <String>[
+        categoryLabel,
+        whoLabel,
+        ?howLabel,
+      ];
+      final metaStr = metaParts.join(' · ');
+      final amountStr = '₹${formatCoveAmount(exp.amount)}';
+      final howSpeech = howLabel != null ? ', $howLabel' : '';
+      final semanticSummary =
+          '${exp.title}, $amountStr, $categoryLabel, paid by $whoLabel$howSpeech.';
+
+      entries.add(
+        V3AllTabSpendRowEntry(
+          expense: exp,
+          whoLabel: whoLabel,
+          precomputedDotColor: dotColor,
+          precomputedMetaStr: metaStr,
+          precomputedSemanticSummary: semanticSummary,
+          isLastInDay: sIdx == spends.length - 1,
+        ),
+      );
+    }
+  }
+  return List<V3AllTabListEntry>.unmodifiable(entries);
+});
+
+/// Memoized flattened entries for the currently viewed month on the `All` tab.
+final v3ActiveAllTabEntriesProvider = Provider<List<V3AllTabListEntry>>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3AllTabEntriesForMonthProvider(month));
+});
+
+/// Sliver body of the `All` sub-tab on the v3 Spends page (`V3.2h` item 2;
+/// Figma `486:13798` `Spends (v2 · Spends tab)` and `03-prototype/src/spends.js`
+/// `listTab()`):
+/// - Default (`[V3SpendsAllSort.dateDesc]`): every spend of the month grouped by
+///   calendar day newest-first (`"21 OCT · TODAY"` + `"₹5,631"`), rendered lazily
+///   via [SliverList.builder] (`addAutomaticKeepAlives: false`) using [V3Row]
+///   (`title`, `12×12dp` category dot, `"<Category> · <Who> · <How>"`, full rupee
+///   amount) so months with hundreds of spends stay strictly under `16ms`/frame.
+/// - Amount sort (`[V3SpendsAllSort.amountDesc]`, opened via `"See all"` on
+///   `"Biggest spends"`): delegates to [V3SpendsAmountSortedList] (also a lazy
+///   [SliverList.builder] backed by [V3Row]).
+/// - Quiet `"No spends yet."` line (`spends.js:118`) when the viewed month has
+///   zero spends (e.g. a budgeted month on day 1).
+class V3SpendsAllTab extends ConsumerWidget {
+  static const ValueKey<String> emptyStateKey =
+      ValueKey<String>('v3_spends_all_empty');
+  static const ValueKey<String> lazyListKey =
+      ValueKey<String>('v3_spends_all_lazy_list');
+
+  static ValueKey<String> dayHeaderKey(DateTime date) => ValueKey<String>(
+        'v3_spends_all_day_${date.year}_${date.month}_${date.day}',
+      );
+
+  static ValueKey<String> spendRowKey(String expenseId) =>
+      ValueKey<String>('v3_spends_all_row_$expenseId');
+
+  final ValueChanged<LocalExpense>? onTapSpend;
+
+  const V3SpendsAllTab({
+    super.key,
+    this.onTapSpend,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sort = ref.watch(v3SpendsAllSortProvider);
+    if (sort == V3SpendsAllSort.amountDesc) {
+      return V3SpendsAmountSortedList(onTapSpend: onTapSpend);
+    }
+
+    final entries = ref.watch(v3ActiveAllTabEntriesProvider);
+    if (entries.isEmpty) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
+          child: Text(
+            'No spends yet.',
+            key: emptyStateKey,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+        ),
+      );
+    }
+
+    return SliverList.builder(
+      key: lazyListKey,
+      addAutomaticKeepAlives: false,
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        return switch (entry) {
+          V3AllTabDayHeaderEntry() => _V3AllTabDayHeader(
+              key: dayHeaderKey(entry.group.date),
+              group: entry.group,
+              isFirstGroup: entry.isFirstGroup,
+            ),
+          V3AllTabSpendRowEntry() => V3SpendListRow(
+              key: spendRowKey(entry.expense.id),
+              expense: entry.expense,
+              whoLabel: entry.whoLabel,
+              precomputedDotColor: entry.precomputedDotColor,
+              precomputedMetaStr: entry.precomputedMetaStr,
+              precomputedSemanticSummary: entry.precomputedSemanticSummary,
+              showSeparator: !entry.isLastInDay,
+              onTap: onTapSpend == null
+                  ? null
+                  : () => onTapSpend!(entry.expense),
+            ),
+        };
+      },
+    );
+  }
+}
+
+class _V3AllTabDayHeader extends StatelessWidget {
+  final DaySpendGroup group;
+  final bool isFirstGroup;
+
+  const _V3AllTabDayHeader({
+    super.key,
+    required this.group,
+    required this.isFirstGroup,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final monthShortUpper = shortSpendMonthName(group.date.month).toUpperCase();
+    final dayBase = '${group.day} $monthShortUpper';
+    final totalFormatted = '₹${formatCoveAmount(group.dayTotal)}';
+    final semanticLabel = group.isToday
+        ? '$dayBase, Today, $totalFormatted.'
+        : '$dayBase, $totalFormatted.';
+
+    final graphiteCaps = V3Text.tinyCaps
+        .copyWith(color: V3Colors.graphite)
+        .resolveBold(context);
+    final graphiteMonoCaps = V3Text.monoCaps
+        .copyWith(
+          fontWeight: FontWeight.w600,
+          color: V3Colors.graphite,
+        )
+        .resolveBold(context);
+    final burntCaps = V3Text.tinyCaps
+        .copyWith(
+          fontWeight: FontWeight.w700,
+          color: V3Colors.burnt,
+        )
+        .resolveBold(context);
+
+    final leftLabel = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            style: graphiteCaps,
+            children: V3InlineMonoText.buildSpans(
+              input: dayBase,
+              prose: graphiteCaps,
+              mono: graphiteMonoCaps,
+            ),
+          ),
+          if (group.isToday) ...[
+            TextSpan(text: ' · ', style: graphiteCaps),
+            TextSpan(text: 'TODAY', style: burntCaps),
+          ],
+        ],
+      ),
+      style: graphiteCaps,
+    );
+
+    final rightTotal = CoveAmount(
+      amount: group.dayTotal,
+      compact: false,
+      style: V3Text.monoCaps.copyWith(
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.0,
+      ),
+      color: V3Colors.graphite,
+    );
+
+    return Semantics(
+      header: true,
+      container: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: isFirstGroup ? V3Space.xs : V3Space.md,
+          bottom: V3Space.xs,
+        ),
+        child: textScale > 1.5
+            ? Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: V3Space.sm,
+                runSpacing: V3Space.xxs,
+                children: [
+                  leftLabel,
+                  rightTotal,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: leftLabel),
+                  const SizedBox(width: V3Space.sm),
+                  rightTotal,
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// Canonical spend row built on [V3Row] (`486:13798`, `spends.js:106`):
+/// - `12×12dp` (`V3Radius.swatch` `3dp` squircle) category colour dot.
+/// - Spend title (`17dp` Medium [V3Colors.ink], inline digits in `SpaceMonoCove`).
+/// - Sub-line `"<Category> · <Who> · <How>"` (or `"<Category> · <d Mon> · <Who> · <How>"`
+///   when [dateLabel] is supplied for flat amount-sorted lists).
+/// - Trailing full Indian-grouped rupee amount (`17dp` Regular `SpaceMonoCove`).
+class V3SpendListRow extends StatelessWidget {
+  final LocalExpense expense;
+  final String whoLabel;
+  final String? dateLabel;
+  final Color? precomputedDotColor;
+  final String? precomputedMetaStr;
+  final String? precomputedSemanticSummary;
+  final bool showSeparator;
+  final VoidCallback? onTap;
+
+  const V3SpendListRow({
+    super.key,
+    required this.expense,
+    required this.whoLabel,
+    this.dateLabel,
+    this.precomputedDotColor,
+    this.precomputedMetaStr,
+    this.precomputedSemanticSummary,
+    this.showSeparator = true,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color dotColor;
+    final String metaStr;
+    final String semanticSummary;
+
+    if (precomputedDotColor != null &&
+        precomputedMetaStr != null &&
+        precomputedSemanticSummary != null &&
+        dateLabel == null) {
+      dotColor = precomputedDotColor!;
+      metaStr = precomputedMetaStr!;
+      semanticSummary = precomputedSemanticSummary!;
+    } else {
+      final categoryLabel = resolveSpendCategoryLabel(expense.category);
+      dotColor =
+          precomputedDotColor ?? resolveV3SpendCategoryMarkColor(expense.category);
+      final howLabel = formatSpendPaymentMethodLabel(expense.paymentMethod);
+      final metaParts = <String>[
+        categoryLabel,
+        ?dateLabel,
+        whoLabel,
+        ?howLabel,
+      ];
+      metaStr = metaParts.join(' · ');
+      final amountStr = '₹${formatCoveAmount(expense.amount)}';
+      final dateSpeech = dateLabel != null ? ', $dateLabel' : '';
+      final howSpeech = howLabel != null ? ', $howLabel' : '';
+      semanticSummary =
+          '${expense.title}, $amountStr, $categoryLabel$dateSpeech, paid by $whoLabel$howSpeech.';
+    }
+
+    final dotWidget = Container(
+      width: V3Space.gridGap,
+      height: V3Space.gridGap,
+      decoration: CoveShape.decoration(
+        V3Radius.swatch,
+        color: dotColor,
+        smoothing: V3Radius.smoothing,
+      ),
+    );
+
+    final titleWidget = V3InlineMonoText(
+      text: expense.title,
+      proseStyle: V3Text.rowTitle.copyWith(
+        fontWeight: FontWeight.w500,
+        color: V3Colors.ink,
+      ),
+      monoStyle: V3Text.monoAmount.copyWith(
+        fontWeight: FontWeight.w500,
+        color: V3Colors.ink,
+      ),
+    );
+
+    final subLineWidget = V3InlineMonoText(
+      text: metaStr,
+      proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+      monoStyle: V3Text.monoSmall.copyWith(
+        fontWeight: FontWeight.w400,
+        color: V3Colors.graphite,
+      ),
+    );
+
+    final trailingAmount = CoveAmount(
+      amount: expense.amount,
+      compact: false,
+      style: V3Text.monoAmount,
+      color: V3Colors.ink,
+    );
+
+    return V3Row(
+      title: expense.title,
+      titleWidget: titleWidget,
+      subLineWidget: subLineWidget,
+      leading: dotWidget,
+      trailing: trailingAmount,
+      showSeparator: showSeparator,
+      onTap: onTap,
+      semanticLabel: semanticSummary,
+      excludeSemanticsWhenLabeled: true,
+    );
+  }
+}

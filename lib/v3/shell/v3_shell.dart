@@ -38,6 +38,7 @@ class V3Shell extends ConsumerStatefulWidget {
   final ValueChanged<DateTime>? onSelectedCalendarDateChanged;
   final Widget? v2OverrideChild;
   final VoidCallback? onOpenHomeSettings;
+  final V3SpendsTab initialSpendsTab;
 
   const V3Shell({
     super.key,
@@ -49,6 +50,7 @@ class V3Shell extends ConsumerStatefulWidget {
     this.onSelectedCalendarDateChanged,
     this.v2OverrideChild,
     this.onOpenHomeSettings,
+    this.initialSpendsTab = V3SpendsTab.categories,
   });
 
   @override
@@ -113,6 +115,7 @@ class _V3ShellState extends ConsumerState<V3Shell> {
       case V3NavPlace.money:
         return V3SpendsPage(
           scrollController: _spendsScrollController,
+          initialTab: widget.initialSpendsTab,
           onSelectNavPlace: (place) => _handleSelectPlace(context, place),
         );
       case V3NavPlace.time:

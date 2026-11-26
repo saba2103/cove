@@ -37,12 +37,14 @@ abstract final class V3Colors {
   static const Color scrim = Color(0x6B111111);
   /// Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink).
   static const Color toastUndo = Color(0xFFF2B68F);
-  /// Positive state mark, ticked dots, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper).
+  /// Positive state mark, ticked dots, Daily spend under-budget outline, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper).
   static const Color good = Color(0xFF56933A);
   /// Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg).
   static const Color goodText = Color(0xFF3F7A2A);
   /// WCAG 4.5:1 substitute for status.goodText when small text sits directly on bg (4.61:1 on bg, 5.12:1 on mist, 5.64:1 on paper).
   static const Color goodTextOnBg = Color(0xFF3C7428);
+  /// Daily spend calendar over-budget cell and legend outline (486:13684, 486:13752; 3.44:1 on bg, 3.83:1 on mist, 4.25:1 on paper).
+  static const Color spendOver = Color(0xFFD44C4C);
   /// Raw Figma bills teal fill (3.17:1 on mist, 3.50:1 on paper; 2.85:1 on bg — use billsFillMark for meaningful marks on bg).
   static const Color billsFill = Color(0xFF6C8F96);
   /// WCAG 3.0:1 substitute for money.billsFill on bg (3.05:1), mist (3.40:1), and paper (3.74:1).
@@ -111,10 +113,14 @@ abstract final class V3Colors {
 abstract final class V3Radius {
   /// Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809).
   static const double growthBar = 1.0;
+  /// 12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843).
+  static const double swatch = 3.0;
   /// Half-width stadium radius of 7dp V3Candles bars (486:11130).
   static const double candle = 3.5;
   /// Corner radius of the dark ink time bubble in V3TimeStrip (486:11085).
   static const double timeBubble = 7.0;
+  /// Daily spend calendar day cell corner radius (486:13666).
+  static const double calendarCell = 9.0;
   /// Stadium radius of the 22dp dark ink Today pill in V3GrowthBars (486:10847).
   static const double todayPill = 11.0;
   /// Leading 40dp/36dp rounded-square icon plate (486:11963, 486:8109).
@@ -148,6 +154,8 @@ abstract final class V3Space {
   static const double xxs = 2.0;
   /// Tight gap, avatar-chip left inset, and tick-bar hairline spacing.
   static const double xs = 4.0;
+  /// Grid gap and cell left inset in the Daily spend month calendar (486:13666, spends.js:102).
+  static const double calendarGap = 5.0;
   /// Inner padding of the 64dp floating nav bar and stacked avatar overlap.
   static const double navPadding = 6.0;
   static const double sm = 8.0;
@@ -202,6 +210,8 @@ abstract final class V3Size {
   static const double growthBarWidth = 5.0;
   /// Candle bar width in V3Candles (486:11130).
   static const double candleWidth = 7.0;
+  /// Legend outline square size beneath the Daily spend calendar (486:13749).
+  static const double legendDot = 10.0;
   /// CTA link arrow, month-pill chevron, and small-add cross size (486:8137, 486:13474, 486:8140).
   static const double linkArrow = 14.0;
   /// Row and menu trailing chevron size (486:8120, 486:11969).
@@ -272,6 +282,8 @@ abstract final class V3Size {
   static const double sheetTopClearance = 54.0;
   /// Minimum height of a single-line v3 list row.
   static const double rowMinHeight = 56.0;
+  /// Minimum visual height of a day cell in the Daily spend month calendar (486:13666).
+  static const double calendarCellHeight = 57.0;
   /// Total height of V3TimeStrip with bubble, ticks, and hour labels (486:11068).
   static const double timeStripHeight = 62.0;
   /// Standard two-line Row component height (486:7981).

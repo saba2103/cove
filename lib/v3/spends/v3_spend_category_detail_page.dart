@@ -18,6 +18,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_spend_detail_page.dart';
 
 /// Category detail page (`V3.2g` item 4; Figma `486:13978` `Spends · category
 /// (Eating out)` and `03-prototype/src/spends.js` `SCREENS.spCat`):
@@ -253,6 +254,13 @@ class _V3SpendCategoryDetailPageState
                 onToggle: () => _toggleGroup(group.id),
                 now: now,
                 timeZoneOffset: tzOffset,
+                onTapSpend: (expense) => V3SpendDetailPage.push(
+                  context,
+                  expenseId: expense.id,
+                  fallbackExpense: expense,
+                  hasBottomNav: widget.hasBottomNav,
+                  onSelectNavPlace: widget.onSelectNavPlace,
+                ),
               ),
         ],
       ),
@@ -745,6 +753,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
   final VoidCallback onToggle;
   final DateTime now;
   final Duration? timeZoneOffset;
+  final ValueChanged<LocalExpense>? onTapSpend;
 
   const _V3PersonCategoryGroupSection({
     required this.group,
@@ -752,6 +761,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
     required this.onToggle,
     required this.now,
     required this.timeZoneOffset,
+    this.onTapSpend,
   });
 
   @override
@@ -865,6 +875,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
                   now: now,
                   timeZoneOffset: timeZoneOffset,
                 ),
+                onTap: onTapSpend == null ? null : () => onTapSpend!(exp),
               ),
         ],
       ),
@@ -875,11 +886,13 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
 class _V3CategorySpendItemRow extends StatelessWidget {
   final LocalExpense expense;
   final DateTime displayDate;
+  final VoidCallback? onTap;
 
   const _V3CategorySpendItemRow({
     super.key,
     required this.expense,
     required this.displayDate,
+    this.onTap,
   });
 
   @override
@@ -921,19 +934,16 @@ class _V3CategorySpendItemRow extends StatelessWidget {
       color: V3Colors.ink,
     );
 
-    return Semantics(
-      container: true,
-      label: semanticSummary,
-      excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const ColoredBox(
-            color: V3Colors.line,
-            child: SizedBox(height: V3Size.hairline, width: double.infinity),
-          ),
-          ConstrainedBox(
+    final rowContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ColoredBox(
+          color: V3Colors.line,
+          child: SizedBox(height: V3Size.hairline, width: double.infinity),
+        ),
+        ExcludeSemantics(
+          child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: V3Size.rowHeight),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
@@ -949,7 +959,36 @@ class _V3CategorySpendItemRow extends StatelessWidget {
               ),
             ),
           ),
-        ],
+        ),
+      ],
+    );
+
+    if (onTap == null) {
+      return Semantics(
+        container: true,
+        label: semanticSummary,
+        excludeSemantics: true,
+        child: rowContent,
+      );
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      onTap: onTap,
+      label: semanticSummary,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: CoveShape.border(
+            V3Radius.iconPlate,
+            smoothing: V3Radius.smoothing,
+          ),
+          onTap: onTap,
+          child: rowContent,
+        ),
       ),
     );
   }

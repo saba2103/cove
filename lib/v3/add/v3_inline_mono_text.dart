@@ -33,12 +33,25 @@ class V3InlineMonoText extends StatelessWidget {
     this.overflow,
   });
 
+  static bool _containsNumericOrRupeeChar(String s) {
+    for (var i = 0; i < s.length; i++) {
+      final cu = s.codeUnitAt(i);
+      if ((cu >= 0x30 && cu <= 0x39) || cu == 0x20B9) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Builds inline [InlineSpan] children splitting [input] into [prose] and [mono].
   static List<InlineSpan> buildSpans({
     required String input,
     required TextStyle prose,
     required TextStyle mono,
   }) {
+    if (!_containsNumericOrRupeeChar(input)) {
+      return <InlineSpan>[TextSpan(text: input)];
+    }
     final matches = _kInlineMonoSpanPattern.allMatches(input);
     if (matches.isEmpty) {
       return <InlineSpan>[TextSpan(text: input)];

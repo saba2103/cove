@@ -431,22 +431,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(V3SpendsPage.budgetSetupStubSheetKey), findsNothing);
 
-      // Tabs switch between Categories body and 2 remaining stub bodies and update right count.
+      // Tabs switch between Categories, Daily, and All bodies and update right count.
       expect(find.byType(V3SpendsCategoriesTab), findsOneWidget);
-      expect(find.byType(V3SpendsDailyTabStub), findsNothing);
-      expect(find.byType(V3SpendsAllTabStub), findsNothing);
+      expect(find.byType(V3SpendsDailyTab), findsNothing);
+      expect(find.byType(V3SpendsAllTab), findsNothing);
       expect(find.text('8 categories', findRichText: true), findsOneWidget);
 
       await tester.tap(find.byKey(V3SpendsPage.tabChipKey(V3SpendsTab.daily)));
       await tester.pumpAndSettle();
       expect(find.byType(V3SpendsCategoriesTab), findsNothing);
-      expect(find.byType(V3SpendsDailyTabStub), findsOneWidget);
+      expect(find.byType(V3SpendsDailyTab), findsOneWidget);
       expect(find.text('Budget ₹1,613', findRichText: true), findsOneWidget);
 
       await tester.tap(find.byKey(V3SpendsPage.tabChipKey(V3SpendsTab.all)));
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendsDailyTabStub), findsNothing);
-      expect(find.byType(V3SpendsAllTabStub), findsOneWidget);
+      expect(find.byType(V3SpendsDailyTab), findsNothing);
+      expect(find.byType(V3SpendsAllTab), findsOneWidget);
       expect(find.text('39 spends', findRichText: true), findsOneWidget);
     });
 

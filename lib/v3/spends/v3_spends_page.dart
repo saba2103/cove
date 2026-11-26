@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
+import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_arc_gauge.dart';
 import '../home/home_headline.dart';
@@ -18,8 +19,12 @@ import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_day_spend_sheet.dart';
 import 'v3_spend_category_detail_page.dart';
+import 'v3_spend_detail_page.dart';
+import 'v3_spends_all_tab.dart';
 import 'v3_spends_categories_sections.dart';
+import 'v3_spends_daily_tab.dart';
 
 /// Sub-tabs on the v3 Spends page (`486:13469`, `486:13618`, `486:13798`).
 enum V3SpendsTab {
@@ -180,6 +185,33 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     );
   }
 
+  Future<void> _openSpendDetail(
+    BuildContext context,
+    LocalExpense expense,
+  ) async {
+    await V3SpendDetailPage.push(
+      context,
+      expenseId: expense.id,
+      fallbackExpense: expense,
+      hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
+  }
+
+  Future<void> _openDaySheet(
+    BuildContext context,
+    DailySpendPoint point,
+    String monthKey,
+  ) async {
+    await V3DaySpendSheet.show(
+      context: context,
+      date: point.date,
+      monthOverride: monthKey,
+      hasBottomNavOnDetail: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
+  }
+
   void _handleSeeAllBiggestSpends(BuildContext context) {
     ref
         .read(v3SpendsAllSortProvider.notifier)
@@ -230,20 +262,30 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     }
   }
 
-  Widget _buildTabBody(BuildContext context, V3SpendsTab tab) {
+  Widget _buildTabSliver(
+    BuildContext context, {
+    required V3SpendsTab tab,
+    required String monthKey,
+  }) {
     switch (tab) {
       case V3SpendsTab.categories:
-        return V3SpendsCategoriesTab(
-          key: const ValueKey<String>('v3_spends_tab_body_categories'),
-          onTapCategory: (row) => _openCategoryDetail(context, row.label),
+        return SliverToBoxAdapter(
+          child: V3SpendsCategoriesTab(
+            key: V3SpendsPage.tabBodyKey(V3SpendsTab.categories),
+            onTapCategory: (row) => _openCategoryDetail(context, row.label),
+          ),
         );
       case V3SpendsTab.daily:
-        return const V3SpendsDailyTabStub(
-          key: ValueKey<String>('v3_spends_tab_body_daily'),
+        return SliverToBoxAdapter(
+          child: V3SpendsDailyTab(
+            key: V3SpendsPage.tabBodyKey(V3SpendsTab.daily),
+            onTapDay: (point) => _openDaySheet(context, point, monthKey),
+          ),
         );
       case V3SpendsTab.all:
-        return const V3SpendsAllTabStub(
-          key: ValueKey<String>('v3_spends_tab_body_all'),
+        return V3SpendsAllTab(
+          key: V3SpendsPage.tabBodyKey(V3SpendsTab.all),
+          onTapSpend: (expense) => _openSpendDetail(context, expense),
         );
     }
   }
@@ -294,7 +336,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       final categoryRows = ref.watch(v3ActiveCategorySpendRowsProvider);
       final headerData = ref.watch(v3HomeHeaderProvider);
 
-      scaffold = V3Scaffold(
+      scaffold = V3Scaffold.slivers(
         key: V3SpendsPage.pageKey,
         controller: widget.scrollController,
         hasBottomNav: widget.hasBottomNav,
@@ -321,47 +363,65 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
             ],
           ),
         ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            V3SpendsBudgetCard(
-              totals: totals,
-              onEditBudget: () => _openBudgetSetupStub(context),
+        bodySlivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                V3SpendsBudgetCard(
+                  totals: totals,
+                  onEditBudget: () => _openBudgetSetupStub(context),
+                ),
+                const SizedBox(height: V3Space.lg),
+                _V3WhoSpentSection(
+                  whoSpent: whoSpent,
+                  viewerAvatar: headerData.viewer,
+                  partnerAvatar: headerData.partner ??
+                      V3AvatarPerson(name: whoSpent.partner.label),
+                ),
+                const SizedBox(height: V3Space.lg),
+                _V3SpendsTabsHeader(
+                  key: _tabsHeaderAnchorKey,
+                  selectedTab: _selectedTab,
+                  rightReadout: _rightReadoutForTab(
+                    tab: _selectedTab,
+                    totals: totals,
+                    categoryCount: categoryRows.length,
+                  ),
+                  onSelectTab: (tab) {
+                    if (tab == V3SpendsTab.all) {
+                      ref
+                          .read(v3SpendsAllSortProvider.notifier)
+                          .resetToDefault();
+                    }
+                    if (_selectedTab == tab) return;
+                    setState(() => _selectedTab = tab);
+                  },
+                ),
+                const SizedBox(height: V3Space.gridGap),
+              ],
             ),
-            const SizedBox(height: V3Space.lg),
-            _V3WhoSpentSection(
-              whoSpent: whoSpent,
-              viewerAvatar: headerData.viewer,
-              partnerAvatar: headerData.partner ??
-                  V3AvatarPerson(name: whoSpent.partner.label),
+          ),
+          _buildTabSliver(
+            context,
+            tab: _selectedTab,
+            monthKey: totals.month,
+          ),
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                V3BiggestSpendsSection(
+                  onSeeAll: () => _handleSeeAllBiggestSpends(context),
+                  onTapSpend: (expense) => _openSpendDetail(context, expense),
+                ),
+                V3SpendsBillsSection(
+                  onOpenAllBills: () => openV3Bills(context),
+                ),
+              ],
             ),
-            const SizedBox(height: V3Space.lg),
-            _V3SpendsTabsHeader(
-              key: _tabsHeaderAnchorKey,
-              selectedTab: _selectedTab,
-              rightReadout: _rightReadoutForTab(
-                tab: _selectedTab,
-                totals: totals,
-                categoryCount: categoryRows.length,
-              ),
-              onSelectTab: (tab) {
-                if (tab == V3SpendsTab.all) {
-                  ref.read(v3SpendsAllSortProvider.notifier).resetToDefault();
-                }
-                if (_selectedTab == tab) return;
-                setState(() => _selectedTab = tab);
-              },
-            ),
-            const SizedBox(height: V3Space.gridGap),
-            _buildTabBody(context, _selectedTab),
-            V3BiggestSpendsSection(
-              onSeeAll: () => _handleSeeAllBiggestSpends(context),
-            ),
-            V3SpendsBillsSection(
-              onOpenAllBills: () => openV3Bills(context),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
@@ -1160,42 +1220,6 @@ class _V3DayOneStepCard extends StatelessWidget {
               ),
       ),
     );
-  }
-}
-
-/// Stub body for the `Categories` sub-tab (replaced in `V3.2g`).
-class V3SpendsCategoriesTabStub extends StatelessWidget {
-  const V3SpendsCategoriesTabStub({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(height: V3Space.xs);
-  }
-}
-
-/// Stub body for the `Daily` sub-tab (replaced in `V3.2h`).
-class V3SpendsDailyTabStub extends StatelessWidget {
-  const V3SpendsDailyTabStub({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(height: V3Space.xs);
-  }
-}
-
-/// Stub body for the `All` sub-tab (full date-grouped view arrives in `V3.2h`;
-/// renders [V3SpendsAmountSortedList] when `"See all"` on `"Biggest spends"`
-/// opens `All` filtered to nothing and sorted by amount).
-class V3SpendsAllTabStub extends ConsumerWidget {
-  const V3SpendsAllTabStub({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sort = ref.watch(v3SpendsAllSortProvider);
-    if (sort == V3SpendsAllSort.amountDesc) {
-      return const V3SpendsAmountSortedList();
-    }
-    return const SizedBox(height: V3Space.xs);
   }
 }
 

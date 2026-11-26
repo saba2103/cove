@@ -16,6 +16,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_spends_all_tab.dart';
 
 /// Body of the `Categories` sub-tab on the v3 Spends page (`V3.2g` item 1;
 /// Figma `486:16228`, `486:14549`, and `03-prototype/src/spends.js` `catTab()`):
@@ -855,25 +856,32 @@ class _V3NextBillRow extends StatelessWidget {
   }
 }
 
-/// Amount-sorted flat spend list rendered inside the `All` tab when opened via
-/// `"See all"` on `"Biggest spends"` (`V3.2g` item 2: *"opens the All tab
-/// filtered to nothing, sorted by amount"*).
+/// Amount-sorted flat spend list rendered as a lazy sliver inside the `All`
+/// tab when opened via `"See all"` on `"Biggest spends"` (`V3.2g` item 2:
+/// *"opens the All tab filtered to nothing, sorted by amount"*).
 class V3SpendsAmountSortedList extends ConsumerWidget {
   static const ValueKey<String> listKey =
       ValueKey<String>('v3_spends_all_amount_sorted_list');
 
-  const V3SpendsAmountSortedList({super.key});
+  final ValueChanged<LocalExpense>? onTapSpend;
+
+  const V3SpendsAmountSortedList({
+    super.key,
+    this.onTapSpend,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final biggest = ref.watch(v3ActiveBiggestSpendsProvider);
     final spends = biggest.allByAmount;
     if (spends.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
-        child: Text(
-          'No spends yet.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
+          child: Text(
+            'No spends yet.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
         ),
       );
     }
@@ -884,121 +892,37 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
         : 'Partner';
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
-    return Column(
+    return SliverList.builder(
       key: listKey,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < spends.length; i++)
-          _buildSpendRow(
-            context,
-            expense: spends[i],
-            whoLabel: isSpendPaidByViewer(
-              spends[i],
-              currentUserId: headerData.currentUserId,
-              viewerName: headerData.viewer.name,
-            )
-                ? 'You'
-                : partnerLabel,
-            displayDate: _zonedExpenseDate(
-              spends[i].expenseDate,
-              now: now,
-              timeZoneOffset: tzOffset,
-            ),
-            textScale: textScale,
-            showSeparator: i < spends.length - 1,
-          ),
-      ],
-    );
-  }
+      addAutomaticKeepAlives: false,
+      itemCount: spends.length,
+      itemBuilder: (context, index) {
+        final expense = spends[index];
+        final displayDate = _zonedExpenseDate(
+          expense.expenseDate,
+          now: now,
+          timeZoneOffset: tzOffset,
+        );
+        final dateStr =
+            '${displayDate.day} ${shortSpendMonthName(displayDate.month)}';
+        final whoLabel = isSpendPaidByViewer(
+          expense,
+          currentUserId: headerData.currentUserId,
+          viewerName: headerData.viewer.name,
+        )
+            ? 'You'
+            : partnerLabel;
 
-  Widget _buildSpendRow(
-    BuildContext context, {
-    required LocalExpense expense,
-    required String whoLabel,
-    required DateTime displayDate,
-    required double textScale,
-    required bool showSeparator,
-  }) {
-    final categoryLabel = resolveSpendCategoryLabel(expense.category);
-    final swatchColor = resolveV3SpendCategoryMarkColor(expense.category);
-    final dateStr =
-        '${displayDate.day} ${shortSpendMonthName(displayDate.month)}';
-    final method = formatSpendPaymentMethodLabel(expense.paymentMethod);
-    final metaParts = <String>[
-      categoryLabel,
-      dateStr,
-      whoLabel,
-      ?method,
-    ];
-    final metaStr = metaParts.join(' · ');
-
-    final swatch = Container(
-      width: V3Space.gridGap,
-      height: V3Space.gridGap,
-      decoration: CoveShape.decoration(
-        V3Radius.candle,
-        color: swatchColor,
-        smoothing: V3Radius.smoothing,
-      ),
-    );
-
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          expense.title,
-          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.xxs),
-        V3InlineMonoText(
-          text: metaStr,
-          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-          monoStyle: V3Text.monoSmall.copyWith(
-            fontWeight: FontWeight.w400,
-            color: V3Colors.graphite,
-          ),
-        ),
-      ],
-    );
-
-    final trailing = CoveAmount(
-      amount: expense.amount,
-      compact: false,
-      style: V3Text.monoAmount,
-      color: V3Colors.ink,
-    );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: V3Size.rowHeight),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: CoveReflowRow(
-                leading: swatch,
-                leadingGap: V3Space.gridGap,
-                trailingGap: V3Space.gridGap,
-                stackGap: V3Space.xs,
-                allowStack: textScale > 1.35,
-                body: body,
-                trailing: trailing,
-              ),
-            ),
-          ),
-        ),
-        if (showSeparator)
-          const ColoredBox(
-            color: V3Colors.line,
-            child: SizedBox(height: V3Size.hairline, width: double.infinity),
-          ),
-      ],
+        return V3SpendListRow(
+          key: ValueKey<String>('v3_spends_amount_row_${expense.id}'),
+          expense: expense,
+          whoLabel: whoLabel,
+          dateLabel: dateStr,
+          showSeparator: index < spends.length - 1,
+          onTap: onTapSpend == null ? null : () => onTapSpend!(expense),
+        );
+      },
     );
   }
 }
