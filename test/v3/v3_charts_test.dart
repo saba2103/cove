@@ -229,6 +229,65 @@ void main() {
       }
     });
 
+    testWidgets('3b. V3ArcGauge.spend states Today, Runs out, Ran out, and Lasts till',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        // On pace
+        await tester.pumpWidget(
+          _wrapChart(
+            disableAnimations: true,
+            const V3ArcGauge.spend(
+              daysInMonth: 31,
+              currentDay: 21,
+              monthShort: 'Oct',
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byType(V3ArcGauge)).label,
+          'Today is 21 Oct, on pace to last till 31 Oct',
+        );
+
+        // Heading over (486:13469)
+        await tester.pumpWidget(
+          _wrapChart(
+            disableAnimations: true,
+            const V3ArcGauge.spend(
+              daysInMonth: 31,
+              currentDay: 21,
+              monthShort: 'Oct',
+              depletionDay: 27,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byType(V3ArcGauge)).label,
+          'Today is 21 Oct, at this pace budget runs out on 27 Oct',
+        );
+
+        // Over budget (486:14549)
+        await tester.pumpWidget(
+          _wrapChart(
+            disableAnimations: true,
+            const V3ArcGauge.spend(
+              daysInMonth: 31,
+              currentDay: 30,
+              monthShort: 'Oct',
+              depletionDay: 27,
+              isOverBudget: true,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byType(V3ArcGauge)).label,
+          'Today is 30 Oct, budget ran out on 27 Oct',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets('4. V3TimeStrip states event time and window bounds',
         (tester) async {
       final handle = tester.ensureSemantics();
@@ -442,6 +501,24 @@ void main() {
                   leftValue: '₹40,000',
                   rightLabel: 'By when',
                   rightValue: 'Jan 2027',
+                ),
+                V3ArcGauge.spend(
+                  daysInMonth: 31,
+                  currentDay: 26,
+                  monthShort: 'Oct',
+                  depletionDay: 27,
+                ),
+                V3ArcGauge.spend(
+                  daysInMonth: 31,
+                  currentDay: 30,
+                  monthShort: 'Oct',
+                  depletionDay: 27,
+                  isOverBudget: true,
+                ),
+                V3ArcGauge.spend(
+                  daysInMonth: 30,
+                  currentDay: 1,
+                  monthShort: 'Nov',
                 ),
                 V3TimeStrip(pinHour: 18.0),
                 V3TimeStrip(pinHour: 23.0),

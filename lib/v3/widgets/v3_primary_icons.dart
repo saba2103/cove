@@ -7,12 +7,15 @@ import 'package:flutter/widgets.dart';
 import '../theme/v3_tokens.dart';
 
 /// Isometric two-tone primary icons exported from Figma `Primary` (`486:8641`)
-/// for the v3 `+` picker tiles and shared Add sheet header (`486:11898`).
+/// for the v3 `+` picker tiles, shared Add sheet header (`486:11898`), and
+/// Spends Day-one checklist (`486:15382`).
 enum V3PrimaryIconKey {
   spend('spend.png', 'Spend'),
   savings('savings.png', 'Saving'),
   plan('plan.png', 'Plan'),
-  todo('todo.png', 'To-do');
+  todo('todo.png', 'To-do'),
+  income('income.png', 'Income'),
+  budget('budget.png', 'Budget');
 
   final String fileName;
   final String defaultLabel;

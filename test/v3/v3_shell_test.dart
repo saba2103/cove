@@ -43,6 +43,7 @@ import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
+import 'package:cove/v3/spends/v3_spends_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -599,12 +600,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(V3Home), findsOneWidget);
 
-        // 2. Money -> ExpensesScreen (light mode).
+        // 2. Money -> V3SpendsPage (v3 Spends page in light mode).
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.money)));
         await tester.pumpAndSettle();
-        expect(find.byType(ExpensesScreen), findsOneWidget);
+        expect(find.byType(V3SpendsPage), findsOneWidget);
+        expect(find.byType(ExpensesScreen), findsNothing);
         expect(
-          Theme.of(tester.element(find.byType(ExpensesScreen))).brightness,
+          Theme.of(tester.element(find.byType(V3SpendsPage))).brightness,
           equals(Brightness.light),
         );
 
@@ -860,11 +862,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(SubscriptionsScreen), findsOneWidget);
 
-        // Widget URI: cove://widget/ledger -> ExpensesScreen
+        // Widget URI: cove://widget/ledger -> V3SpendsPage
         fakeBridge.clickController.add(Uri.parse('cove://widget/ledger'));
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(ExpensesScreen), findsOneWidget);
+        expect(find.byType(V3SpendsPage), findsOneWidget);
       });
 
       await tester.pumpWidget(const SizedBox.shrink());

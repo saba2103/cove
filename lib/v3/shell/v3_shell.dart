@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/calendar/calendar_screen.dart';
-import '../../features/expenses/expenses_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../home/v3_home.dart';
+import '../spends/spend_providers.dart';
+import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
 import '../widgets/v3_toast.dart';
 import 'v3_nav.dart';
@@ -12,9 +14,9 @@ import 'v3_nav.dart';
 export 'v3_nav.dart';
 export 'v3_shell_flag.dart';
 
-/// Cove v3 shell (`V3.1a`) hosting [V3Nav] over the four destinations:
+/// Cove v3 shell (`V3.1a`, `V3.2f`) hosting [V3Nav] over the four destinations:
 /// - [V3NavPlace.home] -> [V3Home]
-/// - [V3NavPlace.money] -> [ExpensesScreen] (v2 in light mode until Phase 2/3)
+/// - [V3NavPlace.money] -> [V3SpendsPage] (Money overview sits above it in Phase 3)
 /// - [V3NavPlace.time] -> [CalendarScreen] (v2 in light mode until Phase 6)
 /// - [V3NavPlace.more] -> [ProfileScreen] (v2 in light mode until Phase 7)
 ///
@@ -22,7 +24,7 @@ export 'v3_shell_flag.dart';
 /// v2 module that does not have its own top-level v3 tab yet (such as
 /// Commitments, Lists, Habits, or Routines), [v2OverrideChild] renders that
 /// screen inside the root route so detail bottom sheets stay anchored cleanly.
-class V3Shell extends StatefulWidget {
+class V3Shell extends ConsumerStatefulWidget {
   static const ValueKey<String> shellKey = ValueKey<String>('v3_shell');
 
   /// Matches `AppShell`'s legacy 540dp frame for v2 screens until their v3 phase.
@@ -50,32 +52,41 @@ class V3Shell extends StatefulWidget {
   });
 
   @override
-  State<V3Shell> createState() => _V3ShellState();
+  ConsumerState<V3Shell> createState() => _V3ShellState();
 }
 
-class _V3ShellState extends State<V3Shell> {
+class _V3ShellState extends ConsumerState<V3Shell> {
   final ScrollController _homeScrollController = ScrollController();
+  final ScrollController _spendsScrollController = ScrollController();
 
   @override
   void dispose() {
     _homeScrollController.dispose();
+    _spendsScrollController.dispose();
     super.dispose();
   }
 
+  void _scrollToTopIfNeeded(BuildContext context, ScrollController controller) {
+    if (!controller.hasClients || controller.offset <= 0.0) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpTo(0.0);
+    } else {
+      controller.animateTo(
+        0.0,
+        duration: V3Motion.quick,
+        curve: V3Motion.easing,
+      );
+    }
+  }
+
   void _handleSelectPlace(BuildContext context, V3NavPlace place) {
-    if (place == V3NavPlace.home &&
-        widget.selected == V3NavPlace.home &&
-        widget.v2OverrideChild == null &&
-        _homeScrollController.hasClients &&
-        _homeScrollController.offset > 0.0) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        _homeScrollController.jumpTo(0.0);
-      } else {
-        _homeScrollController.animateTo(
-          0.0,
-          duration: V3Motion.quick,
-          curve: V3Motion.easing,
-        );
+    if (widget.v2OverrideChild == null) {
+      if (place == V3NavPlace.home && widget.selected == V3NavPlace.home) {
+        _scrollToTopIfNeeded(context, _homeScrollController);
+      } else if (place == V3NavPlace.money &&
+          widget.selected == V3NavPlace.money) {
+        _scrollToTopIfNeeded(context, _spendsScrollController);
+        ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
       }
     }
     widget.onSelect(place);
@@ -100,13 +111,8 @@ class _V3ShellState extends State<V3Shell> {
           onOpenSettings: widget.onOpenHomeSettings,
         );
       case V3NavPlace.money:
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
-            ),
-            child: ExpensesScreen(),
-          ),
+        return V3SpendsPage(
+          scrollController: _spendsScrollController,
         );
       case V3NavPlace.time:
         return Center(

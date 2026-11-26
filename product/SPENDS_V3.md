@@ -1,7 +1,7 @@
-# Cove v3 Spend Maths, Hints, Fixtures & Add Flow (`V3.2b` – `V3.2d`)
+# Cove v3 Spend Maths, Hints, Fixtures, Add Flow & Spends Page (`V3.2b` – `V3.2f`)
 
-*Status:* Implemented through `V3.2d` (Phase 2, shipping in `3.0.0-alpha.2`)  
-*Code:* [`lib/v3/spends/`](../lib/v3/spends/), [`lib/v3/add/`](../lib/v3/add/), [`lib/v3/widgets/v3_keypad.dart`](../lib/v3/widgets/v3_keypad.dart)
+*Status:* Implemented through `V3.2f` (Phase 2, shipping in `3.0.0-alpha.2`)  
+*Code:* [`lib/v3/spends/`](../lib/v3/spends/), [`lib/v3/add/`](../lib/v3/add/), [`lib/v3/charts/v3_arc_gauge.dart`](../lib/v3/charts/v3_arc_gauge.dart), [`lib/v3/widgets/v3_keypad.dart`](../lib/v3/widgets/v3_keypad.dart)
 
 ---
 
@@ -114,3 +114,27 @@
 5. **Save, `3.2s` Undo, Same-Spend Guard & `"Add again"` (`486:16147`, `486:16202`, `486:16228`)**:
    - `Save spend` checks `detectSameSpend` (`V3.2b`) when the chosen date is today: if a spend with the same normalized title and amount already exists today, `V3SameSpendSheet` (`"ADDED ALREADY?"`) offers `"Add it again"` (forces save) and `"Don’t add"` (closes without saving, navigates to Spends, and shows `"Not added. The first one stays."`).
    - Confirmed saves call `ExpenseController.logExpense` directly (same single `expense_logged` outbox event, activity entry, and partner notification as v2), surface the spend immediately in `v3RepeatableSpendsProvider` (`"Add again"`), and show a `3.2s` `V3Toast` with `Undo` (`controller.deleteExpense`).
+
+---
+
+## 9. Spends Page Header, Budget Arc Card, Who Spent, Tabs & Day One (`V3.2f`)
+
+*Code:* [`lib/v3/spends/v3_spends_page.dart`](../lib/v3/spends/v3_spends_page.dart), [`lib/v3/charts/v3_arc_gauge.dart`](../lib/v3/charts/v3_arc_gauge.dart), [`lib/v3/shell/v3_shell.dart`](../lib/v3/shell/v3_shell.dart)
+
+1. **`Money` Tab Routing & Scroll-to-Top**:
+   - When `v3ShellProvider` is `true`, `V3Shell` renders `V3SpendsPage` for `V3NavPlace.money` (Money overview sits above Spends in Phase 3); when `v3ShellProvider` is `false`, v2 `ExpensesScreen` remains untouched.
+   - Re-tapping `V3NavPlace.money` while already on `V3SpendsPage` scrolls smoothly to `0.0` (`jumpTo` under Reduce Motion) and calls `v3SelectedSpendMonthProvider.notifier.resetToCurrentMonth()`.
+2. **Header, Month Pill & Search (`486:13469`, `486:15382`)**:
+   - `V3PageHeader` displays `"Spends"` (`32dp` `Urbanist` Bold), `V3HeaderMonthPill` (`"<Month> ⌄"`, opening an empty `V3SpendsEmptyStubSheet` with zero copy in `kDebugMode` only until `V3.2j` wires the real month picker), and `V3HeaderIconButton` (`"Search spends"`, hidden on Day one matching `486:15382`).
+3. **Budget Card & `V3ArcGauge.spend` (`486:10576`, `486:13469`, `486:14549`)**:
+   - `V3SpendsBudgetCard` renders `"SPENT IN <MONTH>"`, `"Edit budget"` (`48×48dp` target opening `V3SpendsEmptyStubSheet` until `V3.2k`), full Indian-grouped `CoveAmount` + `"/₹<budget>"`, `"Day-to-day spends. Bills and EMIs not included."`, `V3ArcGauge.spend`, and 3-column stats:
+     - **On pace**: solid `ink` arc through month end, `"Lasts till <dim> <Mon>"` (`V3Colors.goodText` `#3F7A2A`, `5.21:1` on `paper`), dashed `midMark` days-left arc, `Left` / `Your pace` / `Keep to`.
+     - **Heading over (`486:13469`)**: solid `ink` arc to `runsOutDate` (`burnt` dot + `"Runs out\n<d> <Mon>"` in `burnt`), dashed `burnt` days-left arc (following Figma `486:13469` over prototype `wave1.js`'s `mid`), `Left` / `Your pace` / `Keep to`.
+     - **Over budget (`486:14549`)**: solid `ink` arc to `ranOutDate` (`burnt` dot + right-aligned `"Ran out\n<d> <Mon>"` in `burnt`), solid `burnt` overrun arc from `ranOutDate` to `Today`, dashed `midMark` days-left arc, `Over by` in `burnt` / `Your pace` / `Till 1 <NextMon>` (`Hold big spends`).
+     - **No budget set**: shows `"SPENT IN <MONTH>"`, `"Edit budget"`, spent figure, and note without `/₹...` or `V3ArcGauge.spend`.
+4. **Who Spent & Sub-Tabs (`486:13469`, `486:13618`, `486:13798`)**:
+   - `"WHO SPENT"` displays two side-by-side `r14` `paper` cards (`You` and `<Partner>`, keeping two columns down to `300dp` viewport at `1.0x` and stacking above `1.35x` text scale) with `28dp` B&W `V3AvatarStack`, largest-remainder `%`, and Indian-grouped `CoveAmount` (`22dp` display step snapped from Figma `20px`).
+   - `1dp` `ink` rule + `36dp` `V3Chip.solid` chips (`Categories`, `Daily`, `All`) + dynamic right readout (`"<n> categories"`, `"Budget ₹<dailyBudget>"`, `"<n> spends"`), switching between three keyed stub bodies (`V3SpendsCategoriesTabStub`, `V3SpendsDailyTabStub`, `V3SpendsAllTabStub` until `V3.2g`–`V3.2h`).
+5. **Day One (`486:15382`) & Omitted Illustration Slot**:
+   - Shown when `allDayToDaySpends.isEmpty && !totals.hasBudget`: `"DAY <d>/<dim> · <DOW> <d> <MON>"`, `₹0` (`64dp` `SpaceMonoCove`), `"Nothing spent yet. Three steps and Cove keeps count for both of you."`, `"START HERE"` (`01 Add your income / Cove fits the budget to your pay.`, `02 Set a monthly budget / Cove turns it into a daily amount.`, `03 Add your first spend / How much, who paid. Done.` launching `V3AddFlow` on Spend), and `"You add everything yourself. Cove never reads your bank, SMS or email."` (`V3Colors.midText` `#686865`, `4.56:1` on `bg`).
+   - Omitted illustration slot: `Illustration · spends` (`486:15394`, `140×140dp` / `V3Size.illustrationMedium`) sits left-aligned (`x = 20dp`) `30dp` below the `"Spends"` header and `24dp` above `"DAY 1/30 · MON 1 JUN"`; left unmounted until final artwork lands.

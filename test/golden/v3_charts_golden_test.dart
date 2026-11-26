@@ -384,4 +384,38 @@ void main() {
       ),
     );
   });
+
+  testWidgets('10. V3ArcGauge.spend states at 320, 411, 840 (light)',
+      (tester) async {
+    await _pumpChartLightMatrix(
+      tester,
+      'v3_chart_arc_gauge_spend',
+      height: 360,
+      () => const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          V3WidgetCard(
+            padding: EdgeInsets.symmetric(vertical: V3Space.gridGap),
+            child: V3ArcGauge.spend(
+              daysInMonth: 31,
+              currentDay: 21,
+              monthShort: 'Oct',
+              depletionDay: 27,
+            ),
+          ),
+          SizedBox(height: V3Space.gridGap),
+          V3WidgetCard(
+            padding: EdgeInsets.symmetric(vertical: V3Space.gridGap),
+            child: V3ArcGauge.spend(
+              daysInMonth: 31,
+              currentDay: 30,
+              monthShort: 'Oct',
+              depletionDay: 27,
+              isOverBudget: true,
+            ),
+          ),
+        ],
+      ),
+    );
+  });
 }

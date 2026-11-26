@@ -22,6 +22,8 @@ import '../../features/subscriptions/subscription_controller.dart';
 import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../shell/v3_shell_flag.dart';
+import '../spends/v3_spends_page.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
 import 'v3_home_photo_controller.dart';
@@ -63,11 +65,20 @@ void showV3OrLegacyUndoToast(
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
-/// Navigates to [ExpensesScreen] via [AppShell] when mounted, or pushes it.
+/// Navigates to Spends ([V3SpendsPage] when [v3ShellProvider] is on, or legacy
+/// [ExpensesScreen] when off) via [AppShell] when mounted, or pushes it.
 void openV3Expenses(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'expenses')) return;
+  final isV3 = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(v3ShellProvider);
   Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const ExpensesScreen()),
+    MaterialPageRoute<void>(
+      builder: (_) => isV3
+          ? const V3SpendsPage(hasBottomNav: false)
+          : const ExpensesScreen(),
+    ),
   );
 }
 
