@@ -322,6 +322,26 @@ class LocalHomeLayouts extends Table {
       ];
 }
 
+/// Per-month and per-category household spend budgets for Cove v3 (`V3.2a`,
+/// schema v14).
+///
+/// Shared home data: rows travel through [LocalOutboxEvents],
+/// [LocalAppliedEvents], and [LocalDeletedTombstones] across paired devices,
+/// and are included automatically in encrypted backups and restores via
+/// [allTables] in `BackupSnapshotService`.
+class LocalBudgetMonths extends Table {
+  TextColumn get homeId => text()();
+  TextColumn get month => text()(); // 'YYYY-MM'
+  RealColumn get total => real().nullable()();
+  TextColumn get categoryJson =>
+      text().withDefault(const Constant('{}'))(); // JSON map of categoryId -> amount
+  DateTimeColumn get updatedAt => dateTime()();
+  TextColumn get updatedBy => text()();
+
+  @override
+  Set<Column> get primaryKey => {homeId, month};
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -396,6 +416,7 @@ class FirstRunCounts {
   LocalPets,
   LocalPetTags,
   LocalHomeLayouts,
+  LocalBudgetMonths,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -477,7 +498,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 13;
+  static const int currentSchemaVersion = 14;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -648,9 +669,63 @@ class AppDatabase extends _$AppDatabase {
           if (from < 13) {
             await m.createTable(localHomeLayouts);
           }
+          if (from < 14) {
+            await m.createTable(localBudgetMonths);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
+
+  // --- LOCAL BUDGET MONTHS (v3 Spends & Budgets, schema v14, synced) ---
+
+  Future<List<LocalBudgetMonth>> getBudgetMonths(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalBudgetMonth>>.value(const <LocalBudgetMonth>[]);
+    }
+    return (select(localBudgetMonths)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([(t) => OrderingTerm.asc(t.month)]))
+        .get();
+  }
+
+  Future<LocalBudgetMonth?> getBudgetMonth(String homeId, String month) {
+    if (_isClosed || homeId.isEmpty || month.isEmpty) {
+      return Future<LocalBudgetMonth?>.value(null);
+    }
+    return (select(localBudgetMonths)
+          ..where((t) => t.homeId.equals(homeId) & t.month.equals(month)))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalBudgetMonth>> watchBudgetMonths(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalBudgetMonth>>.value(const <LocalBudgetMonth>[]);
+    }
+    return Stream<List<LocalBudgetMonth>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getBudgetMonths(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localBudgetMonths))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
 
   // --- LOCAL HOME LAYOUTS (v3 Home, local-only, never synced) ---
 
@@ -1444,20 +1519,33 @@ class AppDatabase extends _$AppDatabase {
     return row != null;
   }
 
-  Future<void> recordTombstone(String entityId, String entityType) async {
+  Future<void> recordTombstone(
+    String entityId,
+    String entityType, {
+    DateTime? deletedAt,
+  }) async {
     await into(localDeletedTombstones).insertOnConflictUpdate(
       LocalDeletedTombstonesCompanion.insert(
         id: entityId,
         entityType: entityType,
-        deletedAt: DateTime.now().toUtc(),
+        deletedAt: (deletedAt ?? DateTime.now()).toUtc(),
       ),
     );
   }
 
-  Future<bool> isTombstoned(String entityId) async {
-    final row = await (select(localDeletedTombstones)
+  Future<LocalDeletedTombstone?> getTombstone(String entityId) {
+    return (select(localDeletedTombstones)
           ..where((t) => t.id.equals(entityId)))
         .getSingleOrNull();
+  }
+
+  Future<void> clearTombstone(String entityId) async {
+    await (delete(localDeletedTombstones)..where((t) => t.id.equals(entityId)))
+        .go();
+  }
+
+  Future<bool> isTombstoned(String entityId) async {
+    final row = await getTombstone(entityId);
     return row != null;
   }
 
@@ -1491,7 +1579,9 @@ class AppDatabase extends _$AppDatabase {
           'pet_renamed',
           'pet_archived',
           'pet_tag_added',
-          'pet_tag_removed'
+          'pet_tag_removed',
+          'budget_month_updated',
+          'budget_month_deleted'
         )) AS activity_count,
         (
           SELECT CASE WHEN (

@@ -4,6 +4,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.0.0-alpha.2] — Unreleased
+
+### Added
+- **Phase 2 (`V3.2a`) — Per-Month & Per-Category Budgets Data Layer (`Schema v14`) (`Nov 26, 2026`)**:
+  - *Outcome*:
+    - Added additive Drift **schema v14** table `LocalBudgetMonths` (`homeId`, `month` `'YYYY-MM'`, nullable `total`, `categoryJson` map of `categoryId -> amount`, `updatedAt`, `updatedBy`, composite primary key `(homeId, month)`) so each month keeps its own overall and per-category spend budgets without rewriting past months when future budgets change.
+    - Implemented the pure `resolveBudgetForMonth` reading rule (exact month row → carry-forward from latest prior row → legacy `LocalHomes.monthlyBudget` fallback with empty categories → none) and `BudgetMonthsController`, preserving `LocalHomes.monthlyBudget` and `MonthlyBudgetNotifier` for v2 and mirroring current-month total changes onto `LocalHomes.monthlyBudget` whenever `v3Shell` is enabled so v2 screens and widgets stay accurate.
+    - Wired encrypted outbox sync (`budget_month_updated`, `budget_month_deleted`), applied-events deduplication, timestamped tombstones, commutative last-write-wins two-device merge, first-launch `v13 → v14` event catch-up (`reconcileUnprojectedBudgetMonthEvents`), and full `.covebackup` snapshot/restore support.
+  - *Under the Hood*:
+    - Updated [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart) (`currentSchemaVersion = 14`, `LocalBudgetMonths`, `getBudgetMonths`, `getBudgetMonth`, `watchBudgetMonths`, `getTombstone`, `clearTombstone`), dumped [`drift_schemas/drift_schema_v14.json`](../drift_schemas/drift_schema_v14.json), and regenerated [`lib/sync/db/app_database.g.dart`](../lib/sync/db/app_database.g.dart) and [`test/drift/generated/`](../test/drift/generated/).
+    - Added [`lib/v3/spends/budget_months.dart`](../lib/v3/spends/budget_months.dart), wired `budget_month_updated` / `budget_month_deleted` projections in [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), `reconcileUnprojectedBudgetMonthEvents` in [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart), activity formatting in [`lib/features/activity/activity_formatter.dart`](../lib/features/activity/activity_formatter.dart), silent push filtering in [`supabase/functions/notify-partner/index.ts`](../supabase/functions/notify-partner/index.ts), and unapplied relay index migration [`supabase/migrations/20261126000000_v3_budget_month_events.sql`](../supabase/migrations/20261126000000_v3_budget_month_events.sql).
+    - Extended [`test/migration_test.dart`](../test/migration_test.dart) (`v13 → v14` and `v12 → v14` migrations + `v14 ↔ v13` backup compatibility), added [`test/v3/v3_budget_months_test.dart`](../test/v3/v3_budget_months_test.dart), and documented the architecture in [`product/BUDGETS_V3.md`](./BUDGETS_V3.md).
+
+---
+
 ## [3.0.0-alpha.1] — 2026-11-26
 
 ### Release Summary — `v3-alpha.1` (`3.0.0-alpha.1+3`, Phases 0 & 1: Foundation, Shell & Home)

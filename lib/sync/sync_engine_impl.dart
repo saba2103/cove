@@ -40,6 +40,12 @@ class SyncEngineImpl implements SyncEngine {
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemotePetEvents;
 
+  /// Optional override for fetching remote `budget_month_*` events in
+  /// [reconcileUnprojectedBudgetMonthEvents] (used in unit tests without a
+  /// live Supabase client).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteBudgetMonthEvents;
+
   static const List<String> petEventTypes = <String>[
     'pet_created',
     'pet_renamed',
@@ -48,8 +54,16 @@ class SyncEngineImpl implements SyncEngine {
     'pet_tag_removed',
   ];
 
+  static const List<String> budgetMonthEventTypes = <String>[
+    'budget_month_updated',
+    'budget_month_deleted',
+  ];
+
   static String petReconciledPrefKey(String homeId) =>
       'cove_v12_pet_events_reconciled_$homeId';
+
+  static String budgetMonthReconciledPrefKey(String homeId) =>
+      'cove_v14_budget_events_reconciled_$homeId';
 
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
@@ -74,6 +88,7 @@ class SyncEngineImpl implements SyncEngine {
     this.getActiveHomeId,
     this.onInboundActivityReceived,
     this.fetchRemotePetEvents,
+    this.fetchRemoteBudgetMonthEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -120,10 +135,11 @@ class SyncEngineImpl implements SyncEngine {
     _startOutboxTimer();
     _startForegroundPoller();
 
-    // Trigger immediate outbox flush, delivery reconciliation, and v12 pet-event safety net
+    // Trigger immediate outbox flush, delivery reconciliation, and v12/v14 upgrade safety nets
     unawaited(flushOutbox());
     unawaited(reconcileDeliveryConfirmations());
     unawaited(reconcileUnprojectedPetEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedBudgetMonthEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -722,6 +738,94 @@ class SyncEngineImpl implements SyncEngine {
     } catch (e) {
       debugPrint(
         '[SyncEngine] Error reconciling unprojected pet_* events: $e',
+      );
+      return 0;
+    }
+  }
+
+  /// First-launch v14 safety net (`V3.2a`):
+  ///
+  /// When a partner phone is still on schema v13 while a v14 phone emits
+  /// `budget_month_*` events, the v13 phone ignores the unknown event type
+  /// cleanly (`default: break;`) after recording its ID in
+  /// `local_applied_events`. Once that phone upgrades to v14, this one-time
+  /// catch-up replays any `budget_month_*` events from `home_events` in
+  /// chronological order so `local_budget_months` converges immediately.
+  Future<int> reconcileUnprojectedBudgetMonthEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteBudgetMonthEvents == null && supabaseClient == null) {
+      return 0;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = budgetMonthReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) {
+        return 0;
+      }
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteBudgetMonthEvents != null) {
+        rows = await fetchRemoteBudgetMonthEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', budgetMonthEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final recordHomeId = record['home_id']?.toString() ?? targetHomeId;
+        final actorId = record['actor_id']?.toString() ?? 'partner';
+        final eventId = record['id']?.toString() ?? '';
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        final createdAt =
+            DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc();
+
+        if (!budgetMonthEventTypes.contains(eventType) ||
+            rawCiphertext.isEmpty) {
+          continue;
+        }
+
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        await localStateStore.applyEvent(
+          eventId: eventId.isEmpty ? null : eventId,
+          homeId: recordHomeId,
+          eventType: eventType,
+          payload: payloadMap,
+          timestamp: createdAt,
+          authorId: actorId,
+        );
+        if (eventId.isNotEmpty) {
+          _processedEventIds.add(eventId);
+        }
+        appliedCount++;
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (e) {
+      debugPrint(
+        '[SyncEngine] Error reconciling unprojected budget_month_* events: $e',
       );
       return 0;
     }

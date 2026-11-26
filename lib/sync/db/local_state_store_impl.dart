@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
+import '../../v3/spends/budget_months.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
 
@@ -87,6 +89,8 @@ class LocalStateStoreImpl implements LocalStateStore {
         'pet_archived',
         'pet_tag_added',
         'pet_tag_removed',
+        'budget_month_updated',
+        'budget_month_deleted',
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -939,6 +943,188 @@ class LocalStateStoreImpl implements LocalStateStore {
           };
           break;
 
+        // --- PER-MONTH & PER-CATEGORY BUDGETS (schema v14) ---
+        case 'budget_month_updated':
+          final bHomeId = (payload['home_id'] as String?) ?? homeId;
+          final bMonth = payload['month'] as String?;
+          if (bHomeId.isEmpty || bMonth == null || !isValidBudgetMonthKey(bMonth)) {
+            break;
+          }
+
+          final rawUpdatedAt = payload['updated_at'] as String?;
+          final updatedAt = (rawUpdatedAt != null
+                  ? DateTime.tryParse(rawUpdatedAt)
+                  : null)
+              ?.toUtc() ??
+              timestamp.toUtc();
+          final updatedBy =
+              (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['updated_by'] as String).trim()
+                  : authorId;
+
+          final tombId = budgetMonthTombstoneId(bHomeId, bMonth);
+          final existingTomb = await db.getTombstone(tombId);
+          if (existingTomb != null) {
+            if (isBudgetMonthBlockedByTombstone(
+              tombstoneDeletedAt: existingTomb.deletedAt,
+              incomingUpdatedAt: updatedAt,
+            )) {
+              break;
+            }
+            await db.clearTombstone(tombId);
+          }
+
+          final existingBudget = await db.getBudgetMonth(bHomeId, bMonth);
+          if (existingBudget != null &&
+              !shouldIncomingBudgetMonthWin(
+                existingUpdatedAt: existingBudget.updatedAt,
+                existingUpdatedBy: existingBudget.updatedBy,
+                incomingUpdatedAt: updatedAt,
+                incomingUpdatedBy: updatedBy,
+              )) {
+            break;
+          }
+
+          final rawTotal = (payload['total'] as num?)?.toDouble();
+          final effectiveTotal = normalizeBudgetTotal(rawTotal);
+          final categories = decodeBudgetCategoriesFromPayload(payload);
+          final encodedCategories = encodeBudgetCategoryMap(categories);
+
+          await db.into(db.localBudgetMonths).insertOnConflictUpdate(
+                LocalBudgetMonthsCompanion.insert(
+                  homeId: bHomeId,
+                  month: bMonth,
+                  total: Value(effectiveTotal),
+                  categoryJson: Value(encodedCategories),
+                  updatedAt: updatedAt,
+                  updatedBy: updatedBy,
+                ),
+              );
+
+          if (payload['mirror_legacy_monthly_budget'] == true) {
+            final targetLegacyMonth =
+                payload['legacy_monthly_budget_month'] as String?;
+            final mirrorMonth = (targetLegacyMonth != null &&
+                    isValidBudgetMonthKey(targetLegacyMonth))
+                ? targetLegacyMonth
+                : formatBudgetMonthKey(clock.now());
+            final rowsAfter = await db.getBudgetMonths(bHomeId);
+            final hasNewerExplicitMonth = rowsAfter.any(
+              (r) =>
+                  isValidBudgetMonthKey(r.month) &&
+                  r.month.compareTo(mirrorMonth) > 0,
+            );
+            if (!hasNewerExplicitMonth) {
+              final homeRow = await (db.select(db.localHomes)
+                    ..where((t) => t.id.equals(bHomeId)))
+                  .getSingleOrNull();
+              final resolvedLegacyTotal = resolveBudgetForMonth(
+                month: mirrorMonth,
+                rows: rowsAfter,
+                legacyMonthlyBudget: homeRow?.monthlyBudget,
+              ).effectiveTotal;
+              await (db.update(db.localHomes)
+                    ..where((t) => t.id.equals(bHomeId)))
+                  .write(
+                LocalHomesCompanion(
+                  monthlyBudget: Value(resolvedLegacyTotal),
+                ),
+              );
+              postCommit = () async {
+                await MonthlyBudgetNotifier.updateFromRemote(
+                  homeId: bHomeId,
+                  amount: resolvedLegacyTotal,
+                );
+              };
+            }
+          }
+          break;
+
+        case 'budget_month_deleted':
+          final bHomeId = (payload['home_id'] as String?) ?? homeId;
+          final bMonth = payload['month'] as String?;
+          if (bHomeId.isEmpty || bMonth == null || !isValidBudgetMonthKey(bMonth)) {
+            break;
+          }
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt = (rawDeletedAt != null
+                  ? DateTime.tryParse(rawDeletedAt)
+                  : null)
+              ?.toUtc() ??
+              timestamp.toUtc();
+
+          final existingBudget = await db.getBudgetMonth(bHomeId, bMonth);
+          if (!shouldBudgetMonthDeleteApply(
+            existingUpdatedAt: existingBudget?.updatedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final tombId = budgetMonthTombstoneId(bHomeId, bMonth);
+          final existingTomb = await db.getTombstone(tombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            tombId,
+            'budget_month',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localBudgetMonths)
+                ..where(
+                  (t) => t.homeId.equals(bHomeId) & t.month.equals(bMonth),
+                ))
+              .go();
+
+          if (payload['mirror_legacy_monthly_budget'] == true) {
+            final targetLegacyMonth =
+                payload['legacy_monthly_budget_month'] as String?;
+            final mirrorMonth = (targetLegacyMonth != null &&
+                    isValidBudgetMonthKey(targetLegacyMonth))
+                ? targetLegacyMonth
+                : formatBudgetMonthKey(clock.now());
+            final rowsAfter = await db.getBudgetMonths(bHomeId);
+            final hasNewerExplicitMonth = rowsAfter.any(
+              (r) =>
+                  isValidBudgetMonthKey(r.month) &&
+                  r.month.compareTo(mirrorMonth) > 0,
+            );
+            if (!hasNewerExplicitMonth) {
+              final homeRow = await (db.select(db.localHomes)
+                    ..where((t) => t.id.equals(bHomeId)))
+                  .getSingleOrNull();
+              final fallbackTotal = payload.containsKey('legacy_monthly_budget')
+                  ? normalizeBudgetTotal(
+                      (payload['legacy_monthly_budget'] as num?)?.toDouble(),
+                    )
+                  : homeRow?.monthlyBudget;
+              final resolvedLegacyTotal = resolveBudgetForMonth(
+                month: mirrorMonth,
+                rows: rowsAfter,
+                legacyMonthlyBudget: fallbackTotal,
+              ).effectiveTotal;
+              await (db.update(db.localHomes)
+                    ..where((t) => t.id.equals(bHomeId)))
+                  .write(
+                LocalHomesCompanion(
+                  monthlyBudget: Value(resolvedLegacyTotal),
+                ),
+              );
+              postCommit = () async {
+                await MonthlyBudgetNotifier.updateFromRemote(
+                  homeId: bHomeId,
+                  amount: resolvedLegacyTotal,
+                );
+              };
+            }
+          }
+          break;
+
         // --- CHECK-IN REMINDERS ---
         case 'checkin_reminder_added':
         case 'checkin_reminder_updated':
@@ -1094,6 +1280,7 @@ class LocalStateStoreImpl implements LocalStateStore {
   @override
   Future<void> clearAll() async {
     await db.transaction(() async {
+      await db.delete(db.localBudgetMonths).go();
       await db.delete(db.localPetTags).go();
       await db.delete(db.localPets).go();
       await db.delete(db.localCalendarEvents).go();

@@ -882,6 +882,54 @@ class ActivityFormatter {
           targetTitle: name.toString(),
         );
 
+      case 'budget_month_updated':
+        final month = payload['month'] as String? ?? 'this month';
+        final total = (payload['total'] as num?)?.toDouble();
+        final sym = getCurrencySymbol(
+          payload['currency'] as String?,
+          fallbackSymbol: preferredCurrencySymbol,
+        );
+        final actionDesc = (total != null && total > 0)
+            ? 'updated $month budget to $sym${formatCoveAmount(total)}'
+            : 'cleared $month budget';
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: actionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.account_balance_wallet_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Monthly Budget',
+        );
+
+      case 'budget_month_deleted':
+        final month = payload['month'] as String? ?? 'this month';
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: 'removed $month budget',
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.account_balance_wallet_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Monthly Budget',
+        );
+
       default:
         return FormattedActivityItem(
           id: rawEvent.id,
