@@ -113,6 +113,7 @@ class _V3ShellState extends ConsumerState<V3Shell> {
       case V3NavPlace.money:
         return V3SpendsPage(
           scrollController: _spendsScrollController,
+          onSelectNavPlace: (place) => _handleSelectPlace(context, place),
         );
       case V3NavPlace.time:
         return Center(

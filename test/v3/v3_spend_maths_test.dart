@@ -1253,4 +1253,219 @@ void main() {
       });
     });
   });
+
+  group('8. V3.2g Categories ordering, Bills foot block & Category detail maths', () {
+    test('computeCategorySpendRows orders canonical 8 first (by total desc) and unmapped categories after (by count desc)', () {
+      final now = DateTime(2026, 10, 21, 18, 30);
+      final expenses = <LocalExpense>[
+        _makeExpense(
+          id: 'u1',
+          title: 'Mall',
+          amount: 15000,
+          category: 'Shopping',
+          date: now,
+        ),
+        _makeExpense(
+          id: 'u2',
+          title: 'Sneakers',
+          amount: 5000,
+          category: 'Shopping',
+          date: now,
+        ),
+        _makeExpense(
+          id: 'u3',
+          title: 'Cinema',
+          amount: 1000,
+          category: 'Entertainment',
+          date: now,
+        ),
+        _makeExpense(
+          id: 'c1',
+          title: 'Milk',
+          amount: 2000,
+          category: 'Groceries',
+          date: now,
+        ),
+        _makeExpense(
+          id: 'c2',
+          title: 'Petrol',
+          amount: 3000,
+          category: 'Fuel',
+          date: now,
+        ),
+      ];
+
+      final rows = computeCategorySpendRows(
+        monthSpends: expenses,
+        monthBudget: _makeBudget(
+          categories: const <String, double>{'Groceries': 5000},
+        ),
+      );
+
+      // Canonical v3 categories come first (Fuel ₹3,000 > Groceries ₹2,000),
+      // followed by categories outside the 8 ordered by spend count desc
+      // (Shopping 2 spends, Entertainment 1 spend) — even though Shopping's
+      // rupee total (₹20,000) exceeds Fuel's.
+      expect(
+        rows.map((r) => r.label).toList(),
+        <String>['Fuel', 'Groceries', 'Shopping', 'Entertainment'],
+      );
+      expect(rows.fold<int>(0, (s, r) => s + r.sharePercent), 100);
+      expect(rows[0].hasBudget, isFalse);
+      expect(rows[1].hasBudget, isTrue);
+      expect(rows[1].left, 3000);
+    });
+
+    test('computeSpendsBillsFootData matches Today (21/22, ₹3,600 Car insurance Tomorrow), Over budget (All paid), Day one (null), and historical months', () {
+      final today = V3SpendFixtures.today();
+      final todayBills = computeSpendsBillsFootData(
+        subscriptions: today.subscriptions,
+        month: '2026-10',
+        now: today.now,
+      );
+      expect(todayBills, isNotNull);
+      expect(todayBills!.monthlyTotal, 145907);
+      expect(todayBills.hasMonthProgress, isTrue);
+      expect(todayBills.paidCount, 21);
+      expect(todayBills.totalScheduledCount, 22);
+      expect(todayBills.toGoAmount, 3600);
+      expect(todayBills.isAllPaid, isFalse);
+      expect(todayBills.nextBill, isNotNull);
+      expect(todayBills.nextBill!.subscription.name, 'Car insurance');
+      expect(todayBills.nextBill!.dueLabel, 'Tomorrow');
+      expect(todayBills.nextBill!.isUrgentDue, isTrue);
+      expect(todayBills.nextBill!.kindLabel, 'Insurance');
+      expect(todayBills.nextBill!.subscription.amount, 3600);
+
+      // Over budget (30 Oct): all 22 scheduled October bills paid
+      final over = V3SpendFixtures.overBudget();
+      final overBills = computeSpendsBillsFootData(
+        subscriptions: over.subscriptions,
+        month: '2026-10',
+        now: over.now,
+      );
+      expect(overBills, isNotNull);
+      expect(overBills!.monthlyTotal, 145907);
+      expect(overBills.hasMonthProgress, isTrue);
+      expect(overBills.paidCount, 22);
+      expect(overBills.totalScheduledCount, 22);
+      expect(overBills.toGoAmount, 0);
+      expect(overBills.isAllPaid, isTrue);
+      expect(overBills.nextBill, isNull);
+
+      // Day one: zero subscriptions -> null
+      final dayOne = V3SpendFixtures.dayOne();
+      expect(
+        computeSpendsBillsFootData(
+          subscriptions: dayOne.subscriptions,
+          month: dayOne.activeMonth,
+          now: dayOne.now,
+        ),
+        isNull,
+      );
+
+      // Historical month (2026-09 viewed on 21 Oct): hides rolling progress/nextBill
+      final sepBills = computeSpendsBillsFootData(
+        subscriptions: today.subscriptions,
+        month: '2026-09',
+        now: today.now,
+      );
+      expect(sepBills, isNotNull);
+      expect(sepBills!.monthlyTotal, 145907);
+      expect(sepBills.hasMonthProgress, isFalse);
+      expect(sepBills.nextBill, isNull);
+
+      // Annual bill divides by 12 rounded half-up, blank category yields null kindLabel
+      final annualOnly = computeSpendsBillsFootData(
+        subscriptions: <LocalSubscription>[
+          today.subscriptions.first.copyWith(
+            id: 'ann_1',
+            name: 'Domain renewal',
+            amount: 1200,
+            billingCycle: 'yearly',
+            nextBillingDate: DateTime(2026, 10, 21),
+            category: const Value<String?>('   '),
+          ),
+        ],
+        month: '2026-10',
+        now: today.now,
+      );
+      expect(annualOnly, isNotNull);
+      expect(annualOnly!.monthlyTotal, 100);
+      expect(annualOnly.nextBill!.dueLabel, 'Today');
+      expect(annualOnly.nextBill!.isUrgentDue, isTrue);
+      expect(annualOnly.nextBill!.kindLabel, isNull);
+    });
+
+    test('computeCategoryDetailData computes Eating out (over budget + vs Sep), Groceries (within budget), and Travel (no budget)', () {
+      final today = V3SpendFixtures.today();
+      final octBudget = today.budgetForMonth('2026-10');
+
+      final eatingOut = computeCategoryDetailData(
+        categoryLabel: 'Eating out',
+        month: '2026-10',
+        allExpenses: today.expenses,
+        monthBudget: octBudget,
+        now: today.now,
+        currentUserId: V3SpendFixture.viewerUserId,
+        partnerLabel: 'Ancy',
+        viewerProfileName: 'Saba',
+      );
+      expect(eatingOut.label, 'Eating out');
+      expect(eatingOut.spendCount, 9);
+      expect(eatingOut.total, 4350);
+      expect(eatingOut.budget, 4000);
+      expect(eatingOut.isOverBudget, isTrue);
+      expect(eatingOut.overAmount, 350);
+      expect(eatingOut.daysRemaining, 10);
+      expect(eatingOut.vsPreviousMonthDelta, 1230);
+      expect(eatingOut.vsPreviousHeadline, '₹1,230 more than September');
+      expect(
+        eatingOut.vsPreviousSubline,
+        'Raise the budget, or keep the rest of October light.',
+      );
+      expect(eatingOut.personGroups.length, 2);
+      expect(eatingOut.personGroups[0].label, 'You');
+      expect(eatingOut.personGroups[0].spendCount, 4);
+      expect(eatingOut.personGroups[0].total, 1830);
+      expect(eatingOut.personGroups[0].spends.first.title, 'Toit');
+      expect(eatingOut.personGroups[1].label, 'Ancy');
+      expect(eatingOut.personGroups[1].spendCount, 5);
+      expect(eatingOut.personGroups[1].total, 2520);
+      expect(eatingOut.personGroups[1].spends.first.title, 'Momos');
+
+      final groceries = computeCategoryDetailData(
+        categoryLabel: 'Groceries',
+        month: '2026-10',
+        allExpenses: today.expenses,
+        monthBudget: octBudget,
+        now: today.now,
+        currentUserId: V3SpendFixture.viewerUserId,
+        partnerLabel: 'Ancy',
+        viewerProfileName: 'Saba',
+      );
+      expect(groceries.spendCount, 10);
+      expect(groceries.total, 8630);
+      expect(groceries.budget, 12000);
+      expect(groceries.left, 3370);
+      expect(groceries.isOverBudget, isFalse);
+      expect(groceries.vsPreviousHeadline, '₹2,770 less than September');
+      expect(groceries.vsPreviousSubline, 'You’re on a lighter month here.');
+
+      final travel = computeCategoryDetailData(
+        categoryLabel: 'Travel',
+        month: '2026-10',
+        allExpenses: today.expenses,
+        monthBudget: octBudget,
+        now: today.now,
+        currentUserId: V3SpendFixture.viewerUserId,
+        partnerLabel: 'Ancy',
+        viewerProfileName: 'Saba',
+      );
+      expect(travel.spendCount, 1);
+      expect(travel.total, 9200);
+      expect(travel.hasBudget, isFalse);
+      expect(travel.budget, isNull);
+    });
+  });
 }

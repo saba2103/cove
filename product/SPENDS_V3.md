@@ -1,6 +1,6 @@
-# Cove v3 Spend Maths, Hints, Fixtures, Add Flow & Spends Page (`V3.2b` – `V3.2f`)
+# Cove v3 Spend Maths, Hints, Fixtures, Add Flow & Spends Page (`V3.2b` – `V3.2g`)
 
-*Status:* Implemented through `V3.2f` (Phase 2, shipping in `3.0.0-alpha.2`)  
+*Status:* Implemented through `V3.2g` (Phase 2, shipping in `3.0.0-alpha.2`)  
 *Code:* [`lib/v3/spends/`](../lib/v3/spends/), [`lib/v3/add/`](../lib/v3/add/), [`lib/v3/charts/v3_arc_gauge.dart`](../lib/v3/charts/v3_arc_gauge.dart), [`lib/v3/widgets/v3_keypad.dart`](../lib/v3/widgets/v3_keypad.dart)
 
 ---
@@ -134,7 +134,38 @@
      - **No budget set**: shows `"SPENT IN <MONTH>"`, `"Edit budget"`, spent figure, and note without `/₹...` or `V3ArcGauge.spend`.
 4. **Who Spent & Sub-Tabs (`486:13469`, `486:13618`, `486:13798`)**:
    - `"WHO SPENT"` displays two side-by-side `r14` `paper` cards (`You` and `<Partner>`, keeping two columns down to `300dp` viewport at `1.0x` and stacking above `1.35x` text scale) with `28dp` B&W `V3AvatarStack`, largest-remainder `%`, and Indian-grouped `CoveAmount` (`22dp` display step snapped from Figma `20px`).
-   - `1dp` `ink` rule + `36dp` `V3Chip.solid` chips (`Categories`, `Daily`, `All`) + dynamic right readout (`"<n> categories"`, `"Budget ₹<dailyBudget>"`, `"<n> spends"`), switching between three keyed stub bodies (`V3SpendsCategoriesTabStub`, `V3SpendsDailyTabStub`, `V3SpendsAllTabStub` until `V3.2g`–`V3.2h`).
+   - `1dp` `ink` rule + `36dp` `V3Chip.solid` chips (`Categories`, `Daily`, `All`) + dynamic right readout (`"<n> categories"`, `"Budget ₹<dailyBudget>"`, `"<n> spends"`), switching between `V3SpendsCategoriesTab` (`V3.2g`), `V3SpendsDailyTabStub` (`V3.2h`), and `V3SpendsAllTabStub` (`V3.2h` date-grouped list, or `V3SpendsAmountSortedList` when opened from `"Biggest spends"` `"See all"`).
 5. **Day One (`486:15382`) & Omitted Illustration Slot**:
    - Shown when `allDayToDaySpends.isEmpty && !totals.hasBudget`: `"DAY <d>/<dim> · <DOW> <d> <MON>"`, `₹0` (`64dp` `SpaceMonoCove`), `"Nothing spent yet. Three steps and Cove keeps count for both of you."`, `"START HERE"` (`01 Add your income / Cove fits the budget to your pay.`, `02 Set a monthly budget / Cove turns it into a daily amount.`, `03 Add your first spend / How much, who paid. Done.` launching `V3AddFlow` on Spend), and `"You add everything yourself. Cove never reads your bank, SMS or email."` (`V3Colors.midText` `#686865`, `4.56:1` on `bg`).
    - Omitted illustration slot: `Illustration · spends` (`486:15394`, `140×140dp` / `V3Size.illustrationMedium`) sits left-aligned (`x = 20dp`) `30dp` below the `"Spends"` header and `24dp` above `"DAY 1/30 · MON 1 JUN"`; left unmounted until final artwork lands.
+
+---
+
+## 10. Categories Tab, Biggest Spends, Bills Foot Block & Category Detail (`V3.2g`)
+
+*Code:* [`lib/v3/spends/v3_spends_categories_sections.dart`](../lib/v3/spends/v3_spends_categories_sections.dart), [`lib/v3/spends/v3_spend_category_detail_page.dart`](../lib/v3/spends/v3_spend_category_detail_page.dart), [`lib/v3/spends/spend_maths.dart`](../lib/v3/spends/spend_maths.dart), [`lib/v3/spends/spend_providers.dart`](../lib/v3/spends/spend_providers.dart)
+
+1. **Full vs Short Amounts Across Spends (`Rule 3` & `V3.2g` Item 1)**:
+   - Every block added in `V3.2g` follows the Figma frames (`486:16228`, `486:14549`, `486:13978`) and renders **full Indian-grouped figures (`compact: false`)**:
+     - `Categories` row totals (`₹9,200`) and budget sublines (`₹3,370 left of ₹12,000`, `₹350 over ₹4,000`).
+     - `Biggest spends` row totals (`₹9,200`, `₹4,480`, `₹2,860`).
+     - `Bills` foot block monthly run-rate (`₹1,45,907 a month`), remaining amount (`₹3,600 to go`), and next bill (`₹3,600`).
+     - `Category detail` hero spent (`₹4,350`), `BUDGET` (`₹4,000`), budget caption (`₹350 over budget`), vs-last-month card (`₹1,230 more than September`), person subtotals (`₹1,830`, `₹2,520`), and individual spend rows (`₹620`).
+   - Only `V3SpendsBudgetCard`'s 3-column stat strip (`Left ₹11.6K`, `Your pace ₹1.8K a day`, `Keep to ₹1.2K a day`, `Over by ₹2.3K`) uses short `K`/`L` notation (`compact: true`). Short and full forms are never mixed inside one block.
+2. **Categories Tab (`V3SpendsCategoriesTab`, `486:16228`, `486:14549`)**:
+   - `computeCategorySpendRows` orders active canonical v3 categories first (by `total` descending, matching Figma `486:16228` and `486:14549`), followed by any categories outside the eight ordered by `spendCount` descending (then `total` descending), with `largestRemainderShares` across all active rows so shares always sum to `100%`.
+   - `V3CategoryStackedBar` (`10dp` tall, `2dp` gaps, `V3ChartTween` eased fill, `V3Colors.category*Mark` / v2 colour / `V3Colors.midMark` `>= 3.0:1` on `bg`) includes both the eight v3 categories and any unmapped tail categories.
+   - When a viewed month has zero spends (e.g. `1 Nov` in `Month end`), `V3SpendsCategoriesTab` renders `"No spends yet this month."` (`spends.js:83`).
+3. **Biggest Spends (`V3BiggestSpendsSection`, `486:16332`)**:
+   - Shown below the active tab body whenever the viewed month has `>= 3` spends (`spends.js:121`): `01`, `02`, `03` in `SpaceMonoCove`, title, `8×8dp` category dot, `"<Category> · <d> <Mon> · <Who>"`, full amount, `"43% of all spends"`, and `"See all →"`, which sets `v3SpendsAllSortProvider` to `V3SpendsAllSort.amountDesc`, switches to the `All` tab filtered to nothing, and scrolls to the tabs header.
+4. **Bills Foot Block (`V3SpendsBillsSection`, `486:16362`, `486:14698`) & Commitments Data Gaps**:
+   - `computeSpendsBillsFootData` reads active non-EMI, non-savings `LocalSubscription` records (`monthly + roundHalfUp(annual / 12)`), hiding the entire block (`null`) when zero active bills exist.
+   - In the current calendar month, derives `paidCount`, `totalScheduledCount` (`"21 of 22 paid"`), `toGoAmount` (`"₹3,600 to go"` or `"All paid"` in `V3Colors.goodTextOnBg`), and the soonest unpaid bill (`"Car insurance"`, `"Tomorrow · Insurance"` with urgent `Today`/`Tomorrow`/past-due labels in `V3Colors.burnt`), plus `"All bills →"` (`openV3Bills(context)` -> existing v2 `SubscriptionsScreen` until Phase 4).
+   - **Documented gaps in existing `LocalSubscriptions` records (nothing invented)**:
+     1. *No historical per-month bill payment ledger*: `LocalSubscriptions` stores only a rolling `nextBillingDate` rather than per-month paid timestamps, so when browsing a past/future month (`month != currentMonth`) `hasMonthProgress` is `false` and `nextBill` is `null` (showing only the real monthly run-rate and `"All bills →"` until Phase 4).
+     2. *Optional bill kind (`category`)*: `LocalSubscription.category` is nullable; when blank or `null`, `kindLabel` is `null` and the subline renders only the due day (`"Tomorrow"` rather than a placeholder kind).
+     3. *No dedicated v3 Bills screen yet*: `"All bills →"` navigates to the existing v2 `SubscriptionsScreen` until Phase 4 (`Bills and loans`).
+5. **Category Detail (`V3SpendCategoryDetailPage`, `486:13978` & `spends.js:148-168`)**:
+   - Pushed as a full page via `CupertinoPageRoute` so the `<` back button, Android/system Back, and horizontal left-edge swipe-back all pop cleanly to Spends.
+   - **Figma vs Prototype Arbitration (`V3CategoryBudgetSmallBar`)**: Figma `486:13978` omitted the horizontal bar between `₹4,350` / `BUDGET ₹4,000` and `"₹350 over budget · 10 days to go"`, whereas prototype `spends.js:162` and Prompt `V3.2g` item 4 explicitly specify *"with its spends, its budget line and its small bar"*. `V3SpendCategoryDetailPage` renders a `6dp` two-segment squircle bar (`V3Colors.midMark` + `V3Colors.burnt` when over budget; `V3Colors.midMark` + `V3Colors.line` when within budget) animated via `V3ChartTween` whenever `detail.hasBudget` is `true`, and hides it alongside `"BUDGET"` when unbudgeted (showing `"Set a budget for <Category> →"` instead).
+   - Collapsible per-person spend groups (`You · <n>` and `<Partner> · <n>`) toggle open/closed on tap while keeping `V3Nav(selected: V3NavPlace.money)` anchored at the bottom.

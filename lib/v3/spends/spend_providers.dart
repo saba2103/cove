@@ -269,3 +269,93 @@ final v3ActiveMonthSpendSnapshotProvider =
   final month = ref.watch(v3EffectiveSpendMonthProvider);
   return ref.watch(v3MonthSpendSnapshotProvider(month));
 });
+
+/// Sort order for the Spends `All` tab (`V3.2g` item 2 & `V3.2h` item 2):
+/// - [dateDesc]: newest-first grouped by day (default when opening `All`).
+/// - [amountDesc]: highest-amount-first flat list (opened by `"See all"` on
+///   `"Biggest spends"`, filtered to nothing).
+enum V3SpendsAllSort {
+  dateDesc,
+  amountDesc,
+}
+
+class V3SpendsAllSortNotifier extends Notifier<V3SpendsAllSort> {
+  @override
+  V3SpendsAllSort build() => V3SpendsAllSort.dateDesc;
+
+  void setSort(V3SpendsAllSort sort) {
+    state = sort;
+  }
+
+  void resetToDefault() {
+    state = V3SpendsAllSort.dateDesc;
+  }
+}
+
+final v3SpendsAllSortProvider =
+    NotifierProvider<V3SpendsAllSortNotifier, V3SpendsAllSort>(
+  V3SpendsAllSortNotifier.new,
+);
+
+/// Computed `Bills` foot section data for a given `'YYYY-MM'` [month] (`null`
+/// when the home has zero active bills).
+final v3SpendsBillsFootForMonthProvider =
+    Provider.family<SpendsBillsFootData?, String>((ref, month) {
+  final rawSubs = ref.watch(activeHomeSubscriptionsProvider).value ??
+      const <LocalSubscription>[];
+  final pendingIds = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.commitment),
+  );
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  return computeSpendsBillsFootData(
+    subscriptions: rawSubs,
+    month: month,
+    now: now,
+    timeZoneOffset: tzOffset,
+    deletedIds: pendingIds,
+  );
+});
+
+/// Computed `Bills` foot section data for the currently viewed month on Spends.
+final v3ActiveSpendsBillsFootProvider = Provider<SpendsBillsFootData?>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3SpendsBillsFootForMonthProvider(month));
+});
+
+/// Computed [CategoryDetailData] for `(month, categoryLabel)` (`486:13978`).
+final v3CategoryDetailForMonthProvider = Provider.family<CategoryDetailData,
+    ({String month, String categoryLabel})>((ref, args) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(args.month));
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Partner';
+  return computeCategoryDetailData(
+    categoryLabel: args.categoryLabel,
+    month: args.month,
+    allExpenses: allSpends,
+    monthBudget: monthBudget,
+    now: now,
+    currentUserId: header.currentUserId,
+    viewerLabel: 'You',
+    partnerLabel: partnerLabel,
+    viewerProfileName: header.viewer.name,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Computed [CategoryDetailData] for [categoryLabel] in the currently viewed
+/// month on Spends.
+final v3ActiveCategoryDetailProvider =
+    Provider.family<CategoryDetailData, String>((ref, categoryLabel) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(
+    v3CategoryDetailForMonthProvider(
+      (month: month, categoryLabel: categoryLabel),
+    ),
+  );
+});

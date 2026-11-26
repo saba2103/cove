@@ -9,13 +9,17 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_arc_gauge.dart';
 import '../home/home_headline.dart';
+import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
+import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_spend_category_detail_page.dart';
+import 'v3_spends_categories_sections.dart';
 
 /// Sub-tabs on the v3 Spends page (`486:13469`, `486:13618`, `486:13798`).
 enum V3SpendsTab {
@@ -89,6 +93,7 @@ class V3SpendsPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenBudgetSetup;
   final VoidCallback? onOpenAddIncome;
+  final ValueChanged<V3NavPlace>? onSelectNavPlace;
   final V3SpendsTab initialTab;
 
   const V3SpendsPage({
@@ -99,6 +104,7 @@ class V3SpendsPage extends ConsumerStatefulWidget {
     this.onOpenSearch,
     this.onOpenBudgetSetup,
     this.onOpenAddIncome,
+    this.onSelectNavPlace,
     this.initialTab = V3SpendsTab.categories,
   });
 
@@ -107,6 +113,7 @@ class V3SpendsPage extends ConsumerStatefulWidget {
 }
 
 class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
+  final GlobalKey _tabsHeaderAnchorKey = GlobalKey();
   late V3SpendsTab _selectedTab = widget.initialTab;
 
   bool get _effectiveDebugMode => widget.isDebugBuildOverride ?? kDebugMode;
@@ -160,6 +167,39 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     );
   }
 
+  Future<void> _openCategoryDetail(
+    BuildContext context,
+    String categoryLabel,
+  ) async {
+    await V3SpendCategoryDetailPage.push(
+      context,
+      categoryLabel: categoryLabel,
+      hasBottomNav: widget.hasBottomNav,
+      onEditBudget: () => _openBudgetSetupStub(context),
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
+  }
+
+  void _handleSeeAllBiggestSpends(BuildContext context) {
+    ref
+        .read(v3SpendsAllSortProvider.notifier)
+        .setSort(V3SpendsAllSort.amountDesc);
+    if (_selectedTab != V3SpendsTab.all) {
+      setState(() => _selectedTab = V3SpendsTab.all);
+    }
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final anchorCtx = _tabsHeaderAnchorKey.currentContext;
+      if (anchorCtx == null) return;
+      Scrollable.ensureVisible(
+        anchorCtx,
+        duration: reduceMotion ? Duration.zero : V3Motion.quick,
+        curve: V3Motion.easing,
+      );
+    });
+  }
+
   Widget _buildMonthPill(BuildContext context, String monthName) {
     return V3HeaderMonthPill(
       key: V3SpendsPage.monthPillKey,
@@ -190,11 +230,12 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     }
   }
 
-  Widget _buildStubTabBody(V3SpendsTab tab) {
+  Widget _buildTabBody(BuildContext context, V3SpendsTab tab) {
     switch (tab) {
       case V3SpendsTab.categories:
-        return const V3SpendsCategoriesTabStub(
-          key: ValueKey<String>('v3_spends_tab_body_categories'),
+        return V3SpendsCategoriesTab(
+          key: const ValueKey<String>('v3_spends_tab_body_categories'),
+          onTapCategory: (row) => _openCategoryDetail(context, row.label),
         );
       case V3SpendsTab.daily:
         return const V3SpendsDailyTabStub(
@@ -296,6 +337,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
             ),
             const SizedBox(height: V3Space.lg),
             _V3SpendsTabsHeader(
+              key: _tabsHeaderAnchorKey,
               selectedTab: _selectedTab,
               rightReadout: _rightReadoutForTab(
                 tab: _selectedTab,
@@ -303,12 +345,21 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                 categoryCount: categoryRows.length,
               ),
               onSelectTab: (tab) {
+                if (tab == V3SpendsTab.all) {
+                  ref.read(v3SpendsAllSortProvider.notifier).resetToDefault();
+                }
                 if (_selectedTab == tab) return;
                 setState(() => _selectedTab = tab);
               },
             ),
             const SizedBox(height: V3Space.gridGap),
-            _buildStubTabBody(_selectedTab),
+            _buildTabBody(context, _selectedTab),
+            V3BiggestSpendsSection(
+              onSeeAll: () => _handleSeeAllBiggestSpends(context),
+            ),
+            V3SpendsBillsSection(
+              onOpenAllBills: () => openV3Bills(context),
+            ),
           ],
         ),
       );
@@ -858,6 +909,7 @@ class _V3SpendsTabsHeader extends StatelessWidget {
   final ValueChanged<V3SpendsTab> onSelectTab;
 
   const _V3SpendsTabsHeader({
+    super.key,
     required this.selectedTab,
     required this.rightReadout,
     required this.onSelectTab,
@@ -1131,12 +1183,18 @@ class V3SpendsDailyTabStub extends StatelessWidget {
   }
 }
 
-/// Stub body for the `All` sub-tab (replaced in `V3.2h`).
-class V3SpendsAllTabStub extends StatelessWidget {
+/// Stub body for the `All` sub-tab (full date-grouped view arrives in `V3.2h`;
+/// renders [V3SpendsAmountSortedList] when `"See all"` on `"Biggest spends"`
+/// opens `All` filtered to nothing and sorted by amount).
+class V3SpendsAllTabStub extends ConsumerWidget {
   const V3SpendsAllTabStub({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sort = ref.watch(v3SpendsAllSortProvider);
+    if (sort == V3SpendsAllSort.amountDesc) {
+      return const V3SpendsAmountSortedList();
+    }
     return const SizedBox(height: V3Space.xs);
   }
 }

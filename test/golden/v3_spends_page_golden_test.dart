@@ -69,7 +69,7 @@ void main() {
   });
 
   testWidgets(
-      '3. Spends — Heading over (486:13469) at 320/411/840 (1x + 2x light)',
+      '3. Spends — Heading over (486:13469 / 486:16228) at 320/411/840 (1x + 2x light)',
       (tester) async {
     final fixture = V3SpendFixtures.today();
     await v3ScreenGoldenMatrix(
@@ -92,6 +92,49 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_over_budget',
+      V3Shell(
+        selected: V3NavPlace.money,
+        onSelect: (_) {},
+        onAdd: () {},
+      ),
+      overrides: fixture.providerOverrides(),
+      clock: Clock.fixed(fixture.now),
+    );
+  });
+
+  testWidgets(
+      '5. Category detail — Over budget (Eating out, 486:13978) at 320/411/840 (1x + 2x light)',
+      (tester) async {
+    final fixture = V3SpendFixtures.today();
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_spends_category_over_budget',
+      const V3SpendCategoryDetailPage(categoryLabel: 'Eating out'),
+      overrides: fixture.providerOverrides(),
+      clock: Clock.fixed(fixture.now),
+    );
+  });
+
+  testWidgets(
+      '6. Category detail — No budget (Travel) at 320/411/840 (1x + 2x light)',
+      (tester) async {
+    final fixture = V3SpendFixtures.today();
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_spends_category_no_budget',
+      const V3SpendCategoryDetailPage(categoryLabel: 'Travel'),
+      overrides: fixture.providerOverrides(),
+      clock: Clock.fixed(fixture.now),
+    );
+  });
+
+  testWidgets(
+      '7. Spends — Empty Categories tab (Month end 1 Nov) at 320/411/840 (1x + 2x light)',
+      (tester) async {
+    final fixture = V3SpendFixtures.monthEnd();
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_spends_categories_empty',
       V3Shell(
         selected: V3NavPlace.money,
         onSelect: (_) {},

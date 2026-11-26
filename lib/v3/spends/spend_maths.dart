@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import '../../core/theme/cove_tokens.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/expenses/expense_controller.dart';
+import '../../features/subscriptions/commitment_models.dart';
+import '../../features/subscriptions/subscription_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../home/home_headline_copy.dart';
 import '../theme/v3_tokens.dart';
@@ -1164,6 +1166,15 @@ List<CategorySpendRow> computeCategorySpendRows({
 
   final sorted = buckets.values.toList()
     ..sort((a, b) {
+      final aCanonical = a.category != null;
+      final bCanonical = b.category != null;
+      if (aCanonical != bCanonical) {
+        return aCanonical ? -1 : 1;
+      }
+      if (!aCanonical) {
+        final countCmp = b.count.compareTo(a.count);
+        if (countCmp != 0) return countCmp;
+      }
       final totalCmp =
           spendAmountInPaise(b.rawTotal).compareTo(spendAmountInPaise(a.rawTotal));
       if (totalCmp != 0) return totalCmp;
@@ -2317,4 +2328,650 @@ class V3MonthSpendSnapshot {
         Object.hashAll(dayGroups),
         Object.hashAll(unmappedCategories),
       );
+}
+
+// ============================================================================
+// 7. SPENDS FOOT BILLS BLOCK & CATEGORY DETAIL (`V3.2g`)
+// ============================================================================
+
+const List<String> _kShortWeekdaysTitle = <String>[
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+/// Formats [date] as `'Tue 20 Oct'` (`<Dow> <d> <Mon>`, matching `486:13978`
+/// and `spends.js` `dLabel`).
+String formatSpendShortDayLabel(DateTime date) {
+  final dow = _kShortWeekdaysTitle[(date.weekday - 1).clamp(0, 6)];
+  return '$dow ${date.day} ${shortSpendMonthName(date.month)}';
+}
+
+/// Formats stored `LocalExpense.paymentMethod` into its display label
+/// (`'upi' -> 'UPI'`, `'card' -> 'Card'`, `'cash' -> 'Cash'`,
+/// `'bank_transfer' -> 'Bank transfer'`), returning `null` when blank.
+String? formatSpendPaymentMethodLabel(String? rawPaymentMethod) {
+  if (rawPaymentMethod == null) return null;
+  final trimmed = rawPaymentMethod.trim();
+  if (trimmed.isEmpty) return null;
+  switch (trimmed.toLowerCase()) {
+    case 'upi':
+      return 'UPI';
+    case 'card':
+      return 'Card';
+    case 'cash':
+      return 'Cash';
+    case 'bank_transfer':
+    case 'bank transfer':
+      return 'Bank transfer';
+    default:
+      return trimmed;
+  }
+}
+
+/// Returns the canonical `'YYYY-MM'` key for the calendar month immediately
+/// preceding [month].
+String previousSpendMonthKey(String month) {
+  final parsed = parseSpendMonthKey(month);
+  final prev = DateTime(parsed.year, parsed.month - 1, 1);
+  return '${prev.year.toString().padLeft(4, '0')}-${prev.month.toString().padLeft(2, '0')}';
+}
+
+/// Returns `true` when [rawExpenseCategory] belongs to the same canonical or
+/// unmapped category as [targetCategoryLabel].
+bool matchesSpendCategory(
+  String? rawExpenseCategory,
+  String targetCategoryLabel,
+) {
+  final targetCanonical = resolveV3SpendCategory(targetCategoryLabel);
+  final expCanonical = resolveV3SpendCategory(rawExpenseCategory);
+  if (targetCanonical != null) {
+    return expCanonical == targetCanonical;
+  }
+  if (expCanonical != null) return false;
+  return cleanExpenseCategoryName(rawExpenseCategory).toLowerCase() ==
+      cleanExpenseCategoryName(targetCategoryLabel).toLowerCase();
+}
+
+/// Next unpaid bill item shown inside the Spends `Bills` foot block (`486:16368`).
+@immutable
+class SpendsNextBillDue {
+  final LocalSubscription subscription;
+  final DateTime dueDate;
+
+  /// Human-readable day label (`'Tomorrow'`, `'Today'`, `'Due Sun 25 Oct'`, or
+  /// `'Sat 24 Oct'`).
+  final String dueLabel;
+
+  /// True when [dueLabel] renders in `V3Colors.burnt` (`Today`, `Tomorrow`, or
+  /// past-due in the active month).
+  final bool isUrgentDue;
+
+  /// Optional bill category/kind from `LocalSubscription.category` (`'Insurance'`,
+  /// `'Rent'`, `'Home'`); `null` when unset in the record.
+  final String? kindLabel;
+
+  const SpendsNextBillDue({
+    required this.subscription,
+    required this.dueDate,
+    required this.dueLabel,
+    required this.isUrgentDue,
+    required this.kindLabel,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SpendsNextBillDue &&
+          subscription == other.subscription &&
+          dueDate == other.dueDate &&
+          dueLabel == other.dueLabel &&
+          isUrgentDue == other.isUrgentDue &&
+          kindLabel == other.kindLabel;
+
+  @override
+  int get hashCode => Object.hash(
+        subscription,
+        dueDate,
+        dueLabel,
+        isUrgentDue,
+        kindLabel,
+      );
+}
+
+/// Computed `Bills` foot section on the v3 Spends page (`V3.2g` item 3;
+/// Figma `486:16362` in `486:16228`, `486:14698` in `486:14549`, `money.js:517-527`).
+///
+/// Built strictly from existing `LocalSubscription` records (excluding EMIs and
+/// savings commitments). Returns `null` from [computeSpendsBillsFootData] when
+/// the home has zero active bills so nothing is shown on Day one or when empty.
+@immutable
+class SpendsBillsFootData {
+  /// Monthly run-rate across active bills (`monthly + round(annual / 12)`), e.g.
+  /// `₹1,45,907` in `"₹1,45,907 a month"`.
+  final double monthlyTotal;
+
+  /// Total active bill records in the home.
+  final int activeBillCount;
+
+  /// True when paid/unpaid counts for the viewed month can be derived from
+  /// `LocalSubscription.nextBillingDate` (current month with `>= 1` scheduled bill).
+  final bool hasMonthProgress;
+
+  /// Number of bills scheduled in the viewed month (`22` in `"21 of 22 paid"`).
+  final int totalScheduledCount;
+
+  /// Number of bills already paid in the viewed month (`21` in `"21 of 22 paid"`).
+  final int paidCount;
+
+  /// Unpaid bill rupee sum remaining in the viewed month (`₹3,600` in `"₹3,600 to go"`).
+  final double toGoAmount;
+
+  /// True when [hasMonthProgress] and every scheduled bill in the month is paid
+  /// (`"All paid"` in `486:14703`).
+  final bool isAllPaid;
+
+  /// Soonest unpaid bill due in the viewed month (`null` when [isAllPaid] or
+  /// `!hasMonthProgress`).
+  final SpendsNextBillDue? nextBill;
+
+  const SpendsBillsFootData({
+    required this.monthlyTotal,
+    required this.activeBillCount,
+    required this.hasMonthProgress,
+    required this.totalScheduledCount,
+    required this.paidCount,
+    required this.toGoAmount,
+    required this.isAllPaid,
+    required this.nextBill,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SpendsBillsFootData &&
+          spendAmountInPaise(monthlyTotal) ==
+              spendAmountInPaise(other.monthlyTotal) &&
+          activeBillCount == other.activeBillCount &&
+          hasMonthProgress == other.hasMonthProgress &&
+          totalScheduledCount == other.totalScheduledCount &&
+          paidCount == other.paidCount &&
+          spendAmountInPaise(toGoAmount) ==
+              spendAmountInPaise(other.toGoAmount) &&
+          isAllPaid == other.isAllPaid &&
+          nextBill == other.nextBill;
+
+  @override
+  int get hashCode => Object.hash(
+        spendAmountInPaise(monthlyTotal),
+        activeBillCount,
+        hasMonthProgress,
+        totalScheduledCount,
+        paidCount,
+        spendAmountInPaise(toGoAmount),
+        isAllPaid,
+        nextBill,
+      );
+}
+
+/// Computes [SpendsBillsFootData] for [month] (`'YYYY-MM'`) from existing
+/// `LocalSubscription` commitments, returning `null` when no active non-EMI,
+/// non-savings bills exist.
+SpendsBillsFootData? computeSpendsBillsFootData({
+  required Iterable<LocalSubscription> subscriptions,
+  required String month,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final parsed = parseSpendMonthKey(month);
+  final activeBills = <LocalSubscription>[
+    for (final s in subscriptions)
+      if (!deletedIds.contains(s.id) &&
+          s.isActive &&
+          !s.isEmi &&
+          !isSavingsCommitment(s) &&
+          s.amount.isFinite &&
+          s.amount > 0.0)
+        s,
+  ];
+
+  if (activeBills.isEmpty) return null;
+
+  var rawMonthlyTotal = 0.0;
+  for (final sub in activeBills) {
+    final cycleMonths = getBillingCycleMonths(sub.billingCycle);
+    if (cycleMonths <= 1) {
+      rawMonthlyTotal += sub.amount;
+    } else {
+      rawMonthlyTotal += roundSpendHalfUp(sub.amount / cycleMonths).toDouble();
+    }
+  }
+  final monthlyTotal = spendAmountInPaise(rawMonthlyTotal) / 100.0;
+
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final today = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
+  final isCurrentMonth =
+      parsed.year == today.year && parsed.month == today.month;
+
+  // Existing `LocalSubscriptions` stores only the rolling `nextBillingDate`
+  // (no historical per-month bill ledger until Phase 4), so historical months
+  // display only the real monthly run-rate and "All bills ->".
+  if (!isCurrentMonth) {
+    return SpendsBillsFootData(
+      monthlyTotal: monthlyTotal,
+      activeBillCount: activeBills.length,
+      hasMonthProgress: false,
+      totalScheduledCount: 0,
+      paidCount: 0,
+      toGoAmount: 0.0,
+      isAllPaid: false,
+      nextBill: null,
+    );
+  }
+
+  final monthStart = DateTime(parsed.year, parsed.month, 1);
+  final nextMonthStart = DateTime(parsed.year, parsed.month + 1, 1);
+
+  final toGoList = <({LocalSubscription sub, DateTime dueDay})>[];
+  var paidCount = 0;
+
+  for (final sub in activeBills) {
+    final dueZoned = _alignToClockZone(
+      sub.nextBillingDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final dueDay = DateTime(dueZoned.year, dueZoned.month, dueZoned.day);
+    if (dueDay.isBefore(nextMonthStart)) {
+      toGoList.add((sub: sub, dueDay: dueDay));
+    } else {
+      final cycleMonths = getBillingCycleMonths(sub.billingCycle);
+      final prevDue = DateTime(
+        dueDay.year,
+        dueDay.month - cycleMonths,
+        dueDay.day,
+      );
+      if (!prevDue.isBefore(monthStart) && prevDue.isBefore(nextMonthStart)) {
+        paidCount += 1;
+      }
+    }
+  }
+
+  toGoList.sort((a, b) {
+    final dayCmp = a.dueDay.compareTo(b.dueDay);
+    if (dayCmp != 0) return dayCmp;
+    final amtCmp =
+        spendAmountInPaise(b.sub.amount).compareTo(spendAmountInPaise(a.sub.amount));
+    if (amtCmp != 0) return amtCmp;
+    return a.sub.id.compareTo(b.sub.id);
+  });
+
+  final totalScheduled = paidCount + toGoList.length;
+  if (totalScheduled <= 0) {
+    return SpendsBillsFootData(
+      monthlyTotal: monthlyTotal,
+      activeBillCount: activeBills.length,
+      hasMonthProgress: false,
+      totalScheduledCount: 0,
+      paidCount: 0,
+      toGoAmount: 0.0,
+      isAllPaid: false,
+      nextBill: null,
+    );
+  }
+
+  final rawToGo = toGoList.fold<double>(0.0, (sum, item) => sum + item.sub.amount);
+  final toGoAmount = spendAmountInPaise(rawToGo) / 100.0;
+  final isAllPaid = toGoList.isEmpty;
+
+  SpendsNextBillDue? nextBill;
+  if (toGoList.isNotEmpty) {
+    final first = toGoList.first;
+    final String dueLabel;
+    final bool isUrgentDue;
+    if (first.dueDay == today) {
+      dueLabel = 'Today';
+      isUrgentDue = true;
+    } else if (first.dueDay == tomorrow) {
+      dueLabel = 'Tomorrow';
+      isUrgentDue = true;
+    } else if (first.dueDay.isBefore(today)) {
+      dueLabel = 'Due ${formatSpendShortDayLabel(first.dueDay)}';
+      isUrgentDue = true;
+    } else {
+      dueLabel = formatSpendShortDayLabel(first.dueDay);
+      isUrgentDue = false;
+    }
+
+    final rawKind = first.sub.category?.trim();
+    final kindLabel = (rawKind != null && rawKind.isNotEmpty) ? rawKind : null;
+
+    nextBill = SpendsNextBillDue(
+      subscription: first.sub,
+      dueDate: first.dueDay,
+      dueLabel: dueLabel,
+      isUrgentDue: isUrgentDue,
+      kindLabel: kindLabel,
+    );
+  }
+
+  return SpendsBillsFootData(
+    monthlyTotal: monthlyTotal,
+    activeBillCount: activeBills.length,
+    hasMonthProgress: true,
+    totalScheduledCount: totalScheduled,
+    paidCount: paidCount,
+    toGoAmount: toGoAmount,
+    isAllPaid: isAllPaid,
+    nextBill: nextBill,
+  );
+}
+
+/// Per-person collapsible spend group on Category detail (`486:14006`, `486:14013`).
+@immutable
+class PersonCategorySpendGroup {
+  /// Stable group identifier (`'viewer'` or `'partner'`).
+  final String id;
+
+  /// Display name (`'You'` or partner's name such as `'Ancy'`).
+  final String label;
+
+  /// Total amount paid by this person in this category during the month.
+  final double total;
+
+  /// Spends paid by this person in this category, ordered newest-first.
+  final List<LocalExpense> spends;
+
+  PersonCategorySpendGroup({
+    required this.id,
+    required this.label,
+    required this.total,
+    required List<LocalExpense> spends,
+  }) : spends = List<LocalExpense>.unmodifiable(spends);
+
+  int get spendCount => spends.length;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PersonCategorySpendGroup &&
+          id == other.id &&
+          label == other.label &&
+          spendAmountInPaise(total) == spendAmountInPaise(other.total) &&
+          listEquals(spends, other.spends);
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        label,
+        spendAmountInPaise(total),
+        Object.hashAll(spends),
+      );
+}
+
+/// Computed view model for `V3SpendCategoryDetailPage` (`V3.2g` item 4;
+/// Figma `486:13978`, `spends.js:148-168`).
+@immutable
+class CategoryDetailData {
+  final String month;
+  final String monthName;
+  final V3SpendCategory? canonical;
+  final String label;
+  final Color color;
+  final Color markColor;
+  final int spendCount;
+  final double total;
+  final double? budget;
+  final double? left;
+  final double? overAmount;
+  final bool isOverBudget;
+  final int daysRemaining;
+  final bool isCompletedMonth;
+
+  /// Non-zero rupee difference `total - previousMonthTotal` when the previous
+  /// calendar month had positive spending in this category (`+1230` for
+  /// `"₹1,230 more than September"` in `486:14002`), else `null`.
+  final double? vsPreviousMonthDelta;
+  final String previousMonthName;
+
+  /// Verbatim comparison headline (`"₹1,230 more than September"`), or `null`
+  /// when [vsPreviousMonthDelta] is `null`.
+  final String? vsPreviousHeadline;
+
+  /// Verbatim comparison sub-line (`"Raise the budget, or keep the rest of October light."`
+  /// or `"You’re on a lighter month here."`), or `null` when none applies.
+  final String? vsPreviousSubline;
+
+  /// Non-empty person groups (`You` first, `<Partner>` second).
+  final List<PersonCategorySpendGroup> personGroups;
+
+  CategoryDetailData({
+    required this.month,
+    required this.monthName,
+    required this.canonical,
+    required this.label,
+    required this.color,
+    required this.markColor,
+    required this.spendCount,
+    required this.total,
+    required this.budget,
+    required this.left,
+    required this.overAmount,
+    required this.isOverBudget,
+    required this.daysRemaining,
+    required this.isCompletedMonth,
+    required this.vsPreviousMonthDelta,
+    required this.previousMonthName,
+    required this.vsPreviousHeadline,
+    required this.vsPreviousSubline,
+    required List<PersonCategorySpendGroup> personGroups,
+  }) : personGroups = List<PersonCategorySpendGroup>.unmodifiable(personGroups);
+
+  bool get hasBudget => budget != null && budget! > 0.0;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CategoryDetailData &&
+          month == other.month &&
+          canonical == other.canonical &&
+          label == other.label &&
+          spendCount == other.spendCount &&
+          spendAmountInPaise(total) == spendAmountInPaise(other.total) &&
+          budget == other.budget &&
+          left == other.left &&
+          overAmount == other.overAmount &&
+          isOverBudget == other.isOverBudget &&
+          daysRemaining == other.daysRemaining &&
+          isCompletedMonth == other.isCompletedMonth &&
+          vsPreviousMonthDelta == other.vsPreviousMonthDelta &&
+          vsPreviousHeadline == other.vsPreviousHeadline &&
+          vsPreviousSubline == other.vsPreviousSubline &&
+          listEquals(personGroups, other.personGroups);
+
+  @override
+  int get hashCode => Object.hash(
+        month,
+        canonical,
+        label,
+        spendCount,
+        spendAmountInPaise(total),
+        budget,
+        left,
+        overAmount,
+        isOverBudget,
+        daysRemaining,
+        isCompletedMonth,
+        vsPreviousMonthDelta,
+        vsPreviousHeadline,
+        vsPreviousSubline,
+        Object.hashAll(personGroups),
+      );
+}
+
+/// Pure calculation of [CategoryDetailData] for [categoryLabel] in [month].
+CategoryDetailData computeCategoryDetailData({
+  required String categoryLabel,
+  required String month,
+  required Iterable<LocalExpense> allExpenses,
+  required MonthBudget monthBudget,
+  required DateTime now,
+  required String? currentUserId,
+  String viewerLabel = 'You',
+  String partnerLabel = 'Partner',
+  String? viewerProfileName,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final parsed = parseSpendMonthKey(month);
+  final dim = daysInCalendarMonth(parsed.year, parsed.month);
+  final monthName = fullSpendMonthName(parsed.month);
+
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final monthCmp = parsed.year != zonedNow.year
+      ? parsed.year.compareTo(zonedNow.year)
+      : parsed.month.compareTo(zonedNow.month);
+  final isCompletedMonth = monthCmp < 0;
+  final daysElapsed = monthCmp == 0
+      ? zonedNow.day.clamp(1, dim)
+      : (monthCmp < 0 ? dim : 0);
+  final daysRemaining = math.max(0, dim - daysElapsed);
+
+  final canonical = resolveV3SpendCategory(categoryLabel);
+  final resolvedLabel = resolveSpendCategoryLabel(categoryLabel);
+  final color = resolveV3SpendCategoryColor(resolvedLabel);
+  final markColor = resolveV3SpendCategoryMarkColor(resolvedLabel);
+
+  final monthSpends = filterMonthDayToDaySpends(
+    expenses: allExpenses,
+    month: month,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+  );
+  final catSpends = sortSpendsByDateDesc(
+    monthSpends.where((e) => matchesSpendCategory(e.category, resolvedLabel)),
+  );
+
+  final rawTotal = catSpends.fold<double>(0.0, (sum, e) => sum + e.amount);
+  final total = spendAmountInPaise(rawTotal) / 100.0;
+
+  final budget = lookupCategoryBudget(
+    monthBudget,
+    category: canonical,
+    rawLabel: resolvedLabel,
+  );
+  double? left;
+  double? overAmount;
+  var isOver = false;
+  if (budget != null && budget > 0.0) {
+    final leftPaise = spendAmountInPaise(budget - total);
+    left = leftPaise / 100.0;
+    isOver = leftPaise < 0;
+    overAmount = isOver ? (-leftPaise) / 100.0 : null;
+  }
+
+  // Compare against the immediately preceding calendar month (`486:14000`, `spends.js:152 & 165`).
+  final prevKey = previousSpendMonthKey(month);
+  final prevParsed = parseSpendMonthKey(prevKey);
+  final prevMonthName = fullSpendMonthName(prevParsed.month);
+  final prevMonthSpends = filterMonthDayToDaySpends(
+    expenses: allExpenses,
+    month: prevKey,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+  );
+  final rawPrevTotal = prevMonthSpends
+      .where((e) => matchesSpendCategory(e.category, resolvedLabel))
+      .fold<double>(0.0, (sum, e) => sum + e.amount);
+  final prevPaise = spendAmountInPaise(rawPrevTotal);
+
+  double? vsPrevDelta;
+  String? vsPrevHeadline;
+  String? vsPrevSubline;
+  if (prevPaise > 0) {
+    final diffPaise = spendAmountInPaise(total) - prevPaise;
+    if (diffPaise != 0) {
+      vsPrevDelta = diffPaise / 100.0;
+      final absFormatted = formatCoveAmount(diffPaise.abs() / 100.0);
+      if (diffPaise > 0) {
+        vsPrevHeadline = '₹$absFormatted more than $prevMonthName';
+        if (budget != null && budget > 0.0 && isOver) {
+          vsPrevSubline =
+              'Raise the budget, or keep the rest of $monthName light.';
+        }
+      } else {
+        vsPrevHeadline = '₹$absFormatted less than $prevMonthName';
+        vsPrevSubline = 'You’re on a lighter month here.';
+      }
+    }
+  }
+
+  final viewerSpends = <LocalExpense>[];
+  final partnerSpends = <LocalExpense>[];
+  for (final exp in catSpends) {
+    final byViewer = isSpendPaidByViewer(
+      exp,
+      currentUserId: currentUserId,
+      viewerName: viewerProfileName,
+    );
+    if (byViewer) {
+      viewerSpends.add(exp);
+    } else {
+      partnerSpends.add(exp);
+    }
+  }
+
+  final groups = <PersonCategorySpendGroup>[];
+  if (viewerSpends.isNotEmpty) {
+    final vRaw = viewerSpends.fold<double>(0.0, (s, e) => s + e.amount);
+    groups.add(
+      PersonCategorySpendGroup(
+        id: 'viewer',
+        label: viewerLabel,
+        total: spendAmountInPaise(vRaw) / 100.0,
+        spends: viewerSpends,
+      ),
+    );
+  }
+  if (partnerSpends.isNotEmpty) {
+    final pRaw = partnerSpends.fold<double>(0.0, (s, e) => s + e.amount);
+    groups.add(
+      PersonCategorySpendGroup(
+        id: 'partner',
+        label: partnerLabel,
+        total: spendAmountInPaise(pRaw) / 100.0,
+        spends: partnerSpends,
+      ),
+    );
+  }
+
+  return CategoryDetailData(
+    month: month,
+    monthName: monthName,
+    canonical: canonical,
+    label: resolvedLabel,
+    color: color,
+    markColor: markColor,
+    spendCount: catSpends.length,
+    total: total,
+    budget: budget,
+    left: left,
+    overAmount: overAmount,
+    isOverBudget: isOver,
+    daysRemaining: daysRemaining,
+    isCompletedMonth: isCompletedMonth,
+    vsPreviousMonthDelta: vsPrevDelta,
+    previousMonthName: prevMonthName,
+    vsPreviousHeadline: vsPrevHeadline,
+    vsPreviousSubline: vsPrevSubline,
+    personGroups: groups,
+  );
 }
