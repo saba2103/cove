@@ -1,0 +1,243 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../sync/db/app_database.dart';
+import '../../sync/pending_delete_service.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import '../home/home_headline.dart';
+import '../home/v3_home_data.dart';
+import 'budget_months.dart';
+import 'spend_maths.dart';
+
+/// Holds an optional user-selected `'YYYY-MM'` month for the Spends page
+/// (`null` means track the current calendar month from [homeClockNowProvider]).
+class V3SelectedSpendMonthNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Selects [month] (`'YYYY-MM'`), or resets to the current month when `null`.
+  void selectMonth(String? month) {
+    if (month != null && !isValidBudgetMonthKey(month)) {
+      throw ArgumentError.value(
+        month,
+        'month',
+        'Expected canonical YYYY-MM month key.',
+      );
+    }
+    state = month;
+  }
+
+  /// Returns the Spends view to the active home's current calendar month
+  /// (`V3.2j` item 4: tapping the Money tab returns to the current month).
+  void resetToCurrentMonth() {
+    state = null;
+  }
+}
+
+final v3SelectedSpendMonthProvider =
+    NotifierProvider<V3SelectedSpendMonthNotifier, String?>(
+  V3SelectedSpendMonthNotifier.new,
+);
+
+/// Canonical `'YYYY-MM'` month currently shown on the v3 Spends page.
+final v3EffectiveSpendMonthProvider = Provider<String>((ref) {
+  final selected = ref.watch(v3SelectedSpendMonthProvider);
+  if (selected != null && isValidBudgetMonthKey(selected)) {
+    return selected;
+  }
+  return formatBudgetMonthKey(ref.watch(homeClockNowProvider));
+});
+
+/// All active-home day-to-day spends across every month (transfers, bill/EMI
+/// mirrors, and in-flight pending deletes excluded).
+final v3AllDayToDaySpendsProvider = Provider<List<LocalExpense>>((ref) {
+  final rawExpenses =
+      ref.watch(activeHomeExpensesProvider).value ?? const <LocalExpense>[];
+  final pendingIds = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.expense),
+  );
+  return List<LocalExpense>.unmodifiable(<LocalExpense>[
+    for (final exp in rawExpenses)
+      if (!pendingIds.contains(exp.id) && isDayToDaySpend(exp)) exp,
+  ]);
+});
+
+/// Day-to-day spends filtered to a single `'YYYY-MM'` [month].
+final v3MonthSpendsProvider =
+    Provider.family<List<LocalExpense>, String>((ref, month) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  return List<LocalExpense>.unmodifiable(
+    filterMonthDayToDaySpends(
+      expenses: allSpends,
+      month: month,
+      now: now,
+      timeZoneOffset: tzOffset,
+    ),
+  );
+});
+
+/// Computed [MonthSpendTotals] for a given `'YYYY-MM'` [month].
+final v3MonthSpendTotalsProvider =
+    Provider.family<MonthSpendTotals, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  return computeMonthSpendTotals(
+    month: month,
+    expenses: monthSpends,
+    monthBudget: monthBudget,
+    now: now,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Computed [MonthSpendTotals] for the currently viewed month on Spends.
+final v3ActiveMonthSpendTotalsProvider = Provider<MonthSpendTotals>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3MonthSpendTotalsProvider(month));
+});
+
+/// Computed [MonthSpendTotals] strictly for the current calendar month (never
+/// affected by browsing an older month in the Month picker).
+final v3CurrentMonthSpendTotalsProvider = Provider<MonthSpendTotals>((ref) {
+  final currentMonth = formatBudgetMonthKey(ref.watch(homeClockNowProvider));
+  return ref.watch(v3MonthSpendTotalsProvider(currentMonth));
+});
+
+/// Computed [WhoSpentSummary] (`You` + partner shares summing to `100`) for
+/// a given `'YYYY-MM'` [month].
+final v3WhoSpentForMonthProvider =
+    Provider.family<WhoSpentSummary, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Partner';
+  return computeWhoSpent(
+    monthSpends: monthSpends,
+    currentUserId: header.currentUserId,
+    viewerLabel: 'You',
+    partnerLabel: partnerLabel,
+    viewerProfileName: header.viewer.name,
+  );
+});
+
+/// Computed [WhoSpentSummary] for the currently viewed month on Spends.
+final v3ActiveWhoSpentProvider = Provider<WhoSpentSummary>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3WhoSpentForMonthProvider(month));
+});
+
+/// Per-category rows (count, total, share %, left / over budget, sorted by
+/// total descending) for a given `'YYYY-MM'` [month].
+final v3CategorySpendRowsForMonthProvider =
+    Provider.family<List<CategorySpendRow>, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  return computeCategorySpendRows(
+    monthSpends: monthSpends,
+    monthBudget: monthBudget,
+  );
+});
+
+/// Per-category rows for the currently viewed month on Spends.
+final v3ActiveCategorySpendRowsProvider =
+    Provider<List<CategorySpendRow>>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3CategorySpendRowsForMonthProvider(month));
+});
+
+/// Biggest spends (top 3 + `"43% of all spends"` share + full `allByAmount` and
+/// `allByDateDesc` lists) for a given `'YYYY-MM'` [month].
+final v3BiggestSpendsForMonthProvider =
+    Provider.family<BiggestSpendsSummary, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  return computeBiggestSpends(monthSpends: monthSpends);
+});
+
+/// Biggest spends for the currently viewed month on Spends.
+final v3ActiveBiggestSpendsProvider = Provider<BiggestSpendsSummary>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3BiggestSpendsForMonthProvider(month));
+});
+
+/// Daily spend & cumulative line series for a given `'YYYY-MM'` [month].
+final v3DailySpendSeriesForMonthProvider =
+    Provider.family<DailySpendSeries, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  return computeDailySpendSeries(
+    month: month,
+    expenses: monthSpends,
+    monthBudget: monthBudget,
+    now: now,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Daily spend & cumulative line series for the currently viewed month on Spends.
+final v3ActiveDailySpendSeriesProvider = Provider<DailySpendSeries>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3DailySpendSeriesForMonthProvider(month));
+});
+
+/// Newest-first day groups for the `All` tab in a given `'YYYY-MM'` [month].
+final v3DaySpendGroupsForMonthProvider =
+    Provider.family<List<DaySpendGroup>, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  return groupSpendsByDayDesc(
+    monthSpends: monthSpends,
+    now: now,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Newest-first day groups for the currently viewed month on Spends.
+final v3ActiveDaySpendGroupsProvider = Provider<List<DaySpendGroup>>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3DaySpendGroupsForMonthProvider(month));
+});
+
+/// Deduplicated recent day-to-day spends across all months for `"Add again"`
+/// (`V3.2c`) and `"Last time ₹..."` (`V3.2b` item 6c).
+final v3RepeatableSpendsProvider = Provider<List<LocalExpense>>((ref) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  return recentRepeatableSpends(expenses: allSpends);
+});
+
+/// Complete immutable [V3MonthSpendSnapshot] for a given `'YYYY-MM'` [month].
+final v3MonthSpendSnapshotProvider =
+    Provider.family<V3MonthSpendSnapshot, String>((ref, month) {
+  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Partner';
+  return V3MonthSpendSnapshot.compute(
+    month: month,
+    allExpenses: monthSpends,
+    monthBudget: monthBudget,
+    now: now,
+    currentUserId: header.currentUserId,
+    viewerLabel: 'You',
+    partnerLabel: partnerLabel,
+    viewerProfileName: header.viewer.name,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Complete immutable [V3MonthSpendSnapshot] for the currently viewed month.
+final v3ActiveMonthSpendSnapshotProvider =
+    Provider<V3MonthSpendSnapshot>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  return ref.watch(v3MonthSpendSnapshotProvider(month));
+});

@@ -1,0 +1,2109 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart' show Color, immutable;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
+
+import '../../core/utils/cove_currency_formatter.dart';
+import '../../features/expenses/expense_controller.dart';
+import '../../sync/db/app_database.dart';
+import '../home/home_headline_copy.dart';
+import '../theme/v3_tokens.dart';
+import 'budget_months.dart';
+
+/// Default warning fraction (`80%` = `0.8`) from `03-rules-and-maths.md`.
+const double kDefaultBudgetWarnAtShare = 0.8;
+
+/// Multiplier of the daily budget (`3 × dailyAmount`) at or above which an
+/// add-spend draft triggers the big-spend pause (`03-rules-and-maths.md` § Spends,
+/// `wave1.js` line 263, and Figma `486:15924`).
+const int kBigSpendDailyMultiple = 3;
+
+const List<String> _kMonthsShort = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Rounds a non-negative [value] half-up (`0.5 -> 1`), compensating for
+/// IEEE-754 binary fractions (`0.005`, `0.05`, `0.5`).
+int roundSpendHalfUp(double value) {
+  if (!value.isFinite || value <= 0.0) return 0;
+  return (value + 0.5 + 1e-11).floor();
+}
+
+/// Converts [amount] to integer paise using half-up rounding so comparisons and
+/// zero checks are immune to binary floating-point drift.
+int spendAmountInPaise(num amount) {
+  final val = amount.toDouble();
+  if (!val.isFinite || val == 0.0) return 0;
+  final mag = roundSpendHalfUp(val.abs() * 100.0);
+  return val < 0 ? -mag : mag;
+}
+
+/// Returns `true` when [a] and [b] represent the same rupee-and-paise amount.
+bool areSameSpendAmounts(num a, num b) =>
+    spendAmountInPaise(a) == spendAmountInPaise(b);
+
+/// Returns the number of calendar days (`28`, `29`, `30`, or `31`) in
+/// `(year, month)`.
+int daysInCalendarMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+
+/// Short 3-letter English month label (`1 -> 'Jan' .. 12 -> 'Dec'`).
+String shortSpendMonthName(int month) => _kMonthsShort[(month - 1).clamp(0, 11)];
+
+/// Full English month label (`1 -> 'January' .. 12 -> 'December'`).
+String fullSpendMonthName(int month) => HomeHeadlineCopy.monthName(month);
+
+/// Parses a validated `'YYYY-MM'` [month] key into `(year, monthNumber)`.
+({int year, int month}) parseSpendMonthKey(String month) {
+  if (!isValidBudgetMonthKey(month)) {
+    throw ArgumentError.value(
+      month,
+      'month',
+      'Expected canonical YYYY-MM month key.',
+    );
+  }
+  final parts = month.split('-');
+  return (year: int.parse(parts[0]), month: int.parse(parts[1]));
+}
+
+DateTime _alignToClockZone(
+  DateTime dt, {
+  required DateTime referenceNow,
+  Duration? timeZoneOffset,
+}) {
+  if (timeZoneOffset != null) {
+    return dt.toUtc().add(timeZoneOffset);
+  }
+  return referenceNow.isUtc ? dt.toUtc() : dt.toLocal();
+}
+
+DateTime _resolveZonedNow(DateTime now, {Duration? timeZoneOffset}) {
+  if (timeZoneOffset != null && now.isUtc) {
+    return now.add(timeZoneOffset);
+  }
+  return now;
+}
+
+/// The eight canonical Cove v3 spend categories (`PROMPTS-V3-PHASE0-1.md`
+/// Reference values & `PROMPTS-V3-PHASE2.md` Decisions).
+enum V3SpendCategory {
+  travel(
+    id: 'travel',
+    label: 'Travel',
+    color: V3Colors.categoryTravel,
+    markColor: V3Colors.categoryTravel,
+  ),
+  groceries(
+    id: 'groceries',
+    label: 'Groceries',
+    color: V3Colors.categoryGroceries,
+    markColor: V3Colors.categoryGroceriesMark,
+  ),
+  health(
+    id: 'health',
+    label: 'Health',
+    color: V3Colors.categoryHealth,
+    markColor: V3Colors.categoryHealthMark,
+  ),
+  eatingOut(
+    id: 'eatingOut',
+    label: 'Eating out',
+    color: V3Colors.categoryEatingOut,
+    markColor: V3Colors.categoryEatingOutMark,
+  ),
+  home(
+    id: 'home',
+    label: 'Home',
+    color: V3Colors.categoryHome,
+    markColor: V3Colors.categoryHome,
+  ),
+  fuel(
+    id: 'fuel',
+    label: 'Fuel',
+    color: V3Colors.categoryFuel,
+    markColor: V3Colors.categoryFuelMark,
+  ),
+  gifts(
+    id: 'gifts',
+    label: 'Gifts',
+    color: V3Colors.categoryGifts,
+    markColor: V3Colors.categoryGifts,
+  ),
+  pets(
+    id: 'pets',
+    label: 'Pets',
+    color: V3Colors.categoryPets,
+    markColor: V3Colors.categoryPetsMark,
+  );
+
+  /// Stable camelCase token key (`'eatingOut'`, `'groceries'`, ...).
+  final String id;
+
+  /// Canonical UI display label (`'Eating out'`, `'Groceries'`, ...).
+  final String label;
+
+  /// Decorative Figma fill colour token from [V3Colors].
+  final Color color;
+
+  /// WCAG 2.2 AA `>= 3.0:1` mark colour token from [V3Colors].
+  final Color markColor;
+
+  const V3SpendCategory({
+    required this.id,
+    required this.label,
+    required this.color,
+    required this.markColor,
+  });
+
+  /// Chip order on Step 1 of Add a spend (`486:15469` / `03-prototype/src/core.js`).
+  static const List<V3SpendCategory> chipOrder = <V3SpendCategory>[
+    V3SpendCategory.groceries,
+    V3SpendCategory.home,
+    V3SpendCategory.eatingOut,
+    V3SpendCategory.pets,
+    V3SpendCategory.health,
+    V3SpendCategory.fuel,
+    V3SpendCategory.travel,
+    V3SpendCategory.gifts,
+  ];
+}
+
+/// Maps an existing stored category name or id onto one of the eight canonical
+/// [V3SpendCategory] values without mutating stored data.
+///
+/// Unambiguous legacy v2 aliases (`'Home & Utilities'`, `'Utilities'`,
+/// `'Dining Out'`, `'Travel & Transport'`, `'Health & Personal'`) map directly
+/// to their canonical counterpart. Categories with no unambiguous home among
+/// the eight (such as legacy `'Entertainment'`, `'Shopping'`, `'General'`,
+/// `'Uncategorized'`, or custom strings) return `null` so callers can preserve
+/// their stored label and surface them without silent guessing.
+V3SpendCategory? resolveV3SpendCategory(String? rawCategory) {
+  if (rawCategory == null) return null;
+  final cleaned = cleanExpenseCategoryName(rawCategory);
+  final key = cleaned
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s_-]+'), ' ')
+      .trim();
+  switch (key) {
+    case 'travel':
+    case 'travel & transport':
+    case 'travel and transport':
+    case 'transport':
+      return V3SpendCategory.travel;
+    case 'groceries':
+    case 'grocery':
+      return V3SpendCategory.groceries;
+    case 'health':
+    case 'health & personal':
+    case 'health and personal':
+      return V3SpendCategory.health;
+    case 'eating out':
+    case 'eatingout':
+    case 'dining out':
+    case 'dining':
+      return V3SpendCategory.eatingOut;
+    case 'home':
+    case 'home & utilities':
+    case 'home and utilities':
+    case 'utilities':
+      return V3SpendCategory.home;
+    case 'fuel':
+      return V3SpendCategory.fuel;
+    case 'gifts':
+    case 'gift':
+      return V3SpendCategory.gifts;
+    case 'pets':
+    case 'pet':
+      return V3SpendCategory.pets;
+    default:
+      return null;
+  }
+}
+
+/// Resolves the display label for [rawCategory]: canonical [V3SpendCategory.label]
+/// when mapped, otherwise the cleaned stored name (`'Uncategorized'` if blank).
+String resolveSpendCategoryLabel(String? rawCategory) {
+  final canonical = resolveV3SpendCategory(rawCategory);
+  if (canonical != null) return canonical.label;
+  return cleanExpenseCategoryName(rawCategory);
+}
+
+/// Collects any distinct stored category names across [expenses] (excluding
+/// transfers, commitment mirrors, and [deletedIds]) that do not map to one of
+/// the eight canonical [V3SpendCategory] values.
+Set<String> findUnmappedSpendCategories(
+  Iterable<LocalExpense> expenses, {
+  Set<String> deletedIds = const <String>{},
+}) {
+  final unmapped = <String>{};
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    if (resolveV3SpendCategory(exp.category) == null) {
+      unmapped.add(cleanExpenseCategoryName(exp.category));
+    }
+  }
+  return Set<String>.unmodifiable(unmapped);
+}
+
+/// Looks up the positive per-category budget from [monthBudget] for either a
+/// canonical [V3SpendCategory] or a raw category label/key.
+double? lookupCategoryBudget(
+  MonthBudget monthBudget, {
+  V3SpendCategory? category,
+  String? rawLabel,
+}) {
+  if (monthBudget.categories.isEmpty) return null;
+
+  if (category != null) {
+    final directByLabel = monthBudget.categories[category.label];
+    if (directByLabel != null && directByLabel > 0) return directByLabel;
+    final directById = monthBudget.categories[category.id];
+    if (directById != null && directById > 0) return directById;
+  }
+
+  if (rawLabel != null && rawLabel.trim().isNotEmpty) {
+    final clean = cleanExpenseCategoryName(rawLabel);
+    final exact = monthBudget.categories[clean];
+    if (exact != null && exact > 0) return exact;
+  }
+
+  for (final entry in monthBudget.categories.entries) {
+    if (entry.value <= 0) continue;
+    if (category != null && resolveV3SpendCategory(entry.key) == category) {
+      return entry.value;
+    }
+    if (rawLabel != null &&
+        entry.key.trim().toLowerCase() ==
+            cleanExpenseCategoryName(rawLabel).toLowerCase()) {
+      return entry.value;
+    }
+  }
+  return null;
+}
+
+/// Returns `true` when [expense] was auto-created by legacy v2
+/// `SubscriptionController` (`renewOrPaySubscription` / `forecloseEmi` with
+/// `logExpense: true`) for a recurring bill, subscription, or loan EMI.
+///
+/// In Cove v3, Spends tracks day-to-day spends only; bills and EMIs live in
+/// `LocalSubscriptions` and are never counted against the spend budget.
+bool isCommitmentMirrorExpense(LocalExpense expense) {
+  final notes = extractExpenseNotes(expense.category);
+  if (notes != null) {
+    if (notes == 'Recurring subscription renewal' ||
+        notes.startsWith('EMI payment via ') ||
+        notes.startsWith('Preclosed EMI with full settlement of remaining ')) {
+      return true;
+    }
+  }
+  final cleanCat = cleanExpenseCategoryName(expense.category).toLowerCase();
+  if (cleanCat == 'loan' || cleanCat == 'emi') {
+    return true;
+  }
+  return false;
+}
+
+/// Returns `true` when [expense] is an active, positive day-to-day spend
+/// (excluding partner transfers and bill/EMI mirror entries).
+bool isDayToDaySpend(LocalExpense expense) {
+  if (expense.isTransfer) return false;
+  if (!expense.amount.isFinite || expense.amount <= 0.0) return false;
+  if (isCommitmentMirrorExpense(expense)) return false;
+  return true;
+}
+
+/// Filters [expenses] to day-to-day spends falling in [month] (`'YYYY-MM'`),
+/// excluding [deletedIds], partner transfers, bill/EMI mirrors, and records
+/// dated in any other month.
+List<LocalExpense> filterMonthDayToDaySpends({
+  required Iterable<LocalExpense> expenses,
+  required String month,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final parsed = parseSpendMonthKey(month);
+  final result = <LocalExpense>[];
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id)) continue;
+    if (!isDayToDaySpend(exp)) continue;
+    final zoned = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    if (zoned.year == parsed.year && zoned.month == parsed.month) {
+      result.add(exp);
+    }
+  }
+  return result;
+}
+
+// ============================================================================
+// 1. MONTH TOTALS
+// ============================================================================
+
+/// Computed monthly spend summary (`V3.2b` item 1; `03-rules-and-maths.md` § Spends;
+/// Figma `486:13469`, `486:14549`, `486:15440`).
+@immutable
+class MonthSpendTotals {
+  /// Canonical `'YYYY-MM'` month key.
+  final String month;
+
+  /// Calendar year (`e.g. 2026`).
+  final int year;
+
+  /// Calendar month (`1..12`).
+  final int monthNumber;
+
+  /// Full month name (`'October'`).
+  final String monthName;
+
+  /// Short month name (`'Oct'`).
+  final String monthShort;
+
+  /// Number of calendar days in [month] (`28`, `29`, `30`, or `31`).
+  final int daysInMonth;
+
+  /// Elapsed days in [month] at `now` (`1..daysInMonth` in the active month so
+  /// the 1st day of the month divides by `1`, `daysInMonth` for past months,
+  /// `0` for future months).
+  final int daysElapsed;
+
+  /// Remaining days after today in [month] (`daysInMonth - daysElapsed`; `30` on
+  /// day 1 of a 31-day month, `0` on the last day or a past month).
+  final int daysRemaining;
+
+  /// True when [month] is strictly before `now`'s calendar month.
+  final bool isCompletedMonth;
+
+  /// Count of day-to-day spends included in [spent].
+  final int spendCount;
+
+  /// Exact sum of day-to-day spends in [month] (paise preserved).
+  final double spent;
+
+  /// Positive monthly budget resolved via `V3.2a`, or `null` when unset / `0`.
+  final double? budget;
+
+  /// Daily budget allowance `round(budget / daysInMonth)` (`₹1,613` for
+  /// `₹50,000` in October), or `null` when [budget] is unset.
+  final int? dailyBudget;
+
+  /// Remaining budget `budget - spent` (negative when over budget), or `null`
+  /// when [budget] is unset.
+  final double? left;
+
+  /// Amount over budget (`spent - budget` when [isOverBudget], else `0.0`).
+  final double overBy;
+
+  /// Your pace `round(spent / daysElapsed)` in whole rupees (`0` when `spent == 0`).
+  final int pace;
+
+  /// Unrounded daily spend rate `spent / daysElapsed` (`0.0` when `daysElapsed == 0`).
+  final double rawPace;
+
+  /// Keep-to daily allowance `floor(left / daysRemaining)` (`0` when `left <= 0`
+  /// or `daysRemaining == 0`, `null` when [budget] is unset).
+  final int? keepTo;
+
+  /// Projected date in [month] when the current [pace] passes [budget]
+  /// (`floor(budget / pace)` when `pace * daysInMonth > budget` and not yet
+  /// depleted; `null` if on track, unset, completed, or already over budget).
+  final DateTime? runsOutDate;
+
+  /// Actual date in [month] when the running cumulative spend first reached
+  /// `>= budget` (`27 Oct` in `486:14549`; `null` when `spent < budget` or
+  /// [budget] is unset).
+  final DateTime? ranOutDate;
+
+  /// True when [budget] is positive and `spent > budget`.
+  final bool isOverBudget;
+
+  /// True when [budget] is positive, not yet over budget, and [runsOutDate] is
+  /// non-null (`486:13469` heading-over state).
+  final bool isHeadingOver;
+
+  /// True when [spent] exceeds the exact pro-rata share elapsed through today
+  /// (`spent > budget * daysElapsed / daysInMonth`, matching `HomeSignals`).
+  final bool isAheadOfProRataPace;
+
+  /// True when [budget] is positive and `spent >= budget * warnAtShare` (`80%`
+  /// default from `03-rules-and-maths.md`).
+  final bool hasReachedWarnThreshold;
+
+  const MonthSpendTotals({
+    required this.month,
+    required this.year,
+    required this.monthNumber,
+    required this.monthName,
+    required this.monthShort,
+    required this.daysInMonth,
+    required this.daysElapsed,
+    required this.daysRemaining,
+    required this.isCompletedMonth,
+    required this.spendCount,
+    required this.spent,
+    required this.budget,
+    required this.dailyBudget,
+    required this.left,
+    required this.overBy,
+    required this.pace,
+    required this.rawPace,
+    required this.keepTo,
+    required this.runsOutDate,
+    required this.ranOutDate,
+    required this.isOverBudget,
+    required this.isHeadingOver,
+    required this.isAheadOfProRataPace,
+    required this.hasReachedWarnThreshold,
+  });
+
+  /// Whether a positive monthly budget is active.
+  bool get hasBudget => budget != null && budget! > 0;
+
+  /// Unified arc endpoint date: [ranOutDate] when [isOverBudget], otherwise
+  /// [runsOutDate] (`null` when lasting the whole month).
+  DateTime? get budgetDepletionDate => isOverBudget ? ranOutDate : runsOutDate;
+
+  /// Start of the next calendar month (`1 Nov` for October's `"Till 1 Nov"`).
+  DateTime get nextMonthStart => DateTime(year, monthNumber + 1, 1);
+
+  /// True when [isCompletedMonth], [hasBudget], and `spent <= budget!`
+  /// (`486:15440` Celebration: budget held).
+  bool get isBudgetHeld =>
+      isCompletedMonth &&
+      hasBudget &&
+      spendAmountInPaise(spent) <= spendAmountInPaise(budget!);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MonthSpendTotals &&
+          month == other.month &&
+          year == other.year &&
+          monthNumber == other.monthNumber &&
+          daysInMonth == other.daysInMonth &&
+          daysElapsed == other.daysElapsed &&
+          daysRemaining == other.daysRemaining &&
+          isCompletedMonth == other.isCompletedMonth &&
+          spendCount == other.spendCount &&
+          spendAmountInPaise(spent) == spendAmountInPaise(other.spent) &&
+          budget == other.budget &&
+          dailyBudget == other.dailyBudget &&
+          left == other.left &&
+          overBy == other.overBy &&
+          pace == other.pace &&
+          keepTo == other.keepTo &&
+          runsOutDate == other.runsOutDate &&
+          ranOutDate == other.ranOutDate &&
+          isOverBudget == other.isOverBudget &&
+          isHeadingOver == other.isHeadingOver &&
+          isAheadOfProRataPace == other.isAheadOfProRataPace &&
+          hasReachedWarnThreshold == other.hasReachedWarnThreshold;
+
+  @override
+  int get hashCode => Object.hashAll(<Object?>[
+        month,
+        year,
+        monthNumber,
+        daysInMonth,
+        daysElapsed,
+        daysRemaining,
+        isCompletedMonth,
+        spendCount,
+        spendAmountInPaise(spent),
+        budget,
+        dailyBudget,
+        pace,
+        keepTo,
+        runsOutDate,
+        ranOutDate,
+        isOverBudget,
+        isHeadingOver,
+        isAheadOfProRataPace,
+        hasReachedWarnThreshold,
+      ]);
+}
+
+/// Pure calculation of [MonthSpendTotals] for [month] (`'YYYY-MM'`).
+MonthSpendTotals computeMonthSpendTotals({
+  required String month,
+  required Iterable<LocalExpense> expenses,
+  required MonthBudget monthBudget,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+  double warnAtShare = kDefaultBudgetWarnAtShare,
+}) {
+  final parsed = parseSpendMonthKey(month);
+  final year = parsed.year;
+  final monthNum = parsed.month;
+  final dim = daysInCalendarMonth(year, monthNum);
+  final mName = fullSpendMonthName(monthNum);
+  final mShort = shortSpendMonthName(monthNum);
+
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final monthCmp = year != zonedNow.year
+      ? year.compareTo(zonedNow.year)
+      : monthNum.compareTo(zonedNow.month);
+
+  final bool isCompletedMonth = monthCmp < 0;
+  final int daysElapsed;
+  if (monthCmp == 0) {
+    daysElapsed = zonedNow.day.clamp(1, dim);
+  } else if (monthCmp < 0) {
+    daysElapsed = dim;
+  } else {
+    daysElapsed = 0;
+  }
+  final daysRemaining = math.max(0, dim - daysElapsed);
+
+  final monthSpends = filterMonthDayToDaySpends(
+    expenses: expenses,
+    month: month,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+  );
+
+  final dayBuckets = List<double>.filled(dim, 0.0);
+  var rawSpent = 0.0;
+  for (final exp in monthSpends) {
+    rawSpent += exp.amount;
+    final zonedExp = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final idx = (zonedExp.day - 1).clamp(0, dim - 1);
+    dayBuckets[idx] += exp.amount;
+  }
+  // Normalize to clean paise precision so sums like `0.1 + 0.2` equal `0.3`.
+  final spent = spendAmountInPaise(rawSpent) / 100.0;
+
+  final budget = monthBudget.effectiveTotal;
+  final hasBudget = budget != null && budget > 0.0;
+  final dailyBudget = hasBudget ? roundSpendHalfUp(budget / dim) : null;
+
+  final rawPace = daysElapsed > 0 ? spent / daysElapsed : 0.0;
+  final pace = daysElapsed > 0 ? roundSpendHalfUp(rawPace) : 0;
+
+  double? left;
+  var overBy = 0.0;
+  var isOverBudget = false;
+  int? keepTo;
+  DateTime? runsOutDate;
+  DateTime? ranOutDate;
+  var isAheadOfProRataPace = false;
+  var hasReachedWarnThreshold = false;
+
+  if (hasBudget) {
+    final leftPaise = spendAmountInPaise(budget - spent);
+    left = leftPaise / 100.0;
+    isOverBudget = leftPaise < 0;
+    overBy = isOverBudget ? (-leftPaise) / 100.0 : 0.0;
+
+    keepTo = (left > 0.0 && daysRemaining > 0)
+        ? (left / daysRemaining + 1e-11).floor()
+        : 0;
+
+    final budgetPaise = spendAmountInPaise(budget);
+    final spentPaise = spendAmountInPaise(spent);
+
+    if (spentPaise >= budgetPaise) {
+      var runningPaise = 0;
+      for (var i = 0; i < dim; i++) {
+        runningPaise += spendAmountInPaise(dayBuckets[i]);
+        if (runningPaise >= budgetPaise) {
+          ranOutDate = DateTime(year, monthNum, i + 1);
+          break;
+        }
+      }
+      ranOutDate ??= DateTime(year, monthNum, math.max(1, daysElapsed));
+    } else if (!isCompletedMonth &&
+        daysElapsed > 0 &&
+        daysElapsed < dim &&
+        pace > 0 &&
+        pace * dim > budget) {
+      final rawRunOutDay = (budget / pace).floor();
+      final clampedDay = rawRunOutDay.clamp(daysElapsed, dim);
+      runsOutDate = DateTime(year, monthNum, clampedDay);
+    }
+
+    if (daysElapsed > 0) {
+      final allowedSoFar = budget * daysElapsed / dim;
+      isAheadOfProRataPace =
+          spendAmountInPaise(spent) > spendAmountInPaise(allowedSoFar);
+    }
+    hasReachedWarnThreshold = spent >= budget * warnAtShare - 1e-9;
+  }
+
+  return MonthSpendTotals(
+    month: month,
+    year: year,
+    monthNumber: monthNum,
+    monthName: mName,
+    monthShort: mShort,
+    daysInMonth: dim,
+    daysElapsed: daysElapsed,
+    daysRemaining: daysRemaining,
+    isCompletedMonth: isCompletedMonth,
+    spendCount: monthSpends.length,
+    spent: spent,
+    budget: budget,
+    dailyBudget: dailyBudget,
+    left: left,
+    overBy: overBy,
+    pace: pace,
+    rawPace: rawPace,
+    keepTo: keepTo,
+    runsOutDate: runsOutDate,
+    ranOutDate: ranOutDate,
+    isOverBudget: isOverBudget,
+    isHeadingOver: !isOverBudget && runsOutDate != null,
+    isAheadOfProRataPace: isAheadOfProRataPace,
+    hasReachedWarnThreshold: hasReachedWarnThreshold,
+  );
+}
+
+// ============================================================================
+// 2. WHO SPENT
+// ============================================================================
+
+/// Returns `true` when [expense] was paid by the viewer (`03-rules-and-maths.md`:
+/// `"for both" spends are shown under who paid`).
+bool isSpendPaidByViewer(
+  LocalExpense expense, {
+  required String? currentUserId,
+  String? viewerName,
+}) {
+  final rawPaidBy = expense.paidBy.trim();
+  if (rawPaidBy.isEmpty) return true;
+  if (currentUserId != null &&
+      currentUserId.isNotEmpty &&
+      rawPaidBy == currentUserId) {
+    return true;
+  }
+  final lower = rawPaidBy.toLowerCase();
+  if (lower == 'me' || lower == 'you') return true;
+  if (currentUserId == null && lower == 'user_alex') return true;
+  if (viewerName != null &&
+      viewerName.trim().isNotEmpty &&
+      lower == viewerName.trim().toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+/// Share and total for one person in `WHO SPENT` (`486:13469`, `486:14549`).
+@immutable
+class PersonSpendShare {
+  /// Display label (`'You'` or partner's name such as `'Ancy'`).
+  final String label;
+
+  /// Amount paid by this person in the month.
+  final double amount;
+
+  /// Whole-number share (`0..100`) rounded via [largestRemainderShares].
+  final int sharePercent;
+
+  /// Count of spends paid by this person in the month.
+  final int spendCount;
+
+  const PersonSpendShare({
+    required this.label,
+    required this.amount,
+    required this.sharePercent,
+    required this.spendCount,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PersonSpendShare &&
+          label == other.label &&
+          spendAmountInPaise(amount) == spendAmountInPaise(other.amount) &&
+          sharePercent == other.sharePercent &&
+          spendCount == other.spendCount;
+
+  @override
+  int get hashCode => Object.hash(
+        label,
+        spendAmountInPaise(amount),
+        sharePercent,
+        spendCount,
+      );
+}
+
+/// Two-person `WHO SPENT` breakdown (`V3.2b` item 2).
+@immutable
+class WhoSpentSummary {
+  final PersonSpendShare viewer;
+  final PersonSpendShare partner;
+  final double totalSpent;
+
+  const WhoSpentSummary({
+    required this.viewer,
+    required this.partner,
+    required this.totalSpent,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WhoSpentSummary &&
+          viewer == other.viewer &&
+          partner == other.partner &&
+          spendAmountInPaise(totalSpent) ==
+              spendAmountInPaise(other.totalSpent);
+
+  @override
+  int get hashCode =>
+      Object.hash(viewer, partner, spendAmountInPaise(totalSpent));
+}
+
+/// Computes [WhoSpentSummary] for [monthSpends], using [largestRemainderShares]
+/// so `viewer.sharePercent + partner.sharePercent == 100` whenever
+/// `totalSpent > 0` (and `0 + 0 == 0` when no spends exist).
+WhoSpentSummary computeWhoSpent({
+  required Iterable<LocalExpense> monthSpends,
+  required String? currentUserId,
+  String viewerLabel = 'You',
+  String partnerLabel = 'Partner',
+  String? viewerProfileName,
+  Set<String> deletedIds = const <String>{},
+}) {
+  var viewerRaw = 0.0;
+  var partnerRaw = 0.0;
+  var viewerCount = 0;
+  var partnerCount = 0;
+
+  for (final exp in monthSpends) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final byViewer = isSpendPaidByViewer(
+      exp,
+      currentUserId: currentUserId,
+      viewerName: viewerProfileName,
+    );
+    if (byViewer) {
+      viewerRaw += exp.amount;
+      viewerCount++;
+    } else {
+      partnerRaw += exp.amount;
+      partnerCount++;
+    }
+  }
+
+  final viewerAmount = spendAmountInPaise(viewerRaw) / 100.0;
+  final partnerAmount = spendAmountInPaise(partnerRaw) / 100.0;
+  final total = spendAmountInPaise(viewerAmount + partnerAmount) / 100.0;
+  final shares = largestRemainderShares(<num>[viewerAmount, partnerAmount]);
+
+  return WhoSpentSummary(
+    viewer: PersonSpendShare(
+      label: viewerLabel,
+      amount: viewerAmount,
+      sharePercent: shares[0],
+      spendCount: viewerCount,
+    ),
+    partner: PersonSpendShare(
+      label: partnerLabel,
+      amount: partnerAmount,
+      sharePercent: shares[1],
+      spendCount: partnerCount,
+    ),
+    totalSpent: total,
+  );
+}
+
+// ============================================================================
+// 3. PER-CATEGORY ROWS
+// ============================================================================
+
+/// Computed row for one category on the Spends `Categories` tab (`V3.2b` item 3;
+/// `486:13469`, `486:14549`, `486:13978`).
+@immutable
+class CategorySpendRow {
+  /// Canonical category enum when mapped, or `null` for an unmapped legacy name.
+  final V3SpendCategory? category;
+
+  /// Canonical category label (`'Eating out'`, `'Groceries'`, ...).
+  final String label;
+
+  /// Number of day-to-day spends in this category during the month.
+  final int spendCount;
+
+  /// Total rupee amount spent in this category during the month.
+  final double total;
+
+  /// Whole-number percent share (`0..100`) rounded via [largestRemainderShares]
+  /// across all rows so non-empty rows sum to `100`.
+  final int sharePercent;
+
+  /// Positive monthly category budget from `MonthBudget`, or `null` when unset.
+  final double? budget;
+
+  /// Remaining category budget `budget - total` (negative when over), or `null`
+  /// when [budget] is unset.
+  final double? left;
+
+  /// Positive over-budget delta `total - budget` when [isOverBudget], else `null`.
+  final double? overAmount;
+
+  /// True when [budget] is positive and `total > budget`.
+  final bool isOverBudget;
+
+  const CategorySpendRow({
+    required this.category,
+    required this.label,
+    required this.spendCount,
+    required this.total,
+    required this.sharePercent,
+    required this.budget,
+    required this.left,
+    required this.overAmount,
+    required this.isOverBudget,
+  });
+
+  /// Whether this category has an active positive monthly budget.
+  bool get hasBudget => budget != null && budget! > 0.0;
+
+  /// Decorative swatch colour from [V3Colors].
+  Color get color => category?.color ?? V3Colors.graphite;
+
+  /// WCAG `>= 3.0:1` mark colour from [V3Colors].
+  Color get markColor => category?.markColor ?? V3Colors.graphite;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CategorySpendRow &&
+          category == other.category &&
+          label == other.label &&
+          spendCount == other.spendCount &&
+          spendAmountInPaise(total) == spendAmountInPaise(other.total) &&
+          sharePercent == other.sharePercent &&
+          budget == other.budget &&
+          left == other.left &&
+          overAmount == other.overAmount &&
+          isOverBudget == other.isOverBudget;
+
+  @override
+  int get hashCode => Object.hash(
+        category,
+        label,
+        spendCount,
+        spendAmountInPaise(total),
+        sharePercent,
+        budget,
+        left,
+        overAmount,
+        isOverBudget,
+      );
+}
+
+class _CategoryAccumulator {
+  final V3SpendCategory? category;
+  final String label;
+  int count = 0;
+  double rawTotal = 0.0;
+
+  _CategoryAccumulator({required this.category, required this.label});
+}
+
+/// Computes per-category rows sorted by [CategorySpendRow.total] descending,
+/// with side-by-side shares computed via [largestRemainderShares] so they sum
+/// to `100`.
+List<CategorySpendRow> computeCategorySpendRows({
+  required Iterable<LocalExpense> monthSpends,
+  required MonthBudget monthBudget,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final buckets = <String, _CategoryAccumulator>{};
+
+  for (final exp in monthSpends) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final canonical = resolveV3SpendCategory(exp.category);
+    final label = canonical?.label ?? cleanExpenseCategoryName(exp.category);
+    final bucketKey = canonical != null
+        ? 'canonical:${canonical.id}'
+        : 'legacy:${label.toLowerCase()}';
+    final bucket = buckets.putIfAbsent(
+      bucketKey,
+      () => _CategoryAccumulator(category: canonical, label: label),
+    );
+    bucket.count += 1;
+    bucket.rawTotal += exp.amount;
+  }
+
+  if (buckets.isEmpty) {
+    return const <CategorySpendRow>[];
+  }
+
+  final sorted = buckets.values.toList()
+    ..sort((a, b) {
+      final totalCmp =
+          spendAmountInPaise(b.rawTotal).compareTo(spendAmountInPaise(a.rawTotal));
+      if (totalCmp != 0) return totalCmp;
+      final countCmp = b.count.compareTo(a.count);
+      if (countCmp != 0) return countCmp;
+      return a.label.compareTo(b.label);
+    });
+
+  final totals = sorted
+      .map((b) => spendAmountInPaise(b.rawTotal) / 100.0)
+      .toList(growable: false);
+  final shares = largestRemainderShares(totals);
+
+  return List<CategorySpendRow>.unmodifiable(
+    List<CategorySpendRow>.generate(sorted.length, (i) {
+      final item = sorted[i];
+      final total = totals[i];
+      final catBudget = lookupCategoryBudget(
+        monthBudget,
+        category: item.category,
+        rawLabel: item.label,
+      );
+      double? left;
+      double? overAmount;
+      var isOver = false;
+      if (catBudget != null && catBudget > 0.0) {
+        final leftPaise = spendAmountInPaise(catBudget - total);
+        left = leftPaise / 100.0;
+        isOver = leftPaise < 0;
+        overAmount = isOver ? (-leftPaise) / 100.0 : null;
+      }
+      return CategorySpendRow(
+        category: item.category,
+        label: item.label,
+        spendCount: item.count,
+        total: total,
+        sharePercent: shares[i],
+        budget: catBudget,
+        left: left,
+        overAmount: overAmount,
+        isOverBudget: isOver,
+      );
+    }),
+  );
+}
+
+// ============================================================================
+// 4. BIGGEST SPENDS & FULL LIST FOR SEE ALL / ALL TAB
+// ============================================================================
+
+/// Sorts day-to-day spends by `amount` descending (ties broken newest-first,
+/// then `createdAt` descending, then `id`).
+List<LocalExpense> sortSpendsByAmountDesc(
+  Iterable<LocalExpense> spends, {
+  Set<String> deletedIds = const <String>{},
+}) {
+  final filtered = <LocalExpense>[
+    for (final exp in spends)
+      if (!deletedIds.contains(exp.id) && isDayToDaySpend(exp)) exp,
+  ];
+  filtered.sort((a, b) {
+    final amtCmp =
+        spendAmountInPaise(b.amount).compareTo(spendAmountInPaise(a.amount));
+    if (amtCmp != 0) return amtCmp;
+    final dateCmp = b.expenseDate.compareTo(a.expenseDate);
+    if (dateCmp != 0) return dateCmp;
+    final createdCmp = b.createdAt.compareTo(a.createdAt);
+    if (createdCmp != 0) return createdCmp;
+    return a.id.compareTo(b.id);
+  });
+  return List<LocalExpense>.unmodifiable(filtered);
+}
+
+/// Sorts day-to-day spends newest-first (`expenseDate` descending, then
+/// `createdAt` descending, then `id`).
+List<LocalExpense> sortSpendsByDateDesc(
+  Iterable<LocalExpense> spends, {
+  Set<String> deletedIds = const <String>{},
+}) {
+  final filtered = <LocalExpense>[
+    for (final exp in spends)
+      if (!deletedIds.contains(exp.id) && isDayToDaySpend(exp)) exp,
+  ];
+  filtered.sort((a, b) {
+    final dateCmp = b.expenseDate.compareTo(a.expenseDate);
+    if (dateCmp != 0) return dateCmp;
+    final createdCmp = b.createdAt.compareTo(a.createdAt);
+    if (createdCmp != 0) return createdCmp;
+    return b.id.compareTo(a.id);
+  });
+  return List<LocalExpense>.unmodifiable(filtered);
+}
+
+/// Single day group on the Spends `All` tab (`486:13798`).
+@immutable
+class DaySpendGroup {
+  final DateTime date;
+  final int day;
+  final bool isToday;
+  final double dayTotal;
+  final List<LocalExpense> spends;
+
+  DaySpendGroup({
+    required this.date,
+    required this.day,
+    required this.isToday,
+    required this.dayTotal,
+    required List<LocalExpense> spends,
+  }) : spends = List<LocalExpense>.unmodifiable(spends);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DaySpendGroup &&
+          date == other.date &&
+          day == other.day &&
+          isToday == other.isToday &&
+          spendAmountInPaise(dayTotal) == spendAmountInPaise(other.dayTotal) &&
+          listEquals(spends, other.spends);
+
+  @override
+  int get hashCode => Object.hash(
+        date,
+        day,
+        isToday,
+        spendAmountInPaise(dayTotal),
+        Object.hashAll(spends),
+      );
+}
+
+/// Groups [monthSpends] by calendar day in descending day order (`newest first`),
+/// with spends inside each day also ordered newest-first.
+List<DaySpendGroup> groupSpendsByDayDesc({
+  required Iterable<LocalExpense> monthSpends,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final sorted = sortSpendsByDateDesc(monthSpends, deletedIds: deletedIds);
+  if (sorted.isEmpty) return const <DaySpendGroup>[];
+
+  final map = <DateTime, List<LocalExpense>>{};
+  for (final exp in sorted) {
+    final zoned = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final dayDate = DateTime(zoned.year, zoned.month, zoned.day);
+    (map[dayDate] ??= <LocalExpense>[]).add(exp);
+  }
+
+  final keys = map.keys.toList()..sort((a, b) => b.compareTo(a));
+  return List<DaySpendGroup>.unmodifiable(
+    keys.map((dayDate) {
+      final list = map[dayDate]!;
+      final rawDaySum = list.fold<double>(0.0, (sum, e) => sum + e.amount);
+      final isToday = dayDate.year == zonedNow.year &&
+          dayDate.month == zonedNow.month &&
+          dayDate.day == zonedNow.day;
+      return DaySpendGroup(
+        date: dayDate,
+        day: dayDate.day,
+        isToday: isToday,
+        dayTotal: spendAmountInPaise(rawDaySum) / 100.0,
+        spends: list,
+      );
+    }),
+  );
+}
+
+/// `Biggest spends` block + full `See all` / `All` lists (`V3.2b` item 4;
+/// `486:13469`, `486:14549`, `486:13798`, `spends.js` lines 120-124).
+@immutable
+class BiggestSpendsSummary {
+  /// Top up-to-three spends ordered by amount descending.
+  final List<LocalExpense> topThree;
+
+  /// Sum of [topThree] amounts.
+  final double topThreeTotal;
+
+  /// Total month day-to-day spends against which [topThreeSharePercent] is measured.
+  final double monthTotal;
+
+  /// Whole-number share of [topThreeTotal] out of [monthTotal] (`43` in
+  /// `"43% of all spends"`, `32` in `"32% of all spends"`).
+  final int topThreeSharePercent;
+
+  /// Full list of the month's spends ordered by amount descending (`See all`
+  /// from Biggest spends, `V3.2g` item 2).
+  final List<LocalExpense> allByAmount;
+
+  /// Full list of the month's spends ordered newest-first (`All` tab, `V3.2h`).
+  final List<LocalExpense> allByDateDesc;
+
+  BiggestSpendsSummary({
+    required List<LocalExpense> topThree,
+    required this.topThreeTotal,
+    required this.monthTotal,
+    required this.topThreeSharePercent,
+    required List<LocalExpense> allByAmount,
+    required List<LocalExpense> allByDateDesc,
+  })  : topThree = List<LocalExpense>.unmodifiable(topThree),
+        allByAmount = List<LocalExpense>.unmodifiable(allByAmount),
+        allByDateDesc = List<LocalExpense>.unmodifiable(allByDateDesc);
+
+  /// Section right readout string verbatim from Figma (`"43% of all spends"`).
+  String get shareLabel => '$topThreeSharePercent% of all spends';
+
+  /// Matches `spends.js` line 121 (`S.spends.length >= 3`).
+  bool get hasMinimumForSection => allByAmount.length >= 3;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BiggestSpendsSummary &&
+          listEquals(topThree, other.topThree) &&
+          spendAmountInPaise(topThreeTotal) ==
+              spendAmountInPaise(other.topThreeTotal) &&
+          spendAmountInPaise(monthTotal) ==
+              spendAmountInPaise(other.monthTotal) &&
+          topThreeSharePercent == other.topThreeSharePercent &&
+          listEquals(allByAmount, other.allByAmount) &&
+          listEquals(allByDateDesc, other.allByDateDesc);
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(topThree),
+        spendAmountInPaise(topThreeTotal),
+        spendAmountInPaise(monthTotal),
+        topThreeSharePercent,
+        Object.hashAll(allByAmount),
+        Object.hashAll(allByDateDesc),
+      );
+}
+
+/// Computes [BiggestSpendsSummary] for [monthSpends].
+BiggestSpendsSummary computeBiggestSpends({
+  required Iterable<LocalExpense> monthSpends,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final byAmount = sortSpendsByAmountDesc(monthSpends, deletedIds: deletedIds);
+  final byDateDesc = sortSpendsByDateDesc(monthSpends, deletedIds: deletedIds);
+  final top3 = byAmount.take(3).toList(growable: false);
+
+  final rawMonthTotal = byAmount.fold<double>(0.0, (s, e) => s + e.amount);
+  final rawTopTotal = top3.fold<double>(0.0, (s, e) => s + e.amount);
+  final monthTotal = spendAmountInPaise(rawMonthTotal) / 100.0;
+  final topTotal = spendAmountInPaise(rawTopTotal) / 100.0;
+
+  final sharePct = (monthTotal > 0.0 && topTotal > 0.0)
+      ? roundSpendHalfUp((topTotal / monthTotal) * 100.0).clamp(0, 100)
+      : 0;
+
+  return BiggestSpendsSummary(
+    topThree: top3,
+    topThreeTotal: topTotal,
+    monthTotal: monthTotal,
+    topThreeSharePercent: sharePct,
+    allByAmount: byAmount,
+    allByDateDesc: byDateDesc,
+  );
+}
+
+// ============================================================================
+// 5. DAILY SERIES FOR THE DAILY TAB
+// ============================================================================
+
+/// Single calendar day entry in [DailySpendSeries] (`V3.2b` item 5; `486:13618`,
+/// `486:13246`).
+@immutable
+class DailySpendPoint {
+  /// Day of month (`1..daysInMonth`).
+  final int day;
+
+  /// Calendar date (`DateTime(year, month, day)`).
+  final DateTime date;
+
+  /// Total day-to-day spends logged on this day (`0.0` on quiet days).
+  final double dayTotal;
+
+  /// Running cumulative spend from day `1` through [day] across the month.
+  final double cumulativeTotal;
+
+  /// Running cumulative spend up to today (`null` for [isFuture] days so a
+  /// cumulative line stops at today instead of flat-lining across future days).
+  final double? elapsedCumulativeTotal;
+
+  /// Count of spends on this day.
+  final int spendCount;
+
+  /// Day's spends ordered newest-first (for the Day sheet `486:13246`).
+  final List<LocalExpense> spends;
+
+  /// True when [date] matches `now`'s calendar day.
+  final bool isToday;
+
+  /// True when [date] is strictly after `now` in the active month.
+  final bool isFuture;
+
+  /// True when `!isFuture`, a positive daily budget exists, and
+  /// `dayTotal > dailyBudget`.
+  final bool isOverDailyBudget;
+
+  DailySpendPoint({
+    required this.day,
+    required this.date,
+    required this.dayTotal,
+    required this.cumulativeTotal,
+    required this.elapsedCumulativeTotal,
+    required this.spendCount,
+    required List<LocalExpense> spends,
+    required this.isToday,
+    required this.isFuture,
+    required this.isOverDailyBudget,
+  }) : spends = List<LocalExpense>.unmodifiable(spends);
+
+  /// True when zero spends were logged on this day.
+  bool get isQuiet => spendCount == 0;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DailySpendPoint &&
+          day == other.day &&
+          date == other.date &&
+          spendAmountInPaise(dayTotal) == spendAmountInPaise(other.dayTotal) &&
+          spendAmountInPaise(cumulativeTotal) ==
+              spendAmountInPaise(other.cumulativeTotal) &&
+          elapsedCumulativeTotal == other.elapsedCumulativeTotal &&
+          spendCount == other.spendCount &&
+          listEquals(spends, other.spends) &&
+          isToday == other.isToday &&
+          isFuture == other.isFuture &&
+          isOverDailyBudget == other.isOverDailyBudget;
+
+  @override
+  int get hashCode => Object.hash(
+        day,
+        date,
+        spendAmountInPaise(dayTotal),
+        spendAmountInPaise(cumulativeTotal),
+        elapsedCumulativeTotal,
+        spendCount,
+        Object.hashAll(spends),
+        isToday,
+        isFuture,
+        isOverDailyBudget,
+      );
+}
+
+/// Full daily spend & cumulative series for [month] (`V3.2b` item 5; `486:13618`).
+@immutable
+class DailySpendSeries {
+  final String month;
+  final int year;
+  final int monthNumber;
+  final int daysInMonth;
+
+  /// Leading blank cells (`0..6`) before day `1` in a Monday-first `M T W T F S S`
+  /// week grid (`DateTime(year, monthNumber, 1).weekday - 1`; `3` for Thu 1 Oct 2026).
+  final int leadingWeekdayOffset;
+
+  /// Daily budget allowance `round(budget / daysInMonth)`, or `null` when unset.
+  final int? dailyBudget;
+
+  /// Ordered points for days `1..daysInMonth`.
+  final List<DailySpendPoint> days;
+
+  DailySpendSeries({
+    required this.month,
+    required this.year,
+    required this.monthNumber,
+    required this.daysInMonth,
+    required this.leadingWeekdayOffset,
+    required this.dailyBudget,
+    required List<DailySpendPoint> days,
+  }) : days = List<DailySpendPoint>.unmodifiable(days);
+
+  /// Convenience getter for the cumulative line values across all days.
+  List<double> get cumulativeLine =>
+      days.map((d) => d.cumulativeTotal).toList(growable: false);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DailySpendSeries &&
+          month == other.month &&
+          year == other.year &&
+          monthNumber == other.monthNumber &&
+          daysInMonth == other.daysInMonth &&
+          leadingWeekdayOffset == other.leadingWeekdayOffset &&
+          dailyBudget == other.dailyBudget &&
+          listEquals(days, other.days);
+
+  @override
+  int get hashCode => Object.hash(
+        month,
+        year,
+        monthNumber,
+        daysInMonth,
+        leadingWeekdayOffset,
+        dailyBudget,
+        Object.hashAll(days),
+      );
+}
+
+/// Computes [DailySpendSeries] for [month] (`'YYYY-MM'`).
+DailySpendSeries computeDailySpendSeries({
+  required String month,
+  required Iterable<LocalExpense> expenses,
+  required MonthBudget monthBudget,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final parsed = parseSpendMonthKey(month);
+  final year = parsed.year;
+  final monthNum = parsed.month;
+  final dim = daysInCalendarMonth(year, monthNum);
+  final firstDay = DateTime(year, monthNum, 1);
+  final leadingOffset = firstDay.weekday - 1;
+
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final todayDate = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
+
+  final budget = monthBudget.effectiveTotal;
+  final dailyBudget =
+      (budget != null && budget > 0.0) ? roundSpendHalfUp(budget / dim) : null;
+
+  final monthSpends = filterMonthDayToDaySpends(
+    expenses: expenses,
+    month: month,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+  );
+
+  final perDayLists = List<List<LocalExpense>>.generate(
+    dim,
+    (_) => <LocalExpense>[],
+    growable: false,
+  );
+  for (final exp in sortSpendsByDateDesc(monthSpends)) {
+    final zonedExp = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final idx = (zonedExp.day - 1).clamp(0, dim - 1);
+    perDayLists[idx].add(exp);
+  }
+
+  final points = <DailySpendPoint>[];
+  var runningPaise = 0;
+
+  for (var i = 0; i < dim; i++) {
+    final dayNum = i + 1;
+    final date = DateTime(year, monthNum, dayNum);
+    final dayList = perDayLists[i];
+    final rawDaySum = dayList.fold<double>(0.0, (s, e) => s + e.amount);
+    final dayPaise = spendAmountInPaise(rawDaySum);
+    runningPaise += dayPaise;
+
+    final dayTotal = dayPaise / 100.0;
+    final cumulative = runningPaise / 100.0;
+    final isToday = date == todayDate;
+    final isFuture = date.isAfter(todayDate);
+    final isOverDaily = !isFuture &&
+        dailyBudget != null &&
+        dailyBudget > 0 &&
+        spendAmountInPaise(dayTotal) > spendAmountInPaise(dailyBudget);
+
+    points.add(
+      DailySpendPoint(
+        day: dayNum,
+        date: date,
+        dayTotal: dayTotal,
+        cumulativeTotal: cumulative,
+        elapsedCumulativeTotal: isFuture ? null : cumulative,
+        spendCount: dayList.length,
+        spends: dayList,
+        isToday: isToday,
+        isFuture: isFuture,
+        isOverDailyBudget: isOverDaily,
+      ),
+    );
+  }
+
+  return DailySpendSeries(
+    month: month,
+    year: year,
+    monthNumber: monthNum,
+    daysInMonth: dim,
+    leadingWeekdayOffset: leadingOffset,
+    dailyBudget: dailyBudget,
+    days: points,
+  );
+}
+
+// ============================================================================
+// 6. ADD-TIME HINTS (NO "MONEY LEFT" — INCOME IS PHASE 3)
+// ============================================================================
+
+/// Kind of live add-spend hint displayed beneath the typed amount on Step 1
+/// (`V3.2b` item 6a-b, `V3.2d` item 3; `486:15924`, `486:14414`, `486:14477`).
+enum AddSpendHintKind {
+  /// Crosses the selected category's budget (`486:14477`, burnt).
+  takesCategoryOverBudget,
+
+  /// Crosses the overall monthly budget (`486:14414`, burnt).
+  takesMonthOverBudget,
+
+  /// Month was already over budget prior to this spend (`03-rules-and-maths.md` #3, burnt).
+  monthAlreadyOverBudget,
+
+  /// Big-spend pause when `amount >= 3 × dailyBudget` (`486:15924`, ink).
+  bigSpendPause,
+}
+
+/// Structured live hint returned while typing a spend amount (`V3.2b` item 6a-b).
+@immutable
+class AddSpendLiveHint {
+  final AddSpendHintKind kind;
+
+  /// Complete verbatim UI sentence (`"That’s 4 days of budget. Worth it? Then go ahead."`,
+  /// `"This takes October ₹840 over budget."`, or
+  /// `"This takes Eating out ₹350 over its ₹4,000 budget."`).
+  final String text;
+
+  /// True when the hint renders in `V3Colors.burnt` (`takesCategoryOverBudget`,
+  /// `takesMonthOverBudget`, `monthAlreadyOverBudget`); `false` for `bigSpendPause`.
+  final bool isWarning;
+
+  /// Computed `N` in `"That’s N days of budget..."` when [kind] is
+  /// [AddSpendHintKind.bigSpendPause].
+  final int? daysOfBudget;
+
+  /// Daily budget `round(budget / daysInMonth)` used for [daysOfBudget].
+  final int? dailyBudget;
+
+  /// Computed rupee overage (`₹840`, `₹350`) for over-budget hints.
+  final double? overAmount;
+
+  /// Category or monthly budget ceiling (`₹4,000`, `₹50,000`) for over-budget hints.
+  final double? budgetAmount;
+
+  /// Target month or category name (`'October'`, `'Eating out'`).
+  final String? subjectLabel;
+
+  const AddSpendLiveHint({
+    required this.kind,
+    required this.text,
+    required this.isWarning,
+    this.daysOfBudget,
+    this.dailyBudget,
+    this.overAmount,
+    this.budgetAmount,
+    this.subjectLabel,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AddSpendLiveHint &&
+          kind == other.kind &&
+          text == other.text &&
+          isWarning == other.isWarning &&
+          daysOfBudget == other.daysOfBudget &&
+          dailyBudget == other.dailyBudget &&
+          overAmount == other.overAmount &&
+          budgetAmount == other.budgetAmount &&
+          subjectLabel == other.subjectLabel;
+
+  @override
+  int get hashCode => Object.hash(
+        kind,
+        text,
+        isWarning,
+        daysOfBudget,
+        dailyBudget,
+        overAmount,
+        budgetAmount,
+        subjectLabel,
+      );
+}
+
+/// (6a) Big-spend pause hint (`03-rules-and-maths.md` line 39, `05-copy.md`
+/// line 35, `wave1.js` lines 263-264, Figma `486:15924`).
+///
+/// - Threshold: `amount >= 3 × dailyBudget`, where
+///   `dailyBudget = round(monthlyBudget / daysInMonth)`.
+/// - Days count: `N = round(amount / dailyBudget)`.
+/// - Copy: `"That’s N days of budget. Worth it? Then go ahead."`
+/// - Returns `null` when no positive [monthlyBudget] is set or below threshold.
+AddSpendLiveHint? computeBigSpendHint({
+  required double amount,
+  required double? monthlyBudget,
+  required int daysInMonth,
+}) {
+  if (!amount.isFinite ||
+      amount <= 0.0 ||
+      monthlyBudget == null ||
+      !monthlyBudget.isFinite ||
+      monthlyBudget <= 0.0 ||
+      daysInMonth <= 0) {
+    return null;
+  }
+
+  final daily = roundSpendHalfUp(monthlyBudget / daysInMonth);
+  if (daily <= 0) return null;
+
+  if (spendAmountInPaise(amount) <
+      spendAmountInPaise(kBigSpendDailyMultiple * daily)) {
+    return null;
+  }
+
+  final days = math.max(
+    kBigSpendDailyMultiple,
+    roundSpendHalfUp(amount / daily),
+  );
+
+  return AddSpendLiveHint(
+    kind: AddSpendHintKind.bigSpendPause,
+    text: 'That’s $days days of budget. Worth it? Then go ahead.',
+    isWarning: false,
+    daysOfBudget: days,
+    dailyBudget: daily,
+  );
+}
+
+/// (6b-1) Month over-budget hint (`03-rules-and-maths.md` lines 36 & 38,
+/// `spends.js` lines 256 & 259, Figma `486:14414`).
+///
+/// - When `baseSpent <= monthlyBudget` and `baseSpent + amount > monthlyBudget`:
+///   returns `"This takes <Month> ₹<over> over budget."`
+/// - When [includeAlreadyOver] is `true` and `baseSpent > monthlyBudget`:
+///   returns `"<Month> is ₹<over> over budget after this."`
+/// - Formats `<over>` through [formatCoveAmount] (full Indian grouping, clean
+///   paise when present).
+AddSpendLiveHint? computeMonthOverBudgetHint({
+  required double amount,
+  required double spentSoFar,
+  required double? monthlyBudget,
+  required String monthName,
+  double? editingPreviousAmount,
+  bool includeAlreadyOver = false,
+}) {
+  if (!amount.isFinite ||
+      amount <= 0.0 ||
+      monthlyBudget == null ||
+      !monthlyBudget.isFinite ||
+      monthlyBudget <= 0.0) {
+    return null;
+  }
+
+  final base = math.max(
+    0.0,
+    spentSoFar - (editingPreviousAmount ?? 0.0),
+  );
+  final after = base + amount;
+  final budgetPaise = spendAmountInPaise(monthlyBudget);
+  final basePaise = spendAmountInPaise(base);
+  final afterPaise = spendAmountInPaise(after);
+
+  if (afterPaise <= budgetPaise) return null;
+
+  final overAmount = (afterPaise - budgetPaise) / 100.0;
+  final formattedOver = formatCoveAmount(overAmount);
+
+  if (basePaise <= budgetPaise) {
+    return AddSpendLiveHint(
+      kind: AddSpendHintKind.takesMonthOverBudget,
+      text: 'This takes $monthName ₹$formattedOver over budget.',
+      isWarning: true,
+      overAmount: overAmount,
+      budgetAmount: monthlyBudget,
+      subjectLabel: monthName,
+    );
+  }
+
+  if (!includeAlreadyOver) return null;
+
+  return AddSpendLiveHint(
+    kind: AddSpendHintKind.monthAlreadyOverBudget,
+    text: '$monthName is ₹$formattedOver over budget after this.',
+    isWarning: true,
+    overAmount: overAmount,
+    budgetAmount: monthlyBudget,
+    subjectLabel: monthName,
+  );
+}
+
+/// (6b-2) Category over-budget hint (`03-rules-and-maths.md` line 37,
+/// `spends.js` line 258, Figma `486:14477`).
+///
+/// - When `baseCategorySpent <= categoryBudget` and
+///   `baseCategorySpent + amount > categoryBudget`:
+///   returns `"This takes <Category> ₹<over> over its ₹<budget> budget."`
+/// - Returns `null` when [categoryBudget] is unset / `0`, when not crossing,
+///   or when the category was already over budget prior to this spend.
+AddSpendLiveHint? computeCategoryOverBudgetHint({
+  required double amount,
+  required String categoryLabel,
+  required double categorySpentSoFar,
+  required double? categoryBudget,
+  double? editingPreviousCategoryAmount,
+}) {
+  if (!amount.isFinite ||
+      amount <= 0.0 ||
+      categoryBudget == null ||
+      !categoryBudget.isFinite ||
+      categoryBudget <= 0.0) {
+    return null;
+  }
+
+  final base = math.max(
+    0.0,
+    categorySpentSoFar - (editingPreviousCategoryAmount ?? 0.0),
+  );
+  final after = base + amount;
+  final budgetPaise = spendAmountInPaise(categoryBudget);
+  final basePaise = spendAmountInPaise(base);
+  final afterPaise = spendAmountInPaise(after);
+
+  if (basePaise > budgetPaise || afterPaise <= budgetPaise) {
+    return null;
+  }
+
+  final overAmount = (afterPaise - budgetPaise) / 100.0;
+  final formattedOver = formatCoveAmount(overAmount);
+  final formattedBudget = formatCoveAmount(categoryBudget);
+
+  return AddSpendLiveHint(
+    kind: AddSpendHintKind.takesCategoryOverBudget,
+    text:
+        'This takes $categoryLabel ₹$formattedOver over its ₹$formattedBudget budget.',
+    isWarning: true,
+    overAmount: overAmount,
+    budgetAmount: categoryBudget,
+    subjectLabel: categoryLabel,
+  );
+}
+
+/// Resolves the single live note to display beneath the typed amount on Step 1
+/// (`V3.2d` item 3: one note at a time; category note wins over month note by
+/// default; nothing shows when no budget is set).
+AddSpendLiveHint? resolveAddSpendHint({
+  required double amount,
+  required Iterable<LocalExpense> monthSpends,
+  required MonthBudget monthBudget,
+  required String month,
+  String? selectedCategory,
+  LocalExpense? editingExpense,
+  Set<String> deletedIds = const <String>{},
+  bool categoryWinsOverMonth = true,
+  bool includeMonthAlreadyOver = false,
+}) {
+  if (!amount.isFinite || amount <= 0.0) return null;
+
+  final parsed = parseSpendMonthKey(month);
+  final dim = daysInCalendarMonth(parsed.year, parsed.month);
+  final mName = fullSpendMonthName(parsed.month);
+
+  var spentSoFar = 0.0;
+  var catSpentSoFar = 0.0;
+  final targetCanonical = resolveV3SpendCategory(selectedCategory);
+  final targetLabel = selectedCategory != null && selectedCategory.trim().isNotEmpty
+      ? resolveSpendCategoryLabel(selectedCategory)
+      : null;
+
+  for (final exp in monthSpends) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    spentSoFar += exp.amount;
+    if (targetLabel != null) {
+      final expCanonical = resolveV3SpendCategory(exp.category);
+      final sameCategory = targetCanonical != null
+          ? expCanonical == targetCanonical
+          : cleanExpenseCategoryName(exp.category).toLowerCase() ==
+              targetLabel.toLowerCase();
+      if (sameCategory) {
+        catSpentSoFar += exp.amount;
+      }
+    }
+  }
+
+  double? prevTotalAmt;
+  double? prevCatAmt;
+  if (editingExpense != null && isDayToDaySpend(editingExpense)) {
+    prevTotalAmt = editingExpense.amount;
+    if (targetLabel != null) {
+      final editCanonical = resolveV3SpendCategory(editingExpense.category);
+      final wasSameCat = targetCanonical != null
+          ? editCanonical == targetCanonical
+          : cleanExpenseCategoryName(editingExpense.category).toLowerCase() ==
+              targetLabel.toLowerCase();
+      if (wasSameCat) {
+        prevCatAmt = editingExpense.amount;
+      }
+    }
+  }
+
+  final catBudget = targetLabel != null
+      ? lookupCategoryBudget(
+          monthBudget,
+          category: targetCanonical,
+          rawLabel: targetLabel,
+        )
+      : null;
+
+  final catHint = targetLabel != null
+      ? computeCategoryOverBudgetHint(
+          amount: amount,
+          categoryLabel: targetLabel,
+          categorySpentSoFar: catSpentSoFar,
+          categoryBudget: catBudget,
+          editingPreviousCategoryAmount: prevCatAmt,
+        )
+      : null;
+
+  final monthHint = computeMonthOverBudgetHint(
+    amount: amount,
+    spentSoFar: spentSoFar,
+    monthlyBudget: monthBudget.effectiveTotal,
+    monthName: mName,
+    editingPreviousAmount: prevTotalAmt,
+    includeAlreadyOver: includeMonthAlreadyOver,
+  );
+
+  if (categoryWinsOverMonth) {
+    if (catHint != null) return catHint;
+    if (monthHint != null) return monthHint;
+  } else {
+    if (monthHint != null) return monthHint;
+    if (catHint != null) return catHint;
+  }
+
+  return computeBigSpendHint(
+    amount: amount,
+    monthlyBudget: monthBudget.effectiveTotal,
+    daysInMonth: dim,
+  );
+}
+
+/// Normalizes a spend title for case-, space-, and apostrophe-insensitive
+/// matching (`V3.2b` item 6c-d, `wave4.js` line 91).
+///
+/// Lowercases, normalizes curly/typographic apostrophes (`’`, `‘`, `` ` ``) to
+/// ASCII `'`, and strips all whitespace so `"  Diwali   gifts  "`,
+/// `"diwali gifts"`, and `"Third Wave"` / `"thirdwave"` match identically.
+String normalizeSpendTitleForComparison(String? rawTitle) {
+  if (rawTitle == null) return '';
+  return rawTitle
+      .toLowerCase()
+      .replaceAll(RegExp(r'[’‘`]'), "'")
+      .replaceAll(RegExp(r'\s+'), '');
+}
+
+/// (6c) Structured `"Last time ₹842"` hint for a repeated spend title
+/// (`V3.2b` item 6c, `V3.2c` item 3, Figma `486:15859`).
+@immutable
+class LastTimeSpendHint {
+  final LocalExpense previousSpend;
+  final double amount;
+  final String text;
+
+  const LastTimeSpendHint({
+    required this.previousSpend,
+    required this.amount,
+    required this.text,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LastTimeSpendHint &&
+          previousSpend == other.previousSpend &&
+          spendAmountInPaise(amount) == spendAmountInPaise(other.amount) &&
+          text == other.text;
+
+  @override
+  int get hashCode =>
+      Object.hash(previousSpend, spendAmountInPaise(amount), text);
+}
+
+/// (6c) Finds the most recent day-to-day spend matching [title] (ignoring case,
+/// spaces, and apostrophe variant) and formats `"Last time ₹<amount>"` via
+/// [formatCoveAmount].
+LastTimeSpendHint? computeLastTimeHint({
+  required String title,
+  required Iterable<LocalExpense> expenses,
+  String? excludeExpenseId,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final normalizedTarget = normalizeSpendTitleForComparison(title);
+  if (normalizedTarget.isEmpty) return null;
+
+  LocalExpense? latest;
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id)) continue;
+    if (excludeExpenseId != null && exp.id == excludeExpenseId) continue;
+    if (!isDayToDaySpend(exp)) continue;
+    if (normalizeSpendTitleForComparison(exp.title) != normalizedTarget) {
+      continue;
+    }
+    if (latest == null) {
+      latest = exp;
+    } else {
+      final dateCmp = exp.expenseDate.compareTo(latest.expenseDate);
+      if (dateCmp > 0 ||
+          (dateCmp == 0 && exp.createdAt.compareTo(latest.createdAt) > 0)) {
+        latest = exp;
+      }
+    }
+  }
+
+  if (latest == null) return null;
+  final formatted = formatCoveAmount(latest.amount);
+  return LastTimeSpendHint(
+    previousSpend: latest,
+    amount: latest.amount,
+    text: 'Last time ₹$formatted',
+  );
+}
+
+/// Returns deduplicated recent day-to-day spends (newest first, one entry per
+/// normalized title) for the `"Add again"` list on the `+` picker (`V3.2c`).
+List<LocalExpense> recentRepeatableSpends({
+  required Iterable<LocalExpense> expenses,
+  int? limit,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final sorted = sortSpendsByDateDesc(expenses, deletedIds: deletedIds);
+  final seenTitles = <String>{};
+  final unique = <LocalExpense>[];
+  for (final exp in sorted) {
+    final norm = normalizeSpendTitleForComparison(exp.title);
+    if (norm.isEmpty || !seenTitles.add(norm)) continue;
+    unique.add(exp);
+    if (limit != null && unique.length >= limit) break;
+  }
+  return List<LocalExpense>.unmodifiable(unique);
+}
+
+/// (6d) Same-spend detector (`V3.2b` item 6d, `V3.2e` item 6, Figma `486:16202`).
+///
+/// Finds the most recent existing day-to-day spend with:
+/// - the same title (ignoring case, spaces, and apostrophe style),
+/// - the same rupee/paise amount, and
+/// - the same calendar day as [now] (by default `maxDaySpan == 0`, i.e. today;
+///   pass `maxDaySpan: 1` for a 1-day window).
+///
+/// Transfers, bill/EMI mirrors, [deletedIds], and [editingExpenseId] (`"Edits
+/// never ask"`) are excluded.
+LocalExpense? detectSameSpend({
+  required String title,
+  required double amount,
+  required Iterable<LocalExpense> expenses,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  String? editingExpenseId,
+  Set<String> deletedIds = const <String>{},
+  int maxDaySpan = 0,
+}) {
+  final normalizedTarget = normalizeSpendTitleForComparison(title);
+  if (normalizedTarget.isEmpty || !amount.isFinite || amount <= 0.0) {
+    return null;
+  }
+
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final targetDay = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
+
+  LocalExpense? match;
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id)) continue;
+    if (editingExpenseId != null && exp.id == editingExpenseId) continue;
+    if (!isDayToDaySpend(exp)) continue;
+    if (!areSameSpendAmounts(exp.amount, amount)) continue;
+    if (normalizeSpendTitleForComparison(exp.title) != normalizedTarget) {
+      continue;
+    }
+
+    final zonedExp = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final expDay = DateTime(zonedExp.year, zonedExp.month, zonedExp.day);
+    final dayDiff = (targetDay.difference(expDay).inDays).abs();
+    if (dayDiff > maxDaySpan) continue;
+
+    if (match == null) {
+      match = exp;
+    } else {
+      final dateCmp = exp.expenseDate.compareTo(match.expenseDate);
+      if (dateCmp > 0 ||
+          (dateCmp == 0 && exp.createdAt.compareTo(match.createdAt) > 0)) {
+        match = exp;
+      }
+    }
+  }
+  return match;
+}
+
+/// Boolean convenience wrapper around [detectSameSpend] for same-day duplicate
+/// checks (`V3.2b` item 6d).
+bool hasSameSpendToday({
+  required String title,
+  required double amount,
+  required Iterable<LocalExpense> expenses,
+  required DateTime now,
+  Duration? timeZoneOffset,
+  String? editingExpenseId,
+  Set<String> deletedIds = const <String>{},
+}) {
+  return detectSameSpend(
+        title: title,
+        amount: amount,
+        expenses: expenses,
+        now: now,
+        timeZoneOffset: timeZoneOffset,
+        editingExpenseId: editingExpenseId,
+        deletedIds: deletedIds,
+      ) !=
+      null;
+}
+
+// ============================================================================
+// AGGREGATED MONTH SNAPSHOT
+// ============================================================================
+
+/// Complete immutable snapshot of a month's v3 Spends state (`V3.2b`).
+@immutable
+class V3MonthSpendSnapshot {
+  final String month;
+  final MonthBudget budget;
+  final MonthSpendTotals totals;
+  final WhoSpentSummary whoSpent;
+  final List<CategorySpendRow> categories;
+  final BiggestSpendsSummary biggest;
+  final DailySpendSeries dailySeries;
+  final List<DaySpendGroup> dayGroups;
+  final Set<String> unmappedCategories;
+
+  V3MonthSpendSnapshot({
+    required this.month,
+    required this.budget,
+    required this.totals,
+    required this.whoSpent,
+    required List<CategorySpendRow> categories,
+    required this.biggest,
+    required this.dailySeries,
+    required List<DaySpendGroup> dayGroups,
+    required Set<String> unmappedCategories,
+  })  : categories = List<CategorySpendRow>.unmodifiable(categories),
+        dayGroups = List<DaySpendGroup>.unmodifiable(dayGroups),
+        unmappedCategories = Set<String>.unmodifiable(unmappedCategories);
+
+  factory V3MonthSpendSnapshot.compute({
+    required String month,
+    required Iterable<LocalExpense> allExpenses,
+    required MonthBudget monthBudget,
+    required DateTime now,
+    required String? currentUserId,
+    String viewerLabel = 'You',
+    String partnerLabel = 'Partner',
+    String? viewerProfileName,
+    Duration? timeZoneOffset,
+    Set<String> deletedIds = const <String>{},
+  }) {
+    final monthSpends = filterMonthDayToDaySpends(
+      expenses: allExpenses,
+      month: month,
+      now: now,
+      timeZoneOffset: timeZoneOffset,
+      deletedIds: deletedIds,
+    );
+    return V3MonthSpendSnapshot(
+      month: month,
+      budget: monthBudget,
+      totals: computeMonthSpendTotals(
+        month: month,
+        expenses: monthSpends,
+        monthBudget: monthBudget,
+        now: now,
+        timeZoneOffset: timeZoneOffset,
+        deletedIds: deletedIds,
+      ),
+      whoSpent: computeWhoSpent(
+        monthSpends: monthSpends,
+        currentUserId: currentUserId,
+        viewerLabel: viewerLabel,
+        partnerLabel: partnerLabel,
+        viewerProfileName: viewerProfileName,
+        deletedIds: deletedIds,
+      ),
+      categories: computeCategorySpendRows(
+        monthSpends: monthSpends,
+        monthBudget: monthBudget,
+        deletedIds: deletedIds,
+      ),
+      biggest: computeBiggestSpends(
+        monthSpends: monthSpends,
+        deletedIds: deletedIds,
+      ),
+      dailySeries: computeDailySpendSeries(
+        month: month,
+        expenses: monthSpends,
+        monthBudget: monthBudget,
+        now: now,
+        timeZoneOffset: timeZoneOffset,
+        deletedIds: deletedIds,
+      ),
+      dayGroups: groupSpendsByDayDesc(
+        monthSpends: monthSpends,
+        now: now,
+        timeZoneOffset: timeZoneOffset,
+        deletedIds: deletedIds,
+      ),
+      unmappedCategories: findUnmappedSpendCategories(
+        monthSpends,
+        deletedIds: deletedIds,
+      ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is V3MonthSpendSnapshot &&
+          month == other.month &&
+          budget == other.budget &&
+          totals == other.totals &&
+          whoSpent == other.whoSpent &&
+          listEquals(categories, other.categories) &&
+          biggest == other.biggest &&
+          dailySeries == other.dailySeries &&
+          listEquals(dayGroups, other.dayGroups) &&
+          setEquals(unmappedCategories, other.unmappedCategories);
+
+  @override
+  int get hashCode => Object.hash(
+        month,
+        budget,
+        totals,
+        whoSpent,
+        Object.hashAll(categories),
+        biggest,
+        dailySeries,
+        Object.hashAll(dayGroups),
+        Object.hashAll(unmappedCategories),
+      );
+}

@@ -1,0 +1,61 @@
+# Cove v3 Spend Maths, Hints & Five-State Fixtures (`V3.2b`)
+
+*Status:* Implemented in `V3.2b` (Phase 2, shipping in `3.0.0-alpha.2`)  
+*Code:* [`lib/v3/spends/spend_maths.dart`](../lib/v3/spends/spend_maths.dart), [`lib/v3/spends/spend_providers.dart`](../lib/v3/spends/spend_providers.dart), [`lib/v3/spends/spend_fixtures.dart`](../lib/v3/spends/spend_fixtures.dart), [`lib/v3/spends/v3_spends.dart`](../lib/v3/spends/v3_spends.dart)
+
+---
+
+## 1. Scope & Exclusions
+
+- **Day-to-day spends only**: `isDayToDaySpend` includes positive finite rows in `LocalExpenses` while excluding:
+  - partner transfers (`isTransfer == true`),
+  - pending-deleted / tombstoned expenses (`deletedIds` & `pendingDeleteIdsProvider(PendingDeleteKind.expense)`),
+  - bills and EMIs (`LocalSubscriptions`, plus any legacy v2 commitment-renewal / EMI-foreclosure mirror entries in `LocalExpenses`), and
+  - spends dated outside the target `'YYYY-MM'` month.
+- **Formatting**: All rupee figures format exclusively through `formatCoveAmount()` / `CoveAmount` (`V3.0b`) and sibling shares through `largestRemainderShares()`. `"Money left"` is deferred to Phase 3 (`Income`).
+
+---
+
+## 2. Monthly Totals & First-Days Rules (`computeMonthSpendTotals`)
+
+| Metric | Formula | Notes |
+|---|---|---|
+| `spent` | `Σ amount` (paise-exact) | Day-to-day spends in `(year, month)` |
+| `budget` | `MonthBudget.effectiveTotal` (`V3.2a`) | `null` when unset or `<= 0` |
+| `dailyBudget` | `roundHalfUp(budget / daysInMonth)` | `₹50,000 / 31 = ₹1,613` |
+| `daysElapsed` | `now.day` (`1..daysInMonth`) in active month; `daysInMonth` in past months | Day `1` divides by `1` (never `0`) |
+| `daysRemaining` | `max(0, daysInMonth - daysElapsed)` | `30` on `1 Oct`, `10` on `21 Oct`, `0` on `31 Oct` |
+| `left` | `budget - spent` | Negative when over budget (`−₹2.3K`) |
+| `overBy` | `isOverBudget ? spent - budget : 0` | Plain positive figure (`₹2,340 over budget`) |
+| `pace` | `roundHalfUp(spent / daysElapsed)` | `₹1,830/day` (`₹1.8K`) on `21 Oct` |
+| `keepTo` | `floor(left / daysRemaining)` when `left > 0 && daysRemaining > 0`, else `0` | `₹1,158/day` (`₹1.2K`) on `21 Oct` |
+| `runsOutDate` | `DateTime(y, m, floor(budget / pace))` when `spent < budget && daysElapsed < daysInMonth && pace * daysInMonth > budget` | `27 Oct` in `486:13469`; `null` when on track or completed |
+| `ranOutDate` | First calendar day `d` where running cumulative spend `>= budget` | `27 Oct` in `486:14549`; `null` when `spent < budget` |
+| `isBudgetHeld` | `isCompletedMonth && hasBudget && spent <= budget` | Triggers `486:15440` (`September: ₹46,180 of ₹50,000`) |
+
+---
+
+## 3. Categories, Shares, Lists & Daily Series
+
+1. **Eight Canonical Categories (`V3SpendCategory`)**:
+   - `Travel`, `Groceries`, `Health`, `Eating out`, `Home`, `Fuel`, `Gifts`, `Pets` mapped to `V3Colors.category*` and WCAG `>= 3.0:1` `V3Colors.category*Mark` tokens.
+   - Legacy v2 aliases (`'Home & Utilities'`, `'Utilities'`, `'Dining Out'`, `'Travel & Transport'`, `'Health & Personal'`) map non-destructively without mutating stored SQLite rows. Legacy categories without an unambiguous home among the eight (`'Entertainment'`, `'Shopping'`, `'General'`, `'Uncategorized'`, or custom strings) preserve their stored label and are surfaced via `findUnmappedSpendCategories` for product review.
+2. **Largest-Remainder Shares**:
+   - `computeWhoSpent` and `computeCategorySpendRows` both use `largestRemainderShares()` so non-empty side-by-side shares always sum to `100%` (resolving the prototype's naive `Math.round` `99%` sum in `486:13469` and `101%` sum in `486:14549`).
+3. **Biggest Spends & Lists**:
+   - `computeBiggestSpends` returns `topThree`, `shareLabel` (`"43% of all spends"`), `allByAmount` (`See all`), and `allByDateDesc`, paired with `groupSpendsByDayDesc` (`All` tab) and `computeDailySpendSeries` (`Daily` tab day totals + cumulative line).
+
+---
+
+## 4. Add-Time Hints & Duplicate Detection
+
+- **Big spend (`computeBigSpendHint`, `486:15924`)**: Fires when `amount >= 3 × dailyBudget`, computing `N = roundHalfUp(amount / dailyBudget)` with `"That’s N days of budget. Worth it? Then go ahead."`
+- **Crossing budgets (`computeCategoryOverBudgetHint` `486:14477`, `computeMonthOverBudgetHint` `486:14414`, `resolveAddSpendHint`)**: Computes `"This takes <Category> ₹<X> over its ₹<B> budget."` and `"This takes <Month> ₹<X> over budget."` from live month records (category note wins when both apply, per `V3.2d`; quiet when no budget is set).
+- **Repeated title (`computeLastTimeHint`, `486:15859`)**: Finds the latest matching day-to-day spend and returns `"Last time ₹<amount>"`.
+- **Same spend today (`detectSameSpend`, `486:16202`)**: Matches case-, whitespace-, and apostrophe-insensitively on the same rupee/paise amount logged on `now`'s calendar day (`editingExpenseId` excluded so edits never prompt).
+
+---
+
+## 5. Five Canonical State Fixtures (`V3SpendFixtures`)
+
+[`lib/v3/spends/spend_fixtures.dart`](../lib/v3/spends/spend_fixtures.dart) provides deterministic offline fixtures and `ProviderScope` overrides for all five Rule 5 states: `today` (`Wed 21 Oct`), `dayOne` (`Mon 1 Jun`), `missedPayment` (`Mon 26 Oct`), `overBudget` (`Fri 30 Oct`), and `monthEnd` (`Sun 1 Nov`, with September budget-held and October over-budget history).
