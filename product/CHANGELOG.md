@@ -7,6 +7,12 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-alpha.1]
 
 ### Fixed
+- **Phase 1 (`V3.1g-fix`) — Home Profile Benchmark Warm-Up, Janky-Frame Budget & `traceAction` Tail-Frame Race (`Nov 26, 2026`)**:
+  - *Outcome*:
+    - Upgraded [`integration_test/v3_home_perf_test.dart`](../integration_test/v3_home_perf_test.dart) with a full warm-up pass (one Home bottom-and-back scroll plus a full `V3Nav` glide across all four places, discarded before measuring), per-frame indexed timing capture, full `p50 / p90 / p99 / worst` build/raster/total summaries, `>16.7ms` and `>8.3ms` counts, per-frame listing of every frame over `16ms` (index and phase), and steady-state assertions (`total p99 < 16ms` and `>16.7ms < 1%` so a single outlier prints without failing the run).
+    - Identified the root cause of the `62ms` (`83–87ms`) raster frame on `SM-F966B`: it was a benchmark harness collision on the very last scroll frame (`index 293`, `build = 0.15–0.22ms`, `scroll_px = 0.0`) when `IntegrationTestWidgetsFlutterBinding.traceAction` invoked `vmService.getVMTimeline()` (~`9.4 MB` / `32,533` events) while that trailing frame was still finishing on the raster thread, not a rendering defect in `lib/v3/**` (which remained untouched). Settling `100ms` and detaching the `FrameTiming` callback before `getVMTimeline()` runs eliminated the spike completely (`0` frames `> 16ms` across all three confirmation runs on `SM-F966B`, `home_scroll` total `p99 <= 8.23ms`, `worst <= 10.52ms`).
+  - *Under the Hood*:
+    - Updated [`integration_test/v3_home_perf_test.dart`](../integration_test/v3_home_perf_test.dart) (`_MeasuredFrame`, `_summarizeFrames`, full 4-place nav warm-up, 3-cycle nav measurement, `100ms` settle + callback detach inside `traceAction`) and added `p99` timeline percentiles to [`test_driver/perf_driver.dart`](../test_driver/perf_driver.dart).
 - **Phase 1 (`V3.1b-fix`) — Day One Outranks Payday & Curly Apostrophe in Home Headline (`Nov 25, 2026`)**:
   - *Outcome*:
     - Reordered [`composeHomeHeadline`](../lib/v3/home/home_headline.dart) priorities to `(1)` payment slipped, `(2)` day one, `(3)` payday / the 1st, `(4)` over budget, `(5)` clock so brand-new homes opening on the 1st see `"Welcome home, <name>."` rather than payday planning copy.

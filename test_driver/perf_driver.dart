@@ -23,11 +23,13 @@ Map<String, double> _computeSummaryPercentiles(Map<String, dynamic> summaryJson)
   return {
     'timeline_build_p50_ms': pct(builds, 0.50),
     'timeline_build_p90_ms': pct(builds, 0.90),
+    'timeline_build_p99_ms': pct(builds, 0.99),
     'timeline_build_worst_ms': builds.isEmpty
         ? 0.0
         : double.parse(builds.last.toStringAsFixed(2)),
     'timeline_raster_p50_ms': pct(rasters, 0.50),
     'timeline_raster_p90_ms': pct(rasters, 0.90),
+    'timeline_raster_p99_ms': pct(rasters, 0.99),
     'timeline_raster_worst_ms': rasters.isEmpty
         ? 0.0
         : double.parse(rasters.last.toStringAsFixed(2)),

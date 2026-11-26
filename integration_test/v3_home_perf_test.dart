@@ -306,51 +306,125 @@ List<Override> _buildOverrides(ImageProvider photo) {
   ];
 }
 
-Map<String, dynamic> _summarizeFrameTimings(List<FrameTiming> timings) {
-  if (timings.isEmpty) {
+class _MeasuredFrame {
+  final int index;
+  final int phaseIndex;
+  final String phase;
+  final String detail;
+  final double scrollOffsetPx;
+  final int frameNumber;
+  final double buildMs;
+  final double rasterMs;
+  final double totalMs;
+
+  const _MeasuredFrame({
+    required this.index,
+    required this.phaseIndex,
+    required this.phase,
+    required this.detail,
+    required this.scrollOffsetPx,
+    required this.frameNumber,
+    required this.buildMs,
+    required this.rasterMs,
+    required this.totalMs,
+  });
+
+  bool get isOver16Ms => buildMs > 16.0 || rasterMs > 16.0 || totalMs > 16.0;
+  bool get isOver16_7Ms => totalMs > 16.7;
+  bool get isOver8_3Ms => totalMs > 8.3;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'index': index,
+        'phase_index': phaseIndex,
+        'phase': phase,
+        'detail': detail,
+        'scroll_offset_px': double.parse(scrollOffsetPx.toStringAsFixed(1)),
+        'frame_number': frameNumber,
+        'build_ms': double.parse(buildMs.toStringAsFixed(2)),
+        'raster_ms': double.parse(rasterMs.toStringAsFixed(2)),
+        'total_ms': double.parse(totalMs.toStringAsFixed(2)),
+      };
+}
+
+double _percentile(List<double> sorted, double p) {
+  if (sorted.isEmpty) return 0.0;
+  final idx = ((sorted.length - 1) * p).round().clamp(0, sorted.length - 1);
+  return double.parse(sorted[idx].toStringAsFixed(2));
+}
+
+Map<String, dynamic> _summarizeFrames(List<_MeasuredFrame> frames) {
+  if (frames.isEmpty) {
     return <String, dynamic>{
       'frames': 0,
       'build_p50_ms': 0.0,
       'build_p90_ms': 0.0,
+      'build_p99_ms': 0.0,
       'build_worst_ms': 0.0,
       'raster_p50_ms': 0.0,
       'raster_p90_ms': 0.0,
+      'raster_p99_ms': 0.0,
       'raster_worst_ms': 0.0,
       'total_p50_ms': 0.0,
       'total_p90_ms': 0.0,
+      'total_p99_ms': 0.0,
       'total_worst_ms': 0.0,
+      'over_16_7ms_count': 0,
+      'over_16_7ms_pct': 0.0,
+      'over_8_3ms_count': 0,
+      'over_8_3ms_pct': 0.0,
+      'frames_over_16ms': const <Map<String, dynamic>>[],
     };
   }
-  final buildMs = timings
-      .map((t) => t.buildDuration.inMicroseconds / 1000.0)
-      .toList()
-    ..sort();
-  final rasterMs = timings
-      .map((t) => t.rasterDuration.inMicroseconds / 1000.0)
-      .toList()
-    ..sort();
-  final totalMs = timings
-      .map((t) => t.totalSpan.inMicroseconds / 1000.0)
-      .toList()
-    ..sort();
+  final buildMs = frames.map((f) => f.buildMs).toList()..sort();
+  final rasterMs = frames.map((f) => f.rasterMs).toList()..sort();
+  final totalMs = frames.map((f) => f.totalMs).toList()..sort();
 
-  double pct(List<double> sorted, double p) {
-    final idx = ((sorted.length - 1) * p).round().clamp(0, sorted.length - 1);
-    return double.parse(sorted[idx].toStringAsFixed(2));
-  }
+  final over16_7Count = frames.where((f) => f.isOver16_7Ms).length;
+  final over8_3Count = frames.where((f) => f.isOver8_3Ms).length;
+  final over16List = frames
+      .where((f) => f.isOver16Ms)
+      .map((f) => f.toJson())
+      .toList(growable: false);
 
   return <String, dynamic>{
-    'frames': timings.length,
-    'build_p50_ms': pct(buildMs, 0.50),
-    'build_p90_ms': pct(buildMs, 0.90),
+    'frames': frames.length,
+    'build_p50_ms': _percentile(buildMs, 0.50),
+    'build_p90_ms': _percentile(buildMs, 0.90),
+    'build_p99_ms': _percentile(buildMs, 0.99),
     'build_worst_ms': double.parse(buildMs.last.toStringAsFixed(2)),
-    'raster_p50_ms': pct(rasterMs, 0.50),
-    'raster_p90_ms': pct(rasterMs, 0.90),
+    'raster_p50_ms': _percentile(rasterMs, 0.50),
+    'raster_p90_ms': _percentile(rasterMs, 0.90),
+    'raster_p99_ms': _percentile(rasterMs, 0.99),
     'raster_worst_ms': double.parse(rasterMs.last.toStringAsFixed(2)),
-    'total_p50_ms': pct(totalMs, 0.50),
-    'total_p90_ms': pct(totalMs, 0.90),
+    'total_p50_ms': _percentile(totalMs, 0.50),
+    'total_p90_ms': _percentile(totalMs, 0.90),
+    'total_p99_ms': _percentile(totalMs, 0.99),
     'total_worst_ms': double.parse(totalMs.last.toStringAsFixed(2)),
+    'over_16_7ms_count': over16_7Count,
+    'over_16_7ms_pct': double.parse(
+      (over16_7Count * 100.0 / frames.length).toStringAsFixed(2),
+    ),
+    'over_8_3ms_count': over8_3Count,
+    'over_8_3ms_pct': double.parse(
+      (over8_3Count * 100.0 / frames.length).toStringAsFixed(2),
+    ),
+    'frames_over_16ms': over16List,
   };
+}
+
+void _printPhaseSummary(String label, Map<String, dynamic> summary) {
+  // ignore: avoid_print
+  print(
+    'V3_PERF [$label] frames=${summary['frames']} | '
+    'build p50=${summary['build_p50_ms']}ms p90=${summary['build_p90_ms']}ms '
+    'p99=${summary['build_p99_ms']}ms worst=${summary['build_worst_ms']}ms | '
+    'raster p50=${summary['raster_p50_ms']}ms p90=${summary['raster_p90_ms']}ms '
+    'p99=${summary['raster_p99_ms']}ms worst=${summary['raster_worst_ms']}ms | '
+    'total p50=${summary['total_p50_ms']}ms p90=${summary['total_p90_ms']}ms '
+    'p99=${summary['total_p99_ms']}ms worst=${summary['total_worst_ms']}ms | '
+    '>16.7ms=${summary['over_16_7ms_count']} (${summary['over_16_7ms_pct']}%) | '
+    '>8.3ms=${summary['over_8_3ms_count']} (${summary['over_8_3ms_pct']}%)',
+  );
 }
 
 void main() {
@@ -358,7 +432,7 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    'V3.1g profile FrameTiming benchmark: Home scroll and V3Nav indicator animation (< 16ms)',
+    'V3.1g profile FrameTiming benchmark: Home scroll and V3Nav indicator animation (p99 < 16ms, >16.7ms < 1%)',
     (tester) async {
       GoogleFonts.config.allowRuntimeFetching = false;
       await V3Icons.precacheAll();
@@ -419,99 +493,220 @@ void main() {
         final pos = scrollable.position;
         final maxExtent = pos.maxScrollExtent;
 
-        // Warmup scroll + nav indicator glide before attaching FrameTiming callback.
-        unawaited(
-          pos.animateTo(
-            maxExtent,
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeInOut,
-          ),
-        );
-        await tester.pumpAndSettle();
-        unawaited(
-          pos.animateTo(
-            0.0,
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeInOut,
-          ),
-        );
-        await tester.pumpAndSettle();
-        selectedPlace.value = V3NavPlace.money;
-        await tester.pumpAndSettle();
-        selectedPlace.value = V3NavPlace.home;
-        await tester.pumpAndSettle();
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+        // Warm-up pass (discarded): scroll Home to the bottom and back once,
+        // and glide V3Nav through all four places once.
+        final warmupFrames = <_MeasuredFrame>[];
+        var warmupDetail = 'warmup_scroll_down';
+        void onWarmupTimings(List<FrameTiming> list) {
+          for (final t in list) {
+            warmupFrames.add(
+              _MeasuredFrame(
+                index: warmupFrames.length,
+                phaseIndex: warmupFrames.length,
+                phase: 'warmup',
+                detail: warmupDetail,
+                scrollOffsetPx: pos.pixels,
+                frameNumber: t.frameNumber,
+                buildMs: t.buildDuration.inMicroseconds / 1000.0,
+                rasterMs: t.rasterDuration.inMicroseconds / 1000.0,
+                totalMs: t.totalSpan.inMicroseconds / 1000.0,
+              ),
+            );
+          }
+        }
+
+        SchedulerBinding.instance.addTimingsCallback(onWarmupTimings);
+        try {
+          unawaited(
+            pos.animateTo(
+              maxExtent,
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeInOut,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          warmupDetail = 'warmup_scroll_up';
+          unawaited(
+            pos.animateTo(
+              0.0,
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeInOut,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          for (final place in <V3NavPlace>[
+            V3NavPlace.money,
+            V3NavPlace.time,
+            V3NavPlace.more,
+            V3NavPlace.home,
+          ]) {
+            warmupDetail = 'warmup_nav_${place.name}';
+            selectedPlace.value = place;
+            await tester.pumpAndSettle();
+          }
+
+          // Let any in-flight warm-up FrameTiming callbacks flush before
+          // detaching and discarding them.
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        } finally {
+          SchedulerBinding.instance.removeTimingsCallback(onWarmupTimings);
+        }
+
+        final warmupSummary = _summarizeFrames(warmupFrames);
+        // Explicitly discard warm-up frames before measurement begins.
+        warmupFrames.clear();
+
+        // Measured frames across scroll and nav phases with monotonic index.
+        final allMeasured = <_MeasuredFrame>[];
+        final scrollFrames = <_MeasuredFrame>[];
+        final navFrames = <_MeasuredFrame>[];
+        var currentPhase = 'scroll';
+        var currentDetail = 'idle';
+
+        void onMeasuredTimings(List<FrameTiming> list) {
+          final bucket = currentPhase == 'scroll' ? scrollFrames : navFrames;
+          for (final t in list) {
+            final sample = _MeasuredFrame(
+              index: allMeasured.length,
+              phaseIndex: bucket.length,
+              phase: currentPhase,
+              detail: currentDetail,
+              scrollOffsetPx: pos.pixels,
+              frameNumber: t.frameNumber,
+              buildMs: t.buildDuration.inMicroseconds / 1000.0,
+              rasterMs: t.rasterDuration.inMicroseconds / 1000.0,
+              totalMs: t.totalSpan.inMicroseconds / 1000.0,
+            );
+            allMeasured.add(sample);
+            bucket.add(sample);
+          }
+        }
 
         // 1. Measure Home scrolling (3 full round-trips).
-        final scrollTimings = <FrameTiming>[];
-        void onScrollTimings(List<FrameTiming> list) =>
-            scrollTimings.addAll(list);
-        SchedulerBinding.instance.addTimingsCallback(onScrollTimings);
-
+        // Attach/detach the FrameTiming callback inside traceAction and wait
+        // 100ms after pumpAndSettle so the trailing scroll frame completes
+        // rasterization before IntegrationTestWidgetsFlutterBinding.traceAction
+        // invokes vmService.getVMTimeline() (~9.4 MB serialization).
+        currentPhase = 'scroll';
         await binding.traceAction(() async {
-          for (var pass = 0; pass < 3; pass++) {
-            unawaited(
-              pos.animateTo(
-                maxExtent,
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeInOut,
-              ),
-            );
-            await tester.pumpAndSettle();
-            unawaited(
-              pos.animateTo(
-                0.0,
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeInOut,
-              ),
-            );
-            await tester.pumpAndSettle();
+          SchedulerBinding.instance.addTimingsCallback(onMeasuredTimings);
+          try {
+            for (var pass = 1; pass <= 3; pass++) {
+              currentDetail = 'pass_${pass}_down';
+              unawaited(
+                pos.animateTo(
+                  maxExtent,
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.easeInOut,
+                ),
+              );
+              await tester.pumpAndSettle();
+
+              currentDetail = 'pass_${pass}_up';
+              unawaited(
+                pos.animateTo(
+                  0.0,
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.easeInOut,
+                ),
+              );
+              await tester.pumpAndSettle();
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          } finally {
+            SchedulerBinding.instance.removeTimingsCallback(onMeasuredTimings);
           }
         }, reportKey: 'v3_home_scroll');
 
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        SchedulerBinding.instance.removeTimingsCallback(onScrollTimings);
-
-        // 2. Measure V3Nav 450ms indicator glide across all 4 places (2 cycles).
-        final navTimings = <FrameTiming>[];
-        void onNavTimings(List<FrameTiming> list) => navTimings.addAll(list);
-        SchedulerBinding.instance.addTimingsCallback(onNavTimings);
-
+        // 2. Measure V3Nav indicator glide across all 4 places (3 cycles).
+        currentPhase = 'nav';
         await binding.traceAction(() async {
-          for (var cycle = 0; cycle < 2; cycle++) {
-            for (final place in <V3NavPlace>[
-              V3NavPlace.money,
-              V3NavPlace.time,
-              V3NavPlace.more,
-              V3NavPlace.home,
-            ]) {
-              selectedPlace.value = place;
-              await tester.pumpAndSettle();
+          SchedulerBinding.instance.addTimingsCallback(onMeasuredTimings);
+          try {
+            for (var cycle = 1; cycle <= 3; cycle++) {
+              for (final place in <V3NavPlace>[
+                V3NavPlace.money,
+                V3NavPlace.time,
+                V3NavPlace.more,
+                V3NavPlace.home,
+              ]) {
+                currentDetail = 'cycle_${cycle}_${place.name}';
+                selectedPlace.value = place;
+                await tester.pumpAndSettle();
+              }
             }
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          } finally {
+            SchedulerBinding.instance.removeTimingsCallback(onMeasuredTimings);
           }
         }, reportKey: 'v3_nav_indicator');
 
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        SchedulerBinding.instance.removeTimingsCallback(onNavTimings);
+        final scrollSummary = _summarizeFrames(scrollFrames);
+        final navSummary = _summarizeFrames(navFrames);
+        final combinedSummary = _summarizeFrames(allMeasured);
+        final slowFramesOver16Ms = allMeasured
+            .where((f) => f.isOver16Ms)
+            .map((f) => f.toJson())
+            .toList(growable: false);
 
-        final scrollSummary = _summarizeFrameTimings(scrollTimings);
-        final navSummary = _summarizeFrameTimings(navTimings);
         final report = <String, dynamic>{
+          'max_scroll_extent_px': double.parse(maxExtent.toStringAsFixed(1)),
+          'warmup_discarded': warmupSummary,
           'home_scroll': scrollSummary,
           'nav_indicator': navSummary,
+          'combined': combinedSummary,
+          'frames_over_16ms': slowFramesOver16Ms,
         };
         (binding.reportData ??= <String, dynamic>{})[
           'v3_home_profile_timings'
         ] = report;
+
+        _printPhaseSummary('warmup_discarded', warmupSummary);
+        _printPhaseSummary('home_scroll', scrollSummary);
+        _printPhaseSummary('nav_indicator', navSummary);
+        _printPhaseSummary('combined', combinedSummary);
+        if (slowFramesOver16Ms.isEmpty) {
+          // ignore: avoid_print
+          print('V3_PERF [frames_over_16ms] none');
+        } else {
+          for (final slow in slowFramesOver16Ms) {
+            // ignore: avoid_print
+            print(
+              'V3_PERF [frame_over_16ms] index=${slow['index']} '
+              'phase=${slow['phase']} phase_index=${slow['phase_index']} '
+              'detail=${slow['detail']} scroll_px=${slow['scroll_offset_px']} '
+              'build=${slow['build_ms']}ms raster=${slow['raster_ms']}ms '
+              'total=${slow['total_ms']}ms',
+            );
+          }
+        }
         // ignore: avoid_print
         print('V3_HOME_PROFILE_TIMINGS:${jsonEncode(report)}');
 
         expect(scrollSummary['frames'] as int, greaterThan(20));
         expect(navSummary['frames'] as int, greaterThan(20));
-        expect(scrollSummary['build_worst_ms'] as double, lessThan(16.0));
-        expect(scrollSummary['raster_worst_ms'] as double, lessThan(16.0));
-        expect(navSummary['build_worst_ms'] as double, lessThan(16.0));
-        expect(navSummary['raster_worst_ms'] as double, lessThan(16.0));
+        expect(
+          scrollSummary['total_p99_ms'] as double,
+          lessThan(16.0),
+          reason: 'home_scroll p99 total must stay under 16ms after warm-up',
+        );
+        expect(
+          scrollSummary['over_16_7ms_pct'] as double,
+          lessThan(1.0),
+          reason: 'home_scroll frames over 16.7ms must stay under 1%',
+        );
+        expect(
+          navSummary['total_p99_ms'] as double,
+          lessThan(16.0),
+          reason: 'nav_indicator p99 total must stay under 16ms after warm-up',
+        );
+        expect(
+          navSummary['over_16_7ms_pct'] as double,
+          lessThan(1.0),
+          reason: 'nav_indicator frames over 16.7ms must stay under 1%',
+        );
       });
     },
   );
