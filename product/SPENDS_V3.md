@@ -91,6 +91,26 @@
    - Full-bleed horizontal scrolling row (`20dp` edge insets, `8dp` chip gaps) of `36dp` `V3Chip` pills (`48×48dp` hit targets), each with its `8×8dp` `r2` squircle colour dot and `1.5dp` `ink` outline on `paper` when selected. Defaults to `'Groceries'` (`spends.js:248`); a selected category and an amount `> 0` are both required to enable `Next`.
 3. **Single Live Note & Absence of `"Money left"` (`486:14414`, `486:14477`, `486:15924`)**:
    - Calls `resolveAddSpendHint` from `V3.2b` on every keystroke and category change: renders at most one note — category over-budget (`burnt`, wins when both category and month cross), month over-budget (`burnt`), or big-spend pause (`ink` SemiBold, matching `486:15924` and `wave1.js`), and nothing when no budget is set. `"Money left"` is omitted until Phase 3 (`Income`).
-4. **Navigation & Temporary Debug Step 2 Stub**:
+4. **Navigation**:
    - `<` returns to `V3AddPickerSheet`; closing with any typed amount triggers `V3DiscardConfirmSheet` (`"Discard this?"`).
-   - Until `V3.2e` builds Step 2 & Save, tapping `Next` advances to `V3AddSpendStep2DebugStub` (`"New spend · 2/2"`, body `"step 2"` gated behind `kDebugMode`), preserving the `V3SpendStep1Draft` if `<` is pressed to return to Step 1.
+   - Tapping `Next` advances to `V3AddSpendStep2Sheet` (`"New spend · 2/2"`, `V3.2e`), preserving both `V3SpendStep1Draft` and `V3SpendStep2Draft` across `<` back navigation.
+
+---
+
+## 8. Add a Spend, Step 2: Whose, How, When, Note & Save (`V3.2e`)
+
+*Code:* [`lib/v3/add/v3_add_spend_step2_sheet.dart`](../lib/v3/add/v3_add_spend_step2_sheet.dart), [`lib/v3/add/v3_spend_when_picker_sheet.dart`](../lib/v3/add/v3_spend_when_picker_sheet.dart), [`lib/v3/add/v3_spend_note_sheet.dart`](../lib/v3/add/v3_spend_note_sheet.dart)
+
+1. **Heading & `WHOSE` Attribution (`486:15535`, `486:16147`)**:
+   - Renders `"₹<amount> on <Category>"` (`26dp` `SpaceMonoCove` figure + `26dp` `Urbanist` Bold category) inside `V3AddSheetFrame` (`"New spend · 2/2"`, no header icon on Step 2).
+   - `WHOSE` offers `Both`, `You`, and `<Partner>` (`24dp` B&W `V3AvatarStack` chips driven by real household profiles; solo homes show only `You`), defaulting to `Both` (`You` when solo) with live sub-line `"Split evenly, ₹<half> each."`, `"Counts as yours."`, or `"Counts as <Partner>’s."`.
+   - Maps cleanly onto existing `ExpenseController.logExpense` fields with zero schema or relay changes: `Both` -> `(paidBy: viewerId, ExpenseVisibility.shared / splitRatio: 0.5)`, `You` -> `(paidBy: viewerId, ExpenseVisibility.partnerCanSee / splitRatio: 0.0)`, `<Partner>` -> `(paidBy: partnerId, ExpenseVisibility.partnerCanSee / splitRatio: 0.0)`. Fixed `AppDatabase.watchExpenses` / `getExpenses` to include `splitRatio >= 0.0` so partner-attributed `partnerCanSee` records remain visible to both members while `privateToMe` (`-1.0`) stays local.
+2. **`PAID WITH` Methods (`486:15569`)**:
+   - Chips for the four stored `paymentMethod` values: `UPI` (`'upi'`, default), plain `Card` (`'card'`; card last-four digits wait until Phase 5 `Accounts and cards`), `Cash` (`'cash'`), and `Bank transfer` (`'bank_transfer'`).
+3. **`When` Picker (`486:15590`)**:
+   - `When` row (`"Today, 6:30 PM"`, `"Yesterday, ..."`, `"Tue 15 Sep, ..."`) opens `V3SpendWhenPickerSheet` (`"When was it?"`): 7-day squircle week strip, `"Pick a date"` inline calendar allowing any past date across months/years while disabling future dates (`> today`) and future months, 3-column time wheel (`1..12`, `00..59`, `AM`/`PM`), `"Now"` reset, and `burnt` `"Done"`.
+4. **`Note` Sheet (`486:15713` / `486:15769`)**:
+   - `Note` row (`"Add"` in `midText` when empty) opens `V3SpendNoteSheet` (`"Add a note"`, `22dp` `Urbanist` Medium field with `"Where, or what for"` placeholder, `1.5dp` `ink` underline, and up to `4` deduplicated `RECENT` category notes). Stored in `LocalExpenses.title`; empty notes fall back to the category label as `title`, matching v2.
+5. **Save, `3.2s` Undo, Same-Spend Guard & `"Add again"` (`486:16147`, `486:16202`, `486:16228`)**:
+   - `Save spend` checks `detectSameSpend` (`V3.2b`) when the chosen date is today: if a spend with the same normalized title and amount already exists today, `V3SameSpendSheet` (`"ADDED ALREADY?"`) offers `"Add it again"` (forces save) and `"Don’t add"` (closes without saving, navigates to Spends, and shows `"Not added. The first one stays."`).
+   - Confirmed saves call `ExpenseController.logExpense` directly (same single `expense_logged` outbox event, activity entry, and partner notification as v2), surface the spend immediately in `v3RepeatableSpendsProvider` (`"Add again"`), and show a `3.2s` `V3Toast` with `Undo` (`controller.deleteExpense`).

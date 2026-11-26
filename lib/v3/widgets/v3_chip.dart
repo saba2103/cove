@@ -139,7 +139,9 @@ class V3Chip extends StatelessWidget {
                             ),
                             const SizedBox(width: V3Space.navPadding),
                           ],
-                          Text(label, style: labelStyle),
+                          Flexible(
+                            child: Text(label, style: labelStyle),
+                          ),
                           if (count != null) ...[
                             const SizedBox(width: V3Space.navPadding),
                             Text(

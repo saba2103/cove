@@ -135,6 +135,9 @@ String? formatExpensePaymentMethod(String? paymentMethod) {
       return 'UPI';
     case 'cash':
       return 'Cash';
+    case 'bank_transfer':
+    case 'bank transfer':
+      return 'Bank transfer';
     default:
       return 'Card';
   }
@@ -479,13 +482,26 @@ class ExpenseController {
     return updatedCount;
   }
 
+  static int _uuidSeq = 0;
+  static final math.Random _uuidRng = math.Random();
+
   String _generateUuid() {
-    final random = clock.now().microsecondsSinceEpoch.toString();
-    final hash = (random.hashCode & 0x7FFFFFFF).toRadixString(16).padLeft(8, '0');
+    _uuidSeq = (_uuidSeq + 1) & 0xFFFF;
+    final nowMicros = clock.now().microsecondsSinceEpoch;
     final p1 = (clock.now().millisecondsSinceEpoch & 0xFFFFFFFF)
         .toRadixString(16)
         .padLeft(8, '0');
-    return '$p1-$hash-4000-8000-${clock.now().microsecond.toRadixString(16).padLeft(12, '0')}';
+    final p2 = (_uuidSeq & 0xFFFF).toRadixString(16).padLeft(4, '0');
+    final p3 = (0x4000 | (_uuidRng.nextInt(0x1000)))
+        .toRadixString(16)
+        .padLeft(4, '0');
+    final p4 = (0x8000 | (_uuidRng.nextInt(0x4000)))
+        .toRadixString(16)
+        .padLeft(4, '0');
+    final p5 = ((nowMicros ^ _uuidRng.nextInt(0x7FFFFFFF)) & 0xFFFFFFFFFFFF)
+        .toRadixString(16)
+        .padLeft(12, '0');
+    return '$p1-$p2-$p3-$p4-$p5';
   }
 }
 

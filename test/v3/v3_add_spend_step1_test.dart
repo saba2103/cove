@@ -626,7 +626,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('What are you adding?'), findsOneWidget);
 
-          // Open Spend again, type ₹842 on Eating out, tap Next -> debug "step 2" stub!
+          // Open Spend again, type ₹842 on Eating out, tap Next -> Step 2!
           await tester.tap(find.byKey(V3AddType.spend.tileKey));
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[8, 4, 2]);
@@ -639,9 +639,9 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text('New spend · 2/2'), findsOneWidget);
-          expect(find.text('step 2'), findsOneWidget);
+          expect(find.text('₹842 on Eating out'), findsOneWidget);
 
-          // Back from Step 2 stub returns to Step 1 with ₹842 and Eating out preserved!
+          // Back from Step 2 returns to Step 1 with ₹842 and Eating out preserved!
           await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
           await tester.pumpAndSettle();
           expect(find.text('New spend · 1/2'), findsOneWidget);

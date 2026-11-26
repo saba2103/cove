@@ -1158,10 +1158,10 @@ class AppDatabase extends _$AppDatabase {
             // Private expenses must only be visible to current user who paid it.
             if (currentUserId != null) {
               return inHome &
-                  (t.splitRatio.isBiggerThanValue(0.0) |
+                  (t.splitRatio.isBiggerOrEqualValue(0.0) |
                       t.paidBy.equals(currentUserId));
             }
-            return inHome & t.splitRatio.isBiggerThanValue(0.0);
+            return inHome & t.splitRatio.isBiggerOrEqualValue(0.0);
           })
           ..orderBy([(t) => OrderingTerm.desc(t.expenseDate)]))
         .watch();
@@ -1176,10 +1176,10 @@ class AppDatabase extends _$AppDatabase {
             final inHome = t.homeId.equals(homeId);
             if (currentUserId != null) {
               return inHome &
-                  (t.splitRatio.isBiggerThanValue(0.0) |
+                  (t.splitRatio.isBiggerOrEqualValue(0.0) |
                       t.paidBy.equals(currentUserId));
             }
-            return inHome & t.splitRatio.isBiggerThanValue(0.0);
+            return inHome & t.splitRatio.isBiggerOrEqualValue(0.0);
           })
           ..orderBy([(t) => OrderingTerm.desc(t.expenseDate)]))
         .get();

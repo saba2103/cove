@@ -83,9 +83,8 @@ class V3SameSpendSheet extends StatelessWidget {
     final actorLabel = byViewer ? 'You' : partnerName;
     final heading = '$actorLabel added this today';
 
-    final canonicalCategory = resolveV3SpendCategory(existingSpend.category);
     final categoryLabel = resolveSpendCategoryLabel(existingSpend.category);
-    final dotColor = canonicalCategory?.markColor ?? V3Colors.midMark;
+    final dotColor = resolveV3SpendCategoryMarkColor(existingSpend.category);
 
     final localDate = timeZoneOffset != null
         ? existingSpend.expenseDate.toUtc().add(timeZoneOffset!)

@@ -150,6 +150,7 @@ class V3AddAgainSpendSheet extends ConsumerStatefulWidget {
   final LocalExpense sourceExpense;
   final VoidCallback? onBack;
   final VoidCallback? onClose;
+  final VoidCallback? onNavigateToSpends;
   final V3ToastHostState? toastHost;
   final String initialRawAmount;
 
@@ -158,6 +159,7 @@ class V3AddAgainSpendSheet extends ConsumerStatefulWidget {
     required this.sourceExpense,
     this.onBack,
     this.onClose,
+    this.onNavigateToSpends,
     this.toastHost,
     this.initialRawAmount = '',
   });
@@ -246,6 +248,7 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
       if (!mounted) return;
       if (decision != V3SameSpendDecision.addAgain) {
         if (decision == V3SameSpendDecision.dontAdd) {
+          widget.onNavigateToSpends?.call();
           showV3AddFlowToast(
             context: context,
             toastHost: widget.toastHost,

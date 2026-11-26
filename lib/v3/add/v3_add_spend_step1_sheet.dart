@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -439,45 +438,6 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Temporary `kDebugMode`-only placeholder for Step 2 (`"New spend · 2/2"`,
-/// `V3.2d` item 4: *"for now push a stub that says 'step 2' in debug only"*),
-/// replaced by the full Step 2 & Save sheet in `V3.2e`.
-class V3AddSpendStep2DebugStub extends StatelessWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_add_spend_step2_debug_stub');
-
-  final V3SpendStep1Draft draft;
-  final VoidCallback onBack;
-  final VoidCallback? onClose;
-
-  const V3AddSpendStep2DebugStub({
-    super.key,
-    required this.draft,
-    required this.onBack,
-    this.onClose,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (!kDebugMode) {
-      return const SizedBox.shrink();
-    }
-    return V3AddSheetFrame(
-      key: sheetKey,
-      typeIcon: V3PrimaryIconKey.spend,
-      headerTitle: 'New spend',
-      stepLabel: '2/2',
-      hasUnsavedInput: true,
-      onBack: onBack,
-      onCloseConfirmed: onClose,
-      child: Text(
-        'step 2',
-        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
       ),
     );
   }

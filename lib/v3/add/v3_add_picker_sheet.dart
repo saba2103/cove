@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +6,7 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/add/add_draft.dart';
 import '../../features/add/add_flow.dart';
+import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../home/v3_home_data.dart';
 import '../spends/spend_providers.dart';
@@ -20,6 +20,7 @@ import '../widgets/v3_toast.dart';
 import 'v3_add_again_spend_sheet.dart';
 import 'v3_add_sheet_frame.dart';
 import 'v3_add_spend_step1_sheet.dart';
+import 'v3_add_spend_step2_sheet.dart';
 import 'v3_inline_mono_text.dart';
 
 /// Maximum number of deduplicated recent spends shown under `"Add again"` on
@@ -476,13 +477,13 @@ class _V3LegacyAddFlowSheetState extends State<V3LegacyAddFlowSheet> {
 enum _V3AddRoutePage {
   picker,
   spendStep1,
-  spendStep2Stub,
+  spendStep2,
   addAgainSpend,
   legacyV2,
 }
 
-/// Top-level v3 `+` modal sheet flow (`V3.2c`) replacing `AddFlow.show` when
-/// `v3ShellProvider` is `true`.
+/// Top-level v3 `+` modal sheet flow (`V3.2c` – `V3.2e`) replacing `AddFlow.show`
+/// when `v3ShellProvider` is `true`.
 class V3AddFlow extends StatefulWidget {
   static const ValueKey<String> flowKey = ValueKey<String>('v3_add_flow');
 
@@ -490,6 +491,7 @@ class V3AddFlow extends StatefulWidget {
   final V3AddType? initialType;
   final LocalExpense? initialRepeatExpense;
   final V3ToastHostState? toastHost;
+  final VoidCallback? onNavigateToSpends;
 
   const V3AddFlow({
     super.key,
@@ -497,6 +499,7 @@ class V3AddFlow extends StatefulWidget {
     this.initialType,
     this.initialRepeatExpense,
     this.toastHost,
+    this.onNavigateToSpends,
   });
 
   /// Presents the v3 `+` picker (or an initial destination) over [V3Colors.scrim].
@@ -505,8 +508,15 @@ class V3AddFlow extends StatefulWidget {
     DateTime? anchor,
     V3AddType? initialType,
     LocalExpense? initialRepeatExpense,
+    VoidCallback? onNavigateToSpends,
   }) {
     final capturedToastHost = V3ToastHost.maybeOf(context);
+    final resolvedNavigateToSpends = onNavigateToSpends ??
+        () {
+          if (context.mounted) {
+            AppShell.maybeNavigateTo(context, 'expenses');
+          }
+        };
     return V3Sheet.show<String>(
       context: context,
       barrierDismissible: true,
@@ -517,6 +527,7 @@ class V3AddFlow extends StatefulWidget {
         initialType: initialType,
         initialRepeatExpense: initialRepeatExpense,
         toastHost: capturedToastHost,
+        onNavigateToSpends: resolvedNavigateToSpends,
       ),
     );
   }
@@ -530,6 +541,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
   V3AddType? _selectedType;
   LocalExpense? _repeatExpense;
   V3SpendStep1Draft? _spendDraft;
+  V3SpendStep2Draft? _spendStep2Draft;
 
   @override
   void initState() {
@@ -556,6 +568,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _selectedType = null;
       _repeatExpense = null;
       _spendDraft = null;
+      _spendStep2Draft = null;
     });
   }
 
@@ -563,6 +576,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
     setState(() {
       _selectedType = type;
       _spendDraft = null;
+      _spendStep2Draft = null;
       _page = type == V3AddType.spend
           ? _V3AddRoutePage.spendStep1
           : _V3AddRoutePage.legacyV2;
@@ -570,10 +584,9 @@ class _V3AddFlowState extends State<V3AddFlow> {
   }
 
   void _advanceToSpendStep2(V3SpendStep1Draft draft) {
-    if (!kDebugMode) return;
     setState(() {
       _spendDraft = draft;
-      _page = _V3AddRoutePage.spendStep2Stub;
+      _page = _V3AddRoutePage.spendStep2;
     });
   }
 
@@ -612,17 +625,23 @@ class _V3AddFlowState extends State<V3AddFlow> {
           onClose: _closeDialog,
           onNext: _advanceToSpendStep2,
         );
-      case _V3AddRoutePage.spendStep2Stub:
-        return V3AddSpendStep2DebugStub(
-          draft: _spendDraft!,
+      case _V3AddRoutePage.spendStep2:
+        return V3AddSpendStep2Sheet(
+          step1Draft: _spendDraft!,
+          initialStep2Draft: _spendStep2Draft,
+          anchor: widget.anchor,
           onBack: _returnToSpendStep1,
+          onStep2Changed: (next) => _spendStep2Draft = next,
           onClose: _closeDialog,
+          onNavigateToSpends: widget.onNavigateToSpends,
+          toastHost: widget.toastHost,
         );
       case _V3AddRoutePage.addAgainSpend:
         return V3AddAgainSpendSheet(
           sourceExpense: _repeatExpense!,
           onBack: _openedAtPicker ? _returnToPicker : null,
           onClose: _closeDialog,
+          onNavigateToSpends: widget.onNavigateToSpends,
           toastHost: widget.toastHost,
         );
       case _V3AddRoutePage.legacyV2:
