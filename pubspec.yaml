@@ -94,6 +94,7 @@ flutter:
     - assets/fonts/OFL-Urbanist.txt
     - assets/fonts/OFL-SpaceMonoCove.txt
     - assets/v3/icons/
+    - assets/v3/icons_primary/
 
   fonts:
     - family: LibreBodoni

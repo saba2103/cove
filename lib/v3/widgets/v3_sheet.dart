@@ -119,6 +119,34 @@ class _V3SheetState extends State<V3Sheet> {
     }
   }
 
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (widget.onDismiss == null ||
+        notification.depth != 0 ||
+        notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+
+    if (notification is OverscrollNotification &&
+        notification.metrics.pixels <= 0.0 &&
+        notification.overscroll < 0.0) {
+      setState(() {
+        _dragging = true;
+        _dragOffset = (_dragOffset - notification.overscroll).clamp(
+          0.0,
+          double.infinity,
+        );
+      });
+      return false;
+    }
+
+    if (notification is ScrollEndNotification && _dragging) {
+      _handleDragEnd(notification.dragDetails ?? DragEndDetails());
+      return false;
+    }
+
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -176,12 +204,15 @@ class _V3SheetState extends State<V3Sheet> {
                       else
                         const SizedBox(height: V3Space.md),
                       Flexible(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.only(
-                            left: V3Space.pageMargin,
-                            right: V3Space.pageMargin,
-                            bottom: V3Space.sheetBottom + safeBottom,
-                          ),
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: _handleScrollNotification,
+                          child: SingleChildScrollView(
+                            physics: const ClampingScrollPhysics(),
+                            padding: EdgeInsets.only(
+                              left: V3Space.pageMargin,
+                              right: V3Space.pageMargin,
+                              bottom: V3Space.sheetBottom + safeBottom,
+                            ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -212,7 +243,8 @@ class _V3SheetState extends State<V3Sheet> {
                                 const SizedBox(height: V3Space.md),
                               ],
                               widget.child,
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

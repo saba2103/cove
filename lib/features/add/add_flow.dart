@@ -67,10 +67,32 @@ class AddFlow extends ConsumerStatefulWidget {
   /// Optional carried line pill on the active step when repeating via Again (§6).
   final String? initialCarriedLine;
 
+  /// When `true`, renders only the inner step content inside a v3
+  /// `V3AddSheetFrame` without wrapping in [CoveSheet] or duplicating the
+  /// top-bar back/close chrome (`V3.2c` item 1).
+  final bool embeddedInV3Frame;
+
+  /// Controller allowing a hosting `V3AddSheetFrame` to step back inside
+  /// multi-step embedded flows.
+  final V3EmbeddedAddFlowController? embeddedController;
+
+  /// Called when back is pressed from step 1 while [embeddedInV3Frame] is `true`.
+  final VoidCallback? onEmbeddedBackFromRoot;
+
+  /// Reports `(isDirty, stepNumber, totalSteps, canStepBackInside)` to the
+  /// hosting `V3AddSheetFrame` for its header readout and `"Discard this?"` guard.
+  final void Function({
+    required bool isDirty,
+    required int stepNumber,
+    required int totalSteps,
+    required bool canStepBackInside,
+  })? onEmbeddedStateChanged;
+
   static const double _kTileBorderWidth = 1.0; // (literal) 1dp picker tile border
   static const double _kInputUnderlineHeight = 1.5; // (literal) 1.5dp text input underline
   static const double _kRepeatIconSize = 18.0; // (literal) 18dp Again icon
   static const double _kViewportReserve = 96.0; // (literal) top sheet headroom
+  static const double _kV3EmbeddedReserve = 210.0; // (literal) v3 sheet grabber + header + bottom reserve
 
   const AddFlow({
     super.key,
@@ -86,6 +108,10 @@ class AddFlow extends ConsumerStatefulWidget {
     this.initialIsAdded = false,
     this.againSummary,
     this.initialCarriedLine,
+    this.embeddedInV3Frame = false,
+    this.embeddedController,
+    this.onEmbeddedBackFromRoot,
+    this.onEmbeddedStateChanged,
   });
 
   /// Presents the unified Add flow on a modal [CoveSheet].
@@ -131,6 +157,25 @@ class AddAgainSummary {
     required this.lastReadout,
     this.onTap,
   });
+}
+
+/// Handle used by `V3LegacyAddFlowSheet` (`V3.2c`) to trigger step-back inside
+/// an embedded [AddFlow].
+class V3EmbeddedAddFlowController {
+  bool Function()? _onBack;
+
+  void _attach(bool Function() onBack) {
+    _onBack = onBack;
+  }
+
+  void _detach(bool Function() onBack) {
+    if (identical(_onBack, onBack)) {
+      _onBack = null;
+    }
+  }
+
+  /// Steps back inside the embedded [AddFlow]; returns `true` when consumed.
+  bool goBack() => _onBack?.call() ?? false;
 }
 
 class _AddFlowState extends ConsumerState<AddFlow> {
@@ -184,11 +229,16 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     _isAdded = widget.initialIsAdded;
     _againCarriedLine = widget.initialCarriedLine;
     _startedFromAgain = widget.initialCarriedLine != null;
+    widget.embeddedController?._attach(_handleEmbeddedBackRequest);
   }
 
   @override
   void didUpdateWidget(covariant AddFlow oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.embeddedController != widget.embeddedController) {
+      oldWidget.embeddedController?._detach(_handleEmbeddedBackRequest);
+      widget.embeddedController?._attach(_handleEmbeddedBackRequest);
+    }
     if (widget.initialDraft != oldWidget.initialDraft ||
         widget.initialStepIndex != oldWidget.initialStepIndex ||
         widget.initialKind != oldWidget.initialKind ||
@@ -222,9 +272,45 @@ class _AddFlowState extends ConsumerState<AddFlow> {
 
   @override
   void dispose() {
+    widget.embeddedController?._detach(_handleEmbeddedBackRequest);
     _textController.dispose();
     _newCategoryController.dispose();
     super.dispose();
+  }
+
+  bool _canStepBackInternally() {
+    if (_isAdded) return false;
+    if (_addingNewCategory) return true;
+    if (_editingFromReview && _draft != null && _draft!.isComplete) return true;
+    if (_startedFromAgain) return false;
+    return _stepIndex > 0;
+  }
+
+  bool _computeEmbeddedDirty() {
+    if (_isAdded) return false;
+    if (_stepIndex > 0) return true;
+    final d = _draft;
+    if (d == null) return false;
+    return switch (d) {
+      ExpenseDraft() =>
+        (d.amount != null && d.amount! > 0) || d.title.trim().isNotEmpty,
+      EventDraft() => d.title.trim().isNotEmpty,
+      TaskDraft() =>
+        d.title.trim().isNotEmpty ||
+            (d.newListName != null && d.newListName!.trim().isNotEmpty),
+      HabitDraft() => d.name.trim().isNotEmpty,
+      CommitmentDraft() =>
+        d.name.trim().isNotEmpty || (d.amount != null && d.amount! > 0),
+      RoutineDraft() => d.title.trim().isNotEmpty,
+      _ => false,
+    };
+  }
+
+  bool _handleEmbeddedBackRequest() {
+    if (!_canStepBackInternally()) return false;
+    final ctx = _buildFlowContext();
+    _handleBack(ctx);
+    return true;
   }
 
   AddFlowContext _buildFlowContext() {
@@ -505,6 +591,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
         _againCarriedLine = null;
         _toastMessage = null;
       });
+    } else if (widget.embeddedInV3Frame &&
+        widget.onEmbeddedBackFromRoot != null) {
+      widget.onEmbeddedBackFromRoot!();
     } else {
       Navigator.of(context).maybePop();
     }
@@ -1351,18 +1440,27 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final mediaSize = MediaQuery.sizeOf(context);
     final verticalInset =
         CovePageInsets.topOf(context) + CovePageInsets.bottomOf(context);
-    final maxScrollableHeight = (mediaSize.height -
-            verticalInset -
-            AddFlow._kViewportReserve)
-        .clamp(200.0, double.infinity);
+    final reserve = widget.embeddedInV3Frame
+        ? AddFlow._kV3EmbeddedReserve
+        : AddFlow._kViewportReserve;
+    final maxScrollableHeight =
+        (mediaSize.height - verticalInset - reserve).clamp(200.0, double.infinity);
 
-    return CoveSheet(
-      isMidCommit: true,
-      child: SizedBox(
-        height: maxScrollableHeight,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    if (widget.embeddedInV3Frame) {
+      widget.onEmbeddedStateChanged?.call(
+        isDirty: _computeEmbeddedDirty(),
+        stepNumber: stepNumber,
+        totalSteps: totalSteps,
+        canStepBackInside: _canStepBackInternally(),
+      );
+    }
+
+    final innerColumn = SizedBox(
+      height: maxScrollableHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.embeddedInV3Frame) ...[
             // 1. Top row: Back (hidden after Added), KIND · STEP OF TOTAL, Close
             Row(
               children: [
@@ -1399,94 +1497,103 @@ class _AddFlowState extends ConsumerState<AddFlow> {
               ],
             ),
             const SizedBox(height: CoveSpace.sm),
+          ],
 
-            // 2. Progress segments
-            AddProgressSegments(
-              currentStep: stepNumber,
-              totalSteps: totalSteps,
+          // 2. Progress segments
+          AddProgressSegments(
+            currentStep: stepNumber,
+            totalSteps: totalSteps,
+          ),
+
+          // 3. Answered crumbs (pinned at 1.0x; scrolls with body when scaled)
+          if (!isScaled && !_isAdded && crumbs.isNotEmpty) ...[
+            const SizedBox(height: CoveSpace.md),
+            AddCrumbs(
+              crumbs: crumbs,
+              onSelectStep: (targetIdx) => _goToStep(targetIdx),
             ),
+          ],
 
-            // 3. Answered crumbs (pinned at 1.0x; scrolls with body when scaled)
-            if (!isScaled && !_isAdded && crumbs.isNotEmpty) ...[
-              const SizedBox(height: CoveSpace.md),
-              AddCrumbs(
-                crumbs: crumbs,
-                onSelectStep: (targetIdx) => _goToStep(targetIdx),
-              ),
-            ],
+          SizedBox(height: isScaled ? CoveSpace.md : CoveSpace.lg),
 
-            SizedBox(height: isScaled ? CoveSpace.md : CoveSpace.lg),
-
-            // 4–5. Question heading + Step body (scrolls inside fixed-height sheet)
-            Expanded(
-              child: SingleChildScrollView(
-                key: const ValueKey('add_flow_step_scroll'),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (isScaled && !_isAdded && crumbs.isNotEmpty) ...[
-                      AddCrumbs(
-                        crumbs: crumbs,
-                        onSelectStep: (targetIdx) => _goToStep(targetIdx),
-                      ),
-                      const SizedBox(height: CoveSpace.lg),
-                    ],
-                    Text(
-                      question,
-                      textAlign: TextAlign.center,
-                      style: CoveType.title.copyWith(color: cv.textPrimary),
+          // 4–5. Question heading + Step body (scrolls inside fixed-height sheet)
+          Expanded(
+            child: SingleChildScrollView(
+              key: const ValueKey('add_flow_step_scroll'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isScaled && !_isAdded && crumbs.isNotEmpty) ...[
+                    AddCrumbs(
+                      crumbs: crumbs,
+                      onSelectStep: (targetIdx) => _goToStep(targetIdx),
                     ),
                     const SizedBox(height: CoveSpace.lg),
-                    _buildStepBody(context, ctx, step),
-                    if (_toastMessage != null) ...[
-                      const SizedBox(height: CoveSpace.md),
-                      _buildToastBanner(context),
-                    ],
                   ],
-                ),
+                  Text(
+                    question,
+                    textAlign: TextAlign.center,
+                    style: CoveType.title.copyWith(color: cv.textPrimary),
+                  ),
+                  const SizedBox(height: CoveSpace.lg),
+                  _buildStepBody(context, ctx, step),
+                  if (_toastMessage != null) ...[
+                    const SizedBox(height: CoveSpace.md),
+                    _buildToastBanner(context),
+                  ],
+                ],
               ),
             ),
+          ),
 
-            SizedBox(height: isScaled ? CoveSpace.md : CoveSpace.lg),
+          SizedBox(height: isScaled ? CoveSpace.md : CoveSpace.lg),
 
-            // 6. Step foot (pinned at bottom)
-            if (_isAdded)
-              AddStepFoot(
-                secondaryLabel: 'Add another',
-                onSecondaryTap: () => _handleAddAnother(ctx),
-                primaryLabel: 'Done',
-                showArrow: false,
-                enabled: true,
-                onPrimaryTap: () => Navigator.of(context).maybePop('added'),
-              )
-            else if (isReview)
-              AddStepFoot(
-                visibility: visibility,
-                onToggleVisibility: _canToggleVisibility()
-                    ? () => _toggleDraftPrivacy(ctx)
-                    : null,
-                primaryLabel:
-                    'Add ${_kindDisplayName(_activeKind!).toLowerCase()}',
-                showArrow: false,
-                enabled: _draft!.isComplete && !_isSubmitting,
-                onPrimaryTap:
-                    _isSubmitting ? null : () => _handleCommit(ctx),
-              )
-            else
-              AddStepFoot(
-                visibility: visibility,
-                onToggleVisibility: _canToggleVisibility()
-                    ? () => _toggleDraftPrivacy(ctx)
-                    : null,
-                primaryLabel: 'Next',
-                showArrow: true,
-                enabled: _draft!.isAnswered(step),
-                onPrimaryTap: () => _advanceStep(ctx),
-              ),
-          ],
-        ),
+          // 6. Step foot (pinned at bottom)
+          if (_isAdded)
+            AddStepFoot(
+              secondaryLabel: 'Add another',
+              onSecondaryTap: () => _handleAddAnother(ctx),
+              primaryLabel: 'Done',
+              showArrow: false,
+              enabled: true,
+              onPrimaryTap: () => Navigator.of(context).maybePop('added'),
+            )
+          else if (isReview)
+            AddStepFoot(
+              visibility: visibility,
+              onToggleVisibility: _canToggleVisibility()
+                  ? () => _toggleDraftPrivacy(ctx)
+                  : null,
+              primaryLabel:
+                  'Add ${_kindDisplayName(_activeKind!).toLowerCase()}',
+              showArrow: false,
+              enabled: _draft!.isComplete && !_isSubmitting,
+              onPrimaryTap:
+                  _isSubmitting ? null : () => _handleCommit(ctx),
+            )
+          else
+            AddStepFoot(
+              visibility: visibility,
+              onToggleVisibility: _canToggleVisibility()
+                  ? () => _toggleDraftPrivacy(ctx)
+                  : null,
+              primaryLabel: 'Next',
+              showArrow: true,
+              enabled: _draft!.isAnswered(step),
+              onPrimaryTap: () => _advanceStep(ctx),
+            ),
+        ],
       ),
+    );
+
+    if (widget.embeddedInV3Frame) {
+      return innerColumn;
+    }
+
+    return CoveSheet(
+      isMidCommit: true,
+      child: innerColumn,
     );
   }
 

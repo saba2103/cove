@@ -59,3 +59,19 @@
 ## 5. Five Canonical State Fixtures (`V3SpendFixtures`)
 
 [`lib/v3/spends/spend_fixtures.dart`](../lib/v3/spends/spend_fixtures.dart) provides deterministic offline fixtures and `ProviderScope` overrides for all five Rule 5 states: `today` (`Wed 21 Oct`), `dayOne` (`Mon 1 Jun`), `missedPayment` (`Mon 26 Oct`), `overBudget` (`Fri 30 Oct`), and `monthEnd` (`Sun 1 Nov`, with September budget-held and October over-budget history).
+
+---
+
+## 6. The `+` Picker, Shared Add Sheet Frame & `"Add again"` (`V3.2c`)
+
+*Code:* [`lib/v3/add/`](../lib/v3/add/), [`lib/v3/widgets/v3_keypad.dart`](../lib/v3/widgets/v3_keypad.dart), [`lib/v3/widgets/v3_primary_icons.dart`](../lib/v3/widgets/v3_primary_icons.dart)
+
+1. **`v3Shell` Routing**:
+   - When `v3ShellProvider` is `true`, tapping the detached burnt `+` button in `AppShell` opens `V3AddFlow.show(...)` inside `V3Shell`'s `V3ToastHost` scope. When `v3ShellProvider` is `false`, `AddFlow.show(...)` (v2) opens unchanged.
+2. **Temporary Hosting of `Saving`, `Plan`, and `To-do`**:
+   - Only `Spend` is rebuilt in Phase 2 (`V3.2c`–`V3.2e`). Until Savings (Phase 5) and Time/Lists (Phase 6) land, tapping `Saving`, `Plan`, or `To-do` on `V3AddPickerSheet` opens the existing v2 `AddFlow` (`Saving -> AddKind.commitment`, `Plan -> AddKind.event`, `To-do -> AddKind.task`) embedded inside `V3AddSheetFrame` (`embeddedInV3Frame: true`).
+3. **Header & `"Discard this?"` Guard**:
+   - `V3AddSheetFrame` provides `<` (`48×48dp` back target), optional isometric `V3PrimaryIcon` + `"New spend · 1/2"` / `"New saving"` / `"New plan"` / `"New to-do"` (`typeIcon` omitted on `"Add again"` to match Figma `486:15859`), drag-down to close, and `V3DiscardConfirmSheet` (`"Discard this?"` with `"Discard"` / `"Keep it"` compact pills) whenever unsaved input exists.
+4. **`"Add again"` (`486:15859`) & `"Added already?"` (`486:16202`)**:
+   - `"Add again"` on the `+` picker reads `v3RepeatableSpendsProvider` (top 3 deduplicated day-to-day spends from `LocalExpenses`; hidden when empty on Day one) with zero extra stored metadata.
+   - Tapping a row opens `V3AddAgainSpendSheet` prefilled with `title`, `<Category> · <who> · <how>`, empty starting amount (`₹0` + `burnt` caret), `"Last time ₹<amount>"` (plus live `V3.2b` budget warning notes as digits are typed; `"Money left"` omitted until Phase 3), `V3Keypad`, `"Save spend"` + `3.2s` Undo toast, and `V3SameSpendSheet` duplicate detection.

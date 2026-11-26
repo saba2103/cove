@@ -40,6 +40,7 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/sync/sync_engine.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
+import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -627,13 +628,16 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('detached + button opens existing AddFlow', (tester) async {
+    testWidgets('detached + button opens v3 Add picker when v3Shell is on and v2 AddFlow when off', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.runAsync(() => V3PrimaryIcons.precacheAll());
 
       await withClock(Clock.fixed(_kFixedNow), () async {
+        // 1. Flag ON -> opens v3 Add picker sheet.
         await tester.pumpWidget(
           ProviderScope(
+            key: const ValueKey('scope_v3_on'),
             overrides: _buildShellOverrides(v3Enabled: true),
             child: const CoveApp(homeOverride: AppShell()),
           ),
@@ -643,7 +647,31 @@ void main() {
         await tester.tap(find.byKey(V3Nav.addKey));
         await tester.pumpAndSettle();
 
+        expect(find.byType(V3AddFlow), findsOneWidget);
+        expect(find.byType(V3AddPickerSheet), findsOneWidget);
+        expect(find.text('What are you adding?'), findsOneWidget);
+        expect(find.byType(AddFlow), findsNothing);
+
+        // Close v3 sheet via grabber.
+        await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3AddPickerSheet), findsNothing);
+
+        // 2. Flag OFF -> keeps v2 AddFlow untouched.
+        await tester.pumpWidget(
+          ProviderScope(
+            key: const ValueKey('scope_v3_off'),
+            overrides: _buildShellOverrides(v3Enabled: false),
+            child: const CoveApp(homeOverride: AppShell()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('cove_bar_add_orb')));
+        await tester.pumpAndSettle();
+
         expect(find.byType(AddFlow), findsOneWidget);
+        expect(find.byType(V3AddFlow), findsNothing);
       });
 
       await tester.pumpWidget(const SizedBox.shrink());

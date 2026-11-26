@@ -158,11 +158,15 @@ abstract final class V3Space {
   /// Inner padding of Home widget cards, chip horizontal padding (486:14108), and sheet grabber bottom gap (486:14077).
   static const double cardPadding = 14.0;
   static const double md = 16.0;
+  /// Vertical gap below What are you adding? in the + picker (486:11904).
+  static const double pickerGap = 18.0;
   /// Horizontal padding inside the 42dp toast pill (486:16377).
   static const double toastHorizontal = 18.0;
   /// Horizontal page margin (353dp content at 393dp frame width) and floating nav bottom margin.
   static const double pageMargin = 20.0;
   static const double lg = 24.0;
+  /// Top spacing above Add again in the + picker (486:11922).
+  static const double pickerSectionTop = 28.0;
   static const double xl = 32.0;
   /// Bottom padding inside v3 sheets (486:11901, 486:14076).
   static const double sheetBottom = 34.0;
@@ -182,6 +186,8 @@ abstract final class V3Size {
   static const double iconStroke = 1.5;
   /// Overlap ring separating stacked avatars (486:11467).
   static const double avatarRing = 2.0;
+  /// Width of the burnt vertical caret next to typed hero amounts (486:15485, 486:15872).
+  static const double caretWidth = 2.0;
   /// Track stroke width of V3ArcGauge (486:11155).
   static const double arcTrackStroke = 2.0;
   /// Burnt event pin stroke width in V3TimeStrip (486:11084).
@@ -200,6 +206,8 @@ abstract final class V3Size {
   static const double linkArrow = 14.0;
   /// Row and menu trailing chevron size (486:8120, 486:11969).
   static const double chevron = 16.0;
+  /// Back chevron and repeat-row glyph size in v3 Add sheets (486:11926, 486:15472, 486:15862).
+  static const double addHeaderChevron = 18.0;
   /// Default circle diameter in V3WeekDots (486:11302).
   static const double weekDot = 16.0;
   /// Inline widget/who-paid avatar diameter (486:11065, 486:8452).
@@ -242,16 +250,24 @@ abstract final class V3Size {
   static const double splitBarsStep = 42.0;
   /// Height of the Section header component below its 1dp ink rule (486:7987).
   static const double sectionHeight = 44.0;
+  /// Height of the burnt vertical caret next to typed hero amounts (486:15485, 486:15872).
+  static const double caretHeight = 44.0;
   /// Centred flame glyph size inside V3DayRing (486:11295).
   static const double flameGlyph = 46.0;
   /// Minimum accessible interactive target height/width (>= 44dp handoff floor).
   static const double minTapTarget = 48.0;
+  /// Primary isometric icon standard size (486:8641, 486:25577).
+  static const double primaryIcon = 48.0;
   /// Side-by-side sheet action button height (486:14144, 486:14146).
   static const double buttonCompactHeight = 48.0;
+  /// Visual height of a V3Keypad key row (>= 44dp target floor; 486:15502, 486:15876).
+  static const double keypadKeyHeight = 50.0;
   /// Active black pill height inside the floating nav bar (486:7999).
   static const double navIndicatorHeight = 52.0;
   /// Primary and secondary full-width CTA button height (486:14126, handoff size.button 54).
   static const double buttonHeight = 54.0;
+  /// Primary isometric icon size inside + picker type tiles (486:11907).
+  static const double pickerTileIcon = 54.0;
   /// Minimum top page reveal above full-height sheets (486:16387).
   static const double sheetTopClearance = 54.0;
   /// Minimum height of a single-line v3 list row.
@@ -274,6 +290,8 @@ abstract final class V3Size {
   static const double spentTrackHeight = 77.0;
   /// Outer diameter of V3DayRing (486:11294).
   static const double dayRing = 85.0;
+  /// Height of the four white + picker type tiles (486:11906).
+  static const double pickerTileHeight = 120.0;
   /// Small illustration slot size (handoff components.md S 64).
   static const double illustrationSmall = 64.0;
   /// Medium day-one illustration slot size (handoff components.md M 140).
@@ -471,6 +489,15 @@ abstract final class V3TypeTokens {
     fontWeight: FontWeight.w500,
     height: 1.181818,
     letterSpacing: -1.76,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Add-sheet hero keypad amount figure (SpaceMonoCove Regular 64, tracking -3.20dp; U+20B9 rendered at 50%; 486:15482, 486:15873).
+  static const TextStyle monoAmountInput = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 64.0,
+    fontWeight: FontWeight.w400,
+    height: 1.1875,
+    letterSpacing: -3.2,
     fontFeatures: [FontFeature.tabularFigures()],
   );
   /// Standard Row trailing amount (SpaceMonoCove Regular 17/20, -2% tracking; 486:7986, 486:13524, handoff rowAmount).

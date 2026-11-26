@@ -65,6 +65,9 @@ abstract final class V3Text {
   /// Big mono readout — SpaceMonoCove Medium `44`, tracking `-1.76` (`₹` at 50% via `CoveAmount`).
   static const TextStyle monoBig = V3TypeTokens.monoBig;
 
+  /// Add-sheet hero keypad amount figure — SpaceMonoCove Regular `64`, tracking `-3.20` (`₹` at 50%).
+  static const TextStyle monoAmountInput = V3TypeTokens.monoAmountInput;
+
   /// Standard Row trailing amount — SpaceMonoCove Regular `17/20`, `-2%` tracking (`486:7986`).
   static const TextStyle monoAmount = V3TypeTokens.monoAmount;
 
@@ -94,6 +97,7 @@ abstract final class V3Text {
     'monoWidget': monoWidget,
     'monoCard': monoCard,
     'monoBig': monoBig,
+    'monoAmountInput': monoAmountInput,
     'monoAmount': monoAmount,
     'monoRow': monoRow,
     'monoCaps': monoCaps,

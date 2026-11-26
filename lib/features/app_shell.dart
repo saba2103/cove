@@ -10,6 +10,7 @@ import '../core/widgets/cove_web_sidebar.dart';
 import '../sync/pending_delete_service.dart';
 import '../sync/providers/active_home_provider.dart';
 import '../sync/providers/cove_sync_providers.dart';
+import '../v3/add/v3_add.dart';
 import '../v3/shell/v3_shell.dart';
 import '../v3/theme/v3_tokens.dart';
 import '../v3/theme/v3_type.dart';
@@ -432,7 +433,8 @@ class _AppShellState extends ConsumerState<AppShell>
     }
   }
 
-  void _handleAddTap() {
+  void _handleAddTap([BuildContext? launchContext]) {
+    final targetContext = launchContext ?? context;
     final isV3Shell = ref.read(v3ShellProvider);
     if (!isV3Shell && _barState.mode == CoveFloatingBarMode.more) {
       setState(() {
@@ -445,7 +447,11 @@ class _AppShellState extends ConsumerState<AppShell>
     final anchor = isOnCalendarDay
         ? (_selectedCalendarDate ?? clock.now())
         : clock.now();
-    AddFlow.show(context, anchor: anchor);
+    if (isV3Shell) {
+      V3AddFlow.show(targetContext, anchor: anchor);
+    } else {
+      AddFlow.show(targetContext, anchor: anchor);
+    }
   }
 
   Widget? _buildV3DeepLinkOverride() {
@@ -707,6 +713,7 @@ class _AppShellState extends ConsumerState<AppShell>
               selected: _v3Place,
               onSelect: _handleV3PlaceSelect,
               onAdd: _handleAddTap,
+              onAddWithContext: _handleAddTap,
               selectedCalendarDate: _selectedCalendarDate,
               onSelectedCalendarDateChanged: (d) {
                 _selectedCalendarDate = d;

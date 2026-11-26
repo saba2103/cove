@@ -6,6 +6,7 @@ import '../../features/expenses/expenses_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../home/v3_home.dart';
 import '../theme/v3_tokens.dart';
+import '../widgets/v3_toast.dart';
 import 'v3_nav.dart';
 
 export 'v3_nav.dart';
@@ -30,6 +31,7 @@ class V3Shell extends StatefulWidget {
   final V3NavPlace selected;
   final ValueChanged<V3NavPlace> onSelect;
   final VoidCallback onAdd;
+  final ValueChanged<BuildContext>? onAddWithContext;
   final DateTime? selectedCalendarDate;
   final ValueChanged<DateTime>? onSelectedCalendarDateChanged;
   final Widget? v2OverrideChild;
@@ -40,6 +42,7 @@ class V3Shell extends StatefulWidget {
     required this.selected,
     required this.onSelect,
     required this.onAdd,
+    this.onAddWithContext,
     this.selectedCalendarDate,
     this.onSelectedCalendarDateChanged,
     this.v2OverrideChild,
@@ -134,30 +137,41 @@ class _V3ShellState extends State<V3Shell> {
     return Scaffold(
       key: V3Shell.shellKey,
       backgroundColor: V3Colors.bg,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: _buildActivePage(),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Semantics(
-              sortKey: const OrdinalSortKey(20.0),
-              container: true,
-              explicitChildNodes: true,
-              child: RepaintBoundary(
-                child: V3Nav(
-                  selected: widget.selected,
-                  onSelect: (place) => _handleSelectPlace(context, place),
-                  onAdd: widget.onAdd,
+      body: V3ToastHost(
+        aboveNavBar: true,
+        child: Builder(
+          builder: (innerContext) => Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: _buildActivePage(),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(20.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: RepaintBoundary(
+                    child: V3Nav(
+                      selected: widget.selected,
+                      onSelect: (place) => _handleSelectPlace(context, place),
+                      onAdd: () {
+                        if (widget.onAddWithContext != null) {
+                          widget.onAddWithContext!(innerContext);
+                        } else {
+                          widget.onAdd();
+                        }
+                      },
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

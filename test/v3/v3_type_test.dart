@@ -55,7 +55,7 @@ void main() {
   group('V3Text style invariants', () {
     test('every style is colourless, >= 12dp, and sets family/fallback/tabular features',
         () {
-      expect(V3Text.allStyles.length, 19);
+      expect(V3Text.allStyles.length, 20);
 
       final monoWeights = <FontWeight>{};
       for (final entry in V3Text.allStyles.entries) {
