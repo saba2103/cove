@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/expenses/expense_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/cove_sync_providers.dart';
@@ -59,6 +60,33 @@ final v3AllDayToDaySpendsProvider = Provider<List<LocalExpense>>((ref) {
     for (final exp in rawExpenses)
       if (!pendingIds.contains(exp.id) && isDayToDaySpend(exp)) exp,
   ]);
+});
+
+/// Categories outside the eight canonical [V3SpendCategory] entries (combining
+/// predefined v2 categories, user-saved [customCategoriesProvider], and any
+/// unmapped category strings found in [v3AllDayToDaySpendsProvider]), ordered
+/// by spend count descending (`PROMPTS-V3-PHASE2.md` Decisions).
+final v3UnmappedSpendCategoriesProvider = Provider<List<String>>((ref) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final custom = ref.watch(customCategoriesProvider);
+  return computeOrderedUnmappedSpendCategories(
+    expenses: allSpends,
+    customCategories: custom,
+  );
+});
+
+/// Single source of truth for Cove v3's spend category list (`PROMPTS-V3-PHASE2.md`
+/// Decisions): the eight v3 categories first in the frame's order
+/// ([V3SpendCategory.chipOrder]), followed by [v3UnmappedSpendCategoriesProvider]
+/// ordered by spend count descending.
+final v3SpendCategoriesProvider =
+    Provider<List<V3SpendCategoryOption>>((ref) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final custom = ref.watch(customCategoriesProvider);
+  return buildV3SpendCategoryOptions(
+    expenses: allSpends,
+    customCategories: custom,
+  );
 });
 
 /// Day-to-day spends filtered to a single `'YYYY-MM'` [month].

@@ -14,6 +14,7 @@ import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -571,7 +572,7 @@ void main() {
       expect(overRows.fold<int>(0, (s, r) => s + r.sharePercent), 100);
     });
 
-    test('maps legacy v2 category aliases and surfaces unmapped legacy names without dropping spends', () {
+    test('keeps legacy v2 and custom categories unmerged, orders others by spend count, and resolves v2 vs neutral mid colours', () {
       final now = DateTime(2026, 10, 15);
       final expenses = <LocalExpense>[
         _makeExpense(
@@ -616,30 +617,90 @@ void main() {
           category: 'Shopping',
           date: now,
         ),
+        _makeExpense(
+          id: '7',
+          title: 'Jacket',
+          amount: 800,
+          category: 'Shopping',
+          date: now,
+        ),
+        _makeExpense(
+          id: '8',
+          title: 'Notebook',
+          amount: 200,
+          category: 'General',
+          date: now,
+        ),
       ];
 
-      expect(resolveV3SpendCategory('Home & Utilities'), V3SpendCategory.home);
-      expect(resolveV3SpendCategory('Dining Out'), V3SpendCategory.eatingOut);
-      expect(resolveV3SpendCategory('Travel & Transport'), V3SpendCategory.travel);
-      expect(resolveV3SpendCategory('Health & Personal'), V3SpendCategory.health);
+      // Only the 8 v3 categories resolve to V3SpendCategory; legacy v2 names are never merged or remapped.
+      expect(resolveV3SpendCategory('Groceries'), V3SpendCategory.groceries);
       expect(resolveV3SpendCategory('eatingOut'), V3SpendCategory.eatingOut);
+      expect(resolveV3SpendCategory('Home & Utilities'), isNull);
+      expect(resolveV3SpendCategory('Dining Out'), isNull);
+      expect(resolveV3SpendCategory('Travel & Transport'), isNull);
+      expect(resolveV3SpendCategory('Health & Personal'), isNull);
       expect(resolveV3SpendCategory('Entertainment'), isNull);
       expect(resolveV3SpendCategory('Shopping'), isNull);
+      expect(resolveV3SpendCategory('General'), isNull);
 
       final unmapped = findUnmappedSpendCategories(expenses);
-      expect(unmapped, <String>{'Entertainment', 'Shopping'});
+      expect(
+        unmapped,
+        <String>{
+          'Home & Utilities',
+          'Dining Out',
+          'Travel & Transport',
+          'Health & Personal',
+          'Entertainment',
+          'Shopping',
+          'General',
+        },
+      );
+
+      // Unified category list: 8 v3 in frame order first, then others by spend count desc.
+      final options = buildV3SpendCategoryOptions(
+        expenses: expenses,
+        customCategories: const <String>['Books'],
+      );
+      expect(
+        options.take(8).map((o) => o.label).toList(),
+        <String>[
+          'Groceries',
+          'Home',
+          'Eating out',
+          'Pets',
+          'Health',
+          'Fuel',
+          'Travel',
+          'Gifts',
+        ],
+      );
+      // Shopping has 2 spends, so it leads the non-v3 tail; Books has 0 spends so it trails 1-spend items.
+      final others = options.skip(8).toList();
+      expect(others.first.label, 'Shopping');
+      expect(others.first.spendCount, 2);
+      expect(others.last.label, 'Books');
+      expect(others.last.spendCount, 0);
+
+      // Colours: custom/General with no v2 hue use neutral V3Colors.mid (never an invented hue).
+      expect(resolveV3SpendCategoryColor('General'), V3Colors.mid);
+      expect(resolveV3SpendCategoryColor('Books'), V3Colors.mid);
+      expect(resolveV3SpendCategoryMarkColor('General'), V3Colors.midMark);
+      expect(resolveV3SpendCategoryColor('Entertainment'), isNot(V3Colors.mid));
+      expect(resolveV3SpendCategoryColor('Shopping'), isNot(V3Colors.mid));
 
       final rows = computeCategorySpendRows(
         monthSpends: expenses,
         monthBudget: _makeBudget(
-          categories: const <String, double>{'eatingOut': 500},
+          categories: const <String, double>{'Dining Out': 500},
         ),
       );
-      expect(rows.fold<double>(0.0, (s, r) => s + r.total), 4000.0);
+      expect(rows.fold<double>(0.0, (s, r) => s + r.total), 5000.0);
       expect(rows.fold<int>(0, (s, r) => s + r.sharePercent), 100);
-      final eatingRow = rows.firstWhere((r) => r.label == 'Eating out');
-      expect(eatingRow.isOverBudget, isTrue);
-      expect(eatingRow.overAmount, 100);
+      final diningRow = rows.firstWhere((r) => r.label == 'Dining Out');
+      expect(diningRow.isOverBudget, isTrue);
+      expect(diningRow.overAmount, 100);
     });
   });
 

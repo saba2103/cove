@@ -25,6 +25,11 @@ class V3Sheet extends StatefulWidget {
   final VoidCallback? onDismiss;
   final Color backgroundColor;
 
+  /// Horizontal inset applied around [child] (`V3Space.pageMargin` `20dp` by
+  /// default; set to `0` when [child] contains full-bleed horizontal scroll
+  /// strips such as Step 1's category chips).
+  final double childHorizontalPadding;
+
   const V3Sheet({
     super.key,
     this.capsLabel,
@@ -34,6 +39,7 @@ class V3Sheet extends StatefulWidget {
     this.showGrabber = true,
     this.onDismiss,
     this.backgroundColor = V3Colors.bg,
+    this.childHorizontalPadding = V3Space.pageMargin,
   });
 
   /// Presents a modal [V3Sheet] over [V3Colors.scrim] respecting Reduce Motion.
@@ -209,40 +215,61 @@ class _V3SheetState extends State<V3Sheet> {
                           child: SingleChildScrollView(
                             physics: const ClampingScrollPhysics(),
                             padding: EdgeInsets.only(
-                              left: V3Space.pageMargin,
-                              right: V3Space.pageMargin,
                               bottom: V3Space.sheetBottom + safeBottom,
                             ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (widget.topBar != null) ...[
-                                widget.topBar!,
-                                const SizedBox(height: V3Space.gridGap),
-                              ],
-                              if (widget.capsLabel != null) ...[
-                                Text(
-                                  widget.capsLabel!.toUpperCase(),
-                                  style: V3Text.widgetCaps.copyWith(
-                                    color: V3Colors.graphite,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (widget.topBar != null) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: V3Space.pageMargin,
+                                    ),
+                                    child: widget.topBar!,
                                   ),
-                                ),
-                                const SizedBox(height: V3Space.sm),
-                              ],
-                              if (widget.title != null) ...[
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    widget.title!,
-                                    style: V3Text.sheetTitle.copyWith(
-                                      color: V3Colors.ink,
+                                  const SizedBox(height: V3Space.gridGap),
+                                ],
+                                if (widget.capsLabel != null) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: V3Space.pageMargin,
+                                    ),
+                                    child: Text(
+                                      widget.capsLabel!.toUpperCase(),
+                                      style: V3Text.widgetCaps.copyWith(
+                                        color: V3Colors.graphite,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: V3Space.md),
-                              ],
-                              widget.child,
+                                  const SizedBox(height: V3Space.sm),
+                                ],
+                                if (widget.title != null) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: V3Space.pageMargin,
+                                    ),
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        widget.title!,
+                                        style: V3Text.sheetTitle.copyWith(
+                                          color: V3Colors.ink,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: V3Space.md),
+                                ],
+                                if (widget.childHorizontalPadding > 0.0)
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: widget.childHorizontalPadding,
+                                    ),
+                                    child: widget.child,
+                                  )
+                                else
+                                  widget.child,
                               ],
                             ),
                           ),

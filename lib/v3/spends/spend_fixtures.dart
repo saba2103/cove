@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../../features/auth/auth_controller.dart';
+import '../../features/expenses/expense_controller.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
@@ -137,6 +138,7 @@ class V3SpendFixture {
     String? selectedMonth,
     bool v3ShellEnabled = true,
     Set<String> pendingDeleteExpenseIds = const <String>{},
+    List<String> customCategories = const <String>[],
   }) {
     return <Override>[
       homeClockNowProvider.overrideWithValue(now),
@@ -156,6 +158,9 @@ class V3SpendFixture {
       ),
       monthlyBudgetProvider.overrideWith(
         () => _FixedMonthlyBudgetNotifier(home.monthlyBudget),
+      ),
+      customCategoriesProvider.overrideWith(
+        () => _FixedCustomCategoriesNotifier(customCategories),
       ),
       activeHomeBudgetMonthsProvider.overrideWithValue(
         AsyncData<List<LocalBudgetMonth>>(budgetRows),
@@ -238,6 +243,14 @@ class _FixedMonthlyBudgetNotifier extends MonthlyBudgetNotifier {
 
   @override
   double? build() => initial;
+}
+
+class _FixedCustomCategoriesNotifier extends CustomCategoriesNotifier {
+  final List<String> initial;
+  _FixedCustomCategoriesNotifier(this.initial);
+
+  @override
+  List<String> build() => List<String>.unmodifiable(initial);
 }
 
 class _FixedSelectedSpendMonthNotifier extends V3SelectedSpendMonthNotifier {

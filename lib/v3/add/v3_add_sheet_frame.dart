@@ -143,6 +143,10 @@ class V3AddSheetFrame extends StatefulWidget {
   /// system Back (`true` if consumed by an inner step).
   final bool Function()? onTryStepBack;
 
+  /// Horizontal inset applied around [child] inside [V3Sheet] (`20dp` by default;
+  /// pass `0` when [child] renders full-bleed horizontal strips).
+  final double bodyHorizontalPadding;
+
   final Widget child;
 
   const V3AddSheetFrame({
@@ -155,6 +159,7 @@ class V3AddSheetFrame extends StatefulWidget {
     this.onCloseConfirmed,
     this.interceptSystemBack = true,
     this.onTryStepBack,
+    this.bodyHorizontalPadding = V3Space.pageMargin,
     required this.child,
   });
 
@@ -306,6 +311,7 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
       key: V3AddSheetFrame.frameKey,
       topBar: _buildHeader(context),
       onDismiss: requestClose,
+      childHorizontalPadding: widget.bodyHorizontalPadding,
       child: widget.child,
     );
 

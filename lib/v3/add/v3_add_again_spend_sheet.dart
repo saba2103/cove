@@ -169,6 +169,7 @@ class V3AddAgainSpendSheet extends ConsumerStatefulWidget {
 
 class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
   late String _rawAmount;
+  int _shakeTrigger = 0;
   bool _saving = false;
 
   @override
@@ -181,6 +182,10 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
 
   void _handleDigit(int digit) {
     final result = applyV3KeypadDigit(_rawAmount, digit);
+    if (result.exceededMax) {
+      setState(() => _shakeTrigger += 1);
+      return;
+    }
     if (result.raw != _rawAmount) {
       setState(() => _rawAmount = result.raw);
     }
@@ -427,7 +432,10 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
             ),
           ),
           const SizedBox(height: V3Space.gridGap),
-          V3KeypadAmountReadout(rawAmount: _rawAmount),
+          V3KeypadAmountReadout(
+            rawAmount: _rawAmount,
+            shakeTrigger: _shakeTrigger,
+          ),
           const SizedBox(height: V3Space.sm),
           _buildHintLine(context),
           const SizedBox(height: V3Space.md),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -110,25 +111,124 @@ String formatV3KeypadBuffer(String raw) {
   return '$formattedInt.${parts[1]}';
 }
 
+/// Half-period (`500ms`) of the `1s steps(1)` blinking caret (`style.css:218`).
+const Duration kV3KeypadCaretBlinkHalfPeriod = Duration(milliseconds: 500);
+
 /// Left-aligned hero amount readout with `50%` baseline `₹`, `SpaceMonoCove`
-/// `64dp` digits ([V3Text.monoAmountInput]), and the `2×44dp` burnt caret
-/// (`486:15482`, `486:15873`).
-class V3KeypadAmountReadout extends StatelessWidget {
+/// `64dp` digits ([V3Text.monoAmountInput]), a blinking `2×44dp` burnt caret
+/// (`486:15482`, `486:15873`, `486:16085`), and a quiet horizontal shake when
+/// [shakeTrigger] increments (e.g. refusing amounts strictly above `₹1 crore`).
+class V3KeypadAmountReadout extends StatefulWidget {
+  static const ValueKey<String> caretKey =
+      ValueKey<String>('v3_keypad_amount_caret');
+  static const ValueKey<String> shakeTransformKey =
+      ValueKey<String>('v3_keypad_amount_shake');
+
   final String rawAmount;
   final String currencySymbol;
   final bool showCaret;
+
+  /// Increment this counter whenever a refused key press (such as exceeding
+  /// [kV3KeypadMaxAmount] = `₹1 crore`) should play a quiet horizontal shake.
+  final int shakeTrigger;
+
+  /// Forces the `500ms` caret blink timer even when
+  /// [EditableText.debugDeterministicCursor] is `true` in `flutter_test`
+  /// (still respecting Reduce Motion via `MediaQuery.disableAnimationsOf`).
+  final bool debugForceBlink;
 
   const V3KeypadAmountReadout({
     super.key,
     required this.rawAmount,
     this.currencySymbol = '₹',
     this.showCaret = true,
+    this.shakeTrigger = 0,
+    this.debugForceBlink = false,
   });
 
   @override
+  State<V3KeypadAmountReadout> createState() => _V3KeypadAmountReadoutState();
+}
+
+class _V3KeypadAmountReadoutState extends State<V3KeypadAmountReadout>
+    with SingleTickerProviderStateMixin {
+  Timer? _blinkTimer;
+  bool _caretVisible = true;
+  late final AnimationController _shakeController;
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: V3Motion.chart,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncBlinkTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant V3KeypadAmountReadout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.rawAmount != oldWidget.rawAmount ||
+        widget.showCaret != oldWidget.showCaret ||
+        widget.debugForceBlink != oldWidget.debugForceBlink) {
+      _caretVisible = true;
+      _syncBlinkTimer(restart: true);
+    }
+    if (widget.shakeTrigger != oldWidget.shakeTrigger) {
+      _triggerQuietShake();
+    }
+  }
+
+  bool get _shouldAnimateBlink =>
+      widget.showCaret &&
+      !_reduceMotion &&
+      (widget.debugForceBlink || !EditableText.debugDeterministicCursor);
+
+  void _syncBlinkTimer({bool restart = false}) {
+    if (!_shouldAnimateBlink) {
+      _blinkTimer?.cancel();
+      _blinkTimer = null;
+      _caretVisible = true;
+      return;
+    }
+    if (_blinkTimer != null && !restart) return;
+    _blinkTimer?.cancel();
+    _blinkTimer = Timer.periodic(kV3KeypadCaretBlinkHalfPeriod, (_) {
+      if (!mounted) return;
+      setState(() => _caretVisible = !_caretVisible);
+    });
+  }
+
+  void _triggerQuietShake() {
+    final duration = V3Motion.resolve(context, V3Motion.chart);
+    if (duration == Duration.zero) {
+      _shakeController.value = 0.0;
+      return;
+    }
+    _shakeController
+      ..duration = duration
+      ..forward(from: 0.0);
+  }
+
+  @override
+  void dispose() {
+    _blinkTimer?.cancel();
+    _shakeController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isEmpty = rawAmount.isEmpty;
-    final displayDigits = formatV3KeypadBuffer(rawAmount);
+    final isEmpty = widget.rawAmount.isEmpty;
+    final displayDigits = formatV3KeypadBuffer(widget.rawAmount);
     final digitColor = isEmpty ? V3Colors.midText : V3Colors.ink;
     final baseStyle = V3Text.monoAmountInput
         .copyWith(color: digitColor)
@@ -137,40 +237,35 @@ class V3KeypadAmountReadout extends StatelessWidget {
         (baseStyle.fontSize ?? V3Text.monoAmountInput.fontSize!) *
             V3Size.rupeeHeroScale;
 
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: isEmpty
-          ? 'Amount empty, $currencySymbol 0'
-          : 'Amount $currencySymbol$displayDigits',
-      excludeSemantics: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: currencySymbol,
-                    style: baseStyle.copyWith(
-                      fontSize: symbolSize,
-                      letterSpacing: 0,
-                    ),
+    final readoutRow = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: widget.currencySymbol,
+                  style: baseStyle.copyWith(
+                    fontSize: symbolSize,
+                    letterSpacing: 0,
                   ),
-                  TextSpan(text: displayDigits),
-                ],
-              ),
-              style: baseStyle,
-              maxLines: 1,
+                ),
+                TextSpan(text: displayDigits),
+              ],
             ),
-            if (showCaret) ...[
-              const SizedBox(width: V3Space.xs),
-              Container(
-                key: const ValueKey('v3_keypad_amount_caret'),
+            style: baseStyle,
+            maxLines: 1,
+          ),
+          if (widget.showCaret) ...[
+            const SizedBox(width: V3Space.xs),
+            Opacity(
+              opacity: _caretVisible ? 1.0 : 0.0,
+              child: Container(
+                key: V3KeypadAmountReadout.caretKey,
                 width: V3Size.caretWidth,
                 height: V3Size.caretHeight,
                 decoration: CoveShape.decoration(
@@ -179,9 +274,33 @@ class V3KeypadAmountReadout extends StatelessWidget {
                   smoothing: V3Radius.smoothing,
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: isEmpty
+          ? 'Amount empty, ${widget.currencySymbol} 0'
+          : 'Amount ${widget.currencySymbol}$displayDigits',
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: _shakeController,
+        child: readoutRow,
+        builder: (context, child) {
+          final t = _shakeController.value;
+          final dx = (t <= 0.0 || t >= 1.0)
+              ? 0.0
+              : math.sin(t * math.pi * 3.0) * (1.0 - t) * V3Space.navPadding;
+          return Transform.translate(
+            key: V3KeypadAmountReadout.shakeTransformKey,
+            offset: Offset(dx, 0.0),
+            child: child,
+          );
+        },
       ),
     );
   }

@@ -1,7 +1,7 @@
-# Cove v3 Spend Maths, Hints & Five-State Fixtures (`V3.2b`)
+# Cove v3 Spend Maths, Hints, Fixtures & Add Flow (`V3.2b` – `V3.2d`)
 
-*Status:* Implemented in `V3.2b` (Phase 2, shipping in `3.0.0-alpha.2`)  
-*Code:* [`lib/v3/spends/spend_maths.dart`](../lib/v3/spends/spend_maths.dart), [`lib/v3/spends/spend_providers.dart`](../lib/v3/spends/spend_providers.dart), [`lib/v3/spends/spend_fixtures.dart`](../lib/v3/spends/spend_fixtures.dart), [`lib/v3/spends/v3_spends.dart`](../lib/v3/spends/v3_spends.dart)
+*Status:* Implemented through `V3.2d` (Phase 2, shipping in `3.0.0-alpha.2`)  
+*Code:* [`lib/v3/spends/`](../lib/v3/spends/), [`lib/v3/add/`](../lib/v3/add/), [`lib/v3/widgets/v3_keypad.dart`](../lib/v3/widgets/v3_keypad.dart)
 
 ---
 
@@ -37,9 +37,11 @@
 
 ## 3. Categories, Shares, Lists & Daily Series
 
-1. **Eight Canonical Categories (`V3SpendCategory`)**:
-   - `Travel`, `Groceries`, `Health`, `Eating out`, `Home`, `Fuel`, `Gifts`, `Pets` mapped to `V3Colors.category*` and WCAG `>= 3.0:1` `V3Colors.category*Mark` tokens.
-   - Legacy v2 aliases (`'Home & Utilities'`, `'Utilities'`, `'Dining Out'`, `'Travel & Transport'`, `'Health & Personal'`) map non-destructively without mutating stored SQLite rows. Legacy categories without an unambiguous home among the eight (`'Entertainment'`, `'Shopping'`, `'General'`, `'Uncategorized'`, or custom strings) preserve their stored label and are surfaced via `findUnmappedSpendCategories` for product review.
+1. **Unified Category Source (`v3SpendCategoriesProvider`, Post-`V3.2b` Decision)**:
+   - Nothing is deleted, renamed, merged, or remapped; existing spends keep their stored category string.
+   - Everywhere a category list appears (`V3AddSpendStep1Sheet` chips, Categories tab, stacked bar, filters, budget setup), [`v3SpendCategoriesProvider`](../lib/v3/spends/spend_providers.dart) returns:
+     1. The eight canonical v3 categories first in frame order (`V3SpendCategory.chipOrder`: `Groceries`, `Home`, `Eating out`, `Pets`, `Health`, `Fuel`, `Travel`, `Gifts`), mapped to `V3Colors.category*` and WCAG `>= 3.0:1` `V3Colors.category*Mark` tokens.
+     2. All remaining categories from [`v3UnmappedSpendCategoriesProvider`](../lib/v3/spends/spend_providers.dart) (predefined v2 categories in `kLegacyV2PredefinedSpendCategories`, user-saved `customCategoriesProvider`, and any custom labels on stored day-to-day spends) sorted by spend count descending, using their existing v2 colour (`CoveTokens.light.category*`) where defined and neutral `V3Colors.mid` (`V3Colors.midMark` for standalone marks) when none exists — never an invented hue.
 2. **Largest-Remainder Shares**:
    - `computeWhoSpent` and `computeCategorySpendRows` both use `largestRemainderShares()` so non-empty side-by-side shares always sum to `100%` (resolving the prototype's naive `Math.round` `99%` sum in `486:13469` and `101%` sum in `486:14549`).
 3. **Biggest Spends & Lists**:
@@ -75,3 +77,20 @@
 4. **`"Add again"` (`486:15859`) & `"Added already?"` (`486:16202`)**:
    - `"Add again"` on the `+` picker reads `v3RepeatableSpendsProvider` (top 3 deduplicated day-to-day spends from `LocalExpenses`; hidden when empty on Day one) with zero extra stored metadata.
    - Tapping a row opens `V3AddAgainSpendSheet` prefilled with `title`, `<Category> · <who> · <how>`, empty starting amount (`₹0` + `burnt` caret), `"Last time ₹<amount>"` (plus live `V3.2b` budget warning notes as digits are typed; `"Money left"` omitted until Phase 3), `V3Keypad`, `"Save spend"` + `3.2s` Undo toast, and `V3SameSpendSheet` duplicate detection.
+
+---
+
+## 7. Add a Spend, Step 1: How Much (`V3.2d`)
+
+*Code:* [`lib/v3/add/v3_add_spend_step1_sheet.dart`](../lib/v3/add/v3_add_spend_step1_sheet.dart), [`lib/v3/widgets/v3_keypad.dart`](../lib/v3/widgets/v3_keypad.dart)
+
+1. **Amount Input, Caret & `₹1 Crore` Quiet Shake (`486:15469`)**:
+   - `V3KeypadAmountReadout` renders the live buffer in `SpaceMonoCove` at `64dp` (`V3Text.monoAmountInput`) with full `en-IN` grouping, `50%` (`32dp`) `₹` on the baseline, and a `2×44dp` `burnt` caret blinking at `500ms` (`1s steps(1)`, held solid when Reduce Motion is enabled or inside deterministic golden tests).
+   - Leading zeros and duplicate decimal points are ignored; up to `2` paise digits are preserved (`V3SpendStep1Draft`). Any digit that would take the amount strictly above `₹1 crore` (`1,00,00,000`) is refused with a `220ms` damped horizontal shake (`shakeTrigger`, suppressed under Reduce Motion) and zero extra copy.
+2. **Category Chips (`v3SpendCategoriesProvider`)**:
+   - Full-bleed horizontal scrolling row (`20dp` edge insets, `8dp` chip gaps) of `36dp` `V3Chip` pills (`48×48dp` hit targets), each with its `8×8dp` `r2` squircle colour dot and `1.5dp` `ink` outline on `paper` when selected. Defaults to `'Groceries'` (`spends.js:248`); a selected category and an amount `> 0` are both required to enable `Next`.
+3. **Single Live Note & Absence of `"Money left"` (`486:14414`, `486:14477`, `486:15924`)**:
+   - Calls `resolveAddSpendHint` from `V3.2b` on every keystroke and category change: renders at most one note — category over-budget (`burnt`, wins when both category and month cross), month over-budget (`burnt`), or big-spend pause (`ink` SemiBold, matching `486:15924` and `wave1.js`), and nothing when no budget is set. `"Money left"` is omitted until Phase 3 (`Income`).
+4. **Navigation & Temporary Debug Step 2 Stub**:
+   - `<` returns to `V3AddPickerSheet`; closing with any typed amount triggers `V3DiscardConfirmSheet` (`"Discard this?"`).
+   - Until `V3.2e` builds Step 2 & Save, tapping `Next` advances to `V3AddSpendStep2DebugStub` (`"New spend · 2/2"`, body `"step 2"` gated behind `kDebugMode`), preserving the `V3SpendStep1Draft` if `<` is pressed to return to Step 1.

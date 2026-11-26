@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart' show Color, immutable;
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 
+import '../../core/theme/cove_tokens.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/expenses/expense_controller.dart';
 import '../../sync/db/app_database.dart';
@@ -178,15 +179,23 @@ enum V3SpendCategory {
   ];
 }
 
+/// Predefined legacy v2 categories (`expense_form_sheet.dart`) outside the
+/// eight canonical [V3SpendCategory] entries (`PROMPTS-V3-PHASE2.md` Decisions:
+/// keep every category that exists today without deleting, renaming, merging,
+/// or remapping).
+const List<String> kLegacyV2PredefinedSpendCategories = <String>[
+  'Home & Utilities',
+  'Dining Out',
+  'Travel & Transport',
+  'Health & Personal',
+  'Entertainment',
+  'Shopping',
+];
+
 /// Maps an existing stored category name or id onto one of the eight canonical
-/// [V3SpendCategory] values without mutating stored data.
-///
-/// Unambiguous legacy v2 aliases (`'Home & Utilities'`, `'Utilities'`,
-/// `'Dining Out'`, `'Travel & Transport'`, `'Health & Personal'`) map directly
-/// to their canonical counterpart. Categories with no unambiguous home among
-/// the eight (such as legacy `'Entertainment'`, `'Shopping'`, `'General'`,
-/// `'Uncategorized'`, or custom strings) return `null` so callers can preserve
-/// their stored label and surface them without silent guessing.
+/// [V3SpendCategory] values without merging or remapping distinct legacy v2 or
+/// custom categories (`PROMPTS-V3-PHASE2.md` Decisions: *"Nothing is deleted,
+/// renamed, merged or remapped, and old spends keep their category."*).
 V3SpendCategory? resolveV3SpendCategory(String? rawCategory) {
   if (rawCategory == null) return null;
   final cleaned = cleanExpenseCategoryName(rawCategory);
@@ -196,38 +205,73 @@ V3SpendCategory? resolveV3SpendCategory(String? rawCategory) {
       .trim();
   switch (key) {
     case 'travel':
-    case 'travel & transport':
-    case 'travel and transport':
-    case 'transport':
       return V3SpendCategory.travel;
     case 'groceries':
-    case 'grocery':
       return V3SpendCategory.groceries;
     case 'health':
-    case 'health & personal':
-    case 'health and personal':
       return V3SpendCategory.health;
     case 'eating out':
     case 'eatingout':
-    case 'dining out':
-    case 'dining':
       return V3SpendCategory.eatingOut;
     case 'home':
-    case 'home & utilities':
-    case 'home and utilities':
-    case 'utilities':
       return V3SpendCategory.home;
     case 'fuel':
       return V3SpendCategory.fuel;
     case 'gifts':
-    case 'gift':
       return V3SpendCategory.gifts;
     case 'pets':
-    case 'pet':
       return V3SpendCategory.pets;
     default:
       return null;
   }
+}
+
+Color? _resolveLegacyV2CategoryColor(String? rawCategory) {
+  if (rawCategory == null) return null;
+  final key = cleanExpenseCategoryName(rawCategory)
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  switch (key) {
+    case 'home & utilities':
+    case 'home and utilities':
+    case 'utilities':
+      return CoveTokens.light.categoryHome;
+    case 'dining out':
+    case 'dining':
+      return CoveTokens.light.categoryEatingOut;
+    case 'travel & transport':
+    case 'travel and transport':
+    case 'transport':
+      return CoveTokens.light.categoryTravel;
+    case 'health & personal':
+    case 'health and personal':
+    case 'shopping':
+      return CoveTokens.light.categoryHealth;
+    case 'entertainment':
+      return CoveTokens.light.categoryGifts;
+    default:
+      return null;
+  }
+}
+
+/// Resolves the swatch/dot colour for [rawCategory] (`PROMPTS-V3-PHASE2.md`
+/// Decisions: the eight v3 categories use their Figma reference colours; any
+/// category outside the eight uses the colour it has in v2, or [V3Colors.mid]
+/// when it has none — never an invented hue).
+Color resolveV3SpendCategoryColor(String? rawCategory) {
+  final canonical = resolveV3SpendCategory(rawCategory);
+  if (canonical != null) return canonical.color;
+  return _resolveLegacyV2CategoryColor(rawCategory) ?? V3Colors.mid;
+}
+
+/// Resolves the WCAG 2.2 AA `>= 3.0:1` mark colour for [rawCategory]
+/// ([V3SpendCategory.markColor] for the eight v3 categories, the passing v2
+/// light category colour when defined, or [V3Colors.midMark] otherwise).
+Color resolveV3SpendCategoryMarkColor(String? rawCategory) {
+  final canonical = resolveV3SpendCategory(rawCategory);
+  if (canonical != null) return canonical.markColor;
+  return _resolveLegacyV2CategoryColor(rawCategory) ?? V3Colors.midMark;
 }
 
 /// Resolves the display label for [rawCategory]: canonical [V3SpendCategory.label]
@@ -253,6 +297,170 @@ Set<String> findUnmappedSpendCategories(
     }
   }
   return Set<String>.unmodifiable(unmapped);
+}
+
+/// Single entry in Cove v3's unified spend category catalogue (`PROMPTS-V3-PHASE2.md`
+/// Decisions: shared by Add chips, the Categories tab, the stacked bar, filters,
+/// and budget setup).
+@immutable
+class V3SpendCategoryOption {
+  /// Display and storage category label (`'Groceries'`, `'Entertainment'`, ...).
+  final String label;
+
+  /// Canonical v3 category when [label] is one of the eight v3 categories, else `null`.
+  final V3SpendCategory? canonical;
+
+  /// Swatch/chip-dot colour (`V3Colors.category*`, v2 `CoveTokens.light.category*`,
+  /// or neutral [V3Colors.mid]).
+  final Color color;
+
+  /// WCAG `>= 3.0:1` non-text mark colour.
+  final Color markColor;
+
+  /// Total number of day-to-day spends filed under this category.
+  final int spendCount;
+
+  const V3SpendCategoryOption({
+    required this.label,
+    required this.canonical,
+    required this.color,
+    required this.markColor,
+    required this.spendCount,
+  });
+
+  bool get isCanonicalV3 => canonical != null;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is V3SpendCategoryOption &&
+          label == other.label &&
+          canonical == other.canonical &&
+          color == other.color &&
+          markColor == other.markColor &&
+          spendCount == other.spendCount;
+
+  @override
+  int get hashCode =>
+      Object.hash(label, canonical, color, markColor, spendCount);
+}
+
+class _OtherCategoryEntry {
+  final String label;
+  final int registrationOrder;
+  int spendCount = 0;
+
+  _OtherCategoryEntry({
+    required this.label,
+    required this.registrationOrder,
+  });
+}
+
+/// Computes the ordered list of categories outside the eight [V3SpendCategory]
+/// entries, combining [predefinedV2Categories], [customCategories], and any
+/// unmapped categories found in [expenses], sorted by **spend count descending**
+/// (ties broken by registration order, then alphabetical).
+List<String> computeOrderedUnmappedSpendCategories({
+  required Iterable<LocalExpense> expenses,
+  Iterable<String> customCategories = const <String>[],
+  Iterable<String> predefinedV2Categories = kLegacyV2PredefinedSpendCategories,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final entries = <String, _OtherCategoryEntry>{};
+  var nextOrder = 0;
+
+  void registerLabel(String raw, {bool incrementSpend = false}) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return;
+    if (resolveV3SpendCategory(trimmed) != null) return;
+    final clean = cleanExpenseCategoryName(trimmed);
+    if (resolveV3SpendCategory(clean) != null) return;
+    final normKey = clean.toLowerCase();
+    final entry = entries.putIfAbsent(
+      normKey,
+      () => _OtherCategoryEntry(
+        label: clean,
+        registrationOrder: nextOrder++,
+      ),
+    );
+    if (incrementSpend) {
+      entry.spendCount += 1;
+    }
+  }
+
+  for (final v2Cat in predefinedV2Categories) {
+    registerLabel(v2Cat);
+  }
+  for (final custom in customCategories) {
+    registerLabel(custom);
+  }
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    if (resolveV3SpendCategory(exp.category) != null) continue;
+    registerLabel(cleanExpenseCategoryName(exp.category), incrementSpend: true);
+  }
+
+  final sorted = entries.values.toList()
+    ..sort((a, b) {
+      final countCmp = b.spendCount.compareTo(a.spendCount);
+      if (countCmp != 0) return countCmp;
+      return a.registrationOrder.compareTo(b.registrationOrder);
+    });
+
+  return List<String>.unmodifiable(sorted.map((e) => e.label));
+}
+
+/// Builds the complete unified spend category list (`PROMPTS-V3-PHASE2.md`
+/// Decisions): the eight v3 categories first in the frame's order
+/// ([V3SpendCategory.chipOrder]), followed by every other category ordered by
+/// spend count descending.
+List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
+  required Iterable<LocalExpense> expenses,
+  Iterable<String> customCategories = const <String>[],
+  Iterable<String> predefinedV2Categories = kLegacyV2PredefinedSpendCategories,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final canonicalCounts = <V3SpendCategory, int>{
+    for (final c in V3SpendCategory.values) c: 0,
+  };
+  final otherCounts = <String, int>{};
+
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final canonical = resolveV3SpendCategory(exp.category);
+    if (canonical != null) {
+      canonicalCounts[canonical] = (canonicalCounts[canonical] ?? 0) + 1;
+    } else {
+      final key = cleanExpenseCategoryName(exp.category).toLowerCase();
+      otherCounts[key] = (otherCounts[key] ?? 0) + 1;
+    }
+  }
+
+  final orderedOthers = computeOrderedUnmappedSpendCategories(
+    expenses: expenses,
+    customCategories: customCategories,
+    predefinedV2Categories: predefinedV2Categories,
+    deletedIds: deletedIds,
+  );
+
+  return List<V3SpendCategoryOption>.unmodifiable(<V3SpendCategoryOption>[
+    for (final c in V3SpendCategory.chipOrder)
+      V3SpendCategoryOption(
+        label: c.label,
+        canonical: c,
+        color: c.color,
+        markColor: c.markColor,
+        spendCount: canonicalCounts[c] ?? 0,
+      ),
+    for (final other in orderedOthers)
+      V3SpendCategoryOption(
+        label: other,
+        canonical: null,
+        color: resolveV3SpendCategoryColor(other),
+        markColor: resolveV3SpendCategoryMarkColor(other),
+        spendCount: otherCounts[other.toLowerCase()] ?? 0,
+      ),
+  ]);
 }
 
 /// Looks up the positive per-category budget from [monthBudget] for either a
@@ -879,11 +1087,14 @@ class CategorySpendRow {
   /// Whether this category has an active positive monthly budget.
   bool get hasBudget => budget != null && budget! > 0.0;
 
-  /// Decorative swatch colour from [V3Colors].
-  Color get color => category?.color ?? V3Colors.graphite;
+  /// Decorative swatch colour (`V3Colors.category*`, v2 `CoveTokens.light.category*`,
+  /// or neutral [V3Colors.mid]).
+  Color get color => category?.color ?? resolveV3SpendCategoryColor(label);
 
-  /// WCAG `>= 3.0:1` mark colour from [V3Colors].
-  Color get markColor => category?.markColor ?? V3Colors.graphite;
+  /// WCAG `>= 3.0:1` mark colour (`V3Colors.category*Mark`, v2
+  /// `CoveTokens.light.category*`, or [V3Colors.midMark]).
+  Color get markColor =>
+      category?.markColor ?? resolveV3SpendCategoryMarkColor(label);
 
   @override
   bool operator ==(Object other) =>

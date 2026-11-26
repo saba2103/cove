@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,15 +12,14 @@ import '../home/v3_home_data.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_button.dart';
 import '../widgets/v3_icons.dart';
-import '../widgets/v3_keypad.dart';
 import '../widgets/v3_primary_icons.dart';
 import '../widgets/v3_section.dart';
 import '../widgets/v3_sheet.dart';
 import '../widgets/v3_toast.dart';
 import 'v3_add_again_spend_sheet.dart';
 import 'v3_add_sheet_frame.dart';
+import 'v3_add_spend_step1_sheet.dart';
 import 'v3_inline_mono_text.dart';
 
 /// Maximum number of deduplicated recent spends shown under `"Add again"` on
@@ -366,109 +366,8 @@ class _V3AddAgainPickerRow extends StatelessWidget {
   }
 }
 
-/// Step 1 shell for `"New spend · 1/2"` (`V3.2c` item 2; expanded in `V3.2d`
-/// with category chips, ₹1 crore shake, and live budget notes).
-class V3AddSpendStep1Shell extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_add_spend_step1_shell');
-  static const ValueKey<String> nextButtonKey =
-      ValueKey<String>('v3_add_spend_next_button');
-
-  final VoidCallback? onBack;
-  final VoidCallback? onClose;
-  final String initialRawAmount;
-
-  const V3AddSpendStep1Shell({
-    super.key,
-    this.onBack,
-    this.onClose,
-    this.initialRawAmount = '',
-  });
-
-  @override
-  State<V3AddSpendStep1Shell> createState() => _V3AddSpendStep1ShellState();
-}
-
-class _V3AddSpendStep1ShellState extends State<V3AddSpendStep1Shell> {
-  late String _rawAmount;
-
-  @override
-  void initState() {
-    super.initState();
-    _rawAmount = widget.initialRawAmount;
-  }
-
-  double get _amount => parseV3KeypadAmount(_rawAmount);
-
-  void _handleDigit(int digit) {
-    final result = applyV3KeypadDigit(_rawAmount, digit);
-    if (result.raw != _rawAmount) {
-      setState(() => _rawAmount = result.raw);
-    }
-  }
-
-  void _handleDecimal() {
-    final next = applyV3KeypadDecimalPoint(_rawAmount);
-    if (next != _rawAmount) {
-      setState(() => _rawAmount = next);
-    }
-  }
-
-  void _handleBackspace() {
-    final next = applyV3KeypadBackspace(_rawAmount);
-    if (next != _rawAmount) {
-      setState(() => _rawAmount = next);
-    }
-  }
-
-  void _handleClearAll() {
-    if (_rawAmount.isNotEmpty) {
-      setState(() => _rawAmount = '');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return V3AddSheetFrame(
-      key: V3AddSpendStep1Shell.sheetKey,
-      typeIcon: V3PrimaryIconKey.spend,
-      headerTitle: 'New spend',
-      stepLabel: '1/2',
-      hasUnsavedInput: _rawAmount.isNotEmpty,
-      onBack: widget.onBack,
-      onCloseConfirmed: widget.onClose,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'How much?',
-              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          V3KeypadAmountReadout(rawAmount: _rawAmount),
-          const SizedBox(height: V3Space.md),
-          V3Keypad(
-            onDigit: _handleDigit,
-            onDecimalPoint: _handleDecimal,
-            onBackspace: _handleBackspace,
-            onClearAll: _handleClearAll,
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          V3Button.primary(
-            key: V3AddSpendStep1Shell.nextButtonKey,
-            label: 'Next',
-            expand: true,
-            onPressed: _amount > 0.0 ? () {} : null,
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// Backwards-compatible alias for [V3AddSpendStep1Sheet] (`V3.2c` -> `V3.2d`).
+typedef V3AddSpendStep1Shell = V3AddSpendStep1Sheet;
 
 /// Hosts the existing v2 [AddFlow] (`Saving` -> `commitment`, `Plan` -> `event`,
 /// `To-do` -> `task`) inside [V3AddSheetFrame] until their respective v3 phases
@@ -577,6 +476,7 @@ class _V3LegacyAddFlowSheetState extends State<V3LegacyAddFlowSheet> {
 enum _V3AddRoutePage {
   picker,
   spendStep1,
+  spendStep2Stub,
   addAgainSpend,
   legacyV2,
 }
@@ -629,6 +529,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
   late _V3AddRoutePage _page;
   V3AddType? _selectedType;
   LocalExpense? _repeatExpense;
+  V3SpendStep1Draft? _spendDraft;
 
   @override
   void initState() {
@@ -654,15 +555,31 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _page = _V3AddRoutePage.picker;
       _selectedType = null;
       _repeatExpense = null;
+      _spendDraft = null;
     });
   }
 
   void _selectType(V3AddType type) {
     setState(() {
       _selectedType = type;
+      _spendDraft = null;
       _page = type == V3AddType.spend
           ? _V3AddRoutePage.spendStep1
           : _V3AddRoutePage.legacyV2;
+    });
+  }
+
+  void _advanceToSpendStep2(V3SpendStep1Draft draft) {
+    if (!kDebugMode) return;
+    setState(() {
+      _spendDraft = draft;
+      _page = _V3AddRoutePage.spendStep2Stub;
+    });
+  }
+
+  void _returnToSpendStep1() {
+    setState(() {
+      _page = _V3AddRoutePage.spendStep1;
     });
   }
 
@@ -687,8 +604,18 @@ class _V3AddFlowState extends State<V3AddFlow> {
           onDismiss: _closeDialog,
         );
       case _V3AddRoutePage.spendStep1:
-        return V3AddSpendStep1Shell(
+        return V3AddSpendStep1Sheet(
+          initialRawAmount: _spendDraft?.rawAmount ?? '',
+          initialCategory:
+              _spendDraft?.category ?? V3AddSpendStep1Sheet.defaultInitialCategory,
           onBack: _openedAtPicker ? _returnToPicker : null,
+          onClose: _closeDialog,
+          onNext: _advanceToSpendStep2,
+        );
+      case _V3AddRoutePage.spendStep2Stub:
+        return V3AddSpendStep2DebugStub(
+          draft: _spendDraft!,
+          onBack: _returnToSpendStep1,
           onClose: _closeDialog,
         );
       case _V3AddRoutePage.addAgainSpend:
