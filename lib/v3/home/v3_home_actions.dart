@@ -15,6 +15,7 @@ import '../../features/habits/habits_screen.dart';
 import '../../features/lists/list_controller.dart';
 import '../../features/lists/lists_screen.dart';
 import '../../features/notifications/notification_controller.dart';
+import '../../features/notifications/notification_copy.dart';
 import '../../features/profile/preferences_controller.dart';
 import '../../features/subscriptions/emi_tracker_screen.dart';
 import '../../features/subscriptions/subscription_controller.dart';
@@ -182,8 +183,9 @@ Future<void> markV3CommitmentPaidWithUndo(
   );
 }
 
-/// Schedules one calm `20:00` (`8:00 PM`) local notification today for
-/// [subscription] through [NotificationService] and shows a `3.2s` toast.
+/// Schedules one calm [kMissedPaymentTonightReminderHour] (`21:00` / `9:00 PM`)
+/// local notification today for [subscription] through [NotificationService]
+/// and shows a `3.2s` toast (`"Cove reminds you at 9 PM"`).
 Future<void> remindV3MissedPaymentTonight(
   BuildContext context,
   WidgetRef ref,
@@ -206,7 +208,7 @@ Future<void> remindV3MissedPaymentTonight(
   if (!context.mounted) return;
   showV3OrLegacyUndoToast(
     context,
-    message: 'Cove reminds you at 8 PM',
+    message: composeMissedPaymentTonightToastMessage(),
   );
 }
 

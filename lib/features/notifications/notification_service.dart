@@ -624,8 +624,9 @@ class NotificationService {
     }
   }
 
-  /// Schedules one calm local reminder at `20:00` (`8:00 PM`) today through
-  /// [pipeline] using [composeMissedPaymentTonightReminder] (`486:11689`).
+  /// Schedules one calm local reminder at [kMissedPaymentTonightReminderHour]
+  /// (`21:00` / `9:00 PM`) today through [pipeline] using
+  /// [composeMissedPaymentTonightReminder] (`486:11689`).
   Future<RenderedNotification?> scheduleMissedPaymentTonightReminder({
     required String subscriptionId,
     required String name,
@@ -637,11 +638,11 @@ class NotificationService {
   }) async {
     if (kIsWeb) return null;
     final effectiveNow = now ?? clock.now();
-    final tonightAt20 = DateTime(
+    final tonight = DateTime(
       effectiveNow.year,
       effectiveNow.month,
       effectiveNow.day,
-      20,
+      kMissedPaymentTonightReminderHour,
     );
     final resolvedSymbol =
         currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
@@ -656,7 +657,7 @@ class NotificationService {
     try {
       return await pipeline.scheduleLocalReminder(
         copy: copy,
-        scheduledAt: tonightAt20,
+        scheduledAt: tonight,
         tag: 'cove_missed_tonight_$subscriptionId',
         color: CoveTokens.light.accentFill,
         payload: <String, dynamic>{

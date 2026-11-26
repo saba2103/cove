@@ -654,8 +654,23 @@ NotificationCopy composeCheckinReminder({String? label}) {
   );
 }
 
-/// Composes the calm `20:00` local reminder scheduled by Home's missed-payment
-/// card (`"Remind me tonight"`, `486:11689`).
+/// Local 24-hour clock hour (`21` = `9:00 PM`) at which Home's missed-payment
+/// card (`"Remind me tonight"`, `486:11689`, prototype `ACT.remind`) schedules
+/// its local notification.
+const int kMissedPaymentTonightReminderHour = 21;
+
+/// Returns the confirmation toast copy (`"Cove reminds you at 9 PM"`) derived
+/// from [kMissedPaymentTonightReminderHour].
+String composeMissedPaymentTonightToastMessage() {
+  final rawHour = kMissedPaymentTonightReminderHour % 24;
+  final hour12 = rawHour % 12 == 0 ? 12 : rawHour % 12;
+  final meridiem = rawHour >= 12 ? 'PM' : 'AM';
+  return 'Cove reminds you at $hour12 $meridiem';
+}
+
+/// Composes the calm `21:00` (`9:00 PM`, [kMissedPaymentTonightReminderHour])
+/// local reminder scheduled by Home's missed-payment card
+/// (`"Remind me tonight"`, `486:11689`).
 ///
 /// Calm voice (`05-copy.md`, `04-states-and-reminders.md`): no `"overdue"`,
 /// no `"late"`, no `"missed"`, no long dashes, and amounts formatted through

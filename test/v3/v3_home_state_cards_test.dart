@@ -406,8 +406,14 @@ void main() {
     V3HomePhotoNotifier.resetTestState();
   });
 
-  group('V3.1f — Calm notification copy & 20:00 tonight scheduling', () {
+  group('V3.1f — Calm notification copy & 21:00 (9 PM) tonight scheduling', () {
     test('composeMissedPaymentTonightReminder produces calm Indian-grouped copy without overdue or long dashes', () {
+      expect(kMissedPaymentTonightReminderHour, equals(21));
+      expect(
+        composeMissedPaymentTonightToastMessage(),
+        equals('Cove reminds you at 9 PM'),
+      );
+
       final single = composeMissedPaymentTonightReminder(
         name: 'Wedding loan',
         amount: 25201,
@@ -471,7 +477,7 @@ void main() {
       expect(viaEvent.body, equals(single.body));
     });
 
-    test('scheduleMissedPaymentTonightReminder schedules at 20:00 today with calm non-red colour and respects mute', () async {
+    test('scheduleMissedPaymentTonightReminder schedules at 21:00 (9 PM) today with calm non-red colour and respects mute', () async {
       final sink = _RecordingNotificationSink();
       final service = NotificationService(
         appDatabase: _StubAppDatabase(),
@@ -492,7 +498,11 @@ void main() {
       expect(rendered, isNotNull);
       expect(sink.scheduled, hasLength(1));
       final entry = sink.scheduled.single;
-      expect(entry.scheduledAt, equals(DateTime(2026, 10, 26, 20, 0)));
+      expect(
+        entry.scheduledAt,
+        equals(DateTime(2026, 10, 26, kMissedPaymentTonightReminderHour, 0)),
+      );
+      expect(entry.scheduledAt, equals(DateTime(2026, 10, 26, 21, 0)));
       expect(entry.notification.title, equals('Wedding loan'));
       expect(
         entry.notification.body,
@@ -529,7 +539,7 @@ void main() {
   group('V3.1f — Missed-payment card on Home (486:11689)', () {
     final missedNow = DateTime(2026, 10, 26, 9, 40); // Mon 26 Oct 2026
 
-    testWidgets('pins above V3HomeGrid when V3.1b rule 1 applies, marks paid with Undo, and schedules 20:00 reminder tonight', (tester) async {
+    testWidgets('pins above V3HomeGrid when V3.1b rule 1 applies, marks paid with Undo, and schedules 21:00 (9 PM) reminder tonight', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -615,16 +625,16 @@ void main() {
           expect(tester.getSize(markBtn).height, greaterThanOrEqualTo(48.0));
           expect(tester.getSize(remindBtn).height, greaterThanOrEqualTo(48.0));
 
-          // 1. Tap "Remind me tonight" -> schedules 20:00 today + shows toast.
+          // 1. Tap "Remind me tonight" -> schedules 21:00 (9 PM) today + shows toast.
           await tester.tap(remindBtn);
           await tester.pumpAndSettle();
 
           expect(sink.scheduled, hasLength(1));
           expect(
             sink.scheduled.single.scheduledAt,
-            equals(DateTime(2026, 10, 26, 20, 0)),
+            equals(DateTime(2026, 10, 26, 21, 0)),
           );
-          expect(find.text('Cove reminds you at 8 PM'), findsOneWidget);
+          expect(find.text('Cove reminds you at 9 PM'), findsOneWidget);
 
           // 2. Tap "Mark it paid" -> uses existing mark-paid flow + Undo, unpinning card.
           await tester.tap(markBtn);

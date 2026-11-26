@@ -22,7 +22,7 @@ import '../v3_home_data.dart';
 /// - Subtitle: `"Due <weekday> <day> <month>. Pay it today, then mark it paid."`
 /// - Actions: `"Mark it paid"` (primary burnt pill, wired to
 ///   [markV3CommitmentPaidWithUndo]) and `"Remind me tonight"` (outlined
-///   secondary pill, scheduling one calm `20:00` local reminder via
+///   secondary pill, scheduling one calm `21:00` (`9:00 PM`) local reminder via
 ///   [remindV3MissedPaymentTonight]).
 class V3MissedPaymentCard extends ConsumerWidget {
   static const ValueKey<String> cardKey =

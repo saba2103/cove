@@ -7,6 +7,11 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-alpha.1]
 
 ### Fixed
+- **Phase 1 (`V3.1h` carry-over from `V3.1f`) — `"Remind me tonight"` Scheduled at `9 PM` (`21:00`) (`Nov 26, 2026`)**:
+  - *Outcome*:
+    - Updated `"Remind me tonight"` on [`V3MissedPaymentCard`](../lib/v3/home/widgets/missed_payment_card.dart) to schedule its calm local notification at **`9 PM` (`21:00`)** today and show `"Cove reminds you at 9 PM"`, matching the interactive prototype (`ACT.remind`) and Saba's confirmation.
+  - *Under the Hood*:
+    - Centralised `kMissedPaymentTonightReminderHour = 21` and `composeMissedPaymentTonightToastMessage()` in [`lib/features/notifications/notification_copy.dart`](../lib/features/notifications/notification_copy.dart), wired [`NotificationService.scheduleMissedPaymentTonightReminder`](../lib/features/notifications/notification_service.dart) and [`remindV3MissedPaymentTonight`](../lib/v3/home/v3_home_actions.dart) to that single constant, and updated [`test/v3/v3_home_state_cards_test.dart`](../test/v3/v3_home_state_cards_test.dart) and [`product/design_system_v3.md`](./design_system_v3.md).
 - **Phase 1 (`V3.1g-fix`) — Home Profile Benchmark Warm-Up, Janky-Frame Budget & `traceAction` Tail-Frame Race (`Nov 26, 2026`)**:
   - *Outcome*:
     - Upgraded [`integration_test/v3_home_perf_test.dart`](../integration_test/v3_home_perf_test.dart) with a full warm-up pass (one Home bottom-and-back scroll plus a full `V3Nav` glide across all four places, discarded before measuring), per-frame indexed timing capture, full `p50 / p90 / p99 / worst` build/raster/total summaries, `>16.7ms` and `>8.3ms` counts, per-frame listing of every frame over `16ms` (index and phase), and steady-state assertions (`total p99 < 16ms` and `>16.7ms < 1%` so a single outlier prints without failing the run).
