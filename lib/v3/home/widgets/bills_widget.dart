@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -133,53 +134,59 @@ class V3BillsWidget extends ConsumerWidget {
       smoothing: V3Radius.smoothing,
     );
 
-    return Stack(
+    return Semantics(
       key: cardKey,
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: CoveShape.decoration(
-                V3Radius.card,
-                color: V3Colors.mist,
-                smoothing: V3Radius.smoothing,
+      container: true,
+      button: true,
+      label: summary,
+      customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+        CustomSemanticsAction(label: 'Mark $billLabel paid'): handleMarkPaid,
+      },
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: CoveShape.decoration(
+                  V3Radius.card,
+                  color: V3Colors.mist,
+                  smoothing: V3Radius.smoothing,
+                ),
               ),
             ),
           ),
-        ),
-        Semantics(
-          container: true,
-          button: true,
-          label: summary,
-          excludeSemantics: true,
-          child: Material(
+          Material(
             color: V3Colors.mist,
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               customBorder: shape,
               onTap: handleOpenBills,
-              child: Padding(
-                padding: const EdgeInsets.all(V3Space.cardPadding),
-                child: _buildCardBody(context),
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.all(V3Space.cardPadding),
+                  child: _buildCardBody(context),
+                ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: _MarkPaidCheckButton(
-            key: markPaidButtonKey,
-            semanticLabel: 'Mark $billLabel paid',
-            onTap: handleMarkPaid,
+          Positioned(
+            top: 0,
+            right: 0,
+            child: ExcludeSemantics(
+              child: _MarkPaidCheckButton(
+                key: markPaidButtonKey,
+                onTap: handleMarkPaid,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildCardBody(BuildContext context) {
+    final boldText = MediaQuery.boldTextOf(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _kInnerMinHeight),
       child: Stack(
@@ -212,11 +219,11 @@ class V3BillsWidget extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildTopSection(),
+              _buildTopSection(boldText: boldText),
               const SizedBox(height: V3Space.sm),
-              _buildMiddleSection(),
+              _buildMiddleSection(boldText: boldText),
               const SizedBox(height: V3Space.sm),
-              _buildBottomSection(),
+              _buildBottomSection(boldText: boldText),
             ],
           ),
         ],
@@ -224,7 +231,7 @@ class V3BillsWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildTopSection() {
+  Widget _buildTopSection({required bool boldText}) {
     final reserveRight = data.state == V3BillsState.empty ||
             data.state == V3BillsState.nothingDue
         ? 0.0
@@ -246,12 +253,12 @@ class V3BillsWidget extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: V3Space.xs),
-        _buildSubtitleLine(),
+        _buildSubtitleLine(boldText: boldText),
       ],
     );
   }
 
-  Widget _buildSubtitleLine() {
+  Widget _buildSubtitleLine({required bool boldText}) {
     switch (data.state) {
       case V3BillsState.toPay:
         final leftStr = '₹${formatCoveAmount(data.leftAmount, compact: true)}';
@@ -262,19 +269,27 @@ class V3BillsWidget extends ConsumerWidget {
             children: [
               TextSpan(
                 text: leftStr,
-                style: V3Text.monoSmall.copyWith(color: V3Colors.ink),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.ink)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' left ',
-                style: V3Text.small.copyWith(color: V3Colors.ink),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.ink)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: 'of ',
-                style: V3Text.small.copyWith(color: V3Colors.graphite),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: totStr,
-                style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -287,15 +302,21 @@ class V3BillsWidget extends ConsumerWidget {
             children: [
               TextSpan(
                 text: 'All ',
-                style: V3Text.small.copyWith(color: V3Colors.goodText),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: totStr,
-                style: V3Text.monoSmall.copyWith(color: V3Colors.goodText),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' paid',
-                style: V3Text.small.copyWith(color: V3Colors.goodText),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -311,11 +332,15 @@ class V3BillsWidget extends ConsumerWidget {
             children: [
               TextSpan(
                 text: totStr,
-                style: V3Text.monoSmall.copyWith(color: V3Colors.goodText),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: suffix,
-                style: V3Text.small.copyWith(color: V3Colors.goodText),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -343,15 +368,21 @@ class V3BillsWidget extends ConsumerWidget {
             children: [
               TextSpan(
                 text: 'From $weekday, ',
-                style: V3Text.small.copyWith(color: V3Colors.graphite),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: '${date.day}',
-                style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' $mon',
-                style: V3Text.small.copyWith(color: V3Colors.graphite),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -361,47 +392,45 @@ class V3BillsWidget extends ConsumerWidget {
     }
   }
 
-  Widget _buildMiddleSection() {
+  Widget _buildMiddleSection({required bool boldText}) {
     switch (data.state) {
       case V3BillsState.toPay:
       case V3BillsState.paid:
         final date = data.dueDate;
         final dayText = date != null ? '${date.day}' : '1';
         final monText = date != null ? ' ${DateFormat('MMM').format(date)}' : '';
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+        return V3MonoFloorBox(
           child: Text.rich(
             TextSpan(
               children: [
                 TextSpan(
                   text: dayText,
-                  style: V3Text.monoBig.copyWith(color: V3Colors.ink),
+                  style: V3Text.monoBig
+                      .copyWith(color: V3Colors.ink)
+                      .withBoldText(boldText),
                 ),
                 TextSpan(
                   text: monText,
-                  style: V3Text.small.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: V3Colors.graphite,
-                  ),
+                  style: V3Text.small
+                      .copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: V3Colors.graphite,
+                      )
+                      .withBoldText(boldText),
                 ),
               ],
             ),
           ),
         );
       case V3BillsState.allPaid:
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+        return V3MonoFloorBox(
           child: Text(
             'All paid!',
             style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
           ),
         );
       case V3BillsState.upcoming:
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+        return V3MonoFloorBox.figureOnly(
           child: CoveAmount(
             amount: data.totalMonthAmount,
             compact: true,
@@ -420,15 +449,13 @@ class V3BillsWidget extends ConsumerWidget {
     }
   }
 
-  Widget _buildBottomSection() {
+  Widget _buildBottomSection({required bool boldText}) {
     switch (data.state) {
       case V3BillsState.toPay:
       case V3BillsState.paid:
         final name = (data.nextCommitment?.name ?? '').toUpperCase();
         return Text(
           name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
         );
       case V3BillsState.allPaid:
@@ -442,15 +469,21 @@ class V3BillsWidget extends ConsumerWidget {
             children: [
               TextSpan(
                 text: 'Nothing due till ',
-                style: V3Text.small.copyWith(color: V3Colors.goodText),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: '${date.day}',
-                style: V3Text.monoSmall.copyWith(color: V3Colors.goodText),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' $mon',
-                style: V3Text.small.copyWith(color: V3Colors.goodText),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.goodText)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -466,15 +499,21 @@ class V3BillsWidget extends ConsumerWidget {
             children: [
               TextSpan(
                 text: 'Nothing due till ',
-                style: V3Text.small.copyWith(color: V3Colors.graphite),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: '${date.day}',
-                style: V3Text.monoSmall.copyWith(color: V3Colors.graphite),
+                style: V3Text.monoSmall
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' $mon',
-                style: V3Text.small.copyWith(color: V3Colors.graphite),
+                style: V3Text.small
+                    .copyWith(color: V3Colors.graphite)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -482,17 +521,19 @@ class V3BillsWidget extends ConsumerWidget {
       case V3BillsState.upcoming:
         final first = (data.firstUpcomingBillName ?? 'RENT').toUpperCase();
         return Text.rich(
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           TextSpan(
             children: [
               TextSpan(
                 text: '${data.upcomingBillCount}',
-                style: V3Text.monoCaps.copyWith(color: V3Colors.midText),
+                style: V3Text.monoCaps
+                    .copyWith(color: V3Colors.midText)
+                    .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' BILLS · $first FIRST',
-                style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                style: V3Text.tinyCaps
+                    .copyWith(color: V3Colors.midText)
+                    .withBoldText(boldText),
               ),
             ],
           ),
@@ -507,57 +548,47 @@ class V3BillsWidget extends ConsumerWidget {
 }
 
 class _MarkPaidCheckButton extends StatelessWidget {
-  final String semanticLabel;
   final VoidCallback onTap;
 
   const _MarkPaidCheckButton({
     super.key,
-    required this.semanticLabel,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: true,
-      onTap: onTap,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: V3Size.minTapTarget,
-            height: V3Size.minTapTarget,
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  top: V3Space.sheetTopPadding,
-                  right: V3Space.cardPadding,
-                ),
-                child: Container(
-                  width: V3BillsWidget._kCheckCircleDiameter,
-                  height: V3BillsWidget._kCheckCircleDiameter,
-                  decoration: const ShapeDecoration(
-                    shape: CircleBorder(
-                      side: BorderSide(
-                        color: V3Colors.midMark,
-                        width: V3Size.iconStroke,
-                      ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: V3Size.minTapTarget,
+          height: V3Size.minTapTarget,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                top: V3Space.sheetTopPadding,
+                right: V3Space.cardPadding,
+              ),
+              child: Container(
+                width: V3BillsWidget._kCheckCircleDiameter,
+                height: V3BillsWidget._kCheckCircleDiameter,
+                decoration: const ShapeDecoration(
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: V3Colors.midMark,
+                      width: V3Size.iconStroke,
                     ),
                   ),
-                  alignment: Alignment.center,
-                  child: V3Icons.of(
-                    V3IconKey.tick,
-                    size: V3Size.linkArrow,
-                    color: V3Colors.midMark,
-                    excludeFromSemantics: true,
-                  ),
+                ),
+                alignment: Alignment.center,
+                child: V3Icons.of(
+                  V3IconKey.tick,
+                  size: V3Size.linkArrow,
+                  color: V3Colors.midMark,
+                  excludeFromSemantics: true,
                 ),
               ),
             ),

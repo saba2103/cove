@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/v3_tokens.dart';
@@ -20,12 +21,14 @@ class V3HomeHeadline extends StatelessWidget {
   final HomeHeadline headline;
   final Color line1Color;
   final Color line2Color;
+  final OrdinalSortKey? semanticsSortKey;
 
   const V3HomeHeadline({
     super.key,
     required this.headline,
     this.line1Color = V3Colors.ink,
     this.line2Color = V3Colors.ghostLarge,
+    this.semanticsSortKey,
   });
 
   /// Splits [text] into `Urbanist` word spans and `SpaceMonoCove` inline
@@ -72,10 +75,15 @@ class V3HomeHeadline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style1 = V3Text.headline.copyWith(color: line1Color);
-    final style2 = V3Text.headline.copyWith(color: line2Color);
+    final style1 = V3Text.headline
+        .copyWith(color: line1Color)
+        .resolveBold(context);
+    final style2 = V3Text.headline
+        .copyWith(color: line2Color)
+        .resolveBold(context);
 
     return Semantics(
+      sortKey: semanticsSortKey,
       header: true,
       label: '${headline.line1} ${headline.line2}',
       excludeSemantics: true,

@@ -34,11 +34,13 @@ class CoveAmount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseStyle = style.copyWith(
-      fontFamily: V3Text.monoFamily,
-      fontFeatures: const [FontFeature.tabularFigures()],
-      color: color ?? style.color,
-    );
+    final baseStyle = style
+        .copyWith(
+          fontFamily: V3Text.monoFamily,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: color ?? style.color,
+        )
+        .resolveBold(context);
     final digitSize = baseStyle.fontSize ?? V3Text.monoCard.fontSize!;
     final isLargeHero = digitSize >= V3Size.rupeeSplitThreshold;
     final symbolSize =

@@ -45,9 +45,17 @@ class V3NextPlanWidget extends StatelessWidget {
     return (startHour, endHour, pinHour.clamp(startHour.toDouble(), endHour.toDouble()));
   }
 
-  static List<TextSpan> _buildCountdownSpans(DateTime now, V3PlanItem plan) {
-    final wordStyle = V3Text.small.copyWith(color: V3Colors.graphite);
-    final numStyle = V3Text.monoSmall.copyWith(color: V3Colors.graphite);
+  static List<TextSpan> _buildCountdownSpans(
+    DateTime now,
+    V3PlanItem plan, {
+    required bool boldText,
+  }) {
+    final wordStyle = V3Text.small
+        .copyWith(color: V3Colors.graphite)
+        .withBoldText(boldText);
+    final numStyle = V3Text.monoSmall
+        .copyWith(color: V3Colors.graphite)
+        .withBoldText(boldText);
 
     if (plan.isAllDay) {
       return <TextSpan>[TextSpan(text: 'Today', style: wordStyle)];
@@ -111,6 +119,8 @@ class V3NextPlanWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final plan = data.nextPlan;
     final handleOpenCalendar = onTap ?? () => openV3Calendar(context);
+    final boldText = MediaQuery.boldTextOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     if (plan == null) {
       return V3WidgetCard(
@@ -123,28 +133,63 @@ class V3NextPlanWidget extends StatelessWidget {
         semanticLabel: _composeSemanticSummary(),
         onTap: handleOpenCalendar,
         child: ExcludeSemantics(
-          child: Row(
-            children: [
-              V3Icons.of(
-                V3IconKey.calendar,
-                size: V3Size.linkArrow,
-                color: V3Colors.graphite,
-                excludeFromSemantics: true,
-              ),
-              const SizedBox(width: V3Space.navPadding),
-              Text(
-                'Next plan',
-                style: V3Text.secondary.copyWith(color: V3Colors.ink),
-              ),
-              const SizedBox(width: V3Space.gridGap),
-              Expanded(
-                child: Text(
-                  'Nothing planned yet.',
-                  textAlign: TextAlign.right,
-                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stackQuietCopy =
+                  textScale >= 1.4 ||
+                  (constraints.maxWidth.isFinite &&
+                      constraints.maxWidth < 260.0);
+              final labelRow = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  V3Icons.of(
+                    V3IconKey.calendar,
+                    size: V3Size.linkArrow,
+                    color: V3Colors.graphite,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: V3Space.navPadding),
+                  Flexible(
+                    child: Text(
+                      'Next plan',
+                      style: V3Text.secondary.copyWith(color: V3Colors.ink),
+                    ),
+                  ),
+                ],
+              );
+
+              if (stackQuietCopy) {
+                return Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: V3Space.gridGap,
+                  runSpacing: V3Space.xxs,
+                  children: [
+                    labelRow,
+                    Text(
+                      'Nothing planned yet.',
+                      style:
+                          V3Text.secondary.copyWith(color: V3Colors.graphite),
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  labelRow,
+                  const SizedBox(width: V3Space.gridGap),
+                  Expanded(
+                    child: Text(
+                      'Nothing planned yet.',
+                      textAlign: TextAlign.right,
+                      style:
+                          V3Text.secondary.copyWith(color: V3Colors.graphite),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       );
@@ -189,7 +234,11 @@ class V3NextPlanWidget extends StatelessWidget {
                     ],
                     Text.rich(
                       TextSpan(
-                        children: _buildCountdownSpans(data.now, plan),
+                        children: _buildCountdownSpans(
+                          data.now,
+                          plan,
+                          boldText: boldText,
+                        ),
                       ),
                     ),
                   ],

@@ -89,6 +89,7 @@ class V3TimeStrip extends StatelessWidget {
     final digits = timeDigitsOverride ?? autoDigits;
     final meridiem = meridiemOverride ?? autoMeridiem;
     final textScaler = MediaQuery.textScalerOf(context);
+    final boldText = MediaQuery.boldTextOf(context);
     final textDirection = Directionality.of(context);
 
     // Grow total height smoothly when system text scaling enlarges the bubble
@@ -120,6 +121,7 @@ class V3TimeStrip extends StatelessWidget {
                   pinColor: pinColor,
                   bubbleColor: bubbleColor,
                   textScaler: textScaler,
+                  boldText: boldText,
                   textDirection: textDirection,
                 ),
               );
@@ -142,6 +144,7 @@ class _V3TimeStripPainter extends CustomPainter {
   final Color pinColor;
   final Color bubbleColor;
   final TextScaler textScaler;
+  final bool boldText;
   final TextDirection textDirection;
 
   const _V3TimeStripPainter({
@@ -155,6 +158,7 @@ class _V3TimeStripPainter extends CustomPainter {
     required this.pinColor,
     required this.bubbleColor,
     required this.textScaler,
+    required this.boldText,
     required this.textDirection,
   });
 
@@ -167,18 +171,22 @@ class _V3TimeStripPainter extends CustomPainter {
         children: [
           TextSpan(
             text: digits,
-            style: V3Text.monoCaps.copyWith(
-              color: V3Colors.paper,
-              fontWeight: FontWeight.w400,
-              letterSpacing: 0,
-            ),
+            style: V3Text.monoCaps
+                .copyWith(
+                  color: V3Colors.paper,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: 0,
+                )
+                .withBoldText(boldText),
           ),
           TextSpan(
             text: meridiem,
-            style: V3Text.tinyCaps.copyWith(
-              color: V3Colors.paper,
-              letterSpacing: 0,
-            ),
+            style: V3Text.tinyCaps
+                .copyWith(
+                  color: V3Colors.paper,
+                  letterSpacing: 0,
+                )
+                .withBoldText(boldText),
           ),
         ],
       ),
@@ -285,20 +293,24 @@ class _V3TimeStripPainter extends CustomPainter {
           children: [
             TextSpan(
               text: '$h12',
-              style: V3Text.monoCaps.copyWith(
-                fontWeight: FontWeight.w400,
-                letterSpacing: 0,
-                color: V3Colors.midText,
-              ),
+              style: V3Text.monoCaps
+                  .copyWith(
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 0,
+                    color: V3Colors.midText,
+                  )
+                  .withBoldText(boldText),
             ),
             if (suffix.isNotEmpty)
               TextSpan(
                 text: suffix,
-                style: V3Text.tinyCaps.copyWith(
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0,
-                  color: V3Colors.midText,
-                ),
+                style: V3Text.tinyCaps
+                    .copyWith(
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0,
+                      color: V3Colors.midText,
+                    )
+                    .withBoldText(boldText),
               ),
           ],
         ),
@@ -331,6 +343,7 @@ class _V3TimeStripPainter extends CustomPainter {
         oldDelegate.pinColor != pinColor ||
         oldDelegate.bubbleColor != bubbleColor ||
         oldDelegate.textScaler != textScaler ||
+        oldDelegate.boldText != boldText ||
         oldDelegate.textDirection != textDirection;
   }
 }

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,8 +21,32 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../charts/v3_week_dots.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
+import 'home_widget_registry.dart';
 import 'v3_home_layout_controller.dart';
 import 'v3_home_photo_controller.dart';
+
+bool _sameAvatarPerson(V3AvatarPerson? a, V3AvatarPerson? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  return a.name == b.name &&
+      a.avatarUrl == b.avatarUrl &&
+      a.imageProvider == b.imageProvider;
+}
+
+bool _sameAvatarPeople(List<V3AvatarPerson> a, List<V3AvatarPerson> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!_sameAvatarPerson(a[i], b[i])) return false;
+  }
+  return true;
+}
+
+int _hashAvatarPerson(V3AvatarPerson? p) =>
+    p == null ? 0 : Object.hash(p.name, p.avatarUrl, p.imageProvider);
+
+int _hashAvatarPeople(List<V3AvatarPerson> people) =>
+    Object.hashAll(people.map(_hashAvatarPerson));
 
 /// Immutable input model for `Widget/Spent` (`486:11051`, `486:11478`).
 @immutable
@@ -44,6 +68,16 @@ class V3SpentWidgetData {
 
   double get filledShare =>
       hasBudget ? (spent / budget!).clamp(0.0, 1.0) : 0.0;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3SpentWidgetData &&
+          other.spent == spent &&
+          other.budget == budget);
+
+  @override
+  int get hashCode => Object.hash(spent, budget);
 }
 
 /// Visual state variants of `Widget/Bills` (`486:11196`).
@@ -110,6 +144,31 @@ class V3BillsWidgetData {
         dueDate = null,
         upcomingBillCount = 0,
         firstUpcomingBillName = null;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3BillsWidgetData &&
+          other.state == state &&
+          other.leftAmount == leftAmount &&
+          other.totalMonthAmount == totalMonthAmount &&
+          other.monthName == monthName &&
+          other.nextCommitment == nextCommitment &&
+          other.dueDate == dueDate &&
+          other.upcomingBillCount == upcomingBillCount &&
+          other.firstUpcomingBillName == firstUpcomingBillName);
+
+  @override
+  int get hashCode => Object.hash(
+        state,
+        leftAmount,
+        totalMonthAmount,
+        monthName,
+        nextCommitment,
+        dueDate,
+        upcomingBillCount,
+        firstUpcomingBillName,
+      );
 }
 
 /// Single resolved plan occurrence for `Widget/Next plan` (`486:11061`, `486:11480`).
@@ -130,6 +189,27 @@ class V3PlanItem {
     this.isAllDay = false,
     required this.people,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3PlanItem &&
+          other.id == id &&
+          other.title == title &&
+          other.startTime == startTime &&
+          other.endTime == endTime &&
+          other.isAllDay == isAllDay &&
+          _sameAvatarPeople(other.people, people));
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        title,
+        startTime,
+        endTime,
+        isAllDay,
+        _hashAvatarPeople(people),
+      );
 }
 
 /// Immutable input model for `Widget/Next plan` (`486:11061`, `486:11480`).
@@ -142,6 +222,16 @@ class V3NextPlanWidgetData {
     required this.now,
     this.nextPlan,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3NextPlanWidgetData &&
+          other.now == now &&
+          other.nextPlan == nextPlan);
+
+  @override
+  int get hashCode => Object.hash(now, nextPlan);
 }
 
 /// Single open task entry rendered inside `Widget/To-do (wide)` (`486:11172`, `486:11523`).
@@ -160,6 +250,25 @@ class V3TodoItemEntry {
     required this.listName,
     required this.people,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3TodoItemEntry &&
+          other.id == id &&
+          other.title == title &&
+          other.listId == listId &&
+          other.listName == listName &&
+          _sameAvatarPeople(other.people, people));
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        title,
+        listId,
+        listName,
+        _hashAvatarPeople(people),
+      );
 }
 
 /// Immutable input model for `Widget/To-do (wide)` (`486:11172`, `486:11523`).
@@ -176,6 +285,23 @@ class V3TodoWidgetData {
     this.primaryListId,
     this.anchorDate,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3TodoWidgetData &&
+          other.openCount == openCount &&
+          listEquals(other.items, items) &&
+          other.primaryListId == primaryListId &&
+          other.anchorDate == anchorDate);
+
+  @override
+  int get hashCode => Object.hash(
+        openCount,
+        Object.hashAll(items),
+        primaryListId,
+        anchorDate,
+      );
 }
 
 /// Single habit option entry for `Widget/Habits` and `Sheet · Show the streak for`
@@ -205,6 +331,35 @@ class V3HabitOptionItem {
     this.canCheckIn = false,
     this.localHabit,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3HabitOptionItem &&
+          other.id == id &&
+          other.name == name &&
+          other.streak == streak &&
+          other.isDoneToday == isDoneToday &&
+          other.isDueToday == isDueToday &&
+          other.isWeekly == isWeekly &&
+          other.targetPerWeek == targetPerWeek &&
+          other.frequencyLabel == frequencyLabel &&
+          other.canCheckIn == canCheckIn &&
+          other.localHabit == localHabit);
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        name,
+        streak,
+        isDoneToday,
+        isDueToday,
+        isWeekly,
+        targetPerWeek,
+        frequencyLabel,
+        canCheckIn,
+        localHabit,
+      );
 }
 
 /// Immutable input model for `Widget/Habits` (`486:11283`).
@@ -229,6 +384,23 @@ class V3HabitWidgetData {
       V3WeekDotState.empty,
     ],
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3HabitWidgetData &&
+          other.now == now &&
+          listEquals(other.habits, habits) &&
+          other.selectedHabit == selectedHabit &&
+          listEquals(other.weekStates, weekStates));
+
+  @override
+  int get hashCode => Object.hash(
+        now,
+        Object.hashAll(habits),
+        selectedHabit,
+        Object.hashAll(weekStates),
+      );
 }
 
 /// Immutable input model for `Widget/Loan-free` (`486:11123`).
@@ -240,7 +412,7 @@ class V3LoanFreeWidgetData {
   /// Total instalment amount across active EMIs (`₹Y` in `"of ₹Y"`).
   final double totalAmount;
 
-  /// Month and year of the final EMI instalment (`"Aug 2029"`).
+  /// Month and year of the final EMI instalment (`"Aug ’29"`).
   final DateTime lastInstalmentMonth;
 
   /// Descending balance periods fed into [V3Candles.onBurnt].
@@ -256,6 +428,25 @@ class V3LoanFreeWidgetData {
     required this.candleCounts,
     required this.paidCandleCount,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3LoanFreeWidgetData &&
+          other.remainingAmount == remainingAmount &&
+          other.totalAmount == totalAmount &&
+          other.lastInstalmentMonth == lastInstalmentMonth &&
+          listEquals(other.candleCounts, candleCounts) &&
+          other.paidCandleCount == paidCandleCount);
+
+  @override
+  int get hashCode => Object.hash(
+        remainingAmount,
+        totalAmount,
+        lastInstalmentMonth,
+        Object.hashAll(candleCounts),
+        paidCandleCount,
+      );
 }
 
 /// Per-person chosen habit ID for Home's `Habit` widget (`V3.1d`; moves into
@@ -349,6 +540,59 @@ class V3MissedPaymentCardData {
 
   /// Extra slipped commitments beyond [oldestCommitment] (`0` when single).
   int get additionalCount => math.max(0, totalCount - 1);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3MissedPaymentCardData &&
+          other.oldestCommitment == oldestCommitment &&
+          other.dueDate == dueDate &&
+          other.totalCount == totalCount);
+
+  @override
+  int get hashCode => Object.hash(oldestCommitment, dueDate, totalCount);
+}
+
+/// Household viewer + partner identity resolved for Home's header and avatar
+/// badges.
+@immutable
+class V3HomeHeaderData {
+  final V3AvatarPerson viewer;
+  final V3AvatarPerson? partner;
+  final String? currentUserId;
+  final String? partnerUserId;
+
+  const V3HomeHeaderData({
+    required this.viewer,
+    this.partner,
+    this.currentUserId,
+    this.partnerUserId,
+  });
+
+  List<V3AvatarPerson> get people => <V3AvatarPerson>[
+        viewer,
+        ?partner,
+      ];
+
+  String get namesLabel =>
+      partner != null ? '${viewer.name} & ${partner!.name}' : viewer.name;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3HomeHeaderData &&
+          _sameAvatarPerson(other.viewer, viewer) &&
+          _sameAvatarPerson(other.partner, partner) &&
+          other.currentUserId == currentUserId &&
+          other.partnerUserId == partnerUserId);
+
+  @override
+  int get hashCode => Object.hash(
+        _hashAvatarPerson(viewer),
+        _hashAvatarPerson(partner),
+        currentUserId,
+        partnerUserId,
+      );
 }
 
 /// Aggregated Home widget data assembled from existing Cove providers.
@@ -881,20 +1125,8 @@ V3PlanItem? selectNextPlanToday({
   );
 }
 
-/// Reactive provider composing all Home widget data from existing Cove providers.
-final v3HomeDataProvider = Provider<V3HomeData>((ref) {
-  final now = ref.watch(homeClockNowProvider);
-  final timeZoneOffset = ref.watch(homeTimeZoneOffsetProvider);
-  final signals = ref.watch(homeSignalsProvider);
-  final headline = ref.watch(homeHeadlineProvider);
-  final todayData = ref.watch(todayDataProvider);
-  final monthlyBudget = ref.watch(monthlyBudgetProvider);
-  final layoutState = ref.watch(v3HomeLayoutProvider);
-  final legacyHabitId = ref.watch(selectedHomeHabitIdProvider);
-  final selectedHabitId = layoutState.selectedHabitId ?? legacyHabitId;
-  final photoState = ref.watch(v3HomePhotoProvider);
-  final isEditing = ref.watch(v3HomeEditingProvider);
-
+/// Per-section provider resolving household avatars and names for Home's header.
+final v3HomeHeaderProvider = Provider<V3HomeHeaderData>((ref) {
   final userProfile = ref.watch(userProfileProvider);
   final authUser = ref.watch(authProvider).value;
   final hasPartner = ref.watch(activeHomeHasPartnerProvider);
@@ -919,18 +1151,106 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
         )
       : null;
 
+  return V3HomeHeaderData(
+    viewer: viewer,
+    partner: partner,
+    currentUserId: authUser?.id,
+    partnerUserId: partnerProfile.userId,
+  );
+});
+
+/// Filtered active-home commitments excluding in-flight pending deletes.
+final _v3FilteredSubscriptionsProvider = Provider<List<LocalSubscription>>((ref) {
   final pendingCommitmentIds = ref.watch(
     pendingDeleteIdsProvider(PendingDeleteKind.commitment),
   );
+  return (ref.watch(activeHomeSubscriptionsProvider).value ??
+          const <LocalSubscription>[])
+      .where((s) => !pendingCommitmentIds.contains(s.id))
+      .toList(growable: false);
+});
+
+/// Per-section provider reporting whether the home is in Day-one empty state.
+final v3HomeIsDayOneProvider = Provider<bool>((ref) {
+  return ref.watch(homeSignalsProvider.select((s) => s.isDayOne));
+});
+
+/// Per-section provider for the pinned Missed-payment state card (`V3.1b` rule 1).
+final v3HomeMissedPaymentProvider = Provider<V3MissedPaymentCardData?>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final timeZoneOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final subscriptions = ref.watch(_v3FilteredSubscriptionsProvider);
+  return computeV3MissedPaymentCardData(
+    subscriptions: subscriptions,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+  );
+});
+
+/// Per-widget provider for `Widget/Spent` (`HomeWidgetKind.spent`).
+///
+/// Rebuilds only when the monthly non-transfer spend total or monthly budget
+/// changes.
+final v3SpentWidgetDataProvider = Provider<V3SpentWidgetData>((ref) {
+  final spent = ref.watch(
+    todayDataProvider.select((t) => t.nonTransferMonthSpendTotal),
+  );
+  final monthlyBudget = ref.watch(monthlyBudgetProvider);
+  return V3SpentWidgetData(
+    spent: spent,
+    budget: (monthlyBudget != null && monthlyBudget > 0) ? monthlyBudget : null,
+  );
+});
+
+/// Per-widget provider for `Widget/Bills` (`HomeWidgetKind.bills`).
+///
+/// Rebuilds only when subscriptions or the Home clock change.
+final v3BillsWidgetDataProvider = Provider<V3BillsWidgetData>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final subscriptions = ref.watch(_v3FilteredSubscriptionsProvider);
+  return computeV3BillsWidgetData(
+    subscriptions: subscriptions,
+    now: now,
+  );
+});
+
+/// Per-widget provider for `Widget/Next plan` (`HomeWidgetKind.nextPlan`).
+///
+/// Uses value equality on [V3NextPlanWidgetData] so unrelated changes in
+/// `todayDataProvider` (such as expenses or tasks) do not notify listeners.
+final v3NextPlanWidgetDataProvider = Provider<V3NextPlanWidgetData>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final todayPlans = ref.watch(todayDataProvider.select((t) => t.todayPlans));
+  final nextPlanItem = selectNextPlanToday(
+    todayPlans: todayPlans,
+    now: now,
+    currentUserId: header.currentUserId,
+    partnerUserId: header.partnerUserId,
+    viewer: header.viewer,
+    partner: header.partner,
+  );
+  return V3NextPlanWidgetData(
+    now: now,
+    nextPlan: nextPlanItem,
+  );
+});
+
+/// Per-widget provider for `Widget/Habits` (`HomeWidgetKind.habit`).
+///
+/// Rebuilds only when habits, habit check-ins, selected habit ID, or the Home
+/// clock change.
+final v3HabitWidgetDataProvider = Provider<V3HabitWidgetData>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final currentUserId = ref.watch(authProvider.select((a) => a.value?.id));
+  final layoutHabitId = ref.watch(
+    v3HomeLayoutProvider.select((l) => l.selectedHabitId),
+  );
+  final legacyHabitId = ref.watch(selectedHomeHabitIdProvider);
+  final selectedHabitId = layoutHabitId ?? legacyHabitId;
   final pendingHabitIds = ref.watch(
     pendingDeleteIdsProvider(PendingDeleteKind.habit),
   );
-
-  final subscriptions =
-      (ref.watch(activeHomeSubscriptionsProvider).value ??
-              const <LocalSubscription>[])
-          .where((s) => !pendingCommitmentIds.contains(s.id))
-          .toList(growable: false);
   final habits =
       (ref.watch(activeHomeHabitsProvider).value ?? const <LocalHabit>[])
           .where((h) => !pendingHabitIds.contains(h.id))
@@ -938,43 +1258,23 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final allCheckins = ref.watch(activeHomeAllHabitCheckinsProvider).value ??
       const <LocalHabitCheckin>[];
 
-  final spentData = V3SpentWidgetData(
-    spent: todayData.nonTransferMonthSpendTotal,
-    budget: (monthlyBudget != null && monthlyBudget > 0) ? monthlyBudget : null,
-  );
-
-  final billsData = computeV3BillsWidgetData(
-    subscriptions: subscriptions,
-    now: now,
-  );
-
-  final nextPlanItem = selectNextPlanToday(
-    todayPlans: todayData.todayPlans,
-    now: now,
-    currentUserId: authUser?.id,
-    partnerUserId: partnerProfile.userId,
-    viewer: viewer,
-    partner: partner,
-  );
-
-  final habitData = computeV3HabitWidgetData(
+  return computeV3HabitWidgetData(
     habits: habits,
     allCheckins: allCheckins,
     now: now,
-    currentUserId: authUser?.id,
+    currentUserId: currentUserId,
     preferredHabitId: selectedHabitId,
   );
+});
 
-  final loanFreeData = computeV3LoanFreeWidgetData(
-    subscriptions: subscriptions,
-    now: now,
-  );
-
-  final missedPaymentData = computeV3MissedPaymentCardData(
-    subscriptions: subscriptions,
-    now: now,
-    timeZoneOffset: timeZoneOffset,
-  );
+/// Per-widget provider for `Widget/To-do` (`HomeWidgetKind.todo`).
+///
+/// Uses value equality on [V3TodoWidgetData] so unrelated changes in
+/// `todayDataProvider` (such as expenses or plans) do not notify listeners.
+final v3TodoWidgetDataProvider = Provider<V3TodoWidgetData>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final todayData = ref.watch(todayDataProvider);
 
   final todoEntries = todayData.focusTasks
       .where((t) => !t.isCompleted)
@@ -988,36 +1288,117 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
           people: resolveV3OwnerPeople(
             rawOwner: t.item.owner,
             fallbackCreatorId: t.item.createdBy,
-            currentUserId: authUser?.id,
-            partnerUserId: partnerProfile.userId,
-            viewer: viewer,
-            partner: partner,
+            currentUserId: header.currentUserId,
+            partnerUserId: header.partnerUserId,
+            viewer: header.viewer,
+            partner: header.partner,
           ),
         ),
       )
       .toList(growable: false);
 
+  return V3TodoWidgetData(
+    openCount: todayData.openTasksCount,
+    items: todoEntries,
+    primaryListId: todayData.listsSummary.firstOrNull?.listId,
+    anchorDate: now,
+  );
+});
+
+/// Per-widget provider for `Widget/Loan-free` (`HomeWidgetKind.loanFree`).
+///
+/// Rebuilds only when EMI subscriptions or the Home clock change.
+final v3LoanFreeWidgetDataProvider = Provider<V3LoanFreeWidgetData?>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final subscriptions = ref.watch(_v3FilteredSubscriptionsProvider);
+  return computeV3LoanFreeWidgetData(
+    subscriptions: subscriptions,
+    now: now,
+  );
+});
+
+/// Value-equal wrapper around an ordered list of [HomeWidgetKind]s so
+/// [V3HomeGrid] never rebuilds when non-order layout options (such as
+/// `habitId`) update.
+@immutable
+class V3OrderedKindList {
+  final List<HomeWidgetKind> kinds;
+
+  const V3OrderedKindList(this.kinds);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3OrderedKindList && listEquals(other.kinds, kinds));
+
+  @override
+  int get hashCode => Object.hashAll(kinds);
+}
+
+/// Emits the person's ordered [HomeWidgetKind] list, notifying listeners only
+/// when the sequence of kinds itself changes.
+final v3HomeOrderedKindsProvider = Provider<V3OrderedKindList>((ref) {
+  final layout = ref.watch(v3HomeLayoutProvider);
+  return V3OrderedKindList(layout.orderedKinds);
+});
+
+/// Per-widget availability provider used by [V3HomeGrid] so grid layout only
+/// rebuilds when a widget's availability boolean flips (e.g. `loanFree`), never
+/// when individual widget figures change.
+final v3HomeWidgetAvailableProvider =
+    Provider.family<bool, HomeWidgetKind>((ref, kind) {
+  switch (kind) {
+    case HomeWidgetKind.spent:
+    case HomeWidgetKind.bills:
+    case HomeWidgetKind.nextPlan:
+    case HomeWidgetKind.habit:
+    case HomeWidgetKind.todo:
+    case HomeWidgetKind.photo:
+      return true;
+    case HomeWidgetKind.loanFree:
+      return ref.watch(v3LoanFreeWidgetDataProvider.select((d) => d != null));
+    case HomeWidgetKind.bigDays:
+    case HomeWidgetKind.goal:
+    case HomeWidgetKind.savings:
+    case HomeWidgetKind.moneyLeft:
+      return false;
+  }
+});
+
+/// Reactive provider composing all Home widget data from the fine-grained
+/// per-widget providers.
+///
+/// Live [V3Home] and [V3HomeGrid] watch the individual per-widget providers
+/// directly so updating one widget's records never rebuilds the whole grid;
+/// [v3HomeDataProvider] remains available for sheets (`V3AddWidgetSheet`) and
+/// snapshot callers.
+final v3HomeDataProvider = Provider<V3HomeData>((ref) {
+  final header = ref.watch(v3HomeHeaderProvider);
+  final headline = ref.watch(homeHeadlineProvider);
+  final missedPayment = ref.watch(v3HomeMissedPaymentProvider);
+  final spent = ref.watch(v3SpentWidgetDataProvider);
+  final bills = ref.watch(v3BillsWidgetDataProvider);
+  final nextPlan = ref.watch(v3NextPlanWidgetDataProvider);
+  final habit = ref.watch(v3HabitWidgetDataProvider);
+  final todo = ref.watch(v3TodoWidgetDataProvider);
+  final loanFree = ref.watch(v3LoanFreeWidgetDataProvider);
+  final photoState = ref.watch(v3HomePhotoProvider);
+  final isDayOne = ref.watch(v3HomeIsDayOneProvider);
+  final isEditing = ref.watch(v3HomeEditingProvider);
+
   return V3HomeData(
-    viewer: viewer,
-    partner: partner,
+    viewer: header.viewer,
+    partner: header.partner,
     headline: headline,
-    missedPayment: missedPaymentData,
-    spent: spentData,
-    bills: billsData,
-    nextPlan: V3NextPlanWidgetData(
-      now: now,
-      nextPlan: nextPlanItem,
-    ),
-    habit: habitData,
-    todo: V3TodoWidgetData(
-      openCount: todayData.openTasksCount,
-      items: todoEntries,
-      primaryListId: todayData.listsSummary.firstOrNull?.listId,
-      anchorDate: now,
-    ),
-    loanFree: loanFreeData,
+    missedPayment: missedPayment,
+    spent: spent,
+    bills: bills,
+    nextPlan: nextPlan,
+    habit: habit,
+    todo: todo,
+    loanFree: loanFree,
     photo: photoState,
-    isDayOne: signals.isDayOne,
+    isDayOne: isDayOne,
     isEditing: isEditing,
   );
 });

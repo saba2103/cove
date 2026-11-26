@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
@@ -61,94 +62,155 @@ class V3TodoWidget extends ConsumerWidget {
               anchor: data.anchorDate,
             );
     final shownItems = data.items.take(2).toList(growable: false);
+    final boldText = MediaQuery.boldTextOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
-    return V3WidgetCard(
-      key: cardKey,
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.fromLTRB(
-        V3Space.cardPadding,
-        V3Space.cardPadding,
-        V3Space.cardPadding,
-        V3Space.navPadding,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
+    void handleComplete(V3TodoItemEntry item) {
+      if (onCompleteItem != null) {
+        onCompleteItem!(item);
+        return;
+      }
+      completeV3TodoItemWithUndo(
+        context,
+        ref,
+        itemId: item.id,
+        itemTitle: item.title,
+        listName: item.listName,
+      );
+    }
+
+    final customActions = <CustomSemanticsAction, VoidCallback>{
+      for (final item in shownItems)
+        CustomSemanticsAction(label: 'Complete ${item.title}'):
+            () => handleComplete(item),
+      const CustomSemanticsAction(label: 'Add to the list'): handleAdd,
+    };
+
+    final openBadge = data.openCount > 0
+        ? Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${data.openCount}',
+                  style: V3Text.monoCaps
+                      .copyWith(color: V3Colors.graphite)
+                      .withBoldText(boldText),
+                ),
+                TextSpan(
+                  text: ' OPEN',
+                  style: V3Text.widgetCaps
+                      .copyWith(color: V3Colors.graphite)
+                      .withBoldText(boldText),
+                ),
+              ],
+            ),
+          )
+        : Text(
+            'ALL DONE',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          );
+
+    final headerVisual = textScale >= 1.5
+        ? Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: V3Space.sm,
+            runSpacing: V3Space.xxs,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: V3Space.sm),
-                child: ExcludeSemantics(
-                  child: Row(
-                    children: [
-                      V3Icons.of(
-                        V3IconKey.tasks,
-                        size: V3Size.linkArrow,
-                        color: V3Colors.ink,
-                        excludeFromSemantics: true,
-                      ),
-                      const SizedBox(width: V3Space.navPadding),
-                      Text(
-                        'TO-DO',
-                        style: V3Text.widgetCaps.copyWith(
-                          color: V3Colors.graphite,
-                        ),
-                      ),
-                      const SizedBox(width: V3Space.sm),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: data.openCount > 0
-                              ? Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: '${data.openCount}',
-                                        style: V3Text.monoCaps.copyWith(
-                                          color: V3Colors.graphite,
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text: ' OPEN',
-                                        style: V3Text.widgetCaps.copyWith(
-                                          color: V3Colors.graphite,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : Text(
-                                  'ALL DONE',
-                                  style: V3Text.widgetCaps.copyWith(
-                                    color: V3Colors.graphite,
-                                  ),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(width: V3Space.xs),
-                      V3Icons.of(
-                        V3IconKey.chevronRight,
-                        size: V3Size.linkArrow,
-                        color: V3Colors.ink,
-                        excludeFromSemantics: true,
-                      ),
-                    ],
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  V3Icons.of(
+                    V3IconKey.tasks,
+                    size: V3Size.linkArrow,
+                    color: V3Colors.ink,
+                    excludeFromSemantics: true,
                   ),
+                  const SizedBox(width: V3Space.navPadding),
+                  Text(
+                    'TO-DO',
+                    style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  openBadge,
+                  const SizedBox(width: V3Space.xs),
+                  V3Icons.of(
+                    V3IconKey.chevronRight,
+                    size: V3Size.linkArrow,
+                    color: V3Colors.ink,
+                    excludeFromSemantics: true,
+                  ),
+                ],
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              V3Icons.of(
+                V3IconKey.tasks,
+                size: V3Size.linkArrow,
+                color: V3Colors.ink,
+                excludeFromSemantics: true,
+              ),
+              const SizedBox(width: V3Space.navPadding),
+              Text(
+                'TO-DO',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
+              const SizedBox(width: V3Space.sm),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: openBadge,
                 ),
               ),
-              Positioned(
-                top: -V3Space.cardPadding,
-                left: -V3Space.cardPadding,
-                right: -V3Space.cardPadding,
-                child: Semantics(
-                  container: true,
-                  button: true,
-                  enabled: true,
-                  onTap: handleOpenLists,
-                  label: _composeSemanticSummary(),
-                  excludeSemantics: true,
+              const SizedBox(width: V3Space.xs),
+              V3Icons.of(
+                V3IconKey.chevronRight,
+                size: V3Size.linkArrow,
+                color: V3Colors.ink,
+                excludeFromSemantics: true,
+              ),
+            ],
+          );
+
+    return Semantics(
+      container: true,
+      button: true,
+      focusable: true,
+      enabled: true,
+      onTap: handleOpenLists,
+      customSemanticsActions: customActions,
+      label: _composeSemanticSummary(),
+      excludeSemantics: true,
+      child: V3WidgetCard(
+        key: cardKey,
+        variant: V3CardVariant.paper,
+        padding: const EdgeInsets.fromLTRB(
+          V3Space.cardPadding,
+          V3Space.cardPadding,
+          V3Space.cardPadding,
+          V3Space.navPadding,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: V3Space.sm),
+                  child: headerVisual,
+                ),
+                Positioned(
+                  top: -V3Space.cardPadding,
+                  left: -V3Space.cardPadding,
+                  right: -V3Space.cardPadding,
                   child: GestureDetector(
                     key: headerButtonKey,
                     behavior: HitTestBehavior.opaque,
@@ -158,32 +220,20 @@ class V3TodoWidget extends ConsumerWidget {
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          for (final item in shownItems)
-            _TodoItemRow(
-              item: item,
-              onOpenLists: handleOpenLists,
-              onComplete: () {
-                if (onCompleteItem != null) {
-                  onCompleteItem!(item);
-                  return;
-                }
-                completeV3TodoItemWithUndo(
-                  context,
-                  ref,
-                  itemId: item.id,
-                  itemTitle: item.title,
-                  listName: item.listName,
-                );
-              },
+              ],
             ),
-          _AddTodoInlineRow(
-            key: addRowKey,
-            onTap: handleAdd,
-          ),
-        ],
+            for (final item in shownItems)
+              _TodoItemRow(
+                item: item,
+                onOpenLists: handleOpenLists,
+                onComplete: () => handleComplete(item),
+              ),
+            _AddTodoInlineRow(
+              key: addRowKey,
+              onTap: handleAdd,
+            ),
+          ],
+        ),
       ),
     );
   }

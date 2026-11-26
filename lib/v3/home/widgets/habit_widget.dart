@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
@@ -70,13 +71,18 @@ class V3HabitWidget extends ConsumerWidget {
   static List<TextSpan> _buildTimeLeftSpans(
     int minutesLeft, {
     required bool isUrgent,
+    required bool boldText,
   }) {
     final color = isUrgent ? V3Colors.burnt : V3Colors.graphite;
-    final wordStyle = V3Text.small.copyWith(
-      fontWeight: isUrgent ? FontWeight.w600 : FontWeight.w500,
-      color: color,
-    );
-    final numStyle = V3Text.monoSmall.copyWith(color: color);
+    final wordStyle = V3Text.small
+        .copyWith(
+          fontWeight: isUrgent ? FontWeight.w600 : FontWeight.w500,
+          color: color,
+        )
+        .withBoldText(boldText);
+    final numStyle = V3Text.monoSmall
+        .copyWith(color: color)
+        .withBoldText(boldText);
 
     final hours = minutesLeft ~/ 60;
     final mins = minutesLeft % 60;
@@ -171,134 +177,144 @@ class V3HabitWidget extends ConsumerWidget {
       V3Space.gridGap,
     );
 
-    return ConstrainedBox(
+    final boldText = MediaQuery.boldTextOf(context);
+    final summary = _composeSemanticSummary();
+    final customActions = <CustomSemanticsAction, VoidCallback>{
+      if (handleFlameTap != null && selected != null)
+        CustomSemanticsAction(
+          label: isDone
+              ? 'Undo ${selected.name} for today'
+              : 'Mark ${selected.name} done for today',
+        ): handleFlameTap,
+      CustomSemanticsAction(
+        label: data.habits.isNotEmpty
+            ? 'Show the streak for'
+            : 'Start your first habit',
+      ): handlePickerTap,
+    };
+
+    return Semantics(
       key: cardKey,
-      constraints: const BoxConstraints(minHeight: kTallMinHeight),
-      child: Material(
-        color: V3Colors.paper,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: handleOpenHabits,
-          child: Padding(
-            padding: innerPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                DecoratedBox(
-                  decoration: CoveShape.decoration(
-                    V3Radius.todayPill,
-                    color: V3Colors.mist,
-                    smoothing: V3Radius.smoothing,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      V3Space.sm,
-                      0,
-                      V3Space.sm,
-                      V3Space.gridGap,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _HabitPickerPill(
-                          key: pickerButtonKey,
-                          label: selected?.name ?? 'Start your first habit',
-                          semanticLabel: selected != null
-                              ? 'Show the streak for, currently ${selected.name}'
-                              : 'Start your first habit',
-                          hasDropdown: data.habits.isNotEmpty,
-                          onTap: handlePickerTap,
+      container: true,
+      button: true,
+      label: summary,
+      customSemanticsActions: customActions,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kTallMinHeight),
+        child: Material(
+          color: V3Colors.paper,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: shape,
+            onTap: handleOpenHabits,
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: innerPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    DecoratedBox(
+                      decoration: CoveShape.decoration(
+                        V3Radius.todayPill,
+                        color: V3Colors.mist,
+                        smoothing: V3Radius.smoothing,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          V3Space.sm,
+                          0,
+                          V3Space.sm,
+                          V3Space.gridGap,
                         ),
-                        ExcludeSemantics(
-                          child: _buildStatusLine(
-                            selected: selected,
-                            isDone: isDone,
-                            isUrgent: isUrgent,
-                            minutesLeft: minsLeft,
-                          ),
-                        ),
-                        const SizedBox(height: V3Space.sheetTopPadding),
-                        V3DayRing(
-                          key: flameButtonKey,
-                          remainingShare: remShare,
-                          isDone: isDone,
-                          isUrgent: isUrgent,
-                          onTap: handleFlameTap,
-                          timeLeftText: formatTimeLeftPlain(minsLeft),
-                          semanticLabel: selected == null
-                              ? _composeSemanticSummary()
-                              : (isDone
-                                  ? '${selected.name} done today. ${_composeSemanticSummary()}'
-                                  : 'Mark ${selected.name} done for today. ${_composeSemanticSummary()}'),
-                        ),
-                        const SizedBox(height: V3Space.gridGap),
-                        Semantics(
-                          container: true,
-                          label: _composeSemanticSummary(),
-                          excludeSemantics: true,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                (selected?.isWeekly ?? false) ? 'WEEK' : 'DAY',
-                                style: V3Text.small.copyWith(
-                                  color: V3Colors.graphite,
-                                ),
-                              ),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${selected?.streak ?? 0}',
-                                  style: V3Text.monoBig.copyWith(
-                                    color: V3Colors.ink,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _HabitPickerPill(
+                              key: pickerButtonKey,
+                              label: selected?.name ?? 'Start your first habit',
+                              hasDropdown: data.habits.isNotEmpty,
+                              onTap: handlePickerTap,
+                            ),
+                            _buildStatusLine(
+                              selected: selected,
+                              isDone: isDone,
+                              isUrgent: isUrgent,
+                              minutesLeft: minsLeft,
+                              boldText: boldText,
+                            ),
+                            const SizedBox(height: V3Space.sheetTopPadding),
+                            V3DayRing(
+                              key: flameButtonKey,
+                              remainingShare: remShare,
+                              isDone: isDone,
+                              isUrgent: isUrgent,
+                              onTap: handleFlameTap,
+                              timeLeftText: formatTimeLeftPlain(minsLeft),
+                            ),
+                            const SizedBox(height: V3Space.gridGap),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  (selected?.isWeekly ?? false)
+                                      ? 'WEEK'
+                                      : 'DAY',
+                                  style: V3Text.small.copyWith(
+                                    color: V3Colors.graphite,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
+                                V3MonoFloorBox.figureOnly(
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    '${selected?.streak ?? 0}',
+                                    style: V3Text.monoBig.copyWith(
+                                      color: V3Colors.ink,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: V3Space.gridGap),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final count = data.weekStates.length;
+                        final minNeededAtDefault =
+                            count * V3Size.weekDot +
+                            (count - 1) * V3Space.xxs +
+                            V3Space.xs * 2;
+                        final hasFullRoom =
+                            !constraints.maxWidth.isFinite ||
+                            constraints.maxWidth >= minNeededAtDefault;
+                        final sidePad = hasFullRoom ? V3Space.xs : 0.0;
+                        final availForDots = constraints.maxWidth.isFinite
+                            ? constraints.maxWidth -
+                                  sidePad * 2 -
+                                  (count - 1) * V3Space.xxs
+                            : count * V3Size.weekDot;
+                        final resolvedDotSize = hasFullRoom
+                            ? V3Size.weekDot
+                            : (availForDots / count).clamp(
+                                V3Space.sm,
+                                V3Size.weekDot,
+                              );
+                        return Padding(
+                          padding: EdgeInsets.symmetric(horizontal: sidePad),
+                          child: V3WeekDots(
+                            states: data.weekStates,
+                            dotSize: resolvedDotSize,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(height: V3Space.gridGap),
-                ExcludeSemantics(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final count = data.weekStates.length;
-                      final minNeededAtDefault =
-                          count * V3Size.weekDot +
-                          (count - 1) * V3Space.xxs +
-                          V3Space.xs * 2;
-                      final hasFullRoom =
-                          !constraints.maxWidth.isFinite ||
-                          constraints.maxWidth >= minNeededAtDefault;
-                      final sidePad = hasFullRoom ? V3Space.xs : 0.0;
-                      final availForDots = constraints.maxWidth.isFinite
-                          ? constraints.maxWidth -
-                                sidePad * 2 -
-                                (count - 1) * V3Space.xxs
-                          : count * V3Size.weekDot;
-                      final resolvedDotSize = hasFullRoom
-                          ? V3Size.weekDot
-                          : (availForDots / count).clamp(
-                              V3Space.sm,
-                              V3Size.weekDot,
-                            );
-                      return Padding(
-                        padding: EdgeInsets.symmetric(horizontal: sidePad),
-                        child: V3WeekDots(
-                          states: data.weekStates,
-                          dotSize: resolvedDotSize,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -311,6 +327,7 @@ class V3HabitWidget extends ConsumerWidget {
     required bool isDone,
     required bool isUrgent,
     required int minutesLeft,
+    required bool boldText,
   }) {
     if (selected == null) {
       return Text(
@@ -333,7 +350,11 @@ class V3HabitWidget extends ConsumerWidget {
           Text.rich(
             textAlign: TextAlign.center,
             TextSpan(
-              children: _buildTimeLeftSpans(minutesLeft, isUrgent: true),
+              children: _buildTimeLeftSpans(
+                minutesLeft,
+                isUrgent: true,
+                boldText: boldText,
+              ),
             ),
           ),
           Text(
@@ -347,7 +368,11 @@ class V3HabitWidget extends ConsumerWidget {
     return Text.rich(
       textAlign: TextAlign.center,
       TextSpan(
-        children: _buildTimeLeftSpans(minutesLeft, isUrgent: false),
+        children: _buildTimeLeftSpans(
+          minutesLeft,
+          isUrgent: false,
+          boldText: boldText,
+        ),
       ),
     );
   }
@@ -355,14 +380,12 @@ class V3HabitWidget extends ConsumerWidget {
 
 class _HabitPickerPill extends StatelessWidget {
   final String label;
-  final String semanticLabel;
   final bool hasDropdown;
   final VoidCallback onTap;
 
   const _HabitPickerPill({
     super.key,
     required this.label,
-    required this.semanticLabel,
     required this.hasDropdown,
     required this.onTap,
   });
@@ -374,63 +397,54 @@ class _HabitPickerPill extends StatelessWidget {
       smoothing: V3Radius.smoothing,
     );
 
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: true,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: V3Size.minTapTarget,
-            minHeight: V3Size.minTapTarget,
-          ),
-          child: Center(
-            widthFactor: 1.0,
-            heightFactor: 1.0,
-            child: Material(
-              color: V3Colors.paper,
-              shape: pillShape,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: pillShape,
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    left: V3Space.sheetTopPadding,
-                    right: V3Space.sm,
-                    top: V3Space.xs,
-                    bottom: V3Space.xs,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: V3Text.small.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: V3Colors.ink,
-                          ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: V3Size.minTapTarget,
+          minHeight: V3Size.minTapTarget,
+        ),
+        child: Center(
+          widthFactor: 1.0,
+          heightFactor: 1.0,
+          child: Material(
+            color: V3Colors.paper,
+            shape: pillShape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: pillShape,
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: V3Space.sheetTopPadding,
+                  right: hasDropdown ? V3Space.sm : V3Space.sheetTopPadding,
+                  top: V3Space.xs,
+                  bottom: V3Space.xs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: V3Text.small.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: V3Colors.ink,
                         ),
                       ),
-                      if (hasDropdown) ...[
-                        const SizedBox(width: V3Space.xs),
-                        V3Icons.of(
-                          V3IconKey.chevronDown,
-                          size: V3Size.linkArrow,
-                          color: V3Colors.ink,
-                          excludeFromSemantics: true,
-                        ),
-                      ],
+                    ),
+                    if (hasDropdown) ...[
+                      const SizedBox(width: V3Space.xs),
+                      V3Icons.of(
+                        V3IconKey.chevronDown,
+                        size: V3Size.linkArrow,
+                        color: V3Colors.ink,
+                        excludeFromSemantics: true,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),

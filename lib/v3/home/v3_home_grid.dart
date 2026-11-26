@@ -3,12 +3,21 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
 import 'v3_home_edit_sheets.dart';
+import 'v3_home_photo_controller.dart';
+import 'widgets/bills_widget.dart';
+import 'widgets/habit_widget.dart';
+import 'widgets/loan_free_widget.dart';
+import 'widgets/next_plan_widget.dart';
+import 'widgets/photo_widget.dart';
+import 'widgets/spent_widget.dart';
+import 'widgets/todo_widget.dart';
 
 /// Visual block emitted by [V3HomeGrid]'s dense 2-column bin-packer.
 sealed class _PackedGridBlock {
@@ -70,7 +79,7 @@ typedef V3HomeEditSlotTapCallback = void Function(
 ///   opens the non-drag move/remove sheet on body tap (`WCAG 2.5.7`), and
 ///   exposes `"Move earlier"`, `"Move later"`, and `"Remove"` as
 ///   [CustomSemanticsAction]s.
-class V3HomeGrid extends StatefulWidget {
+class V3HomeGrid extends ConsumerStatefulWidget {
   static const CustomSemanticsAction moveEarlierSemanticsAction =
       CustomSemanticsAction(label: 'Move earlier');
   static const CustomSemanticsAction moveLaterSemanticsAction =
@@ -78,7 +87,21 @@ class V3HomeGrid extends StatefulWidget {
   static const CustomSemanticsAction removeSemanticsAction =
       CustomSemanticsAction(label: 'Remove');
 
-  final V3HomeData data;
+  /// Viewport width below which half-width Home widgets collapse to a single
+  /// column (`320dp` stays two columns; `< 300dp` goes to one column).
+  static const double singleColumnViewportBreakpoint = 300.0;
+
+  /// Content width corresponding to [singleColumnViewportBreakpoint] after
+  /// horizontal `20dp` page margins (`260dp`).
+  static const double singleColumnContentBreakpoint =
+      singleColumnViewportBreakpoint - V3Space.pageMargin * 2;
+
+  /// Optional snapshot override (used by [V3AddWidgetSheet] previews and
+  /// standalone widget tests). When `null` (live [V3Home]), [V3HomeGrid]
+  /// watches only widget order and availability while each slot subscribes to
+  /// its own per-widget provider so changing one widget's data never rebuilds
+  /// the whole grid.
+  final V3HomeData? data;
   final List<HomeWidgetKind>? order;
   final bool isEditing;
   final VoidCallback? onLongPressEnterEdit;
@@ -91,7 +114,7 @@ class V3HomeGrid extends StatefulWidget {
 
   const V3HomeGrid({
     super.key,
-    required this.data,
+    this.data,
     this.order,
     this.isEditing = false,
     this.onLongPressEnterEdit,
@@ -257,10 +280,50 @@ class V3HomeGrid extends StatefulWidget {
   }
 
   @override
-  State<V3HomeGrid> createState() => _V3HomeGridState();
+  ConsumerState<V3HomeGrid> createState() => _V3HomeGridState();
 }
 
-class _V3HomeGridState extends State<V3HomeGrid> {
+class _LiveHomeWidgetSlot extends ConsumerWidget {
+  final HomeWidgetKind kind;
+  final bool isEditing;
+
+  const _LiveHomeWidgetSlot({
+    required this.kind,
+    required this.isEditing,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    switch (kind) {
+      case HomeWidgetKind.spent:
+        return V3SpentWidget(data: ref.watch(v3SpentWidgetDataProvider));
+      case HomeWidgetKind.bills:
+        return V3BillsWidget(data: ref.watch(v3BillsWidgetDataProvider));
+      case HomeWidgetKind.nextPlan:
+        return V3NextPlanWidget(data: ref.watch(v3NextPlanWidgetDataProvider));
+      case HomeWidgetKind.habit:
+        return V3HabitWidget(data: ref.watch(v3HabitWidgetDataProvider));
+      case HomeWidgetKind.todo:
+        return V3TodoWidget(data: ref.watch(v3TodoWidgetDataProvider));
+      case HomeWidgetKind.loanFree:
+        final loanFree = ref.watch(v3LoanFreeWidgetDataProvider);
+        if (loanFree == null) return const SizedBox.shrink();
+        return V3LoanFreeWidget(data: loanFree);
+      case HomeWidgetKind.photo:
+        return V3PhotoWidget(
+          state: ref.watch(v3HomePhotoProvider),
+          isEditing: isEditing,
+        );
+      case HomeWidgetKind.bigDays:
+      case HomeWidgetKind.goal:
+      case HomeWidgetKind.savings:
+      case HomeWidgetKind.moneyLeft:
+        return const SizedBox.shrink();
+    }
+  }
+}
+
+class _V3HomeGridState extends ConsumerState<V3HomeGrid> {
   HomeWidgetKind? _draggingKind;
   HomeWidgetKind? _hoverTargetKind;
 
@@ -325,7 +388,13 @@ class _V3HomeGridState extends State<V3HomeGrid> {
 
     final keepPhotoEditButtonsInteractive =
         kind == HomeWidgetKind.photo &&
-        widget.data.photo.resolveImageProvider() != null;
+        (widget.data != null
+            ? widget.data!.photo.resolveImageProvider() != null
+            : ref.watch(
+                v3HomePhotoProvider.select(
+                  (p) => p.resolveImageProvider() != null,
+                ),
+              ));
 
     final customActions = <CustomSemanticsAction, VoidCallback>{
       if (canMoveEarlier)
@@ -412,7 +481,11 @@ class _V3HomeGridState extends State<V3HomeGrid> {
             smoothing: V3Radius.smoothing,
           ),
           child: IgnorePointer(
-            child: ExcludeSemantics(child: spec.builder(context, widget.data)),
+            child: ExcludeSemantics(
+              child: widget.data != null
+                  ? spec.builder(context, widget.data!)
+                  : _LiveHomeWidgetSlot(kind: kind, isEditing: false),
+            ),
           ),
         ),
       ),
@@ -501,56 +574,81 @@ class _V3HomeGridState extends State<V3HomeGrid> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleKinds = HomeWidgetRegistry.resolveAvailableKinds(
-      widget.data,
-      order: widget.order ?? HomeWidgetRegistry.defaultOrder,
-    );
+    final List<HomeWidgetKind> visibleKinds;
+    if (widget.data != null) {
+      visibleKinds = HomeWidgetRegistry.resolveAvailableKinds(
+        widget.data!,
+        order: widget.order ?? HomeWidgetRegistry.defaultOrder,
+      );
+    } else {
+      final baseOrder =
+          widget.order ?? ref.watch(v3HomeOrderedKindsProvider).kinds;
+      visibleKinds = <HomeWidgetKind>[
+        for (final kind in baseOrder)
+          if (ref.watch(v3HomeWidgetAvailableProvider(kind))) kind,
+      ];
+    }
+
     if (visibleKinds.isEmpty) {
       return const SizedBox.shrink();
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackHalfCards = textScale >= 1.5;
-    final blocks = V3HomeGrid._packBlocks(
-      visibleKinds,
-      stackHalfCards: stackHalfCards,
-    );
+    final viewportWidth = MediaQuery.sizeOf(context).width;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : V3Size.contentDesignWidth;
+        final stackHalfCards = textScale >= 1.5 ||
+            viewportWidth < V3HomeGrid.singleColumnViewportBreakpoint ||
+            totalWidth < V3HomeGrid.singleColumnContentBreakpoint;
+        final blocks = V3HomeGrid._packBlocks(
+          visibleKinds,
+          stackHalfCards: stackHalfCards,
+        );
         final halfWidth = V3HomeGrid.halfColumnWidthFor(totalWidth);
 
         Widget buildSlot(HomeWidgetKind kind, {required double slotWidth}) {
           final spec = HomeWidgetRegistry.specFor(kind);
-          final card = spec.builder(context, widget.data);
+          final card = widget.data != null
+              ? spec.builder(context, widget.data!)
+              : _LiveHomeWidgetSlot(
+                  kind: kind,
+                  isEditing: widget.isEditing,
+                );
+          final visibleIndex = visibleKinds.indexOf(kind);
 
           if (widget.onTapPreview != null) {
-            return _buildPreviewSlot(
-              context: context,
-              kind: kind,
-              builtCard: card,
+            return RepaintBoundary(
+              child: _buildPreviewSlot(
+                context: context,
+                kind: kind,
+                builtCard: card,
+              ),
             );
           }
 
           if (widget.isEditing) {
-            return _buildEditSlot(
-              context: context,
-              kind: kind,
-              builtCard: card,
-              slotWidth: slotWidth,
-              visibleKinds: visibleKinds,
+            return RepaintBoundary(
+              child: _buildEditSlot(
+                context: context,
+                kind: kind,
+                builtCard: card,
+                slotWidth: slotWidth,
+                visibleKinds: visibleKinds,
+              ),
             );
           }
 
           Widget normalSlot = KeyedSubtree(
             key: V3HomeGrid.slotKey(kind),
-            child: card,
+            child: RepaintBoundary(child: card),
           );
           if (widget.onLongPressEnterEdit != null) {
             normalSlot = GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.translucent,
               onLongPress: () {
                 HapticFeedback.selectionClick();
@@ -559,7 +657,12 @@ class _V3HomeGridState extends State<V3HomeGrid> {
               child: normalSlot,
             );
           }
-          return normalSlot;
+          return Semantics(
+            sortKey: OrdinalSortKey(3.0 + math.max(0, visibleIndex) * 0.01),
+            container: true,
+            explicitChildNodes: true,
+            child: normalSlot,
+          );
         }
 
         final rowWidgets = <Widget>[];

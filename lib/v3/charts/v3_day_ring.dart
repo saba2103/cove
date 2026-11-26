@@ -149,33 +149,29 @@ class _V3DayRingPainter extends CustomPainter {
     required this.showRingWhenDone,
   });
 
-  /// Outer flame silhouette in `24×24` viewBox coordinates (`charts.js` line 423
-  /// & Figma `486:11295` / `486:11388`).
-  static Path _buildOuterFlamePath() {
-    return Path()
-      ..moveTo(12.0, 2.5)
-      ..cubicTo(12.6, 5.6, 15.4, 7.1, 16.8, 9.7)
-      ..cubicTo(18.3, 12.5, 17.9, 16.1, 15.6, 18.3)
-      ..cubicTo(13.5, 20.3, 10.2, 20.7, 7.7, 19.4)
-      ..cubicTo(5.0, 18.0, 3.9, 14.6, 5.0, 11.7)
-      ..cubicTo(5.6, 10.1, 6.7, 9.1, 7.6, 7.8)
-      ..cubicTo(7.8, 9.3, 8.5, 10.4, 9.6, 11.1)
-      ..cubicTo(9.6, 8.1, 10.6, 5.0, 12.0, 2.5)
-      ..close();
-  }
+  /// Cached outer flame silhouette in `24×24` viewBox coordinates (`charts.js`
+  /// line 423 & Figma `486:11295` / `486:11388`).
+  static final Path _outerFlamePath = Path()
+    ..moveTo(12.0, 2.5)
+    ..cubicTo(12.6, 5.6, 15.4, 7.1, 16.8, 9.7)
+    ..cubicTo(18.3, 12.5, 17.9, 16.1, 15.6, 18.3)
+    ..cubicTo(13.5, 20.3, 10.2, 20.7, 7.7, 19.4)
+    ..cubicTo(5.0, 18.0, 3.9, 14.6, 5.0, 11.7)
+    ..cubicTo(5.6, 10.1, 6.7, 9.1, 7.6, 7.8)
+    ..cubicTo(7.8, 9.3, 8.5, 10.4, 9.6, 11.1)
+    ..cubicTo(9.6, 8.1, 10.6, 5.0, 12.0, 2.5)
+    ..close();
 
-  /// Inner flame core cutout in `24×24` viewBox coordinates (`charts.js` line 423).
-  static Path _buildInnerFlamePath() {
-    return Path()
-      ..moveTo(12.0, 19.3)
-      ..cubicTo(10.2, 19.3, 8.9, 18.0, 8.9, 16.3)
-      ..cubicTo(8.9, 14.8, 10.0, 13.8, 10.8, 12.8)
-      ..cubicTo(11.1, 13.8, 11.7, 14.4, 12.4, 14.8)
-      ..cubicTo(12.5, 13.7, 13.0, 12.8, 13.7, 12.0)
-      ..cubicTo(14.5, 13.2, 15.3, 14.4, 15.3, 15.8)
-      ..cubicTo(15.3, 17.7, 13.9, 19.3, 12.0, 19.3)
-      ..close();
-  }
+  /// Cached inner flame core cutout in `24×24` viewBox coordinates (`charts.js` line 423).
+  static final Path _innerFlamePath = Path()
+    ..moveTo(12.0, 19.3)
+    ..cubicTo(10.2, 19.3, 8.9, 18.0, 8.9, 16.3)
+    ..cubicTo(8.9, 14.8, 10.0, 13.8, 10.8, 12.8)
+    ..cubicTo(11.1, 13.8, 11.7, 14.4, 12.4, 14.8)
+    ..cubicTo(12.5, 13.7, 13.0, 12.8, 13.7, 12.0)
+    ..cubicTo(14.5, 13.2, 15.3, 14.4, 15.3, 15.8)
+    ..cubicTo(15.3, 17.7, 13.9, 19.3, 12.0, 19.3)
+    ..close();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -233,26 +229,23 @@ class _V3DayRingPainter extends CustomPainter {
     );
     canvas.scale(scale, scale);
 
-    final outerFlame = _buildOuterFlamePath();
-    final innerFlame = _buildInnerFlamePath();
-
     // Soft warm glow behind the lit flame (matching Figma 486:11388 & charts.js).
     if (doneBlend > 0.01) {
       final glowPaint = Paint()
         ..color = doneColor.withValues(alpha: 0.42 * doneBlend)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.3)
         ..style = PaintingStyle.fill;
-      canvas.drawPath(outerFlame, glowPaint);
+      canvas.drawPath(_outerFlamePath, glowPaint);
     }
 
     canvas.drawPath(
-      outerFlame,
+      _outerFlamePath,
       Paint()
         ..color = flameColor
         ..style = PaintingStyle.fill,
     );
     canvas.drawPath(
-      innerFlame,
+      _innerFlamePath,
       Paint()
         ..color = V3Colors.paper
         ..style = PaintingStyle.fill,

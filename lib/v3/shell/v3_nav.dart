@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -76,6 +77,7 @@ class V3Nav extends StatelessWidget {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final duration = reduceMotion ? Duration.zero : V3Motion.navIndicator;
     final textScaler = MediaQuery.textScalerOf(context);
+    final boldText = MediaQuery.boldTextOf(context);
     final textDirection = Directionality.of(context);
 
     final row = SizedBox(
@@ -89,6 +91,7 @@ class V3Nav extends StatelessWidget {
               onSelect: onSelect,
               duration: duration,
               textScaler: textScaler,
+              boldText: boldText,
               textDirection: textDirection,
             ),
           ),
@@ -125,6 +128,7 @@ class _V3NavPillBar extends StatelessWidget {
   final ValueChanged<V3NavPlace> onSelect;
   final Duration duration;
   final TextScaler textScaler;
+  final bool boldText;
   final TextDirection textDirection;
 
   const _V3NavPillBar({
@@ -132,6 +136,7 @@ class _V3NavPillBar extends StatelessWidget {
     required this.onSelect,
     required this.duration,
     required this.textScaler,
+    required this.boldText,
     required this.textDirection,
   });
 
@@ -139,7 +144,7 @@ class _V3NavPillBar extends StatelessWidget {
     final tp = TextPainter(
       text: TextSpan(
         text: place.label,
-        style: V3Text.pill,
+        style: V3Text.pill.withBoldText(boldText),
       ),
       textDirection: textDirection,
       textScaler: textScaler,
@@ -317,7 +322,18 @@ class _V3NavPillBar extends StatelessWidget {
                           (hitLefts[i] + hitWidths[i] / 2.0) +
                           (i == selectedIndex && showLabel ? -1.0 : 0.0),
                       duration: duration,
-                      onTap: () => onSelect(places[i]),
+                      onTap: () {
+                        if (i != selectedIndex) {
+                          try {
+                            SemanticsService.sendAnnouncement(
+                              View.of(context),
+                              '${places[i].label}, selected',
+                              textDirection,
+                            );
+                          } catch (_) {}
+                        }
+                        onSelect(places[i]);
+                      },
                     ),
                   ),
               ],

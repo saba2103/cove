@@ -26,6 +26,7 @@ import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -749,10 +750,21 @@ void main() {
           final markSize = tester.getSize(markBtn);
           expect(markSize.width, greaterThanOrEqualTo(48.0));
           expect(markSize.height, greaterThanOrEqualTo(48.0));
+          final billsSemantics = tester
+              .getSemantics(find.byKey(V3BillsWidget.cardKey))
+              .getSemanticsData();
           expect(
-            tester.getSemantics(markBtn).label,
-            equals('Mark Car insurance paid'),
+            billsSemantics.label,
+            equals(
+              'Bills: ₹3.6K left of ₹1.46L this month, Car insurance due 22 Oct.',
+            ),
           );
+          final billsCustomActions =
+              (billsSemantics.customSemanticsActionIds ?? const <int>[])
+                  .map((id) => CustomSemanticsAction.getAction(id)?.label)
+                  .whereType<String>()
+                  .toList();
+          expect(billsCustomActions, contains('Mark Car insurance paid'));
 
           // Tap check circle -> marks paid, flips card to All paid!, shows V3Toast with Undo.
           await tester.tap(markBtn);

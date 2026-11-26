@@ -51,6 +51,7 @@ class V3LoanFreeWidget extends StatelessWidget {
     final twoDigitYear =
         (data.lastInstalmentMonth.year % 100).toString().padLeft(2, '0');
     final softPaper = V3Colors.paper.withValues(alpha: 0.86);
+    final boldText = MediaQuery.boldTextOf(context);
 
     return V3WidgetCard(
       key: cardKey,
@@ -77,8 +78,6 @@ class V3LoanFreeWidget extends StatelessWidget {
                   Flexible(
                     child: Text(
                       'LOAN-FREE IN',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: V3Text.widgetCaps.copyWith(
                         color: V3Colors.paper,
                       ),
@@ -103,16 +102,18 @@ class V3LoanFreeWidget extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: leftStr,
-                          style: V3Text.monoSmall.copyWith(
-                            color: V3Colors.paper,
-                          ),
+                          style: V3Text.monoSmall
+                              .copyWith(color: V3Colors.paper)
+                              .withBoldText(boldText),
                         ),
                         TextSpan(
                           text: ' left',
-                          style: V3Text.small.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: V3Colors.paper,
-                          ),
+                          style: V3Text.small
+                              .copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: V3Colors.paper,
+                              )
+                              .withBoldText(boldText),
                         ),
                       ],
                     ),
@@ -122,16 +123,18 @@ class V3LoanFreeWidget extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: 'of ',
-                          style: V3Text.small.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: softPaper,
-                          ),
+                          style: V3Text.small
+                              .copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: softPaper,
+                              )
+                              .withBoldText(boldText),
                         ),
                         TextSpan(
                           text: totalStr,
-                          style: V3Text.monoSmall.copyWith(
-                            color: softPaper,
-                          ),
+                          style: V3Text.monoSmall
+                              .copyWith(color: softPaper)
+                              .withBoldText(boldText),
                         ),
                       ],
                     ),
@@ -139,31 +142,33 @@ class V3LoanFreeWidget extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: V3Space.xs),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
+              V3MonoFloorBox(
                 child: Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
                         text: '$monthShort ',
-                        style: V3Text.sheetTitle.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: V3Colors.paper,
-                        ),
+                        style: V3Text.sheetTitle
+                            .copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: V3Colors.paper,
+                            )
+                            .withBoldText(boldText),
                       ),
                       TextSpan(
                         text: '’',
-                        style: V3Text.sheetTitle.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: V3Colors.paper,
-                        ),
+                        style: V3Text.sheetTitle
+                            .copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: V3Colors.paper,
+                            )
+                            .withBoldText(boldText),
                       ),
                       TextSpan(
                         text: twoDigitYear,
-                        style: V3Text.monoCard.copyWith(
-                          color: V3Colors.paper,
-                        ),
+                        style: V3Text.monoCard
+                            .copyWith(color: V3Colors.paper)
+                            .withBoldText(boldText),
                       ),
                     ],
                   ),

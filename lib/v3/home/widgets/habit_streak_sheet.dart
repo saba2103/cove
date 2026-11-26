@@ -54,12 +54,19 @@ class V3HabitStreakSheet extends StatelessWidget {
     );
   }
 
-  static List<TextSpan> _buildSubtitleSpans(V3HabitOptionItem item) {
-    final wordStyle = V3Text.secondary.copyWith(color: V3Colors.graphite);
-    final numStyle = V3Text.monoRow.copyWith(
-      fontWeight: FontWeight.w400,
-      color: V3Colors.graphite,
-    );
+  static List<TextSpan> _buildSubtitleSpans(
+    V3HabitOptionItem item, {
+    required bool boldText,
+  }) {
+    final wordStyle = V3Text.secondary
+        .copyWith(color: V3Colors.graphite)
+        .withBoldText(boldText);
+    final numStyle = V3Text.monoRow
+        .copyWith(
+          fontWeight: FontWeight.w400,
+          color: V3Colors.graphite,
+        )
+        .withBoldText(boldText);
 
     final unitWord = item.isWeekly
         ? (item.streak == 1 ? ' week · ' : ' weeks · ')
@@ -166,8 +173,10 @@ class _HabitOptionRow extends StatelessWidget {
                         const SizedBox(height: V3Space.xxs),
                         Text.rich(
                           TextSpan(
-                            children:
-                                V3HabitStreakSheet._buildSubtitleSpans(item),
+                            children: V3HabitStreakSheet._buildSubtitleSpans(
+                              item,
+                              boldText: MediaQuery.boldTextOf(context),
+                            ),
                           ),
                         ),
                       ],

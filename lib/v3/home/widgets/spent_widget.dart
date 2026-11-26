@@ -142,16 +142,16 @@ class V3SpentWidget extends StatelessWidget {
                             children: [
                               TextSpan(
                                 text: 'of ',
-                                style: V3Text.small.copyWith(
-                                  color: V3Colors.graphite,
-                                ),
+                                style: V3Text.small
+                                    .copyWith(color: V3Colors.graphite)
+                                    .resolveBold(context),
                               ),
                               TextSpan(
                                 text:
                                     '₹${formatCoveAmount(data.budget!, compact: true)}',
-                                style: V3Text.monoSmall.copyWith(
-                                  color: V3Colors.graphite,
-                                ),
+                                style: V3Text.monoSmall
+                                    .copyWith(color: V3Colors.graphite)
+                                    .resolveBold(context),
                               ),
                             ],
                           ),
@@ -161,9 +161,7 @@ class V3SpentWidget extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: V3Space.xxs),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
+              V3MonoFloorBox.figureOnly(
                 child: CoveAmount(
                   key: amountKey,
                   amount: data.spent,

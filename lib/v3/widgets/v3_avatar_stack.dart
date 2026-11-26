@@ -206,7 +206,10 @@ class _SingleAvatarCircle extends StatelessWidget {
     final fallback = ColoredBox(
       color: fallbackFill,
       child: Center(
-        child: Text(person.initial, style: textStyle),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(person.initial, style: textStyle),
+        ),
       ),
     );
 

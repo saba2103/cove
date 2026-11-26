@@ -62,6 +62,10 @@ class V3MissedPaymentCard extends ConsumerWidget {
     final weekday = DateFormat('EEE').format(due);
     final monthShort = DateFormat('MMM').format(due);
     final extra = data.additionalCount;
+    final boldText = MediaQuery.boldTextOf(context);
+    final summaryLabel = extra > 0
+        ? 'Missed $amountStr for ${item.name}, plus $extra more. Due $weekday ${due.day} $monthShort. Pay it today, then mark it paid.'
+        : 'Missed $amountStr for ${item.name}. Due $weekday ${due.day} $monthShort. Pay it today, then mark it paid.';
 
     void handleMarkPaid() {
       if (onMarkPaid != null) {
@@ -87,6 +91,7 @@ class V3MissedPaymentCard extends ConsumerWidget {
     return Semantics(
       key: cardKey,
       container: true,
+      explicitChildNodes: true,
       child: DecoratedBox(
         decoration: CoveShape.decoration(
           V3Radius.card,
@@ -113,12 +118,15 @@ class V3MissedPaymentCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: V3Space.xxs),
-                        child: ExcludeSemantics(
+                  Semantics(
+                    container: true,
+                    label: summaryLabel,
+                    excludeSemantics: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: V3Space.xxs),
                           child: SizedBox(
                             key: dashedCircleKey,
                             width: V3Size.avatarSmall,
@@ -128,88 +136,90 @@ class V3MissedPaymentCard extends ConsumerWidget {
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: V3Space.gridGap),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Missed ',
-                                    style: V3Text.rowTitle.copyWith(
-                                      color: V3Colors.ink,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: amountStr,
-                                    style: V3Text.monoAmount.copyWith(
-                                      color: V3Colors.ink,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: ' for ${item.name}',
-                                    style: V3Text.rowTitle.copyWith(
-                                      color: V3Colors.ink,
-                                    ),
-                                  ),
-                                  if (extra > 0) ...[
+                        const SizedBox(width: V3Space.gridGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text.rich(
+                                TextSpan(
+                                  children: [
                                     TextSpan(
-                                      text: ' · +',
-                                      style: V3Text.rowTitle.copyWith(
-                                        color: V3Colors.graphite,
-                                      ),
+                                      text: 'Missed ',
+                                      style: V3Text.rowTitle
+                                          .copyWith(color: V3Colors.ink)
+                                          .withBoldText(boldText),
                                     ),
                                     TextSpan(
-                                      text: '$extra',
-                                      style: V3Text.monoAmount.copyWith(
-                                        color: V3Colors.graphite,
-                                      ),
+                                      text: amountStr,
+                                      style: V3Text.monoAmount
+                                          .copyWith(color: V3Colors.ink)
+                                          .withBoldText(boldText),
                                     ),
                                     TextSpan(
-                                      text: ' more',
-                                      style: V3Text.rowTitle.copyWith(
-                                        color: V3Colors.graphite,
+                                      text: ' for ${item.name}',
+                                      style: V3Text.rowTitle
+                                          .copyWith(color: V3Colors.ink)
+                                          .withBoldText(boldText),
+                                    ),
+                                    if (extra > 0) ...[
+                                      TextSpan(
+                                        text: ' · +',
+                                        style: V3Text.rowTitle
+                                            .copyWith(color: V3Colors.graphite)
+                                            .withBoldText(boldText),
                                       ),
+                                      TextSpan(
+                                        text: '$extra',
+                                        style: V3Text.monoAmount
+                                            .copyWith(color: V3Colors.graphite)
+                                            .withBoldText(boldText),
+                                      ),
+                                      TextSpan(
+                                        text: ' more',
+                                        style: V3Text.rowTitle
+                                            .copyWith(color: V3Colors.graphite)
+                                            .withBoldText(boldText),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: V3Space.xs),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Due $weekday ',
+                                      style: V3Text.secondary
+                                          .copyWith(color: V3Colors.graphite)
+                                          .withBoldText(boldText),
+                                    ),
+                                    TextSpan(
+                                      text: '${due.day}',
+                                      style: V3Text.monoRow
+                                          .copyWith(
+                                            fontWeight: FontWeight.w400,
+                                            color: V3Colors.graphite,
+                                          )
+                                          .withBoldText(boldText),
+                                    ),
+                                    TextSpan(
+                                      text:
+                                          ' $monthShort. Pay it today, then mark it paid.',
+                                      style: V3Text.secondary
+                                          .copyWith(color: V3Colors.graphite)
+                                          .withBoldText(boldText),
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: V3Space.xs),
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Due $weekday ',
-                                    style: V3Text.secondary.copyWith(
-                                      color: V3Colors.graphite,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: '${due.day}',
-                                    style: V3Text.monoRow.copyWith(
-                                      fontWeight: FontWeight.w400,
-                                      color: V3Colors.graphite,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text:
-                                        ' $monthShort. Pay it today, then mark it paid.',
-                                    style: V3Text.secondary.copyWith(
-                                      color: V3Colors.graphite,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(
                     height: V3Space.cardPadding - _kSmallButtonOverhang,

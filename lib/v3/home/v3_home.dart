@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +12,7 @@ import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'home_headline.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_actions.dart';
 import 'v3_home_data.dart';
@@ -159,13 +161,8 @@ class _V3HomeContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rawHomeData = ref.watch(v3HomeDataProvider);
-    final layoutState = ref.watch(v3HomeLayoutProvider);
     final providerEditing = ref.watch(v3HomeEditingProvider);
     final isEditing = isEditingOverride ?? providerEditing;
-    final homeData = rawHomeData.copyWith(isEditing: isEditing);
-
-    final effectiveOrder = widgetOrder ?? layoutState.orderedKinds;
 
     void handleOpenSettings() {
       if (onOpenSettings != null) {
@@ -225,6 +222,8 @@ class _V3HomeContent extends ConsumerWidget {
 
     void handleOpenAddWidgetSheet() {
       HapticFeedback.selectionClick();
+      final homeData =
+          ref.read(v3HomeDataProvider).copyWith(isEditing: isEditing);
       final currentLayout = ref.read(v3HomeLayoutProvider);
       final addable = currentLayout.addableKindsFor(homeData);
       V3AddWidgetSheet.show(
@@ -249,17 +248,19 @@ class _V3HomeContent extends ConsumerWidget {
         canMoveEarlier: visibleIndex > 0,
         canMoveLater: visibleIndex >= 0 && visibleIndex < visibleCount - 1,
         onMoveEarlier: () {
+          final snapshot = ref.read(v3HomeDataProvider).copyWith(isEditing: true);
           unawaited(
             ref
                 .read(v3HomeLayoutProvider.notifier)
-                .moveWidgetEarlier(kind, homeData),
+                .moveWidgetEarlier(kind, snapshot),
           );
         },
         onMoveLater: () {
+          final snapshot = ref.read(v3HomeDataProvider).copyWith(isEditing: true);
           unawaited(
             ref
                 .read(v3HomeLayoutProvider.notifier)
-                .moveWidgetLater(kind, homeData),
+                .moveWidgetLater(kind, snapshot),
           );
         },
         onRemove: () {
@@ -268,14 +269,8 @@ class _V3HomeContent extends ConsumerWidget {
       );
     }
 
-    final Widget scaffold;
     if (isEditing) {
-      final visibleCount = HomeWidgetRegistry.resolveAvailableKinds(
-        homeData,
-        order: effectiveOrder,
-      ).length;
-
-      scaffold = PopScope<void>(
+      return PopScope<void>(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) {
@@ -288,131 +283,226 @@ class _V3HomeContent extends ConsumerWidget {
           topPadding: V3Scaffold.topPaddingFor(context),
           headerGap: V3Space.pageMargin,
           header: _EditHomeHeader(onDone: exitEditMode),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (visibleCount > 0) ...[
-                V3HomeGrid(
-                  data: homeData,
-                  order: effectiveOrder,
-                  isEditing: true,
-                  onReorderVisible: (fromIndex, toIndex) {
-                    unawaited(
-                      ref.read(v3HomeLayoutProvider.notifier).reorderVisible(
-                            data: homeData,
-                            fromVisibleIndex: fromIndex,
-                            toVisibleIndex: toIndex,
-                          ),
-                    );
-                  },
-                  onRemoveWidget: (kind) {
-                    unawaited(handleRemoveWidget(kind));
-                  },
-                  onMoveEarlier: (kind) {
-                    unawaited(
-                      ref
-                          .read(v3HomeLayoutProvider.notifier)
-                          .moveWidgetEarlier(kind, homeData),
-                    );
-                  },
-                  onMoveLater: (kind) {
-                    unawaited(
-                      ref
-                          .read(v3HomeLayoutProvider.notifier)
-                          .moveWidgetLater(kind, homeData),
-                    );
-                  },
-                  onTapEditSlot: handleTapEditSlot,
-                ),
-                const SizedBox(height: V3Space.gridGap),
-              ],
-              _DashedAddWidgetTile(
-                key: V3Home.addWidgetTileKey,
-                onTap: handleOpenAddWidgetSheet,
-              ),
-            ],
-          ),
-        ),
-      );
-    } else {
-      scaffold = V3Scaffold(
-        key: V3Home.pageKey,
-        controller: scrollController,
-        topPadding: V3Scaffold.topPaddingFor(context) -
-            V3Home._kHeaderTapOverhang,
-        headerGap: V3Space.md - V3Home._kHeaderTapOverhang,
-        header: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    V3AvatarStack(
-                      key: V3Home.headerAvatarsKey,
-                      size: V3AvatarSize.s28,
-                      people: homeData.headerPeople,
+          body: _V3HomeEditBody(
+            widgetOrder: widgetOrder,
+            onReorderVisible: (fromIndex, toIndex) {
+              final snapshot =
+                  ref.read(v3HomeDataProvider).copyWith(isEditing: true);
+              unawaited(
+                ref.read(v3HomeLayoutProvider.notifier).reorderVisible(
+                      data: snapshot,
+                      fromVisibleIndex: fromIndex,
+                      toVisibleIndex: toIndex,
                     ),
-                    const SizedBox(width: V3Space.sheetTopPadding),
-                    Flexible(
-                      child: Text(
-                        homeData.headerNamesLabel.toUpperCase(),
-                        style: V3Text.widgetCaps.copyWith(
-                          color: V3Colors.graphite,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: V3Space.sm),
-              _V3HomeSettingsButton(
-                key: V3Home.settingsButtonKey,
-                onTap: handleOpenSettings,
-              ),
-            ],
+              );
+            },
+            onRemoveWidget: (kind) {
+              unawaited(handleRemoveWidget(kind));
+            },
+            onMoveEarlier: (kind) {
+              final snapshot =
+                  ref.read(v3HomeDataProvider).copyWith(isEditing: true);
+              unawaited(
+                ref
+                    .read(v3HomeLayoutProvider.notifier)
+                    .moveWidgetEarlier(kind, snapshot),
+              );
+            },
+            onMoveLater: (kind) {
+              final snapshot =
+                  ref.read(v3HomeDataProvider).copyWith(isEditing: true);
+              unawaited(
+                ref
+                    .read(v3HomeLayoutProvider.notifier)
+                    .moveWidgetLater(kind, snapshot),
+              );
+            },
+            onTapEditSlot: handleTapEditSlot,
+            onOpenAddWidgetSheet: handleOpenAddWidgetSheet,
           ),
-        ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            V3HomeHeadline(headline: homeData.headline),
-            const SizedBox(height: V3Space.pageMargin),
-            V3HomeStateCardSlot(data: homeData),
-            V3HomeGrid(
-              data: homeData,
-              order: effectiveOrder,
-              onLongPressEnterEdit: enterEditMode,
-            ),
-            const SizedBox(height: V3Space.pageMargin),
-            Center(
-              child: _EditHomePill(
-                key: V3Home.editHomePillKey,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  enterEditMode();
-                },
-              ),
-            ),
-            const SizedBox(height: V3Space.lg),
-            Text(
-              homeData.isDayOne
-                  ? 'Add a few things and Home fills in.'
-                  : 'Two lives. One calm home.',
-              key: V3Home.footLineKey,
-              textAlign: TextAlign.center,
-              style: V3Text.rowTitle.copyWith(color: V3Colors.graphite),
-            ),
-          ],
         ),
       );
     }
 
-    return scaffold;
+    return V3Scaffold(
+      key: V3Home.pageKey,
+      controller: scrollController,
+      topPadding: V3Scaffold.topPaddingFor(context) -
+          V3Home._kHeaderTapOverhang,
+      headerGap: V3Space.md - V3Home._kHeaderTapOverhang,
+      header: _V3HomeHeaderBar(onOpenSettings: handleOpenSettings),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _V3HomeHeadlineSlot(),
+          const SizedBox(height: V3Space.pageMargin),
+          const V3HomeStateCardSlot(
+            semanticsSortKey: OrdinalSortKey(2.0),
+          ),
+          V3HomeGrid(
+            order: widgetOrder,
+            onLongPressEnterEdit: enterEditMode,
+          ),
+          const SizedBox(height: V3Space.pageMargin),
+          Center(
+            child: _EditHomePill(
+              key: V3Home.editHomePillKey,
+              semanticsSortKey: const OrdinalSortKey(10.0),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                enterEditMode();
+              },
+            ),
+          ),
+          const SizedBox(height: V3Space.lg),
+          const _V3HomeFootLine(
+            semanticsSortKey: OrdinalSortKey(11.0),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _V3HomeHeaderBar extends ConsumerWidget {
+  final VoidCallback onOpenSettings;
+
+  const _V3HomeHeaderBar({required this.onOpenSettings});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final header = ref.watch(v3HomeHeaderProvider);
+    final namesUpper = header.namesLabel.toUpperCase();
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Semantics(
+              sortKey: const OrdinalSortKey(0.0),
+              label: header.namesLabel,
+              excludeSemantics: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  V3AvatarStack(
+                    key: V3Home.headerAvatarsKey,
+                    size: V3AvatarSize.s28,
+                    people: header.people,
+                  ),
+                  const SizedBox(width: V3Space.sheetTopPadding),
+                  Flexible(
+                    child: Text(
+                      namesUpper,
+                      style: V3Text.widgetCaps.copyWith(
+                        color: V3Colors.graphite,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: V3Space.sm),
+          _V3HomeSettingsButton(
+            key: V3Home.settingsButtonKey,
+            semanticsSortKey: const OrdinalSortKey(0.1),
+            onTap: onOpenSettings,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _V3HomeHeadlineSlot extends ConsumerWidget {
+  const _V3HomeHeadlineSlot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final headline = ref.watch(homeHeadlineProvider);
+    return V3HomeHeadline(
+      headline: headline,
+      semanticsSortKey: const OrdinalSortKey(1.0),
+    );
+  }
+}
+
+class _V3HomeFootLine extends ConsumerWidget {
+  final OrdinalSortKey? semanticsSortKey;
+
+  const _V3HomeFootLine({this.semanticsSortKey});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDayOne = ref.watch(v3HomeIsDayOneProvider);
+    final copy = isDayOne
+        ? 'Add a few things and Home fills in.'
+        : 'Two lives. One calm home.';
+    return Semantics(
+      sortKey: semanticsSortKey,
+      child: Text(
+        copy,
+        key: V3Home.footLineKey,
+        textAlign: TextAlign.center,
+        style: V3Text.rowTitle.copyWith(color: V3Colors.graphite),
+      ),
+    );
+  }
+}
+
+class _V3HomeEditBody extends ConsumerWidget {
+  final List<HomeWidgetKind>? widgetOrder;
+  final V3HomeReorderCallback onReorderVisible;
+  final ValueChanged<HomeWidgetKind> onRemoveWidget;
+  final ValueChanged<HomeWidgetKind> onMoveEarlier;
+  final ValueChanged<HomeWidgetKind> onMoveLater;
+  final V3HomeEditSlotTapCallback onTapEditSlot;
+  final VoidCallback onOpenAddWidgetSheet;
+
+  const _V3HomeEditBody({
+    required this.widgetOrder,
+    required this.onReorderVisible,
+    required this.onRemoveWidget,
+    required this.onMoveEarlier,
+    required this.onMoveLater,
+    required this.onTapEditSlot,
+    required this.onOpenAddWidgetSheet,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final baseOrder =
+        widgetOrder ?? ref.watch(v3HomeOrderedKindsProvider).kinds;
+    final hasVisibleWidgets = baseOrder.any(
+      (kind) => ref.watch(v3HomeWidgetAvailableProvider(kind)),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasVisibleWidgets) ...[
+          V3HomeGrid(
+            order: widgetOrder,
+            isEditing: true,
+            onReorderVisible: onReorderVisible,
+            onRemoveWidget: onRemoveWidget,
+            onMoveEarlier: onMoveEarlier,
+            onMoveLater: onMoveLater,
+            onTapEditSlot: onTapEditSlot,
+          ),
+          const SizedBox(height: V3Space.gridGap),
+        ],
+        _DashedAddWidgetTile(
+          key: V3Home.addWidgetTileKey,
+          onTap: onOpenAddWidgetSheet,
+        ),
+      ],
+    );
   }
 }
 
@@ -663,10 +753,12 @@ class _DashedAddTileBorderPainter extends CustomPainter {
 
 class _EditHomePill extends StatelessWidget {
   final VoidCallback onTap;
+  final OrdinalSortKey? semanticsSortKey;
 
   const _EditHomePill({
     super.key,
     required this.onTap,
+    this.semanticsSortKey,
   });
 
   @override
@@ -677,6 +769,7 @@ class _EditHomePill extends StatelessWidget {
     );
 
     return Semantics(
+      sortKey: semanticsSortKey,
       container: true,
       button: true,
       enabled: true,
@@ -739,10 +832,12 @@ class _EditHomePill extends StatelessWidget {
 
 class _V3HomeSettingsButton extends StatelessWidget {
   final VoidCallback onTap;
+  final OrdinalSortKey? semanticsSortKey;
 
   const _V3HomeSettingsButton({
     super.key,
     required this.onTap,
+    this.semanticsSortKey,
   });
 
   @override
@@ -753,6 +848,7 @@ class _V3HomeSettingsButton extends StatelessWidget {
     );
 
     return Semantics(
+      sortKey: semanticsSortKey,
       button: true,
       enabled: true,
       onTap: onTap,

@@ -166,3 +166,22 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
   - **`V3BillsWidget` (`486:11196`, `486:11727`)**: distinguishes `allPaid` (`goodTint` celebration card when current-month bills were paid), `nothingDue` (`mist` card, `"Nothing due in <Month>"`, `"₹0"`, `"Nothing due till <d> <Mon>"` when active bills exist only in later months), and `empty` (`mist` card, `"Bills"`, `"₹0"`, `"Add your bills"` on Day one).
   - **`V3SpentWidget` Day-One State**: empty `77dp` `mist` track (`0` ticks), `"₹0"` in `V3Colors.ink`, and no budget pill when `budget == null`.
   - **Day-One Home (`486:35617` + prototype `#dayone`)**: household header + `"Welcome home, <name>."` / `"Let’s set up money first."` + empty widget grid + `"Edit Home"` pill + Day-one foot line `"Add a few things and Home fills in."` (no illustrations or `START HERE` step cards yet).
+
+---
+
+## 7. Home Accessibility, Responsive Breakpoints & Per-Widget Providers (`V3.1g`)
+
+- **Text at `200%` & Mono Scale Floor (`lib/v3/widgets/v3_mono_floor_box.dart`)**:
+  - `V3MonoFloorBox` (`defaultMinScale = 0.65`) scales mono readouts (`CoveAmount`, due dates `"22 Oct"`, `"Aug ’29"`, streak counts) down with `FittedBox` **only down to `minScale`** and then wraps accompanying captions onto a second line without ever truncating a digit.
+  - All Home widgets avoid `maxLines: 1` / `TextOverflow.ellipsis` on dynamic labels (`_HabitPickerPill`, bill names, `"LOAN-FREE IN"`, `"Next plan"` empty state, `"TO-DO"` header), verified across `{1.3x, 2.0x}` × `{320dp, 411dp, 840dp}` via Phase 5.2's `RenderParagraph` clip/ellipsis walker.
+- **Responsive Grid Breakpoints (`lib/v3/home/v3_home_grid.dart`)**:
+  - **`>= 300dp` (including `320dp` Fold cover screen)**: two half columns (`(contentWidth - 12) / 2`; `134dp` each at `320dp`, `170.5dp` each at `393dp`).
+  - **`< 300dp` (`V3HomeGrid.singleColumnViewportBreakpoint = 300.0`) or `>= 1.5x` text scale**: collapses cleanly to one full-width column.
+  - **`>= 600dp` (including `840dp` tablet/unfolded)**: `V3Scaffold`, `V3Nav`, and `V3Sheet` centre content inside `CoveMaxWidth` (`420dp` max width, `204dp` half columns with `12dp` gap).
+- **Screen Reader, Reduce Motion & Bold Text**:
+  - **Reading order (`OrdinalSortKey`)**: `0.0` household header → `0.1` Settings → `1.0` `V3HomeHeadline` → `2.0` `V3HomeStateCardSlot` → `3.00 + i * 0.01` visible widgets in **exact user layout order** (even when `Habit` spans two visual rows) → `10.0` `"Edit Home"` → `11.0` foot line → `20.0` `V3Nav`.
+  - **Single focus stop per widget**: Every Home widget card exposes **1** focus stop with its primary `onTap` navigation action plus `CustomSemanticsAction`s for inline secondary controls (`Mark <bill> paid`, `Mark/Undo <habit> for today`, `Show the streak for`, `Complete <item>`, `Add to the list`); all decorative/summary charts (`V3TickBar`, `V3TimeStrip`, `V3DayRing`, `V3WeekDots`, `V3Candles`) are excluded from focus and described by their widget's sentence.
+  - **`V3Nav` & `V3Shell`**: `V3Nav` exposes `SemanticsFlag.isSelected` and dispatches `SemanticsService.sendAnnouncement('<Place>, selected')` on tab switches; tapping the active `Home` tab scrolls `V3Home` to `0.0` (`jumpTo` when Reduce Motion is enabled).
+  - **Bold Text (`V3BoldTextStyle` in `lib/v3/theme/v3_type.dart`)**: `resolveBold(context)` / `withBoldText(boldText)` promotes `Text.rich` child spans and `CustomPainter` `TextPainter`s to `FontWeight.w700` when `MediaQuery.boldTextOf(context)` is `true`.
+- **Per-Widget Riverpod Providers (`lib/v3/home/v3_home_data.dart`)**:
+  - Live `V3Home` and `V3HomeGrid` watch `v3HomeOrderedKindsProvider` and `v3HomeWidgetAvailableProvider` while each `_LiveHomeWidgetSlot` (wrapped in its own `RepaintBoundary`) subscribes only to its own value-equal provider (`v3SpentWidgetDataProvider`, `v3BillsWidgetDataProvider`, `v3NextPlanWidgetDataProvider`, `v3HabitWidgetDataProvider`, `v3TodoWidgetDataProvider`, `v3LoanFreeWidgetDataProvider`, `v3HomePhotoProvider`), guaranteeing `0` whole-grid or sibling widget rebuilds when a single widget's data updates.

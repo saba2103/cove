@@ -100,3 +100,20 @@ abstract final class V3Text {
     'monoSmall': monoSmall,
   };
 }
+
+/// Accessibility bold-text support (`MediaQuery.boldTextOf(context)`) for
+/// `Text.rich` child spans and `CustomPainter` [TextPainter]s where an explicit
+/// `fontWeight` would otherwise override `DefaultTextStyle`'s bold merge.
+extension V3BoldTextStyle on TextStyle {
+  /// Promotes weights lighter than Bold (`700`) to `FontWeight.w700` when
+  /// [boldText] is `true`, leaving styles unchanged when `false`.
+  TextStyle withBoldText(bool boldText) {
+    if (!boldText) return this;
+    return copyWith(fontWeight: FontWeight.w700);
+  }
+
+  /// Resolves [withBoldText] against `MediaQuery.boldTextOf(context)`.
+  TextStyle resolveBold(BuildContext context) =>
+      withBoldText(MediaQuery.boldTextOf(context));
+}
+

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
@@ -20,7 +21,7 @@ export 'v3_shell_flag.dart';
 /// v2 module that does not have its own top-level v3 tab yet (such as
 /// Commitments, Lists, Habits, or Routines), [v2OverrideChild] renders that
 /// screen inside the root route so detail bottom sheets stay anchored cleanly.
-class V3Shell extends StatelessWidget {
+class V3Shell extends StatefulWidget {
   static const ValueKey<String> shellKey = ValueKey<String>('v3_shell');
 
   /// Matches `AppShell`'s legacy 540dp frame for v2 screens until their v3 phase.
@@ -45,26 +46,61 @@ class V3Shell extends StatelessWidget {
     this.onOpenHomeSettings,
   });
 
+  @override
+  State<V3Shell> createState() => _V3ShellState();
+}
+
+class _V3ShellState extends State<V3Shell> {
+  final ScrollController _homeScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _homeScrollController.dispose();
+    super.dispose();
+  }
+
+  void _handleSelectPlace(BuildContext context, V3NavPlace place) {
+    if (place == V3NavPlace.home &&
+        widget.selected == V3NavPlace.home &&
+        widget.v2OverrideChild == null &&
+        _homeScrollController.hasClients &&
+        _homeScrollController.offset > 0.0) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _homeScrollController.jumpTo(0.0);
+      } else {
+        _homeScrollController.animateTo(
+          0.0,
+          duration: V3Motion.quick,
+          curve: V3Motion.easing,
+        );
+      }
+    }
+    widget.onSelect(place);
+  }
+
   Widget _buildActivePage() {
-    if (v2OverrideChild != null) {
+    if (widget.v2OverrideChild != null) {
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
-            maxWidth: _kLegacyV2ContainerMaxWidth,
+            maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
           ),
-          child: v2OverrideChild,
+          child: widget.v2OverrideChild,
         ),
       );
     }
 
-    switch (selected) {
+    switch (widget.selected) {
       case V3NavPlace.home:
-        return V3Home(onOpenSettings: onOpenHomeSettings);
+        return V3Home(
+          scrollController: _homeScrollController,
+          onOpenSettings: widget.onOpenHomeSettings,
+        );
       case V3NavPlace.money:
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              maxWidth: _kLegacyV2ContainerMaxWidth,
+              maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
             ),
             child: ExpensesScreen(),
           ),
@@ -73,11 +109,11 @@ class V3Shell extends StatelessWidget {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              maxWidth: _kLegacyV2ContainerMaxWidth,
+              maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
             ),
             child: CalendarScreen(
-              initialSelectedDate: selectedCalendarDate,
-              onSelectedDateChanged: onSelectedCalendarDateChanged,
+              initialSelectedDate: widget.selectedCalendarDate,
+              onSelectedDateChanged: widget.onSelectedCalendarDateChanged,
             ),
           ),
         );
@@ -85,7 +121,7 @@ class V3Shell extends StatelessWidget {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              maxWidth: _kLegacyV2ContainerMaxWidth,
+              maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
             ),
             child: ProfileScreen(),
           ),
@@ -96,7 +132,7 @@ class V3Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      key: shellKey,
+      key: V3Shell.shellKey,
       backgroundColor: V3Colors.bg,
       body: Stack(
         fit: StackFit.expand,
@@ -108,10 +144,17 @@ class V3Shell extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: 0,
-            child: V3Nav(
-              selected: selected,
-              onSelect: onSelect,
-              onAdd: onAdd,
+            child: Semantics(
+              sortKey: const OrdinalSortKey(20.0),
+              container: true,
+              explicitChildNodes: true,
+              child: RepaintBoundary(
+                child: V3Nav(
+                  selected: widget.selected,
+                  onSelect: (place) => _handleSelectPlace(context, place),
+                  onAdd: widget.onAdd,
+                ),
+              ),
             ),
           ),
         ],

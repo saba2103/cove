@@ -75,26 +75,37 @@ class V3PhotoWidget extends ConsumerWidget {
     );
 
     if (!isEditing) {
+      final handleTapPhoto = onPickPhoto ??
+          onReplacePhoto ??
+          () => replaceV3HomePhoto(context, ref);
       return Semantics(
         key: cardKey,
         container: true,
+        button: true,
         image: true,
+        focusable: true,
+        enabled: true,
+        onTap: handleTapPhoto,
         label: 'Photo of the two of you on Home.',
         excludeSemantics: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: _kMinCardHeight),
-          child: CoveShape.clip(
-            V3Radius.card,
-            Stack(
-              fit: StackFit.passthrough,
-              children: [
-                SizedBox(
-                  height: _kMinCardHeight,
-                  child: photoImage,
-                ),
-              ],
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: handleTapPhoto,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _kMinCardHeight),
+            child: CoveShape.clip(
+              V3Radius.card,
+              Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  SizedBox(
+                    height: _kMinCardHeight,
+                    child: photoImage,
+                  ),
+                ],
+              ),
+              smoothing: V3Radius.smoothing,
             ),
-            smoothing: V3Radius.smoothing,
           ),
         ),
       );
