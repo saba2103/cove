@@ -930,6 +930,89 @@ class ActivityFormatter {
           targetTitle: 'Monthly Budget',
         );
 
+      case 'income_created':
+      case 'income_updated':
+        final title = (payload['name'] as String?)?.trim().isNotEmpty == true
+            ? (payload['name'] as String).trim()
+            : ((payload['category'] as String?) ?? 'Income');
+        final hideAmount =
+            !isLocalActor && (payload['visibility'] as String?) == 'total';
+        final rawAmounts = payload['upserted_amounts'];
+        double? amt;
+        if (rawAmounts is List && rawAmounts.isNotEmpty) {
+          final last = rawAmounts.last;
+          if (last is Map) {
+            amt = (last['amount'] as num?)?.toDouble();
+          }
+        }
+        amt ??= (payload['amount'] as num?)?.toDouble();
+        final sym = getCurrencySymbol(
+          payload['currency'] as String?,
+          fallbackSymbol: preferredCurrencySymbol,
+        );
+        final verb =
+            rawEvent.eventType == 'income_created' ? 'added' : 'updated';
+        final actionDesc = (!hideAmount && amt != null && amt > 0)
+            ? '$verb $title ($sym${formatCoveAmount(amt)})'
+            : '$verb $title';
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: actionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.payments_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: title,
+        );
+
+      case 'income_deleted':
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: 'removed an income',
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.payments_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Income',
+        );
+
+      case 'income_amount_deleted':
+      case 'income_receipt_updated':
+      case 'income_receipt_deleted':
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: 'updated income',
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.payments_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Income',
+        );
+
       default:
         return FormattedActivityItem(
           id: rawEvent.id,

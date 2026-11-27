@@ -1085,7 +1085,7 @@ void main() {
         db: sourceDb,
         keyStore: sourceKeys,
       ).export();
-      expect(exported['schemaVersion'], 14);
+      expect(exported['schemaVersion'], AppDatabase.currentSchemaVersion);
 
       final kdf = BackupKdfParams.generate(memoryKiB: 64, iterations: 1);
       const pass = 'october calm budget';

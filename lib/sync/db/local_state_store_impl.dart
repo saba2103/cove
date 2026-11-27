@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
+import '../../v3/income/income_data.dart';
 import '../../v3/spends/budget_months.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
@@ -91,6 +92,12 @@ class LocalStateStoreImpl implements LocalStateStore {
         'pet_tag_removed',
         'budget_month_updated',
         'budget_month_deleted',
+        'income_created',
+        'income_updated',
+        'income_deleted',
+        'income_amount_deleted',
+        'income_receipt_updated',
+        'income_receipt_deleted',
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -1125,6 +1132,523 @@ class LocalStateStoreImpl implements LocalStateStore {
           }
           break;
 
+        // --- HOUSEHOLD INCOMES, AMOUNTS & RECEIPTS (schema v15) ---
+        case 'income_created':
+        case 'income_updated':
+          final incId = payload['id'] as String?;
+          final incHomeId = (payload['home_id'] as String?) ?? homeId;
+          if (incId == null || incId.isEmpty || incHomeId.isEmpty) {
+            break;
+          }
+
+          final rawUpdatedAt = payload['updated_at'] as String?;
+          final updatedAt =
+              (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+          final updatedBy =
+              (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['updated_by'] as String).trim()
+                  : authorId;
+
+          final incomeTombId = incomeTombstoneId(incId);
+          final existingIncTomb = await db.getTombstone(incomeTombId);
+          if (existingIncTomb != null) {
+            if (isIncomeBlockedByTombstone(
+              tombstoneDeletedAt: existingIncTomb.deletedAt,
+              incomingUpdatedAt: updatedAt,
+            )) {
+              break;
+            }
+            await db.clearTombstone(incomeTombId);
+          }
+
+          final existingInc = await db.getIncome(incId);
+          final incomeRowWins = existingInc == null ||
+              shouldIncomingIncomeWin(
+                existingUpdatedAt: existingInc.updatedAt,
+                existingUpdatedBy: existingInc.updatedBy,
+                incomingUpdatedAt: updatedAt,
+                incomingUpdatedBy: updatedBy,
+              );
+
+          final kindRaw =
+              (payload['kind'] as String?) ?? existingInc?.kind ?? 'monthly';
+          final resolvedKind =
+              IncomeKind.tryFromWire(kindRaw) ?? IncomeKind.monthly;
+
+          if (incomeRowWins) {
+            final rawCreatedAt = payload['created_at'] as String?;
+            final createdAt = (rawCreatedAt != null
+                        ? DateTime.tryParse(rawCreatedAt)
+                        : null)
+                    ?.toUtc() ??
+                existingInc?.createdAt.toUtc() ??
+                updatedAt;
+            final createdBy =
+                (payload['created_by'] as String?)?.trim().isNotEmpty == true
+                    ? (payload['created_by'] as String).trim()
+                    : (existingInc?.createdBy ?? updatedBy);
+
+            final rawCat =
+                (payload['category'] as String?) ?? existingInc?.category ?? '';
+            final cleanCat = normalizeIncomeCategory(
+              rawCat,
+              fallbackKind: resolvedKind,
+            );
+            final rawName =
+                (payload['name'] as String?) ?? existingInc?.name ?? '';
+            final cleanName =
+                rawName.trim().isNotEmpty ? rawName.trim() : cleanCat;
+            final cleanSource = payload.containsKey('source')
+                ? ((payload['source'] as String?)?.trim() ?? '')
+                : (existingInc?.source ?? '');
+            final cleanWho =
+                (payload['who_user_id'] as String?)?.trim().isNotEmpty == true
+                    ? (payload['who_user_id'] as String).trim()
+                    : (existingInc?.whoUserId ?? createdBy);
+
+            int? resolvedDayOfMonth;
+            if (resolvedKind == IncomeKind.monthly) {
+              final rawDay = (payload['day_of_month'] as num?)?.toInt() ??
+                  existingInc?.dayOfMonth ??
+                  1;
+              resolvedDayOfMonth = rawDay.clamp(1, 31);
+            }
+
+            final resolvedMarkedHow = IncomeMarkedHow.fromWire(
+              (payload['marked_how'] as String?) ?? existingInc?.markedHow,
+            );
+            final resolvedVisibility = IncomeVisibility.fromWire(
+              (payload['visibility'] as String?) ?? existingInc?.visibility,
+            );
+
+            final rawStartsOn = payload.containsKey('starts_on')
+                ? payload['starts_on'] as String?
+                : existingInc?.startsOn;
+            final cleanStartsOn =
+                (rawStartsOn != null && isValidIncomeDateKey(rawStartsOn))
+                    ? rawStartsOn
+                    : null;
+
+            final rawStoppedOn = payload.containsKey('stopped_on')
+                ? payload['stopped_on'] as String?
+                : existingInc?.stoppedOn;
+            final cleanStoppedOn =
+                (rawStoppedOn != null && isValidIncomeDateKey(rawStoppedOn))
+                    ? rawStoppedOn
+                    : null;
+
+            final rawReceivedOn = payload.containsKey('received_on')
+                ? payload['received_on'] as String?
+                : existingInc?.receivedOn;
+            final cleanReceivedOn =
+                (rawReceivedOn != null && isValidIncomeDateKey(rawReceivedOn))
+                    ? rawReceivedOn
+                    : null;
+
+            final rawNote = payload.containsKey('note')
+                ? payload['note'] as String?
+                : existingInc?.note;
+            final cleanNote =
+                (rawNote != null && rawNote.trim().isNotEmpty)
+                    ? rawNote.trim()
+                    : null;
+
+            final rawAccountRef = payload.containsKey('account_ref')
+                ? payload['account_ref'] as String?
+                : existingInc?.accountRef;
+            final rawGoalRef = payload.containsKey('goal_ref')
+                ? payload['goal_ref'] as String?
+                : existingInc?.goalRef;
+
+            await db.into(db.localIncomes).insertOnConflictUpdate(
+                  LocalIncomesCompanion.insert(
+                    id: incId,
+                    homeId: incHomeId,
+                    name: cleanName,
+                    kind: resolvedKind.wireValue,
+                    category: cleanCat,
+                    source: Value(cleanSource),
+                    whoUserId: cleanWho,
+                    dayOfMonth: Value(resolvedDayOfMonth),
+                    markedHow: Value(resolvedMarkedHow.wireValue),
+                    startsOn: Value(cleanStartsOn),
+                    stoppedOn: Value(cleanStoppedOn),
+                    receivedOn: Value(cleanReceivedOn),
+                    visibility: Value(resolvedVisibility.wireValue),
+                    note: Value(cleanNote),
+                    accountRef: Value(rawAccountRef),
+                    goalRef: Value(rawGoalRef),
+                    createdAt: createdAt,
+                    createdBy: createdBy,
+                    updatedAt: updatedAt,
+                    updatedBy: updatedBy,
+                  ),
+                );
+          }
+
+          final rawAmounts = payload['upserted_amounts'];
+          final amountEntries = <Map<String, dynamic>>[];
+          if (rawAmounts is List) {
+            for (final entry in rawAmounts) {
+              if (entry is Map) {
+                amountEntries.add(Map<String, dynamic>.from(entry));
+              }
+            }
+          } else if (payload['amount'] is num) {
+            final fallbackDate = (payload['effective_from'] ??
+                    payload['received_on'] ??
+                    payload['starts_on']) as String?;
+            if (fallbackDate != null) {
+              amountEntries.add(<String, dynamic>{
+                'effective_from': fallbackDate,
+                'amount': payload['amount'],
+                'updated_at': updatedAt.toIso8601String(),
+                'updated_by': updatedBy,
+              });
+            }
+          }
+
+          if (resolvedKind == IncomeKind.oneTime) {
+            if (incomeRowWins && amountEntries.isNotEmpty) {
+              final single = amountEntries.last;
+              final effDate = single['effective_from'] as String?;
+              final amtVal = (single['amount'] as num?)?.toDouble();
+              if (effDate != null &&
+                  isValidIncomeDateKey(effDate) &&
+                  amtVal != null &&
+                  amtVal.isFinite &&
+                  amtVal > 0) {
+                await (db.delete(db.localIncomeAmounts)
+                      ..where((t) => t.incomeId.equals(incId)))
+                    .go();
+                await db.into(db.localIncomeAmounts).insertOnConflictUpdate(
+                      LocalIncomeAmountsCompanion.insert(
+                        incomeId: incId,
+                        effectiveFrom: effDate,
+                        amount: amtVal,
+                        updatedAt: Value(updatedAt),
+                        updatedBy: Value(updatedBy),
+                      ),
+                    );
+              }
+            }
+          } else {
+            for (final entry in amountEntries) {
+              final effDate = entry['effective_from'] as String?;
+              final amtVal = (entry['amount'] as num?)?.toDouble();
+              if (effDate == null ||
+                  !isValidIncomeDateKey(effDate) ||
+                  amtVal == null ||
+                  !amtVal.isFinite ||
+                  amtVal <= 0) {
+                continue;
+              }
+              final rawEntryAt = entry['updated_at'] as String?;
+              final entryUpdatedAt = (rawEntryAt != null
+                          ? DateTime.tryParse(rawEntryAt)
+                          : null)
+                      ?.toUtc() ??
+                  updatedAt;
+              final entryUpdatedBy =
+                  (entry['updated_by'] as String?)?.trim().isNotEmpty == true
+                      ? (entry['updated_by'] as String).trim()
+                      : updatedBy;
+
+              final amtTombId = incomeAmountTombstoneId(incId, effDate);
+              final existingAmtTomb = await db.getTombstone(amtTombId);
+              if (existingAmtTomb != null) {
+                if (isIncomeBlockedByTombstone(
+                  tombstoneDeletedAt: existingAmtTomb.deletedAt,
+                  incomingUpdatedAt: entryUpdatedAt,
+                )) {
+                  continue;
+                }
+                await db.clearTombstone(amtTombId);
+              }
+
+              final existingAmt = await db.getIncomeAmount(incId, effDate);
+              if (existingAmt != null &&
+                  !shouldIncomingIncomeWin(
+                    existingUpdatedAt:
+                        existingAmt.updatedAt ?? existingInc?.updatedAt,
+                    existingUpdatedBy:
+                        existingAmt.updatedBy ?? existingInc?.updatedBy,
+                    incomingUpdatedAt: entryUpdatedAt,
+                    incomingUpdatedBy: entryUpdatedBy,
+                  )) {
+                continue;
+              }
+
+              await db.into(db.localIncomeAmounts).insertOnConflictUpdate(
+                    LocalIncomeAmountsCompanion.insert(
+                      incomeId: incId,
+                      effectiveFrom: effDate,
+                      amount: amtVal,
+                      updatedAt: Value(entryUpdatedAt),
+                      updatedBy: Value(entryUpdatedBy),
+                    ),
+                  );
+            }
+          }
+
+          final restoredReceipts = payload['restored_receipts'];
+          if (restoredReceipts is List) {
+            for (final rawRec in restoredReceipts) {
+              if (rawRec is! Map) continue;
+              final rec = Map<String, dynamic>.from(rawRec);
+              final rMonth = rec['month'] as String?;
+              final rState = rec['state'] as String?;
+              if (rMonth == null ||
+                  !isValidIncomeMonthKey(rMonth) ||
+                  IncomeReceiptState.tryFromWire(rState) == null) {
+                continue;
+              }
+              final recTombId = incomeReceiptTombstoneId(incId, rMonth);
+              final existingRecTomb = await db.getTombstone(recTombId);
+              if (existingRecTomb != null) {
+                if (isIncomeBlockedByTombstone(
+                  tombstoneDeletedAt: existingRecTomb.deletedAt,
+                  incomingUpdatedAt: updatedAt,
+                )) {
+                  continue;
+                }
+                await db.clearTombstone(recTombId);
+              }
+              final rLandedOn = rec['landed_on'] as String?;
+              final cleanLandedOn =
+                  (rLandedOn != null && isValidIncomeDateKey(rLandedOn))
+                      ? rLandedOn
+                      : null;
+              final rAmt = (rec['amount'] as num?)?.toDouble();
+              final rMarkedBy =
+                  (rec['marked_by'] as String?)?.trim().isNotEmpty == true
+                      ? (rec['marked_by'] as String).trim()
+                      : updatedBy;
+              await db.into(db.localIncomeReceipts).insertOnConflictUpdate(
+                    LocalIncomeReceiptsCompanion.insert(
+                      incomeId: incId,
+                      month: rMonth,
+                      state: rState!,
+                      landedOn: Value(cleanLandedOn),
+                      amount: Value(rAmt),
+                      markedBy: Value(rMarkedBy),
+                      updatedAt: Value(updatedAt),
+                    ),
+                  );
+            }
+          }
+          break;
+
+        case 'income_deleted':
+          final incId = payload['id'] as String?;
+          if (incId == null || incId.isEmpty) break;
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingInc = await db.getIncome(incId);
+          if (!shouldIncomeDeleteApply(
+            existingUpdatedAt: existingInc?.updatedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final incTombId = incomeTombstoneId(incId);
+          final existingTomb = await db.getTombstone(incTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            incTombId,
+            'income',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localIncomeReceipts)
+                ..where((t) => t.incomeId.equals(incId)))
+              .go();
+          await (db.delete(db.localIncomeAmounts)
+                ..where((t) => t.incomeId.equals(incId)))
+              .go();
+          await (db.delete(db.localIncomes)
+                ..where((t) => t.id.equals(incId)))
+              .go();
+          break;
+
+        case 'income_amount_deleted':
+          final incId = payload['income_id'] as String?;
+          final effFrom = payload['effective_from'] as String?;
+          if (incId == null ||
+              incId.isEmpty ||
+              effFrom == null ||
+              !isValidIncomeDateKey(effFrom)) {
+            break;
+          }
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingAmt = await db.getIncomeAmount(incId, effFrom);
+          if (!shouldIncomeDeleteApply(
+            existingUpdatedAt: existingAmt?.updatedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final amtTombId = incomeAmountTombstoneId(incId, effFrom);
+          final existingTomb = await db.getTombstone(amtTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            amtTombId,
+            'income_amount',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localIncomeAmounts)
+                ..where(
+                  (t) =>
+                      t.incomeId.equals(incId) &
+                      t.effectiveFrom.equals(effFrom),
+                ))
+              .go();
+          break;
+
+        case 'income_receipt_updated':
+          final incId = payload['income_id'] as String?;
+          final rMonth = payload['month'] as String?;
+          final rState = payload['state'] as String?;
+          if (incId == null ||
+              incId.isEmpty ||
+              rMonth == null ||
+              !isValidIncomeMonthKey(rMonth) ||
+              IncomeReceiptState.tryFromWire(rState) == null) {
+            break;
+          }
+
+          final rawUpdatedAt = payload['updated_at'] as String?;
+          final updatedAt =
+              (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+          final markedBy =
+              (payload['marked_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['marked_by'] as String).trim()
+                  : authorId;
+
+          final parentTomb = await db.getTombstone(incomeTombstoneId(incId));
+          if (parentTomb != null &&
+              isIncomeBlockedByTombstone(
+                tombstoneDeletedAt: parentTomb.deletedAt,
+                incomingUpdatedAt: updatedAt,
+              )) {
+            break;
+          }
+
+          final recTombId = incomeReceiptTombstoneId(incId, rMonth);
+          final existingRecTomb = await db.getTombstone(recTombId);
+          if (existingRecTomb != null) {
+            if (isIncomeBlockedByTombstone(
+              tombstoneDeletedAt: existingRecTomb.deletedAt,
+              incomingUpdatedAt: updatedAt,
+            )) {
+              break;
+            }
+            await db.clearTombstone(recTombId);
+          }
+
+          final existingRec = await db.getIncomeReceipt(incId, rMonth);
+          if (existingRec != null &&
+              !shouldIncomingIncomeWin(
+                existingUpdatedAt: existingRec.updatedAt,
+                existingUpdatedBy: existingRec.markedBy,
+                incomingUpdatedAt: updatedAt,
+                incomingUpdatedBy: markedBy,
+              )) {
+            break;
+          }
+
+          final rawLandedOn = payload['landed_on'] as String?;
+          final cleanLandedOn =
+              (rawLandedOn != null && isValidIncomeDateKey(rawLandedOn))
+                  ? rawLandedOn
+                  : null;
+          final rawAmt = (payload['amount'] as num?)?.toDouble();
+          final cleanAmt =
+              (rawAmt != null && rawAmt.isFinite && rawAmt > 0) ? rawAmt : null;
+
+          await db.into(db.localIncomeReceipts).insertOnConflictUpdate(
+                LocalIncomeReceiptsCompanion.insert(
+                  incomeId: incId,
+                  month: rMonth,
+                  state: rState!,
+                  landedOn: Value(cleanLandedOn),
+                  amount: Value(cleanAmt),
+                  markedBy: Value(markedBy),
+                  updatedAt: Value(updatedAt),
+                ),
+              );
+          break;
+
+        case 'income_receipt_deleted':
+          final incId = payload['income_id'] as String?;
+          final rMonth = payload['month'] as String?;
+          if (incId == null ||
+              incId.isEmpty ||
+              rMonth == null ||
+              !isValidIncomeMonthKey(rMonth)) {
+            break;
+          }
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingRec = await db.getIncomeReceipt(incId, rMonth);
+          if (!shouldIncomeDeleteApply(
+            existingUpdatedAt: existingRec?.updatedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final recTombId = incomeReceiptTombstoneId(incId, rMonth);
+          final existingTomb = await db.getTombstone(recTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            recTombId,
+            'income_receipt',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localIncomeReceipts)
+                ..where(
+                  (t) => t.incomeId.equals(incId) & t.month.equals(rMonth),
+                ))
+              .go();
+          break;
+
         // --- CHECK-IN REMINDERS ---
         case 'checkin_reminder_added':
         case 'checkin_reminder_updated':
@@ -1280,6 +1804,9 @@ class LocalStateStoreImpl implements LocalStateStore {
   @override
   Future<void> clearAll() async {
     await db.transaction(() async {
+      await db.delete(db.localIncomeReceipts).go();
+      await db.delete(db.localIncomeAmounts).go();
+      await db.delete(db.localIncomes).go();
       await db.delete(db.localBudgetMonths).go();
       await db.delete(db.localPetTags).go();
       await db.delete(db.localPets).go();

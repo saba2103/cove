@@ -46,6 +46,12 @@ class SyncEngineImpl implements SyncEngine {
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemoteBudgetMonthEvents;
 
+  /// Optional override for fetching remote `income_*` events in
+  /// [reconcileUnprojectedIncomeEvents] (used in unit tests without a live
+  /// Supabase client).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteIncomeEvents;
+
   static const List<String> petEventTypes = <String>[
     'pet_created',
     'pet_renamed',
@@ -59,11 +65,23 @@ class SyncEngineImpl implements SyncEngine {
     'budget_month_deleted',
   ];
 
+  static const List<String> incomeEventTypes = <String>[
+    'income_created',
+    'income_updated',
+    'income_deleted',
+    'income_amount_deleted',
+    'income_receipt_updated',
+    'income_receipt_deleted',
+  ];
+
   static String petReconciledPrefKey(String homeId) =>
       'cove_v12_pet_events_reconciled_$homeId';
 
   static String budgetMonthReconciledPrefKey(String homeId) =>
       'cove_v14_budget_events_reconciled_$homeId';
+
+  static String incomeReconciledPrefKey(String homeId) =>
+      'cove_v15_income_events_reconciled_$homeId';
 
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
@@ -89,6 +107,7 @@ class SyncEngineImpl implements SyncEngine {
     this.onInboundActivityReceived,
     this.fetchRemotePetEvents,
     this.fetchRemoteBudgetMonthEvents,
+    this.fetchRemoteIncomeEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -135,11 +154,12 @@ class SyncEngineImpl implements SyncEngine {
     _startOutboxTimer();
     _startForegroundPoller();
 
-    // Trigger immediate outbox flush, delivery reconciliation, and v12/v14 upgrade safety nets
+    // Trigger immediate outbox flush, delivery reconciliation, and v12/v14/v15 upgrade safety nets
     unawaited(flushOutbox());
     unawaited(reconcileDeliveryConfirmations());
     unawaited(reconcileUnprojectedPetEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedBudgetMonthEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedIncomeEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -826,6 +846,94 @@ class SyncEngineImpl implements SyncEngine {
     } catch (e) {
       debugPrint(
         '[SyncEngine] Error reconciling unprojected budget_month_* events: $e',
+      );
+      return 0;
+    }
+  }
+
+  /// First-launch v15 safety net (`V3.3a`):
+  ///
+  /// When a partner phone is still on schema v14 (or v13) while a v15 phone
+  /// emits `income_*` events, the older phone ignores the unknown event type
+  /// cleanly (`default: break;`) after recording its ID in
+  /// `local_applied_events`. Once that phone upgrades to v15, this one-time
+  /// catch-up replays any `income_*` events from `home_events` in chronological
+  /// order so `local_incomes`, `local_income_amounts`, and
+  /// `local_income_receipts` converge immediately.
+  Future<int> reconcileUnprojectedIncomeEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteIncomeEvents == null && supabaseClient == null) {
+      return 0;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = incomeReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) {
+        return 0;
+      }
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteIncomeEvents != null) {
+        rows = await fetchRemoteIncomeEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', incomeEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final recordHomeId = record['home_id']?.toString() ?? targetHomeId;
+        final actorId = record['actor_id']?.toString() ?? 'partner';
+        final eventId = record['id']?.toString() ?? '';
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        final createdAt =
+            DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc();
+
+        if (!incomeEventTypes.contains(eventType) || rawCiphertext.isEmpty) {
+          continue;
+        }
+
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        await localStateStore.applyEvent(
+          eventId: eventId.isEmpty ? null : eventId,
+          homeId: recordHomeId,
+          eventType: eventType,
+          payload: payloadMap,
+          timestamp: createdAt,
+          authorId: actorId,
+        );
+        if (eventId.isNotEmpty) {
+          _processedEventIds.add(eventId);
+        }
+        appliedCount++;
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (e) {
+      debugPrint(
+        '[SyncEngine] Error reconciling unprojected income_* events: $e',
       );
       return 0;
     }

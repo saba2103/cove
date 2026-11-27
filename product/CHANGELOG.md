@@ -4,6 +4,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.0.0-alpha.3] — Unreleased (Phase 3 in progress)
+
+### Added
+- **Phase 3 (`V3.3a`) — Income Data Layer, Pure Reading Rules, Sync & Backup (`Schema v15`) (`Nov 27, 2026`)**:
+  - *Outcome*:
+    - Added the additive Drift `schema v15` foundation for household monthly salaries and one-time incomes (`LocalIncomes`, `LocalIncomeAmounts`, `LocalIncomeReceipts`), one unified source for the six canonical income categories (`Salary`, `Freelance`, `Rent received`, `Bonus`, `Interest`, `Gift`) plus custom categories, pure reading rules for monthly active windows (`[startsOn, stoppedOn)`), dated raises that never alter past months, `29–31` month-end payday clamping (including February 28/29), `'auto'` vs `'manual'` receipt landing, and future one-time expected money.
+    - Wired full CRUD + `Undo` (`add`, `edit` with dated `LocalIncomeAmounts`, `stop` preserving history, `deleteOneTimeIncome` with tombstones and `PendingDeleteService`, and `markIncomeLanded`), end-to-end encrypted blind-relay sync (`income_created`, `income_updated`, `income_deleted`, `income_amount_deleted`, `income_receipt_updated`, `income_receipt_deleted`) with deterministic Last-Write-Wins merge and first-launch `v14 -> v15` catch-up, and full `.covebackup` snapshot/restore coverage.
+  - *Under the Hood*:
+    - Updated [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart) (`currentSchemaVersion = 15`), [`drift_schemas/drift_schema_v15.json`](../drift_schemas/drift_schema_v15.json), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart), [`lib/sync/pending_delete_service.dart`](../lib/sync/pending_delete_service.dart), [`lib/features/activity/activity_formatter.dart`](../lib/features/activity/activity_formatter.dart), and [`supabase/functions/notify-partner/index.ts`](../supabase/functions/notify-partner/index.ts).
+    - Added [`lib/v3/income/income_data.dart`](../lib/v3/income/income_data.dart), [`lib/v3/income/v3_income.dart`](../lib/v3/income/v3_income.dart), unapplied relay migration [`supabase/migrations/20261127000000_v3_income_events.sql`](../supabase/migrations/20261127000000_v3_income_events.sql), [`product/INCOME_V3.md`](./INCOME_V3.md), [`test/v3/v3_income_data_test.dart`](../test/v3/v3_income_data_test.dart), and `v13 -> v15` / `v14 -> v15` migration and backup boundary tests in [`test/migration_test.dart`](../test/migration_test.dart).
+
+---
+
 ## [3.0.0-alpha.2] — 2026-11-27
 
 ### Release Summary — `v3-alpha.2` (`3.0.0-alpha.2+4`, Phase 2: Budgets, Add a Spend & Spends)

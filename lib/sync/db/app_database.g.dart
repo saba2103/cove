@@ -10694,6 +10694,1933 @@ class LocalBudgetMonthsCompanion extends UpdateCompanion<LocalBudgetMonth> {
   }
 }
 
+class $LocalIncomesTable extends LocalIncomes
+    with TableInfo<$LocalIncomesTable, LocalIncome> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalIncomesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _whoUserIdMeta = const VerificationMeta(
+    'whoUserId',
+  );
+  @override
+  late final GeneratedColumn<String> whoUserId = GeneratedColumn<String>(
+    'who_user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayOfMonthMeta = const VerificationMeta(
+    'dayOfMonth',
+  );
+  @override
+  late final GeneratedColumn<int> dayOfMonth = GeneratedColumn<int>(
+    'day_of_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _markedHowMeta = const VerificationMeta(
+    'markedHow',
+  );
+  @override
+  late final GeneratedColumn<String> markedHow = GeneratedColumn<String>(
+    'marked_how',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('auto'),
+  );
+  static const VerificationMeta _startsOnMeta = const VerificationMeta(
+    'startsOn',
+  );
+  @override
+  late final GeneratedColumn<String> startsOn = GeneratedColumn<String>(
+    'starts_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stoppedOnMeta = const VerificationMeta(
+    'stoppedOn',
+  );
+  @override
+  late final GeneratedColumn<String> stoppedOn = GeneratedColumn<String>(
+    'stopped_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _receivedOnMeta = const VerificationMeta(
+    'receivedOn',
+  );
+  @override
+  late final GeneratedColumn<String> receivedOn = GeneratedColumn<String>(
+    'received_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('amount'),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountRefMeta = const VerificationMeta(
+    'accountRef',
+  );
+  @override
+  late final GeneratedColumn<String> accountRef = GeneratedColumn<String>(
+    'account_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _goalRefMeta = const VerificationMeta(
+    'goalRef',
+  );
+  @override
+  late final GeneratedColumn<String> goalRef = GeneratedColumn<String>(
+    'goal_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    name,
+    kind,
+    category,
+    source,
+    whoUserId,
+    dayOfMonth,
+    markedHow,
+    startsOn,
+    stoppedOn,
+    receivedOn,
+    visibility,
+    note,
+    accountRef,
+    goalRef,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_incomes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalIncome> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('who_user_id')) {
+      context.handle(
+        _whoUserIdMeta,
+        whoUserId.isAcceptableOrUnknown(data['who_user_id']!, _whoUserIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_whoUserIdMeta);
+    }
+    if (data.containsKey('day_of_month')) {
+      context.handle(
+        _dayOfMonthMeta,
+        dayOfMonth.isAcceptableOrUnknown(
+          data['day_of_month']!,
+          _dayOfMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('marked_how')) {
+      context.handle(
+        _markedHowMeta,
+        markedHow.isAcceptableOrUnknown(data['marked_how']!, _markedHowMeta),
+      );
+    }
+    if (data.containsKey('starts_on')) {
+      context.handle(
+        _startsOnMeta,
+        startsOn.isAcceptableOrUnknown(data['starts_on']!, _startsOnMeta),
+      );
+    }
+    if (data.containsKey('stopped_on')) {
+      context.handle(
+        _stoppedOnMeta,
+        stoppedOn.isAcceptableOrUnknown(data['stopped_on']!, _stoppedOnMeta),
+      );
+    }
+    if (data.containsKey('received_on')) {
+      context.handle(
+        _receivedOnMeta,
+        receivedOn.isAcceptableOrUnknown(data['received_on']!, _receivedOnMeta),
+      );
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('account_ref')) {
+      context.handle(
+        _accountRefMeta,
+        accountRef.isAcceptableOrUnknown(data['account_ref']!, _accountRefMeta),
+      );
+    }
+    if (data.containsKey('goal_ref')) {
+      context.handle(
+        _goalRefMeta,
+        goalRef.isAcceptableOrUnknown(data['goal_ref']!, _goalRefMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalIncome map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalIncome(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      whoUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}who_user_id'],
+      )!,
+      dayOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_of_month'],
+      ),
+      markedHow: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}marked_how'],
+      )!,
+      startsOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}starts_on'],
+      ),
+      stoppedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stopped_on'],
+      ),
+      receivedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}received_on'],
+      ),
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      accountRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_ref'],
+      ),
+      goalRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_ref'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalIncomesTable createAlias(String alias) {
+    return $LocalIncomesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalIncome extends DataClass implements Insertable<LocalIncome> {
+  final String id;
+  final String homeId;
+  final String name;
+  final String kind;
+  final String category;
+  final String source;
+  final String whoUserId;
+  final int? dayOfMonth;
+  final String markedHow;
+  final String? startsOn;
+  final String? stoppedOn;
+  final String? receivedOn;
+  final String visibility;
+  final String? note;
+  final String? accountRef;
+  final String? goalRef;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  const LocalIncome({
+    required this.id,
+    required this.homeId,
+    required this.name,
+    required this.kind,
+    required this.category,
+    required this.source,
+    required this.whoUserId,
+    this.dayOfMonth,
+    required this.markedHow,
+    this.startsOn,
+    this.stoppedOn,
+    this.receivedOn,
+    required this.visibility,
+    this.note,
+    this.accountRef,
+    this.goalRef,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['name'] = Variable<String>(name);
+    map['kind'] = Variable<String>(kind);
+    map['category'] = Variable<String>(category);
+    map['source'] = Variable<String>(source);
+    map['who_user_id'] = Variable<String>(whoUserId);
+    if (!nullToAbsent || dayOfMonth != null) {
+      map['day_of_month'] = Variable<int>(dayOfMonth);
+    }
+    map['marked_how'] = Variable<String>(markedHow);
+    if (!nullToAbsent || startsOn != null) {
+      map['starts_on'] = Variable<String>(startsOn);
+    }
+    if (!nullToAbsent || stoppedOn != null) {
+      map['stopped_on'] = Variable<String>(stoppedOn);
+    }
+    if (!nullToAbsent || receivedOn != null) {
+      map['received_on'] = Variable<String>(receivedOn);
+    }
+    map['visibility'] = Variable<String>(visibility);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || accountRef != null) {
+      map['account_ref'] = Variable<String>(accountRef);
+    }
+    if (!nullToAbsent || goalRef != null) {
+      map['goal_ref'] = Variable<String>(goalRef);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    return map;
+  }
+
+  LocalIncomesCompanion toCompanion(bool nullToAbsent) {
+    return LocalIncomesCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      name: Value(name),
+      kind: Value(kind),
+      category: Value(category),
+      source: Value(source),
+      whoUserId: Value(whoUserId),
+      dayOfMonth: dayOfMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dayOfMonth),
+      markedHow: Value(markedHow),
+      startsOn: startsOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startsOn),
+      stoppedOn: stoppedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stoppedOn),
+      receivedOn: receivedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivedOn),
+      visibility: Value(visibility),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      accountRef: accountRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountRef),
+      goalRef: goalRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalRef),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+    );
+  }
+
+  factory LocalIncome.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalIncome(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: serializer.fromJson<String>(json['kind']),
+      category: serializer.fromJson<String>(json['category']),
+      source: serializer.fromJson<String>(json['source']),
+      whoUserId: serializer.fromJson<String>(json['whoUserId']),
+      dayOfMonth: serializer.fromJson<int?>(json['dayOfMonth']),
+      markedHow: serializer.fromJson<String>(json['markedHow']),
+      startsOn: serializer.fromJson<String?>(json['startsOn']),
+      stoppedOn: serializer.fromJson<String?>(json['stoppedOn']),
+      receivedOn: serializer.fromJson<String?>(json['receivedOn']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      note: serializer.fromJson<String?>(json['note']),
+      accountRef: serializer.fromJson<String?>(json['accountRef']),
+      goalRef: serializer.fromJson<String?>(json['goalRef']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(kind),
+      'category': serializer.toJson<String>(category),
+      'source': serializer.toJson<String>(source),
+      'whoUserId': serializer.toJson<String>(whoUserId),
+      'dayOfMonth': serializer.toJson<int?>(dayOfMonth),
+      'markedHow': serializer.toJson<String>(markedHow),
+      'startsOn': serializer.toJson<String?>(startsOn),
+      'stoppedOn': serializer.toJson<String?>(stoppedOn),
+      'receivedOn': serializer.toJson<String?>(receivedOn),
+      'visibility': serializer.toJson<String>(visibility),
+      'note': serializer.toJson<String?>(note),
+      'accountRef': serializer.toJson<String?>(accountRef),
+      'goalRef': serializer.toJson<String?>(goalRef),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+    };
+  }
+
+  LocalIncome copyWith({
+    String? id,
+    String? homeId,
+    String? name,
+    String? kind,
+    String? category,
+    String? source,
+    String? whoUserId,
+    Value<int?> dayOfMonth = const Value.absent(),
+    String? markedHow,
+    Value<String?> startsOn = const Value.absent(),
+    Value<String?> stoppedOn = const Value.absent(),
+    Value<String?> receivedOn = const Value.absent(),
+    String? visibility,
+    Value<String?> note = const Value.absent(),
+    Value<String?> accountRef = const Value.absent(),
+    Value<String?> goalRef = const Value.absent(),
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+  }) => LocalIncome(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    category: category ?? this.category,
+    source: source ?? this.source,
+    whoUserId: whoUserId ?? this.whoUserId,
+    dayOfMonth: dayOfMonth.present ? dayOfMonth.value : this.dayOfMonth,
+    markedHow: markedHow ?? this.markedHow,
+    startsOn: startsOn.present ? startsOn.value : this.startsOn,
+    stoppedOn: stoppedOn.present ? stoppedOn.value : this.stoppedOn,
+    receivedOn: receivedOn.present ? receivedOn.value : this.receivedOn,
+    visibility: visibility ?? this.visibility,
+    note: note.present ? note.value : this.note,
+    accountRef: accountRef.present ? accountRef.value : this.accountRef,
+    goalRef: goalRef.present ? goalRef.value : this.goalRef,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+  );
+  LocalIncome copyWithCompanion(LocalIncomesCompanion data) {
+    return LocalIncome(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      category: data.category.present ? data.category.value : this.category,
+      source: data.source.present ? data.source.value : this.source,
+      whoUserId: data.whoUserId.present ? data.whoUserId.value : this.whoUserId,
+      dayOfMonth: data.dayOfMonth.present
+          ? data.dayOfMonth.value
+          : this.dayOfMonth,
+      markedHow: data.markedHow.present ? data.markedHow.value : this.markedHow,
+      startsOn: data.startsOn.present ? data.startsOn.value : this.startsOn,
+      stoppedOn: data.stoppedOn.present ? data.stoppedOn.value : this.stoppedOn,
+      receivedOn: data.receivedOn.present
+          ? data.receivedOn.value
+          : this.receivedOn,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      note: data.note.present ? data.note.value : this.note,
+      accountRef: data.accountRef.present
+          ? data.accountRef.value
+          : this.accountRef,
+      goalRef: data.goalRef.present ? data.goalRef.value : this.goalRef,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalIncome(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('source: $source, ')
+          ..write('whoUserId: $whoUserId, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('markedHow: $markedHow, ')
+          ..write('startsOn: $startsOn, ')
+          ..write('stoppedOn: $stoppedOn, ')
+          ..write('receivedOn: $receivedOn, ')
+          ..write('visibility: $visibility, ')
+          ..write('note: $note, ')
+          ..write('accountRef: $accountRef, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    name,
+    kind,
+    category,
+    source,
+    whoUserId,
+    dayOfMonth,
+    markedHow,
+    startsOn,
+    stoppedOn,
+    receivedOn,
+    visibility,
+    note,
+    accountRef,
+    goalRef,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalIncome &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.category == this.category &&
+          other.source == this.source &&
+          other.whoUserId == this.whoUserId &&
+          other.dayOfMonth == this.dayOfMonth &&
+          other.markedHow == this.markedHow &&
+          other.startsOn == this.startsOn &&
+          other.stoppedOn == this.stoppedOn &&
+          other.receivedOn == this.receivedOn &&
+          other.visibility == this.visibility &&
+          other.note == this.note &&
+          other.accountRef == this.accountRef &&
+          other.goalRef == this.goalRef &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy);
+}
+
+class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> name;
+  final Value<String> kind;
+  final Value<String> category;
+  final Value<String> source;
+  final Value<String> whoUserId;
+  final Value<int?> dayOfMonth;
+  final Value<String> markedHow;
+  final Value<String?> startsOn;
+  final Value<String?> stoppedOn;
+  final Value<String?> receivedOn;
+  final Value<String> visibility;
+  final Value<String?> note;
+  final Value<String?> accountRef;
+  final Value<String?> goalRef;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<int> rowid;
+  const LocalIncomesCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.category = const Value.absent(),
+    this.source = const Value.absent(),
+    this.whoUserId = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    this.markedHow = const Value.absent(),
+    this.startsOn = const Value.absent(),
+    this.stoppedOn = const Value.absent(),
+    this.receivedOn = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.note = const Value.absent(),
+    this.accountRef = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalIncomesCompanion.insert({
+    required String id,
+    required String homeId,
+    required String name,
+    required String kind,
+    required String category,
+    this.source = const Value.absent(),
+    required String whoUserId,
+    this.dayOfMonth = const Value.absent(),
+    this.markedHow = const Value.absent(),
+    this.startsOn = const Value.absent(),
+    this.stoppedOn = const Value.absent(),
+    this.receivedOn = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.note = const Value.absent(),
+    this.accountRef = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       name = Value(name),
+       kind = Value(kind),
+       category = Value(category),
+       whoUserId = Value(whoUserId),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy);
+  static Insertable<LocalIncome> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<String>? category,
+    Expression<String>? source,
+    Expression<String>? whoUserId,
+    Expression<int>? dayOfMonth,
+    Expression<String>? markedHow,
+    Expression<String>? startsOn,
+    Expression<String>? stoppedOn,
+    Expression<String>? receivedOn,
+    Expression<String>? visibility,
+    Expression<String>? note,
+    Expression<String>? accountRef,
+    Expression<String>? goalRef,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (category != null) 'category': category,
+      if (source != null) 'source': source,
+      if (whoUserId != null) 'who_user_id': whoUserId,
+      if (dayOfMonth != null) 'day_of_month': dayOfMonth,
+      if (markedHow != null) 'marked_how': markedHow,
+      if (startsOn != null) 'starts_on': startsOn,
+      if (stoppedOn != null) 'stopped_on': stoppedOn,
+      if (receivedOn != null) 'received_on': receivedOn,
+      if (visibility != null) 'visibility': visibility,
+      if (note != null) 'note': note,
+      if (accountRef != null) 'account_ref': accountRef,
+      if (goalRef != null) 'goal_ref': goalRef,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalIncomesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? name,
+    Value<String>? kind,
+    Value<String>? category,
+    Value<String>? source,
+    Value<String>? whoUserId,
+    Value<int?>? dayOfMonth,
+    Value<String>? markedHow,
+    Value<String?>? startsOn,
+    Value<String?>? stoppedOn,
+    Value<String?>? receivedOn,
+    Value<String>? visibility,
+    Value<String?>? note,
+    Value<String?>? accountRef,
+    Value<String?>? goalRef,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<int>? rowid,
+  }) {
+    return LocalIncomesCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      category: category ?? this.category,
+      source: source ?? this.source,
+      whoUserId: whoUserId ?? this.whoUserId,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      markedHow: markedHow ?? this.markedHow,
+      startsOn: startsOn ?? this.startsOn,
+      stoppedOn: stoppedOn ?? this.stoppedOn,
+      receivedOn: receivedOn ?? this.receivedOn,
+      visibility: visibility ?? this.visibility,
+      note: note ?? this.note,
+      accountRef: accountRef ?? this.accountRef,
+      goalRef: goalRef ?? this.goalRef,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (whoUserId.present) {
+      map['who_user_id'] = Variable<String>(whoUserId.value);
+    }
+    if (dayOfMonth.present) {
+      map['day_of_month'] = Variable<int>(dayOfMonth.value);
+    }
+    if (markedHow.present) {
+      map['marked_how'] = Variable<String>(markedHow.value);
+    }
+    if (startsOn.present) {
+      map['starts_on'] = Variable<String>(startsOn.value);
+    }
+    if (stoppedOn.present) {
+      map['stopped_on'] = Variable<String>(stoppedOn.value);
+    }
+    if (receivedOn.present) {
+      map['received_on'] = Variable<String>(receivedOn.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (accountRef.present) {
+      map['account_ref'] = Variable<String>(accountRef.value);
+    }
+    if (goalRef.present) {
+      map['goal_ref'] = Variable<String>(goalRef.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalIncomesCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('source: $source, ')
+          ..write('whoUserId: $whoUserId, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('markedHow: $markedHow, ')
+          ..write('startsOn: $startsOn, ')
+          ..write('stoppedOn: $stoppedOn, ')
+          ..write('receivedOn: $receivedOn, ')
+          ..write('visibility: $visibility, ')
+          ..write('note: $note, ')
+          ..write('accountRef: $accountRef, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalIncomeAmountsTable extends LocalIncomeAmounts
+    with TableInfo<$LocalIncomeAmountsTable, LocalIncomeAmount> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalIncomeAmountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _incomeIdMeta = const VerificationMeta(
+    'incomeId',
+  );
+  @override
+  late final GeneratedColumn<String> incomeId = GeneratedColumn<String>(
+    'income_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _effectiveFromMeta = const VerificationMeta(
+    'effectiveFrom',
+  );
+  @override
+  late final GeneratedColumn<String> effectiveFrom = GeneratedColumn<String>(
+    'effective_from',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    incomeId,
+    effectiveFrom,
+    amount,
+    updatedAt,
+    updatedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_income_amounts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalIncomeAmount> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('income_id')) {
+      context.handle(
+        _incomeIdMeta,
+        incomeId.isAcceptableOrUnknown(data['income_id']!, _incomeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_incomeIdMeta);
+    }
+    if (data.containsKey('effective_from')) {
+      context.handle(
+        _effectiveFromMeta,
+        effectiveFrom.isAcceptableOrUnknown(
+          data['effective_from']!,
+          _effectiveFromMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_effectiveFromMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {incomeId, effectiveFrom};
+  @override
+  LocalIncomeAmount map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalIncomeAmount(
+      incomeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}income_id'],
+      )!,
+      effectiveFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}effective_from'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      ),
+    );
+  }
+
+  @override
+  $LocalIncomeAmountsTable createAlias(String alias) {
+    return $LocalIncomeAmountsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalIncomeAmount extends DataClass
+    implements Insertable<LocalIncomeAmount> {
+  final String incomeId;
+  final String effectiveFrom;
+  final double amount;
+  final DateTime? updatedAt;
+  final String? updatedBy;
+  const LocalIncomeAmount({
+    required this.incomeId,
+    required this.effectiveFrom,
+    required this.amount,
+    this.updatedAt,
+    this.updatedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['income_id'] = Variable<String>(incomeId);
+    map['effective_from'] = Variable<String>(effectiveFrom);
+    map['amount'] = Variable<double>(amount);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    if (!nullToAbsent || updatedBy != null) {
+      map['updated_by'] = Variable<String>(updatedBy);
+    }
+    return map;
+  }
+
+  LocalIncomeAmountsCompanion toCompanion(bool nullToAbsent) {
+    return LocalIncomeAmountsCompanion(
+      incomeId: Value(incomeId),
+      effectiveFrom: Value(effectiveFrom),
+      amount: Value(amount),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      updatedBy: updatedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedBy),
+    );
+  }
+
+  factory LocalIncomeAmount.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalIncomeAmount(
+      incomeId: serializer.fromJson<String>(json['incomeId']),
+      effectiveFrom: serializer.fromJson<String>(json['effectiveFrom']),
+      amount: serializer.fromJson<double>(json['amount']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String?>(json['updatedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'incomeId': serializer.toJson<String>(incomeId),
+      'effectiveFrom': serializer.toJson<String>(effectiveFrom),
+      'amount': serializer.toJson<double>(amount),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+      'updatedBy': serializer.toJson<String?>(updatedBy),
+    };
+  }
+
+  LocalIncomeAmount copyWith({
+    String? incomeId,
+    String? effectiveFrom,
+    double? amount,
+    Value<DateTime?> updatedAt = const Value.absent(),
+    Value<String?> updatedBy = const Value.absent(),
+  }) => LocalIncomeAmount(
+    incomeId: incomeId ?? this.incomeId,
+    effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+    amount: amount ?? this.amount,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    updatedBy: updatedBy.present ? updatedBy.value : this.updatedBy,
+  );
+  LocalIncomeAmount copyWithCompanion(LocalIncomeAmountsCompanion data) {
+    return LocalIncomeAmount(
+      incomeId: data.incomeId.present ? data.incomeId.value : this.incomeId,
+      effectiveFrom: data.effectiveFrom.present
+          ? data.effectiveFrom.value
+          : this.effectiveFrom,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalIncomeAmount(')
+          ..write('incomeId: $incomeId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('amount: $amount, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(incomeId, effectiveFrom, amount, updatedAt, updatedBy);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalIncomeAmount &&
+          other.incomeId == this.incomeId &&
+          other.effectiveFrom == this.effectiveFrom &&
+          other.amount == this.amount &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy);
+}
+
+class LocalIncomeAmountsCompanion extends UpdateCompanion<LocalIncomeAmount> {
+  final Value<String> incomeId;
+  final Value<String> effectiveFrom;
+  final Value<double> amount;
+  final Value<DateTime?> updatedAt;
+  final Value<String?> updatedBy;
+  final Value<int> rowid;
+  const LocalIncomeAmountsCompanion({
+    this.incomeId = const Value.absent(),
+    this.effectiveFrom = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalIncomeAmountsCompanion.insert({
+    required String incomeId,
+    required String effectiveFrom,
+    required double amount,
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : incomeId = Value(incomeId),
+       effectiveFrom = Value(effectiveFrom),
+       amount = Value(amount);
+  static Insertable<LocalIncomeAmount> custom({
+    Expression<String>? incomeId,
+    Expression<String>? effectiveFrom,
+    Expression<double>? amount,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (incomeId != null) 'income_id': incomeId,
+      if (effectiveFrom != null) 'effective_from': effectiveFrom,
+      if (amount != null) 'amount': amount,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalIncomeAmountsCompanion copyWith({
+    Value<String>? incomeId,
+    Value<String>? effectiveFrom,
+    Value<double>? amount,
+    Value<DateTime?>? updatedAt,
+    Value<String?>? updatedBy,
+    Value<int>? rowid,
+  }) {
+    return LocalIncomeAmountsCompanion(
+      incomeId: incomeId ?? this.incomeId,
+      effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+      amount: amount ?? this.amount,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (incomeId.present) {
+      map['income_id'] = Variable<String>(incomeId.value);
+    }
+    if (effectiveFrom.present) {
+      map['effective_from'] = Variable<String>(effectiveFrom.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalIncomeAmountsCompanion(')
+          ..write('incomeId: $incomeId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('amount: $amount, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalIncomeReceiptsTable extends LocalIncomeReceipts
+    with TableInfo<$LocalIncomeReceiptsTable, LocalIncomeReceipt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalIncomeReceiptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _incomeIdMeta = const VerificationMeta(
+    'incomeId',
+  );
+  @override
+  late final GeneratedColumn<String> incomeId = GeneratedColumn<String>(
+    'income_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<String> month = GeneratedColumn<String>(
+    'month',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _landedOnMeta = const VerificationMeta(
+    'landedOn',
+  );
+  @override
+  late final GeneratedColumn<String> landedOn = GeneratedColumn<String>(
+    'landed_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _markedByMeta = const VerificationMeta(
+    'markedBy',
+  );
+  @override
+  late final GeneratedColumn<String> markedBy = GeneratedColumn<String>(
+    'marked_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    incomeId,
+    month,
+    state,
+    landedOn,
+    amount,
+    markedBy,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_income_receipts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalIncomeReceipt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('income_id')) {
+      context.handle(
+        _incomeIdMeta,
+        incomeId.isAcceptableOrUnknown(data['income_id']!, _incomeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_incomeIdMeta);
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('landed_on')) {
+      context.handle(
+        _landedOnMeta,
+        landedOn.isAcceptableOrUnknown(data['landed_on']!, _landedOnMeta),
+      );
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    }
+    if (data.containsKey('marked_by')) {
+      context.handle(
+        _markedByMeta,
+        markedBy.isAcceptableOrUnknown(data['marked_by']!, _markedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {incomeId, month};
+  @override
+  LocalIncomeReceipt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalIncomeReceipt(
+      incomeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}income_id'],
+      )!,
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      landedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}landed_on'],
+      ),
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      ),
+      markedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}marked_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+    );
+  }
+
+  @override
+  $LocalIncomeReceiptsTable createAlias(String alias) {
+    return $LocalIncomeReceiptsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalIncomeReceipt extends DataClass
+    implements Insertable<LocalIncomeReceipt> {
+  final String incomeId;
+  final String month;
+  final String state;
+  final String? landedOn;
+  final double? amount;
+  final String markedBy;
+  final DateTime? updatedAt;
+  const LocalIncomeReceipt({
+    required this.incomeId,
+    required this.month,
+    required this.state,
+    this.landedOn,
+    this.amount,
+    required this.markedBy,
+    this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['income_id'] = Variable<String>(incomeId);
+    map['month'] = Variable<String>(month);
+    map['state'] = Variable<String>(state);
+    if (!nullToAbsent || landedOn != null) {
+      map['landed_on'] = Variable<String>(landedOn);
+    }
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<double>(amount);
+    }
+    map['marked_by'] = Variable<String>(markedBy);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    return map;
+  }
+
+  LocalIncomeReceiptsCompanion toCompanion(bool nullToAbsent) {
+    return LocalIncomeReceiptsCompanion(
+      incomeId: Value(incomeId),
+      month: Value(month),
+      state: Value(state),
+      landedOn: landedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(landedOn),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+      markedBy: Value(markedBy),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+    );
+  }
+
+  factory LocalIncomeReceipt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalIncomeReceipt(
+      incomeId: serializer.fromJson<String>(json['incomeId']),
+      month: serializer.fromJson<String>(json['month']),
+      state: serializer.fromJson<String>(json['state']),
+      landedOn: serializer.fromJson<String?>(json['landedOn']),
+      amount: serializer.fromJson<double?>(json['amount']),
+      markedBy: serializer.fromJson<String>(json['markedBy']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'incomeId': serializer.toJson<String>(incomeId),
+      'month': serializer.toJson<String>(month),
+      'state': serializer.toJson<String>(state),
+      'landedOn': serializer.toJson<String?>(landedOn),
+      'amount': serializer.toJson<double?>(amount),
+      'markedBy': serializer.toJson<String>(markedBy),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+    };
+  }
+
+  LocalIncomeReceipt copyWith({
+    String? incomeId,
+    String? month,
+    String? state,
+    Value<String?> landedOn = const Value.absent(),
+    Value<double?> amount = const Value.absent(),
+    String? markedBy,
+    Value<DateTime?> updatedAt = const Value.absent(),
+  }) => LocalIncomeReceipt(
+    incomeId: incomeId ?? this.incomeId,
+    month: month ?? this.month,
+    state: state ?? this.state,
+    landedOn: landedOn.present ? landedOn.value : this.landedOn,
+    amount: amount.present ? amount.value : this.amount,
+    markedBy: markedBy ?? this.markedBy,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+  );
+  LocalIncomeReceipt copyWithCompanion(LocalIncomeReceiptsCompanion data) {
+    return LocalIncomeReceipt(
+      incomeId: data.incomeId.present ? data.incomeId.value : this.incomeId,
+      month: data.month.present ? data.month.value : this.month,
+      state: data.state.present ? data.state.value : this.state,
+      landedOn: data.landedOn.present ? data.landedOn.value : this.landedOn,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      markedBy: data.markedBy.present ? data.markedBy.value : this.markedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalIncomeReceipt(')
+          ..write('incomeId: $incomeId, ')
+          ..write('month: $month, ')
+          ..write('state: $state, ')
+          ..write('landedOn: $landedOn, ')
+          ..write('amount: $amount, ')
+          ..write('markedBy: $markedBy, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    incomeId,
+    month,
+    state,
+    landedOn,
+    amount,
+    markedBy,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalIncomeReceipt &&
+          other.incomeId == this.incomeId &&
+          other.month == this.month &&
+          other.state == this.state &&
+          other.landedOn == this.landedOn &&
+          other.amount == this.amount &&
+          other.markedBy == this.markedBy &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalIncomeReceiptsCompanion extends UpdateCompanion<LocalIncomeReceipt> {
+  final Value<String> incomeId;
+  final Value<String> month;
+  final Value<String> state;
+  final Value<String?> landedOn;
+  final Value<double?> amount;
+  final Value<String> markedBy;
+  final Value<DateTime?> updatedAt;
+  final Value<int> rowid;
+  const LocalIncomeReceiptsCompanion({
+    this.incomeId = const Value.absent(),
+    this.month = const Value.absent(),
+    this.state = const Value.absent(),
+    this.landedOn = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.markedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalIncomeReceiptsCompanion.insert({
+    required String incomeId,
+    required String month,
+    required String state,
+    this.landedOn = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.markedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : incomeId = Value(incomeId),
+       month = Value(month),
+       state = Value(state);
+  static Insertable<LocalIncomeReceipt> custom({
+    Expression<String>? incomeId,
+    Expression<String>? month,
+    Expression<String>? state,
+    Expression<String>? landedOn,
+    Expression<double>? amount,
+    Expression<String>? markedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (incomeId != null) 'income_id': incomeId,
+      if (month != null) 'month': month,
+      if (state != null) 'state': state,
+      if (landedOn != null) 'landed_on': landedOn,
+      if (amount != null) 'amount': amount,
+      if (markedBy != null) 'marked_by': markedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalIncomeReceiptsCompanion copyWith({
+    Value<String>? incomeId,
+    Value<String>? month,
+    Value<String>? state,
+    Value<String?>? landedOn,
+    Value<double?>? amount,
+    Value<String>? markedBy,
+    Value<DateTime?>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalIncomeReceiptsCompanion(
+      incomeId: incomeId ?? this.incomeId,
+      month: month ?? this.month,
+      state: state ?? this.state,
+      landedOn: landedOn ?? this.landedOn,
+      amount: amount ?? this.amount,
+      markedBy: markedBy ?? this.markedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (incomeId.present) {
+      map['income_id'] = Variable<String>(incomeId.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<String>(month.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (landedOn.present) {
+      map['landed_on'] = Variable<String>(landedOn.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (markedBy.present) {
+      map['marked_by'] = Variable<String>(markedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalIncomeReceiptsCompanion(')
+          ..write('incomeId: $incomeId, ')
+          ..write('month: $month, ')
+          ..write('state: $state, ')
+          ..write('landedOn: $landedOn, ')
+          ..write('amount: $amount, ')
+          ..write('markedBy: $markedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -10732,9 +12659,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $LocalBudgetMonthsTable localBudgetMonths =
       $LocalBudgetMonthsTable(this);
+  late final $LocalIncomesTable localIncomes = $LocalIncomesTable(this);
+  late final $LocalIncomeAmountsTable localIncomeAmounts =
+      $LocalIncomeAmountsTable(this);
+  late final $LocalIncomeReceiptsTable localIncomeReceipts =
+      $LocalIncomeReceiptsTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
+  );
+  late final Index idxLocalIncomesHome = Index(
+    'idx_local_incomes_home',
+    'CREATE INDEX idx_local_incomes_home ON local_incomes (home_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -10762,7 +12698,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localPetTags,
     localHomeLayouts,
     localBudgetMonths,
+    localIncomes,
+    localIncomeAmounts,
+    localIncomeReceipts,
     idxLocalPetTagsRecord,
+    idxLocalIncomesHome,
   ];
 }
 
@@ -16576,6 +18516,999 @@ typedef $$LocalBudgetMonthsTableProcessedTableManager =
       LocalBudgetMonth,
       PrefetchHooks Function()
     >;
+typedef $$LocalIncomesTableCreateCompanionBuilder =
+    LocalIncomesCompanion Function({
+      required String id,
+      required String homeId,
+      required String name,
+      required String kind,
+      required String category,
+      Value<String> source,
+      required String whoUserId,
+      Value<int?> dayOfMonth,
+      Value<String> markedHow,
+      Value<String?> startsOn,
+      Value<String?> stoppedOn,
+      Value<String?> receivedOn,
+      Value<String> visibility,
+      Value<String?> note,
+      Value<String?> accountRef,
+      Value<String?> goalRef,
+      required DateTime createdAt,
+      required String createdBy,
+      required DateTime updatedAt,
+      required String updatedBy,
+      Value<int> rowid,
+    });
+typedef $$LocalIncomesTableUpdateCompanionBuilder =
+    LocalIncomesCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> name,
+      Value<String> kind,
+      Value<String> category,
+      Value<String> source,
+      Value<String> whoUserId,
+      Value<int?> dayOfMonth,
+      Value<String> markedHow,
+      Value<String?> startsOn,
+      Value<String?> stoppedOn,
+      Value<String?> receivedOn,
+      Value<String> visibility,
+      Value<String?> note,
+      Value<String?> accountRef,
+      Value<String?> goalRef,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<DateTime> updatedAt,
+      Value<String> updatedBy,
+      Value<int> rowid,
+    });
+
+class $$LocalIncomesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalIncomesTable> {
+  $$LocalIncomesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whoUserId => $composableBuilder(
+    column: $table.whoUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get markedHow => $composableBuilder(
+    column: $table.markedHow,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startsOn => $composableBuilder(
+    column: $table.startsOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stoppedOn => $composableBuilder(
+    column: $table.stoppedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receivedOn => $composableBuilder(
+    column: $table.receivedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalIncomesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalIncomesTable> {
+  $$LocalIncomesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get whoUserId => $composableBuilder(
+    column: $table.whoUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get markedHow => $composableBuilder(
+    column: $table.markedHow,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startsOn => $composableBuilder(
+    column: $table.startsOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stoppedOn => $composableBuilder(
+    column: $table.stoppedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get receivedOn => $composableBuilder(
+    column: $table.receivedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalIncomesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalIncomesTable> {
+  $$LocalIncomesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get whoUserId =>
+      $composableBuilder(column: $table.whoUserId, builder: (column) => column);
+
+  GeneratedColumn<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get markedHow =>
+      $composableBuilder(column: $table.markedHow, builder: (column) => column);
+
+  GeneratedColumn<String> get startsOn =>
+      $composableBuilder(column: $table.startsOn, builder: (column) => column);
+
+  GeneratedColumn<String> get stoppedOn =>
+      $composableBuilder(column: $table.stoppedOn, builder: (column) => column);
+
+  GeneratedColumn<String> get receivedOn => $composableBuilder(
+    column: $table.receivedOn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get goalRef =>
+      $composableBuilder(column: $table.goalRef, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedBy =>
+      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
+}
+
+class $$LocalIncomesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalIncomesTable,
+          LocalIncome,
+          $$LocalIncomesTableFilterComposer,
+          $$LocalIncomesTableOrderingComposer,
+          $$LocalIncomesTableAnnotationComposer,
+          $$LocalIncomesTableCreateCompanionBuilder,
+          $$LocalIncomesTableUpdateCompanionBuilder,
+          (
+            LocalIncome,
+            BaseReferences<_$AppDatabase, $LocalIncomesTable, LocalIncome>,
+          ),
+          LocalIncome,
+          PrefetchHooks Function()
+        > {
+  $$LocalIncomesTableTableManager(_$AppDatabase db, $LocalIncomesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalIncomesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalIncomesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalIncomesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> whoUserId = const Value.absent(),
+                Value<int?> dayOfMonth = const Value.absent(),
+                Value<String> markedHow = const Value.absent(),
+                Value<String?> startsOn = const Value.absent(),
+                Value<String?> stoppedOn = const Value.absent(),
+                Value<String?> receivedOn = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> updatedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalIncomesCompanion(
+                id: id,
+                homeId: homeId,
+                name: name,
+                kind: kind,
+                category: category,
+                source: source,
+                whoUserId: whoUserId,
+                dayOfMonth: dayOfMonth,
+                markedHow: markedHow,
+                startsOn: startsOn,
+                stoppedOn: stoppedOn,
+                receivedOn: receivedOn,
+                visibility: visibility,
+                note: note,
+                accountRef: accountRef,
+                goalRef: goalRef,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String name,
+                required String kind,
+                required String category,
+                Value<String> source = const Value.absent(),
+                required String whoUserId,
+                Value<int?> dayOfMonth = const Value.absent(),
+                Value<String> markedHow = const Value.absent(),
+                Value<String?> startsOn = const Value.absent(),
+                Value<String?> stoppedOn = const Value.absent(),
+                Value<String?> receivedOn = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                required DateTime createdAt,
+                required String createdBy,
+                required DateTime updatedAt,
+                required String updatedBy,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalIncomesCompanion.insert(
+                id: id,
+                homeId: homeId,
+                name: name,
+                kind: kind,
+                category: category,
+                source: source,
+                whoUserId: whoUserId,
+                dayOfMonth: dayOfMonth,
+                markedHow: markedHow,
+                startsOn: startsOn,
+                stoppedOn: stoppedOn,
+                receivedOn: receivedOn,
+                visibility: visibility,
+                note: note,
+                accountRef: accountRef,
+                goalRef: goalRef,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalIncomesTable, LocalIncome>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalIncomesTable,
+                    LocalIncome
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalIncomesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalIncomesTable,
+      LocalIncome,
+      $$LocalIncomesTableFilterComposer,
+      $$LocalIncomesTableOrderingComposer,
+      $$LocalIncomesTableAnnotationComposer,
+      $$LocalIncomesTableCreateCompanionBuilder,
+      $$LocalIncomesTableUpdateCompanionBuilder,
+      (
+        LocalIncome,
+        BaseReferences<_$AppDatabase, $LocalIncomesTable, LocalIncome>,
+      ),
+      LocalIncome,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalIncomeAmountsTableCreateCompanionBuilder =
+    LocalIncomeAmountsCompanion Function({
+      required String incomeId,
+      required String effectiveFrom,
+      required double amount,
+      Value<DateTime?> updatedAt,
+      Value<String?> updatedBy,
+      Value<int> rowid,
+    });
+typedef $$LocalIncomeAmountsTableUpdateCompanionBuilder =
+    LocalIncomeAmountsCompanion Function({
+      Value<String> incomeId,
+      Value<String> effectiveFrom,
+      Value<double> amount,
+      Value<DateTime?> updatedAt,
+      Value<String?> updatedBy,
+      Value<int> rowid,
+    });
+
+class $$LocalIncomeAmountsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalIncomeAmountsTable> {
+  $$LocalIncomeAmountsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get incomeId => $composableBuilder(
+    column: $table.incomeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalIncomeAmountsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalIncomeAmountsTable> {
+  $$LocalIncomeAmountsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get incomeId => $composableBuilder(
+    column: $table.incomeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalIncomeAmountsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalIncomeAmountsTable> {
+  $$LocalIncomeAmountsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get incomeId =>
+      $composableBuilder(column: $table.incomeId, builder: (column) => column);
+
+  GeneratedColumn<String> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedBy =>
+      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
+}
+
+class $$LocalIncomeAmountsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalIncomeAmountsTable,
+          LocalIncomeAmount,
+          $$LocalIncomeAmountsTableFilterComposer,
+          $$LocalIncomeAmountsTableOrderingComposer,
+          $$LocalIncomeAmountsTableAnnotationComposer,
+          $$LocalIncomeAmountsTableCreateCompanionBuilder,
+          $$LocalIncomeAmountsTableUpdateCompanionBuilder,
+          (
+            LocalIncomeAmount,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalIncomeAmountsTable,
+              LocalIncomeAmount
+            >,
+          ),
+          LocalIncomeAmount,
+          PrefetchHooks Function()
+        > {
+  $$LocalIncomeAmountsTableTableManager(
+    _$AppDatabase db,
+    $LocalIncomeAmountsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalIncomeAmountsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalIncomeAmountsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalIncomeAmountsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> incomeId = const Value.absent(),
+                Value<String> effectiveFrom = const Value.absent(),
+                Value<double> amount = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> updatedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalIncomeAmountsCompanion(
+                incomeId: incomeId,
+                effectiveFrom: effectiveFrom,
+                amount: amount,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String incomeId,
+                required String effectiveFrom,
+                required double amount,
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> updatedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalIncomeAmountsCompanion.insert(
+                incomeId: incomeId,
+                effectiveFrom: effectiveFrom,
+                amount: amount,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalIncomeAmountsTable, LocalIncomeAmount>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalIncomeAmountsTable,
+                    LocalIncomeAmount
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalIncomeAmountsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalIncomeAmountsTable,
+      LocalIncomeAmount,
+      $$LocalIncomeAmountsTableFilterComposer,
+      $$LocalIncomeAmountsTableOrderingComposer,
+      $$LocalIncomeAmountsTableAnnotationComposer,
+      $$LocalIncomeAmountsTableCreateCompanionBuilder,
+      $$LocalIncomeAmountsTableUpdateCompanionBuilder,
+      (
+        LocalIncomeAmount,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalIncomeAmountsTable,
+          LocalIncomeAmount
+        >,
+      ),
+      LocalIncomeAmount,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalIncomeReceiptsTableCreateCompanionBuilder =
+    LocalIncomeReceiptsCompanion Function({
+      required String incomeId,
+      required String month,
+      required String state,
+      Value<String?> landedOn,
+      Value<double?> amount,
+      Value<String> markedBy,
+      Value<DateTime?> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalIncomeReceiptsTableUpdateCompanionBuilder =
+    LocalIncomeReceiptsCompanion Function({
+      Value<String> incomeId,
+      Value<String> month,
+      Value<String> state,
+      Value<String?> landedOn,
+      Value<double?> amount,
+      Value<String> markedBy,
+      Value<DateTime?> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalIncomeReceiptsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalIncomeReceiptsTable> {
+  $$LocalIncomeReceiptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get incomeId => $composableBuilder(
+    column: $table.incomeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get landedOn => $composableBuilder(
+    column: $table.landedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get markedBy => $composableBuilder(
+    column: $table.markedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalIncomeReceiptsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalIncomeReceiptsTable> {
+  $$LocalIncomeReceiptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get incomeId => $composableBuilder(
+    column: $table.incomeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get landedOn => $composableBuilder(
+    column: $table.landedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get markedBy => $composableBuilder(
+    column: $table.markedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalIncomeReceiptsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalIncomeReceiptsTable> {
+  $$LocalIncomeReceiptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get incomeId =>
+      $composableBuilder(column: $table.incomeId, builder: (column) => column);
+
+  GeneratedColumn<String> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get landedOn =>
+      $composableBuilder(column: $table.landedOn, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get markedBy =>
+      $composableBuilder(column: $table.markedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalIncomeReceiptsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalIncomeReceiptsTable,
+          LocalIncomeReceipt,
+          $$LocalIncomeReceiptsTableFilterComposer,
+          $$LocalIncomeReceiptsTableOrderingComposer,
+          $$LocalIncomeReceiptsTableAnnotationComposer,
+          $$LocalIncomeReceiptsTableCreateCompanionBuilder,
+          $$LocalIncomeReceiptsTableUpdateCompanionBuilder,
+          (
+            LocalIncomeReceipt,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalIncomeReceiptsTable,
+              LocalIncomeReceipt
+            >,
+          ),
+          LocalIncomeReceipt,
+          PrefetchHooks Function()
+        > {
+  $$LocalIncomeReceiptsTableTableManager(
+    _$AppDatabase db,
+    $LocalIncomeReceiptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalIncomeReceiptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalIncomeReceiptsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalIncomeReceiptsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> incomeId = const Value.absent(),
+                Value<String> month = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String?> landedOn = const Value.absent(),
+                Value<double?> amount = const Value.absent(),
+                Value<String> markedBy = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalIncomeReceiptsCompanion(
+                incomeId: incomeId,
+                month: month,
+                state: state,
+                landedOn: landedOn,
+                amount: amount,
+                markedBy: markedBy,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String incomeId,
+                required String month,
+                required String state,
+                Value<String?> landedOn = const Value.absent(),
+                Value<double?> amount = const Value.absent(),
+                Value<String> markedBy = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalIncomeReceiptsCompanion.insert(
+                incomeId: incomeId,
+                month: month,
+                state: state,
+                landedOn: landedOn,
+                amount: amount,
+                markedBy: markedBy,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalIncomeReceiptsTable, LocalIncomeReceipt>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalIncomeReceiptsTable,
+                    LocalIncomeReceipt
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalIncomeReceiptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalIncomeReceiptsTable,
+      LocalIncomeReceipt,
+      $$LocalIncomeReceiptsTableFilterComposer,
+      $$LocalIncomeReceiptsTableOrderingComposer,
+      $$LocalIncomeReceiptsTableAnnotationComposer,
+      $$LocalIncomeReceiptsTableCreateCompanionBuilder,
+      $$LocalIncomeReceiptsTableUpdateCompanionBuilder,
+      (
+        LocalIncomeReceipt,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalIncomeReceiptsTable,
+          LocalIncomeReceipt
+        >,
+      ),
+      LocalIncomeReceipt,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16629,4 +19562,10 @@ class $AppDatabaseManager {
       $$LocalHomeLayoutsTableTableManager(_db, _db.localHomeLayouts);
   $$LocalBudgetMonthsTableTableManager get localBudgetMonths =>
       $$LocalBudgetMonthsTableTableManager(_db, _db.localBudgetMonths);
+  $$LocalIncomesTableTableManager get localIncomes =>
+      $$LocalIncomesTableTableManager(_db, _db.localIncomes);
+  $$LocalIncomeAmountsTableTableManager get localIncomeAmounts =>
+      $$LocalIncomeAmountsTableTableManager(_db, _db.localIncomeAmounts);
+  $$LocalIncomeReceiptsTableTableManager get localIncomeReceipts =>
+      $$LocalIncomeReceiptsTableTableManager(_db, _db.localIncomeReceipts);
 }

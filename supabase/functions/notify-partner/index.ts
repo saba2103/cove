@@ -88,6 +88,12 @@ export const SILENT_SYNC_EVENTS = new Set([
   "budget_updated",
   "budget_month_updated",
   "budget_month_deleted",
+  "income_created",
+  "income_updated",
+  "income_deleted",
+  "income_amount_deleted",
+  "income_receipt_updated",
+  "income_receipt_deleted",
   "home_anniversary_updated",
   "anniversary_updated",
   "home_updated",
@@ -126,7 +132,8 @@ export function isSilentEventType(eventType: string): boolean {
     eventType.startsWith("roadmap_") ||
     eventType.startsWith("checkin_reminder_") ||
     eventType.startsWith("check_in_reminder_") ||
-    eventType.startsWith("budget_month_")
+    eventType.startsWith("budget_month_") ||
+    eventType.startsWith("income_")
   ) {
     return true;
   }

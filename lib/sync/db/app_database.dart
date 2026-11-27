@@ -342,6 +342,86 @@ class LocalBudgetMonths extends Table {
   Set<Column> get primaryKey => {homeId, month};
 }
 
+/// Household monthly and one-time income records for Cove v3 (`V3.3a`,
+/// schema v15).
+///
+/// Synced in full across paired devices via [LocalOutboxEvents],
+/// [LocalAppliedEvents], and [LocalDeletedTombstones]; `visibility`
+/// (`'amount' | 'total'`) is a UI display preference read by V3.3b–V3.3d,
+/// not a cryptographic boundary. `accountRef` (Phase 5) and `goalRef`
+/// (Phase 6) are reserved nullable columns and remain unused in Phase 3.
+@TableIndex(
+  name: 'idx_local_incomes_home',
+  columns: {#homeId},
+)
+class LocalIncomes extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get name => text()();
+  TextColumn get kind => text()(); // 'monthly' | 'one_time'
+  TextColumn get category => text()(); // 6 canonical + custom categories
+  TextColumn get source =>
+      text().withDefault(const Constant(''))(); // the "From" text
+  TextColumn get whoUserId => text()();
+  IntColumn get dayOfMonth =>
+      integer().nullable()(); // monthly: 1..31 (29..31 clamp to month end)
+  TextColumn get markedHow =>
+      text().withDefault(const Constant('auto'))(); // 'auto' | 'manual'
+  TextColumn get startsOn => text().nullable()(); // 'YYYY-MM-DD' (monthly)
+  TextColumn get stoppedOn => text().nullable()(); // 'YYYY-MM-DD' (nullable)
+  TextColumn get receivedOn =>
+      text().nullable()(); // 'YYYY-MM-DD' (one_time only)
+  TextColumn get visibility =>
+      text().withDefault(const Constant('amount'))(); // 'amount' | 'total'
+  TextColumn get note => text().nullable()();
+  TextColumn get accountRef =>
+      text().nullable()(); // reserved for Phase 5 (unused)
+  TextColumn get goalRef =>
+      text().nullable()(); // reserved for Phase 6 (unused)
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+  TextColumn get updatedBy => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Dated effective amounts for [LocalIncomes] (`V3.3a`, schema v15).
+///
+/// A monthly income's amount for a month is the row with the latest
+/// `effectiveFrom` (`'YYYY-MM-DD'`) on or before that month's payday; a
+/// one-time income has one row. Changing a monthly amount writes a new row
+/// dated from `"New amount from"` and never edits an older row.
+class LocalIncomeAmounts extends Table {
+  TextColumn get incomeId => text()();
+  TextColumn get effectiveFrom => text()(); // 'YYYY-MM-DD'
+  RealColumn get amount => real()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  TextColumn get updatedBy => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {incomeId, effectiveFrom};
+}
+
+/// Per-month receipt overrides for [LocalIncomes] (`V3.3a`, schema v15).
+///
+/// Tracks explicit `'expected' | 'landed' | 'skipped'` states per
+/// `(incomeId, month)` (`'YYYY-MM'`), actual `landedOn` (`'YYYY-MM-DD'`),
+/// actual `amount` (which may differ from the scheduled amount), and `markedBy`.
+class LocalIncomeReceipts extends Table {
+  TextColumn get incomeId => text()();
+  TextColumn get month => text()(); // 'YYYY-MM'
+  TextColumn get state => text()(); // 'expected' | 'landed' | 'skipped'
+  TextColumn get landedOn => text().nullable()(); // 'YYYY-MM-DD'
+  RealColumn get amount => real().nullable()();
+  TextColumn get markedBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {incomeId, month};
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -417,6 +497,9 @@ class FirstRunCounts {
   LocalPetTags,
   LocalHomeLayouts,
   LocalBudgetMonths,
+  LocalIncomes,
+  LocalIncomeAmounts,
+  LocalIncomeReceipts,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -498,7 +581,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 14;
+  static const int currentSchemaVersion = 15;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -672,9 +755,227 @@ class AppDatabase extends _$AppDatabase {
           if (from < 14) {
             await m.createTable(localBudgetMonths);
           }
+          if (from < 15) {
+            await m.createTable(localIncomes);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_incomes_home ON local_incomes (home_id);',
+            );
+            await m.createTable(localIncomeAmounts);
+            await m.createTable(localIncomeReceipts);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
+
+  // --- LOCAL INCOMES, AMOUNTS & RECEIPTS (v3 Money & Income, schema v15, synced) ---
+
+  Future<List<LocalIncome>> getIncomes(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalIncome>>.value(const <LocalIncome>[]);
+    }
+    return (select(localIncomes)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalIncome?> getIncome(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalIncome?>.value(null);
+    }
+    return (select(localIncomes)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalIncome>> watchIncomes(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalIncome>>.value(const <LocalIncome>[]);
+    }
+    return Stream<List<LocalIncome>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getIncomes(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localIncomes))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Future<List<LocalIncomeAmount>> getIncomeAmounts(String incomeId) {
+    if (_isClosed || incomeId.isEmpty) {
+      return Future<List<LocalIncomeAmount>>.value(const <LocalIncomeAmount>[]);
+    }
+    return (select(localIncomeAmounts)
+          ..where((t) => t.incomeId.equals(incomeId))
+          ..orderBy([(t) => OrderingTerm.asc(t.effectiveFrom)]))
+        .get();
+  }
+
+  Future<LocalIncomeAmount?> getIncomeAmount(
+    String incomeId,
+    String effectiveFrom,
+  ) {
+    if (_isClosed || incomeId.isEmpty || effectiveFrom.isEmpty) {
+      return Future<LocalIncomeAmount?>.value(null);
+    }
+    return (select(localIncomeAmounts)
+          ..where(
+            (t) =>
+                t.incomeId.equals(incomeId) &
+                t.effectiveFrom.equals(effectiveFrom),
+          ))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalIncomeAmount>> getIncomeAmountsForHome(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalIncomeAmount>>.value(const <LocalIncomeAmount>[]);
+    }
+    final query = select(localIncomeAmounts).join([
+      innerJoin(
+        localIncomes,
+        localIncomes.id.equalsExp(localIncomeAmounts.incomeId),
+      ),
+    ])
+      ..where(localIncomes.homeId.equals(homeId))
+      ..orderBy([
+        OrderingTerm.asc(localIncomeAmounts.incomeId),
+        OrderingTerm.asc(localIncomeAmounts.effectiveFrom),
+      ]);
+    return query.get().then(
+          (rows) => rows
+              .map((r) => r.readTable(localIncomeAmounts))
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<LocalIncomeAmount>> watchIncomeAmountsForHome(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalIncomeAmount>>.value(const <LocalIncomeAmount>[]);
+    }
+    return Stream<List<LocalIncomeAmount>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getIncomeAmountsForHome(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onAllTables([localIncomeAmounts, localIncomes]),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Future<List<LocalIncomeReceipt>> getIncomeReceipts(String incomeId) {
+    if (_isClosed || incomeId.isEmpty) {
+      return Future<List<LocalIncomeReceipt>>.value(
+        const <LocalIncomeReceipt>[],
+      );
+    }
+    return (select(localIncomeReceipts)
+          ..where((t) => t.incomeId.equals(incomeId))
+          ..orderBy([(t) => OrderingTerm.asc(t.month)]))
+        .get();
+  }
+
+  Future<LocalIncomeReceipt?> getIncomeReceipt(String incomeId, String month) {
+    if (_isClosed || incomeId.isEmpty || month.isEmpty) {
+      return Future<LocalIncomeReceipt?>.value(null);
+    }
+    return (select(localIncomeReceipts)
+          ..where((t) => t.incomeId.equals(incomeId) & t.month.equals(month)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalIncomeReceipt>> getIncomeReceiptsForHome(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalIncomeReceipt>>.value(
+        const <LocalIncomeReceipt>[],
+      );
+    }
+    final query = select(localIncomeReceipts).join([
+      innerJoin(
+        localIncomes,
+        localIncomes.id.equalsExp(localIncomeReceipts.incomeId),
+      ),
+    ])
+      ..where(localIncomes.homeId.equals(homeId))
+      ..orderBy([
+        OrderingTerm.asc(localIncomeReceipts.incomeId),
+        OrderingTerm.asc(localIncomeReceipts.month),
+      ]);
+    return query.get().then(
+          (rows) => rows
+              .map((r) => r.readTable(localIncomeReceipts))
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<LocalIncomeReceipt>> watchIncomeReceiptsForHome(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalIncomeReceipt>>.value(
+        const <LocalIncomeReceipt>[],
+      );
+    }
+    return Stream<List<LocalIncomeReceipt>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getIncomeReceiptsForHome(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onAllTables([localIncomeReceipts, localIncomes]),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
 
   // --- LOCAL BUDGET MONTHS (v3 Spends & Budgets, schema v14, synced) ---
 
@@ -1581,7 +1882,13 @@ class AppDatabase extends _$AppDatabase {
           'pet_tag_added',
           'pet_tag_removed',
           'budget_month_updated',
-          'budget_month_deleted'
+          'budget_month_deleted',
+          'income_created',
+          'income_updated',
+          'income_deleted',
+          'income_amount_deleted',
+          'income_receipt_updated',
+          'income_receipt_deleted'
         )) AS activity_count,
         (
           SELECT CASE WHEN (
