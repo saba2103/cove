@@ -490,11 +490,17 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('PICK A MONTH'), findsOneWidget);
           expect(
-            find.textContaining('2,340 over', findRichText: true),
+            find.descendant(
+              of: find.byKey(V3SpendsMonthPickerSheet.sheetKey),
+              matching: find.textContaining('2,340 over', findRichText: true),
+            ),
             findsOneWidget,
           );
           expect(
-            find.textContaining('3,820 under', findRichText: true),
+            find.descendant(
+              of: find.byKey(V3SpendsMonthPickerSheet.sheetKey),
+              matching: find.textContaining('3,820 under', findRichText: true),
+            ),
             findsOneWidget,
           );
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));

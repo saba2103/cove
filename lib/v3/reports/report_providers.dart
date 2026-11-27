@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/auth_controller.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
@@ -141,3 +142,75 @@ final v3ReachableReportMonthsProvider = Provider<List<String>>((ref) {
     timeZoneOffset: tzOffset,
   );
 });
+
+/// Device-local per-`homeId` set of report `'YYYY-MM'` months whose
+/// `"FOR <NEXT MONTH>"` budget suggestion card was dismissed via
+/// `"Keep it as is"` (`V3.3g`).
+///
+/// Dismissing the report sheet itself without marking seen (`"Later"`) does
+/// **not** touch this provider, so reopening the report keeps the card.
+class V3DismissedReportSuggestionNotifier extends Notifier<Set<String>> {
+  static const String _kPrefPrefix = 'v3_report_suggestion_dismissed_';
+  static final Map<String, Set<String>> _memoryCache = <String, Set<String>>{};
+
+  /// Clears in-memory state between isolated tests.
+  static void resetTestState() {
+    _memoryCache.clear();
+  }
+
+  String _currentHomeKey() => ref.read(activeHomeIdProvider) ?? 'default';
+
+  @override
+  Set<String> build() {
+    final homeKey = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _memoryCache[homeKey];
+    ensureHydrated();
+    return cached != null ? Set<String>.unmodifiable(cached) : const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final homeKey = _currentHomeKey();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getStringList('$_kPrefPrefix$homeKey');
+      final merged = <String>{
+        ...?_memoryCache[homeKey],
+        if (stored != null) ...stored.where(isValidBudgetMonthKey),
+      };
+      _memoryCache[homeKey] = merged;
+      if (ref.mounted &&
+          (merged.length != state.length || !state.containsAll(merged))) {
+        state = Set<String>.unmodifiable(merged);
+      }
+      return merged;
+    } catch (_) {
+      return state;
+    }
+  }
+
+  Future<void> dismiss(String reportMonth) async {
+    if (!isValidBudgetMonthKey(reportMonth)) return;
+    final homeKey = _currentHomeKey();
+    final updated = <String>{
+      ...?_memoryCache[homeKey],
+      ...state,
+      reportMonth,
+    };
+    _memoryCache[homeKey] = updated;
+    if (ref.mounted) {
+      state = Set<String>.unmodifiable(updated);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = updated.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$homeKey', sorted);
+    } catch (_) {
+      // Ignore storage errors in pure widget tests.
+    }
+  }
+}
+
+final v3DismissedReportSuggestionMonthsProvider =
+    NotifierProvider<V3DismissedReportSuggestionNotifier, Set<String>>(
+  V3DismissedReportSuggestionNotifier.new,
+);

@@ -1,6 +1,6 @@
 # Cove v3 Income, Money Maths & Monthly Reports Architecture (`Schema v15–v16` + `lib/v3/money/` + `lib/v3/reports/`)
 
-*Status:* Implemented in `V3.3a`–`V3.3f` (Phase 3, shipping in `3.0.0-alpha.3`)  
+*Status:* Implemented in `V3.3a`–`V3.3g` (Phase 3, shipping in `3.0.0-alpha.3`)  
 *Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/`](../lib/v3/income/), [`lib/v3/money/`](../lib/v3/money/), [`lib/v3/reports/`](../lib/v3/reports/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
 
 ---
@@ -149,3 +149,26 @@ Three tables power household monthly salaries and one-time incomes:
     - *Money date*: per-person seen status (`"You"`, `"<Partner>: Not yet"`).
 - **Auto-Open Once (`reportToOpenOnce`)**:
   - On or after the 1st of a month, returns the month that just ended (`previousMonthKey(todayMonth)`) if it had household activity and the current person has neither marked it seen in `LocalMoneyDateMarks` nor dismissed it (`"Later"`, `v3ReportDismissedLaterMonthsProvider`). Past reports always remain reachable from the month picker (`reachableReportMonths`).
+
+---
+
+## 11. Monthly Report Sheet & Month-End Entry Points (`V3.3g`, `lib/v3/reports/v3_month_report_sheet.dart`)
+
+- **Tall Report Sheet (`V3MonthReportSheet`, Figma `486:14738` & `486:15058`)**:
+  - Built inside `V3Sheet` (`24dp` top squircle, `36×4dp` drag handle) from `v3ReportForMonthProvider(month)`, rendering every section in strict visual and `OrdinalSortKey` screen-reader order:
+    1. Top bar (`48dp` isometric `V3PrimaryIconKey.report` + right date stamp) and `<Month> report` title (`32dp` Bold).
+    2. Hero (`SPENT IN <MONTH>`, `BUDGET ₹...`, hero `CoveAmount`, burnt `"over budget"` / green `"under budget"` line, previous-month comparison line, 2-part `10dp` bar).
+    3. `"What moved"` (`LOANS LEFT`, `SAVED`, `SPENT` three-column strip, stacking cleanly above `1.35x` text scale or `< 260dp`).
+    4. `"Income and expenses"` (`Income`, `Expenses`, `Saved` rows + 3-part bar + `Expenses X%`, `Saved Y%`, `Left ₹... · Z%`).
+    5. `"Who spent"` (`V3.2f` two white `V3WidgetCard`s with `28dp` avatar, `%` share, rupee figure, and spend count).
+    6. `"Where it went"` (`MOST WENT TO` biggest category block + `THEN` amount-sorted coloured bars using Reference category mark colours and neutral `V3Colors.midMark` for unmapped categories).
+    7. `"Biggest spends"` (`01`, `02`, `03` numbered rows — **no** `"Worth it?"` chips or prompt line, POA decision 9).
+    8. `"Over budget"` or `"Budgets"` (`All N held`) per-category 2-part bars.
+    9. `"FOR <NEXT MONTH>"` suggestion card (`"Set <Month> budget"` opening `V3BudgetSetupSheet` prefilled with `suggestedTotalBudget` / `suggestedCategories`, and `"Keep it as is"` persisting dismissal per `(homeId, month)` in `v3DismissedReportSuggestionMonthsProvider`). The left-over `"Put it in"` card (`486:15359`) stays omitted until Phase 6 goals ship.
+    10. `"Money date"` (`"Ten minutes, both of you"`, `You` & partner avatars with `"Not yet"` or green tick `"Seen"`, and white `"Mark as seen"` button writing `LocalMoneyDateMarks` via `MoneyDateController.markSeen`, showing a `3.2s` `V3Toast` + `Undo`).
+- **Auto-Open Coordination (`V3MonthReportAutoOpenGate`)**:
+  - Coordinated in `V3Shell` after `V3BudgetHeldCelebrationGate`: never opens on top of an open modal sheet or the `+` Add flow (`V3Sheet.hasOpenModalSheet` / `_hasTopPopupRoute`), and when a month held its budget, `V3BudgetHeldCelebrationPage` opens first and `V3MonthReportSheet` opens when the celebration is dismissed.
+  - Dismissing without tapping `"Mark as seen"` records `"Later"` per `(homeId, userId)` so it never auto-reopens for that person while keeping partner auto-open, the suggestion card, and the Spends report link intact.
+- **Month Picker & Spends Month-End Entry Points**:
+  - `V3SpendsMonthPickerSheet` (`V3.2j`) adds a `"Report"` trailing action on each completed month (`!isCurrentMonth`) opening `V3MonthReportSheet` without altering row-tap month selection.
+  - `V3SpendsPage` (`V3.2f` Month end state) renders the `"<Month> report is ready"` foot link during the month-end window while the viewer has not marked the ended month's report seen, opening `V3MonthReportSheet.show`.

@@ -43,6 +43,7 @@ import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/money/v3_money.dart';
+import 'package:cove/v3/reports/v3_reports.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -405,6 +406,22 @@ List<Override> _buildShellOverrides({
     ),
     activeHomeExpensesProvider.overrideWith(
       (ref) => Stream.value(_kSampleExpenses),
+    ),
+    activeHomeMoneyDateMarksProvider.overrideWithValue(
+      AsyncData<List<LocalMoneyDateMark>>(<LocalMoneyDateMark>[
+        LocalMoneyDateMark(
+          homeId: 'home_123',
+          month: '2026-09',
+          userId: 'user_alex',
+          seenAt: DateTime.utc(2026, 10, 1, 20, 0),
+        ),
+        LocalMoneyDateMark(
+          homeId: 'home_123',
+          month: '2026-10',
+          userId: 'user_alex',
+          seenAt: DateTime.utc(2026, 11, 1, 20, 0),
+        ),
+      ]),
     ),
     activeHomeRoutinesProvider.overrideWith(
       (ref) => Stream.value(_kSampleRoutines),

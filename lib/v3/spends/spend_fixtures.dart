@@ -15,6 +15,8 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
+import '../income/income_data.dart';
+import '../reports/report_data.dart';
 import '../shell/v3_shell_flag.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'budget_months.dart';
@@ -177,15 +179,60 @@ class V3SpendFixture {
       activeHomeSubscriptionsProvider.overrideWithValue(
         AsyncData<List<LocalSubscription>>(subscriptions),
       ),
+      activeHomeIncomesProvider.overrideWithValue(
+        const AsyncData<List<LocalIncome>>(<LocalIncome>[]),
+      ),
+      activeHomeIncomeAmountsProvider.overrideWithValue(
+        const AsyncData<List<LocalIncomeAmount>>(<LocalIncomeAmount>[]),
+      ),
+      activeHomeIncomeReceiptsProvider.overrideWithValue(
+        const AsyncData<List<LocalIncomeReceipt>>(<LocalIncomeReceipt>[]),
+      ),
+      activeHomeMoneyDateMarksProvider.overrideWithValue(
+        AsyncData<List<LocalMoneyDateMark>>(_defaultSeenMarksForScenario()),
+      ),
+      activeHomePayAllocationsProvider.overrideWithValue(
+        const AsyncData<List<LocalPayAllocation>>(<LocalPayAllocation>[]),
+      ),
+      pendingDeleteIdsProvider(PendingDeleteKind.income)
+          .overrideWithValue(const <String>{}),
       pendingDeleteIdsProvider(PendingDeleteKind.expense)
           .overrideWithValue(pendingDeleteExpenseIds),
       pendingDeleteIdsProvider(PendingDeleteKind.commitment)
+          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
           .overrideWithValue(const <String>{}),
       if (selectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
           () => _FixedSelectedSpendMonthNotifier(selectedMonth),
         ),
     ];
+  }
+
+  List<LocalMoneyDateMark> _defaultSeenMarksForScenario() {
+    if (scenario == V3SpendScenario.monthEnd ||
+        scenario == V3SpendScenario.dayOne) {
+      return const <LocalMoneyDateMark>[];
+    }
+    final currentMonth = formatBudgetMonthKey(now);
+    if (currentMonth == '2026-10') {
+      final seenTime = DateTime.utc(2026, 10, 1, 20, 0);
+      return <LocalMoneyDateMark>[
+        LocalMoneyDateMark(
+          homeId: home.id,
+          month: '2026-09',
+          userId: viewerUserId,
+          seenAt: seenTime,
+        ),
+        LocalMoneyDateMark(
+          homeId: home.id,
+          month: '2026-09',
+          userId: partnerUserId,
+          seenAt: seenTime,
+        ),
+      ];
+    }
+    return const <LocalMoneyDateMark>[];
   }
 }
 

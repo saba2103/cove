@@ -15,7 +15,8 @@ enum V3PrimaryIconKey {
   plan('plan.png', 'Plan'),
   todo('todo.png', 'To-do'),
   income('income.png', 'Income'),
-  budget('budget.png', 'Budget');
+  budget('budget.png', 'Budget'),
+  report('report.png', 'Report');
 
   final String fileName;
   final String defaultLabel;

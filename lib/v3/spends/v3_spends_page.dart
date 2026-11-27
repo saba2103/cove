@@ -18,6 +18,10 @@ import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
 import '../income/v3_income_page.dart';
+import '../reports/report_data.dart';
+import '../reports/report_maths.dart';
+import '../reports/report_providers.dart';
+import '../reports/v3_month_report_sheet.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -94,6 +98,8 @@ class V3SpendsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_spends_income_stub_sheet');
   static const ValueKey<String> debugIncomeEntryKey =
       ValueKey<String>('v3_spends_debug_income_entry');
+  static const ValueKey<String> monthEndReportLinkKey =
+      ValueKey<String>('v3_spends_month_end_report_link');
 
   static ValueKey<String> tabChipKey(V3SpendsTab tab) =>
       ValueKey<String>('v3_spends_tab_${tab.name}');
@@ -562,6 +568,26 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
           ? ref.watch(v3FilteredAllTabSpendsProvider).length
           : totals.spendCount;
 
+      final now = ref.watch(homeClockNowProvider);
+      final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+      final zonedNow =
+          (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+      final currentMonthKey = formatBudgetMonthKey(zonedNow);
+      final prevMonthKey = previousReportMonthKey(currentMonthKey);
+      final reachableReportMonths = ref.watch(v3ReachableReportMonthsProvider);
+      final moneyDateMarks = ref.watch(v3EffectiveMoneyDateMarksProvider);
+      final viewerUserId = headerData.currentUserId ?? 'local_user';
+      final viewerHasSeenPrevReport = moneyDateMarks.any(
+        (m) => m.month == prevMonthKey && m.userId == viewerUserId,
+      );
+      final showMonthEndReportLink = totals.month == currentMonthKey &&
+          zonedNow.day <= 7 &&
+          reachableReportMonths.contains(prevMonthKey) &&
+          !viewerHasSeenPrevReport;
+      final MonthReport? prevMonthReport = showMonthEndReportLink
+          ? ref.watch(v3ReportForMonthProvider(prevMonthKey))
+          : null;
+
       return V3Scaffold.slivers(
         key: V3SpendsPage.pageKey,
         controller: _effectiveScrollController,
@@ -671,6 +697,14 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                   V3SpendsBillsSection(
                     onOpenAllBills: () => openV3Bills(scaffoldCtx),
                   ),
+                  if (prevMonthReport != null)
+                    _V3SpendsMonthEndReportSection(
+                      report: prevMonthReport,
+                      onOpenReport: () => V3MonthReportSheet.show(
+                        context: scaffoldCtx,
+                        month: prevMonthReport.month,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1555,5 +1589,115 @@ class _RenderV3TabOffstageSliver extends RenderSliverOffstage {
     _laidOutChild = currentChild;
     _cachedChildConstraints = effectiveConstraints;
     geometry = SliverGeometry.zero;
+  }
+}
+
+/// Month-end report link rendered on [V3SpendsPage] during the month-end window
+/// when the preceding completed month has a report ready and the current viewer
+/// has not yet marked it seen (`V3.3g` item 4 & item 6; `spends.js:49`).
+class _V3SpendsMonthEndReportSection extends StatelessWidget {
+  final MonthReport report;
+  final VoidCallback onOpenReport;
+
+  const _V3SpendsMonthEndReportSection({
+    required this.report,
+    required this.onOpenReport,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final header = report.header;
+    final linkTitle = '${header.monthName} report is ready';
+    final spentStr = '₹${formatCoveAmount(header.spent)} spent';
+    final subline = header.budgetStatusLine != null
+        ? '$spentStr · ${header.budgetStatusLine}'
+        : spentStr;
+    final shape = CoveShape.border(
+      V3Radius.iconPlate,
+      smoothing: V3Radius.smoothing,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: V3Space.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const ColoredBox(
+            color: V3Colors.ink,
+            child: SizedBox(height: V3Size.hairline, width: double.infinity),
+          ),
+          const SizedBox(height: V3Space.sm),
+          Semantics(
+            container: true,
+            button: true,
+            enabled: true,
+            onTap: onOpenReport,
+            label: '$linkTitle, $subline',
+            excludeSemantics: true,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: V3SpendsPage.monthEndReportLinkKey,
+                customBorder: shape,
+                onTap: onOpenReport,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: V3Size.rowHeight,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: V3Space.gridGap,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const V3PrimaryIcon(
+                          icon: V3PrimaryIconKey.report,
+                          size: V3Size.iconPlate,
+                          excludeFromSemantics: true,
+                        ),
+                        const SizedBox(width: V3Space.gridGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                linkTitle,
+                                style: V3Text.rowTitle.copyWith(
+                                  color: V3Colors.ink,
+                                ),
+                              ),
+                              const SizedBox(height: V3Space.xxs),
+                              V3InlineMonoText(
+                                text: subline,
+                                proseStyle: V3Text.small.copyWith(
+                                  color: V3Colors.graphite,
+                                ),
+                                monoStyle: V3Text.monoSmall.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  color: V3Colors.graphite,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: V3Space.sm),
+                        V3Icons.of(
+                          V3IconKey.chevronRight,
+                          size: V3Size.chevron,
+                          color: V3Colors.graphite,
+                          excludeFromSemantics: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

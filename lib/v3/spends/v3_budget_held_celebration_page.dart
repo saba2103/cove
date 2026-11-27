@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
@@ -8,6 +9,7 @@ import '../../core/shape/cove_shape.dart';
 import '../../features/app_shell.dart';
 import '../add/v3_add.dart';
 import '../home/home_headline.dart';
+import '../reports/v3_month_report_sheet.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -19,6 +21,8 @@ import 'spend_providers.dart';
 /// first open after a completed month stayed within budget (`V3.2k` item 4).
 abstract final class V3BudgetHeldCelebrationGate {
   static bool _isPresenting = false;
+
+  static bool get isPresenting => _isPresenting;
 
   static void resetTestState() {
     _isPresenting = false;
@@ -32,6 +36,7 @@ abstract final class V3BudgetHeldCelebrationGate {
     required WidgetRef ref,
     bool hasBottomNav = true,
     ValueChanged<V3NavPlace>? onSelectNavPlace,
+    VoidCallback? onClosed,
   }) {
     final pending = ref.read(v3PendingBudgetHeldCelebrationProvider);
     if (pending == null || _isPresenting) return;
@@ -50,6 +55,7 @@ abstract final class V3BudgetHeldCelebrationGate {
       final currentPending = ref.read(v3PendingBudgetHeldCelebrationProvider);
       if (currentPending == null) {
         _isPresenting = false;
+        onClosed?.call();
         return;
       }
       try {
@@ -61,6 +67,9 @@ abstract final class V3BudgetHeldCelebrationGate {
         );
       } finally {
         _isPresenting = false;
+        if (context.mounted) {
+          onClosed?.call();
+        }
       }
     });
   }
@@ -217,17 +226,19 @@ class _V3BudgetHeldCelebrationPageState
       widget.onReadReport!();
       return;
     }
-    ref
-        .read(v3SelectedSpendMonthProvider.notifier)
-        .selectMonth(widget.data.month);
     final nav = Navigator.maybeOf(context);
+    final rootCtx = nav?.context ?? context;
     if (nav != null && nav.canPop()) {
       nav.pop();
     }
-    if (widget.onSelectNavPlace != null) {
-      widget.onSelectNavPlace!(V3NavPlace.money);
-    } else if (context.mounted) {
-      AppShell.maybeNavigateTo(context, 'expenses');
+    if (rootCtx.mounted) {
+      unawaited(
+        V3MonthReportSheet.show(
+          context: rootCtx,
+          month: widget.data.month,
+          recordDismissAsLater: true,
+        ),
+      );
     }
   }
 

@@ -6,6 +6,8 @@ import '../../features/calendar/calendar_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../home/v3_home.dart';
 import '../money/v3_money_page.dart';
+import '../reports/report_providers.dart';
+import '../reports/v3_month_report_sheet.dart';
 import '../spends/spend_providers.dart';
 import '../spends/v3_budget_held_celebration_page.dart';
 import '../spends/v3_spends_page.dart';
@@ -43,6 +45,7 @@ class V3Shell extends ConsumerStatefulWidget {
   final Widget? v2OverrideChild;
   final VoidCallback? onOpenHomeSettings;
   final V3SpendsTab initialSpendsTab;
+  final bool enableAutoReport;
 
   const V3Shell({
     super.key,
@@ -55,6 +58,7 @@ class V3Shell extends ConsumerStatefulWidget {
     this.v2OverrideChild,
     this.onOpenHomeSettings,
     this.initialSpendsTab = V3SpendsTab.categories,
+    this.enableAutoReport = true,
   });
 
   @override
@@ -150,12 +154,28 @@ class _V3ShellState extends ConsumerState<V3Shell> {
   @override
   Widget build(BuildContext context) {
     final pendingCelebration = ref.watch(v3PendingBudgetHeldCelebrationProvider);
+    final pendingReportMonth = widget.enableAutoReport
+        ? ref.watch(v3ReportToOpenOnceProvider)
+        : null;
     if (pendingCelebration != null) {
       V3BudgetHeldCelebrationGate.maybePresentPostFrame(
         context: context,
         ref: ref,
         hasBottomNav: true,
         onSelectNavPlace: (place) => _handleSelectPlace(context, place),
+        onClosed: () {
+          if (mounted && widget.enableAutoReport) {
+            V3MonthReportAutoOpenGate.maybePresentPostFrame(
+              context: context,
+              ref: ref,
+            );
+          }
+        },
+      );
+    } else if (pendingReportMonth != null) {
+      V3MonthReportAutoOpenGate.maybePresentPostFrame(
+        context: context,
+        ref: ref,
       );
     }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,21 +7,25 @@ import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../add/v3_inline_mono_text.dart';
+import '../reports/report_providers.dart';
+import '../reports/v3_month_report_sheet.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 
-/// Bottom sheet opened by the Spends page's month pill (`V3.2j` item 3;
-/// Figma `486:14713` `Cove · Spends · Month picker (from the October pill)` and
-/// `03-prototype/src/spends.js` `SHEETS.monthPick`):
+/// Bottom sheet opened by the Spends page's month pill (`V3.2j` item 3 &
+/// `V3.3g` item 2; Figma `486:14713` `Cove · Spends · Month picker (from the
+/// October pill)` and `03-prototype/src/spends.js` `SHEETS.monthPick`):
 ///
 /// - Offers every month `<= currentMonth` that has spends or a budget (`V3.2a`
 ///   reading rule, so an old month always shows the budget it had).
 /// - The current month is always present (never left blank, even on Day one).
 /// - Future months (`> currentMonth`) are never offered.
 /// - Tapping a month selects it (`onSelectMonth`) and dismisses the sheet.
+/// - Completed months (`!isCurrentMonth`) expose a `"Report"` entry (`V3.3g`
+///   item 2) that opens [V3MonthReportSheet] for that month.
 class V3SpendsMonthPickerSheet extends ConsumerWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_spends_month_picker_sheet');
@@ -29,19 +35,27 @@ class V3SpendsMonthPickerSheet extends ConsumerWidget {
   static ValueKey<String> monthRowKey(String monthKey) =>
       ValueKey<String>('v3_spends_month_picker_row_$monthKey');
 
+  static ValueKey<String> monthReportButtonKey(String monthKey) =>
+      ValueKey<String>('v3_spends_month_picker_report_$monthKey');
+
   final ValueChanged<MonthPickerItem>? onSelectMonth;
+  final ValueChanged<MonthPickerItem>? onOpenReport;
   final VoidCallback? onDismiss;
   final List<MonthPickerItem>? itemsOverride;
+  final BuildContext? hostContext;
 
   const V3SpendsMonthPickerSheet({
     super.key,
     this.onSelectMonth,
+    this.onOpenReport,
     this.onDismiss,
     this.itemsOverride,
+    this.hostContext,
   });
 
   /// Presents [V3SpendsMonthPickerSheet] over [V3Colors.scrim], returning the
-  /// chosen [MonthPickerItem] (or `null` when dismissed without picking).
+  /// chosen [MonthPickerItem] (or `null` when dismissed or when `"Report"` is
+  /// tapped to open [V3MonthReportSheet]).
   static Future<MonthPickerItem?> show({
     required BuildContext context,
   }) {
@@ -49,8 +63,20 @@ class V3SpendsMonthPickerSheet extends ConsumerWidget {
       context: context,
       barrierLabel: 'Dismiss month picker',
       builder: (sheetContext) => V3SpendsMonthPickerSheet(
+        hostContext: context,
         onDismiss: () => Navigator.of(sheetContext).pop(),
         onSelectMonth: (item) => Navigator.of(sheetContext).pop(item),
+        onOpenReport: (item) {
+          Navigator.of(sheetContext).pop();
+          if (context.mounted) {
+            unawaited(
+              V3MonthReportSheet.show(
+                context: context,
+                month: item.month,
+              ),
+            );
+          }
+        },
       ),
     );
   }
@@ -60,6 +86,27 @@ class V3SpendsMonthPickerSheet extends ConsumerWidget {
     final List<MonthPickerItem> items =
         itemsOverride ?? ref.watch(v3MonthPickerItemsProvider);
     final selectedMonth = ref.watch(v3EffectiveSpendMonthProvider);
+    final reachableReports = itemsOverride != null
+        ? null
+        : ref.watch(v3ReachableReportMonthsProvider).toSet();
+
+    void handleOpenReport(MonthPickerItem item) {
+      if (onOpenReport != null) {
+        onOpenReport!(item);
+        return;
+      }
+      onDismiss?.call();
+      final targetCtx =
+          (hostContext != null && hostContext!.mounted) ? hostContext! : context;
+      if (targetCtx.mounted) {
+        unawaited(
+          V3MonthReportSheet.show(
+            context: targetCtx,
+            month: item.month,
+          ),
+        );
+      }
+    }
 
     return V3Sheet(
       key: sheetKey,
@@ -84,6 +131,11 @@ class V3SpendsMonthPickerSheet extends ConsumerWidget {
               onTap: onSelectMonth == null
                   ? null
                   : () => onSelectMonth!(item),
+              onOpenReport: (!item.isCurrentMonth &&
+                      (reachableReports == null ||
+                          reachableReports.contains(item.month)))
+                  ? () => handleOpenReport(item)
+                  : null,
             ),
           const SizedBox(height: V3Space.cardPadding),
           Text(
@@ -101,12 +153,14 @@ class _V3MonthPickerRow extends StatelessWidget {
   final MonthPickerItem item;
   final bool isSelected;
   final VoidCallback? onTap;
+  final VoidCallback? onOpenReport;
 
   const _V3MonthPickerRow({
     super.key,
     required this.item,
     required this.isSelected,
     this.onTap,
+    this.onOpenReport,
   });
 
   Color _statusColor() {
@@ -183,24 +237,74 @@ class _V3MonthPickerRow extends StatelessWidget {
           color: V3Colors.line,
           child: SizedBox(height: V3Size.hairline, width: double.infinity),
         ),
-        Semantics(
-          button: onTap != null,
-          selected: isSelected,
-          enabled: onTap != null,
-          onTap: onTap,
-          label: semanticLabel,
-          excludeSemantics: true,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              customBorder: CoveShape.border(
-                V3Radius.iconPlate,
-                smoothing: V3Radius.smoothing,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Semantics(
+                button: onTap != null,
+                selected: isSelected,
+                enabled: onTap != null,
+                onTap: onTap,
+                label: semanticLabel,
+                excludeSemantics: true,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    customBorder: CoveShape.border(
+                      V3Radius.iconPlate,
+                      smoothing: V3Radius.smoothing,
+                    ),
+                    onTap: onTap,
+                    child: rowBody,
+                  ),
+                ),
               ),
-              onTap: onTap,
-              child: rowBody,
             ),
-          ),
+            if (onOpenReport != null) ...[
+              const SizedBox(width: V3Space.xs),
+              Semantics(
+                button: true,
+                enabled: true,
+                onTap: onOpenReport,
+                label: '${item.title} report',
+                excludeSemantics: true,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: V3SpendsMonthPickerSheet.monthReportButtonKey(
+                      item.month,
+                    ),
+                    customBorder: CoveShape.border(
+                      V3Radius.pill,
+                      smoothing: V3Radius.smoothing,
+                    ),
+                    onTap: onOpenReport,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: V3Size.minTapTarget,
+                        minHeight: V3Size.minTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: V3Space.sm,
+                        ),
+                        child: Center(
+                          child: Text(
+                            'Report',
+                            style: V3Text.small.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: V3Colors.graphite,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     );

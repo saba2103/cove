@@ -1035,6 +1035,7 @@ void main() {
           selected: V3NavPlace.home,
           onSelect: (_) {},
           onAdd: () {},
+          enableAutoReport: false,
         ),
         overrides: _buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
         clock: _kEveningClock,
@@ -1049,6 +1050,7 @@ void main() {
           selected: V3NavPlace.home,
           onSelect: (_) {},
           onAdd: () {},
+          enableAutoReport: false,
         ),
         overrides: _buildEmptyHomeOverrides(),
         clock: _kEveningClock,
@@ -1066,6 +1068,7 @@ void main() {
           selected: V3NavPlace.home,
           onSelect: (_) {},
           onAdd: () {},
+          enableAutoReport: false,
         ),
         overrides: <Override>[
           ..._buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
@@ -1257,6 +1260,7 @@ void main() {
           selected: V3NavPlace.home,
           onSelect: (_) {},
           onAdd: () {},
+          enableAutoReport: false,
         ),
         overrides: _buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,
@@ -1318,6 +1322,7 @@ void main() {
           selected: V3NavPlace.home,
           onSelect: (_) {},
           onAdd: () {},
+          enableAutoReport: false,
         ),
         overrides: _buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,
@@ -1365,6 +1370,7 @@ void main() {
           selected: V3NavPlace.home,
           onSelect: (_) {},
           onAdd: () {},
+          enableAutoReport: false,
         ),
         overrides: _buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,

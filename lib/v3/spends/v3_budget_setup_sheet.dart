@@ -146,8 +146,16 @@ class V3BudgetSetupSheet extends ConsumerStatefulWidget {
   final String? monthOverride;
 
   /// Optional category label to focus immediately when opened from Category
-  /// detail's `"Set a budget"`.
+  /// detail's `"Set a budget"` or a monthly report suggestion card.
   final String? initialFocusCategoryLabel;
+
+  /// Optional prefilled monthly total (e.g. from the monthly report's
+  /// `"Set <Month> budget"` suggestion card, `V3.3g`).
+  final double? initialTotalOverride;
+
+  /// Optional prefilled per-category budget map (e.g. from the monthly report's
+  /// `"Set <Month> budget"` suggestion card, `V3.3g`).
+  final Map<String, double>? initialCategoriesOverride;
 
   /// Optional host context used to locate [V3ToastHost] above the sheet route.
   final BuildContext? hostContext;
@@ -156,6 +164,8 @@ class V3BudgetSetupSheet extends ConsumerStatefulWidget {
     super.key,
     this.monthOverride,
     this.initialFocusCategoryLabel,
+    this.initialTotalOverride,
+    this.initialCategoriesOverride,
     this.hostContext,
   });
 
@@ -165,6 +175,8 @@ class V3BudgetSetupSheet extends ConsumerStatefulWidget {
     required BuildContext context,
     String? monthOverride,
     String? initialFocusCategoryLabel,
+    double? initialTotalOverride,
+    Map<String, double>? initialCategoriesOverride,
   }) async {
     final result = await V3Sheet.show<bool>(
       context: context,
@@ -172,6 +184,8 @@ class V3BudgetSetupSheet extends ConsumerStatefulWidget {
       builder: (_) => V3BudgetSetupSheet(
         monthOverride: monthOverride,
         initialFocusCategoryLabel: initialFocusCategoryLabel,
+        initialTotalOverride: initialTotalOverride,
+        initialCategoriesOverride: initialCategoriesOverride,
         hostContext: context,
       ),
     );
@@ -217,12 +231,24 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
     _initialCategories = _canonicalizeCategoryMap(initialBudget);
     _initialWarnAtPercent = ref.read(v3BudgetWarnAtPercentProvider);
 
-    _draftTotal = _initialTotal;
-    _draftCategories = Map<String, double>.from(_initialCategories);
+    _draftTotal = widget.initialTotalOverride != null
+        ? normalizeBudgetTotal(widget.initialTotalOverride)
+        : _initialTotal;
+    if (widget.initialCategoriesOverride != null) {
+      final overridden = <String, double>{};
+      for (final entry in widget.initialCategoriesOverride!.entries) {
+        final norm = normalizeBudgetTotal(entry.value);
+        if (norm == null) continue;
+        overridden[resolveSpendCategoryLabel(entry.key)] = norm;
+      }
+      _draftCategories = overridden;
+    } else {
+      _draftCategories = Map<String, double>.from(_initialCategories);
+    }
     _draftWarnAtPercent = _initialWarnAtPercent;
 
     _monthlyController = TextEditingController(
-      text: _formatInitialBudgetInput(_initialTotal),
+      text: _formatInitialBudgetInput(_draftTotal),
     );
     _monthlyFocusNode = FocusNode()
       ..addListener(() {

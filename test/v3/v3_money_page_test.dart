@@ -256,6 +256,7 @@ Future<ProviderContainer> _pumpMoneyPage(
                 selected: V3NavPlace.money,
                 onSelect: (_) {},
                 onAdd: () {},
+                enableAutoReport: false,
               ),
         ),
       ),

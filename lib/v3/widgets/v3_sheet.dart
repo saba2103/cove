@@ -17,6 +17,17 @@ import '../theme/v3_type.dart';
 /// - Keyboard-aware: pads the bottom by `MediaQuery.viewInsetsOf(context).bottom`
 ///   so open keyboards lift the sheet without hiding inputs or buttons.
 class V3Sheet extends StatefulWidget {
+  static final Set<Object> _mountedModals = <Object>{};
+
+  /// `true` whenever at least one modal [V3Sheet.show] dialog is mounted on
+  /// screen (including the `+` Add flow, filter sheet, budget setup, etc.).
+  static bool get hasOpenModalSheet => _mountedModals.isNotEmpty;
+
+  /// Resets modal tracking state between isolated widget tests.
+  static void resetTestState() {
+    _mountedModals.clear();
+  }
+
   final String? capsLabel;
   final String? title;
   final Widget? topBar;
@@ -24,6 +35,7 @@ class V3Sheet extends StatefulWidget {
   final bool showGrabber;
   final VoidCallback? onDismiss;
   final Color backgroundColor;
+  final ScrollController? scrollController;
 
   /// Horizontal inset applied around [child] (`V3Space.pageMargin` `20dp` by
   /// default; set to `0` when [child] contains full-bleed horizontal scroll
@@ -39,6 +51,7 @@ class V3Sheet extends StatefulWidget {
     this.showGrabber = true,
     this.onDismiss,
     this.backgroundColor = V3Colors.bg,
+    this.scrollController,
     this.childHorizontalPadding = V3Space.pageMargin,
   });
 
@@ -58,14 +71,16 @@ class V3Sheet extends StatefulWidget {
       barrierColor: V3Colors.scrim,
       transitionDuration: duration,
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: CoveMaxWidth.constraintsFor(dialogContext),
-            child: RepaintBoundary(
-              child: Material(
-                type: MaterialType.transparency,
-                child: builder(dialogContext),
+        return _V3ModalSheetTracker(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: CoveMaxWidth.constraintsFor(dialogContext),
+              child: RepaintBoundary(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: builder(dialogContext),
+                ),
               ),
             ),
           ),
@@ -83,6 +98,32 @@ class V3Sheet extends StatefulWidget {
 
   @override
   State<V3Sheet> createState() => _V3SheetState();
+}
+
+class _V3ModalSheetTracker extends StatefulWidget {
+  final Widget child;
+
+  const _V3ModalSheetTracker({required this.child});
+
+  @override
+  State<_V3ModalSheetTracker> createState() => _V3ModalSheetTrackerState();
+}
+
+class _V3ModalSheetTrackerState extends State<_V3ModalSheetTracker> {
+  @override
+  void initState() {
+    super.initState();
+    V3Sheet._mountedModals.add(this);
+  }
+
+  @override
+  void dispose() {
+    V3Sheet._mountedModals.remove(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _V3SheetSlideTransition extends StatefulWidget {
@@ -256,6 +297,7 @@ class _V3SheetState extends State<V3Sheet> {
                         child: NotificationListener<ScrollNotification>(
                           onNotification: _handleScrollNotification,
                           child: SingleChildScrollView(
+                            controller: widget.scrollController,
                             physics: const ClampingScrollPhysics(),
                             padding: EdgeInsets.only(
                               bottom: V3Space.sheetBottom + safeBottom,
