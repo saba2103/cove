@@ -6,7 +6,6 @@
 import 'package:clock/clock.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
@@ -74,11 +73,7 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
       title: 'V3SpendsPage (Today · Categories tab)',
       category: 'Screens',
       fixture: today,
-      build: () => V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      build: () => const V3SpendsPage(),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(
@@ -86,11 +81,7 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
       title: 'V3SpendsPage (Day one empty state)',
       category: 'Screens',
       fixture: dayOne,
-      build: () => V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      build: () => const V3SpendsPage(),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(
@@ -98,11 +89,7 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
       title: 'V3SpendsPage (Missed a payment)',
       category: 'Screens',
       fixture: missed,
-      build: () => V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      build: () => const V3SpendsPage(),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(
@@ -110,11 +97,7 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
       title: 'V3SpendsPage (Over budget)',
       category: 'Screens',
       fixture: over,
-      build: () => V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      build: () => const V3SpendsPage(),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(
@@ -136,12 +119,7 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
       title: 'V3SpendsPage (Daily tab)',
       category: 'Screens',
       fixture: today,
-      build: () => V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.daily,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      build: () => const V3SpendsPage(initialTab: V3SpendsTab.daily),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(
@@ -149,12 +127,7 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
       title: 'V3SpendsPage (All tab)',
       category: 'Screens',
       fixture: today,
-      build: () => V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.all,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      build: () => const V3SpendsPage(initialTab: V3SpendsTab.all),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(

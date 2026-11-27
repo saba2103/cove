@@ -15,7 +15,6 @@ import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/charts/v3_arc_gauge.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -134,11 +133,8 @@ Future<void> _pumpV3ShellForFixture(
           home: Builder(
             builder: (ctx) => ConstrainedBox(
               constraints: CoveMaxWidth.constraintsFor(ctx),
-              child: V3Shell(
-                selected: V3NavPlace.money,
-                initialSpendsTab: initialTab,
-                onSelect: (_) {},
-                onAdd: () {},
+              child: V3SpendsPage(
+                initialTab: initialTab,
                 onAddWithContext: (shellCtx) {
                   V3AddFlow.show(shellCtx);
                 },

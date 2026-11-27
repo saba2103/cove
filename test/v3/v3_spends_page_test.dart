@@ -85,12 +85,7 @@ Future<void> _pumpSpendsShell(
             ),
             child: navChild ?? const SizedBox.shrink(),
           ),
-          home: child ??
-              V3Shell(
-                selected: V3NavPlace.money,
-                onSelect: (_) {},
-                onAdd: () {},
-              ),
+          home: child ?? const V3SpendsPage(),
         ),
       ),
     ),

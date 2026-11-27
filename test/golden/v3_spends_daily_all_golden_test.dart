@@ -1,6 +1,5 @@
 import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
@@ -144,12 +143,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_daily_today',
-      V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.daily,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(initialTab: V3SpendsTab.daily),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: _scrollToTabsAndCapture(V3SpendsTab.daily),
@@ -163,12 +157,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_daily_one_spend',
-      V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.daily,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(initialTab: V3SpendsTab.daily),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: _scrollToTabsAndCapture(V3SpendsTab.daily),
@@ -182,12 +171,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_all_today',
-      V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.all,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(initialTab: V3SpendsTab.all),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: _scrollToTabsAndCapture(V3SpendsTab.all),
@@ -201,12 +185,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_all_one_spend',
-      V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.all,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(initialTab: V3SpendsTab.all),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: _scrollToTabsAndCapture(V3SpendsTab.all),
@@ -220,12 +199,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_all_long_month',
-      V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.all,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(initialTab: V3SpendsTab.all),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: _scrollToTabsAndCapture(V3SpendsTab.all),
@@ -242,12 +216,7 @@ void main() {
       Stack(
         fit: StackFit.expand,
         children: [
-          V3Shell(
-            selected: V3NavPlace.money,
-            initialSpendsTab: V3SpendsTab.daily,
-            onSelect: (_) {},
-            onAdd: () {},
-          ),
+          const V3SpendsPage(initialTab: V3SpendsTab.daily),
           const ColoredBox(color: V3Colors.scrim),
           Align(
             alignment: Alignment.bottomCenter,

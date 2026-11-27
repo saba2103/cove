@@ -2,7 +2,6 @@ import 'dart:ui' show Tristate;
 
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_add.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -158,12 +157,9 @@ Future<void> _pumpSpendsApp(
             child: navChild ?? const SizedBox.shrink(),
           ),
           home: home ??
-              V3Shell(
+              V3SpendsPage(
                 key: UniqueKey(),
-                selected: V3NavPlace.money,
-                initialSpendsTab: initialSpendsTab,
-                onSelect: (_) {},
-                onAdd: () {},
+                initialTab: initialSpendsTab,
               ),
         ),
       ),

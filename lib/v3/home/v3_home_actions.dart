@@ -73,11 +73,13 @@ void openV3Expenses(BuildContext context) {
     context,
     listen: false,
   ).read(v3ShellProvider);
+  if (isV3) {
+    unawaited(V3SpendsPage.push(context, hasBottomNav: false));
+    return;
+  }
   Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => isV3
-          ? const V3SpendsPage(hasBottomNav: false)
-          : const ExpensesScreen(),
+      builder: (_) => const ExpensesScreen(),
     ),
   );
 }

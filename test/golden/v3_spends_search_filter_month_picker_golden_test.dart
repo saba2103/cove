@@ -1,7 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
@@ -181,12 +180,8 @@ void main() {
       Stack(
         fit: StackFit.expand,
         children: [
-          IgnorePointer(
-            child: V3Shell(
-              selected: V3NavPlace.money,
-              onSelect: (_) {},
-              onAdd: () {},
-            ),
+          const IgnorePointer(
+            child: V3SpendsPage(),
           ),
           const ColoredBox(color: V3Colors.scrim),
           Align(
@@ -215,12 +210,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_all_filtered',
-      V3Shell(
-        selected: V3NavPlace.money,
-        initialSpendsTab: V3SpendsTab.all,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(initialTab: V3SpendsTab.all),
       overrides: <Override>[
         ...fixture.providerOverrides(),
         v3SpendsFilterProvider.overrideWith(

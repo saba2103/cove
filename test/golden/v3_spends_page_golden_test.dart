@@ -1,5 +1,4 @@
 import 'package:clock/clock.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,11 +41,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_today',
-      V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -58,11 +53,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_day_one',
-      V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -75,11 +66,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_heading_over',
-      V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -92,11 +79,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_over_budget',
-      V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -135,11 +118,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_categories_empty',
-      V3Shell(
-        selected: V3NavPlace.money,
-        onSelect: (_) {},
-        onAdd: () {},
-      ),
+      const V3SpendsPage(),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

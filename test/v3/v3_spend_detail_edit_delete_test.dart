@@ -727,11 +727,8 @@ void main() {
                   theme: CoveTheme.lightTheme.copyWith(
                     scaffoldBackgroundColor: V3Colors.bg,
                   ),
-                  home: V3Shell(
-                    selected: V3NavPlace.money,
-                    initialSpendsTab: V3SpendsTab.all,
-                    onSelect: (_) {},
-                    onAdd: () {},
+                  home: V3SpendsPage(
+                    initialTab: V3SpendsTab.all,
                     onAddWithContext: (ctx) => V3AddFlow.show(
                       ctx,
                       anchor: harness.fixedNow,
@@ -1093,11 +1090,8 @@ void main() {
         await tester.pumpWidget(
           _wrapV3App(
             overrides: harness.overrides(),
-            home: V3Shell(
-              selected: V3NavPlace.money,
-              initialSpendsTab: V3SpendsTab.all,
-              onSelect: (_) {},
-              onAdd: () {},
+            home: const V3SpendsPage(
+              initialTab: V3SpendsTab.all,
             ),
           ),
         );

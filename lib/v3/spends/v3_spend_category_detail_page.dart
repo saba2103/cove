@@ -142,7 +142,7 @@ class _V3SpendCategoryDetailPageState
       case V3NavPlace.home:
         AppShell.maybeNavigateTo(context, 'home');
       case V3NavPlace.money:
-        AppShell.maybeNavigateTo(context, 'expenses');
+        AppShell.maybeNavigateTo(context, 'money');
       case V3NavPlace.time:
         AppShell.maybeNavigateTo(context, 'day');
       case V3NavPlace.more:

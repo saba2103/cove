@@ -179,7 +179,9 @@ class V3Scaffold extends StatelessWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                content,
+                Positioned.fill(
+                  child: RepaintBoundary(child: content),
+                ),
                 Positioned(
                   left: 0,
                   right: 0,

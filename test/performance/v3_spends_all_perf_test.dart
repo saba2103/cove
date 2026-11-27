@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/widgets/v3_icons.dart';
 import 'package:flutter/material.dart';
@@ -117,11 +116,8 @@ void main() {
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
                   theme: buildV3GoldenTheme(),
-                  home: V3Shell(
-                    selected: V3NavPlace.money,
-                    initialSpendsTab: V3SpendsTab.all,
-                    onSelect: (_) {},
-                    onAdd: () {},
+                  home: const V3SpendsPage(
+                    initialTab: V3SpendsTab.all,
                   ),
                 ),
               ),

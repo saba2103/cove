@@ -633,36 +633,47 @@ void main() {
     });
 
     testWidgets(
-        'entry points before V3.3e: Money tab still opens V3SpendsPage; day-one card & debug entries push V3IncomePage; release guard blocks debug entry',
+        'entry points: Money tab opens V3MoneyPage (INCOME > opens V3IncomePage); Spends day-one & debug entries also work',
         (tester) async {
-      // 1. Money tab on Day one -> opens V3SpendsPage; step 01 pushes V3IncomePage.
-      final dayOne = V3IncomeFixtures.dayOne();
+      // 1. Money tab on populated Today -> opens V3MoneyPage; tapping INCOME > pushes V3IncomePage.
+      final today = V3IncomeFixtures.today();
       await _pumpIncomePage(
         tester,
-        fixture: dayOne,
+        fixture: today,
         child: V3Shell(
           selected: V3NavPlace.money,
           onSelect: (_) {},
           onAdd: () {},
         ),
       );
-      expect(find.byType(V3SpendsPage), findsOneWidget);
+      expect(find.byType(V3MoneyPage), findsOneWidget);
       expect(find.byType(V3IncomePage), findsNothing);
 
+      await tester.tap(find.text('INCOME'));
+      await tester.pumpAndSettle();
+      expect(find.byType(V3IncomePage), findsOneWidget);
+      expect(find.text('THIS MONTH'), findsOneWidget);
+
+      // Pop back via Money nav tap -> returns to V3MoneyPage.
+      await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.money)).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(V3IncomePage), findsNothing);
+      expect(find.byType(V3MoneyPage), findsOneWidget);
+
+      // 2. Spends Day-one step 01 also pushes V3IncomePage.
+      final dayOne = V3IncomeFixtures.dayOne();
+      await _pumpIncomePage(
+        tester,
+        fixture: dayOne,
+        child: const V3SpendsPage(),
+      );
       await tester.tap(find.byKey(V3SpendsPage.dayOneStepKey(1)));
       await tester.pumpAndSettle();
       expect(find.byType(V3IncomePage), findsOneWidget);
       expect(find.text('Your pay plans the month'), findsOneWidget);
 
-      // Pop back via Money nav tap.
-      await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.money)).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(V3IncomePage), findsNothing);
-      expect(find.byType(V3SpendsPage), findsOneWidget);
-
-      // 2. Populated Money tab -> long-press header opens V3IncomePage in debug,
+      // 3. Debug entry on V3SpendsPage opens V3IncomePage in debug,
       //    blocked when isDebugBuildOverride: false.
-      final today = V3IncomeFixtures.today();
       await _pumpIncomePage(
         tester,
         fixture: today,

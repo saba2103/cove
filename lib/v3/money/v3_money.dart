@@ -9,3 +9,4 @@ export 'money_fixtures.dart';
 export 'money_maths.dart';
 export 'money_providers.dart';
 export 'money_sources.dart';
+export 'v3_money_page.dart';

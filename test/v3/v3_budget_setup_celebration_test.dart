@@ -533,11 +533,7 @@ void main() {
         overrides: harness.overrides(
           customCategories: const <String>['Books'],
         ),
-        home: V3Shell(
-          selected: V3NavPlace.money,
-          onSelect: (_) {},
-          onAdd: () {},
-        ),
+        home: const V3SpendsPage(),
       );
 
       // Open Budget setup from "Edit budget" on V3SpendsBudgetCard.
@@ -698,10 +694,7 @@ void main() {
         tester,
         now: seed.now,
         overrides: harness.overrides(),
-        home: V3Shell(
-          selected: V3NavPlace.money,
-          onSelect: (_) {},
-          onAdd: () {},
+        home: V3SpendsPage(
           onAddWithContext: (innerCtx) => V3AddFlow.show(
             innerCtx,
             initialType: V3AddType.spend,
@@ -769,11 +762,7 @@ void main() {
         tester,
         now: dayOne.now,
         overrides: harness.overrides(),
-        home: V3Shell(
-          selected: V3NavPlace.money,
-          onSelect: (_) {},
-          onAdd: () {},
-        ),
+        home: const V3SpendsPage(),
       );
 
       await tester.tap(find.byKey(V3SpendsPage.dayOneStepKey(2)));

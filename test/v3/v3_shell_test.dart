@@ -42,6 +42,7 @@ import 'package:cove/sync/sync_engine.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -600,13 +601,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(V3Home), findsOneWidget);
 
-        // 2. Money -> V3SpendsPage (v3 Spends page in light mode).
+        // 2. Money -> V3MoneyPage (v3 Money overview in light mode).
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.money)));
         await tester.pumpAndSettle();
-        expect(find.byType(V3SpendsPage), findsOneWidget);
+        expect(find.byType(V3MoneyPage), findsOneWidget);
         expect(find.byType(ExpensesScreen), findsNothing);
         expect(
-          Theme.of(tester.element(find.byType(V3SpendsPage))).brightness,
+          Theme.of(tester.element(find.byType(V3MoneyPage))).brightness,
           equals(Brightness.light),
         );
 

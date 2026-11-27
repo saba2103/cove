@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
+import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_arc_gauge.dart';
@@ -16,7 +18,7 @@ import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
 import '../income/v3_income_page.dart';
-import '../shell/v3_nav.dart';
+import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -109,6 +111,7 @@ class V3SpendsPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenBudgetSetup;
   final VoidCallback? onOpenAddIncome;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
+  final ValueChanged<BuildContext>? onAddWithContext;
   final V3SpendsTab initialTab;
   final bool enableAutoCelebration;
 
@@ -121,9 +124,32 @@ class V3SpendsPage extends ConsumerStatefulWidget {
     this.onOpenBudgetSetup,
     this.onOpenAddIncome,
     this.onSelectNavPlace,
+    this.onAddWithContext,
     this.initialTab = V3SpendsTab.categories,
     this.enableAutoCelebration = true,
   });
+
+  /// Pushes [V3SpendsPage] inside Money (`V3.3e`) via [CupertinoPageRoute] so
+  /// Android/system Back, horizontal edge swipe-back, and [V3Nav] tab taps all
+  /// work cleanly.
+  static Future<void> push(
+    BuildContext context, {
+    V3SpendsTab initialTab = V3SpendsTab.categories,
+    String? routeName,
+    bool hasBottomNav = true,
+    ValueChanged<V3NavPlace>? onSelectNavPlace,
+  }) {
+    return Navigator.of(context).push<void>(
+      CupertinoPageRoute<void>(
+        settings: routeName == null ? null : RouteSettings(name: routeName),
+        builder: (_) => V3SpendsPage(
+          initialTab: initialTab,
+          hasBottomNav: hasBottomNav,
+          onSelectNavPlace: onSelectNavPlace,
+        ),
+      ),
+    );
+  }
 
   @override
   ConsumerState<V3SpendsPage> createState() => _V3SpendsPageState();
@@ -131,6 +157,8 @@ class V3SpendsPage extends ConsumerStatefulWidget {
 
 class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
   final GlobalKey _tabsHeaderAnchorKey = GlobalKey();
+  final GlobalKey<V3ToastHostState> _localToastHostKey =
+      GlobalKey<V3ToastHostState>();
   final ScrollController _fallbackScrollController = ScrollController();
   late final ValueNotifier<V3SpendsTab> _selectedTabNotifier =
       ValueNotifier<V3SpendsTab>(widget.initialTab);
@@ -159,6 +187,62 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
         postController.jumpTo(0.0);
       }
     });
+  }
+
+  void _scrollToTop(BuildContext context) {
+    final controller = _effectiveScrollController;
+    if (!controller.hasClients || controller.offset <= 0.0) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpTo(0.0);
+    } else {
+      controller.animateTo(
+        0.0,
+        duration: V3Motion.quick,
+        curve: V3Motion.easing,
+      );
+    }
+  }
+
+  void _handleNavSelect(BuildContext context, V3NavPlace place) {
+    if (place == V3NavPlace.money) {
+      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).maybePop();
+      } else {
+        _scrollToTop(context);
+        widget.onSelectNavPlace?.call(place);
+      }
+      return;
+    }
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    if (widget.onSelectNavPlace != null) {
+      widget.onSelectNavPlace!(place);
+      return;
+    }
+    switch (place) {
+      case V3NavPlace.home:
+        AppShell.maybeNavigateTo(context, 'home');
+      case V3NavPlace.money:
+        AppShell.maybeNavigateTo(context, 'money');
+      case V3NavPlace.time:
+        AppShell.maybeNavigateTo(context, 'day');
+      case V3NavPlace.more:
+        AppShell.maybeNavigateTo(context, 'more');
+    }
+  }
+
+  Future<void> _handleNavAdd(BuildContext context) async {
+    if (widget.onAddWithContext != null) {
+      widget.onAddWithContext!(context);
+      return;
+    }
+    final now = ref.read(homeClockNowProvider);
+    await V3AddFlow.show(
+      context,
+      anchor: now,
+    );
   }
 
   Future<void> _openMonthPicker(BuildContext context) async {
@@ -400,53 +484,74 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       topInset + V3Space.md,
     );
 
-    final Widget scaffold;
-    if (isDayOne) {
-      final now = ref.watch(homeClockNowProvider);
-      final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
-      final zonedNow =
-          (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
-      final isCurrentMonth = totals.month == formatBudgetMonthKey(zonedNow);
-      final displayDate = isCurrentMonth
-          ? zonedNow
-          : DateTime(totals.year, totals.monthNumber, 1);
+    final insideShell = context.findAncestorWidgetOfExactType<V3Shell>() != null;
+    final showStandaloneBottomNav = widget.hasBottomNav && !insideShell;
+    final Widget? bottomBar = showStandaloneBottomNav
+        ? Semantics(
+            sortKey: const OrdinalSortKey(20.0),
+            container: true,
+            explicitChildNodes: true,
+            child: RepaintBoundary(
+              child: Builder(
+                builder: (navContext) => V3Nav(
+                  selected: V3NavPlace.money,
+                  onSelect: (place) => _handleNavSelect(navContext, place),
+                  onAdd: () => _handleNavAdd(navContext),
+                ),
+              ),
+            ),
+          )
+        : null;
 
-      scaffold = V3Scaffold(
-        key: V3SpendsPage.pageKey,
-        controller: _effectiveScrollController,
-        hasBottomNav: widget.hasBottomNav,
-        topPadding: headerTopPad,
-        headerGap: V3Space.sheetTopPadding,
-        header: Builder(
-          builder: (headerCtx) => GestureDetector(
-            key: V3SpendsPage.debugIncomeEntryKey,
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            onLongPress: _effectiveDebugMode
-                ? () => V3DebugIncome.pushIfDebug(
-                      headerCtx,
-                      isDebugOverride: _effectiveDebugMode,
-                      hasBottomNav: widget.hasBottomNav,
-                      onSelectNavPlace: widget.onSelectNavPlace,
-                    )
-                : null,
-            child: V3PageHeader(
-              title: 'Spends',
-              trailing: _buildMonthPill(headerCtx, totals.monthName),
+    Widget buildScaffold(BuildContext scaffoldCtx) {
+      if (isDayOne) {
+        final now = ref.watch(homeClockNowProvider);
+        final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+        final zonedNow =
+            (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+        final isCurrentMonth = totals.month == formatBudgetMonthKey(zonedNow);
+        final displayDate = isCurrentMonth
+            ? zonedNow
+            : DateTime(totals.year, totals.monthNumber, 1);
+
+        return V3Scaffold(
+          key: V3SpendsPage.pageKey,
+          controller: _effectiveScrollController,
+          hasBottomNav: widget.hasBottomNav,
+          topPadding: headerTopPad,
+          headerGap: V3Space.sheetTopPadding,
+          bottomBar: bottomBar,
+          header: Builder(
+            builder: (headerCtx) => GestureDetector(
+              key: V3SpendsPage.debugIncomeEntryKey,
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onLongPress: _effectiveDebugMode
+                  ? () => V3DebugIncome.pushIfDebug(
+                        headerCtx,
+                        isDebugOverride: _effectiveDebugMode,
+                        hasBottomNav: widget.hasBottomNav,
+                        onSelectNavPlace: widget.onSelectNavPlace,
+                      )
+                  : null,
+              child: V3PageHeader(
+                title: 'Spends',
+                trailing: _buildMonthPill(headerCtx, totals.monthName),
+              ),
             ),
           ),
-        ),
-        body: Builder(
-          builder: (bodyCtx) => _V3SpendsDayOneBody(
-            totals: totals,
-            displayDate: displayDate,
-            onTapAddIncome: () => _openAddIncomeStub(bodyCtx),
-            onTapSetBudget: () => _openBudgetSetup(bodyCtx),
-            onTapAddFirstSpend: () => _openAddFirstSpend(bodyCtx),
+          body: Builder(
+            builder: (bodyCtx) => _V3SpendsDayOneBody(
+              totals: totals,
+              displayDate: displayDate,
+              onTapAddIncome: () => _openAddIncomeStub(bodyCtx),
+              onTapSetBudget: () => _openBudgetSetup(bodyCtx),
+              onTapAddFirstSpend: () => _openAddFirstSpend(bodyCtx),
+            ),
           ),
-        ),
-      );
-    } else {
+        );
+      }
+
       final whoSpent = ref.watch(v3ActiveWhoSpentProvider);
       final categoryRows = ref.watch(v3ActiveCategorySpendRowsProvider);
       final headerData = ref.watch(v3HomeHeaderProvider);
@@ -457,12 +562,13 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
           ? ref.watch(v3FilteredAllTabSpendsProvider).length
           : totals.spendCount;
 
-      scaffold = V3Scaffold.slivers(
+      return V3Scaffold.slivers(
         key: V3SpendsPage.pageKey,
         controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: headerTopPad,
         headerGap: V3Space.sheetTopPadding,
+        bottomBar: bottomBar,
         header: Builder(
           builder: (headerCtx) => GestureDetector(
             key: V3SpendsPage.debugIncomeEntryKey,
@@ -549,7 +655,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
             ),
           ),
           ..._buildTabSlivers(
-            context,
+            scaffoldCtx,
             monthKey: totals.month,
           ),
           SliverToBoxAdapter(
@@ -558,11 +664,12 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   V3BiggestSpendsSection(
-                    onSeeAll: () => _handleSeeAllBiggestSpends(context),
-                    onTapSpend: (expense) => _openSpendDetail(context, expense),
+                    onSeeAll: () => _handleSeeAllBiggestSpends(scaffoldCtx),
+                    onTapSpend: (expense) =>
+                        _openSpendDetail(scaffoldCtx, expense),
                   ),
                   V3SpendsBillsSection(
-                    onOpenAllBills: () => openV3Bills(context),
+                    onOpenAllBills: () => openV3Bills(scaffoldCtx),
                   ),
                 ],
               ),
@@ -573,11 +680,14 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     }
 
     if (V3ToastHost.maybeOf(context) != null) {
-      return scaffold;
+      return buildScaffold(context);
     }
     return V3ToastHost(
+      key: _localToastHostKey,
       aboveNavBar: widget.hasBottomNav,
-      child: scaffold,
+      child: Builder(
+        builder: buildScaffold,
+      ),
     );
   }
 }

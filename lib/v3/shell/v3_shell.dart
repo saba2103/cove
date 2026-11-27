@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../home/v3_home.dart';
+import '../money/v3_money_page.dart';
 import '../spends/spend_providers.dart';
 import '../spends/v3_budget_held_celebration_page.dart';
 import '../spends/v3_spends_page.dart';
@@ -15,9 +16,11 @@ import 'v3_nav.dart';
 export 'v3_nav.dart';
 export 'v3_shell_flag.dart';
 
-/// Cove v3 shell (`V3.1a`, `V3.2f`) hosting [V3Nav] over the four destinations:
+/// Cove v3 shell (`V3.1a`, `V3.2f`, `V3.3e`) hosting [V3Nav] over the four
+/// destinations:
 /// - [V3NavPlace.home] -> [V3Home]
-/// - [V3NavPlace.money] -> [V3SpendsPage] (Money overview sits above it in Phase 3)
+/// - [V3NavPlace.money] -> [V3MoneyPage] (with [V3SpendsPage] & `V3IncomePage`
+///   inside Money)
 /// - [V3NavPlace.time] -> [CalendarScreen] (v2 in light mode until Phase 6)
 /// - [V3NavPlace.more] -> [ProfileScreen] (v2 in light mode until Phase 7)
 ///
@@ -60,12 +63,12 @@ class V3Shell extends ConsumerStatefulWidget {
 
 class _V3ShellState extends ConsumerState<V3Shell> {
   final ScrollController _homeScrollController = ScrollController();
-  final ScrollController _spendsScrollController = ScrollController();
+  final ScrollController _moneyScrollController = ScrollController();
 
   @override
   void dispose() {
     _homeScrollController.dispose();
-    _spendsScrollController.dispose();
+    _moneyScrollController.dispose();
     super.dispose();
   }
 
@@ -91,7 +94,7 @@ class _V3ShellState extends ConsumerState<V3Shell> {
         _scrollToTopIfNeeded(context, _homeScrollController);
       } else if (place == V3NavPlace.money &&
           widget.selected == V3NavPlace.money) {
-        _scrollToTopIfNeeded(context, _spendsScrollController);
+        _scrollToTopIfNeeded(context, _moneyScrollController);
       }
     }
     widget.onSelect(place);
@@ -116,9 +119,8 @@ class _V3ShellState extends ConsumerState<V3Shell> {
           onOpenSettings: widget.onOpenHomeSettings,
         );
       case V3NavPlace.money:
-        return V3SpendsPage(
-          scrollController: _spendsScrollController,
-          initialTab: widget.initialSpendsTab,
+        return V3MoneyPage(
+          scrollController: _moneyScrollController,
           onSelectNavPlace: (place) => _handleSelectPlace(context, place),
         );
       case V3NavPlace.time:

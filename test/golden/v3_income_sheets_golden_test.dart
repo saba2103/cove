@@ -2,7 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/income/v3_income.dart';
 import 'package:cove/v3/money/v3_money.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
+import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -15,12 +15,8 @@ Widget _sheetBackdropHost(Widget sheet) {
   return Stack(
     fit: StackFit.expand,
     children: [
-      IgnorePointer(
-        child: V3Shell(
-          selected: V3NavPlace.money,
-          onSelect: (_) {},
-          onAdd: () {},
-        ),
+      const IgnorePointer(
+        child: V3SpendsPage(),
       ),
       const ColoredBox(color: V3Colors.scrim),
       Align(

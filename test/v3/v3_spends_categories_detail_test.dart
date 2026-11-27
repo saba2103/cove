@@ -1,6 +1,5 @@
 import 'package:cove/features/subscriptions/subscriptions_screen.dart';
 import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -54,12 +53,7 @@ Future<void> _pumpSpendsApp(
             ),
             child: navChild ?? const SizedBox.shrink(),
           ),
-          home: home ??
-              V3Shell(
-                selected: V3NavPlace.money,
-                onSelect: (_) {},
-                onAdd: () {},
-              ),
+          home: home ?? const V3SpendsPage(),
         ),
       ),
     ),

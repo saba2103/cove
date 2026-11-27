@@ -294,12 +294,28 @@ class _StatefulTestV3ShellHost extends StatefulWidget {
 class _StatefulTestV3ShellHostState extends State<_StatefulTestV3ShellHost> {
   late V3NavPlace _selected = widget.initialPlace;
 
+  void _selectPlace(BuildContext context, V3NavPlace place) {
+    if (place == V3NavPlace.money) {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
+    }
+    setState(() => _selected = place);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_selected == V3NavPlace.money) {
+      return V3SpendsPage(
+        initialTab: widget.initialSpendsTab,
+        onSelectNavPlace: (place) => _selectPlace(context, place),
+      );
+    }
     return V3Shell(
       selected: _selected,
       initialSpendsTab: widget.initialSpendsTab,
-      onSelect: (place) => setState(() => _selected = place),
+      onSelect: (place) => _selectPlace(context, place),
       onAdd: () {},
     );
   }
