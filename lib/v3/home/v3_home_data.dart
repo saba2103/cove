@@ -720,15 +720,18 @@ List<V3AvatarPerson> resolveV3OwnerPeople({
   return <V3AvatarPerson>[viewer];
 }
 
+/// Returns `true` when [sub] is an active non-EMI, non-savings bill or
+/// subscription commitment read by Home and Money (`V3.1c`, `V3.3b`).
+bool isV3ActiveBillSubscription(LocalSubscription sub) =>
+    sub.isActive && !sub.isEmi && !isSavingsCommitment(sub);
+
 /// Computes [V3BillsWidgetData] from active non-EMI, non-savings subscriptions.
 V3BillsWidgetData computeV3BillsWidgetData({
   required List<LocalSubscription> subscriptions,
   required DateTime now,
 }) {
   final monthName = HomeHeadlineCopy.monthName(now.month);
-  final activeBills = subscriptions
-      .where((s) => s.isActive && !s.isEmi && !isSavingsCommitment(s))
-      .toList()
+  final activeBills = subscriptions.where(isV3ActiveBillSubscription).toList()
     ..sort((a, b) {
       final cmp = a.nextBillingDate.compareTo(b.nextBillingDate);
       if (cmp != 0) return cmp;
@@ -968,10 +971,50 @@ V3HabitWidgetData computeV3HabitWidgetData({
   );
 }
 
-/// Computes [V3LoanFreeWidgetData] from active EMI subscriptions, returning
-/// `null` when the household has no active EMIs (`HomeWidgetKind.loanFree` is
-/// hidden).
-V3LoanFreeWidgetData? computeV3LoanFreeWidgetData({
+/// Shared active-EMI aggregate computed from [LocalSubscription] records so
+/// Home (`Widget/Loan-free`) and Money (`LocalSubscriptionsLoansSource`, `V3.3b`)
+/// read the exact same numbers without duplicating logic.
+@immutable
+class V3ActiveLoansSummary {
+  /// Monthly EMI run-rate across active unfinished EMIs (`₹1,39,310`).
+  final double monthlyAmount;
+
+  /// Remaining instalments on the loan that ends last (`34` in `"34 EMIs to go"`).
+  final int emisLeft;
+
+  /// Count of active unfinished EMI loans (`19` in `"19 EMIs"`).
+  final int activeLoanCount;
+
+  /// Remaining instalment amount across active EMIs (`₹X` in `"₹X left"`).
+  final double remainingAmount;
+
+  /// Total instalment amount across active EMIs (`₹Y` in `"of ₹Y"`).
+  final double totalAmount;
+
+  /// Month and year of the final EMI / loan-free readout (`"Aug ’29"`).
+  final DateTime lastInstalmentMonth;
+
+  /// Descending balance periods fed into [V3Candles.onBurnt].
+  final List<num> candleCounts;
+
+  /// Number of leading periods already paid (`paidCount` in [V3Candles.onBurnt]).
+  final int paidCandleCount;
+
+  const V3ActiveLoansSummary({
+    required this.monthlyAmount,
+    required this.emisLeft,
+    required this.activeLoanCount,
+    required this.remainingAmount,
+    required this.totalAmount,
+    required this.lastInstalmentMonth,
+    required this.candleCounts,
+    required this.paidCandleCount,
+  });
+}
+
+/// Computes [V3ActiveLoansSummary] from active EMI subscriptions, returning
+/// `null` when the household has no active unfinished EMIs.
+V3ActiveLoansSummary? computeV3ActiveLoansSummary({
   required List<LocalSubscription> subscriptions,
   required DateTime now,
 }) {
@@ -980,8 +1023,10 @@ V3LoanFreeWidgetData? computeV3LoanFreeWidgetData({
       .toList(growable: false);
   if (activeEmis.isEmpty) return null;
 
+  var monthlyTotal = 0.0;
   var remainingTotal = 0.0;
   var takenTotal = 0.0;
+  var maxRemInstalments = 0;
   DateTime? latestLastMonth;
 
   final emiSpecs = <({double amount, int paid, int rem, int total, int cycleMonths})>[];
@@ -1000,8 +1045,12 @@ V3LoanFreeWidgetData? computeV3LoanFreeWidgetData({
     if (rem <= 0) continue;
 
     final cycleMonths = getBillingCycleMonths(emi.billingCycle);
+    monthlyTotal += emi.amount / cycleMonths;
     remainingTotal += emi.amount * rem;
     takenTotal += emi.amount * total;
+    if (rem > maxRemInstalments) {
+      maxRemInstalments = rem;
+    }
 
     final DateTime lastMonth;
     if (emi.totalInstallments != null && emi.totalInstallments! > 0) {
@@ -1063,12 +1112,37 @@ V3LoanFreeWidgetData? computeV3LoanFreeWidgetData({
     return balance;
   });
 
-  return V3LoanFreeWidgetData(
+  return V3ActiveLoansSummary(
+    monthlyAmount: monthlyTotal,
+    emisLeft: maxRemInstalments,
+    activeLoanCount: emiSpecs.length,
     remainingAmount: remainingTotal,
     totalAmount: takenTotal,
     lastInstalmentMonth: latestLastMonth,
     candleCounts: counts,
     paidCandleCount: paidCandles,
+  );
+}
+
+/// Computes [V3LoanFreeWidgetData] from active EMI subscriptions, returning
+/// `null` when the household has no active EMIs (`HomeWidgetKind.loanFree` is
+/// hidden).
+V3LoanFreeWidgetData? computeV3LoanFreeWidgetData({
+  required List<LocalSubscription> subscriptions,
+  required DateTime now,
+}) {
+  final summary = computeV3ActiveLoansSummary(
+    subscriptions: subscriptions,
+    now: now,
+  );
+  if (summary == null) return null;
+
+  return V3LoanFreeWidgetData(
+    remainingAmount: summary.remainingAmount,
+    totalAmount: summary.totalAmount,
+    lastInstalmentMonth: summary.lastInstalmentMonth,
+    candleCounts: summary.candleCounts,
+    paidCandleCount: summary.paidCandleCount,
   );
 }
 
@@ -1159,8 +1233,9 @@ final v3HomeHeaderProvider = Provider<V3HomeHeaderData>((ref) {
   );
 });
 
-/// Filtered active-home commitments excluding in-flight pending deletes.
-final _v3FilteredSubscriptionsProvider = Provider<List<LocalSubscription>>((ref) {
+/// Filtered active-home commitments excluding in-flight pending deletes,
+/// shared by Home widgets and Money's `LocalSubscriptions` sources (`V3.3b`).
+final v3FilteredSubscriptionsProvider = Provider<List<LocalSubscription>>((ref) {
   final pendingCommitmentIds = ref.watch(
     pendingDeleteIdsProvider(PendingDeleteKind.commitment),
   );
@@ -1179,7 +1254,7 @@ final v3HomeIsDayOneProvider = Provider<bool>((ref) {
 final v3HomeMissedPaymentProvider = Provider<V3MissedPaymentCardData?>((ref) {
   final now = ref.watch(homeClockNowProvider);
   final timeZoneOffset = ref.watch(homeTimeZoneOffsetProvider);
-  final subscriptions = ref.watch(_v3FilteredSubscriptionsProvider);
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
   return computeV3MissedPaymentCardData(
     subscriptions: subscriptions,
     now: now,
@@ -1214,7 +1289,7 @@ final v3SpentWidgetDataProvider = Provider<V3SpentWidgetData>((ref) {
 /// Rebuilds only when subscriptions or the Home clock change.
 final v3BillsWidgetDataProvider = Provider<V3BillsWidgetData>((ref) {
   final now = ref.watch(homeClockNowProvider);
-  final subscriptions = ref.watch(_v3FilteredSubscriptionsProvider);
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
   return computeV3BillsWidgetData(
     subscriptions: subscriptions,
     now: now,
@@ -1317,7 +1392,7 @@ final v3TodoWidgetDataProvider = Provider<V3TodoWidgetData>((ref) {
 /// Rebuilds only when EMI subscriptions or the Home clock change.
 final v3LoanFreeWidgetDataProvider = Provider<V3LoanFreeWidgetData?>((ref) {
   final now = ref.watch(homeClockNowProvider);
-  final subscriptions = ref.watch(_v3FilteredSubscriptionsProvider);
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
   return computeV3LoanFreeWidgetData(
     subscriptions: subscriptions,
     now: now,

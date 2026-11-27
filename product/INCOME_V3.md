@@ -1,7 +1,7 @@
-# Cove v3 Income Data Architecture (`LocalIncomes`, Schema v15)
+# Cove v3 Income & Money Maths Architecture (`LocalIncomes` Schema v15 + `lib/v3/money/`)
 
-*Status:* Implemented in `V3.3a` (Phase 3, shipping in `3.0.0-alpha.3`)  
-*Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/income_data.dart`](../lib/v3/income/income_data.dart), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
+*Status:* Implemented in `V3.3a` & `V3.3b` (Phase 3, shipping in `3.0.0-alpha.3`)  
+*Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/income_data.dart`](../lib/v3/income/income_data.dart), [`lib/v3/money/`](../lib/v3/money/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
 
 ---
 
@@ -51,3 +51,22 @@ Three tables power household monthly salaries and one-time incomes:
 - **Cost of a stronger design (not built)**:
   1. *Local-only rows + synced monthly summary bucket*: Requires the earner's phone to come online every month to publish payday/raise totals (breaking offline accuracy on the partner's phone if the earner's phone is offline on the 1st), prevents full household recovery from the partner's backup, and *still* reveals a single hidden salary arithmetically via `householdTotal - partnerOwnIncome`.
   2. *Homomorphic / server-computed sums*: Breaks offline-first operation and/or the zero-knowledge blind relay, while still leaking `total - partnerPay` in any two-person household unless household totals themselves are also hidden.
+
+---
+
+## 6. Pluggable Sources, Money Split, Pay-Plan & Keypad Maths (`V3.3b`, `lib/v3/money/`)
+
+- **Source interfaces (`money_sources.dart`)**:
+  - `MoneyBillsSource` (`billsForMonth` -> `total`, `left`, `nextBill`, `billCount`, `nextUpcomingDueDate`) and `MoneyLoansSource` (`loansForMonth` -> `emisPerMonth`, `emisLeft`, `loanFreeDate`, `activeLoanCount`, `remainingBalance`, `totalBalance`) wrap `computeV3BillsWidgetData` and `computeV3ActiveLoansSummary` from [`lib/v3/home/v3_home_data.dart`](../lib/v3/home/v3_home_data.dart) so Home and Money share one source of truth until Phase 4 swaps in dedicated Bills and Loans tables.
+  - `MoneySavingsSource` defaults to `ZeroMoneySavingsSource` (`savedThisMonth: 0`, `savedSoFar: 0`, `hasData: false`) until Phase 6 replaces `v3MoneySavingsSourceProvider` with real SIPs, goals, and holdings.
+- **Monthly income & visibility view model (`computeMonthIncomeFigures`)**:
+  - `incomeThisMonth` sums **landed** incomes only; `regularPay` sums active non-skipped monthly salaries; `countLine` produces `"2 salaries · 1 freelance job"`, `"1 on the way"`, `"Nothing in yet"`, etc.
+  - When `!isViewer && visibility == 'total'`, `WhoEarnsWhat` withholds the other person's rupee amounts and share (`partner.visibleLandedAmount == null`, `partner.visibleRegularPay == null`, `partner.visibleLandedSharePercent == null`, `partner.visibleRegularPaySharePercent == null`) while **never** hiding `totalLanded` or `totalRegularPay`. On per-row `IncomeMonthItem`, `visibleAmount` is `null` and `shareOnlyLabel` (`'35%'`) is exposed for `V3.3d`'s `"WHERE IT CAME FROM"` list.
+- **Payday (`computePayday`)**:
+  - Both on the same soonest salary date -> `"Payday in"`; one person sooner -> `"Your pay in"` or `"<Name>’s pay in"`; no active salary -> `"Expected in"` the next expected one-time money, else `"Next money · Add a date"`. Clamps `29..31` to real month ends (`28`/`29` Feb, `30` Apr).
+- **Money overview split (`computeMoneyOverviewSplit`)**:
+  - Left-to-right slices `[Left, Saved, Others, Loans, Bills]` (`Saved` omitted from `visibleSlices` while `!hasSavedData`). `Left = incomeLanded − saved − others − loans − bills` (negative allowed, formatted with `U+2212` `−` via `V3.0b`). `Expenses = others + loans + bills` (savings excluded), with `largestRemainderShares` summing to `100%`.
+- **Pay plan (`computePayPlan`) & Add keypad (`computeMoneyLeft`, `computePendingMoneyLeftPair`)**:
+  - Allocates `regularPay` across `Bills`, `Loans`, current-month `Spend budget` (`V3.2a`), `Savings`, and `No job yet = max(0, regularPay − plannedTotal)`, exposing positive `overshoot` separately when `plannedTotal > regularPay` and computing `"30% of pay"` via `largestRemainderShares`.
+  - `v3KeypadMoneyLeftProvider` and `v3KeypadMoneyLeftPairProvider` compute `incomeLanded − bills − emis − savings − spendsSoFar` and `"₹2,07,363 → ₹2,06,521"`, remaining unwired from `lib/v3/add/` until `V3.3h` switches them on.
+- **Fixtures (`money_fixtures.dart`)**: `V3MoneyFixtures` ships all five canonical states (`today`, `dayOne`, `missedPayment`, `overBudget`, `monthEnd`) plus five edge cases (`noIncomeAtAll`, `oneSalaryOnly`, `raiseFromDate`, `oneTimeIncomeOnly`, `incomeBelowBills`).
