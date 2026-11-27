@@ -1,7 +1,7 @@
 # Cove v3 Income & Money Maths Architecture (`LocalIncomes` Schema v15 + `lib/v3/money/`)
 
-*Status:* Implemented in `V3.3a` & `V3.3b` (Phase 3, shipping in `3.0.0-alpha.3`)  
-*Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/income_data.dart`](../lib/v3/income/income_data.dart), [`lib/v3/money/`](../lib/v3/money/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
+*Status:* Implemented in `V3.3a`, `V3.3b` & `V3.3c` (Phase 3, shipping in `3.0.0-alpha.3`)  
+*Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/`](../lib/v3/income/), [`lib/v3/money/`](../lib/v3/money/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
 
 ---
 
@@ -70,3 +70,25 @@ Three tables power household monthly salaries and one-time incomes:
   - Allocates `regularPay` across `Bills`, `Loans`, current-month `Spend budget` (`V3.2a`), `Savings`, and `No job yet = max(0, regularPay − plannedTotal)`, exposing positive `overshoot` separately when `plannedTotal > regularPay` and computing `"30% of pay"` via `largestRemainderShares`.
   - `v3KeypadMoneyLeftProvider` and `v3KeypadMoneyLeftPairProvider` compute `incomeLanded − bills − emis − savings − spendsSoFar` and `"₹2,07,363 → ₹2,06,521"`, remaining unwired from `lib/v3/add/` until `V3.3h` switches them on.
 - **Fixtures (`money_fixtures.dart`)**: `V3MoneyFixtures` ships all five canonical states (`today`, `dayOne`, `missedPayment`, `overBudget`, `monthEnd`) plus five edge cases (`noIncomeAtAll`, `oneSalaryOnly`, `raiseFromDate`, `oneTimeIncomeOnly`, `incomeBelowBills`).
+
+---
+
+## 7. Add & Edit Income Sheets (`V3.3c`, `lib/v3/income/`)
+
+- **Entry points (`v3_income_sheets.dart`)**:
+  - `openAddIncome(BuildContext context, {String kind = IncomeKind.monthly, DateTime? initialDate, String? initialCategory})` opens `V3AddIncomeSheet`.
+  - `openEditIncome(BuildContext context, String id, {DateTime? now})` resolves the stored `IncomeRecord` by `id` from `v3IncomeRecordsProvider` (falling back to SQLite `watchIncomesByHome` when cold) and dispatches to `V3EditSalarySheet` (`kind == 'monthly'`) or `V3EditOneTimeIncomeSheet` (`kind == 'one_time'`).
+  - The `+` picker (`V3AddPickerSheet`) intentionally remains fixed at `Spend / Saving / Plan / To-do`; `V3.3d` (Income page) and `V3.3e` (Money overview / Day one) invoke `openAddIncome` and `openEditIncome`.
+- **Add sheet (`V3AddIncomeSheet`, Figma `486:12310` & `486:12412`)**:
+  - Built inside `V3Sheet` (`24dp` top squircle, `36×4dp` drag handle) with the top-right `"Every month / One-time"` segmented control (`V3IncomeKindSwitch`).
+  - *Every month*: `"New income"` / `"Add it once. Cove does the rest."`, `NAME` (defaults to the selected category when left blank or untouched on category switch), `CATEGORY` chips (`Salary`, `Freelance`, `Rent received`, `Bonus`, `Interest`, `Gift`, plus inline `"+ New"` adding a custom category to `v3CustomIncomeCategoriesProvider`), `FROM`, `EVERY MONTH` Indian-grouped amount (`V3IndianAmountInputFormatter` + `formatCoveAmount`), `"Comes in on"` (`1..31` day-of-month picker `"1st of every month"`), `"HOW IT’S MARKED"` (`Auto, on the day` / `I’ll tick it`), `"Whose"` (`You` / `<Partner>`, default `You`), `"Starts"`, `"<Partner> sees"` (`The amount` / `Only the total`, dynamically substituting the partner's real profile name) + live helper line, `"OPTIONAL"` / `"Note: Add"`, and `"Save income"`.
+  - *One-time*: `"One-time income"` / `"Freelance, a bonus, rent: add it any day."`, `NAME`, `CATEGORY`, `FROM`, `AMOUNT`, `"Came in on"` (switching to `"Comes in on"` when a future date `> today` is picked), `"Whose"`, `"OPTIONAL"` / `"Note: Add"`, and `"Save income"`.
+- **Edit salary (`V3EditSalarySheet`, Figma `486:12515` & `486:13026`)**:
+  - Carries all monthly fields plus `"New amount from"` (defaulting to the next payday formatted as `"Sun 1 Nov · next payday"`) and the real-data helper line `"<Month> stays ₹<compactAmount>. Past months keep their income."` (`formatCoveAmount(previousAmount, compact: true, symbol: '₹')`).
+  - Changing the amount writes a new `LocalIncomeAmounts` row dated at `newAmountFrom` via `IncomeController.editMonthlyIncome`, keeping earlier months on their historical pay.
+  - `"Stop this salary"` presents `V3StopSalaryConfirmSheet` (`"Stop this salary?"`, `"Past months keep their income. You can undo right after."`, `"Stop salary"` / `"Keep it"`), calls `IncomeController.stopIncome`, and shows a `3.2 s` `V3Toast` with `Undo`.
+- **Edit one-time income (`V3EditOneTimeIncomeSheet`, Figma `486:13195`)**:
+  - Shows `"<WHO> · <D MON>"` top-right, the income's real `name` as title, real-data subtitle `"<Category> from <source>. Change it, or delete it if it didn’t come in."` (or `"<Category>. Change it, or delete it if it didn’t come in."` when `source` is blank), `AMOUNT`, `"Came in on"`, `"Save changes"`, and `"Delete this income"` (routing through `IncomeController.deleteOneTimeIncome` -> `PendingDeleteService.scheduleDelete` + `LocalDeletedTombstones` on expiry, with a `3.2 s` `V3Toast` `Undo`).
+- **Validation & Deferred Sections**:
+  - Requires `amount > 0` and monthly `dayOfMonth` strictly in `1..31`; optional `name` falls back to `category`; closing any sheet with unsaved user edits presents `V3DiscardConfirmSheet` (`"Discard this?"`); every save, stop, and delete shows a `3.2 s` `V3Toast` with `Undo`.
+  - Explicitly omitted until later phases (and asserted absent in `test/v3/v3_income_sheets_test.dart`): `"Goes into"` and `"+ Add account"` (Phase 5), `"Put some aside? · Optional"` and goal chips (Phase 6), and the raise SIP offer card (`"Your pay goes up ... Put half ... into a SIP"`, Phase 6).

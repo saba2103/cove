@@ -1,0 +1,1921 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/utils/cove_currency_formatter.dart';
+import '../../features/auth/auth_controller.dart';
+import '../../features/profile/partner_profile_controller.dart';
+import '../../sync/db/app_database.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import '../add/v3_inline_mono_text.dart';
+import '../home/home_headline.dart';
+import '../home/v3_home_data.dart';
+import '../money/money_maths.dart';
+import '../spends/spend_maths.dart';
+import '../theme/v3_tokens.dart';
+import '../theme/v3_type.dart';
+import '../widgets/v3_widgets.dart';
+import 'income_data.dart';
+import 'income_sheet_helpers.dart';
+import 'v3_income_pickers.dart';
+
+/// Household owner choice (`WHOSE`) on Income sheets (`V3.3c` item 1:
+/// `You / <Partner>`, default `You`).
+enum V3IncomeWhose {
+  you,
+  partner,
+}
+
+/// Optional pre-populated draft for [V3AddIncomeSheet] (used by deterministic
+/// golden fixtures and validation tests; `openAddIncome` leaves fields empty so
+/// an untouched sheet closes without prompting `"Discard this?"`).
+@immutable
+class V3AddIncomeDraft {
+  final String name;
+  final String? category;
+  final String source;
+  final String rawAmount;
+  final int? dayOfMonth;
+  final IncomeMarkedHow markedHow;
+  final V3IncomeWhose whose;
+  final DateTime? startsOn;
+  final DateTime? receivedOn;
+  final IncomeVisibility visibility;
+  final String note;
+
+  const V3AddIncomeDraft({
+    this.name = '',
+    this.category,
+    this.source = '',
+    this.rawAmount = '',
+    this.dayOfMonth,
+    this.markedHow = IncomeMarkedHow.auto,
+    this.whose = V3IncomeWhose.you,
+    this.startsOn,
+    this.receivedOn,
+    this.visibility = IncomeVisibility.amount,
+    this.note = '',
+  });
+}
+
+extension _FindShellState on BuildContext {
+  V3IncomeSheetShellState? findIncomeShellState() {
+    V3IncomeSheetShellState? found;
+    void visitor(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement &&
+          element.state is V3IncomeSheetShellState) {
+        found = element.state as V3IncomeSheetShellState;
+        return;
+      }
+      element.visitChildren(visitor);
+    }
+
+    visitChildElements(visitor);
+    return found;
+  }
+}
+
+Widget _buildIncomeModalBackdrop({
+  required BuildContext dialogContext,
+  required Widget sheet,
+  required String scrimKeyName,
+}) {
+  return Stack(
+    fit: StackFit.expand,
+    children: [
+      GestureDetector(
+        key: ValueKey<String>(scrimKeyName),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          final shellState = dialogContext.findIncomeShellState();
+          if (shellState != null) {
+            shellState.requestClose();
+          } else {
+            Navigator.of(dialogContext).pop();
+          }
+        },
+        child: const SizedBox.expand(),
+      ),
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: sheet,
+      ),
+    ],
+  );
+}
+
+({
+  String viewerUserId,
+  String partnerUserId,
+  String viewerProfileName,
+  String otherPersonName,
+}) _resolveHouseholdIdentity(WidgetRef ref) {
+  final header = ref.watch(v3HomeHeaderProvider);
+  final authUser = ref.watch(authProvider).value;
+  final partnerProfile = ref.watch(partnerProfileProvider);
+
+  final viewerUserId = header.currentUserId ?? authUser?.id ?? 'local_user';
+  final rawPartnerId = header.partnerUserId ?? partnerProfile.userId;
+  final partnerUserId =
+      (rawPartnerId != null && rawPartnerId.trim().isNotEmpty)
+          ? rawPartnerId.trim()
+          : 'partner_user';
+
+  final headerPartnerName = header.partner?.name.trim() ?? '';
+  final profilePartnerName = partnerProfile.displayName.trim();
+  final otherPersonName = headerPartnerName.isNotEmpty
+      ? headerPartnerName
+      : (profilePartnerName.isNotEmpty ? profilePartnerName : 'Partner');
+
+  return (
+    viewerUserId: viewerUserId,
+    partnerUserId: partnerUserId,
+    viewerProfileName: header.viewer.name,
+    otherPersonName: otherPersonName,
+  );
+}
+
+// =============================================================================
+// ENTRY POINTS (`V3.3c` item 6 — called by `V3.3d`, `V3.3e`, `V3.3h`)
+// =============================================================================
+
+/// Opens the Cove v3 **New income / One-time income** sheet (`V3.3c` item 6).
+///
+/// Do **not** add Income to the `+` picker (`Spend / Saving / Plan / To-do`);
+/// `V3.3d`, `V3.3e`, and `V3.3h` invoke [openAddIncome] directly.
+///
+/// Resolves to the created `incomeId` when saved, or `null` when dismissed.
+Future<String?> openAddIncome(
+  BuildContext context, {
+  IncomeKind kind = IncomeKind.monthly,
+  V3ToastHostState? toastHost,
+}) {
+  return V3AddIncomeSheet.show(
+    context: context,
+    initialKind: kind,
+    toastHost: toastHost,
+  );
+}
+
+/// Opens the Cove v3 **Edit salary** (`kind == 'monthly'`) or **Edit one-time
+/// income** (`kind == 'one_time'`) sheet for [id] (`V3.3c` item 6).
+///
+/// Resolves to `true` when saved, stopped, or deleted, or `false` when
+/// dismissed (or when [id] is not found in the active home).
+Future<bool> openEditIncome(
+  BuildContext context,
+  String id, {
+  V3ToastHostState? toastHost,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
+
+  LocalIncome? income;
+  final cachedIncomes = container.read(activeHomeIncomesProvider).value;
+  if (cachedIncomes != null) {
+    for (final item in cachedIncomes) {
+      if (item.id == id) {
+        income = item;
+        break;
+      }
+    }
+  }
+
+  List<LocalIncomeAmount>? amounts;
+  final cachedAmounts = container.read(activeHomeIncomeAmountsProvider).value;
+  if (cachedAmounts != null) {
+    final matching =
+        cachedAmounts.where((a) => a.incomeId == id).toList(growable: false);
+    if (matching.isNotEmpty) {
+      amounts = matching;
+    }
+  }
+
+  if (income == null || amounts == null) {
+    try {
+      final db = container.read(appDatabaseProvider);
+      income ??= await db.getIncome(id);
+      amounts ??= await db.getIncomeAmounts(id);
+    } catch (_) {
+      // Pure provider-override fixtures without an open SQLite database rely on
+      // `activeHomeIncomesProvider` / `activeHomeIncomeAmountsProvider`.
+    }
+  }
+
+  if (income == null || !context.mounted) {
+    return false;
+  }
+
+  final effectiveAmounts = amounts ?? const <LocalIncomeAmount>[];
+  if (income.kind == IncomeKind.oneTime.wireValue) {
+    return V3EditOneTimeIncomeSheet.show(
+      context: context,
+      income: income,
+      existingAmounts: effectiveAmounts,
+      toastHost: resolvedHost,
+    );
+  }
+
+  return V3EditSalarySheet.show(
+    context: context,
+    income: income,
+    existingAmounts: effectiveAmounts,
+    toastHost: resolvedHost,
+  );
+}
+
+// =============================================================================
+// 1. NEW INCOME / ONE-TIME INCOME SHEET (`V3.3c` items 1, 2, 5)
+// =============================================================================
+
+/// New income bottom sheet (`V3.3c` items 1, 2, 5; Figma `486:12310`
+/// `Add income · Every month` & `486:12412` `Add income · One-time`):
+///
+/// - Top-right `"Every month / One-time"` segmented switch.
+/// - Title & subtitle:
+///   - Every month: `"New income"` / `"Add it once. Cove does the rest."`
+///   - One-time: `"One-time income"` / `"Freelance, a bonus, rent: add it any day."`
+/// - Fields: `NAME` (optional, defaults to chosen category), `CATEGORY` chips
+///   (`Salary`, `Freelance`, `Rent received`, `Bonus`, `Interest`, `Gift`, plus
+///   `+ New` inline custom category), `FROM`, `EVERY MONTH` / `AMOUNT`,
+///   `Comes in on` (`1..31` day-of-month picker) or `Came in on` (date picker),
+///   `HOW IT’S MARKED` (`Auto, on the day` / `I’ll tick it`, monthly only),
+///   `Whose` (`You` / `<Partner>`, default `You`), `Starts` (monthly only),
+///   `<Partner> sees` (`The amount` / `Only the total`, monthly only) + helper
+///   line, `OPTIONAL` / `Note: Add`, and `"Save income"`.
+/// - Intentionally omits `"Goes into"` / `"+ Add account"` (Phase 5) and
+///   `"Put some aside? Optional"` / goal chips (Phase 6).
+class V3AddIncomeSheet extends ConsumerStatefulWidget {
+  static const ValueKey<String> sheetKey =
+      ValueKey<String>('v3_add_income_sheet');
+  static const ValueKey<String> titleKey =
+      ValueKey<String>('v3_add_income_title');
+  static const ValueKey<String> subtitleKey =
+      ValueKey<String>('v3_add_income_subtitle');
+  static const ValueKey<String> nameInputKey =
+      ValueKey<String>('v3_add_income_name_input');
+  static const ValueKey<String> fromInputKey =
+      ValueKey<String>('v3_add_income_from_input');
+  static const ValueKey<String> amountInputKey =
+      ValueKey<String>('v3_add_income_amount_input');
+  static const ValueKey<String> comesInOnRowKey =
+      ValueKey<String>('v3_add_income_comes_in_on_row');
+  static const ValueKey<String> markedAutoChipKey =
+      ValueKey<String>('v3_add_income_marked_auto');
+  static const ValueKey<String> markedManualChipKey =
+      ValueKey<String>('v3_add_income_marked_manual');
+  static const ValueKey<String> whoseRowKey =
+      ValueKey<String>('v3_add_income_whose_row');
+  static const ValueKey<String> startsRowKey =
+      ValueKey<String>('v3_add_income_starts_row');
+  static const ValueKey<String> visibilityRowKey =
+      ValueKey<String>('v3_add_income_visibility_row');
+  static const ValueKey<String> helperLineKey =
+      ValueKey<String>('v3_add_income_helper_line');
+  static const ValueKey<String> noteRowKey =
+      ValueKey<String>('v3_add_income_note_row');
+  static const ValueKey<String> saveButtonKey =
+      ValueKey<String>('v3_add_income_save_button');
+
+  static ValueKey<String> whoseChipKey(V3IncomeWhose whose) =>
+      ValueKey<String>('v3_add_income_whose_${whose.name}');
+
+  static ValueKey<String> visibilityChipKey(IncomeVisibility v) =>
+      ValueKey<String>('v3_add_income_visibility_${v.name}');
+
+  final IncomeKind initialKind;
+  final V3AddIncomeDraft? initialDraft;
+  final BuildContext? hostContext;
+  final V3ToastHostState? toastHost;
+  final ValueChanged<String?>? onClose;
+
+  const V3AddIncomeSheet({
+    super.key,
+    this.initialKind = IncomeKind.monthly,
+    this.initialDraft,
+    this.hostContext,
+    this.toastHost,
+    this.onClose,
+  });
+
+  static Future<String?> show({
+    required BuildContext context,
+    IncomeKind initialKind = IncomeKind.monthly,
+    V3AddIncomeDraft? initialDraft,
+    V3ToastHostState? toastHost,
+  }) {
+    final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
+    return V3Sheet.show<String>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'Dismiss new income',
+      builder: (dialogContext) => _buildIncomeModalBackdrop(
+        dialogContext: dialogContext,
+        scrimKeyName: 'v3_add_income_scrim_tap',
+        sheet: V3AddIncomeSheet(
+          initialKind: initialKind,
+          initialDraft: initialDraft,
+          hostContext: context,
+          toastHost: resolvedToastHost,
+          onClose: (savedId) => Navigator.of(dialogContext).pop(savedId),
+        ),
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<V3AddIncomeSheet> createState() => _V3AddIncomeSheetState();
+}
+
+class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
+  late IncomeKind _kind;
+  late final TextEditingController _nameController;
+  late final FocusNode _nameFocusNode;
+  late final TextEditingController _fromController;
+  late final FocusNode _fromFocusNode;
+  late final TextEditingController _amountController;
+  late final FocusNode _amountFocusNode;
+
+  late String _category;
+  bool _userPickedCategory = false;
+  final List<String> _localCustomCategories = <String>[];
+  String _customCategoryTyping = '';
+
+  late int _dayOfMonth;
+  late IncomeMarkedHow _markedHow;
+  late V3IncomeWhose _whose;
+  DateTime? _customStartsOn;
+  DateTime? _customReceivedOn;
+  late IncomeVisibility _visibility;
+  late String _noteDraft;
+
+  bool _whoseExpanded = false;
+  bool _visibilityExpanded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _kind = widget.initialKind;
+    final draft = widget.initialDraft;
+
+    _category = draft?.category ??
+        (_kind == IncomeKind.oneTime
+            ? V3IncomeCategory.freelance.label
+            : V3IncomeCategory.salary.label);
+    _userPickedCategory = draft?.category != null;
+
+    _nameController = TextEditingController(text: draft?.name ?? '');
+    _fromController = TextEditingController(text: draft?.source ?? '');
+    _amountController = TextEditingController(text: draft?.rawAmount ?? '');
+
+    _nameFocusNode = FocusNode()..addListener(_onFocusChange);
+    _fromFocusNode = FocusNode()..addListener(_onFocusChange);
+    _amountFocusNode = FocusNode()..addListener(_onFocusChange);
+
+    _dayOfMonth = draft?.dayOfMonth ?? 1;
+    _markedHow = draft?.markedHow ?? IncomeMarkedHow.auto;
+    _whose = draft?.whose ?? V3IncomeWhose.you;
+    _customStartsOn = draft?.startsOn;
+    _customReceivedOn = draft?.receivedOn;
+    _visibility = draft?.visibility ?? IncomeVisibility.amount;
+    _noteDraft = draft?.note ?? '';
+  }
+
+  void _onFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nameFocusNode.dispose();
+    _fromController.dispose();
+    _fromFocusNode.dispose();
+    _amountController.dispose();
+    _amountFocusNode.dispose();
+    super.dispose();
+  }
+
+  bool get _isMonthly => _kind == IncomeKind.monthly;
+
+  double get _amount => parseV3IncomeInputAmount(_amountController.text);
+
+  bool get _hasPositiveAmount => moneyAmountInPaise(_amount) > 0;
+
+  bool get _canSave =>
+      !_saving &&
+      _hasPositiveAmount &&
+      (!_isMonthly || isValidIncomeDayOfMonth(_dayOfMonth));
+
+  bool get _hasUnsavedInput {
+    final draft = widget.initialDraft;
+    if (_nameController.text.trim() != (draft?.name.trim() ?? '')) return true;
+    if (_fromController.text.trim() != (draft?.source.trim() ?? '')) {
+      return true;
+    }
+    if (_amountController.text.trim() != (draft?.rawAmount.trim() ?? '')) {
+      return true;
+    }
+    if (_noteDraft.trim() != (draft?.note.trim() ?? '')) return true;
+    if (_customCategoryTyping.trim().isNotEmpty) return true;
+    if (_localCustomCategories.isNotEmpty) return true;
+    return false;
+  }
+
+  DateTime _effectiveStartsOn(DateTime today) {
+    if (_customStartsOn != null) return incomeCalendarDateUtc(_customStartsOn!);
+    return computeNextPaydayOnOrAfterToday(
+      today: today,
+      dayOfMonth: _dayOfMonth,
+    );
+  }
+
+  DateTime _effectiveReceivedOn(DateTime today) {
+    if (_customReceivedOn != null) {
+      return incomeCalendarDateUtc(_customReceivedOn!);
+    }
+    return incomeCalendarDateUtc(today);
+  }
+
+  void _closeSheet([String? savedId]) {
+    if (widget.onClose != null) {
+      widget.onClose!(savedId);
+    } else {
+      Navigator.of(context).pop(savedId);
+    }
+  }
+
+  void _handleSwitchKind(IncomeKind nextKind) {
+    if (nextKind == _kind) return;
+    setState(() {
+      _kind = nextKind;
+      if (!_userPickedCategory) {
+        _category = nextKind == IncomeKind.oneTime
+            ? V3IncomeCategory.freelance.label
+            : V3IncomeCategory.salary.label;
+      }
+      _whoseExpanded = false;
+      _visibilityExpanded = false;
+    });
+  }
+
+  void _handleSelectCategory(String cat) {
+    setState(() {
+      _category = cat;
+      _userPickedCategory = true;
+    });
+  }
+
+  void _handleAddCustomCategory(String rawCat) {
+    final normalized = normalizeIncomeCategory(rawCat, fallbackKind: _kind);
+    setState(() {
+      if (!_localCustomCategories.any(
+        (c) => c.toLowerCase() == normalized.toLowerCase(),
+      )) {
+        _localCustomCategories.add(normalized);
+      }
+      _category = normalized;
+      _userPickedCategory = true;
+    });
+    unawaited(
+      ref.read(customIncomeCategoriesProvider.notifier).addCategory(normalized),
+    );
+  }
+
+  Future<void> _openDayOfMonthPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await V3IncomeDayOfMonthPickerSheet.show(
+      context: context,
+      initialDay: _dayOfMonth,
+      today: today,
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _dayOfMonth = picked;
+    });
+  }
+
+  Future<void> _openStartsPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final defaultNext = computeNextPaydayOnOrAfterToday(
+      today: today,
+      dayOfMonth: _dayOfMonth,
+    );
+    final thisMonthDay = resolveMonthlyPaydayDay(
+      year: today.year,
+      month: today.month,
+      dayOfMonth: _dayOfMonth.clamp(1, 31),
+    );
+    final thisMonthPayday = DateTime.utc(today.year, today.month, thisMonthDay);
+
+    final shortcuts = <V3IncomeDateShortcut>[
+      V3IncomeDateShortcut(
+        label:
+            'Next payday · ${formatIncomeDayMon(defaultNext, referenceYear: today.year)}',
+        date: defaultNext,
+      ),
+      if (thisMonthPayday != defaultNext)
+        V3IncomeDateShortcut(
+          label:
+              'This month · ${formatIncomeDayMon(thisMonthPayday, referenceYear: today.year)}',
+          date: thisMonthPayday,
+        ),
+    ];
+
+    final picked = await V3IncomeDatePickerSheet.show(
+      context: context,
+      title: 'Starts on',
+      initialDate: _effectiveStartsOn(today),
+      today: today,
+      shortcuts: shortcuts,
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _customStartsOn = picked);
+  }
+
+  Future<void> _openReceivedOnPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final cleanToday = incomeCalendarDateUtc(today);
+    final yesterday = DateTime.utc(
+      cleanToday.year,
+      cleanToday.month,
+      cleanToday.day - 1,
+    );
+    final picked = await V3IncomeDatePickerSheet.show(
+      context: context,
+      title: 'Pick a date',
+      initialDate: _effectiveReceivedOn(today),
+      today: today,
+      shortcuts: <V3IncomeDateShortcut>[
+        V3IncomeDateShortcut(label: 'Today', date: cleanToday),
+        V3IncomeDateShortcut(label: 'Yesterday', date: yesterday),
+      ],
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _customReceivedOn = picked);
+  }
+
+  Future<void> _openNoteSheet() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final result = await V3IncomeNoteSheet.show(
+      context: context,
+      initialNote: _noteDraft,
+    );
+    if (!mounted || result == null) return;
+    setState(() => _noteDraft = result);
+  }
+
+  Future<void> _handleSave() async {
+    if (!_canSave) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final today = ref.read(homeClockNowProvider);
+    final identity = _resolveHouseholdIdentity(ref);
+    final whoUserId = _whose == V3IncomeWhose.partner
+        ? identity.partnerUserId
+        : identity.viewerUserId;
+    final cleanName = _nameController.text.trim();
+    final cleanFrom = _fromController.text.trim();
+    final cleanNote = _noteDraft.trim();
+    final amt = _amount;
+
+    setState(() => _saving = true);
+    try {
+      final controller = ref.read(incomeControllerProvider);
+      final IncomeMutationResult result;
+      if (_isMonthly) {
+        if (!isValidIncomeDayOfMonth(_dayOfMonth)) return;
+        result = await controller.addMonthlyIncome(
+          name: cleanName.isNotEmpty ? cleanName : null,
+          category: _category,
+          source: cleanFrom,
+          whoUserId: whoUserId,
+          amount: amt,
+          dayOfMonth: _dayOfMonth,
+          markedHow: _markedHow,
+          startsOn: formatIncomeDateKey(_effectiveStartsOn(today)),
+          visibility: _visibility,
+          note: cleanNote.isNotEmpty ? cleanNote : null,
+          nowOverride: today,
+        );
+      } else {
+        result = await controller.addOneTimeIncome(
+          name: cleanName.isNotEmpty ? cleanName : null,
+          category: _category,
+          source: cleanFrom,
+          whoUserId: whoUserId,
+          amount: amt,
+          receivedOn: formatIncomeDateKey(_effectiveReceivedOn(today)),
+          visibility: _visibility,
+          note: cleanNote.isNotEmpty ? cleanNote : null,
+          nowOverride: today,
+        );
+      }
+
+      if (!mounted) return;
+      final savedMsg = 'Saved ₹${formatCoveAmount(amt)} income';
+      showV3IncomeToast(
+        context: widget.hostContext ?? context,
+        toastHost: widget.toastHost,
+        message: savedMsg,
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeSheet(result.incomeId);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = ref.watch(homeClockNowProvider);
+    final identity = _resolveHouseholdIdentity(ref);
+    final providerCategories = ref.watch(v3IncomeCategoriesProvider);
+    final categories = buildIncomeCategoryList(
+      customCategories: <String>[
+        ...providerCategories,
+        ..._localCustomCategories,
+        _category,
+      ],
+    );
+
+    final title = _isMonthly ? 'New income' : 'One-time income';
+    final subtitle = _isMonthly
+        ? 'Add it once. Cove does the rest.'
+        : 'Freelance, a bonus, rent: add it any day.';
+    final whoseDisplay =
+        _whose == V3IncomeWhose.partner ? identity.otherPersonName : 'You';
+    final visibilityDisplay = _visibility == IncomeVisibility.total
+        ? 'Only the total'
+        : 'The amount';
+
+    return V3IncomeSheetShell(
+      key: V3AddIncomeSheet.sheetKey,
+      topTrailing: V3IncomeKindSwitch(
+        selected: _kind,
+        onChanged: _handleSwitchKind,
+      ),
+      hasUnsavedInput: _hasUnsavedInput,
+      onCloseConfirmed: _closeSheet,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: V3Space.xs),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              key: V3AddIncomeSheet.titleKey,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.sheetTopPadding),
+          Text(
+            subtitle,
+            key: V3AddIncomeSheet.subtitleKey,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3IncomeUnderlineTextField(
+            fieldKey: V3AddIncomeSheet.nameInputKey,
+            capsLabel: 'NAME',
+            semanticLabel: 'Income name',
+            hintText: _category,
+            controller: _nameController,
+            focusNode: _nameFocusNode,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.md),
+          V3IncomeCategoryChips(
+            categories: categories,
+            selectedCategory: _category,
+            onSelectCategory: _handleSelectCategory,
+            onAddCustomCategory: _handleAddCustomCategory,
+            onCustomDraftChanged: (draft) {
+              if (_customCategoryTyping != draft) {
+                setState(() => _customCategoryTyping = draft);
+              }
+            },
+          ),
+          const SizedBox(height: V3Space.md),
+          V3IncomeUnderlineTextField(
+            fieldKey: V3AddIncomeSheet.fromInputKey,
+            capsLabel: 'FROM',
+            semanticLabel: 'From',
+            hintText: _isMonthly ? 'Employer' : 'Who paid you',
+            controller: _fromController,
+            focusNode: _fromFocusNode,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3IncomeAmountField(
+            fieldKey: V3AddIncomeSheet.amountInputKey,
+            capsLabel: _isMonthly ? 'EVERY MONTH' : 'AMOUNT',
+            semanticLabel: _isMonthly ? 'Every month amount' : 'Amount',
+            controller: _amountController,
+            focusNode: _amountFocusNode,
+            largeFigure: true,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.sm),
+          if (_isMonthly) ...[
+            V3IncomeActionRow(
+              rowKey: V3AddIncomeSheet.comesInOnRowKey,
+              label: 'Comes in on',
+              valueText: formatIncomeComesInOnLabel(_dayOfMonth),
+              onTap: () => _openDayOfMonthPicker(today),
+            ),
+            const SizedBox(height: V3Space.md),
+            Text(
+              'HOW IT’S MARKED',
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: 0.0,
+              children: [
+                V3Chip(
+                  key: V3AddIncomeSheet.markedAutoChipKey,
+                  label: 'Auto, on the day',
+                  selected: _markedHow == IncomeMarkedHow.auto,
+                  onSelected: (_) =>
+                      setState(() => _markedHow = IncomeMarkedHow.auto),
+                ),
+                V3Chip(
+                  key: V3AddIncomeSheet.markedManualChipKey,
+                  label: 'I’ll tick it',
+                  selected: _markedHow == IncomeMarkedHow.manual,
+                  onSelected: (_) =>
+                      setState(() => _markedHow = IncomeMarkedHow.manual),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.gridGap),
+          ] else ...[
+            V3IncomeActionRow(
+              rowKey: V3AddIncomeSheet.comesInOnRowKey,
+              label: resolveAddOneTimeDateRowTitle(
+                selectedDate: _effectiveReceivedOn(today),
+                today: today,
+              ),
+              valueText: formatAddOneTimeDateLabel(
+                selectedDate: _effectiveReceivedOn(today),
+                today: today,
+              ),
+              onTap: () => _openReceivedOnPicker(today),
+            ),
+            const SizedBox(height: V3Space.gridGap),
+          ],
+          // Note (`V3.3c` item 2): "Goes into" / "+ Add account" (Phase 5) is
+          // intentionally omitted here.
+          V3IncomeActionRow(
+            rowKey: V3AddIncomeSheet.whoseRowKey,
+            label: 'Whose',
+            valueText: whoseDisplay,
+            showTopBorder: true,
+            expanded: _whoseExpanded,
+            onTap: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _whoseExpanded = !_whoseExpanded);
+            },
+          ),
+          if (_whoseExpanded)
+            Padding(
+              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+              child: Wrap(
+                spacing: V3Space.sm,
+                runSpacing: 0.0,
+                children: [
+                  V3Chip(
+                    key: V3AddIncomeSheet.whoseChipKey(V3IncomeWhose.you),
+                    label: 'You',
+                    selected: _whose == V3IncomeWhose.you,
+                    onSelected: (_) => setState(() {
+                      _whose = V3IncomeWhose.you;
+                      _whoseExpanded = false;
+                    }),
+                  ),
+                  V3Chip(
+                    key: V3AddIncomeSheet.whoseChipKey(V3IncomeWhose.partner),
+                    label: identity.otherPersonName,
+                    selected: _whose == V3IncomeWhose.partner,
+                    onSelected: (_) => setState(() {
+                      _whose = V3IncomeWhose.partner;
+                      _whoseExpanded = false;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          if (_isMonthly) ...[
+            V3IncomeActionRow(
+              rowKey: V3AddIncomeSheet.startsRowKey,
+              label: 'Starts',
+              valueText: formatIncomeShortWeekdayDate(
+                _effectiveStartsOn(today),
+                referenceYear: today.year,
+              ),
+              showTopBorder: true,
+              onTap: () => _openStartsPicker(today),
+            ),
+            V3IncomeActionRow(
+              rowKey: V3AddIncomeSheet.visibilityRowKey,
+              label: '${identity.otherPersonName} sees',
+              valueText: visibilityDisplay,
+              showTopBorder: true,
+              expanded: _visibilityExpanded,
+              onTap: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _visibilityExpanded = !_visibilityExpanded);
+              },
+            ),
+            if (_visibilityExpanded)
+              Padding(
+                padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+                child: Wrap(
+                  spacing: V3Space.sm,
+                  runSpacing: 0.0,
+                  children: [
+                    V3Chip(
+                      key: V3AddIncomeSheet.visibilityChipKey(
+                        IncomeVisibility.amount,
+                      ),
+                      label: 'The amount',
+                      selected: _visibility == IncomeVisibility.amount,
+                      onSelected: (_) => setState(() {
+                        _visibility = IncomeVisibility.amount;
+                        _visibilityExpanded = false;
+                      }),
+                    ),
+                    V3Chip(
+                      key: V3AddIncomeSheet.visibilityChipKey(
+                        IncomeVisibility.total,
+                      ),
+                      label: 'Only the total',
+                      selected: _visibility == IncomeVisibility.total,
+                      onSelected: (_) => setState(() {
+                        _visibility = IncomeVisibility.total;
+                        _visibilityExpanded = false;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: V3Space.navPadding),
+            V3InlineMonoText(
+              key: V3AddIncomeSheet.helperLineKey,
+              text: formatNewMonthlyHelperLine(
+                markedHow: _markedHow,
+                dayOfMonth: _dayOfMonth,
+                visibility: _visibility,
+                otherPersonName: identity.otherPersonName,
+              ),
+              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoSmall.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
+              ),
+            ),
+          ],
+          // Note (`V3.3c` item 2): "Put some aside? Optional" and goal chips
+          // (Phase 6) are intentionally omitted here.
+          const SizedBox(height: V3Space.pickerSectionTop),
+          Text(
+            'OPTIONAL',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xxs),
+          V3IncomeActionRow(
+            rowKey: V3AddIncomeSheet.noteRowKey,
+            label: 'Note',
+            valueText: _noteDraft.trim().isNotEmpty ? _noteDraft.trim() : 'Add',
+            isPlaceholder: _noteDraft.trim().isEmpty,
+            onTap: _openNoteSheet,
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3Button.primary(
+            key: V3AddIncomeSheet.saveButtonKey,
+            label: 'Save income',
+            expand: true,
+            onPressed: _canSave ? _handleSave : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 2. EDIT SALARY SHEET (`V3.3c` items 2, 3, 5)
+// =============================================================================
+
+/// Edit monthly salary bottom sheet (`V3.3c` item 3; Figma `486:12515` &
+/// `486:13026`):
+///
+/// - Same fields as `New income · Every month`, replacing `"Starts"` with
+///   `"New amount from"` (defaulting to the next payday, displayed as
+///   `"Sun 1 Nov · next payday"`).
+/// - Helper line built from real previous month & scheduled amount:
+///   `"October stays ₹3.2L. Past months keep their income."`
+/// - Omits `"Goes into"` / `"+ Add account"` (Phase 5) and omits the SIP raise
+///   offer card (`"Your pay goes up ₹20K ... Put half, ₹10K, into a SIP"`,
+///   Phase 6), while saving raises as a new dated [LocalIncomeAmounts] row so
+///   past months stay untouched.
+/// - Primary `"Save changes"` button + `"Stop this salary"` burnt text button
+///   with `"Stop this salary?"` confirmation and `3.2 s` `Undo` toast.
+class V3EditSalarySheet extends ConsumerStatefulWidget {
+  static const ValueKey<String> sheetKey =
+      ValueKey<String>('v3_edit_salary_sheet');
+  static const ValueKey<String> titleKey =
+      ValueKey<String>('v3_edit_salary_title');
+  static const ValueKey<String> nameInputKey =
+      ValueKey<String>('v3_edit_salary_name_input');
+  static const ValueKey<String> fromInputKey =
+      ValueKey<String>('v3_edit_salary_from_input');
+  static const ValueKey<String> amountInputKey =
+      ValueKey<String>('v3_edit_salary_amount_input');
+  static const ValueKey<String> comesInOnRowKey =
+      ValueKey<String>('v3_edit_salary_comes_in_on_row');
+  static const ValueKey<String> markedAutoChipKey =
+      ValueKey<String>('v3_edit_salary_marked_auto');
+  static const ValueKey<String> markedManualChipKey =
+      ValueKey<String>('v3_edit_salary_marked_manual');
+  static const ValueKey<String> whoseRowKey =
+      ValueKey<String>('v3_edit_salary_whose_row');
+  static const ValueKey<String> newAmountFromRowKey =
+      ValueKey<String>('v3_edit_salary_new_amount_from_row');
+  static const ValueKey<String> visibilityRowKey =
+      ValueKey<String>('v3_edit_salary_visibility_row');
+  static const ValueKey<String> pastMonthsLineKey =
+      ValueKey<String>('v3_edit_salary_past_months_line');
+  static const ValueKey<String> noteRowKey =
+      ValueKey<String>('v3_edit_salary_note_row');
+  static const ValueKey<String> saveButtonKey =
+      ValueKey<String>('v3_edit_salary_save_button');
+  static const ValueKey<String> stopButtonKey =
+      ValueKey<String>('v3_edit_salary_stop_button');
+
+  static ValueKey<String> whoseChipKey(V3IncomeWhose whose) =>
+      ValueKey<String>('v3_edit_salary_whose_${whose.name}');
+
+  static ValueKey<String> visibilityChipKey(IncomeVisibility v) =>
+      ValueKey<String>('v3_edit_salary_visibility_${v.name}');
+
+  final LocalIncome income;
+  final List<LocalIncomeAmount> existingAmounts;
+
+  /// Optional initial amount text override for golden previews (e.g. `'3,40,000'`
+  /// matching Figma `486:12515`).
+  final String? initialRawAmountOverride;
+  final BuildContext? hostContext;
+  final V3ToastHostState? toastHost;
+  final ValueChanged<bool>? onClose;
+
+  const V3EditSalarySheet({
+    super.key,
+    required this.income,
+    required this.existingAmounts,
+    this.initialRawAmountOverride,
+    this.hostContext,
+    this.toastHost,
+    this.onClose,
+  });
+
+  static Future<bool> show({
+    required BuildContext context,
+    required LocalIncome income,
+    required List<LocalIncomeAmount> existingAmounts,
+    V3ToastHostState? toastHost,
+  }) async {
+    final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
+    final result = await V3Sheet.show<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'Dismiss edit salary',
+      builder: (dialogContext) => _buildIncomeModalBackdrop(
+        dialogContext: dialogContext,
+        scrimKeyName: 'v3_edit_salary_scrim_tap',
+        sheet: V3EditSalarySheet(
+          income: income,
+          existingAmounts: existingAmounts,
+          hostContext: context,
+          toastHost: resolvedToastHost,
+          onClose: (changed) => Navigator.of(dialogContext).pop(changed),
+        ),
+      ),
+    );
+    return result == true;
+  }
+
+  @override
+  ConsumerState<V3EditSalarySheet> createState() => _V3EditSalarySheetState();
+}
+
+class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
+  late final TextEditingController _nameController;
+  late final FocusNode _nameFocusNode;
+  late final TextEditingController _fromController;
+  late final FocusNode _fromFocusNode;
+  late final TextEditingController _amountController;
+  late final FocusNode _amountFocusNode;
+
+  late final double _initialScheduledAmount;
+  late String _category;
+  final List<String> _localCustomCategories = <String>[];
+  String _customCategoryTyping = '';
+
+  late int _dayOfMonth;
+  late IncomeMarkedHow _markedHow;
+  V3IncomeWhose? _whoseOverride;
+  DateTime? _customNewAmountFrom;
+  late IncomeVisibility _visibility;
+  late String _noteDraft;
+
+  bool _whoseExpanded = false;
+  bool _visibilityExpanded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = ref.read(homeClockNowProvider);
+    final curMonth = formatIncomeMonthKey(now);
+    final currentScheduled = resolveIncomeAmountForMonth(
+          income: widget.income,
+          month: curMonth,
+          amounts: widget.existingAmounts,
+        ) ??
+        widget.existingAmounts.lastOrNull?.amount ??
+        0.0;
+    _initialScheduledAmount = currentScheduled;
+
+    _category = normalizeIncomeCategory(
+      widget.income.category,
+      fallbackKind: IncomeKind.monthly,
+    );
+    _nameController = TextEditingController(text: widget.income.name);
+    _fromController = TextEditingController(text: widget.income.source);
+    _amountController = TextEditingController(
+      text: widget.initialRawAmountOverride ??
+          formatV3IncomeInitialAmount(currentScheduled),
+    );
+
+    _nameFocusNode = FocusNode()..addListener(_onFocusChange);
+    _fromFocusNode = FocusNode()..addListener(_onFocusChange);
+    _amountFocusNode = FocusNode()..addListener(_onFocusChange);
+
+    _dayOfMonth = widget.income.dayOfMonth ?? 1;
+    _markedHow = IncomeMarkedHow.fromWire(widget.income.markedHow);
+    _visibility = IncomeVisibility.fromWire(widget.income.visibility);
+    _noteDraft = widget.income.note ?? '';
+  }
+
+  void _onFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nameFocusNode.dispose();
+    _fromController.dispose();
+    _fromFocusNode.dispose();
+    _amountController.dispose();
+    _amountFocusNode.dispose();
+    super.dispose();
+  }
+
+  double get _amount => parseV3IncomeInputAmount(_amountController.text);
+
+  bool get _hasPositiveAmount => moneyAmountInPaise(_amount) > 0;
+
+  bool get _canSave =>
+      !_saving && _hasPositiveAmount && isValidIncomeDayOfMonth(_dayOfMonth);
+
+  V3IncomeWhose _initialWhose({
+    required String viewerUserId,
+    required String partnerUserId,
+    required String viewerProfileName,
+    required String otherPersonName,
+  }) {
+    final byViewer = isIncomeEarnedByViewer(
+      widget.income,
+      currentUserId: viewerUserId,
+      partnerUserId: partnerUserId,
+      viewerProfileName: viewerProfileName,
+      partnerProfileName: otherPersonName,
+    );
+    return byViewer ? V3IncomeWhose.you : V3IncomeWhose.partner;
+  }
+
+  DateTime _defaultNewAmountFrom(DateTime today) {
+    return computeDefaultNewAmountFromDate(
+      today: today,
+      dayOfMonth: _dayOfMonth,
+      existingAmounts: widget.existingAmounts,
+    );
+  }
+
+  DateTime _effectiveNewAmountFrom(DateTime today) {
+    if (_customNewAmountFrom != null) {
+      return incomeCalendarDateUtc(_customNewAmountFrom!);
+    }
+    return _defaultNewAmountFrom(today);
+  }
+
+  bool _computeHasUnsavedChanges({
+    required DateTime today,
+    required V3IncomeWhose initialWhose,
+  }) {
+    final resolvedName = _nameController.text.trim().isNotEmpty
+        ? _nameController.text.trim()
+        : _category;
+    if (resolvedName != widget.income.name.trim()) return true;
+    if (_category.toLowerCase() != widget.income.category.trim().toLowerCase()) {
+      return true;
+    }
+    if (_fromController.text.trim() != widget.income.source.trim()) return true;
+    if (!areSameMoneyAmounts(_amount, _initialScheduledAmount)) return true;
+    if (_dayOfMonth != (widget.income.dayOfMonth ?? 1)) return true;
+    if (_markedHow != IncomeMarkedHow.fromWire(widget.income.markedHow)) {
+      return true;
+    }
+    if ((_whoseOverride ?? initialWhose) != initialWhose) return true;
+    if (_customNewAmountFrom != null &&
+        incomeCalendarDateUtc(_customNewAmountFrom!) !=
+            _defaultNewAmountFrom(today)) {
+      return true;
+    }
+    if (_visibility != IncomeVisibility.fromWire(widget.income.visibility)) {
+      return true;
+    }
+    if (_noteDraft.trim() != (widget.income.note ?? '').trim()) return true;
+    if (_customCategoryTyping.trim().isNotEmpty) return true;
+    return false;
+  }
+
+  void _closeSheet([bool changed = false]) {
+    if (widget.onClose != null) {
+      widget.onClose!(changed);
+    } else {
+      Navigator.of(context).pop(changed);
+    }
+  }
+
+  void _handleAddCustomCategory(String rawCat) {
+    final normalized = normalizeIncomeCategory(
+      rawCat,
+      fallbackKind: IncomeKind.monthly,
+    );
+    setState(() {
+      if (!_localCustomCategories.any(
+        (c) => c.toLowerCase() == normalized.toLowerCase(),
+      )) {
+        _localCustomCategories.add(normalized);
+      }
+      _category = normalized;
+    });
+    unawaited(
+      ref.read(customIncomeCategoriesProvider.notifier).addCategory(normalized),
+    );
+  }
+
+  Future<void> _openDayOfMonthPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await V3IncomeDayOfMonthPickerSheet.show(
+      context: context,
+      initialDay: _dayOfMonth,
+      today: today,
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _dayOfMonth = picked);
+  }
+
+  Future<void> _openNewAmountFromPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final defaultNext = _defaultNewAmountFrom(today);
+    final minAllowed = computeEarliestNewAmountFromDate(widget.existingAmounts);
+    final picked = await V3IncomeDatePickerSheet.show(
+      context: context,
+      title: 'New amount from',
+      initialDate: _effectiveNewAmountFrom(today),
+      today: today,
+      earliestAllowedDate: minAllowed,
+      shortcuts: <V3IncomeDateShortcut>[
+        V3IncomeDateShortcut(
+          label:
+              'Next payday · ${formatIncomeDayMon(defaultNext, referenceYear: today.year)}',
+          date: defaultNext,
+        ),
+      ],
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _customNewAmountFrom = picked);
+  }
+
+  Future<void> _openNoteSheet() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final result = await V3IncomeNoteSheet.show(
+      context: context,
+      initialNote: _noteDraft,
+    );
+    if (!mounted || result == null) return;
+    setState(() => _noteDraft = result);
+  }
+
+  Future<void> _handleSaveChanges() async {
+    if (!_canSave) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final today = ref.read(homeClockNowProvider);
+    final identity = _resolveHouseholdIdentity(ref);
+    final initWhose = _initialWhose(
+      viewerUserId: identity.viewerUserId,
+      partnerUserId: identity.partnerUserId,
+      viewerProfileName: identity.viewerProfileName,
+      otherPersonName: identity.otherPersonName,
+    );
+    final selectedWhose = _whoseOverride ?? initWhose;
+    final whoUserId = selectedWhose == V3IncomeWhose.partner
+        ? identity.partnerUserId
+        : identity.viewerUserId;
+
+    final effectiveFromDate = _effectiveNewAmountFrom(today);
+    final effectiveFromKey = formatIncomeDateKey(effectiveFromDate);
+    final amt = _amount;
+    final cleanName = _nameController.text.trim();
+    final cleanFrom = _fromController.text.trim();
+    final cleanNote = _noteDraft.trim();
+
+    LocalIncomeAmount? currentAtTarget;
+    for (final row in widget.existingAmounts) {
+      if (row.effectiveFrom.compareTo(effectiveFromKey) <= 0) {
+        if (currentAtTarget == null ||
+            row.effectiveFrom.compareTo(currentAtTarget.effectiveFrom) >= 0) {
+          currentAtTarget = row;
+        }
+      }
+    }
+    currentAtTarget ??= widget.existingAmounts.lastOrNull;
+    final amountChanged = currentAtTarget == null ||
+        !areSameMoneyAmounts(currentAtTarget.amount, amt);
+
+    setState(() => _saving = true);
+    try {
+      final result =
+          await ref.read(incomeControllerProvider).editMonthlyIncome(
+                id: widget.income.id,
+                name: cleanName.isNotEmpty ? cleanName : _category,
+                category: _category,
+                source: cleanFrom,
+                whoUserId: whoUserId,
+                dayOfMonth: _dayOfMonth,
+                markedHow: _markedHow,
+                visibility: _visibility,
+                note: cleanNote.isNotEmpty ? cleanNote : null,
+                clearNote: cleanNote.isEmpty && widget.income.note != null,
+                amount: amt,
+                newAmountFrom: effectiveFromKey,
+                nowOverride: today,
+              );
+
+      if (!mounted) return;
+      final toastMsg = amountChanged
+          ? 'From ${formatIncomeDayMon(effectiveFromDate, referenceYear: today.year)}: ₹${formatCoveAmount(amt)} a month'
+          : 'Saved changes';
+      showV3IncomeToast(
+        context: widget.hostContext ?? context,
+        toastHost: widget.toastHost,
+        message: toastMsg,
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeSheet(true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _handleStopSalary() async {
+    if (_saving) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final confirmed = await V3StopSalaryConfirmSheet.show(context);
+    if (!confirmed || !mounted) return;
+
+    final today = ref.read(homeClockNowProvider);
+    final stopDate = computeDefaultStopSalaryDate(
+      income: widget.income,
+      today: today,
+    );
+
+    setState(() => _saving = true);
+    try {
+      final result = await ref.read(incomeControllerProvider).stopIncome(
+            id: widget.income.id,
+            stoppedOn: formatIncomeDateKey(stopDate),
+            nowOverride: today,
+          );
+      if (!mounted) return;
+      final monthName = fullSpendMonthName(stopDate.month);
+      showV3IncomeToast(
+        context: widget.hostContext ?? context,
+        toastHost: widget.toastHost,
+        message: 'Salary stopped from $monthName',
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeSheet(true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = ref.watch(homeClockNowProvider);
+    final identity = _resolveHouseholdIdentity(ref);
+    final initWhose = _initialWhose(
+      viewerUserId: identity.viewerUserId,
+      partnerUserId: identity.partnerUserId,
+      viewerProfileName: identity.viewerProfileName,
+      otherPersonName: identity.otherPersonName,
+    );
+    final effectiveWhose = _whoseOverride ?? initWhose;
+    final whoseDisplay = effectiveWhose == V3IncomeWhose.partner
+        ? identity.otherPersonName
+        : 'You';
+    final visibilityDisplay = _visibility == IncomeVisibility.total
+        ? 'Only the total'
+        : 'The amount';
+
+    final providerCategories = ref.watch(v3IncomeCategoriesProvider);
+    final categories = buildIncomeCategoryList(
+      customCategories: <String>[
+        ...providerCategories,
+        ..._localCustomCategories,
+        _category,
+      ],
+    );
+
+    final defaultNextPayday = _defaultNewAmountFrom(today);
+    final effectiveNewFrom = _effectiveNewAmountFrom(today);
+    final pastMonthsLine = formatEditSalaryPastMonthsLine(
+      income: widget.income,
+      existingAmounts: widget.existingAmounts,
+      newAmountFrom: effectiveNewFrom,
+      today: today,
+    );
+    final hasUnsavedChanges = _computeHasUnsavedChanges(
+      today: today,
+      initialWhose: initWhose,
+    );
+
+    return V3IncomeSheetShell(
+      key: V3EditSalarySheet.sheetKey,
+      hasUnsavedInput: hasUnsavedChanges,
+      onCloseConfirmed: () => _closeSheet(false),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: V3Space.xs),
+          Semantics(
+            header: true,
+            child: Text(
+              'Edit salary',
+              key: V3EditSalarySheet.titleKey,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.sheetTopPadding),
+          Text(
+            'A raise or a new job? Change it here.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3IncomeUnderlineTextField(
+            fieldKey: V3EditSalarySheet.nameInputKey,
+            capsLabel: 'NAME',
+            semanticLabel: 'Income name',
+            hintText: _category,
+            controller: _nameController,
+            focusNode: _nameFocusNode,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.md),
+          V3IncomeCategoryChips(
+            categories: categories,
+            selectedCategory: _category,
+            onSelectCategory: (cat) => setState(() => _category = cat),
+            onAddCustomCategory: _handleAddCustomCategory,
+            onCustomDraftChanged: (draft) {
+              if (_customCategoryTyping != draft) {
+                setState(() => _customCategoryTyping = draft);
+              }
+            },
+          ),
+          const SizedBox(height: V3Space.md),
+          V3IncomeUnderlineTextField(
+            fieldKey: V3EditSalarySheet.fromInputKey,
+            capsLabel: 'FROM',
+            semanticLabel: 'From',
+            hintText: 'Employer',
+            controller: _fromController,
+            focusNode: _fromFocusNode,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3IncomeAmountField(
+            fieldKey: V3EditSalarySheet.amountInputKey,
+            capsLabel: 'EVERY MONTH',
+            semanticLabel: 'Every month amount',
+            controller: _amountController,
+            focusNode: _amountFocusNode,
+            largeFigure: false,
+            onChanged: (_) => setState(() {}),
+          ),
+          // Note (`V3.3c` item 3): The SIP raise card ("Your pay goes up ₹20K ...
+          // Put half, ₹10K, into a SIP") is deferred to Phase 6 and omitted here.
+          const SizedBox(height: V3Space.sm),
+          V3IncomeActionRow(
+            rowKey: V3EditSalarySheet.comesInOnRowKey,
+            label: 'Comes in on',
+            valueText: formatIncomeComesInOnLabel(_dayOfMonth),
+            onTap: () => _openDayOfMonthPicker(today),
+          ),
+          const SizedBox(height: V3Space.md),
+          Text(
+            'HOW IT’S MARKED',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            runSpacing: 0.0,
+            children: [
+              V3Chip(
+                key: V3EditSalarySheet.markedAutoChipKey,
+                label: 'Auto, on the day',
+                selected: _markedHow == IncomeMarkedHow.auto,
+                onSelected: (_) =>
+                    setState(() => _markedHow = IncomeMarkedHow.auto),
+              ),
+              V3Chip(
+                key: V3EditSalarySheet.markedManualChipKey,
+                label: 'I’ll tick it',
+                selected: _markedHow == IncomeMarkedHow.manual,
+                onSelected: (_) =>
+                    setState(() => _markedHow = IncomeMarkedHow.manual),
+              ),
+            ],
+          ),
+          const SizedBox(height: V3Space.gridGap),
+          // Note (`V3.3c` item 2): "Goes into" / "+ Add account" (Phase 5) is
+          // intentionally omitted here.
+          V3IncomeActionRow(
+            rowKey: V3EditSalarySheet.whoseRowKey,
+            label: 'Whose',
+            valueText: whoseDisplay,
+            showTopBorder: true,
+            expanded: _whoseExpanded,
+            onTap: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _whoseExpanded = !_whoseExpanded);
+            },
+          ),
+          if (_whoseExpanded)
+            Padding(
+              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+              child: Wrap(
+                spacing: V3Space.sm,
+                runSpacing: 0.0,
+                children: [
+                  V3Chip(
+                    key: V3EditSalarySheet.whoseChipKey(V3IncomeWhose.you),
+                    label: 'You',
+                    selected: effectiveWhose == V3IncomeWhose.you,
+                    onSelected: (_) => setState(() {
+                      _whoseOverride = V3IncomeWhose.you;
+                      _whoseExpanded = false;
+                    }),
+                  ),
+                  V3Chip(
+                    key: V3EditSalarySheet.whoseChipKey(V3IncomeWhose.partner),
+                    label: identity.otherPersonName,
+                    selected: effectiveWhose == V3IncomeWhose.partner,
+                    onSelected: (_) => setState(() {
+                      _whoseOverride = V3IncomeWhose.partner;
+                      _whoseExpanded = false;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          V3IncomeActionRow(
+            rowKey: V3EditSalarySheet.newAmountFromRowKey,
+            label: 'New amount from',
+            valueText: formatIncomeNewAmountFromLabel(
+              selectedDate: effectiveNewFrom,
+              defaultNextPayday: defaultNextPayday,
+              referenceYear: today.year,
+            ),
+            showTopBorder: true,
+            onTap: () => _openNewAmountFromPicker(today),
+          ),
+          V3IncomeActionRow(
+            rowKey: V3EditSalarySheet.visibilityRowKey,
+            label: '${identity.otherPersonName} sees',
+            valueText: visibilityDisplay,
+            showTopBorder: true,
+            expanded: _visibilityExpanded,
+            onTap: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _visibilityExpanded = !_visibilityExpanded);
+            },
+          ),
+          if (_visibilityExpanded)
+            Padding(
+              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+              child: Wrap(
+                spacing: V3Space.sm,
+                runSpacing: 0.0,
+                children: [
+                  V3Chip(
+                    key: V3EditSalarySheet.visibilityChipKey(
+                      IncomeVisibility.amount,
+                    ),
+                    label: 'The amount',
+                    selected: _visibility == IncomeVisibility.amount,
+                    onSelected: (_) => setState(() {
+                      _visibility = IncomeVisibility.amount;
+                      _visibilityExpanded = false;
+                    }),
+                  ),
+                  V3Chip(
+                    key: V3EditSalarySheet.visibilityChipKey(
+                      IncomeVisibility.total,
+                    ),
+                    label: 'Only the total',
+                    selected: _visibility == IncomeVisibility.total,
+                    onSelected: (_) => setState(() {
+                      _visibility = IncomeVisibility.total;
+                      _visibilityExpanded = false;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: V3Space.navPadding),
+          V3InlineMonoText(
+            key: V3EditSalarySheet.pastMonthsLineKey,
+            text: pastMonthsLine,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.graphite,
+            ),
+          ),
+          const SizedBox(height: V3Space.pickerSectionTop),
+          Text(
+            'OPTIONAL',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xxs),
+          V3IncomeActionRow(
+            rowKey: V3EditSalarySheet.noteRowKey,
+            label: 'Note',
+            valueText: _noteDraft.trim().isNotEmpty ? _noteDraft.trim() : 'Add',
+            isPlaceholder: _noteDraft.trim().isEmpty,
+            onTap: _openNoteSheet,
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3Button.primary(
+            key: V3EditSalarySheet.saveButtonKey,
+            label: 'Save changes',
+            expand: true,
+            onPressed: _canSave ? _handleSaveChanges : null,
+          ),
+          const SizedBox(height: V3Space.sm),
+          V3IncomeDangerTextButton(
+            buttonKey: V3EditSalarySheet.stopButtonKey,
+            label: 'Stop this salary',
+            onPressed: _saving ? null : _handleStopSalary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 3. EDIT A ONE-TIME INCOME SHEET (`V3.3c` items 2, 4, 5)
+// =============================================================================
+
+/// Edit one-time income bottom sheet (`V3.3c` item 4; Figma `486:13195` &
+/// `wave1.js:386-404`):
+///
+/// - Top-right `"<OWNER> · <D MON>"` uppercase caption (`"YOU · 21 OCT"`).
+/// - Title: real `income.name` (`"Logo for Ria’s café"`).
+/// - Subtitle: `"Freelance from Ria’s café. Change it, or delete it if it didn’t come in."`
+///   built from real `category` + `source`.
+/// - Fields: `AMOUNT` and `Came in on` (omitting `GOES INTO` / `+ Add account`
+///   until Phase 5).
+/// - Buttons: `"Save changes"` (`V3Button.primary`) and `"Delete this income"`
+///   (writes `LocalDeletedTombstones` via `IncomeController.deleteOneTimeIncome`
+///   with `3.2 s` `Undo` toast).
+class V3EditOneTimeIncomeSheet extends ConsumerStatefulWidget {
+  static const ValueKey<String> sheetKey =
+      ValueKey<String>('v3_edit_one_time_income_sheet');
+  static const ValueKey<String> topMetaKey =
+      ValueKey<String>('v3_edit_one_time_top_meta');
+  static const ValueKey<String> titleKey =
+      ValueKey<String>('v3_edit_one_time_title');
+  static const ValueKey<String> subtitleKey =
+      ValueKey<String>('v3_edit_one_time_subtitle');
+  static const ValueKey<String> amountInputKey =
+      ValueKey<String>('v3_edit_one_time_amount_input');
+  static const ValueKey<String> cameInOnRowKey =
+      ValueKey<String>('v3_edit_one_time_came_in_on_row');
+  static const ValueKey<String> saveButtonKey =
+      ValueKey<String>('v3_edit_one_time_save_button');
+  static const ValueKey<String> deleteButtonKey =
+      ValueKey<String>('v3_edit_one_time_delete_button');
+
+  final LocalIncome income;
+  final List<LocalIncomeAmount> existingAmounts;
+  final BuildContext? hostContext;
+  final V3ToastHostState? toastHost;
+  final ValueChanged<bool>? onClose;
+
+  const V3EditOneTimeIncomeSheet({
+    super.key,
+    required this.income,
+    required this.existingAmounts,
+    this.hostContext,
+    this.toastHost,
+    this.onClose,
+  });
+
+  static Future<bool> show({
+    required BuildContext context,
+    required LocalIncome income,
+    required List<LocalIncomeAmount> existingAmounts,
+    V3ToastHostState? toastHost,
+  }) async {
+    final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
+    final result = await V3Sheet.show<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'Dismiss edit one-time income',
+      builder: (dialogContext) => _buildIncomeModalBackdrop(
+        dialogContext: dialogContext,
+        scrimKeyName: 'v3_edit_one_time_scrim_tap',
+        sheet: V3EditOneTimeIncomeSheet(
+          income: income,
+          existingAmounts: existingAmounts,
+          hostContext: context,
+          toastHost: resolvedToastHost,
+          onClose: (changed) => Navigator.of(dialogContext).pop(changed),
+        ),
+      ),
+    );
+    return result == true;
+  }
+
+  @override
+  ConsumerState<V3EditOneTimeIncomeSheet> createState() =>
+      _V3EditOneTimeIncomeSheetState();
+}
+
+class _V3EditOneTimeIncomeSheetState
+    extends ConsumerState<V3EditOneTimeIncomeSheet> {
+  late final double _initialAmount;
+  late final DateTime _initialDate;
+  late final TextEditingController _amountController;
+  late final FocusNode _amountFocusNode;
+  late DateTime _selectedDate;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = ref.read(homeClockNowProvider);
+    _initialAmount = widget.existingAmounts.lastOrNull?.amount ?? 0.0;
+    final rawReceived = widget.income.receivedOn;
+    _initialDate = (rawReceived != null && isValidIncomeDateKey(rawReceived))
+        ? parseIncomeDateKey(rawReceived)
+        : incomeCalendarDateUtc(now);
+    _selectedDate = _initialDate;
+
+    _amountController = TextEditingController(
+      text: formatV3IncomeInitialAmount(_initialAmount),
+    );
+    _amountFocusNode = FocusNode()
+      ..addListener(() {
+        if (mounted) setState(() {});
+      });
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _amountFocusNode.dispose();
+    super.dispose();
+  }
+
+  double get _amount => parseV3IncomeInputAmount(_amountController.text);
+
+  bool get _hasPositiveAmount => moneyAmountInPaise(_amount) > 0;
+
+  bool get _canSave => !_saving && _hasPositiveAmount;
+
+  bool get _hasUnsavedChanges {
+    if (!areSameMoneyAmounts(_amount, _initialAmount)) return true;
+    if (incomeCalendarDateUtc(_selectedDate) !=
+        incomeCalendarDateUtc(_initialDate)) {
+      return true;
+    }
+    return false;
+  }
+
+  void _closeSheet([bool changed = false]) {
+    if (widget.onClose != null) {
+      widget.onClose!(changed);
+    } else {
+      Navigator.of(context).pop(changed);
+    }
+  }
+
+  Future<void> _openCameInOnPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final cleanToday = incomeCalendarDateUtc(today);
+    final yesterday = DateTime.utc(
+      cleanToday.year,
+      cleanToday.month,
+      cleanToday.day - 1,
+    );
+    final picked = await V3IncomeDatePickerSheet.show(
+      context: context,
+      title: 'Came in on',
+      initialDate: _selectedDate,
+      today: today,
+      shortcuts: <V3IncomeDateShortcut>[
+        V3IncomeDateShortcut(label: 'Today', date: cleanToday),
+        V3IncomeDateShortcut(label: 'Yesterday', date: yesterday),
+      ],
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _selectedDate = incomeCalendarDateUtc(picked));
+  }
+
+  Future<void> _handleSaveChanges() async {
+    if (!_canSave) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final today = ref.read(homeClockNowProvider);
+    final amt = _amount;
+    final dateKey = formatIncomeDateKey(_selectedDate);
+
+    setState(() => _saving = true);
+    try {
+      final result =
+          await ref.read(incomeControllerProvider).editOneTimeIncome(
+                id: widget.income.id,
+                amount: amt,
+                receivedOn: dateKey,
+                nowOverride: today,
+              );
+      if (!mounted) return;
+      showV3IncomeToast(
+        context: widget.hostContext ?? context,
+        toastHost: widget.toastHost,
+        message: 'Saved changes',
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeSheet(true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _handleDeleteIncome() async {
+    if (_saving) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final today = ref.read(homeClockNowProvider);
+    setState(() => _saving = true);
+    try {
+      final result =
+          await ref.read(incomeControllerProvider).deleteOneTimeIncome(
+                id: widget.income.id,
+                nowOverride: today,
+              );
+      if (!mounted) return;
+      showV3IncomeToast(
+        context: widget.hostContext ?? context,
+        toastHost: widget.toastHost,
+        message: '${widget.income.name} deleted',
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeSheet(true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = ref.watch(homeClockNowProvider);
+    final identity = _resolveHouseholdIdentity(ref);
+    final byViewer = isIncomeEarnedByViewer(
+      widget.income,
+      currentUserId: identity.viewerUserId,
+      partnerUserId: identity.partnerUserId,
+      viewerProfileName: identity.viewerProfileName,
+      partnerProfileName: identity.otherPersonName,
+    );
+    final ownerLabel = byViewer ? 'You' : identity.otherPersonName;
+    final topMeta = formatEditOneTimeTopRightMeta(
+      ownerLabel: ownerLabel,
+      receivedDate: _selectedDate,
+      referenceYear: today.year,
+    );
+    final subtitle = formatEditOneTimeSubtitle(
+      category: widget.income.category,
+      source: widget.income.source,
+    );
+    final dateLabel = formatIncomeDayMon(
+      _selectedDate,
+      referenceYear: today.year,
+    );
+
+    return V3IncomeSheetShell(
+      key: V3EditOneTimeIncomeSheet.sheetKey,
+      topTrailing: Text(
+        topMeta,
+        key: V3EditOneTimeIncomeSheet.topMetaKey,
+        style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+      ),
+      hasUnsavedInput: _hasUnsavedChanges,
+      onCloseConfirmed: () => _closeSheet(false),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: V3Space.xs),
+          Semantics(
+            header: true,
+            child: Text(
+              widget.income.name,
+              key: V3EditOneTimeIncomeSheet.titleKey,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.sheetTopPadding),
+          Text(
+            subtitle,
+            key: V3EditOneTimeIncomeSheet.subtitleKey,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xl),
+          V3IncomeAmountField(
+            fieldKey: V3EditOneTimeIncomeSheet.amountInputKey,
+            capsLabel: 'AMOUNT',
+            semanticLabel: 'Amount',
+            controller: _amountController,
+            focusNode: _amountFocusNode,
+            largeFigure: false,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.sm),
+          V3IncomeActionRow(
+            rowKey: V3EditOneTimeIncomeSheet.cameInOnRowKey,
+            label: 'Came in on',
+            valueText: dateLabel,
+            monoOnlyValue: true,
+            onTap: () => _openCameInOnPicker(today),
+          ),
+          // Note (`V3.3c` item 2): "Goes into" / "+ Add account" (Phase 5) is
+          // intentionally omitted here.
+          const SizedBox(height: V3Space.xl),
+          V3Button.primary(
+            key: V3EditOneTimeIncomeSheet.saveButtonKey,
+            label: 'Save changes',
+            expand: true,
+            onPressed: _canSave ? _handleSaveChanges : null,
+          ),
+          const SizedBox(height: V3Space.sm),
+          V3IncomeDangerTextButton(
+            buttonKey: V3EditOneTimeIncomeSheet.deleteButtonKey,
+            label: 'Delete this income',
+            onPressed: _saving ? null : _handleDeleteIncome,
+          ),
+        ],
+      ),
+    );
+  }
+}

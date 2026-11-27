@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderSliver, RenderSliverOffstage, SliverConstraints, SliverGeometry;
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -337,7 +339,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       ValueListenableBuilder<V3SpendsTab>(
         valueListenable: _selectedTabNotifier,
         child: categoriesSliver,
-        builder: (_, activeTab, child) => SliverOffstage(
+        builder: (_, activeTab, child) => _V3TabOffstageSliver(
           offstage: activeTab != V3SpendsTab.categories,
           sliver: child!,
         ),
@@ -345,7 +347,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       ValueListenableBuilder<V3SpendsTab>(
         valueListenable: _selectedTabNotifier,
         child: dailySliver,
-        builder: (_, activeTab, child) => SliverOffstage(
+        builder: (_, activeTab, child) => _V3TabOffstageSliver(
           offstage: activeTab != V3SpendsTab.daily,
           sliver: child!,
         ),
@@ -353,7 +355,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       ValueListenableBuilder<V3SpendsTab>(
         valueListenable: _selectedTabNotifier,
         child: allSliver,
-        builder: (_, activeTab, child) => SliverOffstage(
+        builder: (_, activeTab, child) => _V3TabOffstageSliver(
           offstage: activeTab != V3SpendsTab.all,
           sliver: child!,
         ),
@@ -1364,5 +1366,54 @@ class V3SpendsEmptyStubSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// [SliverOffstage] subclass for [V3SpendsPage] sub-tabs that keeps a stable
+/// relayout boundary (`parentUsesSize: true`) and preserves the child sliver's
+/// last onstage [SliverConstraints] while offstage unless viewport dimensions
+/// change, avoiding redundant full-subtree relayouts across all three tabs on
+/// every tab switch.
+class _V3TabOffstageSliver extends SliverOffstage {
+  const _V3TabOffstageSliver({
+    required super.offstage,
+    required Widget super.sliver,
+  });
+
+  @override
+  RenderSliverOffstage createRenderObject(BuildContext context) =>
+      _RenderV3TabOffstageSliver(offstage: offstage);
+}
+
+class _RenderV3TabOffstageSliver extends RenderSliverOffstage {
+  _RenderV3TabOffstageSliver({required super.offstage});
+
+  RenderSliver? _laidOutChild;
+  SliverConstraints? _cachedChildConstraints;
+
+  @override
+  void performLayout() {
+    assert(child != null);
+    final currentChild = child!;
+    if (!offstage) {
+      currentChild.layout(constraints, parentUsesSize: true);
+      _laidOutChild = currentChild;
+      _cachedChildConstraints = constraints;
+      geometry = currentChild.geometry;
+      return;
+    }
+    final cached =
+        identical(_laidOutChild, currentChild) ? _cachedChildConstraints : null;
+    final effectiveConstraints = cached != null &&
+            cached.crossAxisExtent == constraints.crossAxisExtent &&
+            cached.viewportMainAxisExtent ==
+                constraints.viewportMainAxisExtent &&
+            cached.axisDirection == constraints.axisDirection
+        ? cached
+        : constraints;
+    currentChild.layout(effectiveConstraints, parentUsesSize: true);
+    _laidOutChild = currentChild;
+    _cachedChildConstraints = effectiveConstraints;
+    geometry = SliverGeometry.zero;
   }
 }
