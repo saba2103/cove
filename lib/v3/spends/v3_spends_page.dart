@@ -15,6 +15,7 @@ import '../charts/v3_arc_gauge.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
+import '../income/v3_income_page.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -89,6 +90,8 @@ class V3SpendsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_spends_budget_setup_stub_sheet');
   static const ValueKey<String> incomeStubSheetKey =
       ValueKey<String>('v3_spends_income_stub_sheet');
+  static const ValueKey<String> debugIncomeEntryKey =
+      ValueKey<String>('v3_spends_debug_income_entry');
 
   static ValueKey<String> tabChipKey(V3SpendsTab tab) =>
       ValueKey<String>('v3_spends_tab_${tab.name}');
@@ -200,13 +203,10 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       widget.onOpenAddIncome!();
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3SpendsEmptyStubSheet(
-        key: V3SpendsPage.incomeStubSheetKey,
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-      ),
+    await V3IncomePage.push(
+      context,
+      hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 
@@ -417,9 +417,24 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
         hasBottomNav: widget.hasBottomNav,
         topPadding: headerTopPad,
         headerGap: V3Space.sheetTopPadding,
-        header: V3PageHeader(
-          title: 'Spends',
-          trailing: _buildMonthPill(context, totals.monthName),
+        header: Builder(
+          builder: (headerCtx) => GestureDetector(
+            key: V3SpendsPage.debugIncomeEntryKey,
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
+            onLongPress: _effectiveDebugMode
+                ? () => V3DebugIncome.pushIfDebug(
+                      headerCtx,
+                      isDebugOverride: _effectiveDebugMode,
+                      hasBottomNav: widget.hasBottomNav,
+                      onSelectNavPlace: widget.onSelectNavPlace,
+                    )
+                : null,
+            child: V3PageHeader(
+              title: 'Spends',
+              trailing: _buildMonthPill(headerCtx, totals.monthName),
+            ),
+          ),
         ),
         body: Builder(
           builder: (bodyCtx) => _V3SpendsDayOneBody(
@@ -448,25 +463,40 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
         hasBottomNav: widget.hasBottomNav,
         topPadding: headerTopPad,
         headerGap: V3Space.sheetTopPadding,
-        header: V3PageHeader(
-          title: 'Spends',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildMonthPill(context, totals.monthName),
-              V3HeaderIconButton(
-                key: V3SpendsPage.searchButtonKey,
-                semanticLabel: 'Search spends',
-                filled: false,
-                onTap: () => _openSearchPage(context),
-                icon: V3Icons.of(
-                  V3IconKey.search,
-                  size: V3Size.navIcon,
-                  color: V3Colors.ink,
-                  excludeFromSemantics: true,
-                ),
+        header: Builder(
+          builder: (headerCtx) => GestureDetector(
+            key: V3SpendsPage.debugIncomeEntryKey,
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
+            onLongPress: _effectiveDebugMode
+                ? () => V3DebugIncome.pushIfDebug(
+                      headerCtx,
+                      isDebugOverride: _effectiveDebugMode,
+                      hasBottomNav: widget.hasBottomNav,
+                      onSelectNavPlace: widget.onSelectNavPlace,
+                    )
+                : null,
+            child: V3PageHeader(
+              title: 'Spends',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildMonthPill(headerCtx, totals.monthName),
+                  V3HeaderIconButton(
+                    key: V3SpendsPage.searchButtonKey,
+                    semanticLabel: 'Search spends',
+                    filled: false,
+                    onTap: () => _openSearchPage(headerCtx),
+                    icon: V3Icons.of(
+                      V3IconKey.search,
+                      size: V3Size.navIcon,
+                      color: V3Colors.ink,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         bodySlivers: [

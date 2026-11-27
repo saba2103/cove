@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sync/db/app_database.dart';
+import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -33,6 +34,20 @@ final v3MoneyLoansSourceProvider = Provider<MoneyLoansSource>((ref) {
 /// goals, and holdings).
 final v3MoneySavingsSourceProvider = Provider<MoneySavingsSource>((ref) {
   return const ZeroMoneySavingsSource();
+});
+
+/// Pluggable list of household savings goals (`V3.3d` item 4 & `V3.3h`).
+///
+/// Stub returning empty (`const <MoneyGoalSummary>[]`) until Phase 6 wires real
+/// Savings goals; tests override this provider to verify both gated states.
+final v3SavingsGoalsProvider = Provider<List<MoneyGoalSummary>>((ref) {
+  return const <MoneyGoalSummary>[];
+});
+
+/// `true` when at least one household savings goal exists (`V3.3d` item 4:
+/// gates `"Give it a job"` on Income, Home payday, and payday notifications).
+final v3HasSavingsGoalsProvider = Provider<bool>((ref) {
+  return ref.watch(v3SavingsGoalsProvider).isNotEmpty;
 });
 
 /// Monthly [MoneyBillsSnapshot] for a given `'YYYY-MM'` [month].
@@ -99,11 +114,26 @@ final v3ActiveMonthSavingsProvider = Provider<MoneySavingsSnapshot>((ref) {
 // 2 & 3. INCOME FIGURES, WHO EARNS WHAT & PAYDAY PROVIDERS (`V3.3b` items 2 & 3)
 // =============================================================================
 
+/// Active-home `LocalIncomes` excluding any income currently held in the
+/// `3.2 s` deferred undo window (`PendingDeleteKind.income`).
+final v3FilteredIncomesProvider = Provider<List<LocalIncome>>((ref) {
+  final incomes =
+      ref.watch(activeHomeIncomesProvider).value ?? const <LocalIncome>[];
+  final pendingIds = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.income),
+  );
+  if (pendingIds.isEmpty || incomes.isEmpty) {
+    return incomes;
+  }
+  return incomes
+      .where((i) => !pendingIds.contains(i.id))
+      .toList(growable: false);
+});
+
 /// Computed [MonthIncomeFigures] for a given `'YYYY-MM'` [month].
 final v3IncomeFiguresForMonthProvider =
     Provider.family<MonthIncomeFigures, String>((ref, month) {
-  final incomes =
-      ref.watch(activeHomeIncomesProvider).value ?? const <LocalIncome>[];
+  final incomes = ref.watch(v3FilteredIncomesProvider);
   final amounts = ref.watch(activeHomeIncomeAmountsProvider).value ??
       const <LocalIncomeAmount>[];
   final receipts = ref.watch(activeHomeIncomeReceiptsProvider).value ??
@@ -161,8 +191,7 @@ final v3CurrentMonthWhoEarnsWhatProvider = Provider<WhoEarnsWhat>((ref) {
 /// Computed [PaydaySummary] (`"Payday in 11 days"`, `"Your pay in ..."`,
 /// `"<Name>’s pay in ..."`, `"Expected in ..."`, `"Next money · Add a date"`).
 final v3PaydayProvider = Provider<PaydaySummary>((ref) {
-  final incomes =
-      ref.watch(activeHomeIncomesProvider).value ?? const <LocalIncome>[];
+  final incomes = ref.watch(v3FilteredIncomesProvider);
   final amounts = ref.watch(activeHomeIncomeAmountsProvider).value ??
       const <LocalIncomeAmount>[];
   final receipts = ref.watch(activeHomeIncomeReceiptsProvider).value ??

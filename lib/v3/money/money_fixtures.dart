@@ -220,6 +220,7 @@ class V3MoneyFixture {
     MoneyBillsSource? billsSource,
     MoneyLoansSource? loansSource,
     MoneySavingsSource? savingsSource,
+    List<MoneyGoalSummary>? goals,
     Set<String> pendingDeleteIncomeIds = const <String>{},
     Set<String> pendingDeleteExpenseIds = const <String>{},
     Set<String> pendingDeleteCommitmentIds = const <String>{},
@@ -239,6 +240,9 @@ class V3MoneyFixture {
         : subscriptions
             .where((s) => !pendingDeleteCommitmentIds.contains(s.id))
             .toList(growable: false);
+
+    final effectiveSelectedMonth = selectedMonth ??
+        (activeMonth != formatBudgetMonthKey(now) ? activeMonth : null);
 
     return <Override>[
       homeClockNowProvider.overrideWithValue(now),
@@ -289,9 +293,9 @@ class V3MoneyFixture {
           .overrideWithValue(pendingDeleteExpenseIds),
       pendingDeleteIdsProvider(PendingDeleteKind.commitment)
           .overrideWithValue(pendingDeleteCommitmentIds),
-      if (selectedMonth != null)
+      if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
-          () => _FixedMoneySelectedMonth(selectedMonth),
+          () => _FixedMoneySelectedMonth(effectiveSelectedMonth),
         ),
       if (billsSource != null)
         v3MoneyBillsSourceProvider.overrideWithValue(billsSource),
@@ -299,6 +303,10 @@ class V3MoneyFixture {
         v3MoneyLoansSourceProvider.overrideWithValue(loansSource),
       if (savingsSource != null)
         v3MoneySavingsSourceProvider.overrideWithValue(savingsSource),
+      if (goals != null)
+        v3SavingsGoalsProvider.overrideWithValue(
+          List<MoneyGoalSummary>.unmodifiable(goals),
+        ),
     ];
   }
 }
@@ -1062,4 +1070,131 @@ abstract final class V3MoneyFixtures {
             ),
           )
           .toList(growable: false);
+}
+
+/// Canonical five-state fixture presets tailored to `V3IncomePage` (`V3.3d`
+/// item 7 & Rule 5):
+/// 1. [today]: two salaries (`₹3,20,000`, `₹1,90,000`) and one freelance
+///    (`₹40,000`) -> `₹5,50,000`, `PAYDAY IN 11 days`.
+/// 2. [dayOne]: zero incomes -> `"Your pay plans the month"` + 3 `START HERE`
+///    cards (`Add your income`, `Ancy adds hers`, `Add one-time money`).
+/// 3. [missedPayment]: `Mon 26 Oct 2026` overdue EMI has no effect on Income ->
+///    renders normal Income view (`₹5,50,000`, `PAYDAY IN 6 days`).
+/// 4. [overBudget]: `Fri 30 Oct 2026` with `₹2,50,000` spend budget so the pay
+///    plan (`₹5,35,217`) overshoots `₹5,10,000` regular pay by `₹25,217`
+///    (`"No job yet"` shows `−₹25.2K` in burnt).
+/// 5. [monthEnd]: `Sun 1 Nov 2026` viewing `'2026-10'` (`activeMonth: '2026-10'`,
+///    the month that just ended: `OCTOBER` `₹5,50,000`, `2 salaries · 1 freelance job`,
+///    with next payday readout).
+abstract final class V3IncomeFixtures {
+  static const double defaultOvershootSpendBudget = 250000.0;
+
+  static const List<MoneyGoalSummary> sampleGoals = <MoneyGoalSummary>[
+    MoneyGoalSummary(
+      id: 'g1',
+      name: 'Emergency fund',
+      targetAmount: 300000,
+      savedAmount: 180000,
+      monthlySip: 15000,
+    ),
+  ];
+
+  static V3MoneyFixture today({
+    String viewerName = 'Saba',
+    String partnerName = 'Ancy',
+    IncomeVisibility partnerSalaryVisibility = IncomeVisibility.amount,
+  }) =>
+      V3MoneyFixtures.today(
+        viewerName: viewerName,
+        partnerName: partnerName,
+        partnerSalaryVisibility: partnerSalaryVisibility,
+      );
+
+  static V3MoneyFixture dayOne({
+    String viewerName = 'Saba',
+    String partnerName = 'Ancy',
+    bool hasPartner = false,
+  }) {
+    final base = V3MoneyFixtures.dayOne(
+      viewerName: viewerName,
+      partnerName: partnerName,
+      hasPartner: hasPartner,
+    );
+    if (hasPartner || partnerName.trim().isEmpty) return base;
+    return V3MoneyFixture(
+      scenario: base.scenario,
+      now: base.now,
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: PartnerProfileState(displayName: partnerName.trim()),
+      hasPartner: false,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: base.subscriptions,
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
+    );
+  }
+
+  static V3MoneyFixture missedPayment({
+    String viewerName = 'Saba',
+    String partnerName = 'Ancy',
+  }) =>
+      V3MoneyFixtures.missedPayment(
+        viewerName: viewerName,
+        partnerName: partnerName,
+      );
+
+  static V3MoneyFixture overBudget({
+    String viewerName = 'Saba',
+    String partnerName = 'Ancy',
+    double spendBudgetOverride = defaultOvershootSpendBudget,
+  }) =>
+      V3MoneyFixtures.overBudget(
+        viewerName: viewerName,
+        partnerName: partnerName,
+        spendBudgetOverride: spendBudgetOverride,
+      );
+
+  static V3MoneyFixture monthEnd({
+    String viewerName = 'Saba',
+    String partnerName = 'Ancy',
+    DateTime? nowOverride,
+  }) {
+    final base = V3MoneyFixtures.monthEnd(
+      viewerName: viewerName,
+      partnerName: partnerName,
+    );
+    return V3MoneyFixture(
+      scenario: V3MoneyScenario.monthEnd,
+      now: nowOverride ?? base.now,
+      activeMonth: '2026-10',
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: base.partnerProfile,
+      hasPartner: base.hasPartner,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: base.subscriptions,
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
+    );
+  }
+
+  static List<V3MoneyFixture> allFiveStates() => <V3MoneyFixture>[
+        today(),
+        dayOne(),
+        missedPayment(),
+        overBudget(),
+        monthEnd(),
+      ];
 }

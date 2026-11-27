@@ -1439,6 +1439,29 @@ class PayPlan {
   List<V3SplitBarItem> toVisibleSplitBarItems() =>
       visibleSlices.map((s) => s.toSplitBarItem()).toList(growable: false);
 
+  /// Staircase items for the Income page's `"WHERE THE PAY GOES"` chart
+  /// (`V3.3d` items 4, 5 & 7):
+  /// - Omits `Savings` while `!hasSavingsData` so the staircase closes up.
+  /// - When [isOverPay] (`overshoot > 0`), `"No job yet"` displays the negative
+  ///   overshoot (`−₹25.2K` via `U+2212`) in [V3Colors.burnt].
+  List<V3SplitBarItem> toIncomePageSplitBarItems() {
+    if (!isOverPay) {
+      return toVisibleSplitBarItems();
+    }
+    return visibleSlices.map((slice) {
+      if (slice.kind == PayPlanSliceKind.noJobYet) {
+        return V3SplitBarItem(
+          label: slice.label,
+          amount: -overshoot,
+          barColor: V3Colors.burnt,
+          ruleColor: V3Colors.burnt,
+          amountColor: V3Colors.burnt,
+        );
+      }
+      return slice.toSplitBarItem();
+    }).toList(growable: false);
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

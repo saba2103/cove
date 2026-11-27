@@ -124,8 +124,9 @@ class V3SplitBars extends StatelessWidget {
     }
 
     final textScaler = MediaQuery.textScalerOf(context);
+    final textScale = textScaler.scale(1.0);
     final textDirection = Directionality.of(context);
-    final totalHeight = (items.length - 1) * stepHeight + bottomTierHeight;
+    final isScaled = textScale > 1.0;
 
     return Semantics(
       container: true,
@@ -139,25 +140,82 @@ class V3SplitBars extends StatelessWidget {
               final width = constraints.maxWidth.isFinite
                   ? constraints.maxWidth
                   : V3Size.contentDesignWidth;
+              final resolvedItems = items
+                  .map(
+                    (item) => _ResolvedSplitItem(
+                      label: item.label.toUpperCase(),
+                      caption: _formatCaption(item),
+                      amount: math.max<double>(0.0, item.amount.toDouble()),
+                      barColor: item.barColor,
+                      ruleColor: item.ruleColor ?? item.barColor,
+                      amountColor: item.amountColor ?? item.barColor,
+                      labelColor: item.labelColor ?? V3Colors.graphite,
+                    ),
+                  )
+                  .toList(growable: false);
+
+              final double effectiveStepHeight;
+              final double effectiveRuleOffset;
+              final double totalHeight;
+              if (!isScaled) {
+                effectiveStepHeight = stepHeight;
+                effectiveRuleOffset = V3Size.todayPillHeight;
+                totalHeight =
+                    (items.length - 1) * stepHeight + bottomTierHeight;
+              } else {
+                var maxHeaderHeight = 0.0;
+                for (final item in resolvedItems) {
+                  final amtP = TextPainter(
+                    text: TextSpan(
+                      text: item.caption,
+                      style: V3Text.monoRow.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    textDirection: textDirection,
+                    textScaler: textScaler,
+                    maxLines: 1,
+                  )..layout(maxWidth: width);
+                  final lblP = TextPainter(
+                    text: TextSpan(
+                      text: item.label,
+                      style: V3Text.tinyCaps,
+                    ),
+                    textDirection: textDirection,
+                    textScaler: textScaler,
+                    maxLines: 1,
+                  )..layout(maxWidth: width);
+                  final stacked =
+                      amtP.width + V3Space.sm + lblP.width > width;
+                  final h = stacked
+                      ? amtP.height + V3Space.xxs + lblP.height
+                      : math.max(amtP.height, lblP.height);
+                  if (h > maxHeaderHeight) {
+                    maxHeaderHeight = h;
+                  }
+                }
+                effectiveRuleOffset = maxHeaderHeight + V3Space.xs;
+                effectiveStepHeight = math.max(
+                  stepHeight,
+                  effectiveRuleOffset + V3Space.md,
+                );
+                final effectiveBottomTier = math.max(
+                  bottomTierHeight,
+                  effectiveRuleOffset + V3Space.gridGap + V3Space.navPadding,
+                );
+                totalHeight = (items.length - 1) * effectiveStepHeight +
+                    effectiveBottomTier;
+              }
+
               return CustomPaint(
                 size: Size(width, totalHeight),
                 painter: _V3SplitBarsPainter(
-                  items: items
-                      .map(
-                        (item) => _ResolvedSplitItem(
-                          label: item.label.toUpperCase(),
-                          caption: _formatCaption(item),
-                          amount: math.max<double>(0.0, item.amount.toDouble()),
-                          barColor: item.barColor,
-                          ruleColor: item.ruleColor ?? item.barColor,
-                          amountColor: item.amountColor ?? item.barColor,
-                          labelColor: item.labelColor ?? V3Colors.graphite,
-                        ),
-                      )
-                      .toList(),
+                  items: resolvedItems,
                   explicitTotal: total?.toDouble(),
                   progress: progress,
-                  stepHeight: stepHeight,
+                  stepHeight: effectiveStepHeight,
+                  ruleOffset: effectiveRuleOffset,
+                  isScaled: isScaled,
                   textScaler: textScaler,
                   textDirection: textDirection,
                 ),
@@ -195,6 +253,8 @@ class _V3SplitBarsPainter extends CustomPainter {
   final double? explicitTotal;
   final double progress;
   final double stepHeight;
+  final double ruleOffset;
+  final bool isScaled;
   final TextScaler textScaler;
   final TextDirection textDirection;
 
@@ -203,6 +263,8 @@ class _V3SplitBarsPainter extends CustomPainter {
     required this.explicitTotal,
     required this.progress,
     required this.stepHeight,
+    required this.ruleOffset,
+    required this.isScaled,
     required this.textScaler,
     required this.textDirection,
   });
@@ -229,8 +291,8 @@ class _V3SplitBarsPainter extends CustomPainter {
       cumulativeX += fullSliceWidth;
 
       final tierTop = i * stepHeight;
-      final ruleY = tierTop + V3Size.todayPillHeight; // 22dp below tier top
-      final ticksTop = ruleY + V3Space.navPadding; // 28dp below tier top
+      final ruleY = tierTop + ruleOffset;
+      final ticksTop = ruleY + V3Space.navPadding;
 
       final amountPainter = TextPainter(
         text: TextSpan(
@@ -257,7 +319,13 @@ class _V3SplitBarsPainter extends CustomPainter {
 
       final minHeaderSpan =
           amountPainter.width + V3Space.sm + labelPainter.width;
-      final maxHeaderStart = math.max(0.0, size.width - minHeaderSpan);
+      final stackHeader = isScaled && minHeaderSpan > size.width;
+      final maxHeaderStart = stackHeader
+          ? math.max(
+              0.0,
+              size.width - math.max(amountPainter.width, labelPainter.width),
+            )
+          : math.max(0.0, size.width - minHeaderSpan);
       final headerStart = math.min(sliceStart, maxHeaderStart);
       final ruleStart = math.min(sliceStart, headerStart);
 
@@ -273,6 +341,7 @@ class _V3SplitBarsPainter extends CustomPainter {
           ticksTop: ticksTop,
           amountPainter: amountPainter,
           labelPainter: labelPainter,
+          stackHeader: stackHeader,
         ),
       );
     }
@@ -281,23 +350,39 @@ class _V3SplitBarsPainter extends CustomPainter {
       final t = layouts[i];
       final item = t.item;
 
-      t.amountPainter.paint(
-        canvas,
-        Offset(
-          t.headerStart,
-          math.max(0.0, t.ruleY - t.amountPainter.height - V3Space.xxs),
-        ),
-      );
-      t.labelPainter.paint(
-        canvas,
-        Offset(
-          math.max(
-            t.headerStart + t.amountPainter.width + V3Space.xs,
-            size.width - t.labelPainter.width,
+      if (t.stackHeader) {
+        final labelY = math.max(
+          0.0,
+          t.ruleY - t.labelPainter.height - V3Space.xxs,
+        );
+        final amountY = math.max(
+          0.0,
+          labelY - t.amountPainter.height - V3Space.xxs,
+        );
+        t.amountPainter.paint(canvas, Offset(t.headerStart, amountY));
+        t.labelPainter.paint(
+          canvas,
+          Offset(math.max(0.0, size.width - t.labelPainter.width), labelY),
+        );
+      } else {
+        t.amountPainter.paint(
+          canvas,
+          Offset(
+            t.headerStart,
+            math.max(0.0, t.ruleY - t.amountPainter.height - V3Space.xxs),
           ),
-          math.max(0.0, t.ruleY - t.labelPainter.height - V3Space.xxs),
-        ),
-      );
+        );
+        t.labelPainter.paint(
+          canvas,
+          Offset(
+            math.max(
+              t.headerStart + t.amountPainter.width + V3Space.xs,
+              size.width - t.labelPainter.width,
+            ),
+            math.max(0.0, t.ruleY - t.labelPainter.height - V3Space.xxs),
+          ),
+        );
+      }
 
       // Horizontal 1dp rule from staircase offset to right margin.
       final rulePaint = Paint()
@@ -332,7 +417,7 @@ class _V3SplitBarsPainter extends CustomPainter {
           var tickBottom = size.height;
           for (var m = i + 1; m < layouts.length; m++) {
             final lower = layouts[m];
-            if (lower.headerStart < lower.sliceStart &&
+            if ((lower.headerStart < lower.sliceStart || lower.stackHeader) &&
                 x >= lower.headerStart - V3Space.xs &&
                 x <= lower.sliceStart + V3Space.xxs) {
               tickBottom = math.min(
@@ -359,6 +444,8 @@ class _V3SplitBarsPainter extends CustomPainter {
         oldDelegate.explicitTotal != explicitTotal ||
         oldDelegate.progress != progress ||
         oldDelegate.stepHeight != stepHeight ||
+        oldDelegate.ruleOffset != ruleOffset ||
+        oldDelegate.isScaled != isScaled ||
         oldDelegate.textScaler != textScaler ||
         oldDelegate.textDirection != textDirection;
   }
@@ -375,6 +462,7 @@ class _TierLayout {
   final double ticksTop;
   final TextPainter amountPainter;
   final TextPainter labelPainter;
+  final bool stackHeader;
 
   const _TierLayout({
     required this.item,
@@ -387,5 +475,6 @@ class _TierLayout {
     required this.ticksTop,
     required this.amountPainter,
     required this.labelPainter,
+    required this.stackHeader,
   });
 }

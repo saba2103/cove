@@ -1,6 +1,6 @@
 # Cove v3 Income & Money Maths Architecture (`LocalIncomes` Schema v15 + `lib/v3/money/`)
 
-*Status:* Implemented in `V3.3a`, `V3.3b` & `V3.3c` (Phase 3, shipping in `3.0.0-alpha.3`)  
+*Status:* Implemented in `V3.3a`, `V3.3b`, `V3.3c` & `V3.3d` (Phase 3, shipping in `3.0.0-alpha.3`)  
 *Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/`](../lib/v3/income/), [`lib/v3/money/`](../lib/v3/money/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
 
 ---
@@ -92,3 +92,18 @@ Three tables power household monthly salaries and one-time incomes:
 - **Validation & Deferred Sections**:
   - Requires `amount > 0` and monthly `dayOfMonth` strictly in `1..31`; optional `name` falls back to `category`; closing any sheet with unsaved user edits presents `V3DiscardConfirmSheet` (`"Discard this?"`); every save, stop, and delete shows a `3.2 s` `V3Toast` with `Undo`.
   - Explicitly omitted until later phases (and asserted absent in `test/v3/v3_income_sheets_test.dart`): `"Goes into"` and `"+ Add account"` (Phase 5), `"Put some aside? · Optional"` and goal chips (Phase 6), and the raise SIP offer card (`"Your pay goes up ... Put half ... into a SIP"`, Phase 6).
+
+---
+
+## 8. Income Page & Day One (`V3.3d`, `lib/v3/income/v3_income_page.dart`)
+
+- **Navigation & Pre-`V3.3e` Entry Points**:
+  - `V3IncomePage.push(context)` pushes `V3IncomePage` via `CupertinoPageRoute` while keeping `V3Nav` (`V3NavPlace.money` active) and the detached `burnt` `+` button (`V3AddFlow.show`) in place.
+  - `V3Shell` continues opening `V3SpendsPage` on `V3NavPlace.money` until `V3.3e` ships the Money overview. Until then, `V3IncomePage` is reached from Day-one step `01` (`"Add your income"`) on `V3SpendsPage` and from debug-only `V3DebugIncome.pushIfDebug` entries (`V3SpendsPage.debugIncomeEntryKey` long-press and `V3GalleryScreen.openIncomePageButtonKey`, both hard no-ops when `kDebugMode` / `isDebugOverride` is `false`).
+- **Populated Income View (`Figma 486:12890`)**:
+  - **Header**: `"Income"` (`32dp` Urbanist Bold) + `40×40dp` white circle `+` button (`48×48dp` target, opens `openAddIncome(kind: IncomeKind.monthly)`).
+  - **`"THIS MONTH"` hero (`486:12897`)**: Two `1dp` `V3Colors.ghost` top rules (`213 : 120` split with `20dp` gap), `"THIS MONTH"` (or `"<MONTH>"` uppercase when viewing a completed past month such as `Month end`), `42dp` Regular `SpaceMonoCove` hero via `CoveAmount`, `countLine`, and right-aligned `"PAYDAY IN"` / `"YOUR PAY IN"` / `"<NAME>’S PAY IN"` / `"EXPECTED IN"` / `"NEXT MONEY"` readout from `v3PaydayProvider`.
+  - **`"WHERE IT CAME FROM"` (`486:12905`) & `"ON THE WAY"`**: One `V3Row` per landed income (`"<Name> · <Who>"`, `"<d Mon> · <Source> · Every month"` or `"<d Mon> · <Category> · One-time"`, right-aligned mono amount). Tapping opens `openEditIncome(context, id)`. When `!isViewer && visibility == 'total'`, the row displays `shareOnlyLabel` (`'35%'`) in `V3Colors.graphite` `SpaceMonoCove` (`V3Text.monoAmount`), keeps household totals (`THIS MONTH` and `WHERE THE PAY GOES`) intact, and disables tap-to-edit so the withheld rupee figure cannot be inspected through the edit sheet.
+  - **`"WHERE THE PAY GOES"` (`486:12926`)**: Shows `"₹5.1L salaries a month"` and `V3SplitBars` from `PayPlan.toIncomePageSplitBarItems()`. While `MoneySavingsSource.hasData` is `false` (until Phase 6), the `Savings` bar row is omitted and the staircase closes up (`4` rows, `166dp` height). When `payPlan.isOverPay` (`overshoot > 0`), `"No job yet"` displays `−₹<overshoot>` (`U+2212` minus) in `V3Colors.burnt` with **no** invented prose line beneath the bars (since neither Figma nor the handoff authors an overshoot sentence here). `"Give it a job"` (`burnt` primary) appears only when `v3HasSavingsGoalsProvider` is `true` and `payPlan.hasUnplannedPay`; until Phase 6 supplies goals, `"Change budget"` (opening `V3BudgetSetupSheet` from `V3.2k`) is the sole button and uses the `burnt` primary pill (switching to white `V3Button.secondary` once `"Give it a job"` is shown).
+- **Day-One View (`Figma 486:35726`)**:
+  - Shown when `v3FilteredIncomesProvider` is empty: `"Income"` header (no `+` button), `"Your pay plans the month"`, `"A fixed salary or money that varies. Cove plans around both."`, `"START HERE"`, and three white `r14` cards with `48×48dp` `mist` `r12` `V3Icons` line-icon plates: `01` `"Add your income"` (tappable -> `openAddIncome(kind: IncomeKind.monthly)`), `02` `"<Partner> adds hers"` / `"From her phone, once she joins."` (explicitly non-tappable per `V3.3d` item 6), and `03` `"Add one-time money"` (tappable -> `openAddIncome(kind: IncomeKind.oneTime)`). The `140×140dp` `Illustration · income` slot (`486:35738`) and isometric `icon1/income` art (`486:35753`, `486:35767`) are omitted until Phase 9 artwork lands.

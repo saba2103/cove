@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
 import '../charts/v3_charts.dart';
+import '../income/v3_income_page.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -37,6 +38,9 @@ abstract final class V3DebugGallery {
 /// `V3Nav`, `V3Icons`, and `V3Illustration`) with realistic household fixture
 /// data.
 class V3GalleryScreen extends StatefulWidget {
+  static const ValueKey<String> openIncomePageButtonKey =
+      ValueKey<String>('v3_gallery_open_income_page');
+
   final bool isDebugOverride;
 
   const V3GalleryScreen({
@@ -407,6 +411,16 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
               label: 'Open sample bottom sheet',
               expand: true,
               onPressed: _openSampleSheet,
+            ),
+            const SizedBox(height: V3Space.sm),
+            V3Button.secondary(
+              key: V3GalleryScreen.openIncomePageButtonKey,
+              label: 'Open Income page',
+              expand: true,
+              onPressed: () => V3DebugIncome.pushIfDebug(
+                context,
+                isDebugOverride: widget.isDebugOverride,
+              ),
             ),
             const SizedBox(height: V3Space.sm),
             Row(

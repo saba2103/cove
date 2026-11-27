@@ -478,3 +478,46 @@ class ZeroMoneySavingsSource implements MoneySavingsSource {
     return const MoneySavingsSnapshot.noData();
   }
 }
+
+// =============================================================================
+// 4. SAVINGS GOALS STUB (`V3.3d` item 4 & `V3.3h` — swapped out in Phase 6)
+// =============================================================================
+
+/// Lightweight savings-goal summary used to gate `"Give it a job"` on the
+/// Income page (`V3.3d` item 4), Home payday card, and `V3GiveItAJobSheet`
+/// (`V3.3h`) until Phase 6 introduces the dedicated Goals table.
+@immutable
+class MoneyGoalSummary {
+  final String id;
+  final String name;
+  final double targetAmount;
+  final double savedAmount;
+  final double monthlySip;
+
+  const MoneyGoalSummary({
+    required this.id,
+    required this.name,
+    required this.targetAmount,
+    this.savedAmount = 0.0,
+    this.monthlySip = 0.0,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MoneyGoalSummary &&
+          id == other.id &&
+          name == other.name &&
+          _sourcePaise(targetAmount) == _sourcePaise(other.targetAmount) &&
+          _sourcePaise(savedAmount) == _sourcePaise(other.savedAmount) &&
+          _sourcePaise(monthlySip) == _sourcePaise(other.monthlySip);
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        name,
+        _sourcePaise(targetAmount),
+        _sourcePaise(savedAmount),
+        _sourcePaise(monthlySip),
+      );
+}
