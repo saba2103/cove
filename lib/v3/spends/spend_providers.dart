@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/expenses/expense_controller.dart';
+import '../../features/expenses/monthly_budget_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -411,5 +413,161 @@ final v3ActiveCategoryDetailProvider =
     v3CategoryDetailForMonthProvider(
       (month: month, categoryLabel: categoryLabel),
     ),
+  );
+});
+
+// ============================================================================
+// V3.2j — SEARCH, FILTER & MONTH PICKER PROVIDERS
+// ============================================================================
+
+/// Category options ordered for `Filter spends` (`486:14221`: the eight v3
+/// categories in `V3SpendCategory.filterOrder`, then all others by spend count).
+final v3FilterCategoriesProvider =
+    Provider<List<V3SpendCategoryOption>>((ref) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final custom = ref.watch(customCategoriesProvider);
+  return buildV3FilterCategoryOptions(
+    expenses: allSpends,
+    customCategories: custom,
+  );
+});
+
+/// `PAID WITH` options for `Filter spends` (`486:14221`: `UPI`, `Cash`, `Card`,
+/// `Bank transfer`, plus any custom stored methods).
+final v3FilterPaymentOptionsProvider =
+    Provider<List<V3SpendPaymentFilterOption>>((ref) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  return buildV3FilterPaymentOptions(expenses: allSpends);
+});
+
+/// Shared [V3SpendFilter] state applied to `Search` (`486:14166`) and the
+/// Spends `All` tab (`V3.2j` item 2).
+///
+/// Never alters [v3ActiveMonthSpendTotalsProvider] (`V3SpendsBudgetCard`),
+/// which always reflects the whole viewed month.
+class V3SpendsFilterNotifier extends Notifier<V3SpendFilter> {
+  @override
+  V3SpendFilter build() => const V3SpendFilter();
+
+  void setFilter(V3SpendFilter next) {
+    state = next;
+  }
+
+  void setWho(V3SpendWhoFilter who) {
+    state = state.copyWith(who: who);
+  }
+
+  void setCategory(String? category) {
+    state = state.copyWith(category: category);
+  }
+
+  void setPaymentMethod(String? paymentMethod) {
+    state = state.copyWith(paymentMethod: paymentMethod);
+  }
+
+  void setMonthScope({
+    required V3SpendMonthFilterMode mode,
+    String? specificMonth,
+  }) {
+    state = state.copyWith(
+      monthMode: mode,
+      specificMonth:
+          mode == V3SpendMonthFilterMode.specificMonth ? specificMonth : null,
+    );
+  }
+
+  void setDateRange({DateTime? startDate, DateTime? endDate}) {
+    state = state.copyWith(startDate: startDate, endDate: endDate);
+  }
+
+  void setAmountRange({double? minAmount, double? maxAmount}) {
+    state = state.copyWith(minAmount: minAmount, maxAmount: maxAmount);
+  }
+
+  void clearAll() {
+    state = const V3SpendFilter();
+  }
+}
+
+final v3SpendsFilterProvider =
+    NotifierProvider<V3SpendsFilterNotifier, V3SpendFilter>(
+  V3SpendsFilterNotifier.new,
+);
+
+/// Removable filter chip descriptors (`<Label> ×`) for the Spends `All` tab
+/// when [v3SpendsFilterProvider] has active filters.
+final v3AllTabRemovableChipsProvider =
+    Provider<List<V3RemovableFilterChipSpec>>((ref) {
+  final filter = ref.watch(v3SpendsFilterProvider);
+  final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Partner';
+  return filter.buildRemovableChips(
+    viewedMonth: viewedMonth,
+    partnerLabel: partnerLabel,
+    now: zonedNow,
+  );
+});
+
+/// Filtered newest-first spends for the Spends `All` tab (`V3.2j` item 2).
+final v3FilteredAllTabSpendsProvider = Provider<List<LocalExpense>>((ref) {
+  final filter = ref.watch(v3SpendsFilterProvider);
+  final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
+  if (!filter.hasActiveAllTabFilters(viewedMonth: viewedMonth)) {
+    final monthSpends = ref.watch(v3MonthSpendsProvider(viewedMonth));
+    return sortSpendsByDateDesc(monthSpends);
+  }
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  return filterAndSearchSpends(
+    expenses: allSpends,
+    filter: filter,
+    viewedMonth: viewedMonth,
+    now: now,
+    currentUserId: header.currentUserId,
+    viewerProfileName: header.viewer.name,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Filtered amount-descending spends for `V3SpendsAmountSortedList` when filters
+/// are active alongside `V3SpendsAllSort.amountDesc`.
+final v3FilteredAllTabAmountSortedSpendsProvider =
+    Provider<List<LocalExpense>>((ref) {
+  final filter = ref.watch(v3SpendsFilterProvider);
+  final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
+  if (!filter.hasActiveAllTabFilters(viewedMonth: viewedMonth)) {
+    return ref.watch(v3ActiveBiggestSpendsProvider).allByAmount;
+  }
+  final filtered = ref.watch(v3FilteredAllTabSpendsProvider);
+  return computeBiggestSpends(monthSpends: filtered).allByAmount;
+});
+
+/// Offered months (`<= currentMonth`, current month never blank, future months
+/// excluded, each with its own `V3.2a` historical budget) for
+/// `V3SpendsMonthPickerSheet` (`486:14713`).
+final v3MonthPickerItemsProvider = Provider<List<MonthPickerItem>>((ref) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final budgetRows = ref.watch(activeHomeBudgetMonthsProvider).value ??
+      const <LocalBudgetMonth>[];
+  final homeBudget = ref.watch(
+    activeHomeProvider.select((h) => h.value?.monthlyBudget),
+  );
+  final fallbackBudget = ref.watch(monthlyBudgetProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  return computeMonthPickerItems(
+    expenses: allSpends,
+    budgetRows: budgetRows,
+    now: now,
+    legacyMonthlyBudget: homeBudget ?? fallbackBudget,
+    timeZoneOffset: tzOffset,
   );
 });

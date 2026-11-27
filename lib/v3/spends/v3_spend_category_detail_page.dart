@@ -137,8 +137,12 @@ class _V3SpendCategoryDetailPageState
   }
 
   void _handleNavSelect(BuildContext context, V3NavPlace place) {
+    if (place == V3NavPlace.money) {
+      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
+      Navigator.of(context).maybePop();
+      return;
+    }
     Navigator.of(context).maybePop();
-    if (place == V3NavPlace.money) return;
     if (widget.onSelectNavPlace != null) {
       widget.onSelectNavPlace!(place);
       return;

@@ -356,41 +356,30 @@ void main() {
 
   group('V3SpendsPage — interactions, stubs, scroll-to-top, flag off & a11y', () {
     testWidgets(
-        'month pill opens an empty sheet that says nothing and closes in debug only',
+        'month pill opens V3SpendsMonthPickerSheet in both debug and release builds',
         (tester) async {
       final fixture = V3SpendFixtures.today();
 
-      // 1. Debug mode: opens sheet with zero Text widgets and closes cleanly.
-      await _pumpSpendsShell(
-        tester,
-        fixture: fixture,
-        child: const V3SpendsPage(isDebugBuildOverride: true),
-      );
+      for (final isDebug in <bool>[true, false]) {
+        await _pumpSpendsShell(
+          tester,
+          fixture: fixture,
+          child: V3SpendsPage(isDebugBuildOverride: isDebug),
+        );
 
-      await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
+        await tester.pumpAndSettle();
 
-      final sheetFinder = find.byKey(V3SpendsPage.monthPickerDebugSheetKey);
-      expect(sheetFinder, findsOneWidget);
-      expect(
-        find.descendant(of: sheetFinder, matching: find.byType(Text)),
-        findsNothing,
-      );
+        expect(
+          find.byKey(V3SpendsMonthPickerSheet.sheetKey),
+          findsOneWidget,
+        );
+        expect(find.text('PICK A MONTH'), findsOneWidget);
 
-      await tester.tap(sheetFinder);
-      await tester.pumpAndSettle();
-      expect(sheetFinder, findsNothing);
-
-      // 2. Release mode (`isDebugBuildOverride: false`): never opens empty sheet.
-      await _pumpSpendsShell(
-        tester,
-        fixture: fixture,
-        child: const V3SpendsPage(isDebugBuildOverride: false),
-      );
-
-      await tester.tap(find.byKey(V3SpendsPage.monthPillKey), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3SpendsPage.monthPickerDebugSheetKey), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3SpendsMonthPickerSheet.sheetKey), findsNothing);
+      }
     });
 
     testWidgets(

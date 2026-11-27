@@ -82,13 +82,15 @@ class _V3ShellState extends ConsumerState<V3Shell> {
   }
 
   void _handleSelectPlace(BuildContext context, V3NavPlace place) {
+    if (place == V3NavPlace.money) {
+      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
+    }
     if (widget.v2OverrideChild == null) {
       if (place == V3NavPlace.home && widget.selected == V3NavPlace.home) {
         _scrollToTopIfNeeded(context, _homeScrollController);
       } else if (place == V3NavPlace.money &&
           widget.selected == V3NavPlace.money) {
         _scrollToTopIfNeeded(context, _spendsScrollController);
-        ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
       }
     }
     widget.onSelect(place);

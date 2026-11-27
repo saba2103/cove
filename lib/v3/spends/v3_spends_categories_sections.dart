@@ -872,16 +872,29 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final biggest = ref.watch(v3ActiveBiggestSpendsProvider);
-    final spends = biggest.allByAmount;
+    final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
+    final filter = ref.watch(v3SpendsFilterProvider);
+    final hasActiveFilters =
+        filter.hasActiveAllTabFilters(viewedMonth: viewedMonth);
+    final spends = ref.watch(v3FilteredAllTabAmountSortedSpendsProvider);
     if (spends.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
-          child: Text(
-            'No spends yet.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
+          child: hasActiveFilters
+              ? V3InlineMonoText(
+                  text: '0 spends · ₹0',
+                  proseStyle:
+                      V3Text.secondary.copyWith(color: V3Colors.graphite),
+                  monoStyle: V3Text.monoRow.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: V3Colors.graphite,
+                  ),
+                )
+              : Text(
+                  'No spends yet.',
+                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                ),
         ),
       );
     }

@@ -179,6 +179,18 @@ enum V3SpendCategory {
     V3SpendCategory.travel,
     V3SpendCategory.gifts,
   ];
+
+  /// Chip order on Filter spends (`486:14221` node `486:14242` & `core.js:33`).
+  static const List<V3SpendCategory> filterOrder = <V3SpendCategory>[
+    V3SpendCategory.groceries,
+    V3SpendCategory.eatingOut,
+    V3SpendCategory.home,
+    V3SpendCategory.fuel,
+    V3SpendCategory.pets,
+    V3SpendCategory.travel,
+    V3SpendCategory.health,
+    V3SpendCategory.gifts,
+  ];
 }
 
 /// Predefined legacy v2 categories (`expense_form_sheet.dart`) outside the
@@ -3240,5 +3252,1257 @@ SpendDetailViewData computeSpendDetailViewData({
     deleteSummaryLine: deleteSummaryLine,
     deleteBudgetDropLine: deleteBudgetDropLine,
     affectsPartner: affectsPartner,
+  );
+}
+
+// ============================================================================
+// 9. SEARCH, FILTER & MONTH PICKER (`V3.2j`)
+// ============================================================================
+
+/// Builds the category chip list for `Filter spends` (`486:14221`): the eight
+/// canonical [V3SpendCategory] entries in the frame's order
+/// ([V3SpendCategory.filterOrder]), followed by any unmapped stored or custom
+/// categories ordered by spend count descending (`PROMPTS-V3-PHASE2.md`
+/// Decisions). Unused legacy v2 defaults are omitted so `Filter spends` never
+/// displays dead chips when the household has zero spends in them.
+List<V3SpendCategoryOption> buildV3FilterCategoryOptions({
+  required Iterable<LocalExpense> expenses,
+  Iterable<String> customCategories = const <String>[],
+  Iterable<String> predefinedV2Categories = const <String>[],
+  Set<String> deletedIds = const <String>{},
+}) {
+  final canonicalCounts = <V3SpendCategory, int>{
+    for (final c in V3SpendCategory.values) c: 0,
+  };
+  final otherCounts = <String, int>{};
+
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final canonical = resolveV3SpendCategory(exp.category);
+    if (canonical != null) {
+      canonicalCounts[canonical] = (canonicalCounts[canonical] ?? 0) + 1;
+    } else {
+      final key = cleanExpenseCategoryName(exp.category).toLowerCase();
+      otherCounts[key] = (otherCounts[key] ?? 0) + 1;
+    }
+  }
+
+  final orderedOthers = computeOrderedUnmappedSpendCategories(
+    expenses: expenses,
+    customCategories: customCategories,
+    predefinedV2Categories: predefinedV2Categories,
+    deletedIds: deletedIds,
+  );
+
+  return List<V3SpendCategoryOption>.unmodifiable(<V3SpendCategoryOption>[
+    for (final c in V3SpendCategory.filterOrder)
+      V3SpendCategoryOption(
+        label: c.label,
+        canonical: c,
+        color: c.color,
+        markColor: c.markColor,
+        spendCount: canonicalCounts[c] ?? 0,
+      ),
+    for (final other in orderedOthers)
+      V3SpendCategoryOption(
+        label: other,
+        canonical: null,
+        color: resolveV3SpendCategoryColor(other),
+        markColor: resolveV3SpendCategoryMarkColor(other),
+        spendCount: otherCounts[other.toLowerCase()] ?? 0,
+      ),
+  ]);
+}
+
+/// Canonical normalized key for a stored `LocalExpense.paymentMethod` value.
+String? normalizeSpendPaymentMethodKey(String? rawPaymentMethod) {
+  if (rawPaymentMethod == null) return null;
+  final trimmed = rawPaymentMethod.trim();
+  if (trimmed.isEmpty) return null;
+  final lower = trimmed.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  switch (lower) {
+    case 'upi':
+      return 'upi';
+    case 'cash':
+      return 'cash';
+    case 'card':
+      return 'card';
+    case 'bank_transfer':
+    case 'bank transfer':
+      return 'bank_transfer';
+    default:
+      return lower;
+  }
+}
+
+/// Returns `true` when [rawExpensePaymentMethod] matches [targetFilterKey].
+bool matchesSpendPaymentMethod(
+  String? rawExpensePaymentMethod,
+  String targetFilterKey,
+) {
+  final expKey = normalizeSpendPaymentMethodKey(rawExpensePaymentMethod);
+  final targetKey = normalizeSpendPaymentMethodKey(targetFilterKey);
+  if (targetKey == null) return true;
+  if (expKey == null) return false;
+  return expKey == targetKey;
+}
+
+/// Single `PAID WITH` chip option in `Filter spends` (`486:14221` node `486:14264`).
+@immutable
+class V3SpendPaymentFilterOption {
+  /// Normalized storage/filter key (`'upi'`, `'cash'`, `'card'`, `'bank_transfer'`, ...).
+  final String key;
+
+  /// Human-readable chip label (`'UPI'`, `'Cash'`, `'Card'`, `'Bank transfer'`, ...).
+  final String label;
+
+  const V3SpendPaymentFilterOption({
+    required this.key,
+    required this.label,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is V3SpendPaymentFilterOption &&
+          key == other.key &&
+          label == other.label;
+
+  @override
+  int get hashCode => Object.hash(key, label);
+}
+
+/// Builds the `PAID WITH` options for `Filter spends` (`486:14221`), starting
+/// with the four canonical app payment methods (`UPI`, `Cash`, `Card`,
+/// `Bank transfer` in the frame's order; named cards wait until Phase 5),
+/// followed by any distinct legacy/custom `paymentMethod` values present on
+/// stored day-to-day spends.
+List<V3SpendPaymentFilterOption> buildV3FilterPaymentOptions({
+  required Iterable<LocalExpense> expenses,
+  Set<String> deletedIds = const <String>{},
+}) {
+  const canonical = <V3SpendPaymentFilterOption>[
+    V3SpendPaymentFilterOption(key: 'upi', label: 'UPI'),
+    V3SpendPaymentFilterOption(key: 'cash', label: 'Cash'),
+    V3SpendPaymentFilterOption(key: 'card', label: 'Card'),
+    V3SpendPaymentFilterOption(key: 'bank_transfer', label: 'Bank transfer'),
+  ];
+  final seenKeys = <String>{for (final c in canonical) c.key};
+  final extras = <V3SpendPaymentFilterOption>[];
+
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final normKey = normalizeSpendPaymentMethodKey(exp.paymentMethod);
+    final label = formatSpendPaymentMethodLabel(exp.paymentMethod);
+    if (normKey == null || label == null) continue;
+    if (seenKeys.add(normKey)) {
+      extras.add(V3SpendPaymentFilterOption(key: normKey, label: label));
+    }
+  }
+
+  return List<V3SpendPaymentFilterOption>.unmodifiable(<V3SpendPaymentFilterOption>[
+    ...canonical,
+    ...extras,
+  ]);
+}
+
+/// `WHO` filter choice on `Filter spends` (`486:14221` node `486:14232`).
+enum V3SpendWhoFilter {
+  everyone,
+  you,
+  partner,
+}
+
+/// `MONTH` scope choice on `Filter spends` (`486:14221` node `486:14278`).
+enum V3SpendMonthFilterMode {
+  /// Tracks the currently viewed month on Spends (`October` highlighted by
+  /// default in `486:14221` without adding a redundant chip on the `All` tab).
+  viewedMonth,
+
+  /// Includes matching spends across all months (`Any month` chip in `486:14221`).
+  anyMonth,
+
+  /// Pins filtering to a specific `'YYYY-MM'` month chosen in `Filter spends`.
+  specificMonth,
+}
+
+/// Kind of removable chip rendered above the `All` tab when filters are active
+/// (`V3.2j` item 2).
+enum V3RemovableFilterChipKind {
+  who,
+  category,
+  paymentMethod,
+  month,
+  dateRange,
+  amountRange,
+}
+
+/// Descriptor for one removable filter chip (`<Label> ×`) on the Spends `All` tab.
+@immutable
+class V3RemovableFilterChipSpec {
+  final V3RemovableFilterChipKind kind;
+  final String label;
+  final V3SpendFilter clearedFilter;
+
+  const V3RemovableFilterChipSpec({
+    required this.kind,
+    required this.label,
+    required this.clearedFilter,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is V3RemovableFilterChipSpec &&
+          kind == other.kind &&
+          label == other.label &&
+          clearedFilter == other.clearedFilter;
+
+  @override
+  int get hashCode => Object.hash(kind, label, clearedFilter);
+}
+
+const Object _kFilterUnsetSentinel = Object();
+
+/// Immutable filter state shared by `Filter spends` (`486:14221`), `Search`
+/// (`486:14166`), and the Spends `All` tab (`V3.2j` item 2).
+///
+/// Never affects `V3SpendsBudgetCard` or monthly budget calculations, which
+/// always reflect the whole viewed month (`V3.2j` item 2).
+@immutable
+class V3SpendFilter {
+  final V3SpendWhoFilter who;
+  final String? category;
+  final String? paymentMethod;
+  final V3SpendMonthFilterMode monthMode;
+  final String? specificMonth;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final double? minAmount;
+  final double? maxAmount;
+
+  const V3SpendFilter({
+    this.who = V3SpendWhoFilter.everyone,
+    this.category,
+    this.paymentMethod,
+    this.monthMode = V3SpendMonthFilterMode.viewedMonth,
+    this.specificMonth,
+    this.startDate,
+    this.endDate,
+    this.minAmount,
+    this.maxAmount,
+  });
+
+  V3SpendFilter copyWith({
+    V3SpendWhoFilter? who,
+    Object? category = _kFilterUnsetSentinel,
+    Object? paymentMethod = _kFilterUnsetSentinel,
+    V3SpendMonthFilterMode? monthMode,
+    Object? specificMonth = _kFilterUnsetSentinel,
+    Object? startDate = _kFilterUnsetSentinel,
+    Object? endDate = _kFilterUnsetSentinel,
+    Object? minAmount = _kFilterUnsetSentinel,
+    Object? maxAmount = _kFilterUnsetSentinel,
+  }) {
+    return V3SpendFilter(
+      who: who ?? this.who,
+      category: identical(category, _kFilterUnsetSentinel)
+          ? this.category
+          : category as String?,
+      paymentMethod: identical(paymentMethod, _kFilterUnsetSentinel)
+          ? this.paymentMethod
+          : paymentMethod as String?,
+      monthMode: monthMode ?? this.monthMode,
+      specificMonth: identical(specificMonth, _kFilterUnsetSentinel)
+          ? this.specificMonth
+          : specificMonth as String?,
+      startDate: identical(startDate, _kFilterUnsetSentinel)
+          ? this.startDate
+          : startDate as DateTime?,
+      endDate: identical(endDate, _kFilterUnsetSentinel)
+          ? this.endDate
+          : endDate as DateTime?,
+      minAmount: identical(minAmount, _kFilterUnsetSentinel)
+          ? this.minAmount
+          : minAmount as double?,
+      maxAmount: identical(maxAmount, _kFilterUnsetSentinel)
+          ? this.maxAmount
+          : maxAmount as double?,
+    );
+  }
+
+  /// Resolves the `'YYYY-MM'` month restriction (`null` when across all months).
+  String? resolveEffectiveMonth({required String viewedMonth}) {
+    switch (monthMode) {
+      case V3SpendMonthFilterMode.viewedMonth:
+        return viewedMonth;
+      case V3SpendMonthFilterMode.anyMonth:
+        return null;
+      case V3SpendMonthFilterMode.specificMonth:
+        final m = specificMonth;
+        if (m != null && isValidBudgetMonthKey(m)) return m;
+        return viewedMonth;
+    }
+  }
+
+  /// True when any non-month criterion (`who`, `category`, `paymentMethod`,
+  /// `dateRange`, or `amountRange`) is active.
+  bool get hasActiveNonMonthFilters =>
+      who != V3SpendWhoFilter.everyone ||
+      (category != null && category!.trim().isNotEmpty) ||
+      (paymentMethod != null && paymentMethod!.trim().isNotEmpty) ||
+      startDate != null ||
+      endDate != null ||
+      minAmount != null ||
+      maxAmount != null;
+
+  /// True when at least one removable filter chip should appear on the `All` tab
+  /// while viewing [viewedMonth].
+  bool hasActiveAllTabFilters({required String viewedMonth}) {
+    if (hasActiveNonMonthFilters) return true;
+    if (monthMode == V3SpendMonthFilterMode.anyMonth) return true;
+    if (monthMode == V3SpendMonthFilterMode.specificMonth &&
+        specificMonth != null &&
+        specificMonth != viewedMonth) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Formats the `Who` dropdown chip label on `Search` (`486:14180`).
+  String whoChipLabel({required String partnerLabel}) {
+    final cleanPartner =
+        partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+    switch (who) {
+      case V3SpendWhoFilter.everyone:
+        return 'Everyone';
+      case V3SpendWhoFilter.you:
+        return 'You';
+      case V3SpendWhoFilter.partner:
+        return cleanPartner;
+    }
+  }
+
+  /// Formats the `Category` dropdown chip label on `Search` (`486:14185`).
+  String get categoryChipLabel =>
+      (category != null && category!.trim().isNotEmpty)
+          ? resolveSpendCategoryLabel(category)
+          : 'All categories';
+
+  /// Formats the `Paid with` dropdown chip label on `Search` (`486:14190`).
+  String get paymentChipLabel =>
+      (paymentMethod != null && paymentMethod!.trim().isNotEmpty)
+          ? (formatSpendPaymentMethodLabel(paymentMethod) ?? 'Any account')
+          : 'Any account';
+
+  /// Formats the `Month` dropdown chip label on `Search` (`486:14195`).
+  String monthChipLabel({
+    required String viewedMonth,
+    required DateTime now,
+  }) {
+    if (monthMode == V3SpendMonthFilterMode.anyMonth) {
+      return 'Any month';
+    }
+    final target = resolveEffectiveMonth(viewedMonth: viewedMonth) ?? viewedMonth;
+    return formatSpendMonthTitle(target, referenceYear: now.year);
+  }
+
+  /// Builds the ordered list of removable filter chips (`<Label> ×`) for the
+  /// Spends `All` tab (`V3.2j` item 2; Rule 1: no em/en dashes).
+  List<V3RemovableFilterChipSpec> buildRemovableChips({
+    required String viewedMonth,
+    required String partnerLabel,
+    required DateTime now,
+  }) {
+    final chips = <V3RemovableFilterChipSpec>[];
+    final cleanPartner =
+        partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+
+    if (who != V3SpendWhoFilter.everyone) {
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.who,
+          label: who == V3SpendWhoFilter.you ? 'You' : cleanPartner,
+          clearedFilter: copyWith(who: V3SpendWhoFilter.everyone),
+        ),
+      );
+    }
+
+    if (category != null && category!.trim().isNotEmpty) {
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.category,
+          label: resolveSpendCategoryLabel(category),
+          clearedFilter: copyWith(category: null),
+        ),
+      );
+    }
+
+    if (paymentMethod != null && paymentMethod!.trim().isNotEmpty) {
+      final label = formatSpendPaymentMethodLabel(paymentMethod);
+      if (label != null) {
+        chips.add(
+          V3RemovableFilterChipSpec(
+            kind: V3RemovableFilterChipKind.paymentMethod,
+            label: label,
+            clearedFilter: copyWith(paymentMethod: null),
+          ),
+        );
+      }
+    }
+
+    if (monthMode == V3SpendMonthFilterMode.anyMonth) {
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.month,
+          label: 'Any month',
+          clearedFilter: copyWith(
+            monthMode: V3SpendMonthFilterMode.viewedMonth,
+            specificMonth: null,
+          ),
+        ),
+      );
+    } else if (monthMode == V3SpendMonthFilterMode.specificMonth &&
+        specificMonth != null &&
+        specificMonth != viewedMonth &&
+        isValidBudgetMonthKey(specificMonth!)) {
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.month,
+          label: formatSpendMonthTitle(specificMonth!, referenceYear: now.year),
+          clearedFilter: copyWith(
+            monthMode: V3SpendMonthFilterMode.viewedMonth,
+            specificMonth: null,
+          ),
+        ),
+      );
+    }
+
+    if (startDate != null || endDate != null) {
+      final String rangeLabel;
+      if (startDate != null && endDate != null) {
+        final sStr = _formatFilterDayShort(startDate!, referenceYear: now.year);
+        final eStr = _formatFilterDayShort(endDate!, referenceYear: now.year);
+        rangeLabel = sStr == eStr ? sStr : '$sStr to $eStr';
+      } else if (startDate != null) {
+        rangeLabel =
+            'From ${_formatFilterDayShort(startDate!, referenceYear: now.year)}';
+      } else {
+        rangeLabel =
+            'Up to ${_formatFilterDayShort(endDate!, referenceYear: now.year)}';
+      }
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.dateRange,
+          label: rangeLabel,
+          clearedFilter: copyWith(startDate: null, endDate: null),
+        ),
+      );
+    }
+
+    if (minAmount != null || maxAmount != null) {
+      final String amountLabel;
+      if (minAmount != null && maxAmount != null) {
+        final minStr = '₹${formatCoveAmount(minAmount!)}';
+        final maxStr = '₹${formatCoveAmount(maxAmount!)}';
+        amountLabel = minStr == maxStr ? minStr : '$minStr to $maxStr';
+      } else if (minAmount != null) {
+        amountLabel = '₹${formatCoveAmount(minAmount!)} and up';
+      } else {
+        amountLabel = 'Up to ₹${formatCoveAmount(maxAmount!)}';
+      }
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.amountRange,
+          label: amountLabel,
+          clearedFilter: copyWith(minAmount: null, maxAmount: null),
+        ),
+      );
+    }
+
+    return List<V3RemovableFilterChipSpec>.unmodifiable(chips);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is V3SpendFilter &&
+          who == other.who &&
+          category == other.category &&
+          paymentMethod == other.paymentMethod &&
+          monthMode == other.monthMode &&
+          specificMonth == other.specificMonth &&
+          startDate == other.startDate &&
+          endDate == other.endDate &&
+          minAmount == other.minAmount &&
+          maxAmount == other.maxAmount;
+
+  @override
+  int get hashCode => Object.hash(
+        who,
+        category,
+        paymentMethod,
+        monthMode,
+        specificMonth,
+        startDate,
+        endDate,
+        minAmount,
+        maxAmount,
+      );
+}
+
+String _formatFilterDayShort(DateTime date, {required int referenceYear}) {
+  final base = '${date.day} ${shortSpendMonthName(date.month)}';
+  return date.year == referenceYear ? base : '$base ${date.year}';
+}
+
+/// Formats a canonical `'YYYY-MM'` [month] as `'October'` when in
+/// [referenceYear], or `'December 2025'` when in another calendar year.
+String formatSpendMonthTitle(String month, {required int referenceYear}) {
+  final parsed = parseSpendMonthKey(month);
+  final name = fullSpendMonthName(parsed.month);
+  return parsed.year == referenceYear ? name : '$name ${parsed.year}';
+}
+
+String _normalizeSearchText(String input) {
+  return input
+      .replaceAll('\u2019', "'")
+      .replaceAll('\u2018', "'")
+      .replaceAll('\u02BC', "'")
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+/// Pure local matcher for Spends search (`V3.2j` item 1), checking **title**,
+/// **note**, **category**, and **amount** (Indian-grouped, plain digits, `₹`-prefixed,
+/// and paise forms) case- and apostrophe-insensitively.
+bool matchesSpendSearchQuery(LocalExpense expense, String query) {
+  final normQuery = _normalizeSearchText(query);
+  if (normQuery.isEmpty) return true;
+
+  final titleField = _normalizeSearchText(expense.title);
+  final rawNote = extractExpenseNotes(expense.category);
+  final noteField = rawNote == null ? '' : _normalizeSearchText(rawNote);
+  final categoryLabelField =
+      _normalizeSearchText(resolveSpendCategoryLabel(expense.category));
+  final rawCategoryField =
+      _normalizeSearchText(cleanExpenseCategoryName(expense.category));
+
+  final formattedAmt = formatCoveAmount(expense.amount).toLowerCase();
+  final plainAmt = formattedAmt.replaceAll(',', '');
+  final paise = spendAmountInPaise(expense.amount);
+  final remPaise = paise.abs() % 100;
+  final paddedTwoDec = remPaise > 0
+      ? '${paise.abs() ~/ 100}.${remPaise.toString().padLeft(2, '0')}'
+      : '';
+
+  final fields = <String>[
+    titleField,
+    if (noteField.isNotEmpty) noteField,
+    categoryLabelField,
+    if (rawCategoryField != categoryLabelField) rawCategoryField,
+    formattedAmt,
+    plainAmt,
+    '₹$formattedAmt',
+    '₹$plainAmt',
+    if (paddedTwoDec.isNotEmpty) ...<String>[
+      paddedTwoDec,
+      '₹$paddedTwoDec',
+    ],
+  ];
+
+  bool fieldContains(String needle) {
+    for (final f in fields) {
+      if (f.contains(needle)) return true;
+    }
+    return false;
+  }
+
+  if (fieldContains(normQuery)) return true;
+
+  final tokens = normQuery.split(' ').where((t) => t.isNotEmpty).toList();
+  if (tokens.length <= 1) return false;
+  return tokens.every(fieldContains);
+}
+
+bool _matchesSpendFilterCriteria({
+  required LocalExpense expense,
+  required DateTime zonedDate,
+  required V3SpendFilter filter,
+  required String? effectiveMonth,
+  required String? currentUserId,
+  required String? viewerProfileName,
+}) {
+  if (effectiveMonth != null) {
+    final parsed = parseSpendMonthKey(effectiveMonth);
+    if (zonedDate.year != parsed.year || zonedDate.month != parsed.month) {
+      return false;
+    }
+  }
+
+  if (filter.who != V3SpendWhoFilter.everyone) {
+    final byViewer = isSpendPaidByViewer(
+      expense,
+      currentUserId: currentUserId,
+      viewerName: viewerProfileName,
+    );
+    if (filter.who == V3SpendWhoFilter.you && !byViewer) return false;
+    if (filter.who == V3SpendWhoFilter.partner && byViewer) return false;
+  }
+
+  if (filter.category != null && filter.category!.trim().isNotEmpty) {
+    if (!matchesSpendCategory(expense.category, filter.category!)) {
+      return false;
+    }
+  }
+
+  if (filter.paymentMethod != null && filter.paymentMethod!.trim().isNotEmpty) {
+    if (!matchesSpendPaymentMethod(
+      expense.paymentMethod,
+      filter.paymentMethod!,
+    )) {
+      return false;
+    }
+  }
+
+  if (filter.startDate != null) {
+    final startDay = DateTime(
+      filter.startDate!.year,
+      filter.startDate!.month,
+      filter.startDate!.day,
+    );
+    final expDay = DateTime(zonedDate.year, zonedDate.month, zonedDate.day);
+    if (expDay.isBefore(startDay)) return false;
+  }
+
+  if (filter.endDate != null) {
+    final endDay = DateTime(
+      filter.endDate!.year,
+      filter.endDate!.month,
+      filter.endDate!.day,
+    );
+    final expDay = DateTime(zonedDate.year, zonedDate.month, zonedDate.day);
+    if (expDay.isAfter(endDay)) return false;
+  }
+
+  if (filter.minAmount != null) {
+    if (spendAmountInPaise(expense.amount) <
+        spendAmountInPaise(filter.minAmount!)) {
+      return false;
+    }
+  }
+
+  if (filter.maxAmount != null) {
+    if (spendAmountInPaise(expense.amount) >
+        spendAmountInPaise(filter.maxAmount!)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/// Filters and searches day-to-day spends across [expenses], returning matches
+/// ordered newest-first (`expenseDate` descending, matching `486:14166` and
+/// `spends.js:215`).
+List<LocalExpense> filterAndSearchSpends({
+  required Iterable<LocalExpense> expenses,
+  required V3SpendFilter filter,
+  required String viewedMonth,
+  required DateTime now,
+  required String? currentUserId,
+  String query = '',
+  String? viewerProfileName,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+  bool ignoreMonthScope = false,
+}) {
+  final effectiveMonth = ignoreMonthScope
+      ? null
+      : filter.resolveEffectiveMonth(viewedMonth: viewedMonth);
+
+  final matched = <LocalExpense>[];
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final zoned = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    if (!_matchesSpendFilterCriteria(
+      expense: exp,
+      zonedDate: zoned,
+      filter: filter,
+      effectiveMonth: effectiveMonth,
+      currentUserId: currentUserId,
+      viewerProfileName: viewerProfileName,
+    )) {
+      continue;
+    }
+    if (!matchesSpendSearchQuery(exp, query)) continue;
+    matched.add(exp);
+  }
+  return sortSpendsByDateDesc(matched);
+}
+
+/// Single day group on `Search` (`486:14203`) or cross-month filtered `All` tab.
+@immutable
+class SearchDayGroup {
+  /// Calendar date (`DateTime(year, month, day)`).
+  final DateTime date;
+
+  /// Uppercase day header (`'21 OCT'`, `'12 SEP'`, or `'12 SEP 2025'`).
+  final String headerLabel;
+
+  /// True when [date] matches `now`'s zoned calendar day.
+  final bool isToday;
+
+  /// Sum of [spends] on [date].
+  final double dayTotal;
+
+  /// Matching spends on [date], ordered newest-first.
+  final List<LocalExpense> spends;
+
+  SearchDayGroup({
+    required this.date,
+    required this.headerLabel,
+    required this.isToday,
+    required this.dayTotal,
+    required List<LocalExpense> spends,
+  }) : spends = List<LocalExpense>.unmodifiable(spends);
+}
+
+/// Past-month summary row under `"Earlier"` on `Search` (`486:14215`, `spends.js:222`).
+@immutable
+class SearchEarlierMonthSummary {
+  /// Canonical `'YYYY-MM'` month key.
+  final String month;
+
+  /// Display title (`'September'` or `'December 2025'`).
+  final String monthTitle;
+
+  /// Number of matching spends in [month].
+  final int spendCount;
+
+  /// Sum of matching spends in [month].
+  final double total;
+
+  /// Shared category label when all matching spends in [month] belong to one
+  /// category (`'Fuel'` in `'5 spends · Fuel'`, `486:14217`), else `null`.
+  final String? singleCategoryLabel;
+
+  /// Formatted sub-line (`'5 spends · Fuel'` or `'5 spends'`).
+  final String subline;
+
+  const SearchEarlierMonthSummary({
+    required this.month,
+    required this.monthTitle,
+    required this.spendCount,
+    required this.total,
+    required this.singleCategoryLabel,
+    required this.subline,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchEarlierMonthSummary &&
+          month == other.month &&
+          monthTitle == other.monthTitle &&
+          spendCount == other.spendCount &&
+          spendAmountInPaise(total) == spendAmountInPaise(other.total) &&
+          singleCategoryLabel == other.singleCategoryLabel &&
+          subline == other.subline;
+
+  @override
+  int get hashCode => Object.hash(
+        month,
+        monthTitle,
+        spendCount,
+        spendAmountInPaise(total),
+        singleCategoryLabel,
+        subline,
+      );
+}
+
+/// Complete computed result set for `V3SpendsSearchPage` (`486:14166`).
+@immutable
+class SpendSearchResult {
+  /// Trimmed search query.
+  final String query;
+
+  /// Effective `'YYYY-MM'` month scope (`null` when showing results across all months).
+  final String? effectiveMonth;
+
+  /// True when a non-empty query had `0` matches in `viewedMonth` (under default
+  /// `viewedMonth` mode) and automatically expanded across all months so older
+  /// matching spends render directly as rows (`V3.2j` item 1).
+  final bool expandedToAllMonths;
+
+  /// Primary matching spends ordered newest-first.
+  final List<LocalExpense> matches;
+
+  /// Primary [matches] grouped newest-first by calendar day.
+  final List<SearchDayGroup> dayGroups;
+
+  /// Total rupee sum of [matches].
+  final double total;
+
+  /// Summary caption (`'4 spends · ₹1,200 · all by you'`, or `'0 spends · ₹0'`,
+  /// `486:14201` & `spends.js:214, 220`).
+  final String summaryLine;
+
+  /// Past months strictly before [effectiveMonth] that also have matching spends
+  /// (`486:14215` `"Earlier"`).
+  final List<SearchEarlierMonthSummary> earlierMonths;
+
+  /// Right caption on the `"Earlier"` section header (`'“auto” in past months'`,
+  /// `486:14216` & `spends.js:222`).
+  final String? earlierRightCaption;
+
+  SpendSearchResult({
+    required this.query,
+    required this.effectiveMonth,
+    required this.expandedToAllMonths,
+    required List<LocalExpense> matches,
+    required List<SearchDayGroup> dayGroups,
+    required this.total,
+    required this.summaryLine,
+    required List<SearchEarlierMonthSummary> earlierMonths,
+    required this.earlierRightCaption,
+  })  : matches = List<LocalExpense>.unmodifiable(matches),
+        dayGroups = List<SearchDayGroup>.unmodifiable(dayGroups),
+        earlierMonths = List<SearchEarlierMonthSummary>.unmodifiable(
+          earlierMonths,
+        );
+}
+
+/// Groups an arbitrary newest-first list of day-to-day spends (within a single
+/// month or spanning multiple months/years) into [SearchDayGroup]s.
+List<SearchDayGroup> groupFilteredSpendsByCalendarDayDesc({
+  required Iterable<LocalExpense> spends,
+  required DateTime now,
+  Duration? timeZoneOffset,
+}) {
+  final sorted = sortSpendsByDateDesc(spends);
+  if (sorted.isEmpty) return const <SearchDayGroup>[];
+
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final buckets = <String, List<LocalExpense>>{};
+  final datesByKey = <String, DateTime>{};
+
+  for (final exp in sorted) {
+    final zoned = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final dayDate = DateTime(zoned.year, zoned.month, zoned.day);
+    final key =
+        '${dayDate.year.toString().padLeft(4, '0')}-${dayDate.month.toString().padLeft(2, '0')}-${dayDate.day.toString().padLeft(2, '0')}';
+    datesByKey.putIfAbsent(key, () => dayDate);
+    buckets.putIfAbsent(key, () => <LocalExpense>[]).add(exp);
+  }
+
+  final keysDesc = datesByKey.keys.toList()..sort((a, b) => b.compareTo(a));
+  return List<SearchDayGroup>.unmodifiable(
+    keysDesc.map((key) {
+      final date = datesByKey[key]!;
+      final list = buckets[key]!;
+      final rawTotal = list.fold<double>(0.0, (sum, e) => sum + e.amount);
+      final monUpper = shortSpendMonthName(date.month).toUpperCase();
+      final headerLabel = date.year == zonedNow.year
+          ? '${date.day} $monUpper'
+          : '${date.day} $monUpper ${date.year}';
+      final isToday = date.year == zonedNow.year &&
+          date.month == zonedNow.month &&
+          date.day == zonedNow.day;
+      return SearchDayGroup(
+        date: date,
+        headerLabel: headerLabel,
+        isToday: isToday,
+        dayTotal: spendAmountInPaise(rawTotal) / 100.0,
+        spends: list,
+      );
+    }),
+  );
+}
+
+/// Pure computation of [SpendSearchResult] (`V3.2j` item 1; Figma `486:14166`
+/// and `spends.js:205-225`).
+SpendSearchResult computeSpendSearchResults({
+  required Iterable<LocalExpense> allExpenses,
+  required String query,
+  required V3SpendFilter filter,
+  required String viewedMonth,
+  required DateTime now,
+  required String? currentUserId,
+  String partnerLabel = 'Partner',
+  String? viewerProfileName,
+  bool hasPartner = true,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final trimmedQuery = query.trim();
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final cleanPartner =
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+
+  var effectiveMonth = filter.resolveEffectiveMonth(viewedMonth: viewedMonth);
+  var primaryMatches = filterAndSearchSpends(
+    expenses: allExpenses,
+    filter: filter,
+    viewedMonth: viewedMonth,
+    now: now,
+    currentUserId: currentUserId,
+    query: trimmedQuery,
+    viewerProfileName: viewerProfileName,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+  );
+
+  final allMonthMatches = filterAndSearchSpends(
+    expenses: allExpenses,
+    filter: filter,
+    viewedMonth: viewedMonth,
+    now: now,
+    currentUserId: currentUserId,
+    query: trimmedQuery,
+    viewerProfileName: viewerProfileName,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+    ignoreMonthScope: true,
+  );
+
+  var expandedToAllMonths = false;
+  if (primaryMatches.isEmpty &&
+      allMonthMatches.isNotEmpty &&
+      trimmedQuery.isNotEmpty &&
+      filter.monthMode == V3SpendMonthFilterMode.viewedMonth) {
+    primaryMatches = allMonthMatches;
+    effectiveMonth = null;
+    expandedToAllMonths = true;
+  }
+
+  final dayGroups = groupFilteredSpendsByCalendarDayDesc(
+    spends: primaryMatches,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+  );
+
+  final rawTotal = primaryMatches.fold<double>(0.0, (sum, e) => sum + e.amount);
+  final total = spendAmountInPaise(rawTotal) / 100.0;
+
+  String whoSuffix = '';
+  if (hasPartner && primaryMatches.isNotEmpty) {
+    final firstByViewer = isSpendPaidByViewer(
+      primaryMatches.first,
+      currentUserId: currentUserId,
+      viewerName: viewerProfileName,
+    );
+    final allSamePayer = primaryMatches.every(
+      (e) =>
+          isSpendPaidByViewer(
+            e,
+            currentUserId: currentUserId,
+            viewerName: viewerProfileName,
+          ) ==
+          firstByViewer,
+    );
+    if (allSamePayer) {
+      whoSuffix = ' · all by ${firstByViewer ? 'you' : cleanPartner}';
+    }
+  }
+
+  final countWord = primaryMatches.length == 1 ? 'spend' : 'spends';
+  final summaryLine =
+      '${primaryMatches.length} $countWord · ₹${formatCoveAmount(total)}$whoSuffix';
+
+  final earlierMonths = <SearchEarlierMonthSummary>[];
+  String? earlierRightCaption;
+  final shouldShowEarlier = effectiveMonth != null &&
+      (trimmedQuery.isNotEmpty || filter.hasActiveNonMonthFilters);
+
+  if (shouldShowEarlier) {
+    final byMonth = <String, List<LocalExpense>>{};
+    for (final exp in allMonthMatches) {
+      final zoned = _alignToClockZone(
+        exp.expenseDate,
+        referenceNow: now,
+        timeZoneOffset: timeZoneOffset,
+      );
+      final mKey = formatBudgetMonthKey(zoned);
+      if (mKey.compareTo(effectiveMonth) < 0) {
+        byMonth.putIfAbsent(mKey, () => <LocalExpense>[]).add(exp);
+      }
+    }
+
+    if (byMonth.isNotEmpty) {
+      final monthKeysDesc = byMonth.keys.toList()
+        ..sort((a, b) => b.compareTo(a));
+      for (final mKey in monthKeysDesc) {
+        final list = byMonth[mKey]!;
+        final mRawTotal = list.fold<double>(0.0, (sum, e) => sum + e.amount);
+        final mTotal = spendAmountInPaise(mRawTotal) / 100.0;
+        final categories = <String>{
+          for (final e in list) resolveSpendCategoryLabel(e.category),
+        };
+        final singleCat = categories.length == 1 ? categories.first : null;
+        final nWord = list.length == 1 ? 'spend' : 'spends';
+        final subline = singleCat != null
+            ? '${list.length} $nWord · $singleCat'
+            : '${list.length} $nWord';
+        earlierMonths.add(
+          SearchEarlierMonthSummary(
+            month: mKey,
+            monthTitle:
+                formatSpendMonthTitle(mKey, referenceYear: zonedNow.year),
+            spendCount: list.length,
+            total: mTotal,
+            singleCategoryLabel: singleCat,
+            subline: subline,
+          ),
+        );
+      }
+      earlierRightCaption = trimmedQuery.isNotEmpty
+          ? '“$trimmedQuery” in past months'
+          : 'In past months';
+    }
+  }
+
+  return SpendSearchResult(
+    query: trimmedQuery,
+    effectiveMonth: effectiveMonth,
+    expandedToAllMonths: expandedToAllMonths,
+    matches: primaryMatches,
+    dayGroups: dayGroups,
+    total: total,
+    summaryLine: summaryLine,
+    earlierMonths: earlierMonths,
+    earlierRightCaption: earlierRightCaption,
+  );
+}
+
+/// Colour tone for a row's second-line status in `V3SpendsMonthPickerSheet`
+/// (`486:14713`).
+enum MonthPickerStatusTone {
+  /// Current month (`Now...`) or past month over budget (`V3Colors.burnt`).
+  burnt,
+
+  /// Past month within budget (`V3Colors.goodTextOnBg`, `4.61:1` on `bg`).
+  good,
+
+  /// Unbudgeted past month (`V3Colors.graphite`).
+  neutral,
+}
+
+/// Single month entry in `V3SpendsMonthPickerSheet` (`486:14713`, `V3.2j` item 3).
+@immutable
+class MonthPickerItem {
+  /// Canonical `'YYYY-MM'` month key.
+  final String month;
+
+  /// Display title (`'October'` or `'December 2025'`).
+  final String title;
+
+  /// True when [month] is `now`'s current calendar month.
+  final bool isCurrentMonth;
+
+  /// Total day-to-day spends in [month].
+  final double spent;
+
+  /// Resolved [MonthBudget] for [month] under the `V3.2a` reading rule.
+  final MonthBudget budget;
+
+  /// Computed [MonthSpendTotals] for [month].
+  final MonthSpendTotals totals;
+
+  /// Second-line status copy (`'Now · runs out 27 Oct'`, `'₹3,820 under budget'`,
+  /// `'₹1,200 over budget'`, `'Now · day 1'`, `'Now'`, or `'<n> spends'`).
+  final String statusLine;
+
+  /// Semantic colour tone for [statusLine].
+  final MonthPickerStatusTone statusTone;
+
+  const MonthPickerItem({
+    required this.month,
+    required this.title,
+    required this.isCurrentMonth,
+    required this.spent,
+    required this.budget,
+    required this.totals,
+    required this.statusLine,
+    required this.statusTone,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MonthPickerItem &&
+          month == other.month &&
+          title == other.title &&
+          isCurrentMonth == other.isCurrentMonth &&
+          spendAmountInPaise(spent) == spendAmountInPaise(other.spent) &&
+          budget == other.budget &&
+          totals == other.totals &&
+          statusLine == other.statusLine &&
+          statusTone == other.statusTone;
+
+  @override
+  int get hashCode => Object.hash(
+        month,
+        title,
+        isCurrentMonth,
+        spendAmountInPaise(spent),
+        budget,
+        totals,
+        statusLine,
+        statusTone,
+      );
+}
+
+bool _budgetRowHasActiveBudget(LocalBudgetMonth row) {
+  if (normalizeBudgetTotal(row.total) != null) return true;
+  return decodeBudgetCategoryMap(row.categoryJson).isNotEmpty;
+}
+
+/// Pure computation of [MonthPickerItem]s for `V3SpendsMonthPickerSheet`
+/// (`V3.2j` item 3; Figma `486:14713` & `spends.js:348-357`):
+/// - Includes every month `<= currentMonth` that has day-to-day spends or a
+///   budget (explicit or carried forward from an earlier explicit `LocalBudgetMonths`
+///   row).
+/// - **Current month is never omitted** (`currentMonth` is always offered even
+///   on Day one when no spends or budgets exist yet).
+/// - **Future months (`> currentMonth`) are never offered**.
+/// - Each month resolves its own [MonthBudget] via [resolveBudgetForMonth]
+///   (`V3.2a`), so editing a later month's budget never rewrites an older month.
+List<MonthPickerItem> computeMonthPickerItems({
+  required Iterable<LocalExpense> expenses,
+  required Iterable<LocalBudgetMonth> budgetRows,
+  required DateTime now,
+  double? legacyMonthlyBudget,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final currentMonth = formatBudgetMonthKey(zonedNow);
+
+  final offeredMonths = <String>{currentMonth};
+  String? earliestPositiveBudgetMonth;
+
+  final budgetRowList = budgetRows.toList(growable: false);
+  for (final row in budgetRowList) {
+    if (!isValidBudgetMonthKey(row.month)) continue;
+    if (row.month.compareTo(currentMonth) > 0) continue;
+    if (_budgetRowHasActiveBudget(row)) {
+      offeredMonths.add(row.month);
+      if (earliestPositiveBudgetMonth == null ||
+          row.month.compareTo(earliestPositiveBudgetMonth) < 0) {
+        earliestPositiveBudgetMonth = row.month;
+      }
+    }
+  }
+
+  final validSpends = <LocalExpense>[];
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    validSpends.add(exp);
+    final zoned = _alignToClockZone(
+      exp.expenseDate,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final mKey = formatBudgetMonthKey(zoned);
+    if (mKey.compareTo(currentMonth) <= 0) {
+      offeredMonths.add(mKey);
+    }
+  }
+
+  // Also offer any intermediate month between `earliestPositiveBudgetMonth` and
+  // `currentMonth` whose V3.2a carried-forward budget is active (without ever
+  // fabricating pre-history months from `legacyMonthlyBudget` alone).
+  if (earliestPositiveBudgetMonth != null) {
+    final start = parseSpendMonthKey(earliestPositiveBudgetMonth);
+    var cursor = DateTime(start.year, start.month, 1);
+    final end = DateTime(zonedNow.year, zonedNow.month, 1);
+    while (cursor.isBefore(end)) {
+      final mKey = formatBudgetMonthKey(cursor);
+      if (!offeredMonths.contains(mKey)) {
+        final resolved = resolveBudgetForMonth(
+          month: mKey,
+          rows: budgetRowList,
+          legacyMonthlyBudget: null,
+        );
+        if (resolved.hasTotal || resolved.categories.isNotEmpty) {
+          offeredMonths.add(mKey);
+        }
+      }
+      cursor = DateTime(cursor.year, cursor.month + 1, 1);
+    }
+  }
+
+  final sortedMonthsDesc = offeredMonths.toList()
+    ..sort((a, b) => b.compareTo(a));
+
+  return List<MonthPickerItem>.unmodifiable(
+    sortedMonthsDesc.map((mKey) {
+      final isCurrent = mKey == currentMonth;
+      final monthBudget = resolveBudgetForMonth(
+        month: mKey,
+        rows: budgetRowList,
+        legacyMonthlyBudget: legacyMonthlyBudget,
+      );
+      final totals = computeMonthSpendTotals(
+        month: mKey,
+        expenses: validSpends,
+        monthBudget: monthBudget,
+        now: now,
+        timeZoneOffset: timeZoneOffset,
+        deletedIds: deletedIds,
+      );
+
+      final String statusLine;
+      final MonthPickerStatusTone statusTone;
+
+      if (isCurrent) {
+        statusTone = MonthPickerStatusTone.burnt;
+        if (totals.isOverBudget && totals.ranOutDate != null) {
+          statusLine =
+              'Now · ran out ${totals.ranOutDate!.day} ${totals.monthShort}';
+        } else if (totals.isHeadingOver && totals.runsOutDate != null) {
+          statusLine =
+              'Now · runs out ${totals.runsOutDate!.day} ${totals.monthShort}';
+        } else if (totals.daysElapsed == 1 && totals.spendCount == 0) {
+          statusLine = 'Now · day 1';
+        } else {
+          statusLine = 'Now';
+        }
+      } else if (totals.hasBudget) {
+        if (totals.isOverBudget) {
+          statusTone = MonthPickerStatusTone.burnt;
+          statusLine = '₹${formatCoveAmount(totals.overBy)} over budget';
+        } else {
+          statusTone = MonthPickerStatusTone.good;
+          final underAmt = math.max(0.0, totals.left ?? 0.0);
+          statusLine = '₹${formatCoveAmount(underAmt)} under budget';
+        }
+      } else {
+        statusTone = MonthPickerStatusTone.neutral;
+        final n = totals.spendCount;
+        statusLine = '$n ${n == 1 ? 'spend' : 'spends'}';
+      }
+
+      return MonthPickerItem(
+        month: mKey,
+        title: formatSpendMonthTitle(mKey, referenceYear: zonedNow.year),
+        isCurrentMonth: isCurrent,
+        spent: totals.spent,
+        budget: monthBudget,
+        totals: totals,
+        statusLine: statusLine,
+        statusTone: statusTone,
+      );
+    }),
   );
 }

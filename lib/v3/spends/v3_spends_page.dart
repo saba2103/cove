@@ -25,6 +25,8 @@ import 'v3_spend_detail_page.dart';
 import 'v3_spends_all_tab.dart';
 import 'v3_spends_categories_sections.dart';
 import 'v3_spends_daily_tab.dart';
+import 'v3_spends_month_picker_sheet.dart';
+import 'v3_spends_search_page.dart';
 
 /// Sub-tabs on the v3 Spends page (`486:13469`, `486:13618`, `486:13798`).
 enum V3SpendsTab {
@@ -119,18 +121,54 @@ class V3SpendsPage extends ConsumerStatefulWidget {
 
 class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
   final GlobalKey _tabsHeaderAnchorKey = GlobalKey();
+  final ScrollController _fallbackScrollController = ScrollController();
   late V3SpendsTab _selectedTab = widget.initialTab;
+
+  ScrollController get _effectiveScrollController =>
+      widget.scrollController ?? _fallbackScrollController;
 
   bool get _effectiveDebugMode => widget.isDebugBuildOverride ?? kDebugMode;
 
-  Future<void> _openMonthPickerDebugStub(BuildContext context) async {
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3SpendsEmptyStubSheet(
-        key: V3SpendsPage.monthPickerDebugSheetKey,
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-      ),
+  @override
+  void dispose() {
+    _fallbackScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTopNow() {
+    final controller = _effectiveScrollController;
+    if (controller.hasClients && controller.offset > 0.0) {
+      controller.jumpTo(0.0);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final postController = _effectiveScrollController;
+      if (postController.hasClients && postController.offset > 0.0) {
+        postController.jumpTo(0.0);
+      }
+    });
+  }
+
+  Future<void> _openMonthPicker(BuildContext context) async {
+    final picked = await V3SpendsMonthPickerSheet.show(context: context);
+    if (picked == null || !mounted) return;
+    if (picked.isCurrentMonth) {
+      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
+    } else {
+      ref.read(v3SelectedSpendMonthProvider.notifier).selectMonth(picked.month);
+    }
+    _scrollToTopNow();
+  }
+
+  Future<void> _openSearchPage(BuildContext context) async {
+    if (widget.onOpenSearch != null) {
+      widget.onOpenSearch!();
+      return;
+    }
+    await V3SpendsSearchPage.push(
+      context,
+      hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 
@@ -213,6 +251,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
   }
 
   void _handleSeeAllBiggestSpends(BuildContext context) {
+    ref.read(v3SpendsFilterProvider.notifier).clearAll();
     ref
         .read(v3SpendsAllSortProvider.notifier)
         .setSort(V3SpendsAllSort.amountDesc);
@@ -236,9 +275,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     return V3HeaderMonthPill(
       key: V3SpendsPage.monthPillKey,
       label: monthName,
-      onTap: _effectiveDebugMode
-          ? () => _openMonthPickerDebugStub(context)
-          : null,
+      onTap: () => _openMonthPicker(context),
     );
   }
 
@@ -246,6 +283,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     required V3SpendsTab tab,
     required MonthSpendTotals totals,
     required int categoryCount,
+    required int allTabSpendCount,
   }) {
     switch (tab) {
       case V3SpendsTab.categories:
@@ -257,7 +295,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
         final d = totals.daysElapsed;
         return '$d ${d == 1 ? 'day' : 'days'}';
       case V3SpendsTab.all:
-        final n = totals.spendCount;
+        final n = allTabSpendCount;
         return '$n ${n == 1 ? 'spend' : 'spends'}';
     }
   }
@@ -292,9 +330,23 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String>(v3EffectiveSpendMonthProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        _scrollToTopNow();
+      }
+    });
+
     final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
     final totals = ref.watch(v3ActiveMonthSpendTotalsProvider);
-    final isDayOne = allSpends.isEmpty && !totals.hasBudget;
+    final budgetRows = ref.watch(activeHomeBudgetMonthsProvider).value ??
+        const <LocalBudgetMonth>[];
+    final hasAnyBudgetHistory = budgetRows.any(
+      (r) =>
+          normalizeBudgetTotal(r.total) != null ||
+          decodeBudgetCategoryMap(r.categoryJson).isNotEmpty,
+    );
+    final isDayOne =
+        allSpends.isEmpty && !totals.hasBudget && !hasAnyBudgetHistory;
 
     final topInset = MediaQuery.paddingOf(context).top;
     final headerTopPad = math.max(
@@ -315,7 +367,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
 
       scaffold = V3Scaffold(
         key: V3SpendsPage.pageKey,
-        controller: widget.scrollController,
+        controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: headerTopPad,
         headerGap: V3Space.sheetTopPadding,
@@ -335,10 +387,17 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       final whoSpent = ref.watch(v3ActiveWhoSpentProvider);
       final categoryRows = ref.watch(v3ActiveCategorySpendRowsProvider);
       final headerData = ref.watch(v3HomeHeaderProvider);
+      final filter = ref.watch(v3SpendsFilterProvider);
+      final hasActiveAllFilters =
+          filter.hasActiveAllTabFilters(viewedMonth: totals.month);
+      final allTabSpendCount = (_selectedTab == V3SpendsTab.all &&
+              hasActiveAllFilters)
+          ? ref.watch(v3FilteredAllTabSpendsProvider).length
+          : totals.spendCount;
 
       scaffold = V3Scaffold.slivers(
         key: V3SpendsPage.pageKey,
-        controller: widget.scrollController,
+        controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: headerTopPad,
         headerGap: V3Space.sheetTopPadding,
@@ -352,7 +411,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                 key: V3SpendsPage.searchButtonKey,
                 semanticLabel: 'Search spends',
                 filled: false,
-                onTap: widget.onOpenSearch ?? () {},
+                onTap: () => _openSearchPage(context),
                 icon: V3Icons.of(
                   V3IconKey.search,
                   size: V3Size.navIcon,
@@ -387,6 +446,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                     tab: _selectedTab,
                     totals: totals,
                     categoryCount: categoryRows.length,
+                    allTabSpendCount: allTabSpendCount,
                   ),
                   onSelectTab: (tab) {
                     if (tab == V3SpendsTab.all) {
