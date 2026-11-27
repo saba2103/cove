@@ -7,6 +7,7 @@ import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
 import '../../v3/income/income_data.dart';
+import '../../v3/reports/report_data.dart';
 import '../../v3/spends/budget_months.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
@@ -98,6 +99,11 @@ class LocalStateStoreImpl implements LocalStateStore {
         'income_amount_deleted',
         'income_receipt_updated',
         'income_receipt_deleted',
+        'money_date_mark_updated',
+        'money_date_mark_deleted',
+        'pay_allocation_created',
+        'pay_allocation_updated',
+        'pay_allocation_deleted',
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -1649,6 +1655,265 @@ class LocalStateStoreImpl implements LocalStateStore {
               .go();
           break;
 
+        // --- V3 MONEY DATE MARKS & PAY ALLOCATIONS (schema v16) ---
+        case 'money_date_mark_updated':
+          final markHomeId = (payload['home_id'] as String?) ?? homeId;
+          final markMonth = payload['month'] as String?;
+          final markUserId =
+              (payload['user_id'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['user_id'] as String).trim()
+                  : authorId;
+          if (markHomeId.isEmpty ||
+              markMonth == null ||
+              !isValidBudgetMonthKey(markMonth) ||
+              markUserId.isEmpty) {
+            break;
+          }
+
+          final rawSeenAt = payload['seen_at'] as String?;
+          final seenAt =
+              (rawSeenAt != null ? DateTime.tryParse(rawSeenAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final markTombId = moneyDateMarkTombstoneId(
+            markHomeId,
+            markMonth,
+            markUserId,
+          );
+          final existingMarkTomb = await db.getTombstone(markTombId);
+          if (existingMarkTomb != null) {
+            if (isMoneyDateMarkBlockedByTombstone(
+              tombstoneDeletedAt: existingMarkTomb.deletedAt,
+              incomingSeenAt: seenAt,
+            )) {
+              break;
+            }
+            await db.clearTombstone(markTombId);
+          }
+
+          final existingMark = await db.getMoneyDateMark(
+            markHomeId,
+            markMonth,
+            markUserId,
+          );
+          if (!shouldIncomingMoneyDateMarkWin(
+            existingSeenAt: existingMark?.seenAt,
+            incomingSeenAt: seenAt,
+          )) {
+            break;
+          }
+
+          await db.into(db.localMoneyDateMarks).insertOnConflictUpdate(
+                LocalMoneyDateMarksCompanion.insert(
+                  homeId: markHomeId,
+                  month: markMonth,
+                  userId: markUserId,
+                  seenAt: seenAt,
+                ),
+              );
+          break;
+
+        case 'money_date_mark_deleted':
+          final markHomeId = (payload['home_id'] as String?) ?? homeId;
+          final markMonth = payload['month'] as String?;
+          final markUserId =
+              (payload['user_id'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['user_id'] as String).trim()
+                  : authorId;
+          if (markHomeId.isEmpty ||
+              markMonth == null ||
+              !isValidBudgetMonthKey(markMonth) ||
+              markUserId.isEmpty) {
+            break;
+          }
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingMark = await db.getMoneyDateMark(
+            markHomeId,
+            markMonth,
+            markUserId,
+          );
+          if (!shouldMoneyDateMarkDeleteApply(
+            existingSeenAt: existingMark?.seenAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final markTombId = moneyDateMarkTombstoneId(
+            markHomeId,
+            markMonth,
+            markUserId,
+          );
+          final existingTomb = await db.getTombstone(markTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            markTombId,
+            'money_date_mark',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localMoneyDateMarks)
+                ..where(
+                  (t) =>
+                      t.homeId.equals(markHomeId) &
+                      t.month.equals(markMonth) &
+                      t.userId.equals(markUserId),
+                ))
+              .go();
+          break;
+
+        case 'pay_allocation_created':
+        case 'pay_allocation_updated':
+          final allocId = payload['id'] as String?;
+          final allocHomeId = (payload['home_id'] as String?) ?? homeId;
+          if (allocId == null || allocId.isEmpty || allocHomeId.isEmpty) {
+            break;
+          }
+
+          final rawUpdatedAt =
+              (payload['updated_at'] ?? payload['created_at']) as String?;
+          final updatedAt =
+              (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+          final updatedBy =
+              (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['updated_by'] as String).trim()
+                  : ((payload['created_by'] as String?)?.trim().isNotEmpty ==
+                          true
+                      ? (payload['created_by'] as String).trim()
+                      : authorId);
+
+          final allocTombId = payAllocationTombstoneId(allocId);
+          final existingAllocTomb = await db.getTombstone(allocTombId);
+          if (existingAllocTomb != null) {
+            if (isPayAllocationBlockedByTombstone(
+              tombstoneDeletedAt: existingAllocTomb.deletedAt,
+              incomingUpdatedAt: updatedAt,
+            )) {
+              break;
+            }
+            await db.clearTombstone(allocTombId);
+          }
+
+          final existingAlloc = await db.getPayAllocation(allocId);
+          if (existingAlloc != null &&
+              !shouldIncomingPayAllocationWin(
+                existingUpdatedAt:
+                    existingAlloc.updatedAt ?? existingAlloc.createdAt,
+                existingUpdatedBy:
+                    existingAlloc.updatedBy ?? existingAlloc.createdBy,
+                incomingUpdatedAt: updatedAt,
+                incomingUpdatedBy: updatedBy,
+              )) {
+            break;
+          }
+
+          final allocMonth =
+              (payload['month'] as String?) ?? existingAlloc?.month;
+          if (allocMonth == null || !isValidIncomeMonthKey(allocMonth)) {
+            break;
+          }
+
+          final rawLabel =
+              (payload['label'] as String?) ?? existingAlloc?.label ?? '';
+          final cleanLabel = rawLabel.trim();
+          if (cleanLabel.isEmpty) break;
+
+          final rawAmt = (payload['amount_per_month'] as num?)?.toDouble() ??
+              existingAlloc?.amountPerMonth;
+          if (rawAmt == null || !rawAmt.isFinite || rawAmt <= 0) {
+            break;
+          }
+
+          final rawGoalRef = payload.containsKey('goal_ref')
+              ? payload['goal_ref'] as String?
+              : existingAlloc?.goalRef;
+          final cleanGoalRef =
+              (rawGoalRef != null && rawGoalRef.trim().isNotEmpty)
+                  ? rawGoalRef.trim()
+                  : null;
+
+          final resolvedStatus = PayAllocationStatus.fromWire(
+            (payload['status'] as String?) ?? existingAlloc?.status,
+          );
+
+          final rawCreatedAt = payload['created_at'] as String?;
+          final createdAt = existingAlloc?.createdAt.toUtc() ??
+              ((rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null)
+                      ?.toUtc() ??
+                  updatedAt);
+          final createdBy = existingAlloc?.createdBy ??
+              ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['created_by'] as String).trim()
+                  : authorId);
+
+          await db.into(db.localPayAllocations).insertOnConflictUpdate(
+                LocalPayAllocationsCompanion.insert(
+                  id: allocId,
+                  homeId: allocHomeId,
+                  month: allocMonth,
+                  goalRef: Value(cleanGoalRef),
+                  label: cleanLabel,
+                  amountPerMonth: rawAmt,
+                  status: Value(resolvedStatus.wireValue),
+                  createdAt: createdAt,
+                  createdBy: createdBy,
+                  updatedAt: Value(updatedAt),
+                  updatedBy: Value(updatedBy),
+                ),
+              );
+          break;
+
+        case 'pay_allocation_deleted':
+          final allocId = payload['id'] as String?;
+          if (allocId == null || allocId.isEmpty) break;
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingAlloc = await db.getPayAllocation(allocId);
+          if (!shouldPayAllocationDeleteApply(
+            existingUpdatedAt: existingAlloc == null
+                ? null
+                : (existingAlloc.updatedAt ?? existingAlloc.createdAt),
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final allocTombId = payAllocationTombstoneId(allocId);
+          final existingTomb = await db.getTombstone(allocTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            allocTombId,
+            'pay_allocation',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localPayAllocations)
+                ..where((t) => t.id.equals(allocId)))
+              .go();
+          break;
+
         // --- CHECK-IN REMINDERS ---
         case 'checkin_reminder_added':
         case 'checkin_reminder_updated':
@@ -1804,6 +2069,8 @@ class LocalStateStoreImpl implements LocalStateStore {
   @override
   Future<void> clearAll() async {
     await db.transaction(() async {
+      await db.delete(db.localMoneyDateMarks).go();
+      await db.delete(db.localPayAllocations).go();
       await db.delete(db.localIncomeReceipts).go();
       await db.delete(db.localIncomeAmounts).go();
       await db.delete(db.localIncomes).go();

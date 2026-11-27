@@ -1,7 +1,7 @@
-# Cove v3 Income & Money Maths Architecture (`LocalIncomes` Schema v15 + `lib/v3/money/`)
+# Cove v3 Income, Money Maths & Monthly Reports Architecture (`Schema v15–v16` + `lib/v3/money/` + `lib/v3/reports/`)
 
-*Status:* Implemented in `V3.3a`, `V3.3b`, `V3.3c` & `V3.3d` (Phase 3, shipping in `3.0.0-alpha.3`)  
-*Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/`](../lib/v3/income/), [`lib/v3/money/`](../lib/v3/money/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
+*Status:* Implemented in `V3.3a`–`V3.3f` (Phase 3, shipping in `3.0.0-alpha.3`)  
+*Code:* [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart), [`lib/v3/income/`](../lib/v3/income/), [`lib/v3/money/`](../lib/v3/money/), [`lib/v3/reports/`](../lib/v3/reports/), [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart), [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart)
 
 ---
 
@@ -121,3 +121,31 @@ Three tables power household monthly salaries and one-time incomes:
   - On the current calendar month, the status cards read `v3SpentWidgetDataProvider`, `v3BillsWidgetDataProvider`, and `v3LoanFreeWidgetDataProvider` directly so every figure on Money overview matches Home by construction.
 - **Day-One Progressive Row Hiding & Phase 4 Bridge**:
   - When income, bills, and loans do not all have data yet (and no day-to-day spends exist), `V3MoneyPage` shows the Day-one onboarding (`486:35677`) with zero illustration artwork: `01` `"Add your income"` (`openAddIncome(kind: IncomeKind.monthly)`), `02` `"Add your bills"` (`AddFlow.show(..., kind: AddKind.commitment, presetMonthly: true)`), and `03` `"Add your loans"` (`AddFlow.show(..., kind: AddKind.commitment, presetEmi: true)`). Each row hides immediately as its data appears; when all three have data, `V3MoneyPage` transitions to the normal overview.
+
+---
+
+## 10. Monthly Report Maths, Money Date & Pay Allocations (`V3.3f`, `Schema v16`, `lib/v3/reports/`)
+
+- **Schema v16 (`schemaVersion = 16`, Additive)**:
+  1. **`LocalMoneyDateMarks` (`local_money_date_marks`, PK `(home_id, month, user_id)`)**:
+     - `home_id`, `month` (`'YYYY-MM'`), `user_id`, `seen_at` (`DateTime`). Each person in the home marks a completed month's report seen independently (`"Money date"`).
+  2. **`LocalPayAllocations` (`local_pay_allocations`, PK `id`, index `idx_local_pay_allocations_home` on `home_id`)**:
+     - `id`, `home_id`, `month` (`'YYYY-MM'`), `goal_ref` (nullable text until Phase 6 gives goals IDs), `label`, `amount_per_month` (`REAL`), `status` (`'active' | 'ended'`), `created_at`, `created_by`, plus nullable `updated_at` / `updated_by` for whole-second LWW sync.
+     - Active allocations (`status == 'active' && allocation.month <= targetMonth`) are summed by `computeExtraAllocatedForMonth` (`v3ExtraAllocatedForMonthProvider`) and fed into `v3PayPlanForMonthProvider` -> `computePayPlan(extraAllocatedPerMonth: ...)`, reducing `No job yet` and adding to `Savings` (`V3.3h` writes rows from `"Give it a job"`).
+- **Sync, Relay & Backup (`v16` vs `v15`/`v14`)**:
+  - Synced end-to-end encrypted via `money_date_mark_updated`, `money_date_mark_deleted`, `pay_allocation_created`, `pay_allocation_updated`, and `pay_allocation_deleted` (`LocalOutboxEvents`, `LocalAppliedEvents`, `LocalDeletedTombstones`, silent push in `notify-partner` and `composeNotification`, `SyncEngineImpl.reconcileUnprojectedV16ReportEvents` catch-up, and unapplied relay migration [`supabase/migrations/20261128000000_v3_reports_and_allocations_events.sql`](../supabase/migrations/20261128000000_v3_reports_and_allocations_events.sql)).
+  - Included automatically in `BackupSnapshotService` (`schemaVersion: 16`, 26 tables). Restoring a `v16` backup onto a `v15` or `v14` build is rejected cleanly before opening a transaction (`BackupFormatException('This backup was made by a newer version of Cove. Update the app to restore it.')`).
+- **Pure Report Model (`reportFor(month)`, Never Stored)**:
+  - Computed on the fly in [`lib/v3/reports/report_maths.dart`](../lib/v3/reports/report_maths.dart) (`v3ReportForMonthProvider`) from `V3.2b` spend maths, `V3.3b` income/bills/loans/savings sources, and `V3.2a` `resolveBudgetForMonth`:
+    - *Header*: `stampLabel` (`'1 NOV 2026'`), `title` (`'October'`), `spent`, `budget`, over/under budget status line, difference against the previous month (`"₹6,160 more than September"`, omitted when no previous month has data), and two-part budget bar split.
+    - *What moved*: `Loans left` (down is good), `Saved` (up is good; quiet `₹0` with no delta arrow until Phase 6 supplies data), and `Spent` (compact `CoveAmount` + budget-relative over/under status so the header's month-over-month line is never duplicated, falling back to month-over-month spend change when unbudgeted).
+    - *Income and expenses*: `income`, `expenses` (`spends + bills + loans`), `saved`, 3-part largest-remainder bar, and `"Left ₹1,93,443 · 35%"`.
+    - *Who spent*: per-person rupee total, largest-remainder `%`, and spend count.
+    - *Where it went*: category count, biggest category with share, spend count, and top two repeating merchant/spend titles (`"<A> and <B> most"`, omitted when no title appears `>= 2` times), followed by all remaining categories strictly sorted by amount descending (canonical-8 ordering does not reorder a report).
+    - *Biggest spends*: top three spends with share of all spends — **no** `"Worth it?"` chips and **no** `"Next month’s budget idea uses your answers."` line (POA decision 9).
+    - *Category budgets*: `"Over budget"` (`"<N> categories"`, ordered by overage descending) when any budgeted category went over, or `"Budgets"` (`"All <N> held"`, top 3 tightest remaining margins) when every budgeted category held.
+    - *Next-month suggestion (`"FOR <NEXT MONTH>"`, **inferred**)*: Neither `01-spec/` nor a clean formula in `03-prototype/src/spends.js` (`Math.ceil(sp * 0.76 / 500) * 500` ignores `budget` and suggests lowering budgets for `< 31.6%` overruns) specifies the rule cleanly, so `reportFor` uses the **inferred** rule from `PROMPTS-V3-PHASE3.md`: pick the budgeted category with the highest `spent / budget` ratio strictly `> 1.25` and suggest `roundHalfUp(((budget + spent) / 2) / 500) * 500` (`isRuleInferred: true`).
+    - *Left-over card*: returns `leftOverAmount = max(0, budget - spent)` when the month held; `leftOverCard.isVisible` is gated on `hasGoals` (`v3HasSavingsGoalsProvider`, `false` until Phase 6).
+    - *Money date*: per-person seen status (`"You"`, `"<Partner>: Not yet"`).
+- **Auto-Open Once (`reportToOpenOnce`)**:
+  - On or after the 1st of a month, returns the month that just ended (`previousMonthKey(todayMonth)`) if it had household activity and the current person has neither marked it seen in `LocalMoneyDateMarks` nor dismissed it (`"Later"`, `v3ReportDismissedLaterMonthsProvider`). Past reports always remain reachable from the month picker (`reachableReportMonths`).

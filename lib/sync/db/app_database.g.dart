@@ -12621,6 +12621,969 @@ class LocalIncomeReceiptsCompanion extends UpdateCompanion<LocalIncomeReceipt> {
   }
 }
 
+class $LocalMoneyDateMarksTable extends LocalMoneyDateMarks
+    with TableInfo<$LocalMoneyDateMarksTable, LocalMoneyDateMark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalMoneyDateMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<String> month = GeneratedColumn<String>(
+    'month',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seenAtMeta = const VerificationMeta('seenAt');
+  @override
+  late final GeneratedColumn<DateTime> seenAt = GeneratedColumn<DateTime>(
+    'seen_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [homeId, month, userId, seenAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_money_date_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalMoneyDateMark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('seen_at')) {
+      context.handle(
+        _seenAtMeta,
+        seenAt.isAcceptableOrUnknown(data['seen_at']!, _seenAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seenAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {homeId, month, userId};
+  @override
+  LocalMoneyDateMark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalMoneyDateMark(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      seenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}seen_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalMoneyDateMarksTable createAlias(String alias) {
+    return $LocalMoneyDateMarksTable(attachedDatabase, alias);
+  }
+}
+
+class LocalMoneyDateMark extends DataClass
+    implements Insertable<LocalMoneyDateMark> {
+  final String homeId;
+  final String month;
+  final String userId;
+  final DateTime seenAt;
+  const LocalMoneyDateMark({
+    required this.homeId,
+    required this.month,
+    required this.userId,
+    required this.seenAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    map['month'] = Variable<String>(month);
+    map['user_id'] = Variable<String>(userId);
+    map['seen_at'] = Variable<DateTime>(seenAt);
+    return map;
+  }
+
+  LocalMoneyDateMarksCompanion toCompanion(bool nullToAbsent) {
+    return LocalMoneyDateMarksCompanion(
+      homeId: Value(homeId),
+      month: Value(month),
+      userId: Value(userId),
+      seenAt: Value(seenAt),
+    );
+  }
+
+  factory LocalMoneyDateMark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalMoneyDateMark(
+      homeId: serializer.fromJson<String>(json['homeId']),
+      month: serializer.fromJson<String>(json['month']),
+      userId: serializer.fromJson<String>(json['userId']),
+      seenAt: serializer.fromJson<DateTime>(json['seenAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'homeId': serializer.toJson<String>(homeId),
+      'month': serializer.toJson<String>(month),
+      'userId': serializer.toJson<String>(userId),
+      'seenAt': serializer.toJson<DateTime>(seenAt),
+    };
+  }
+
+  LocalMoneyDateMark copyWith({
+    String? homeId,
+    String? month,
+    String? userId,
+    DateTime? seenAt,
+  }) => LocalMoneyDateMark(
+    homeId: homeId ?? this.homeId,
+    month: month ?? this.month,
+    userId: userId ?? this.userId,
+    seenAt: seenAt ?? this.seenAt,
+  );
+  LocalMoneyDateMark copyWithCompanion(LocalMoneyDateMarksCompanion data) {
+    return LocalMoneyDateMark(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      month: data.month.present ? data.month.value : this.month,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      seenAt: data.seenAt.present ? data.seenAt.value : this.seenAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMoneyDateMark(')
+          ..write('homeId: $homeId, ')
+          ..write('month: $month, ')
+          ..write('userId: $userId, ')
+          ..write('seenAt: $seenAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(homeId, month, userId, seenAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalMoneyDateMark &&
+          other.homeId == this.homeId &&
+          other.month == this.month &&
+          other.userId == this.userId &&
+          other.seenAt == this.seenAt);
+}
+
+class LocalMoneyDateMarksCompanion extends UpdateCompanion<LocalMoneyDateMark> {
+  final Value<String> homeId;
+  final Value<String> month;
+  final Value<String> userId;
+  final Value<DateTime> seenAt;
+  final Value<int> rowid;
+  const LocalMoneyDateMarksCompanion({
+    this.homeId = const Value.absent(),
+    this.month = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.seenAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalMoneyDateMarksCompanion.insert({
+    required String homeId,
+    required String month,
+    required String userId,
+    required DateTime seenAt,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       month = Value(month),
+       userId = Value(userId),
+       seenAt = Value(seenAt);
+  static Insertable<LocalMoneyDateMark> custom({
+    Expression<String>? homeId,
+    Expression<String>? month,
+    Expression<String>? userId,
+    Expression<DateTime>? seenAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (month != null) 'month': month,
+      if (userId != null) 'user_id': userId,
+      if (seenAt != null) 'seen_at': seenAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalMoneyDateMarksCompanion copyWith({
+    Value<String>? homeId,
+    Value<String>? month,
+    Value<String>? userId,
+    Value<DateTime>? seenAt,
+    Value<int>? rowid,
+  }) {
+    return LocalMoneyDateMarksCompanion(
+      homeId: homeId ?? this.homeId,
+      month: month ?? this.month,
+      userId: userId ?? this.userId,
+      seenAt: seenAt ?? this.seenAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<String>(month.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (seenAt.present) {
+      map['seen_at'] = Variable<DateTime>(seenAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMoneyDateMarksCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('month: $month, ')
+          ..write('userId: $userId, ')
+          ..write('seenAt: $seenAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalPayAllocationsTable extends LocalPayAllocations
+    with TableInfo<$LocalPayAllocationsTable, LocalPayAllocation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalPayAllocationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<String> month = GeneratedColumn<String>(
+    'month',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _goalRefMeta = const VerificationMeta(
+    'goalRef',
+  );
+  @override
+  late final GeneratedColumn<String> goalRef = GeneratedColumn<String>(
+    'goal_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountPerMonthMeta = const VerificationMeta(
+    'amountPerMonth',
+  );
+  @override
+  late final GeneratedColumn<double> amountPerMonth = GeneratedColumn<double>(
+    'amount_per_month',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('active'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    month,
+    goalRef,
+    label,
+    amountPerMonth,
+    status,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_pay_allocations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalPayAllocation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthMeta);
+    }
+    if (data.containsKey('goal_ref')) {
+      context.handle(
+        _goalRefMeta,
+        goalRef.isAcceptableOrUnknown(data['goal_ref']!, _goalRefMeta),
+      );
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('amount_per_month')) {
+      context.handle(
+        _amountPerMonthMeta,
+        amountPerMonth.isAcceptableOrUnknown(
+          data['amount_per_month']!,
+          _amountPerMonthMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountPerMonthMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalPayAllocation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalPayAllocation(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month'],
+      )!,
+      goalRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_ref'],
+      ),
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      amountPerMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount_per_month'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      ),
+    );
+  }
+
+  @override
+  $LocalPayAllocationsTable createAlias(String alias) {
+    return $LocalPayAllocationsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalPayAllocation extends DataClass
+    implements Insertable<LocalPayAllocation> {
+  final String id;
+  final String homeId;
+  final String month;
+  final String? goalRef;
+  final String label;
+  final double amountPerMonth;
+  final String status;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime? updatedAt;
+  final String? updatedBy;
+  const LocalPayAllocation({
+    required this.id,
+    required this.homeId,
+    required this.month,
+    this.goalRef,
+    required this.label,
+    required this.amountPerMonth,
+    required this.status,
+    required this.createdAt,
+    required this.createdBy,
+    this.updatedAt,
+    this.updatedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['month'] = Variable<String>(month);
+    if (!nullToAbsent || goalRef != null) {
+      map['goal_ref'] = Variable<String>(goalRef);
+    }
+    map['label'] = Variable<String>(label);
+    map['amount_per_month'] = Variable<double>(amountPerMonth);
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    if (!nullToAbsent || updatedBy != null) {
+      map['updated_by'] = Variable<String>(updatedBy);
+    }
+    return map;
+  }
+
+  LocalPayAllocationsCompanion toCompanion(bool nullToAbsent) {
+    return LocalPayAllocationsCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      month: Value(month),
+      goalRef: goalRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalRef),
+      label: Value(label),
+      amountPerMonth: Value(amountPerMonth),
+      status: Value(status),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      updatedBy: updatedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedBy),
+    );
+  }
+
+  factory LocalPayAllocation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalPayAllocation(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      month: serializer.fromJson<String>(json['month']),
+      goalRef: serializer.fromJson<String?>(json['goalRef']),
+      label: serializer.fromJson<String>(json['label']),
+      amountPerMonth: serializer.fromJson<double>(json['amountPerMonth']),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String?>(json['updatedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'month': serializer.toJson<String>(month),
+      'goalRef': serializer.toJson<String?>(goalRef),
+      'label': serializer.toJson<String>(label),
+      'amountPerMonth': serializer.toJson<double>(amountPerMonth),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+      'updatedBy': serializer.toJson<String?>(updatedBy),
+    };
+  }
+
+  LocalPayAllocation copyWith({
+    String? id,
+    String? homeId,
+    String? month,
+    Value<String?> goalRef = const Value.absent(),
+    String? label,
+    double? amountPerMonth,
+    String? status,
+    DateTime? createdAt,
+    String? createdBy,
+    Value<DateTime?> updatedAt = const Value.absent(),
+    Value<String?> updatedBy = const Value.absent(),
+  }) => LocalPayAllocation(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    month: month ?? this.month,
+    goalRef: goalRef.present ? goalRef.value : this.goalRef,
+    label: label ?? this.label,
+    amountPerMonth: amountPerMonth ?? this.amountPerMonth,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    updatedBy: updatedBy.present ? updatedBy.value : this.updatedBy,
+  );
+  LocalPayAllocation copyWithCompanion(LocalPayAllocationsCompanion data) {
+    return LocalPayAllocation(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      month: data.month.present ? data.month.value : this.month,
+      goalRef: data.goalRef.present ? data.goalRef.value : this.goalRef,
+      label: data.label.present ? data.label.value : this.label,
+      amountPerMonth: data.amountPerMonth.present
+          ? data.amountPerMonth.value
+          : this.amountPerMonth,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPayAllocation(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('month: $month, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('label: $label, ')
+          ..write('amountPerMonth: $amountPerMonth, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    month,
+    goalRef,
+    label,
+    amountPerMonth,
+    status,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalPayAllocation &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.month == this.month &&
+          other.goalRef == this.goalRef &&
+          other.label == this.label &&
+          other.amountPerMonth == this.amountPerMonth &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy);
+}
+
+class LocalPayAllocationsCompanion extends UpdateCompanion<LocalPayAllocation> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> month;
+  final Value<String?> goalRef;
+  final Value<String> label;
+  final Value<double> amountPerMonth;
+  final Value<String> status;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime?> updatedAt;
+  final Value<String?> updatedBy;
+  final Value<int> rowid;
+  const LocalPayAllocationsCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.month = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    this.label = const Value.absent(),
+    this.amountPerMonth = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalPayAllocationsCompanion.insert({
+    required String id,
+    required String homeId,
+    required String month,
+    this.goalRef = const Value.absent(),
+    required String label,
+    required double amountPerMonth,
+    this.status = const Value.absent(),
+    required DateTime createdAt,
+    required String createdBy,
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       month = Value(month),
+       label = Value(label),
+       amountPerMonth = Value(amountPerMonth),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy);
+  static Insertable<LocalPayAllocation> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? month,
+    Expression<String>? goalRef,
+    Expression<String>? label,
+    Expression<double>? amountPerMonth,
+    Expression<String>? status,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (month != null) 'month': month,
+      if (goalRef != null) 'goal_ref': goalRef,
+      if (label != null) 'label': label,
+      if (amountPerMonth != null) 'amount_per_month': amountPerMonth,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalPayAllocationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? month,
+    Value<String?>? goalRef,
+    Value<String>? label,
+    Value<double>? amountPerMonth,
+    Value<String>? status,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime?>? updatedAt,
+    Value<String?>? updatedBy,
+    Value<int>? rowid,
+  }) {
+    return LocalPayAllocationsCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      month: month ?? this.month,
+      goalRef: goalRef ?? this.goalRef,
+      label: label ?? this.label,
+      amountPerMonth: amountPerMonth ?? this.amountPerMonth,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<String>(month.value);
+    }
+    if (goalRef.present) {
+      map['goal_ref'] = Variable<String>(goalRef.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (amountPerMonth.present) {
+      map['amount_per_month'] = Variable<double>(amountPerMonth.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPayAllocationsCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('month: $month, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('label: $label, ')
+          ..write('amountPerMonth: $amountPerMonth, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -12664,6 +13627,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalIncomeAmountsTable(this);
   late final $LocalIncomeReceiptsTable localIncomeReceipts =
       $LocalIncomeReceiptsTable(this);
+  late final $LocalMoneyDateMarksTable localMoneyDateMarks =
+      $LocalMoneyDateMarksTable(this);
+  late final $LocalPayAllocationsTable localPayAllocations =
+      $LocalPayAllocationsTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -12671,6 +13638,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxLocalIncomesHome = Index(
     'idx_local_incomes_home',
     'CREATE INDEX idx_local_incomes_home ON local_incomes (home_id)',
+  );
+  late final Index idxLocalPayAllocationsHome = Index(
+    'idx_local_pay_allocations_home',
+    'CREATE INDEX idx_local_pay_allocations_home ON local_pay_allocations (home_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -12701,8 +13672,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localIncomes,
     localIncomeAmounts,
     localIncomeReceipts,
+    localMoneyDateMarks,
+    localPayAllocations,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
+    idxLocalPayAllocationsHome,
   ];
 }
 
@@ -19509,6 +20483,557 @@ typedef $$LocalIncomeReceiptsTableProcessedTableManager =
       LocalIncomeReceipt,
       PrefetchHooks Function()
     >;
+typedef $$LocalMoneyDateMarksTableCreateCompanionBuilder =
+    LocalMoneyDateMarksCompanion Function({
+      required String homeId,
+      required String month,
+      required String userId,
+      required DateTime seenAt,
+      Value<int> rowid,
+    });
+typedef $$LocalMoneyDateMarksTableUpdateCompanionBuilder =
+    LocalMoneyDateMarksCompanion Function({
+      Value<String> homeId,
+      Value<String> month,
+      Value<String> userId,
+      Value<DateTime> seenAt,
+      Value<int> rowid,
+    });
+
+class $$LocalMoneyDateMarksTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalMoneyDateMarksTable> {
+  $$LocalMoneyDateMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get seenAt => $composableBuilder(
+    column: $table.seenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalMoneyDateMarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalMoneyDateMarksTable> {
+  $$LocalMoneyDateMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get seenAt => $composableBuilder(
+    column: $table.seenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalMoneyDateMarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalMoneyDateMarksTable> {
+  $$LocalMoneyDateMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get seenAt =>
+      $composableBuilder(column: $table.seenAt, builder: (column) => column);
+}
+
+class $$LocalMoneyDateMarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalMoneyDateMarksTable,
+          LocalMoneyDateMark,
+          $$LocalMoneyDateMarksTableFilterComposer,
+          $$LocalMoneyDateMarksTableOrderingComposer,
+          $$LocalMoneyDateMarksTableAnnotationComposer,
+          $$LocalMoneyDateMarksTableCreateCompanionBuilder,
+          $$LocalMoneyDateMarksTableUpdateCompanionBuilder,
+          (
+            LocalMoneyDateMark,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalMoneyDateMarksTable,
+              LocalMoneyDateMark
+            >,
+          ),
+          LocalMoneyDateMark,
+          PrefetchHooks Function()
+        > {
+  $$LocalMoneyDateMarksTableTableManager(
+    _$AppDatabase db,
+    $LocalMoneyDateMarksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalMoneyDateMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalMoneyDateMarksTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalMoneyDateMarksTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> homeId = const Value.absent(),
+                Value<String> month = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<DateTime> seenAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMoneyDateMarksCompanion(
+                homeId: homeId,
+                month: month,
+                userId: userId,
+                seenAt: seenAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String homeId,
+                required String month,
+                required String userId,
+                required DateTime seenAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMoneyDateMarksCompanion.insert(
+                homeId: homeId,
+                month: month,
+                userId: userId,
+                seenAt: seenAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalMoneyDateMarksTable, LocalMoneyDateMark>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalMoneyDateMarksTable,
+                    LocalMoneyDateMark
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalMoneyDateMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalMoneyDateMarksTable,
+      LocalMoneyDateMark,
+      $$LocalMoneyDateMarksTableFilterComposer,
+      $$LocalMoneyDateMarksTableOrderingComposer,
+      $$LocalMoneyDateMarksTableAnnotationComposer,
+      $$LocalMoneyDateMarksTableCreateCompanionBuilder,
+      $$LocalMoneyDateMarksTableUpdateCompanionBuilder,
+      (
+        LocalMoneyDateMark,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalMoneyDateMarksTable,
+          LocalMoneyDateMark
+        >,
+      ),
+      LocalMoneyDateMark,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalPayAllocationsTableCreateCompanionBuilder =
+    LocalPayAllocationsCompanion Function({
+      required String id,
+      required String homeId,
+      required String month,
+      Value<String?> goalRef,
+      required String label,
+      required double amountPerMonth,
+      Value<String> status,
+      required DateTime createdAt,
+      required String createdBy,
+      Value<DateTime?> updatedAt,
+      Value<String?> updatedBy,
+      Value<int> rowid,
+    });
+typedef $$LocalPayAllocationsTableUpdateCompanionBuilder =
+    LocalPayAllocationsCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> month,
+      Value<String?> goalRef,
+      Value<String> label,
+      Value<double> amountPerMonth,
+      Value<String> status,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<DateTime?> updatedAt,
+      Value<String?> updatedBy,
+      Value<int> rowid,
+    });
+
+class $$LocalPayAllocationsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalPayAllocationsTable> {
+  $$LocalPayAllocationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amountPerMonth => $composableBuilder(
+    column: $table.amountPerMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalPayAllocationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalPayAllocationsTable> {
+  $$LocalPayAllocationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amountPerMonth => $composableBuilder(
+    column: $table.amountPerMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalPayAllocationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalPayAllocationsTable> {
+  $$LocalPayAllocationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get goalRef =>
+      $composableBuilder(column: $table.goalRef, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<double> get amountPerMonth => $composableBuilder(
+    column: $table.amountPerMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedBy =>
+      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
+}
+
+class $$LocalPayAllocationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalPayAllocationsTable,
+          LocalPayAllocation,
+          $$LocalPayAllocationsTableFilterComposer,
+          $$LocalPayAllocationsTableOrderingComposer,
+          $$LocalPayAllocationsTableAnnotationComposer,
+          $$LocalPayAllocationsTableCreateCompanionBuilder,
+          $$LocalPayAllocationsTableUpdateCompanionBuilder,
+          (
+            LocalPayAllocation,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalPayAllocationsTable,
+              LocalPayAllocation
+            >,
+          ),
+          LocalPayAllocation,
+          PrefetchHooks Function()
+        > {
+  $$LocalPayAllocationsTableTableManager(
+    _$AppDatabase db,
+    $LocalPayAllocationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalPayAllocationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalPayAllocationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalPayAllocationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> month = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<double> amountPerMonth = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> updatedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPayAllocationsCompanion(
+                id: id,
+                homeId: homeId,
+                month: month,
+                goalRef: goalRef,
+                label: label,
+                amountPerMonth: amountPerMonth,
+                status: status,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String month,
+                Value<String?> goalRef = const Value.absent(),
+                required String label,
+                required double amountPerMonth,
+                Value<String> status = const Value.absent(),
+                required DateTime createdAt,
+                required String createdBy,
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> updatedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPayAllocationsCompanion.insert(
+                id: id,
+                homeId: homeId,
+                month: month,
+                goalRef: goalRef,
+                label: label,
+                amountPerMonth: amountPerMonth,
+                status: status,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalPayAllocationsTable, LocalPayAllocation>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalPayAllocationsTable,
+                    LocalPayAllocation
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalPayAllocationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalPayAllocationsTable,
+      LocalPayAllocation,
+      $$LocalPayAllocationsTableFilterComposer,
+      $$LocalPayAllocationsTableOrderingComposer,
+      $$LocalPayAllocationsTableAnnotationComposer,
+      $$LocalPayAllocationsTableCreateCompanionBuilder,
+      $$LocalPayAllocationsTableUpdateCompanionBuilder,
+      (
+        LocalPayAllocation,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalPayAllocationsTable,
+          LocalPayAllocation
+        >,
+      ),
+      LocalPayAllocation,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -19568,4 +21093,8 @@ class $AppDatabaseManager {
       $$LocalIncomeAmountsTableTableManager(_db, _db.localIncomeAmounts);
   $$LocalIncomeReceiptsTableTableManager get localIncomeReceipts =>
       $$LocalIncomeReceiptsTableTableManager(_db, _db.localIncomeReceipts);
+  $$LocalMoneyDateMarksTableTableManager get localMoneyDateMarks =>
+      $$LocalMoneyDateMarksTableTableManager(_db, _db.localMoneyDateMarks);
+  $$LocalPayAllocationsTableTableManager get localPayAllocations =>
+      $$LocalPayAllocationsTableTableManager(_db, _db.localPayAllocations);
 }

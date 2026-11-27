@@ -1013,6 +1013,70 @@ class ActivityFormatter {
           targetTitle: 'Income',
         );
 
+      case 'money_date_mark_updated':
+      case 'money_date_mark_deleted':
+        final month = payload['month'] as String? ?? 'report';
+        final actionDesc = rawEvent.eventType == 'money_date_mark_updated'
+            ? 'marked $month report as seen'
+            : 'unmarked $month report';
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: actionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.summarize_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Monthly Report',
+        );
+
+      case 'pay_allocation_created':
+      case 'pay_allocation_updated':
+      case 'pay_allocation_deleted':
+        final label = (payload['label'] as String?)?.trim().isNotEmpty == true
+            ? (payload['label'] as String).trim()
+            : 'Pay allocation';
+        final amt = (payload['amount_per_month'] as num?)?.toDouble();
+        final sym = getCurrencySymbol(
+          payload['currency'] as String?,
+          fallbackSymbol: preferredCurrencySymbol,
+        );
+        final String actionDesc;
+        if (rawEvent.eventType == 'pay_allocation_deleted') {
+          actionDesc = 'removed $label';
+        } else if (amt != null && amt > 0) {
+          final verb = rawEvent.eventType == 'pay_allocation_created'
+              ? 'set aside'
+              : 'updated';
+          actionDesc = '$verb $sym${formatCoveAmount(amt)}/month for $label';
+        } else {
+          actionDesc = 'updated $label';
+        }
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: actionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.savings_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: label,
+        );
+
       default:
         return FormattedActivityItem(
           id: rawEvent.id,

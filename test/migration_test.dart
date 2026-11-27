@@ -22,6 +22,7 @@ import 'drift/generated/schema_v11.dart' as v11;
 import 'drift/generated/schema_v12.dart' as v12;
 import 'drift/generated/schema_v13.dart' as v13;
 import 'drift/generated/schema_v14.dart' as v14;
+import 'drift/generated/schema_v15.dart' as v15;
 
 class _FakeNotificationSink implements LocalNotificationSink {
   final List<RenderedNotification> shown = <RenderedNotification>[];
@@ -62,6 +63,8 @@ class _AppDatabaseAtV11 extends AppDatabase {
     'local_incomes',
     'local_income_amounts',
     'local_income_receipts',
+    'local_money_date_marks',
+    'local_pay_allocations',
   };
 
   @override
@@ -80,7 +83,7 @@ class _AppDatabaseAtV11 extends AppDatabase {
 
 /// Simulates a v12 `AppDatabase` instance (`schemaVersion == 12`, only the 19
 /// v12 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v12 <-> v13/v14/v15` boundary.
+/// verified across the `v12 <-> v13/v14/v15/v16` boundary.
 class _AppDatabaseAtV12 extends AppDatabase {
   _AppDatabaseAtV12(super.executor);
 
@@ -90,6 +93,8 @@ class _AppDatabaseAtV12 extends AppDatabase {
     'local_incomes',
     'local_income_amounts',
     'local_income_receipts',
+    'local_money_date_marks',
+    'local_pay_allocations',
   };
 
   @override
@@ -108,7 +113,7 @@ class _AppDatabaseAtV12 extends AppDatabase {
 
 /// Simulates a v13 `AppDatabase` instance (`schemaVersion == 13`, only the 20
 /// v13 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v13 <-> v14/v15` boundary.
+/// verified across the `v13 <-> v14/v15/v16` boundary.
 class _AppDatabaseAtV13 extends AppDatabase {
   _AppDatabaseAtV13(super.executor);
 
@@ -117,6 +122,8 @@ class _AppDatabaseAtV13 extends AppDatabase {
     'local_incomes',
     'local_income_amounts',
     'local_income_receipts',
+    'local_money_date_marks',
+    'local_pay_allocations',
   };
 
   @override
@@ -135,7 +142,7 @@ class _AppDatabaseAtV13 extends AppDatabase {
 
 /// Simulates a v14 `AppDatabase` instance (`schemaVersion == 14`, only the 21
 /// v14 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v14 <-> v15` boundary.
+/// verified across the `v14 <-> v15/v16` boundary.
 class _AppDatabaseAtV14 extends AppDatabase {
   _AppDatabaseAtV14(super.executor);
 
@@ -143,6 +150,8 @@ class _AppDatabaseAtV14 extends AppDatabase {
     'local_incomes',
     'local_income_amounts',
     'local_income_receipts',
+    'local_money_date_marks',
+    'local_pay_allocations',
   };
 
   @override
@@ -151,6 +160,31 @@ class _AppDatabaseAtV14 extends AppDatabase {
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       super.allTables.where((t) => !_postV14Tables.contains(t.actualTableName));
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {},
+        onUpgrade: (m, from, to) async {},
+      );
+}
+
+/// Simulates a v15 `AppDatabase` instance (`schemaVersion == 15`, only the 24
+/// v15 tables) so `BackupSnapshotService.export()` and `.restore()` can be
+/// verified across the `v15 <-> v16` boundary.
+class _AppDatabaseAtV15 extends AppDatabase {
+  _AppDatabaseAtV15(super.executor);
+
+  static const Set<String> _postV15Tables = <String>{
+    'local_money_date_marks',
+    'local_pay_allocations',
+  };
+
+  @override
+  int get schemaVersion => 15;
+
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      super.allTables.where((t) => !_postV15Tables.contains(t.actualTableName));
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -700,6 +734,9 @@ Future<Map<String, List<Map<String, Object?>>>> _dumpRawTables(
       case 'local_income_receipts':
         orderBy = '"income_id" ASC, "month" ASC';
         break;
+      case 'local_money_date_marks':
+        orderBy = '"home_id" ASC, "month" ASC, "user_id" ASC';
+        break;
       default:
         orderBy = '"id" ASC';
     }
@@ -827,7 +864,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 15);
+      expect(db.schemaVersion, 16);
       expect(
         db.schemaVersion,
         lessThanOrEqualTo(newestSnapshot),
@@ -843,7 +880,7 @@ void main() {
       );
     });
 
-    test('SchemaVerifier validates v11 -> v15 migration and v15 snapshot',
+    test('SchemaVerifier validates v11 -> v16 migration and v16 snapshot',
         () async {
       final connection = await verifier.startAt(11);
       final db = AppDatabase(connection);
@@ -851,13 +888,13 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
     });
 
     test(
-        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v15 -> identical rows, defaults set, outbox untouched, user_version = 15',
+        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v16 -> identical rows, defaults set, outbox untouched, user_version = 16',
         () async {
       final schema = await verifier.schemaAt(11);
 
@@ -867,24 +904,24 @@ void main() {
       final beforeV11 = await _dumpRawTables(oldDb, _v11TableNames);
       await oldDb.close();
 
-      // 2. Run migration from v11 to v15 and validate schema.
+      // 2. Run migration from v11 to v16 and validate schema.
       final migratedDb = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
 
-      // 3. Re-open with AppDatabase and verify user_version = 15, all 17 v11 tables,
-      //    the new defaults, the untouched outbox, and the 7 post-v11 empty tables.
+      // 3. Re-open with AppDatabase and verify user_version = 16, all 17 v11 tables,
+      //    the new defaults, the untouched outbox, and the 9 post-v11 empty tables.
       final db = AppDatabase(schema.newConnection());
       addTearDown(db.close);
 
       final userVersionRow =
           await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(userVersionRow.read<int>('user_version'), 15);
-      expect(db.allTables.length, 24);
+      expect(userVersionRow.read<int>('user_version'), 16);
+      expect(db.allTables.length, 26);
 
       final afterV12 = await _dumpRawTables(db, _v11TableNames);
       _assertV11ToV12RowsAndDefaults(
@@ -940,11 +977,11 @@ void main() {
       final beforeV11 = await _dumpRawTables(v11OnDisk, _v11TableNames);
       await v11OnDisk.close();
 
-      // 2. First open with AppDatabase -> migrates 11 -> 15.
+      // 2. First open with AppDatabase -> migrates 11 -> 16.
       final firstOpenDb = AppDatabase(NativeDatabase(dbFile));
       final verAfterFirst =
           await firstOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterFirst.read<int>('user_version'), 15);
+      expect(verAfterFirst.read<int>('user_version'), 16);
 
       // Also insert a pet and a custom owner on one event after first migration
       // to prove a second open doesn't overwrite or reset anything.
@@ -964,7 +1001,7 @@ void main() {
 
       final verAfterSecond =
           await secondOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterSecond.read<int>('user_version'), 15);
+      expect(verAfterSecond.read<int>('user_version'), 16);
 
       final snapshotAfterSecondOpen =
           await _dumpRawTables(secondOpenDb, allTableNames);
@@ -1067,7 +1104,7 @@ void main() {
       );
       const passphrase = 'correct horse battery staple';
 
-      // 1. Export and seal a backup from a current AppDatabase (v15).
+      // 1. Export and seal a backup from a current AppDatabase (v16).
       final v13Db = AppDatabase(NativeDatabase.memory());
       addTearDown(v13Db.close);
       final keyStore = HomeKeyStore();
@@ -1076,14 +1113,14 @@ void main() {
         keyStore: keyStore,
       );
       final v13Payload = await v13Exporter.export();
-      expect(v13Payload['schemaVersion'], 15);
+      expect(v13Payload['schemaVersion'], 16);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealedV13Bytes = BackupCrypto.seal(
         payload: v13Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 15,
+        schemaVersion: 16,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t2,
       );
@@ -1092,7 +1129,7 @@ void main() {
         envelopeBytes: sealedV13Bytes,
         passphrase: passphrase,
       );
-      expect(openedV13.envelope.schemaVersion, 15);
+      expect(openedV13.envelope.schemaVersion, 16);
 
       // 2. Attempt to restore the v13 backup into a v11 app -> refused.
       final schema11 = await verifier.schemaAt(11);
@@ -1216,13 +1253,13 @@ void main() {
         expect(itemStillOpen.isCompleted, 0);
         await v11Check.close();
 
-        // 5. Now the current app opens the file -> migrates 11 -> 15 -> replays the queued intent.
+        // 5. Now the current app opens the file -> migrates 11 -> 16 -> replays the queued intent.
         final appDb = AppDatabase(NativeDatabase(dbFile));
         addTearDown(appDb.close);
 
         final verAfterMigrate =
             await appDb.customSelect('PRAGMA user_version;').getSingle();
-        expect(verAfterMigrate.read<int>('user_version'), 15);
+        expect(verAfterMigrate.read<int>('user_version'), 16);
 
         final mainTickService = CoveWidgetTickService(
           appDatabase: appDb,
@@ -1389,8 +1426,8 @@ void main() {
     });
   });
 
-  group('Drift schema & migration safety (v12 -> v15, LocalHomeLayouts, LocalBudgetMonths & Income)', () {
-    test('SchemaVerifier validates v12 -> v15 migration and v15 snapshot',
+  group('Drift schema & migration safety (v12 -> v16, LocalHomeLayouts, LocalBudgetMonths, Income & Reports)', () {
+    test('SchemaVerifier validates v12 -> v16 migration and v16 snapshot',
         () async {
       final connection = await verifier.startAt(12);
       final db = AppDatabase(connection);
@@ -1398,7 +1435,7 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
     });
@@ -1456,11 +1493,11 @@ void main() {
       final beforeV12 = await _dumpRawTables(oldV12, v12TableNames);
       await oldV12.close();
 
-      // Migrate v12 -> v15 and validate schema.
+      // Migrate v12 -> v16 and validate schema.
       final migratedDb = AppDatabase(schema12.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -1469,8 +1506,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 15);
-      expect(db.allTables.length, 24);
+      expect(verRow.read<int>('user_version'), 16);
+      expect(db.allTables.length, 26);
 
       final afterV14 = await _dumpRawTables(db, v12TableNames);
       expect(afterV14, equals(beforeV12));
@@ -1598,7 +1635,7 @@ void main() {
         db: v14TargetFromV12,
         keyStore: v12KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 15);
+      expect(v14Payload['schemaVersion'], 16);
       expect(
         (v14Payload['tables'] as Map)['local_home_layouts'],
         hasLength(2),
@@ -1609,7 +1646,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 15,
+        schemaVersion: 16,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -1657,8 +1694,8 @@ void main() {
     });
   });
 
-  group('Drift schema & migration safety (v13 -> v15, LocalBudgetMonths & Income)', () {
-    test('SchemaVerifier validates v13 -> v15 migration and v15 snapshot',
+  group('Drift schema & migration safety (v13 -> v16, LocalBudgetMonths, Income & Reports)', () {
+    test('SchemaVerifier validates v13 -> v16 migration and v16 snapshot',
         () async {
       final connection = await verifier.startAt(13);
       final db = AppDatabase(connection);
@@ -1666,7 +1703,7 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
     });
@@ -1724,11 +1761,11 @@ void main() {
       final beforeV13 = await _dumpRawTables(oldV13, v13TableNames);
       await oldV13.close();
 
-      // Migrate v13 -> v15 and validate against drift_schema_v15.json.
+      // Migrate v13 -> v16 and validate against drift_schema_v16.json.
       final migratedDb = AppDatabase(schema13.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -1737,8 +1774,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 15);
-      expect(db.allTables.length, 24);
+      expect(verRow.read<int>('user_version'), 16);
+      expect(db.allTables.length, 26);
 
       final afterV14 = await _dumpRawTables(db, v13TableNames);
       expect(afterV14, equals(beforeV13));
@@ -1880,7 +1917,7 @@ void main() {
         db: v14FromV13,
         keyStore: v13KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 15);
+      expect(v14Payload['schemaVersion'], 16);
       expect(
         (v14Payload['tables'] as Map)['local_budget_months'],
         hasLength(2),
@@ -1891,7 +1928,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 15,
+        schemaVersion: 16,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -1899,7 +1936,7 @@ void main() {
         envelopeBytes: sealedV14,
         passphrase: passphrase,
       );
-      expect(openedV14.envelope.schemaVersion, 15);
+      expect(openedV14.envelope.schemaVersion, 16);
 
       final freshV14 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV14.close);
@@ -2021,7 +2058,7 @@ void main() {
       final migratedDb = AppDatabase(schema14.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        15,
+        16,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -2030,8 +2067,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 15);
-      expect(db.allTables.length, 24);
+      expect(verRow.read<int>('user_version'), 16);
+      expect(db.allTables.length, 26);
 
       final afterV15 = await _dumpRawTables(db, v14TableNames);
       expect(afterV15, equals(beforeV14));
@@ -2236,7 +2273,7 @@ void main() {
         db: v15FromV14,
         keyStore: v14KeyStore,
       ).export();
-      expect(v15Payload['schemaVersion'], 15);
+      expect(v15Payload['schemaVersion'], 16);
       expect((v15Payload['tables'] as Map)['local_incomes'], hasLength(1));
       expect(
         (v15Payload['tables'] as Map)['local_income_amounts'],
@@ -2252,7 +2289,7 @@ void main() {
         payload: v15Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 15,
+        schemaVersion: 16,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -2260,7 +2297,7 @@ void main() {
         envelopeBytes: sealedV15,
         passphrase: passphrase,
       );
-      expect(openedV15.envelope.schemaVersion, 15);
+      expect(openedV15.envelope.schemaVersion, 16);
 
       final freshV15 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV15.close);
@@ -2282,7 +2319,7 @@ void main() {
       expect(restoredReceipts.single.amount, 320000.0);
       expect(await freshV15Keys.getKey('home_cove_1'), equals(homeKey));
 
-      // 4. Attempting to restore the v15 backup onto the v14 build throws
+      // 4. Attempting to restore the v16 backup onto the v14 build throws
       //    BackupFormatException before touching v14's SQLite data.
       await expectLater(
         () => BackupSnapshotService(
@@ -2303,6 +2340,419 @@ void main() {
       expect(v14BudgetStillIntact, isNotNull);
       expect(v14BudgetStillIntact!.total, 50000.0);
       await v14AppDb.close();
+    });
+  });
+
+  group(
+      'Drift schema & migration safety (v14 -> v16 and v15 -> v16, LocalMoneyDateMarks, LocalPayAllocations)',
+      () {
+    test('SchemaVerifier validates v15 -> v16 migration and v16 snapshot',
+        () async {
+      final connection = await verifier.startAt(15);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        16,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test('SchemaVerifier validates v14 -> v16 migration and v16 snapshot',
+        () async {
+      final connection = await verifier.startAt(14);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        16,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test(
+        'populated v14 database -> migrate directly to v16 -> identical v14 rows, plus all v15 income and v16 report/allocation tables created',
+        () async {
+      final schema14 = await verifier.schemaAt(14);
+      final oldV14 = v14.DatabaseAtV14(schema14.newConnection());
+      await oldV14.into(oldV14.localHomes).insert(
+            v14.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV14.into(oldV14.localBudgetMonths).insert(
+            v14.LocalBudgetMonthsCompanion.insert(
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              total: const Value(50000.0),
+              categoryJson: const Value('{"groceries":12000.0}'),
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+      final v14TableNames =
+          oldV14.allTables.map((t) => t.actualTableName).toList();
+      final beforeV14 = await _dumpRawTables(oldV14, v14TableNames);
+      await oldV14.close();
+
+      final migratedDb = AppDatabase(schema14.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        16,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema14.newConnection());
+      addTearDown(db.close);
+      expect(db.allTables.length, 26);
+      expect(await _dumpRawTables(db, v14TableNames), equals(beforeV14));
+      expect(await db.getIncomes('home_cove_1'), isEmpty);
+      expect(await db.getMoneyDateMarks('home_cove_1'), isEmpty);
+      expect(await db.getPayAllocations('home_cove_1'), isEmpty);
+    });
+
+    test(
+        'populated v15 database (including LocalIncomes, LocalIncomeAmounts, LocalIncomeReceipts, LocalBudgetMonths, and pending outbox) -> migrate to v16 -> identical rows, LocalMoneyDateMarks & LocalPayAllocations + index created',
+        () async {
+      final schema15 = await verifier.schemaAt(15);
+      final oldV15 = v15.DatabaseAtV15(schema15.newConnection());
+
+      await oldV15.into(oldV15.localHomes).insert(
+            v15.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV15.into(oldV15.localBudgetMonths).insert(
+            v15.LocalBudgetMonthsCompanion.insert(
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              total: const Value(50000.0),
+              categoryJson:
+                  const Value('{"eatingOut":4000.0,"groceries":12000.0}'),
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+      await oldV15.into(oldV15.localIncomes).insert(
+            v15.LocalIncomesCompanion.insert(
+              id: 'inc_sal_1',
+              homeId: 'home_cove_1',
+              name: 'Salary',
+              kind: 'monthly',
+              category: 'Salary',
+              source: const Value('Studio Nine'),
+              whoUserId: 'user_saba',
+              dayOfMonth: const Value(1),
+              markedHow: const Value('auto'),
+              startsOn: const Value('2026-06-01'),
+              visibility: const Value('amount'),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+      await oldV15.into(oldV15.localIncomeAmounts).insert(
+            v15.LocalIncomeAmountsCompanion.insert(
+              incomeId: 'inc_sal_1',
+              effectiveFrom: '2026-06-01',
+              amount: 320000.0,
+              updatedAt: Value(_sec(_t1)),
+              updatedBy: const Value('user_saba'),
+            ),
+          );
+      await oldV15.into(oldV15.localIncomeReceipts).insert(
+            v15.LocalIncomeReceiptsCompanion.insert(
+              incomeId: 'inc_sal_1',
+              month: '2026-10',
+              state: 'landed',
+              landedOn: const Value('2026-10-01'),
+              amount: const Value(320000.0),
+              markedBy: const Value('user_saba'),
+              updatedAt: Value(_sec(_t2)),
+            ),
+          );
+      await oldV15.into(oldV15.localOutboxEvents).insert(
+            v15.LocalOutboxEventsCompanion.insert(
+              id: 'outbox_v15_pending',
+              homeId: 'home_cove_1',
+              actorId: 'user_saba',
+              eventType: 'income_created',
+              payloadJson: '{"id":"inc_sal_1"}',
+              encryptedPayload: 'nonce_v15:cipher_v15',
+              createdAt: _sec(_t2),
+              syncStatus: const Value('savedLocally'),
+            ),
+          );
+
+      final v15TableNames =
+          oldV15.allTables.map((t) => t.actualTableName).toList();
+      expect(v15TableNames, hasLength(24));
+      final beforeV15 = await _dumpRawTables(oldV15, v15TableNames);
+      await oldV15.close();
+
+      final migratedDb = AppDatabase(schema15.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        16,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema15.newConnection());
+      addTearDown(db.close);
+
+      final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
+      expect(verRow.read<int>('user_version'), 16);
+      expect(db.allTables.length, 26);
+
+      final afterV16 = await _dumpRawTables(db, v15TableNames);
+      expect(afterV16, equals(beforeV15));
+      expect(await db.getMoneyDateMarks('home_cove_1'), isEmpty);
+      expect(await db.getPayAllocations('home_cove_1'), isEmpty);
+
+      // Verify idx_local_pay_allocations_home exists.
+      final idxRows = await db
+          .customSelect("PRAGMA index_list('local_pay_allocations');")
+          .get();
+      expect(
+        idxRows.map((r) => r.read<String>('name')).toList(),
+        contains('idx_local_pay_allocations_home'),
+      );
+
+      // Verify composite PK (homeId, month, userId) on LocalMoneyDateMarks
+      // and nullable goalRef on LocalPayAllocations.
+      await db.into(db.localMoneyDateMarks).insertOnConflictUpdate(
+            LocalMoneyDateMarksCompanion.insert(
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              userId: 'user_saba',
+              seenAt: _t2,
+            ),
+          );
+      await db.into(db.localMoneyDateMarks).insertOnConflictUpdate(
+            LocalMoneyDateMarksCompanion.insert(
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              userId: 'user_saba',
+              seenAt: _t3,
+            ),
+          );
+      await db.into(db.localMoneyDateMarks).insertOnConflictUpdate(
+            LocalMoneyDateMarksCompanion.insert(
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              userId: 'user_ancy',
+              seenAt: _t3,
+            ),
+          );
+      await db.into(db.localPayAllocations).insert(
+            LocalPayAllocationsCompanion.insert(
+              id: 'alloc_1',
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              goalRef: const Value(null),
+              label: 'Emergency buffer',
+              amountPerMonth: 25000.0,
+              status: const Value('active'),
+              createdAt: _t2,
+              createdBy: 'user_saba',
+              updatedAt: Value(_t2),
+              updatedBy: const Value('user_saba'),
+            ),
+          );
+
+      final marks = await db.getMoneyDateMarksForMonth('home_cove_1', '2026-10');
+      expect(marks, hasLength(2));
+      expect(
+        (await db.getMoneyDateMark('home_cove_1', '2026-10', 'user_saba'))!
+            .seenAt
+            .toUtc(),
+        _t3,
+      );
+      final allocs = await db.getPayAllocations('home_cove_1');
+      expect(allocs, hasLength(1));
+      expect(allocs.single.goalRef, isNull);
+      expect(allocs.single.status, 'active');
+    });
+
+    test(
+        'v15 backup restores cleanly into v16; v16 backup with LocalMoneyDateMarks and LocalPayAllocations round-trips on v16 and is refused cleanly on v15 leaving v15 untouched',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'money date and allocations';
+
+      // 1. Create a populated v15 database and export a v15 backup.
+      final schema15 = await verifier.schemaAt(15);
+      final v15Seed = v15.DatabaseAtV15(schema15.newConnection());
+      await v15Seed.into(v15Seed.localHomes).insert(
+            v15.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Our Cove',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await v15Seed.into(v15Seed.localIncomes).insert(
+            v15.LocalIncomesCompanion.insert(
+              id: 'inc_sal_1',
+              homeId: 'home_cove_1',
+              name: 'Salary',
+              kind: 'monthly',
+              category: 'Salary',
+              source: const Value('Studio Nine'),
+              whoUserId: 'user_saba',
+              dayOfMonth: const Value(1),
+              startsOn: const Value('2026-06-01'),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+      await v15Seed.close();
+
+      final v15KeyStore = HomeKeyStore();
+      final homeKey = BackupCrypto.randomBytes(32);
+      await v15KeyStore.saveKey('home_cove_1', homeKey);
+
+      final v15AppDb = _AppDatabaseAtV15(schema15.newConnection());
+      final v15Payload = await BackupSnapshotService(
+        db: v15AppDb,
+        keyStore: v15KeyStore,
+      ).export();
+      expect(v15Payload['schemaVersion'], 15);
+      expect(
+        (v15Payload['tables'] as Map).containsKey('local_money_date_marks'),
+        isFalse,
+      );
+      expect(
+        (v15Payload['tables'] as Map).containsKey('local_pay_allocations'),
+        isFalse,
+      );
+
+      // 2. Restore v15 backup into v16 -> succeeds with empty v16 tables.
+      final v16FromV15 = AppDatabase(NativeDatabase.memory());
+      addTearDown(v16FromV15.close);
+      await BackupSnapshotService(
+        db: v16FromV15,
+        keyStore: HomeKeyStore(),
+      ).restore(v15Payload);
+      expect(await v16FromV15.getIncomes('home_cove_1'), hasLength(1));
+      expect(await v16FromV15.getMoneyDateMarks('home_cove_1'), isEmpty);
+      expect(await v16FromV15.getPayAllocations('home_cove_1'), isEmpty);
+
+      // 3. Populate both v16 tables, seal encrypted .covebackup, and verify v16 -> v16 round-trip.
+      await v16FromV15.into(v16FromV15.localMoneyDateMarks).insert(
+            LocalMoneyDateMarksCompanion.insert(
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              userId: 'user_saba',
+              seenAt: _t2,
+            ),
+          );
+      await v16FromV15.into(v16FromV15.localPayAllocations).insert(
+            LocalPayAllocationsCompanion.insert(
+              id: 'alloc_v16_1',
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              goalRef: const Value(null),
+              label: 'Emergency buffer',
+              amountPerMonth: 25000.0,
+              status: const Value('active'),
+              createdAt: _t2,
+              createdBy: 'user_saba',
+              updatedAt: Value(_t2),
+              updatedBy: const Value('user_saba'),
+            ),
+          );
+
+      final v16Payload = await BackupSnapshotService(
+        db: v16FromV15,
+        keyStore: v15KeyStore,
+      ).export();
+      expect(v16Payload['schemaVersion'], 16);
+      expect(
+        (v16Payload['tables'] as Map)['local_money_date_marks'],
+        hasLength(1),
+      );
+      expect(
+        (v16Payload['tables'] as Map)['local_pay_allocations'],
+        hasLength(1),
+      );
+
+      final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+      final sealedV16 = BackupCrypto.seal(
+        payload: v16Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 16,
+        appVersion: '3.0.0-alpha.2+4',
+        createdAt: _t3,
+      );
+      final openedV16 = await BackupCrypto.open(
+        envelopeBytes: sealedV16,
+        passphrase: passphrase,
+      );
+      expect(openedV16.envelope.schemaVersion, 16);
+
+      final freshV16 = AppDatabase(NativeDatabase.memory());
+      addTearDown(freshV16.close);
+      final freshV16Keys = HomeKeyStore();
+      await BackupSnapshotService(
+        db: freshV16,
+        keyStore: freshV16Keys,
+      ).restore(openedV16.payload);
+
+      final restoredMarks = await freshV16.getMoneyDateMarks('home_cove_1');
+      final restoredAllocs = await freshV16.getPayAllocations('home_cove_1');
+      expect(restoredMarks, hasLength(1));
+      expect(restoredMarks.single.month, '2026-10');
+      expect(restoredMarks.single.userId, 'user_saba');
+      expect(restoredAllocs, hasLength(1));
+      expect(restoredAllocs.single.label, 'Emergency buffer');
+      expect(restoredAllocs.single.amountPerMonth, 25000.0);
+      expect(restoredAllocs.single.goalRef, isNull);
+      expect(await freshV16Keys.getKey('home_cove_1'), equals(homeKey));
+
+      // 4. Attempting to restore the v16 backup onto the v15 build throws
+      //    BackupFormatException before touching v15's SQLite data.
+      await expectLater(
+        () => BackupSnapshotService(
+          db: v15AppDb,
+          keyStore: HomeKeyStore(),
+        ).restore(openedV16.payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+
+      expect(await v15AppDb.getIncomes('home_cove_1'), hasLength(1));
+      await v15AppDb.close();
     });
   });
 }

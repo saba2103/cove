@@ -6,6 +6,7 @@ import '../../sync/providers/active_home_provider.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
+import '../reports/report_data.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
 import 'money_maths.dart';
@@ -258,13 +259,15 @@ final v3ActiveMonthOverviewSplitProvider = Provider<MoneyOverviewSplit>((ref) {
 // =============================================================================
 
 /// Computed [PayPlan] (`Bills`, `Loans`, `Spend budget`, `Savings`, `No job yet`
-/// / `overshoot`) for a given `'YYYY-MM'` [month].
+/// / `overshoot`) for a given `'YYYY-MM'` [month], including active
+/// [LocalPayAllocation] rows (`V3.3b` item 5 & `V3.3f` item 1).
 final v3PayPlanForMonthProvider = Provider.family<PayPlan, String>((ref, month) {
   final incomeFigures = ref.watch(v3IncomeFiguresForMonthProvider(month));
   final bills = ref.watch(v3MoneyBillsForMonthProvider(month));
   final loans = ref.watch(v3MoneyLoansForMonthProvider(month));
   final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
   final savings = ref.watch(v3MoneySavingsForMonthProvider(month));
+  final extraAllocated = ref.watch(v3ExtraAllocatedForMonthProvider(month));
 
   return computePayPlan(
     regularPay: incomeFigures.regularPay,
@@ -272,7 +275,8 @@ final v3PayPlanForMonthProvider = Provider.family<PayPlan, String>((ref, month) 
     loans: loans.emisPerMonth,
     spendBudget: monthBudget.effectiveTotal,
     savings: savings.savedThisMonth,
-    hasSavingsData: savings.hasData,
+    extraAllocatedPerMonth: extraAllocated,
+    hasSavingsData: savings.hasData || moneyAmountInPaise(extraAllocated) > 0,
   );
 });
 

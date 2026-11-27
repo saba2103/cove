@@ -14,6 +14,7 @@ import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
+import '../reports/report_data.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_fixtures.dart';
@@ -195,6 +196,7 @@ class V3MoneyFixture {
   PayPlan payPlanForMonth({
     String? month,
     MoneySavingsSource savingsSource = const ZeroMoneySavingsSource(),
+    Iterable<LocalPayAllocation> payAllocations = const <LocalPayAllocation>[],
   }) {
     final target = month ?? activeMonth;
     final inc = incomeFiguresForMonth(month: target);
@@ -202,12 +204,17 @@ class V3MoneyFixture {
     final ln = loansForMonth(target);
     final bud = budgetForMonth(target);
     final sav = savingsSource.savingsForMonth(month: target, now: now);
+    final extra = computeExtraAllocatedForMonth(
+      month: target,
+      allocations: payAllocations,
+    );
     return computePayPlan(
       regularPay: inc.regularPay,
       bills: bl.total,
       loans: ln.emisPerMonth,
       spendBudget: bud.effectiveTotal,
       savings: sav.savedThisMonth,
+      extraAllocatedPerMonth: extra,
       hasSavingsData: sav.hasData,
     );
   }
@@ -221,9 +228,13 @@ class V3MoneyFixture {
     MoneyLoansSource? loansSource,
     MoneySavingsSource? savingsSource,
     List<MoneyGoalSummary>? goals,
+    List<LocalMoneyDateMark>? moneyDateMarks,
+    List<LocalPayAllocation> payAllocations = const <LocalPayAllocation>[],
+    Set<String>? dismissedReportLaterMonths,
     Set<String> pendingDeleteIncomeIds = const <String>{},
     Set<String> pendingDeleteExpenseIds = const <String>{},
     Set<String> pendingDeleteCommitmentIds = const <String>{},
+    Set<String> pendingDeleteAllocationIds = const <String>{},
   }) {
     final filteredIncomes = pendingDeleteIncomeIds.isEmpty
         ? incomes
@@ -240,6 +251,7 @@ class V3MoneyFixture {
         : subscriptions
             .where((s) => !pendingDeleteCommitmentIds.contains(s.id))
             .toList(growable: false);
+    final effectiveMarks = moneyDateMarks ?? _defaultSeenMarksForScenario();
 
     final effectiveSelectedMonth = selectedMonth ??
         (activeMonth != formatBudgetMonthKey(now) ? activeMonth : null);
@@ -287,12 +299,24 @@ class V3MoneyFixture {
       activeHomeIncomeReceiptsProvider.overrideWithValue(
         AsyncData<List<LocalIncomeReceipt>>(incomeReceipts),
       ),
+      activeHomeMoneyDateMarksProvider.overrideWithValue(
+        AsyncData<List<LocalMoneyDateMark>>(effectiveMarks),
+      ),
+      activeHomePayAllocationsProvider.overrideWithValue(
+        AsyncData<List<LocalPayAllocation>>(payAllocations),
+      ),
       pendingDeleteIdsProvider(PendingDeleteKind.income)
           .overrideWithValue(pendingDeleteIncomeIds),
       pendingDeleteIdsProvider(PendingDeleteKind.expense)
           .overrideWithValue(pendingDeleteExpenseIds),
       pendingDeleteIdsProvider(PendingDeleteKind.commitment)
           .overrideWithValue(pendingDeleteCommitmentIds),
+      pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
+          .overrideWithValue(pendingDeleteAllocationIds),
+      if (dismissedReportLaterMonths != null)
+        v3ReportDismissedLaterMonthsProvider.overrideWith(
+          () => _FixedReportLaterMonths(dismissedReportLaterMonths),
+        ),
       if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
           () => _FixedMoneySelectedMonth(effectiveSelectedMonth),
@@ -308,6 +332,36 @@ class V3MoneyFixture {
           List<MoneyGoalSummary>.unmodifiable(goals),
         ),
     ];
+  }
+
+  /// For mid-October fixtures (`Today`, `Missed payment`, `Over budget`, etc.),
+  /// September's report (`'2026-09'`) was already completed and seen on `1 Oct`,
+  /// while `Month end` (`Sun 1 Nov 2026`) leaves `'2026-10'` unseen so auto-open
+  /// triggers cleanly on `Month end`.
+  List<LocalMoneyDateMark> _defaultSeenMarksForScenario() {
+    if (scenario == V3MoneyScenario.monthEnd ||
+        scenario == V3MoneyScenario.dayOne) {
+      return const <LocalMoneyDateMark>[];
+    }
+    final currentMonth = formatBudgetMonthKey(now);
+    if (currentMonth == '2026-10') {
+      final seenTime = DateTime.utc(2026, 10, 1, 20, 0);
+      return <LocalMoneyDateMark>[
+        LocalMoneyDateMark(
+          homeId: home.id,
+          month: '2026-09',
+          userId: viewerUserId,
+          seenAt: seenTime,
+        ),
+        LocalMoneyDateMark(
+          homeId: home.id,
+          month: '2026-09',
+          userId: partnerUserId,
+          seenAt: seenTime,
+        ),
+      ];
+    }
+    return const <LocalMoneyDateMark>[];
   }
 }
 
@@ -389,6 +443,14 @@ class _FixedMoneySelectedMonth extends V3SelectedSpendMonthNotifier {
 
   @override
   String? build() => initial;
+}
+
+class _FixedReportLaterMonths extends V3ReportAutoOpenDismissedNotifier {
+  final Set<String> initial;
+  _FixedReportLaterMonths(this.initial);
+
+  @override
+  Set<String> build() => Set<String>.unmodifiable(initial);
 }
 
 /// Canonical five-state + five edge-case fixture factory for Cove v3 Money &

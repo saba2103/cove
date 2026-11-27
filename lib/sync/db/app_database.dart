@@ -422,6 +422,51 @@ class LocalIncomeReceipts extends Table {
   Set<Column> get primaryKey => {incomeId, month};
 }
 
+/// Per-person monthly report "Money date" seen marks (`V3.3f`, schema v16).
+///
+/// Each household member independently marks a `'YYYY-MM'` report as seen.
+/// Synced across paired devices via `LocalOutboxEvents` (`money_date_mark_*`)
+/// and included in `.covebackup` snapshots via [AppDatabase.allTables].
+class LocalMoneyDateMarks extends Table {
+  TextColumn get homeId => text()();
+  TextColumn get month => text()(); // 'YYYY-MM'
+  TextColumn get userId => text()();
+  DateTimeColumn get seenAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {homeId, month, userId};
+}
+
+/// Monthly payday allocations ("Give it a job", `V3.3f`, schema v16).
+///
+/// Tracks monthly amounts set aside from unplanned regular pay (`status`:
+/// `'active' | 'ended'`). `goalRef` remains nullable until Phase 6 introduces
+/// Goal IDs. Built in `V3.3f`, written by `V3.3h`, and read by `computePayPlan`
+/// / `v3PayPlanForMonthProvider`. Synced via `LocalOutboxEvents`
+/// (`pay_allocation_*`) and included in `.covebackup` snapshots.
+@TableIndex(
+  name: 'idx_local_pay_allocations_home',
+  columns: {#homeId},
+)
+class LocalPayAllocations extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get month => text()(); // 'YYYY-MM' start month
+  TextColumn get goalRef =>
+      text().nullable()(); // nullable until Phase 6 gives goals ids
+  TextColumn get label => text()();
+  RealColumn get amountPerMonth => real()();
+  TextColumn get status =>
+      text().withDefault(const Constant('active'))(); // 'active' | 'ended'
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  TextColumn get updatedBy => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -500,6 +545,8 @@ class FirstRunCounts {
   LocalIncomes,
   LocalIncomeAmounts,
   LocalIncomeReceipts,
+  LocalMoneyDateMarks,
+  LocalPayAllocations,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -581,7 +628,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 15;
+  static const int currentSchemaVersion = 16;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -749,13 +796,13 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(localPetTags);
             await m.createIndex(idxLocalPetTagsRecord);
           }
-          if (from < 13) {
+          if (from < 13 && to >= 13) {
             await m.createTable(localHomeLayouts);
           }
-          if (from < 14) {
+          if (from < 14 && to >= 14) {
             await m.createTable(localBudgetMonths);
           }
-          if (from < 15) {
+          if (from < 15 && to >= 15) {
             await m.createTable(localIncomes);
             await customStatement(
               'CREATE INDEX IF NOT EXISTS idx_local_incomes_home ON local_incomes (home_id);',
@@ -763,9 +810,188 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(localIncomeAmounts);
             await m.createTable(localIncomeReceipts);
           }
+          if (from < 16 && to >= 16) {
+            await m.createTable(localMoneyDateMarks);
+            await m.createTable(localPayAllocations);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_pay_allocations_home ON local_pay_allocations (home_id);',
+            );
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
+
+  // --- LOCAL MONEY DATE MARKS & PAY ALLOCATIONS (v3 Reports & Payday, schema v16, synced) ---
+
+  Future<List<LocalMoneyDateMark>> getMoneyDateMarks(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalMoneyDateMark>>.value(
+        const <LocalMoneyDateMark>[],
+      );
+    }
+    return (select(localMoneyDateMarks)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.month),
+            (t) => OrderingTerm.asc(t.userId),
+          ]))
+        .get();
+  }
+
+  Future<List<LocalMoneyDateMark>> getMoneyDateMarksForMonth(
+    String homeId,
+    String month,
+  ) {
+    if (_isClosed || homeId.isEmpty || month.isEmpty) {
+      return Future<List<LocalMoneyDateMark>>.value(
+        const <LocalMoneyDateMark>[],
+      );
+    }
+    return (select(localMoneyDateMarks)
+          ..where((t) => t.homeId.equals(homeId) & t.month.equals(month))
+          ..orderBy([(t) => OrderingTerm.asc(t.userId)]))
+        .get();
+  }
+
+  Future<LocalMoneyDateMark?> getMoneyDateMark(
+    String homeId,
+    String month,
+    String userId,
+  ) {
+    if (_isClosed || homeId.isEmpty || month.isEmpty || userId.isEmpty) {
+      return Future<LocalMoneyDateMark?>.value(null);
+    }
+    return (select(localMoneyDateMarks)
+          ..where(
+            (t) =>
+                t.homeId.equals(homeId) &
+                t.month.equals(month) &
+                t.userId.equals(userId),
+          ))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalMoneyDateMark>> watchMoneyDateMarks(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalMoneyDateMark>>.value(
+        const <LocalMoneyDateMark>[],
+      );
+    }
+    return Stream<List<LocalMoneyDateMark>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getMoneyDateMarks(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localMoneyDateMarks))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Stream<List<LocalMoneyDateMark>> watchMoneyDateMarksForMonth(
+    String homeId,
+    String month,
+  ) {
+    if (_isClosed || homeId.isEmpty || month.isEmpty) {
+      return Stream<List<LocalMoneyDateMark>>.value(
+        const <LocalMoneyDateMark>[],
+      );
+    }
+    return Stream<List<LocalMoneyDateMark>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getMoneyDateMarksForMonth(homeId, month);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localMoneyDateMarks))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Future<List<LocalPayAllocation>> getPayAllocations(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalPayAllocation>>.value(
+        const <LocalPayAllocation>[],
+      );
+    }
+    return (select(localPayAllocations)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalPayAllocation?> getPayAllocation(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalPayAllocation?>.value(null);
+    }
+    return (select(localPayAllocations)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalPayAllocation>> watchPayAllocations(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalPayAllocation>>.value(
+        const <LocalPayAllocation>[],
+      );
+    }
+    return Stream<List<LocalPayAllocation>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getPayAllocations(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localPayAllocations))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
 
   // --- LOCAL INCOMES, AMOUNTS & RECEIPTS (v3 Money & Income, schema v15, synced) ---
 
@@ -1888,7 +2114,12 @@ class AppDatabase extends _$AppDatabase {
           'income_deleted',
           'income_amount_deleted',
           'income_receipt_updated',
-          'income_receipt_deleted'
+          'income_receipt_deleted',
+          'money_date_mark_updated',
+          'money_date_mark_deleted',
+          'pay_allocation_created',
+          'pay_allocation_updated',
+          'pay_allocation_deleted'
         )) AS activity_count,
         (
           SELECT CASE WHEN (
