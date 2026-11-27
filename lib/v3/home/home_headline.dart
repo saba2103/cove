@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/auth_controller.dart';
-import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/habits/habit_schedule.dart';
 import '../../features/profile/user_profile_controller.dart';
 import '../../features/routines/routine_controller.dart';
@@ -14,6 +13,9 @@ import '../../features/subscriptions/commitment_models.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../spends/budget_months.dart';
+import '../spends/spend_maths.dart';
+import '../spends/spend_providers.dart';
 import 'home_headline_copy.dart';
 
 export 'home_headline_copy.dart';
@@ -339,15 +341,16 @@ class HomeSignals {
       cycleStart.day,
     );
 
-    var spentThisCycle = 0.0;
+    var spentPaise = 0;
     for (final exp in expenses) {
-      if (exp.isTransfer) continue;
+      if (!isDayToDaySpend(exp)) continue;
       final expZoned = alignZone(exp.expenseDate);
       final expDay = DateTime(expZoned.year, expZoned.month, expZoned.day);
       if (!expDay.isBefore(cycleStart) && expDay.isBefore(cycleEnd)) {
-        spentThisCycle += exp.amount;
+        spentPaise += spendAmountInPaise(exp.amount);
       }
     }
+    final spentThisCycle = spentPaise / 100.0;
 
     // 3. Daily habits & today's check-ins (`03-rules-and-maths.md` § Habits:
     // "Left today counts daily habits only").
@@ -767,7 +770,7 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
   final now = ref.watch(homeClockNowProvider);
   final timeZoneOffset = ref.watch(homeTimeZoneOffsetProvider);
   final monthStartDay = ref.watch(monthStartsOnProvider);
-  final monthlyBudget = ref.watch(monthlyBudgetProvider);
+  final monthlyBudget = ref.watch(v3CurrentMonthBudgetProvider).effectiveTotal;
 
   final authUser = ref.watch(authProvider).value;
   final userProfile = ref.watch(userProfileProvider);
@@ -800,9 +803,14 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
               const <LocalSubscription>[])
           .where((s) => !pendingCommitments.contains(s.id))
           .toList(growable: false);
+  final optimisticExpenses = ref.watch(v3OptimisticEditedExpensesProvider);
   final expenses =
       (ref.watch(activeHomeExpensesProvider).value ?? const <LocalExpense>[])
           .where((e) => !pendingExpenses.contains(e.id))
+          .map((raw) {
+            final opt = optimisticExpenses[raw.id];
+            return (opt != null && raw == opt.previous) ? opt.updated : raw;
+          })
           .toList(growable: false);
   final habits =
       (ref.watch(activeHomeHabitsProvider).value ?? const <LocalHabit>[])

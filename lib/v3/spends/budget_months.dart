@@ -351,14 +351,123 @@ final activeHomeBudgetMonthsProvider =
     return Stream<List<LocalBudgetMonth>>.value(const <LocalBudgetMonth>[]);
   }
   final db = ref.watch(appDatabaseProvider);
-  return db.watchBudgetMonths(activeId);
+  try {
+    return db.watchBudgetMonths(activeId);
+  } on UnimplementedError {
+    return Stream<List<LocalBudgetMonth>>.value(const <LocalBudgetMonth>[]);
+  }
+});
+
+/// Optimistic per-month budget override (`V3.2k`) so saving or undoing a budget
+/// updates Spends, Home, Category detail, Month picker, and Add live notes on
+/// the exact same frame (`0` flicker) before Drift's async SQLite stream emits.
+///
+/// Each entry records `(previous, updated)` keyed by `'homeId|month'`. As soon
+/// as [activeHomeBudgetMonthsProvider] emits a row `!= previous` (the committed
+/// local write or a newer remote sync), [v3EffectiveBudgetMonthsProvider]
+/// automatically yields to the live stream row.
+class V3OptimisticBudgetMonthsNotifier extends Notifier<
+    Map<String, ({LocalBudgetMonth? previous, LocalBudgetMonth? updated})>> {
+  @override
+  Map<String, ({LocalBudgetMonth? previous, LocalBudgetMonth? updated})>
+      build() => const <
+          String,
+          ({LocalBudgetMonth? previous, LocalBudgetMonth? updated})>{};
+
+  static String _key(String homeId, String month) => '$homeId|$month';
+
+  void recordMutation({
+    required String homeId,
+    required String month,
+    required LocalBudgetMonth? previous,
+    required LocalBudgetMonth? updated,
+  }) {
+    final next =
+        <String, ({LocalBudgetMonth? previous, LocalBudgetMonth? updated})>{
+      ...state,
+      _key(homeId, month): (previous: previous, updated: updated),
+    };
+    state = Map<
+        String,
+        ({
+          LocalBudgetMonth? previous,
+          LocalBudgetMonth? updated,
+        })>.unmodifiable(next);
+  }
+
+  void clearHome(String homeId) {
+    final prefix = '$homeId|';
+    if (!state.keys.any((k) => k.startsWith(prefix))) return;
+    final next =
+        <String, ({LocalBudgetMonth? previous, LocalBudgetMonth? updated})>{
+      for (final entry in state.entries)
+        if (!entry.key.startsWith(prefix)) entry.key: entry.value,
+    };
+    state = Map<
+        String,
+        ({
+          LocalBudgetMonth? previous,
+          LocalBudgetMonth? updated,
+        })>.unmodifiable(next);
+  }
+}
+
+final v3OptimisticBudgetMonthsProvider = NotifierProvider<
+    V3OptimisticBudgetMonthsNotifier,
+    Map<String, ({LocalBudgetMonth? previous, LocalBudgetMonth? updated})>>(
+  V3OptimisticBudgetMonthsNotifier.new,
+);
+
+bool _sameBudgetMonthRow(LocalBudgetMonth? a, LocalBudgetMonth? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  return a.homeId == b.homeId &&
+      a.month == b.month &&
+      normalizeBudgetTotal(a.total) == normalizeBudgetTotal(b.total) &&
+      a.categoryJson == b.categoryJson &&
+      a.updatedBy == b.updatedBy &&
+      a.updatedAt.toUtc().millisecondsSinceEpoch ~/ 1000 ==
+          b.updatedAt.toUtc().millisecondsSinceEpoch ~/ 1000;
+}
+
+/// Active-home [LocalBudgetMonth] rows merged with [v3OptimisticBudgetMonthsProvider],
+/// sorted ascending by `month`.
+final v3EffectiveBudgetMonthsProvider = Provider<List<LocalBudgetMonth>>((ref) {
+  final activeId = ref.watch(activeHomeIdProvider);
+  final rawRows = ref.watch(activeHomeBudgetMonthsProvider).value ??
+      const <LocalBudgetMonth>[];
+  final optimistic = ref.watch(v3OptimisticBudgetMonthsProvider);
+  if (activeId == null || activeId.isEmpty || optimistic.isEmpty) {
+    return rawRows;
+  }
+
+  final byMonth = <String, LocalBudgetMonth>{
+    for (final row in rawRows) row.month: row,
+  };
+  final prefix = '$activeId|';
+  for (final entry in optimistic.entries) {
+    if (!entry.key.startsWith(prefix)) continue;
+    final month = entry.key.substring(prefix.length);
+    final raw = byMonth[month];
+    if (_sameBudgetMonthRow(raw, entry.value.previous)) {
+      final updated = entry.value.updated;
+      if (updated == null) {
+        byMonth.remove(month);
+      } else {
+        byMonth[month] = updated;
+      }
+    }
+  }
+
+  final merged = byMonth.values.toList()
+    ..sort((a, b) => a.month.compareTo(b.month));
+  return List<LocalBudgetMonth>.unmodifiable(merged);
 });
 
 /// Resolves the [MonthBudget] for a given `'YYYY-MM'` month in the active home.
 final v3BudgetForMonthProvider =
     Provider.family<MonthBudget, String>((ref, month) {
-  final rows = ref.watch(activeHomeBudgetMonthsProvider).value ??
-      const <LocalBudgetMonth>[];
+  final rows = ref.watch(v3EffectiveBudgetMonthsProvider);
   final homeBudget = ref.watch(
     activeHomeProvider.select((h) => h.value?.monthlyBudget),
   );
@@ -432,6 +541,8 @@ class BudgetMonthsController {
           ..where((t) => t.id.equals(homeId)))
         .getSingleOrNull();
     final existingRows = await _db.getBudgetMonths(homeId);
+    final previousRow =
+        existingRows.where((r) => r.month == month).firstOrNull;
     final legacyFallback = homeRow?.monthlyBudget ??
         ref.read(monthlyBudgetProvider);
 
@@ -449,6 +560,12 @@ class BudgetMonthsController {
       updatedAt: updatedAtUtc,
       updatedBy: actorId,
     );
+    ref.read(v3OptimisticBudgetMonthsProvider.notifier).recordMutation(
+          homeId: homeId,
+          month: month,
+          previous: previousRow,
+          updated: simulatedRow,
+        );
     final simulatedRows = <LocalBudgetMonth>[
       for (final r in existingRows)
         if (r.month != month) r,
@@ -548,6 +665,12 @@ class BudgetMonthsController {
         .getSingleOrNull();
     final existingRows = await _db.getBudgetMonths(homeId);
     final deletedRow = existingRows.where((r) => r.month == month).firstOrNull;
+    ref.read(v3OptimisticBudgetMonthsProvider.notifier).recordMutation(
+          homeId: homeId,
+          month: month,
+          previous: deletedRow,
+          updated: null,
+        );
     final legacyFallback = homeRow?.monthlyBudget;
 
     final beforeCurrentTotal = resolveBudgetForMonth(

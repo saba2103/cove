@@ -9,6 +9,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_headline.dart';
+import 'package:cove/v3/spends/budget_months.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/theme/v3_type.dart';
 import 'package:flutter/material.dart';
@@ -490,6 +491,12 @@ void main() {
                 ),
                 monthlyBudgetProvider.overrideWith(
                   () => _FixedBudgetNotifier(50000),
+                ),
+                activeHomeProvider.overrideWithValue(
+                  const AsyncData<LocalHome?>(null),
+                ),
+                activeHomeBudgetMonthsProvider.overrideWithValue(
+                  const AsyncData<List<LocalBudgetMonth>>(<LocalBudgetMonth>[]),
                 ),
                 activeHomeSubscriptionsProvider.overrideWith(
                   (ref) => Stream.value(const <LocalSubscription>[]),

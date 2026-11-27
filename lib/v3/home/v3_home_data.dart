@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/auth_controller.dart';
-import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/habits/habit_schedule.dart';
 import '../../features/habits/habit_streak_calculator.dart';
 import '../../features/profile/partner_profile_controller.dart';
@@ -19,6 +18,7 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../charts/v3_week_dots.dart';
+import '../spends/spend_providers.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
 import 'home_widget_registry.dart';
@@ -1189,15 +1189,22 @@ final v3HomeMissedPaymentProvider = Provider<V3MissedPaymentCardData?>((ref) {
 
 /// Per-widget provider for `Widget/Spent` (`HomeWidgetKind.spent`).
 ///
-/// Rebuilds only when the monthly non-transfer spend total or monthly budget
-/// changes.
+/// Shares the exact `V3.2b` current-month calculation ([v3CurrentMonthSpendTotalsProvider])
+/// when the cycle starts on the 1st (`monthStartsOnProvider == 1`) so Home's
+/// `Spent` widget and Spends always agree on both spent and budget (`V3.2k` item 3).
 final v3SpentWidgetDataProvider = Provider<V3SpentWidgetData>((ref) {
-  final spent = ref.watch(
-    todayDataProvider.select((t) => t.nonTransferMonthSpendTotal),
-  );
-  final monthlyBudget = ref.watch(monthlyBudgetProvider);
+  final monthStartDay = ref.watch(monthStartsOnProvider);
+  if (monthStartDay == 1) {
+    final totals = ref.watch(v3CurrentMonthSpendTotalsProvider);
+    return V3SpentWidgetData(
+      spent: totals.spent,
+      budget: totals.hasBudget ? totals.budget : null,
+    );
+  }
+  final signals = ref.watch(homeSignalsProvider);
+  final monthlyBudget = signals.monthlyBudget;
   return V3SpentWidgetData(
-    spent: spent,
+    spent: signals.monthlySpent,
     budget: (monthlyBudget != null && monthlyBudget > 0) ? monthlyBudget : null,
   );
 });

@@ -5,6 +5,8 @@ export 'budget_months.dart';
 export 'spend_fixtures.dart';
 export 'spend_maths.dart';
 export 'spend_providers.dart';
+export 'v3_budget_held_celebration_page.dart';
+export 'v3_budget_setup_sheet.dart';
 export 'v3_day_spend_sheet.dart';
 export 'v3_delete_spend_sheet.dart';
 export 'v3_edit_spend_sheet.dart';

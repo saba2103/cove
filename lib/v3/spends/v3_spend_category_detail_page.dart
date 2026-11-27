@@ -18,6 +18,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_budget_setup_sheet.dart';
 import 'v3_spend_detail_page.dart';
 
 /// Category detail page (`V3.2g` item 4; Figma `486:13978` `Spends · category
@@ -120,19 +121,9 @@ class _V3SpendCategoryDetailPageState
       widget.onEditBudget!();
       return;
     }
-    await V3Sheet.show<void>(
+    await V3BudgetSetupSheet.show(
       context: context,
-      builder: (sheetContext) => V3Sheet(
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(sheetContext).pop(),
-          child: const SizedBox(
-            width: double.infinity,
-            height: V3Size.minTapTarget,
-          ),
-        ),
-      ),
+      initialFocusCategoryLabel: widget.categoryLabel,
     );
   }
 

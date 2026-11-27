@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/expenses/expense_controller.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
@@ -166,6 +167,7 @@ final v3MonthSpendTotalsProvider =
     Provider.family<MonthSpendTotals, String>((ref, month) {
   final monthSpends = ref.watch(v3MonthSpendsProvider(month));
   final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  final warnAtPercent = ref.watch(v3BudgetWarnAtPercentProvider);
   final now = ref.watch(homeClockNowProvider);
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   return computeMonthSpendTotals(
@@ -174,6 +176,7 @@ final v3MonthSpendTotalsProvider =
     monthBudget: monthBudget,
     now: now,
     timeZoneOffset: tzOffset,
+    warnAtShare: warnAtPercent / 100.0,
   );
 });
 
@@ -300,6 +303,7 @@ final v3MonthSpendSnapshotProvider =
     Provider.family<V3MonthSpendSnapshot, String>((ref, month) {
   final monthSpends = ref.watch(v3MonthSpendsProvider(month));
   final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  final warnAtPercent = ref.watch(v3BudgetWarnAtPercentProvider);
   final now = ref.watch(homeClockNowProvider);
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   final header = ref.watch(v3HomeHeaderProvider);
@@ -316,6 +320,7 @@ final v3MonthSpendSnapshotProvider =
     partnerLabel: partnerLabel,
     viewerProfileName: header.viewer.name,
     timeZoneOffset: tzOffset,
+    warnAtShare: warnAtPercent / 100.0,
   );
 });
 
@@ -555,8 +560,7 @@ final v3FilteredAllTabAmountSortedSpendsProvider =
 /// `V3SpendsMonthPickerSheet` (`486:14713`).
 final v3MonthPickerItemsProvider = Provider<List<MonthPickerItem>>((ref) {
   final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-  final budgetRows = ref.watch(activeHomeBudgetMonthsProvider).value ??
-      const <LocalBudgetMonth>[];
+  final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);
   final homeBudget = ref.watch(
     activeHomeProvider.select((h) => h.value?.monthlyBudget),
   );
@@ -568,6 +572,179 @@ final v3MonthPickerItemsProvider = Provider<List<MonthPickerItem>>((ref) {
     budgetRows: budgetRows,
     now: now,
     legacyMonthlyBudget: homeBudget ?? fallbackBudget,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+// ============================================================================
+// V3.2k — BUDGET SETUP & BUDGET HELD CELEBRATION PROVIDERS
+// ============================================================================
+
+/// Device-local `"Warn me at"` percentage (`70`, `80`, or `90`, defaulting to
+/// `80`) per active home (`486:14354`, `spends.js:420`).
+class V3BudgetWarnAtPercentNotifier extends Notifier<int> {
+  static const String _kPrefPrefix = 'v3_budget_warn_at_pct_';
+  static final Map<String, int> _memoryCache = <String, int>{};
+
+  static void resetTestState() {
+    _memoryCache.clear();
+  }
+
+  @override
+  int build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _memoryCache[homeId];
+    _hydrateFromPrefs(homeId);
+    return cached ?? kDefaultBudgetWarnAtPercent;
+  }
+
+  Future<void> _hydrateFromPrefs(String homeId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getInt('$_kPrefPrefix$homeId');
+      if (stored != null && kBudgetWarnAtPercentOptions.contains(stored)) {
+        _memoryCache[homeId] = stored;
+        if (ref.mounted && state != stored) {
+          state = stored;
+        }
+      }
+    } catch (_) {
+      // Ignore in headless tests without SharedPreferences mock.
+    }
+  }
+
+  Future<void> setPercent(int percent) async {
+    if (!kBudgetWarnAtPercentOptions.contains(percent)) return;
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    _memoryCache[homeId] = percent;
+    state = percent;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('$_kPrefPrefix$homeId', percent);
+    } catch (_) {
+      // Ignore in headless tests without SharedPreferences mock.
+    }
+  }
+}
+
+final v3BudgetWarnAtPercentProvider =
+    NotifierProvider<V3BudgetWarnAtPercentNotifier, int>(
+  V3BudgetWarnAtPercentNotifier.new,
+);
+
+/// Ordered category rows for `V3BudgetSetupSheet` (`486:14304`: the eight v3
+/// categories in `V3SpendCategory.filterOrder` first, then any unmapped
+/// categories by spend count descending).
+final v3BudgetSetupCategoriesForMonthProvider =
+    Provider.family<List<V3SpendCategoryOption>, String>((ref, month) {
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final custom = ref.watch(customCategoriesProvider);
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
+  return buildV3BudgetSetupCategoryOptions(
+    expenses: allSpends,
+    customCategories: custom,
+    monthBudget: monthBudget,
+  );
+});
+
+/// Device-local seen-months set for the `"Budget held"` celebration (`486:15440`,
+/// `V3.2k` item 4: `"Dismiss marks it seen (device-local flag, per month)"`).
+///
+/// Keyed per `homeId` in [SharedPreferences] (`v3_budget_held_seen_<homeId>`)
+/// with a synchronous in-memory mirror so marking a month seen suppresses
+/// re-presentation immediately on the same frame.
+class V3BudgetHeldSeenNotifier extends Notifier<Set<String>> {
+  static const String _kPrefPrefix = 'v3_budget_held_seen_';
+  static final Map<String, Set<String>> _memoryCache = <String, Set<String>>{};
+
+  /// Clears the in-memory cache between isolated unit/widget tests.
+  static void resetTestState() {
+    _memoryCache.clear();
+  }
+
+  @override
+  Set<String> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _memoryCache[homeId];
+    ensureHydrated();
+    return cached != null ? Set<String>.unmodifiable(cached) : const <String>{};
+  }
+
+  /// Ensures device-local seen flags for the active home have been loaded from
+  /// [SharedPreferences] before evaluating cold-start celebration triggers.
+  Future<Set<String>> ensureHydrated() async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('$_kPrefPrefix$homeId');
+      final merged = <String>{
+        ...?_memoryCache[homeId],
+        if (list != null) ...list.where(isValidBudgetMonthKey),
+      };
+      _memoryCache[homeId] = merged;
+      if (ref.mounted &&
+          (merged.length != state.length || !state.containsAll(merged))) {
+        state = Set<String>.unmodifiable(merged);
+      }
+      return Set<String>.unmodifiable(merged);
+    } catch (_) {
+      return state;
+    }
+  }
+
+  /// Marks [month] (`'YYYY-MM'`) seen on this device for the active home.
+  Future<void> markSeen(String month) async {
+    if (!isValidBudgetMonthKey(month)) return;
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = <String>{
+      ...?_memoryCache[homeId],
+      ...state,
+      month,
+    };
+    _memoryCache[homeId] = next;
+    state = Set<String>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = next.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$homeId', sorted);
+    } catch (_) {
+      // Ignore in headless tests without SharedPreferences mock.
+    }
+  }
+}
+
+final v3BudgetHeldSeenMonthsProvider =
+    NotifierProvider<V3BudgetHeldSeenNotifier, Set<String>>(
+  V3BudgetHeldSeenNotifier.new,
+);
+
+/// Evaluates whether the `"Budget held"` celebration (`486:15440`) should
+/// auto-present on open (`V3.2k` item 4). Returns `null` mid-month, when the
+/// ended month went over budget or had no budget, or once dismissed/seen.
+final v3PendingBudgetHeldCelebrationProvider =
+    Provider<BudgetHeldCelebrationData?>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);
+  final seenMonths = ref.watch(v3BudgetHeldSeenMonthsProvider);
+  final home = ref.watch(activeHomeProvider).value;
+  final fallbackBudget = ref.watch(monthlyBudgetProvider);
+  final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Partner';
+
+  return computePendingBudgetHeldCelebration(
+    now: now,
+    expenses: allSpends,
+    budgetRows: budgetRows,
+    seenMonths: seenMonths,
+    legacyMonthlyBudget: home?.monthlyBudget ?? fallbackBudget,
+    homeCreatedAt: home?.createdAt,
+    hasPartner: hasPartner,
+    partnerLabel: partnerLabel,
     timeZoneOffset: tzOffset,
   );
 });

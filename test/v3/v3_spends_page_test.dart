@@ -234,13 +234,14 @@ void main() {
         findsOneWidget,
       );
 
-      // Step 02 opens budget setup stub sheet and closes cleanly.
+      // Step 02 opens V3BudgetSetupSheet suggesting no invented numbers and closes cleanly.
       await tester.tap(find.byKey(V3SpendsPage.dayOneStepKey(2)));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3SpendsPage.budgetSetupStubSheetKey), findsOneWidget);
-      await tester.tap(find.byKey(V3SpendsPage.budgetSetupStubSheetKey));
+      expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsOneWidget);
+      expect(find.text('June budget'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3SpendsPage.budgetSetupStubSheetKey), findsNothing);
+      expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsNothing);
 
       // Step 03 opens V3AddFlow directly on Add a spend Step 1.
       await tester.scrollUntilVisible(
@@ -412,13 +413,13 @@ void main() {
         equals(V3Size.chipHeight),
       );
 
-      // Edit budget opens stub sheet and closes via grabber.
+      // Edit budget opens V3BudgetSetupSheet and closes via grabber.
       await tester.tap(find.byKey(V3SpendsPage.editBudgetButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3SpendsPage.budgetSetupStubSheetKey), findsOneWidget);
+      expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3SpendsPage.budgetSetupStubSheetKey), findsNothing);
+      expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsNothing);
 
       // Tabs switch between Categories, Daily, and All bodies and update right count.
       expect(find.byType(V3SpendsCategoriesTab), findsOneWidget);

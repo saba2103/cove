@@ -6,6 +6,7 @@ import '../../features/calendar/calendar_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../home/v3_home.dart';
 import '../spends/spend_providers.dart';
+import '../spends/v3_budget_held_celebration_page.dart';
 import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
 import '../widgets/v3_toast.dart';
@@ -146,6 +147,16 @@ class _V3ShellState extends ConsumerState<V3Shell> {
 
   @override
   Widget build(BuildContext context) {
+    final pendingCelebration = ref.watch(v3PendingBudgetHeldCelebrationProvider);
+    if (pendingCelebration != null) {
+      V3BudgetHeldCelebrationGate.maybePresentPostFrame(
+        context: context,
+        ref: ref,
+        hasBottomNav: true,
+        onSelectNavPlace: (place) => _handleSelectPlace(context, place),
+      );
+    }
+
     return Scaffold(
       key: V3Shell.shellKey,
       backgroundColor: V3Colors.bg,

@@ -1947,6 +1947,7 @@ AddSpendLiveHint? resolveAddSpendHint({
   bool includeMonthAlreadyOver = false,
 }) {
   if (!amount.isFinite || amount <= 0.0) return null;
+  if (!monthBudget.hasTotal) return null;
 
   final parsed = parseSpendMonthKey(month);
   final dim = daysInCalendarMonth(parsed.year, parsed.month);
@@ -2257,6 +2258,7 @@ class V3MonthSpendSnapshot {
     String? viewerProfileName,
     Duration? timeZoneOffset,
     Set<String> deletedIds = const <String>{},
+    double warnAtShare = kDefaultBudgetWarnAtShare,
   }) {
     final monthSpends = filterMonthDayToDaySpends(
       expenses: allExpenses,
@@ -2275,6 +2277,7 @@ class V3MonthSpendSnapshot {
         now: now,
         timeZoneOffset: timeZoneOffset,
         deletedIds: deletedIds,
+        warnAtShare: warnAtShare,
       ),
       whoSpent: computeWhoSpent(
         monthSpends: monthSpends,
@@ -4504,5 +4507,398 @@ List<MonthPickerItem> computeMonthPickerItems({
         statusTone: statusTone,
       );
     }),
+  );
+}
+
+// ============================================================================
+// 10. BUDGET SETUP & BUDGET HELD CELEBRATION (`V3.2k`)
+// ============================================================================
+
+/// Supported `"Warn me at"` percentage choices on `V3BudgetSetupSheet`
+/// (`486:14354`, `spends.js:420`).
+const List<int> kBudgetWarnAtPercentOptions = <int>[70, 80, 90];
+
+/// Default `"Warn me at"` percentage (`80%`, `03-rules-and-maths.md` § Budgets).
+const int kDefaultBudgetWarnAtPercent = 80;
+
+/// Days at the start of a new month (`1..7`) during which `"Budget held"`
+/// (`486:15440`) may auto-present on first open for the immediately preceding
+/// completed month (`V3.2k` item 4: `"Month end is the only trigger; do not
+/// show it mid-month"`).
+const int kBudgetHeldTriggerWindowDays = 7;
+
+/// Builds the ordered category list for `V3BudgetSetupSheet` (`486:14304`,
+/// `V3.2k` item 1 & `PROMPTS-V3-PHASE2.md` Decision #5):
+/// - The eight canonical [V3SpendCategory] entries first in the frame's order
+///   ([V3SpendCategory.filterOrder]: `Groceries, Eating out, Home, Fuel, Pets,
+///   Travel, Health, Gifts`).
+/// - Followed by any unmapped categories that exist in [expenses],
+///   [customCategories], or [monthBudget]'s per-category map, ordered by spend
+///   count descending.
+List<V3SpendCategoryOption> buildV3BudgetSetupCategoryOptions({
+  required Iterable<LocalExpense> expenses,
+  Iterable<String> customCategories = const <String>[],
+  MonthBudget? monthBudget,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final extraBudgetLabels = <String>[
+    if (monthBudget != null) ...monthBudget.categories.keys,
+  ];
+  final mergedCustom = <String>[
+    ...customCategories,
+    ...extraBudgetLabels,
+  ];
+  return buildV3FilterCategoryOptions(
+    expenses: expenses,
+    customCategories: mergedCustom,
+    deletedIds: deletedIds,
+  );
+}
+
+/// Live summary card computation for `V3BudgetSetupSheet` (`486:14361`..`486:14368`,
+/// `V3.2k` item 1).
+@immutable
+class BudgetSetupSummary {
+  /// Canonical `'YYYY-MM'` month key.
+  final String month;
+
+  /// Full month name (`'October'`).
+  final String monthName;
+
+  /// Number of days in [month] (`31` for October).
+  final int daysInMonth;
+
+  /// Normalized positive monthly total, or `null` when `0` / empty (`"no budget"`).
+  final double? effectiveTotal;
+
+  /// Daily allowance `round(effectiveTotal / daysInMonth)` (`₹1,613`), or `0`
+  /// when [effectiveTotal] is `null`.
+  final int dailyAllowance;
+
+  /// Running sum of all positive per-category budget amounts (`₹30,000`).
+  final double categorySum;
+
+  /// Unallocated remainder `max(0, effectiveTotal - categorySum)` (`₹20,000`).
+  final double unallocatedAmount;
+
+  /// Over-allocated excess `max(0, categorySum - effectiveTotal)` when
+  /// [isOverAllocated] is `true`, else `0`.
+  final double overAllocatedAmount;
+
+  /// True when [hasTotal] and `categorySum > effectiveTotal`.
+  final bool isOverAllocated;
+
+  /// Prose prefix on the summary card caption (`'A day in October.'` or
+  /// `'A day in October. '`).
+  final String captionLead;
+
+  /// Trailing gap sentence (`'₹20,000 is free for anything else.'` or
+  /// `'₹4,000 over budget.'`), or `null` when [effectiveTotal] is `null`.
+  final String? captionGapText;
+
+  const BudgetSetupSummary({
+    required this.month,
+    required this.monthName,
+    required this.daysInMonth,
+    required this.effectiveTotal,
+    required this.dailyAllowance,
+    required this.categorySum,
+    required this.unallocatedAmount,
+    required this.overAllocatedAmount,
+    required this.isOverAllocated,
+    required this.captionLead,
+    required this.captionGapText,
+  });
+
+  bool get hasTotal => effectiveTotal != null && effectiveTotal! > 0.0;
+
+  /// Full combined caption string (`'A day in October. ₹20,000 is free for anything else.'`).
+  String get fullCaption =>
+      captionGapText == null ? captionLead : '$captionLead$captionGapText';
+}
+
+/// Pure calculation of [BudgetSetupSummary] for `V3BudgetSetupSheet` (`486:14361`).
+BudgetSetupSummary computeBudgetSetupSummary({
+  required String month,
+  required double? draftTotal,
+  required Map<String, double> draftCategories,
+}) {
+  final parsed = parseSpendMonthKey(month);
+  final dim = daysInCalendarMonth(parsed.year, parsed.month);
+  final mName = fullSpendMonthName(parsed.month);
+  final effectiveTotal = normalizeBudgetTotal(draftTotal);
+  final hasTotal = effectiveTotal != null && effectiveTotal > 0.0;
+
+  var catPaise = 0;
+  for (final rawVal in draftCategories.values) {
+    final norm = normalizeBudgetTotal(rawVal);
+    if (norm != null) {
+      catPaise += spendAmountInPaise(norm);
+    }
+  }
+  final categorySum = catPaise / 100.0;
+
+  final dailyAllowance =
+      hasTotal ? roundSpendHalfUp(effectiveTotal / dim) : 0;
+
+  if (!hasTotal) {
+    return BudgetSetupSummary(
+      month: month,
+      monthName: mName,
+      daysInMonth: dim,
+      effectiveTotal: null,
+      dailyAllowance: 0,
+      categorySum: categorySum,
+      unallocatedAmount: 0.0,
+      overAllocatedAmount: 0.0,
+      isOverAllocated: false,
+      captionLead: 'A day in $mName.',
+      captionGapText: null,
+    );
+  }
+
+  final totalPaise = spendAmountInPaise(effectiveTotal);
+  final diffPaise = totalPaise - catPaise;
+  if (diffPaise >= 0) {
+    final freeAmt = diffPaise / 100.0;
+    return BudgetSetupSummary(
+      month: month,
+      monthName: mName,
+      daysInMonth: dim,
+      effectiveTotal: effectiveTotal,
+      dailyAllowance: dailyAllowance,
+      categorySum: categorySum,
+      unallocatedAmount: freeAmt,
+      overAllocatedAmount: 0.0,
+      isOverAllocated: false,
+      captionLead: 'A day in $mName. ',
+      captionGapText: '₹${formatCoveAmount(freeAmt)} is free for anything else.',
+    );
+  }
+
+  final overAmt = (-diffPaise) / 100.0;
+  return BudgetSetupSummary(
+    month: month,
+    monthName: mName,
+    daysInMonth: dim,
+    effectiveTotal: effectiveTotal,
+    dailyAllowance: dailyAllowance,
+    categorySum: categorySum,
+    unallocatedAmount: 0.0,
+    overAllocatedAmount: overAmt,
+    isOverAllocated: true,
+    captionLead: 'A day in $mName. ',
+    captionGapText: '₹${formatCoveAmount(overAmt)} over budget.',
+  );
+}
+
+/// Resolves the immediately preceding month's [MonthBudget] when a positive
+/// prior-month budget actually exists (`V3.2k` item 2: `"Suggest no numbers
+/// (never invent), but a 'last month's budget' shortcut is allowed when one
+/// exists"`).
+MonthBudget? resolveLastMonthBudgetShortcut({
+  required String month,
+  required Iterable<LocalBudgetMonth> budgetRows,
+}) {
+  final prevKey = previousSpendMonthKey(month);
+  final resolved = resolveBudgetForMonth(
+    month: prevKey,
+    rows: budgetRows,
+    legacyMonthlyBudget: null,
+  );
+  if (!resolved.hasTotal) return null;
+  return resolved;
+}
+
+/// View model for the `"Budget held"` celebration (`486:15440`, `wave3.js:21-24`,
+/// `V3.2k` item 4).
+@immutable
+class BudgetHeldCelebrationData {
+  /// Completed `'YYYY-MM'` month that stayed within budget (`'2026-09'`).
+  final String month;
+
+  /// Full month name (`'September'`).
+  final String monthName;
+
+  /// Following month name (`'October'`).
+  final String nextMonthName;
+
+  /// Computed [MonthSpendTotals] for [month].
+  final MonthSpendTotals totals;
+
+  /// Non-negative leftover rupee amount `max(0, budget - spent)` (`₹3,820`).
+  final double leftOver;
+
+  /// Uppercase green eyebrow (`'BUDGET HELD · SEPTEMBER'`, `486:15448`).
+  final String eyebrow;
+
+  /// Hero title (`'September stayed inside the budget'`, `486:15449`).
+  final String title;
+
+  /// Proof subline (`'₹46,180 of ₹50,000. ₹3,820 left over.'`, `486:15450`).
+  final String proofLine;
+
+  /// Action card title (`'Keep what’s left'`, `486:15452`).
+  final String cardTitle;
+
+  /// Action card body (`'Put the ₹3,820 into Emergency fund before it blends into October.'`, `486:15453`).
+  final String cardBody;
+
+  /// Quiet link label (`'Read September’s report'`, `486:15458`).
+  final String reportLinkLabel;
+
+  /// Shared partner footnote (`'Ancy sees this too.'`, `486:15462`), or `null`
+  /// in a solo home.
+  final String? partnerFootnote;
+
+  const BudgetHeldCelebrationData({
+    required this.month,
+    required this.monthName,
+    required this.nextMonthName,
+    required this.totals,
+    required this.leftOver,
+    required this.eyebrow,
+    required this.title,
+    required this.proofLine,
+    required this.cardTitle,
+    required this.cardBody,
+    required this.reportLinkLabel,
+    required this.partnerFootnote,
+  });
+
+  /// Builds [BudgetHeldCelebrationData] directly from a completed budget-held
+  /// [totals] snapshot (used by both the month-end trigger and standalone
+  /// celebration rendering).
+  factory BudgetHeldCelebrationData.fromTotals({
+    required MonthSpendTotals totals,
+    bool hasPartner = true,
+    String partnerLabel = 'Partner',
+  }) {
+    final leftOver = math.max(0.0, totals.left ?? 0.0);
+    final budgetVal = totals.budget ?? totals.spent;
+    final nextMonthDate = DateTime(totals.year, totals.monthNumber + 1, 1);
+    final nextMonthName = fullSpendMonthName(nextMonthDate.month);
+    final cleanPartner = partnerLabel.trim();
+
+    return BudgetHeldCelebrationData(
+      month: totals.month,
+      monthName: totals.monthName,
+      nextMonthName: nextMonthName,
+      totals: totals,
+      leftOver: leftOver,
+      eyebrow: 'BUDGET HELD · ${totals.monthName.toUpperCase()}',
+      title: '${totals.monthName} stayed inside the budget',
+      proofLine:
+          '₹${formatCoveAmount(totals.spent)} of ₹${formatCoveAmount(budgetVal)}. '
+          '₹${formatCoveAmount(leftOver)} left over.',
+      cardTitle: 'Keep what’s left',
+      cardBody:
+          'Put the ₹${formatCoveAmount(leftOver)} into Emergency fund before it blends into $nextMonthName.',
+      reportLinkLabel: 'Read ${totals.monthName}’s report',
+      partnerFootnote:
+          (hasPartner && cleanPartner.isNotEmpty) ? '$cleanPartner sees this too.' : null,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BudgetHeldCelebrationData &&
+          month == other.month &&
+          totals == other.totals &&
+          partnerFootnote == other.partnerFootnote;
+
+  @override
+  int get hashCode => Object.hash(month, totals, partnerFootnote);
+}
+
+/// Pure eligibility evaluation for the `"Budget held"` celebration (`486:15440`,
+/// `V3.2k` item 4):
+/// - **Month end is the only trigger**: evaluates only within the start-of-month
+///   open window (`zonedNow.day <= kBudgetHeldTriggerWindowDays`) for the
+///   immediately preceding completed calendar month (`previousSpendMonthKey`);
+///   never triggers mid-month (`21 Oct`, `30 Oct`, `31 Oct`, etc.).
+/// - Requires an active positive budget on the ended month where
+///   `spent <= budget` (`totals.isBudgetHeld == true`). Never triggers when the
+///   month went over budget or had no budget.
+/// - Requires that the ended month actually existed for the household (either
+///   had at least one day-to-day spend or an explicit `LocalBudgetMonths` row
+///   on or before that month) so a brand-new home never celebrates a pre-signup
+///   month via `legacyMonthlyBudget` alone.
+/// - Suppresses any month already in [seenMonths].
+BudgetHeldCelebrationData? computePendingBudgetHeldCelebration({
+  required DateTime now,
+  required Iterable<LocalExpense> expenses,
+  required Iterable<LocalBudgetMonth> budgetRows,
+  required Set<String> seenMonths,
+  double? legacyMonthlyBudget,
+  DateTime? homeCreatedAt,
+  bool hasPartner = true,
+  String partnerLabel = 'Partner',
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  if (zonedNow.day > kBudgetHeldTriggerWindowDays) {
+    return null;
+  }
+
+  final currentMonth = formatBudgetMonthKey(zonedNow);
+  final endedMonth = previousSpendMonthKey(currentMonth);
+  if (seenMonths.contains(endedMonth)) {
+    return null;
+  }
+
+  final rowList = budgetRows.toList(growable: false);
+  final endedBudget = resolveBudgetForMonth(
+    month: endedMonth,
+    rows: rowList,
+    legacyMonthlyBudget: legacyMonthlyBudget,
+  );
+  if (!endedBudget.hasTotal) {
+    return null;
+  }
+
+  final totals = computeMonthSpendTotals(
+    month: endedMonth,
+    expenses: expenses,
+    monthBudget: endedBudget,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    deletedIds: deletedIds,
+  );
+  if (!totals.isBudgetHeld) {
+    return null;
+  }
+
+  final hasExplicitBudgetOnOrBefore = rowList.any(
+    (r) =>
+        isValidBudgetMonthKey(r.month) &&
+        r.month.compareTo(endedMonth) <= 0 &&
+        normalizeBudgetTotal(r.total) != null,
+  );
+  if (totals.spendCount == 0 && !hasExplicitBudgetOnOrBefore) {
+    return null;
+  }
+
+  if (homeCreatedAt != null &&
+      totals.spendCount == 0 &&
+      !rowList.any((r) => r.month == endedMonth)) {
+    final createdZoned = _alignToClockZone(
+      homeCreatedAt,
+      referenceNow: now,
+      timeZoneOffset: timeZoneOffset,
+    );
+    final createdMonthStart = DateTime(createdZoned.year, createdZoned.month, 1);
+    final endedMonthStart = DateTime(totals.year, totals.monthNumber, 1);
+    if (createdMonthStart.isAfter(endedMonthStart)) {
+      return null;
+    }
+  }
+
+  return BudgetHeldCelebrationData.fromTotals(
+    totals: totals,
+    hasPartner: hasPartner,
+    partnerLabel: partnerLabel,
   );
 }

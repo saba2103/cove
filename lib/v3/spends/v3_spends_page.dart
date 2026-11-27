@@ -19,6 +19,8 @@ import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_budget_held_celebration_page.dart';
+import 'v3_budget_setup_sheet.dart';
 import 'v3_day_spend_sheet.dart';
 import 'v3_spend_category_detail_page.dart';
 import 'v3_spend_detail_page.dart';
@@ -102,6 +104,7 @@ class V3SpendsPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenAddIncome;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
   final V3SpendsTab initialTab;
+  final bool enableAutoCelebration;
 
   const V3SpendsPage({
     super.key,
@@ -113,6 +116,7 @@ class V3SpendsPage extends ConsumerStatefulWidget {
     this.onOpenAddIncome,
     this.onSelectNavPlace,
     this.initialTab = V3SpendsTab.categories,
+    this.enableAutoCelebration = true,
   });
 
   @override
@@ -172,17 +176,17 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     );
   }
 
-  Future<void> _openBudgetSetupStub(BuildContext context) async {
+  Future<void> _openBudgetSetup(
+    BuildContext context, {
+    String? initialFocusCategoryLabel,
+  }) async {
     if (widget.onOpenBudgetSetup != null) {
       widget.onOpenBudgetSetup!();
       return;
     }
-    await V3Sheet.show<void>(
+    await V3BudgetSetupSheet.show(
       context: context,
-      builder: (sheetContext) => V3SpendsEmptyStubSheet(
-        key: V3SpendsPage.budgetSetupStubSheetKey,
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-      ),
+      initialFocusCategoryLabel: initialFocusCategoryLabel,
     );
   }
 
@@ -218,7 +222,12 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       context,
       categoryLabel: categoryLabel,
       hasBottomNav: widget.hasBottomNav,
-      onEditBudget: () => _openBudgetSetupStub(context),
+      onEditBudget: widget.onOpenBudgetSetup != null
+          ? () => _openBudgetSetup(
+                context,
+                initialFocusCategoryLabel: categoryLabel,
+              )
+          : null,
       onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
@@ -336,10 +345,21 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       }
     });
 
+    if (widget.enableAutoCelebration) {
+      final pendingCelebration = ref.watch(v3PendingBudgetHeldCelebrationProvider);
+      if (pendingCelebration != null) {
+        V3BudgetHeldCelebrationGate.maybePresentPostFrame(
+          context: context,
+          ref: ref,
+          hasBottomNav: widget.hasBottomNav,
+          onSelectNavPlace: widget.onSelectNavPlace,
+        );
+      }
+    }
+
     final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
     final totals = ref.watch(v3ActiveMonthSpendTotalsProvider);
-    final budgetRows = ref.watch(activeHomeBudgetMonthsProvider).value ??
-        const <LocalBudgetMonth>[];
+    final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);
     final hasAnyBudgetHistory = budgetRows.any(
       (r) =>
           normalizeBudgetTotal(r.total) != null ||
@@ -375,12 +395,14 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
           title: 'Spends',
           trailing: _buildMonthPill(context, totals.monthName),
         ),
-        body: _V3SpendsDayOneBody(
-          totals: totals,
-          displayDate: displayDate,
-          onTapAddIncome: () => _openAddIncomeStub(context),
-          onTapSetBudget: () => _openBudgetSetupStub(context),
-          onTapAddFirstSpend: () => _openAddFirstSpend(context),
+        body: Builder(
+          builder: (bodyCtx) => _V3SpendsDayOneBody(
+            totals: totals,
+            displayDate: displayDate,
+            onTapAddIncome: () => _openAddIncomeStub(bodyCtx),
+            onTapSetBudget: () => _openBudgetSetup(bodyCtx),
+            onTapAddFirstSpend: () => _openAddFirstSpend(bodyCtx),
+          ),
         ),
       );
     } else {
@@ -427,9 +449,11 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                V3SpendsBudgetCard(
-                  totals: totals,
-                  onEditBudget: () => _openBudgetSetupStub(context),
+                Builder(
+                  builder: (cardCtx) => V3SpendsBudgetCard(
+                    totals: totals,
+                    onEditBudget: () => _openBudgetSetup(cardCtx),
+                  ),
                 ),
                 const SizedBox(height: V3Space.lg),
                 _V3WhoSpentSection(
