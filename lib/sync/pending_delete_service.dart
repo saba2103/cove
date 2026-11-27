@@ -152,6 +152,8 @@ Stream<List<T>> watchWithoutPendingDeletes<T>({
 }) {
   List<T>? latestItems;
   var hasLatest = false;
+  List<T>? lastEmittedSource;
+  Set<String>? lastEmittedPendingIds;
   late final StreamController<List<T>> controller;
   StreamSubscription<List<T>>? sub;
 
@@ -162,6 +164,19 @@ Stream<List<T>> watchWithoutPendingDeletes<T>({
         .toList(growable: false);
   }
 
+  void emitIfChanged(Set<String> pendingIds) {
+    if (!hasLatest || controller.isClosed || controller.isPaused) return;
+    final items = latestItems as List<T>;
+    if (identical(items, lastEmittedSource) &&
+        lastEmittedPendingIds != null &&
+        setEquals(pendingIds, lastEmittedPendingIds)) {
+      return;
+    }
+    lastEmittedSource = items;
+    lastEmittedPendingIds = Set<String>.unmodifiable(pendingIds);
+    controller.add(filterItems(items, pendingIds));
+  }
+
   controller = StreamController<List<T>>(
     sync: true,
     onListen: () {
@@ -169,10 +184,7 @@ Stream<List<T>> watchWithoutPendingDeletes<T>({
         (items) {
           latestItems = items;
           hasLatest = true;
-          if (!controller.isClosed) {
-            final pendingIds = ref.read(pendingDeleteIdsProvider(kind));
-            controller.add(filterItems(items, pendingIds));
-          }
+          emitIfChanged(ref.read(pendingDeleteIdsProvider(kind)));
         },
         onError: (Object error, StackTrace stackTrace) {
           if (!controller.isClosed) {
@@ -191,10 +203,11 @@ Stream<List<T>> watchWithoutPendingDeletes<T>({
     },
     onResume: () {
       sub?.resume();
-      if (hasLatest && !controller.isClosed) {
-        final pendingIds = ref.read(pendingDeleteIdsProvider(kind));
-        controller.add(filterItems(latestItems as List<T>, pendingIds));
-      }
+      scheduleMicrotask(() {
+        if (!controller.isClosed) {
+          emitIfChanged(ref.read(pendingDeleteIdsProvider(kind)));
+        }
+      });
     },
     onCancel: () async {
       await sub?.cancel();
@@ -205,9 +218,8 @@ Stream<List<T>> watchWithoutPendingDeletes<T>({
   ref.listen<Set<String>>(
     pendingDeleteIdsProvider(kind),
     (previous, next) {
-      if (hasLatest && !controller.isClosed) {
-        controller.add(filterItems(latestItems as List<T>, next));
-      }
+      if (setEquals(previous, next)) return;
+      emitIfChanged(next);
     },
   );
 

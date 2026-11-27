@@ -48,6 +48,52 @@ final v3EffectiveSpendMonthProvider = Provider<String>((ref) {
   return formatBudgetMonthKey(ref.watch(homeClockNowProvider));
 });
 
+/// In-memory optimistic edits (`V3.2i` item 4) so that saving an edit updates
+/// Spend detail, the Spends page numbers, the budget card, and `"Add again"`
+/// on the exact same frame (`0` flicker, `0` `AsyncLoading` flash) before
+/// Drift's async SQLite stream emits the updated row.
+///
+/// Each entry records `(previous, updated)`. As soon as [activeHomeExpensesProvider]
+/// emits a row `!= previous` (either the committed local write or a subsequent
+/// remote sync), [v3AllDayToDaySpendsProvider] automatically prefers the live
+/// stream row so optimistic entries can never outlive newer database state.
+class V3OptimisticEditedExpensesNotifier extends Notifier<
+    Map<String, ({LocalExpense previous, LocalExpense updated})>> {
+  @override
+  Map<String, ({LocalExpense previous, LocalExpense updated})> build() =>
+      const <String, ({LocalExpense previous, LocalExpense updated})>{};
+
+  void recordEdit({
+    required LocalExpense previous,
+    required LocalExpense updated,
+  }) {
+    final next = <String, ({LocalExpense previous, LocalExpense updated})>{
+      ...state,
+      updated.id: (previous: previous, updated: updated),
+    };
+    state = Map<String, ({LocalExpense previous, LocalExpense updated})>.unmodifiable(
+      next,
+    );
+  }
+
+  void remove(String expenseId) {
+    if (!state.containsKey(expenseId)) return;
+    final next = <String, ({LocalExpense previous, LocalExpense updated})>{
+      for (final entry in state.entries)
+        if (entry.key != expenseId) entry.key: entry.value,
+    };
+    state = Map<String, ({LocalExpense previous, LocalExpense updated})>.unmodifiable(
+      next,
+    );
+  }
+}
+
+final v3OptimisticEditedExpensesProvider = NotifierProvider<
+    V3OptimisticEditedExpensesNotifier,
+    Map<String, ({LocalExpense previous, LocalExpense updated})>>(
+  V3OptimisticEditedExpensesNotifier.new,
+);
+
 /// All active-home day-to-day spends across every month (transfers, bill/EMI
 /// mirrors, and in-flight pending deletes excluded).
 final v3AllDayToDaySpendsProvider = Provider<List<LocalExpense>>((ref) {
@@ -56,10 +102,18 @@ final v3AllDayToDaySpendsProvider = Provider<List<LocalExpense>>((ref) {
   final pendingIds = ref.watch(
     pendingDeleteIdsProvider(PendingDeleteKind.expense),
   );
+  final optimistic = ref.watch(v3OptimisticEditedExpensesProvider);
+
   return List<LocalExpense>.unmodifiable(<LocalExpense>[
-    for (final exp in rawExpenses)
-      if (!pendingIds.contains(exp.id) && isDayToDaySpend(exp)) exp,
-  ]);
+    for (final raw in rawExpenses)
+      if (!pendingIds.contains(raw.id))
+        () {
+          final opt = optimistic[raw.id];
+          final effective =
+              (opt != null && raw == opt.previous) ? opt.updated : raw;
+          return effective;
+        }()
+    ].where(isDayToDaySpend));
 });
 
 /// Categories outside the eight canonical [V3SpendCategory] entries (combining

@@ -6,6 +6,8 @@ export 'spend_fixtures.dart';
 export 'spend_maths.dart';
 export 'spend_providers.dart';
 export 'v3_day_spend_sheet.dart';
+export 'v3_delete_spend_sheet.dart';
+export 'v3_edit_spend_sheet.dart';
 export 'v3_spend_category_detail_page.dart';
 export 'v3_spend_detail_page.dart';
 export 'v3_spends_all_tab.dart';

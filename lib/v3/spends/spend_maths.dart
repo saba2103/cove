@@ -2975,3 +2975,270 @@ CategoryDetailData computeCategoryDetailData({
     personGroups: groups,
   );
 }
+
+// ============================================================================
+// 8. SPEND DETAIL, EDIT & DELETE HELPERS (`V3.2i`)
+// ============================================================================
+
+/// Formats [amount] into a clean keypad buffer string (`620.0 -> '620'`,
+/// `2491.5 -> '2491.5'`, `842.05 -> '842.05'`) using integer paise arithmetic
+/// (never calling `toStringAsFixed`).
+String formatRawKeypadAmountFromDouble(double amount) {
+  final paise = spendAmountInPaise(amount);
+  if (paise <= 0) return '';
+  final rupees = paise ~/ 100;
+  final remPaise = paise % 100;
+  if (remPaise == 0) {
+    return '$rupees';
+  }
+  if (remPaise % 10 == 0) {
+    return '$rupees.${remPaise ~/ 10}';
+  }
+  return '$rupees.${remPaise.toString().padLeft(2, '0')}';
+}
+
+/// Formats [date] as `'9:40 PM'` (`12`-hour clock with `AM`/`PM`, matching
+/// `486:14059`, `486:14119`, and `spends.js`).
+String formatSpendClockTimeLabel(DateTime date) {
+  final isPm = date.hour >= 12;
+  final rawHour12 = date.hour % 12;
+  final hour12 = rawHour12 == 0 ? 12 : rawHour12;
+  final minuteStr = date.minute.toString().padLeft(2, '0');
+  return '$hour12:$minuteStr ${isPm ? 'PM' : 'AM'}';
+}
+
+/// Formats [date] for the `When` row on Spend detail (`486:14059`, `spends.js:183`):
+/// `'Tue 20 Oct, 9:40 PM'` (or `'Tue 20 Oct 2025, 9:40 PM'` when in another year).
+String formatSpendDetailWhenLabel(
+  DateTime date, {
+  required DateTime now,
+}) {
+  final dayStr = date.year == now.year
+      ? formatSpendShortDayLabel(date)
+      : '${formatSpendShortDayLabel(date)} ${date.year}';
+  return '$dayStr, ${formatSpendClockTimeLabel(date)}';
+}
+
+/// Formats [date] for the `When` row on Edit spend (`486:14119`, `spends.js:298`):
+/// `'Today, 6:30 PM'` when on [now]'s calendar day, otherwise
+/// `'Tue 20 Oct, 9:40 PM'` (with year appended when outside [now]'s year).
+String formatEditSpendWhenRowLabel(
+  DateTime date, {
+  required DateTime now,
+}) {
+  final isSameDay = date.year == now.year &&
+      date.month == now.month &&
+      date.day == now.day;
+  if (isSameDay) {
+    return 'Today, ${formatSpendClockTimeLabel(date)}';
+  }
+  return formatSpendDetailWhenLabel(date, now: now);
+}
+
+/// Computed view model for [V3SpendDetailPage] (`486:14023`) and
+/// [V3DeleteSpendSheet] (`486:14128`).
+@immutable
+class SpendDetailViewData {
+  final LocalExpense expense;
+  final DateTime zonedDate;
+  final String monthKey;
+  final String monthName;
+  final String title;
+  final double amount;
+  final String categoryLabel;
+
+  /// Payment method label (`'Card'`, `'UPI'`, `'Cash'`, `'Bank transfer'`), or
+  /// `null` when unset (rendered as `'Add'` in `V3Colors.midText`).
+  final String? paidWithLabel;
+
+  /// `'You'` or `<partnerLabel>` (`'Ancy'`).
+  final String whoPaidLabel;
+
+  /// Lowercase `'you'` when paid by the viewer, or `<partnerLabel>` (`'Ancy'`)
+  /// for the delete confirmation sentence (`spends.js:193`).
+  final String byWhoSentenceLabel;
+
+  /// `'Both of you'`, `'You'`, `<partnerLabel>`, or `'Just you'`.
+  final String forLabel;
+
+  /// `'Tue 20 Oct, 9:40 PM'` (`486:14059`).
+  final String whenLabel;
+
+  /// `'Tue 20 Oct'` (or `'Tue 20 Oct 2025'`).
+  final String shortDayLabel;
+
+  /// Extracted note (`'Friday drinks with Ria'`), or `null` when none exists
+  /// (rendered as `'Add'` in `V3Colors.midText` on `486:14023`).
+  final String? noteLabel;
+
+  /// Category over-budget warning (`'Eating out is ₹350 over its October budget.'`,
+  /// `486:14038` & `spends.js:181`), or `null` when within budget / unbudgeted.
+  final String? categoryOverBudgetLine;
+
+  /// Delete confirmation body (`'Toit · Tue 20 Oct · by you. It comes off October and Eating out, for both of you.'`,
+  /// `486:14140` & `spends.js:193`).
+  final String deleteSummaryLine;
+
+  /// Category budget drop footnote (`'Eating out drops to ₹3,730, back under its ₹4,000 budget.'`
+  /// or `'Groceries drops to ₹5,990.'`, `486:14149` & `spends.js:195`), or `null`
+  /// when the category has no budget.
+  final String? deleteBudgetDropLine;
+
+  /// True when editing or deleting this spend affects the partner (`hasPartner`
+  /// and `visibility != privateToMe`).
+  final bool affectsPartner;
+
+  const SpendDetailViewData({
+    required this.expense,
+    required this.zonedDate,
+    required this.monthKey,
+    required this.monthName,
+    required this.title,
+    required this.amount,
+    required this.categoryLabel,
+    required this.paidWithLabel,
+    required this.whoPaidLabel,
+    required this.byWhoSentenceLabel,
+    required this.forLabel,
+    required this.whenLabel,
+    required this.shortDayLabel,
+    required this.noteLabel,
+    required this.categoryOverBudgetLine,
+    required this.deleteSummaryLine,
+    required this.deleteBudgetDropLine,
+    required this.affectsPartner,
+  });
+}
+
+/// Pure calculation of [SpendDetailViewData] for [expense] (`V3.2i` items 1 & 3;
+/// Figma `486:14023` & `486:14128`, `spends.js:172-197`).
+SpendDetailViewData computeSpendDetailViewData({
+  required LocalExpense expense,
+  required Iterable<LocalExpense> monthSpends,
+  required MonthBudget monthBudget,
+  required DateTime now,
+  required String? currentUserId,
+  String viewerLabel = 'You',
+  String partnerLabel = 'Partner',
+  String? viewerProfileName,
+  bool hasPartner = true,
+  Duration? timeZoneOffset,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
+  final zonedDate = _alignToClockZone(
+    expense.expenseDate,
+    referenceNow: now,
+    timeZoneOffset: timeZoneOffset,
+  );
+  final monthKey =
+      '${zonedDate.year.toString().padLeft(4, '0')}-${zonedDate.month.toString().padLeft(2, '0')}';
+  final monthName = fullSpendMonthName(zonedDate.month);
+
+  final canonical = resolveV3SpendCategory(expense.category);
+  final categoryLabel = resolveSpendCategoryLabel(expense.category);
+  final paidWithLabel = formatSpendPaymentMethodLabel(expense.paymentMethod);
+  final noteLabel = extractExpenseNotes(expense.category);
+
+  final cleanPartner =
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+  final paidByViewer = isSpendPaidByViewer(
+    expense,
+    currentUserId: currentUserId,
+    viewerName: viewerProfileName,
+  );
+  final whoPaidLabel = paidByViewer ? viewerLabel : cleanPartner;
+  final byWhoSentenceLabel = paidByViewer ? 'you' : cleanPartner;
+
+  final visibility =
+      ExpenseVisibilityExtension.fromSplitRatio(expense.splitRatio);
+  final String forLabel;
+  switch (visibility) {
+    case ExpenseVisibility.privateToMe:
+      forLabel = 'Just you';
+    case ExpenseVisibility.shared:
+      forLabel = hasPartner ? 'Both of you' : viewerLabel;
+    case ExpenseVisibility.partnerCanSee:
+      forLabel = paidByViewer ? viewerLabel : cleanPartner;
+  }
+
+  final affectsPartner =
+      hasPartner && visibility != ExpenseVisibility.privateToMe;
+
+  final shortDayLabel = zonedDate.year == zonedNow.year
+      ? formatSpendShortDayLabel(zonedDate)
+      : '${formatSpendShortDayLabel(zonedDate)} ${zonedDate.year}';
+  final whenLabel = formatSpendDetailWhenLabel(zonedDate, now: zonedNow);
+
+  final catBudget = lookupCategoryBudget(
+    monthBudget,
+    category: canonical,
+    rawLabel: categoryLabel,
+  );
+
+  var rawCatSpent = 0.0;
+  var includedTargetInMonth = false;
+  for (final exp in monthSpends) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    if (matchesSpendCategory(exp.category, categoryLabel)) {
+      rawCatSpent += exp.amount;
+      if (exp.id == expense.id) {
+        includedTargetInMonth = true;
+      }
+    }
+  }
+  if (!includedTargetInMonth &&
+      !deletedIds.contains(expense.id) &&
+      isDayToDaySpend(expense)) {
+    rawCatSpent += expense.amount;
+  }
+  final catSpentPaise = spendAmountInPaise(rawCatSpent);
+
+  String? categoryOverBudgetLine;
+  String? deleteBudgetDropLine;
+  if (catBudget != null && catBudget > 0.0) {
+    final budgetPaise = spendAmountInPaise(catBudget);
+    final budgetFormatted = formatCoveAmount(catBudget);
+    if (catSpentPaise > budgetPaise) {
+      final overAmt = (catSpentPaise - budgetPaise) / 100.0;
+      categoryOverBudgetLine =
+          '$categoryLabel is ₹${formatCoveAmount(overAmt)} over its $monthName budget.';
+    }
+
+    final afterPaise =
+        math.max(0, catSpentPaise - spendAmountInPaise(expense.amount));
+    final afterFormatted = formatCoveAmount(afterPaise / 100.0);
+    if (catSpentPaise > budgetPaise && afterPaise <= budgetPaise) {
+      deleteBudgetDropLine =
+          '$categoryLabel drops to ₹$afterFormatted, back under its ₹$budgetFormatted budget.';
+    } else {
+      deleteBudgetDropLine = '$categoryLabel drops to ₹$afterFormatted.';
+    }
+  }
+
+  final deleteScopeSuffix = affectsPartner ? ', for both of you.' : '.';
+  final deleteSummaryLine =
+      '${expense.title} · $shortDayLabel · by $byWhoSentenceLabel. '
+      'It comes off $monthName and $categoryLabel$deleteScopeSuffix';
+
+  return SpendDetailViewData(
+    expense: expense,
+    zonedDate: zonedDate,
+    monthKey: monthKey,
+    monthName: monthName,
+    title: expense.title,
+    amount: expense.amount,
+    categoryLabel: categoryLabel,
+    paidWithLabel: paidWithLabel,
+    whoPaidLabel: whoPaidLabel,
+    byWhoSentenceLabel: byWhoSentenceLabel,
+    forLabel: forLabel,
+    whenLabel: whenLabel,
+    shortDayLabel: shortDayLabel,
+    noteLabel: noteLabel,
+    categoryOverBudgetLine: categoryOverBudgetLine,
+    deleteSummaryLine: deleteSummaryLine,
+    deleteBudgetDropLine: deleteBudgetDropLine,
+    affectsPartner: affectsPartner,
+  );
+}
