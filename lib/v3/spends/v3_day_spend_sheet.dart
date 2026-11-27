@@ -446,6 +446,7 @@ class _V3DaySheetSpendRow extends StatelessWidget {
       enabled: true,
       onTap: onTap,
       label: semanticLabel,
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(

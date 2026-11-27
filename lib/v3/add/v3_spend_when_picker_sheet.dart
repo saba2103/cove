@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:intl/intl.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -398,14 +399,42 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
       ),
     );
 
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: _daySemanticLabel(day),
-      onTap: () => _selectDay(day),
-      excludeSemantics: true,
-      child: tile,
+    Widget buildSemanticWrap(Widget child) {
+      return Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        label: _daySemanticLabel(day),
+        onTap: () => _selectDay(day),
+        excludeSemantics: true,
+        child: child,
+      );
+    }
+
+    if (minWidth != null) {
+      return buildSemanticWrap(tile);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.maxWidth.isFinite ||
+            constraints.maxWidth >= V3Size.minTapTarget) {
+          return buildSemanticWrap(tile);
+        }
+        return OverflowBox(
+          fit: OverflowBoxFit.deferToChild,
+          minWidth: V3Size.minTapTarget,
+          maxWidth: V3Size.minTapTarget,
+          child: buildSemanticWrap(
+            Center(
+              child: SizedBox(
+                width: constraints.maxWidth,
+                child: tile,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -520,7 +549,22 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
               // Column 1: Hour 1..12
               Expanded(
                 child: Semantics(
-                  label: 'Hour, $_hour12',
+                  container: true,
+                  label: 'Hour',
+                  value: '$_hour12',
+                  increasedValue: '${(_hour12 % 12) + 1}',
+                  decreasedValue: '${((_hour12 + 10) % 12) + 1}',
+                  onIncrease: () {
+                    final nextIndex = _hour12 % 12;
+                    setState(() => _hour12 = nextIndex + 1);
+                    _jumpWheel(_hourController, nextIndex);
+                  },
+                  onDecrease: () {
+                    final prevIndex = (_hour12 + 10) % 12;
+                    setState(() => _hour12 = prevIndex + 1);
+                    _jumpWheel(_hourController, prevIndex);
+                  },
+                  excludeSemantics: true,
                   child: ListWheelScrollView.useDelegate(
                     key: V3SpendWhenPickerSheet.hourWheelKey,
                     controller: _hourController,
@@ -560,7 +604,24 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
               // Column 2: Minute 00..59
               Expanded(
                 child: Semantics(
-                  label: 'Minute, ${_minute.toString().padLeft(2, '0')}',
+                  container: true,
+                  label: 'Minute',
+                  value: _minute.toString().padLeft(2, '0'),
+                  increasedValue:
+                      ((_minute + 1) % 60).toString().padLeft(2, '0'),
+                  decreasedValue:
+                      ((_minute + 59) % 60).toString().padLeft(2, '0'),
+                  onIncrease: () {
+                    final next = (_minute + 1) % 60;
+                    setState(() => _minute = next);
+                    _jumpWheel(_minuteController, next);
+                  },
+                  onDecrease: () {
+                    final prev = (_minute + 59) % 60;
+                    setState(() => _minute = prev);
+                    _jumpWheel(_minuteController, prev);
+                  },
+                  excludeSemantics: true,
                   child: ListWheelScrollView.useDelegate(
                     key: V3SpendWhenPickerSheet.minuteWheelKey,
                     controller: _minuteController,
@@ -600,7 +661,22 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
               // Column 3: AM / PM
               Expanded(
                 child: Semantics(
-                  label: 'Period, ${_isPm ? 'PM' : 'AM'}',
+                  container: true,
+                  label: 'Period',
+                  value: _isPm ? 'PM' : 'AM',
+                  increasedValue: _isPm ? 'AM' : 'PM',
+                  decreasedValue: _isPm ? 'AM' : 'PM',
+                  onIncrease: () {
+                    final nextPm = !_isPm;
+                    setState(() => _isPm = nextPm);
+                    _jumpWheel(_meridiemController, nextPm ? 1 : 0);
+                  },
+                  onDecrease: () {
+                    final nextPm = !_isPm;
+                    setState(() => _isPm = nextPm);
+                    _jumpWheel(_meridiemController, nextPm ? 1 : 0);
+                  },
+                  excludeSemantics: true,
                   child: ListWheelScrollView.useDelegate(
                     key: V3SpendWhenPickerSheet.meridiemWheelKey,
                     controller: _meridiemController,
@@ -795,9 +871,6 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
     final leadingEmpty = _calendarMonth.weekday - 1; // Mon = 0 .. Sun = 6
     final monthTitle = DateFormat('MMMM y').format(_calendarMonth);
 
-    final totalCells = leadingEmpty + daysInMonth;
-    final rowCount = (totalCells / 7).ceil();
-
     final roundShape = CoveShape.border(
       V3Radius.pill,
       smoothing: V3Radius.smoothing,
@@ -977,37 +1050,59 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
           ],
         ),
         const SizedBox(height: V3Space.xs),
-        Row(
-          children: [
-            for (final wd in _kSingleLetterWeekdays)
-              Expanded(
-                child: Center(
-                  child: Text(
-                    wd,
-                    style: V3Text.monoCaps.copyWith(
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: 0.0,
-                      color: V3Colors.midText,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+            final useCompactGrid =
+                constraints.maxWidth < V3Size.minTapTarget * 7 ||
+                    textScale > 1.35;
+            final cols = useCompactGrid ? 4 : 7;
+            final effLeading = useCompactGrid ? 0 : leadingEmpty;
+            final effRows = ((effLeading + daysInMonth) / cols).ceil();
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!useCompactGrid) ...[
+                  ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        for (final wd in _kSingleLetterWeekdays)
+                          Expanded(
+                            child: Center(
+                              child: Text(
+                                wd,
+                                style: V3Text.monoCaps.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0.0,
+                                  color: V3Colors.midText,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: V3Space.xs),
-        for (var r = 0; r < rowCount; r++)
-          Row(
-            children: [
-              for (var c = 0; c < 7; c++)
-                Expanded(
-                  child: _buildCalendarCell(
-                    cellIndex: r * 7 + c,
-                    leadingEmpty: leadingEmpty,
-                    daysInMonth: daysInMonth,
+                  const SizedBox(height: V3Space.xs),
+                ],
+                for (var r = 0; r < effRows; r++)
+                  Row(
+                    children: [
+                      for (var c = 0; c < cols; c++)
+                        Expanded(
+                          child: _buildCalendarCell(
+                            cellIndex: r * cols + c,
+                            leadingEmpty: effLeading,
+                            daysInMonth: daysInMonth,
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
-          ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -1047,43 +1142,49 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
       textColor = V3Colors.ink;
     }
 
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: !isFuture,
-      selected: isSelected,
-      label: DateFormat('EEE d MMM y').format(cellDate),
-      onTap: isFuture ? null : () => _selectDay(cellDate),
-      excludeSemantics: true,
-      child: Opacity(
-        opacity: isFuture ? 0.35 : 1.0,
-        child: Material(
-          color: isSelected ? V3Colors.ink : Colors.transparent,
-          shape: cellShape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: V3SpendWhenPickerSheet.calendarDayKey(cellDate),
-            customBorder: cellShape,
-            onTap: isFuture ? null : () => _selectDay(cellDate),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: V3Size.minTapTarget,
-              ),
-              child: Center(
-                child: Text(
-                  '$dayNum',
-                  style: V3Text.monoRow.copyWith(
-                    fontWeight: isSelected || isToday
-                        ? FontWeight.w700
-                        : FontWeight.w400,
-                    color: textColor,
-                  ),
+    final cellVisual = Opacity(
+      opacity: isFuture ? 0.35 : 1.0,
+      child: Material(
+        color: isSelected ? V3Colors.ink : Colors.transparent,
+        shape: cellShape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: V3SpendWhenPickerSheet.calendarDayKey(cellDate),
+          customBorder: cellShape,
+          onTap: isFuture ? null : () => _selectDay(cellDate),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: V3Size.minTapTarget,
+            ),
+            child: Center(
+              child: Text(
+                '$dayNum',
+                style: V3Text.monoRow.copyWith(
+                  fontWeight: isSelected || isToday
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                  color: textColor,
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+
+    if (isFuture) {
+      return ExcludeSemantics(child: cellVisual);
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      selected: isSelected,
+      label: DateFormat('EEE d MMM y').format(cellDate),
+      onTap: () => _selectDay(cellDate),
+      excludeSemantics: true,
+      child: cellVisual,
     );
   }
 

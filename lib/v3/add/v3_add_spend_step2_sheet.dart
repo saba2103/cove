@@ -684,7 +684,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: CoveReflowRow(
-                      allowStack: textScale > 1.35,
+                      allowStack: textScale > 1.0,
                       stackGap: V3Space.xs,
                       trailingGap: V3Space.gridGap,
                       body: labelWidget,
@@ -760,8 +760,8 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     final noteValueWidget = Text(
       hasNote ? trimmedNote : 'Add',
       textAlign: TextAlign.right,
-      maxLines: textScale > 1.35 ? null : 1,
-      overflow: textScale > 1.35 ? null : TextOverflow.ellipsis,
+      maxLines: textScale > 1.0 ? null : 1,
+      overflow: textScale > 1.0 ? null : TextOverflow.ellipsis,
       style: V3Text.cardTitle.copyWith(
         fontWeight: FontWeight.w500,
         color: hasNote ? V3Colors.graphite : V3Colors.midText,

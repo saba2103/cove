@@ -120,7 +120,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
   int _shakeTrigger = 0;
 
   final ScrollController _chipScrollController = ScrollController();
-  final Map<String, GlobalKey> _chipItemKeys = <String, GlobalKey>{};
+  GlobalKey? _initialScrollTargetKey;
 
   @override
   void initState() {
@@ -133,8 +133,12 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
 
     if (_selectedCategory != null &&
         _selectedCategory != V3AddSpendStep1Sheet.defaultInitialCategory) {
+      _initialScrollTargetKey = GlobalKey();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollCategoryIntoView(_selectedCategory!, animate: false);
+        final ctx = _initialScrollTargetKey?.currentContext;
+        if (ctx != null) {
+          _scrollChipContextIntoView(ctx, animate: false);
+        }
       });
     }
   }
@@ -150,9 +154,14 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
       _selectedCategory = (initCat != null && initCat.isNotEmpty)
           ? resolveSpendCategoryLabel(initCat)
           : null;
-      if (_selectedCategory != null) {
+      if (_selectedCategory != null &&
+          _selectedCategory != V3AddSpendStep1Sheet.defaultInitialCategory) {
+        _initialScrollTargetKey ??= GlobalKey();
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _scrollCategoryIntoView(_selectedCategory!, animate: false);
+          final ctx = _initialScrollTargetKey?.currentContext;
+          if (ctx != null) {
+            _scrollChipContextIntoView(ctx, animate: false);
+          }
         });
       }
     }
@@ -173,13 +182,11 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
 
   bool get _canProceed => _hasPositiveAmount && _hasSelectedCategory;
 
-  GlobalKey _keyForCategory(String label) =>
-      _chipItemKeys.putIfAbsent(label, GlobalKey.new);
-
-  void _scrollCategoryIntoView(String label, {required bool animate}) {
+  void _scrollChipContextIntoView(
+    BuildContext chipContext, {
+    required bool animate,
+  }) {
     if (!mounted || !_chipScrollController.hasClients) return;
-    final chipContext = _chipItemKeys[label]?.currentContext;
-    if (chipContext == null) return;
     final chipBox = chipContext.findRenderObject();
     final scrollBox = _chipScrollController
         .position
@@ -254,13 +261,19 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
     }
   }
 
-  void _handleSelectCategory(String label, bool selected) {
+  void _handleSelectCategory(
+    BuildContext chipContext,
+    String label,
+    bool selected,
+  ) {
     setState(() {
       _selectedCategory = selected ? label : null;
     });
     if (selected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollCategoryIntoView(label, animate: true);
+        if (chipContext.mounted) {
+          _scrollChipContextIntoView(chipContext, animate: true);
+        }
       });
     }
   }
@@ -329,47 +342,63 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
     );
   }
 
-  Widget _buildCategoryChips(List<V3SpendCategoryOption> categories) {
-    return SingleChildScrollView(
-      key: V3AddSpendStep1Sheet.categoryScrollKey,
-      controller: _chipScrollController,
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-      child: Row(
-        children: [
-          for (var i = 0; i < categories.length; i++) ...[
-            if (i > 0) const SizedBox(width: V3Space.sm),
-            KeyedSubtree(
-              key: _keyForCategory(categories[i].label),
-              child: _buildCategoryChip(categories[i]),
-            ),
+  Widget _buildCategoryChips(
+    BuildContext context,
+    List<V3SpendCategoryOption> categories,
+  ) {
+    final targetKey = _initialScrollTargetKey;
+    return RepaintBoundary(
+      child: SingleChildScrollView(
+        key: V3AddSpendStep1Sheet.categoryScrollKey,
+        controller: _chipScrollController,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
+        child: Row(
+          children: [
+            for (var i = 0; i < categories.length; i++) ...[
+              if (i > 0) const SizedBox(width: V3Space.sm),
+              _buildCategoryChip(categories[i], targetKey: targetKey),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildCategoryChip(V3SpendCategoryOption option) {
+  Widget _buildCategoryChip(
+    V3SpendCategoryOption option, {
+    GlobalKey? targetKey,
+  }) {
     final isSelected = _selectedCategory != null &&
         _selectedCategory!.toLowerCase() == option.label.toLowerCase();
+    final attachTargetKey = targetKey != null &&
+        isSelected &&
+        option.label != V3AddSpendStep1Sheet.defaultInitialCategory;
 
-    return V3Chip(
-      key: V3AddSpendStep1Sheet.categoryChipKey(option.label),
-      label: option.label,
-      selected: isSelected,
-      onSelected: (nextSelected) =>
-          _handleSelectCategory(option.label, nextSelected),
-      leading: Container(
-        key: V3AddSpendStep1Sheet.categoryDotKey(option.label),
-        width: V3Space.sm,
-        height: V3Space.sm,
-        decoration: CoveShape.decoration(
-          V3Space.xxs,
-          color: option.color,
-          smoothing: V3Radius.smoothing,
+    final chip = Builder(
+      builder: (chipContext) => V3Chip(
+        key: V3AddSpendStep1Sheet.categoryChipKey(option.label),
+        label: option.label,
+        selected: isSelected,
+        onSelected: (nextSelected) =>
+            _handleSelectCategory(chipContext, option.label, nextSelected),
+        leading: Container(
+          key: V3AddSpendStep1Sheet.categoryDotKey(option.label),
+          width: V3Space.sm,
+          height: V3Space.sm,
+          decoration: CoveShape.decoration(
+            V3Space.xxs,
+            color: option.color,
+            smoothing: V3Radius.smoothing,
+          ),
         ),
       ),
     );
+
+    if (attachTargetKey) {
+      return KeyedSubtree(key: targetKey, child: chip);
+    }
+    return chip;
   }
 
   @override
@@ -413,7 +442,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
             ),
           ),
           const SizedBox(height: V3Space.md),
-          _buildCategoryChips(categories),
+          _buildCategoryChips(context, categories),
           const SizedBox(height: V3Space.sm),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),

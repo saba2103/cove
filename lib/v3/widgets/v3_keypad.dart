@@ -237,48 +237,53 @@ class _V3KeypadAmountReadoutState extends State<V3KeypadAmountReadout>
         (baseStyle.fontSize ?? V3Text.monoAmountInput.fontSize!) *
             V3Size.rupeeHeroScale;
 
-    final readoutRow = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: widget.currencySymbol,
-                  style: baseStyle.copyWith(
-                    fontSize: symbolSize,
-                    letterSpacing: 0,
-                  ),
-                ),
-                TextSpan(text: displayDigits),
-              ],
-            ),
-            style: baseStyle,
-            maxLines: 1,
-          ),
-          if (widget.showCaret) ...[
-            const SizedBox(width: V3Space.xs),
-            Opacity(
-              opacity: _caretVisible ? 1.0 : 0.0,
-              child: Container(
-                key: V3KeypadAmountReadout.caretKey,
-                width: V3Size.caretWidth,
-                height: V3Size.caretHeight,
-                decoration: CoveShape.decoration(
-                  V3Radius.growthBar,
-                  color: V3Colors.burnt,
-                  smoothing: V3Radius.smoothing,
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final innerRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: widget.currencySymbol,
+                style: baseStyle.copyWith(
+                  fontSize: symbolSize,
+                  letterSpacing: 0,
                 ),
               ),
+              TextSpan(text: displayDigits),
+            ],
+          ),
+          style: baseStyle,
+          maxLines: 1,
+        ),
+        if (widget.showCaret) ...[
+          const SizedBox(width: V3Space.xs),
+          Opacity(
+            opacity: _caretVisible ? 1.0 : 0.0,
+            child: Container(
+              key: V3KeypadAmountReadout.caretKey,
+              width: V3Size.caretWidth,
+              height: V3Size.caretHeight,
+              decoration: CoveShape.decoration(
+                V3Radius.growthBar,
+                color: V3Colors.burnt,
+                smoothing: V3Radius.smoothing,
+              ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
+
+    final Widget readoutRow = (displayDigits.length <= 4 && textScale <= 1.2)
+        ? Align(alignment: Alignment.centerLeft, child: innerRow)
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: innerRow,
+          );
 
     return Semantics(
       container: true,
@@ -364,7 +369,7 @@ class V3Keypad extends StatelessWidget {
       );
     }
 
-    return Column(
+    final grid = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -419,10 +424,12 @@ class V3Keypad extends StatelessWidget {
         ),
       ],
     );
+
+    return grid;
   }
 }
 
-class _V3KeypadCell extends StatelessWidget {
+class _V3KeypadCell extends StatefulWidget {
   final double height;
   final String semanticLabel;
   final VoidCallback? onTap;
@@ -439,38 +446,53 @@ class _V3KeypadCell extends StatelessWidget {
   });
 
   @override
+  State<_V3KeypadCell> createState() => _V3KeypadCellState();
+}
+
+class _V3KeypadCellState extends State<_V3KeypadCell> {
+  bool _pressed = false;
+
+  void _setPressed(bool next) {
+    if (_pressed != next && mounted) {
+      setState(() => _pressed = next);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final shape = CoveShape.border(
-      V3Radius.card,
-      smoothing: V3Radius.smoothing,
+    final cellBox = ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: V3Size.minTapTarget,
+        minHeight: widget.height,
+      ),
+      child: _pressed
+          ? DecoratedBox(
+              decoration: CoveShape.decoration(
+                V3Radius.card,
+                color: V3Colors.paper.withValues(alpha: 0.7),
+                smoothing: V3Radius.smoothing,
+              ),
+              child: Center(child: widget.child),
+            )
+          : Center(child: widget.child),
     );
 
     return Semantics(
       container: true,
       button: true,
-      enabled: onTap != null,
-      label: semanticLabel,
-      onTap: onTap,
-      onLongPress: onLongPress,
+      enabled: widget.onTap != null,
+      label: widget.semanticLabel,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: V3Size.minTapTarget,
-          minHeight: height,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            customBorder: shape,
-            highlightColor: V3Colors.paper.withValues(alpha: 0.7),
-            splashColor: V3Colors.paper.withValues(alpha: 0.5),
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: Center(child: child),
-          ),
-        ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
+        onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
+        onTapCancel: widget.onTap == null ? null : () => _setPressed(false),
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: cellBox,
       ),
     );
   }

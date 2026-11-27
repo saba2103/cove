@@ -72,6 +72,16 @@ const Set<String> _kGoldenScreenIds = <String>{
   'missing_home_key_screen',
   'cove_splash_screen',
   'add_expense_1_amount',
+  'v3_spends_page',
+  'v3_spends_day_one',
+  'v3_spends_over_budget',
+  'v3_spends_daily_tab',
+  'v3_spends_all_tab',
+  'v3_spend_category_detail_page',
+  'v3_spend_detail_page',
+  'v3_spends_search_page',
+  'v3_budget_held_celebration_page',
+  'v3_add_spend_step1_sheet',
 };
 
 const List<(String, Size)> _kWidths = <(String, Size)>[
@@ -184,7 +194,7 @@ Future<void> _pumpScaledSurface(
           ),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: coveThemeFor(mode),
+            theme: surface.themeOverride ?? coveThemeFor(mode),
             builder: (context, navChild) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 size: size,
@@ -242,13 +252,13 @@ void main() {
     'Phase 5.2 — Screen Goldens & Overflow Guard (1.3x & 2.0x × 320dp & 411dp × dark & light)',
     () {
       for (final surface in goldenSurfaces) {
-        testWidgets('${surface.id} (8 scaled goldens)', (tester) async {
+        testWidgets('${surface.id} (scaled goldens)', (tester) async {
           await ensureA11yFontsLoaded();
           addTearDown(tester.view.reset);
 
           for (final (widthTag, size) in _kWidths) {
             for (final (scaleTag, scale) in _kScales) {
-              for (final mode in _kModes) {
+              for (final mode in _kModes.where(surface.modes.contains)) {
                 final modeTag = mode == Brightness.dark ? 'dark' : 'light';
                 final label =
                     '${surface.id} @ $widthTag @ ${scale}x @ $modeTag';
@@ -296,7 +306,7 @@ void main() {
           for (final surface in remainingScreens) {
             for (final (widthTag, size) in _kWidths) {
               for (final (_, scale) in _kScales) {
-                for (final mode in _kModes) {
+                for (final mode in _kModes.where(surface.modes.contains)) {
                   await _pumpScaledSurface(
                     tester,
                     surface: surface,
@@ -319,7 +329,7 @@ void main() {
       );
 
       testWidgets(
-        'all 35 sheets, modals & dialogs hold at 1.3x and 2.0x (320dp & 411dp, both modes)',
+        'all sheets, modals & dialogs hold at 1.3x and 2.0x (320dp & 411dp)',
         (tester) async {
           await ensureA11yFontsLoaded();
           addTearDown(tester.view.reset);
@@ -327,7 +337,7 @@ void main() {
           for (final surface in sheetSurfaces) {
             for (final (widthTag, size) in _kWidths) {
               for (final (_, scale) in _kScales) {
-                for (final mode in _kModes) {
+                for (final mode in _kModes.where(surface.modes.contains)) {
                   await _pumpScaledSurface(
                     tester,
                     surface: surface,
@@ -350,7 +360,7 @@ void main() {
       );
 
       testWidgets(
-        'all remaining Add flow steps hold at 1.3x and 2.0x (320dp & 411dp, both modes)',
+        'all remaining Add flow steps hold at 1.3x and 2.0x (320dp & 411dp)',
         (tester) async {
           await ensureA11yFontsLoaded();
           addTearDown(tester.view.reset);
@@ -362,7 +372,7 @@ void main() {
           for (final surface in remainingAddSteps) {
             for (final (widthTag, size) in _kWidths) {
               for (final (_, scale) in _kScales) {
-                for (final mode in _kModes) {
+                for (final mode in _kModes.where(surface.modes.contains)) {
                   await _pumpScaledSurface(
                     tester,
                     surface: surface,

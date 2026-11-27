@@ -182,8 +182,6 @@ class _V3SpendNoteSheetState extends ConsumerState<V3SpendNoteSheet> {
                 ),
                 const SizedBox(height: V3Space.md),
                 Container(
-                  padding:
-                      const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
                   decoration: const BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
@@ -192,41 +190,52 @@ class _V3SpendNoteSheetState extends ConsumerState<V3SpendNoteSheet> {
                       ),
                     ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Stack(
+                    alignment: Alignment.topLeft,
                     children: [
-                      Text(
-                        'NOTE',
-                        style: V3Text.widgetCaps
-                            .copyWith(color: V3Colors.graphite),
-                      ),
-                      const SizedBox(height: V3Space.navPadding),
-                      TextField(
-                        key: V3SpendNoteSheet.textFieldKey,
-                        controller: _controller,
-                        autofocus: widget.autofocus,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.done,
-                        maxLines: textScale > 1.35 ? null : 1,
-                        cursorColor: V3Colors.burnt,
-                        cursorWidth: V3Size.iconStroke,
-                        style: inputTextStyle,
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          focusedErrorBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                          hintText: 'Where, or what for',
-                          hintStyle: hintTextStyle,
+                      IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: Text(
+                            'NOTE',
+                            style: V3Text.widgetCaps
+                                .copyWith(color: V3Colors.graphite),
+                          ),
                         ),
-                        onChanged: (_) => setState(() {}),
-                        onSubmitted: (_) => _commitCurrentText(),
+                      ),
+                      Semantics(
+                        label: 'Note',
+                        child: TextField(
+                          key: V3SpendNoteSheet.textFieldKey,
+                          controller: _controller,
+                          autofocus: widget.autofocus,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.done,
+                          maxLines: textScale > 1.0 ? null : 1,
+                          cursorColor: V3Colors.burnt,
+                          cursorWidth: V3Size.iconStroke,
+                          style: inputTextStyle,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.only(
+                              top: V3Text.widgetCaps.fontSize! *
+                                      V3Text.widgetCaps.height! *
+                                      textScale +
+                                  V3Space.navPadding,
+                              bottom: V3Space.sheetTopPadding,
+                            ),
+                            hintText: 'Where, or what for',
+                            hintStyle: hintTextStyle,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) => _commitCurrentText(),
+                        ),
                       ),
                     ],
                   ),

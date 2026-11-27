@@ -17,6 +17,7 @@ import '../golden/golden_harness.dart';
 export '../golden/golden_harness.dart'
     show
         CoveWidth,
+        buildV3GoldenTheme,
         coveThemeFor,
         kDefaultGoldenClock,
         loadCoveFonts,
@@ -84,6 +85,13 @@ class A11ySurface {
   /// Any entry absent from this map runs actively in CI.
   final Map<A11yCheckKey, String> skips;
 
+  /// Supported brightness modes for this surface. Defaults to `[light, dark]`
+  /// for v2 surfaces; light-only v3 surfaces pass `[Brightness.light]`.
+  final List<Brightness> modes;
+
+  /// Optional theme override (e.g. `buildV3GoldenTheme()` for v3 surfaces).
+  final ThemeData? themeOverride;
+
   const A11ySurface({
     required this.id,
     required this.title,
@@ -96,6 +104,8 @@ class A11ySurface {
     this.customPumpDuration,
     this.afterPump,
     this.skips = const <A11yCheckKey, String>{},
+    this.modes = const <Brightness>[Brightness.light, Brightness.dark],
+    this.themeOverride,
   });
 }
 
@@ -136,7 +146,7 @@ Future<void> pumpA11ySurface(
           ),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: coveThemeFor(mode),
+            theme: surface.themeOverride ?? coveThemeFor(mode),
             builder: (context, navChild) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 size: size,
@@ -172,10 +182,7 @@ void registerA11ySurfaceTests(
 ) {
   group(groupTitle, () {
     for (final surface in surfaces) {
-      for (final mode in const <Brightness>[
-        Brightness.light,
-        Brightness.dark,
-      ]) {
+      for (final mode in surface.modes) {
         final modeName = mode == Brightness.dark ? 'dark' : 'light';
         for (final kind in A11yGuidelineKind.values) {
           final skipReason = surface.skips[(mode, kind)];

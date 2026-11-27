@@ -167,7 +167,9 @@ class _V3ShellState extends ConsumerState<V3Shell> {
             fit: StackFit.expand,
             children: [
               Positioned.fill(
-                child: _buildActivePage(),
+                child: RepaintBoundary(
+                  child: _buildActivePage(),
+                ),
               ),
               Positioned(
                 left: 0,

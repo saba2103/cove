@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_button.dart';
@@ -209,10 +208,6 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
 
   Widget _buildHeader(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final backShape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
 
     final backButton = Semantics(
       container: true,
@@ -220,25 +215,20 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
       label: 'Back',
       onTap: _handleBackTap,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        shape: backShape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: V3AddSheetFrame.backButtonKey,
-          customBorder: backShape,
-          onTap: _handleBackTap,
-          child: const SizedBox(
-            width: V3Size.minTapTarget,
-            height: V3Size.minTapTarget,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: V3Icon(
-                icon: V3IconKey.chevronLeft,
-                size: V3Size.addHeaderChevron,
-                color: V3Colors.graphite,
-                excludeFromSemantics: true,
-              ),
+      child: GestureDetector(
+        key: V3AddSheetFrame.backButtonKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: _handleBackTap,
+        child: const SizedBox(
+          width: V3Size.minTapTarget,
+          height: V3Size.minTapTarget,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: V3Icon(
+              icon: V3IconKey.chevronLeft,
+              size: V3Size.addHeaderChevron,
+              color: V3Colors.graphite,
+              excludeFromSemantics: true,
             ),
           ),
         ),

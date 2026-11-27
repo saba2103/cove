@@ -561,80 +561,100 @@ class _V3SearchTopBar extends StatelessWidget {
     );
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    const pillVerticalInset =
+        (V3Size.minTapTarget - V3Size.sectionHeight) / 2;
+    final useCompactSearchPad = textScale > 1.0;
+    final textVerticalPad = useCompactSearchPad
+        ? V3Space.sheetTopPadding
+        : V3Space.sheetTopPadding + pillVerticalInset + (V3Size.iconStroke / 1.5);
     final pillField = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-      child: Center(
-        child: Container(
-          constraints: const BoxConstraints(minHeight: V3Size.sectionHeight),
-          decoration: CoveShape.decoration(
-            V3Radius.toast,
-            color: V3Colors.paper,
-            smoothing: V3Radius.smoothing,
-          ),
-          padding: EdgeInsets.only(
-            left: V3Space.md,
-            right: hasText ? 0.0 : V3Space.md,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              V3Icons.of(
-                V3IconKey.search,
-                size: V3Size.navIcon,
-                color: V3Colors.ink,
-                excludeFromSemantics: true,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: (hasText || useCompactSearchPad)
+                    ? 0.0
+                    : pillVerticalInset,
               ),
-              const SizedBox(width: V3Space.sheetTopPadding),
-              Expanded(
-                child: Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    if (!hasText)
-                      IgnorePointer(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: V3Space.sheetTopPadding,
+              child: DecoratedBox(
+                decoration: CoveShape.decoration(
+                  V3Radius.toast,
+                  color: V3Colors.paper,
+                  smoothing: V3Radius.smoothing,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(
+              left: V3Space.md,
+              right: hasText ? 0.0 : V3Space.md,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                V3Icons.of(
+                  V3IconKey.search,
+                  size: V3Size.navIcon,
+                  color: V3Colors.ink,
+                  excludeFromSemantics: true,
+                ),
+                const SizedBox(width: V3Space.sheetTopPadding),
+                Expanded(
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      if (!hasText)
+                        IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: textVerticalPad,
+                              ),
+                              child: Text(
+                                'Search spends',
+                                style: V3Text.cardTitle.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: V3Colors.midText,
+                                ),
+                              ),
+                            ),
                           ),
-                          child: Text(
-                            'Search spends',
-                            style: V3Text.cardTitle.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: V3Colors.midText,
+                        ),
+                      Semantics(
+                        label: 'Search spends',
+                        textField: true,
+                        child: TextField(
+                          key: V3SpendsSearchPage.textFieldKey,
+                          controller: controller,
+                          focusNode: focusNode,
+                          autofocus: autoFocus,
+                          maxLines: textScale > 1.0 ? null : 1,
+                          textInputAction: TextInputAction.search,
+                          onChanged: onChanged,
+                          style: V3Text.cardTitle.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: V3Colors.ink,
+                          ),
+                          cursorColor: V3Colors.burnt,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: textVerticalPad,
                             ),
                           ),
                         ),
                       ),
-                    Semantics(
-                      label: 'Search spends',
-                      textField: true,
-                      child: TextField(
-                        key: V3SpendsSearchPage.textFieldKey,
-                        controller: controller,
-                        focusNode: focusNode,
-                        autofocus: autoFocus,
-                        maxLines: textScale > 1.35 ? null : 1,
-                        textInputAction: TextInputAction.search,
-                        onChanged: onChanged,
-                        style: V3Text.cardTitle.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: V3Colors.ink,
-                        ),
-                        cursorColor: V3Colors.burnt,
-                        decoration: const InputDecoration(
-                          isCollapsed: true,
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.symmetric(
-                            vertical: V3Space.sheetTopPadding,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               if (hasText)
                 Semantics(
                   button: true,
@@ -676,6 +696,7 @@ class _V3SearchTopBar extends StatelessWidget {
             ],
           ),
         ),
+      ],
       ),
     );
 

@@ -97,21 +97,39 @@ class V3Row extends StatelessWidget {
       ],
     );
 
+    final leadingBuilt = _buildLeading();
+    final Widget rowLayout = isScaled
+        ? CoveReflowRow(
+            leading: leadingBuilt,
+            leadingGap: V3Space.gridGap,
+            trailingGap: V3Space.gridGap,
+            stackGap: V3Space.xs,
+            allowStack: true,
+            body: bodyColumn,
+            trailing: trailing,
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (leadingBuilt != null) ...[
+                leadingBuilt,
+                const SizedBox(width: V3Space.gridGap),
+              ],
+              Expanded(child: bodyColumn),
+              if (trailing != null) ...[
+                const SizedBox(width: V3Space.gridGap),
+                trailing!,
+              ],
+            ],
+          );
+
     final rowInner = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: CoveReflowRow(
-            leading: _buildLeading(),
-            leadingGap: V3Space.gridGap,
-            trailingGap: V3Space.gridGap,
-            stackGap: V3Space.xs,
-            allowStack: isScaled,
-            body: bodyColumn,
-            trailing: trailing,
-          ),
+          child: rowLayout,
         ),
       ),
     );
@@ -158,16 +176,10 @@ class V3Row extends StatelessWidget {
       onTap: mergeExclusive ? onTap : null,
       label: semanticLabel,
       excludeSemantics: mergeExclusive,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: CoveShape.border(
-            V3Radius.iconPlate,
-            smoothing: V3Radius.smoothing,
-          ),
-          onTap: onTap,
-          child: contentWithDivider,
-        ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: contentWithDivider,
       ),
     );
   }

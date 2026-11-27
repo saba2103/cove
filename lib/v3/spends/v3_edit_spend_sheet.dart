@@ -592,6 +592,9 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
       smoothing: V3Radius.smoothing,
     );
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final extraBottom = textScale > 1.0 ? 0.0 : V3Space.xs;
+
     return Semantics(
       header: true,
       button: true,
@@ -606,9 +609,12 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
           onTap: () =>
               setState(() => _view = V3EditSpendView.amountAndCategory),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: V3Size.sectionHeight),
+            constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: V3Space.xs),
+              padding: EdgeInsets.only(
+                top: V3Space.xs,
+                bottom: V3Space.xs + extraBottom,
+              ),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text.rich(
@@ -988,7 +994,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: CoveReflowRow(
-                      allowStack: textScale > 1.35,
+                      allowStack: textScale > 1.0,
                       stackGap: V3Space.xs,
                       trailingGap: V3Space.gridGap,
                       body: labelWidget,
@@ -1074,8 +1080,8 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
     final noteValueWidget = Text(
       hasNoteDisplay ? displayNoteRowText : 'Add',
       textAlign: TextAlign.right,
-      maxLines: textScale > 1.35 ? null : 1,
-      overflow: textScale > 1.35 ? null : TextOverflow.ellipsis,
+      maxLines: textScale > 1.0 ? null : 1,
+      overflow: textScale > 1.0 ? null : TextOverflow.ellipsis,
       style: V3Text.cardTitle.copyWith(
         fontWeight: FontWeight.w500,
         color: hasNoteDisplay ? V3Colors.graphite : V3Colors.midText,
@@ -1118,7 +1124,9 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildAmountCategoryHeading(context, categoryLabel),
-                      const SizedBox(height: V3Space.gridGap),
+                      SizedBox(
+                        height: textScale > 1.0 ? V3Space.gridGap : V3Space.sm,
+                      ),
                       _buildWhoseSection(
                         context: context,
                         hasPartner: hasPartner,
@@ -1298,8 +1306,12 @@ class _V3EditSpendNoteSheetState extends ConsumerState<V3EditSpendNoteSheet> {
         )
         .resolveBold(context);
 
+    final capsReserveTop =
+        V3Text.widgetCaps.fontSize! * V3Text.widgetCaps.height! * textScale +
+            V3Space.navPadding;
+    final semanticLabel = capsLabel == 'NAME' ? 'Name' : 'Note';
+
     return Container(
-      padding: const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
       decoration: const BoxDecoration(
         border: Border(
           bottom: BorderSide(
@@ -1308,39 +1320,47 @@ class _V3EditSpendNoteSheetState extends ConsumerState<V3EditSpendNoteSheet> {
           ),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
+        alignment: Alignment.topLeft,
         children: [
-          Text(
-            capsLabel,
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.navPadding),
-          TextField(
-            key: fieldKey,
-            controller: controller,
-            autofocus: autofocus,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: action,
-            maxLines: textScale > 1.35 ? null : 1,
-            cursorColor: V3Colors.burnt,
-            cursorWidth: V3Size.iconStroke,
-            style: inputTextStyle,
-            decoration: InputDecoration(
-              isCollapsed: true,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              hintText: hintText,
-              hintStyle: hintTextStyle,
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: Text(
+                capsLabel,
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
             ),
-            onSubmitted: (_) => onSubmitted?.call(),
+          ),
+          Semantics(
+            label: semanticLabel,
+            child: TextField(
+              key: fieldKey,
+              controller: controller,
+              autofocus: autofocus,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: action,
+              maxLines: textScale > 1.0 ? null : 1,
+              cursorColor: V3Colors.burnt,
+              cursorWidth: V3Size.iconStroke,
+              style: inputTextStyle,
+              decoration: InputDecoration(
+                isCollapsed: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                contentPadding: EdgeInsets.only(
+                  top: capsReserveTop,
+                  bottom: V3Space.sheetTopPadding,
+                ),
+                hintText: hintText,
+                hintStyle: hintTextStyle,
+              ),
+              onSubmitted: (_) => onSubmitted?.call(),
+            ),
           ),
         ],
       ),

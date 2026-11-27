@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
@@ -28,6 +27,31 @@ const List<String> _kShortWeekdays = <String>[
   'Fri',
   'Sat',
   'Sun',
+];
+
+const List<String> _kFullWeekdays = <String>[
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+const List<String> _kFullMonths = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /// Body of the `Daily` sub-tab on the v3 Spends page (`V3.2h` item 1;
@@ -223,7 +247,8 @@ class _V3DailyCalendarCell extends StatelessWidget {
   });
 
   String _composeSemanticLabel() {
-    final fullDate = DateFormat('EEEE d MMMM').format(point.date);
+    final fullDate =
+        '${_kFullWeekdays[(point.date.weekday - 1).clamp(0, 6)]} ${point.day} ${_kFullMonths[(point.date.month - 1).clamp(0, 11)]}';
     if (point.isFuture) {
       return '$fullDate, upcoming.';
     }

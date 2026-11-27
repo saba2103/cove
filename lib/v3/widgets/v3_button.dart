@@ -132,12 +132,6 @@ class V3Button extends StatelessWidget {
         ? const BorderSide(color: V3Colors.midMark, width: V3Size.hairline)
         : BorderSide.none;
 
-    final shape = CoveShape.border(
-      radius,
-      side: side,
-      smoothing: V3Radius.smoothing,
-    );
-
     final textStyle = (size == V3ButtonSize.small ||
                 variant == V3ButtonVariant.quiet
             ? V3Text.pill
@@ -176,6 +170,20 @@ class V3Button extends StatelessWidget {
       ],
     );
 
+    final shape = CoveShape.border(
+      radius,
+      side: side,
+      smoothing: V3Radius.smoothing,
+    );
+
+    final paddedLabel = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPad,
+        vertical: size == V3ButtonSize.small ? V3Space.sm : V3Space.gridGap,
+      ),
+      child: labelRow,
+    );
+
     Widget buttonVisual = ConstrainedBox(
       constraints: BoxConstraints(
         minWidth: expand ? double.infinity : V3Size.minTapTarget,
@@ -185,17 +193,13 @@ class V3Button extends StatelessWidget {
         color: fillColor,
         shape: shape,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onPressed,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPad,
-              vertical: size == V3ButtonSize.small ? V3Space.sm : V3Space.gridGap,
-            ),
-            child: labelRow,
-          ),
-        ),
+        child: visualHeight < V3Size.minTapTarget
+            ? paddedLabel
+            : GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onPressed,
+                child: paddedLabel,
+              ),
       ),
     );
 
@@ -218,15 +222,18 @@ class V3Button extends StatelessWidget {
     }
 
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       onTap: onPressed,
       label: semanticLabel ?? label,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: enabled ? 1.0 : 0.35,
-        child: buttonVisual,
-      ),
+      child: enabled
+          ? buttonVisual
+          : Opacity(
+              opacity: 0.35,
+              child: buttonVisual,
+            ),
     );
   }
 }

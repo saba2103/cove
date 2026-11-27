@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -126,7 +127,8 @@ class V3SpendsPage extends ConsumerStatefulWidget {
 class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
   final GlobalKey _tabsHeaderAnchorKey = GlobalKey();
   final ScrollController _fallbackScrollController = ScrollController();
-  late V3SpendsTab _selectedTab = widget.initialTab;
+  late final ValueNotifier<V3SpendsTab> _selectedTabNotifier =
+      ValueNotifier<V3SpendsTab>(widget.initialTab);
 
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
@@ -135,6 +137,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
 
   @override
   void dispose() {
+    _selectedTabNotifier.dispose();
     _fallbackScrollController.dispose();
     super.dispose();
   }
@@ -264,8 +267,8 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     ref
         .read(v3SpendsAllSortProvider.notifier)
         .setSort(V3SpendsAllSort.amountDesc);
-    if (_selectedTab != V3SpendsTab.all) {
-      setState(() => _selectedTab = V3SpendsTab.all);
+    if (_selectedTabNotifier.value != V3SpendsTab.all) {
+      _selectedTabNotifier.value = V3SpendsTab.all;
     }
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -309,32 +312,53 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     }
   }
 
-  Widget _buildTabSliver(
+  List<Widget> _buildTabSlivers(
     BuildContext context, {
-    required V3SpendsTab tab,
     required String monthKey,
   }) {
-    switch (tab) {
-      case V3SpendsTab.categories:
-        return SliverToBoxAdapter(
-          child: V3SpendsCategoriesTab(
-            key: V3SpendsPage.tabBodyKey(V3SpendsTab.categories),
-            onTapCategory: (row) => _openCategoryDetail(context, row.label),
-          ),
-        );
-      case V3SpendsTab.daily:
-        return SliverToBoxAdapter(
-          child: V3SpendsDailyTab(
-            key: V3SpendsPage.tabBodyKey(V3SpendsTab.daily),
-            onTapDay: (point) => _openDaySheet(context, point, monthKey),
-          ),
-        );
-      case V3SpendsTab.all:
-        return V3SpendsAllTab(
-          key: V3SpendsPage.tabBodyKey(V3SpendsTab.all),
-          onTapSpend: (expense) => _openSpendDetail(context, expense),
-        );
-    }
+    final categoriesSliver = SliverToBoxAdapter(
+      child: V3SpendsCategoriesTab(
+        key: V3SpendsPage.tabBodyKey(V3SpendsTab.categories),
+        onTapCategory: (row) => _openCategoryDetail(context, row.label),
+      ),
+    );
+    final dailySliver = SliverToBoxAdapter(
+      child: V3SpendsDailyTab(
+        key: V3SpendsPage.tabBodyKey(V3SpendsTab.daily),
+        onTapDay: (point) => _openDaySheet(context, point, monthKey),
+      ),
+    );
+    final allSliver = V3SpendsAllTab(
+      key: V3SpendsPage.tabBodyKey(V3SpendsTab.all),
+      onTapSpend: (expense) => _openSpendDetail(context, expense),
+    );
+
+    return <Widget>[
+      ValueListenableBuilder<V3SpendsTab>(
+        valueListenable: _selectedTabNotifier,
+        child: categoriesSliver,
+        builder: (_, activeTab, child) => SliverOffstage(
+          offstage: activeTab != V3SpendsTab.categories,
+          sliver: child!,
+        ),
+      ),
+      ValueListenableBuilder<V3SpendsTab>(
+        valueListenable: _selectedTabNotifier,
+        child: dailySliver,
+        builder: (_, activeTab, child) => SliverOffstage(
+          offstage: activeTab != V3SpendsTab.daily,
+          sliver: child!,
+        ),
+      ),
+      ValueListenableBuilder<V3SpendsTab>(
+        valueListenable: _selectedTabNotifier,
+        child: allSliver,
+        builder: (_, activeTab, child) => SliverOffstage(
+          offstage: activeTab != V3SpendsTab.all,
+          sliver: child!,
+        ),
+      ),
+    ];
   }
 
   @override
@@ -412,8 +436,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       final filter = ref.watch(v3SpendsFilterProvider);
       final hasActiveAllFilters =
           filter.hasActiveAllTabFilters(viewedMonth: totals.month);
-      final allTabSpendCount = (_selectedTab == V3SpendsTab.all &&
-              hasActiveAllFilters)
+      final filteredSpendCount = hasActiveAllFilters
           ? ref.watch(v3FilteredAllTabSpendsProvider).length
           : totals.spendCount;
 
@@ -456,53 +479,61 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                   ),
                 ),
                 const SizedBox(height: V3Space.lg),
-                _V3WhoSpentSection(
-                  whoSpent: whoSpent,
-                  viewerAvatar: headerData.viewer,
-                  partnerAvatar: headerData.partner ??
-                      V3AvatarPerson(name: whoSpent.partner.label),
+                RepaintBoundary(
+                  child: _V3WhoSpentSection(
+                    whoSpent: whoSpent,
+                    viewerAvatar: headerData.viewer,
+                    partnerAvatar: headerData.partner ??
+                        V3AvatarPerson(name: whoSpent.partner.label),
+                  ),
                 ),
                 const SizedBox(height: V3Space.lg),
-                _V3SpendsTabsHeader(
-                  key: _tabsHeaderAnchorKey,
-                  selectedTab: _selectedTab,
-                  rightReadout: _rightReadoutForTab(
-                    tab: _selectedTab,
-                    totals: totals,
-                    categoryCount: categoryRows.length,
-                    allTabSpendCount: allTabSpendCount,
+                ValueListenableBuilder<V3SpendsTab>(
+                  valueListenable: _selectedTabNotifier,
+                  builder: (_, activeTab, _) => _V3SpendsTabsHeader(
+                    key: _tabsHeaderAnchorKey,
+                    selectedTab: activeTab,
+                    rightReadout: _rightReadoutForTab(
+                      tab: activeTab,
+                      totals: totals,
+                      categoryCount: categoryRows.length,
+                      allTabSpendCount: activeTab == V3SpendsTab.all
+                          ? filteredSpendCount
+                          : totals.spendCount,
+                    ),
+                    onSelectTab: (tab) {
+                      if (tab == V3SpendsTab.all) {
+                        ref
+                            .read(v3SpendsAllSortProvider.notifier)
+                            .resetToDefault();
+                      }
+                      if (_selectedTabNotifier.value == tab) return;
+                      _selectedTabNotifier.value = tab;
+                    },
                   ),
-                  onSelectTab: (tab) {
-                    if (tab == V3SpendsTab.all) {
-                      ref
-                          .read(v3SpendsAllSortProvider.notifier)
-                          .resetToDefault();
-                    }
-                    if (_selectedTab == tab) return;
-                    setState(() => _selectedTab = tab);
-                  },
                 ),
                 const SizedBox(height: V3Space.gridGap),
               ],
             ),
           ),
-          _buildTabSliver(
+          ..._buildTabSlivers(
             context,
-            tab: _selectedTab,
             monthKey: totals.month,
           ),
           SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                V3BiggestSpendsSection(
-                  onSeeAll: () => _handleSeeAllBiggestSpends(context),
-                  onTapSpend: (expense) => _openSpendDetail(context, expense),
-                ),
-                V3SpendsBillsSection(
-                  onOpenAllBills: () => openV3Bills(context),
-                ),
-              ],
+            child: RepaintBoundary(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  V3BiggestSpendsSection(
+                    onSeeAll: () => _handleSeeAllBiggestSpends(context),
+                    onTapSpend: (expense) => _openSpendDetail(context, expense),
+                  ),
+                  V3SpendsBillsSection(
+                    onOpenAllBills: () => openV3Bills(context),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -659,8 +690,9 @@ class V3SpendsBudgetCard extends StatelessWidget {
                   ),
           ),
           // Spoken summary node covering the spent figure, note, arc, and stats
-          // as one calm sentence (Rule 7).
+          // as one calm sentence (Rule 7), ordered before "Edit budget".
           Semantics(
+            sortKey: const OrdinalSortKey(0.0),
             container: true,
             label: _composeSemanticSummary(),
             excludeSemantics: true,
@@ -724,6 +756,7 @@ class _EditBudgetActionButton extends StatelessWidget {
     );
 
     return Semantics(
+      sortKey: const OrdinalSortKey(1.0),
       button: true,
       enabled: true,
       onTap: onTap,

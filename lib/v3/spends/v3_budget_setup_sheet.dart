@@ -479,6 +479,13 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
         lastMonthShortcut != null &&
         lastMonthShortcut.hasTotal;
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final rawExtraPad = (V3Size.minTapTarget -
+            V3Space.sheetTopPadding -
+            (V3Space.pageMargin * textScale)) /
+        2;
+    final extraPad = rawExtraPad > 0.0 ? rawExtraPad : 0.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -489,6 +496,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
         const SizedBox(height: V3Space.navPadding),
         GestureDetector(
           key: V3BudgetSetupSheet.monthlyFieldRowKey,
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: () => _monthlyFocusNode.requestFocus(),
           child: ConstrainedBox(
@@ -502,19 +510,26 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
                   ),
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (showCurrencyPrefix)
-                      Text(
-                        '₹',
-                        style: V3Text.monoAmount
-                            .copyWith(color: V3Colors.ink)
-                            .resolveBold(context),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (showCurrencyPrefix)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: V3Space.sheetTopPadding,
                       ),
-                    Expanded(
+                      child: ExcludeSemantics(
+                        child: Text(
+                          '₹',
+                          style: V3Text.monoAmount
+                              .copyWith(color: V3Colors.ink)
+                              .resolveBold(context),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Semantics(
+                      label: 'Monthly budget',
                       child: TextField(
                         key: V3BudgetSetupSheet.monthlyInputKey,
                         controller: _monthlyController,
@@ -532,11 +547,15 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
                             .resolveBold(context),
                         cursorColor: V3Colors.burnt,
                         decoration: InputDecoration(
-                          isDense: true,
+                          isDense: textScale > 1.0,
+                          isCollapsed: textScale <= 1.0,
                           border: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           enabledBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding: EdgeInsets.only(
+                            top: extraPad,
+                            bottom: V3Space.sheetTopPadding + extraPad,
+                          ),
                           hintText: showCurrencyPrefix ? '0' : 'Add',
                           hintStyle: (showCurrencyPrefix
                                   ? V3Text.monoAmount.copyWith(
@@ -548,15 +567,20 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
                         onChanged: _handleMonthlyChanged,
                       ),
                     ),
-                    const SizedBox(width: V3Space.sm),
-                    V3Icons.of(
+                  ),
+                  const SizedBox(width: V3Space.sm),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: V3Space.sheetTopPadding,
+                    ),
+                    child: V3Icons.of(
                       V3IconKey.edit,
                       size: V3Size.addHeaderChevron,
                       color: V3Colors.ink,
                       excludeFromSemantics: true,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -855,43 +879,50 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
           mainAxisAlignment: MainAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '₹',
-              style: V3Text.monoAmount
-                  .copyWith(color: V3Colors.ink)
-                  .resolveBold(context),
-            ),
-            Expanded(
-              child: TextField(
-                key: V3BudgetSetupSheet.categoryInputKey(label),
-                controller: ctrl,
-                focusNode: focus,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: false,
-                  signed: false,
-                ),
-                textInputAction: TextInputAction.done,
-                textAlign: TextAlign.end,
-                inputFormatters: const <TextInputFormatter>[
-                  _IndianBudgetInputFormatter(),
-                ],
+            ExcludeSemantics(
+              child: Text(
+                '₹',
                 style: V3Text.monoAmount
                     .copyWith(color: V3Colors.ink)
                     .resolveBold(context),
-                cursorColor: V3Colors.burnt,
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                  hintText: '0',
-                  hintStyle: V3Text.monoAmount
-                      .copyWith(color: V3Colors.midText)
+              ),
+            ),
+            Expanded(
+              child: Semantics(
+                label: '$label budget',
+                child: TextField(
+                  key: V3BudgetSetupSheet.categoryInputKey(label),
+                  controller: ctrl,
+                  focusNode: focus,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: false,
+                    signed: false,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  textAlign: TextAlign.end,
+                  inputFormatters: const <TextInputFormatter>[
+                    _IndianBudgetInputFormatter(),
+                  ],
+                  style: V3Text.monoAmount
+                      .copyWith(color: V3Colors.ink)
                       .resolveBold(context),
+                  cursorColor: V3Colors.burnt,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: V3Space.cardPadding,
+                    ),
+                    hintText: '0',
+                    hintStyle: V3Text.monoAmount
+                        .copyWith(color: V3Colors.midText)
+                        .resolveBold(context),
+                  ),
+                  onChanged: (val) => _handleCategoryChanged(label, val),
+                  onSubmitted: (_) => focus.unfocus(),
                 ),
-                onChanged: (val) => _handleCategoryChanged(label, val),
-                onSubmitted: (_) => focus.unfocus(),
               ),
             ),
           ],

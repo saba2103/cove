@@ -355,6 +355,7 @@ class V3CategorySpendRowTile extends StatelessWidget {
       enabled: true,
       onTap: onTap,
       label: _composeSemanticLabel(),
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -601,6 +602,7 @@ class _V3BiggestSpendRow extends StatelessWidget {
       enabled: true,
       onTap: onTap,
       label: semanticSummary,
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(

@@ -62,25 +62,19 @@ class V3Sheet extends StatefulWidget {
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: CoveMaxWidth.constraintsFor(dialogContext),
-            child: Material(
-              type: MaterialType.transparency,
-              child: builder(dialogContext),
+            child: RepaintBoundary(
+              child: Material(
+                type: MaterialType.transparency,
+                child: builder(dialogContext),
+              ),
             ),
           ),
         );
       },
       transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
         if (duration == Duration.zero) return child;
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: V3Motion.easing,
-          reverseCurve: V3Motion.easing.flipped,
-        );
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 1),
-            end: Offset.zero,
-          ).animate(curved),
+        return _V3SheetSlideTransition(
+          animation: animation,
           child: child,
         );
       },
@@ -89,6 +83,66 @@ class V3Sheet extends StatefulWidget {
 
   @override
   State<V3Sheet> createState() => _V3SheetState();
+}
+
+class _V3SheetSlideTransition extends StatefulWidget {
+  final Animation<double> animation;
+  final Widget child;
+
+  const _V3SheetSlideTransition({
+    required this.animation,
+    required this.child,
+  });
+
+  @override
+  State<_V3SheetSlideTransition> createState() =>
+      _V3SheetSlideTransitionState();
+}
+
+class _V3SheetSlideTransitionState extends State<_V3SheetSlideTransition> {
+  late CurvedAnimation _curved;
+  late Animation<Offset> _position;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _V3SheetSlideTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.animation, widget.animation)) {
+      _curved.dispose();
+      _initAnimation();
+    }
+  }
+
+  void _initAnimation() {
+    _curved = CurvedAnimation(
+      parent: widget.animation,
+      curve: V3Motion.easing,
+      reverseCurve: V3Motion.easing.flipped,
+    );
+    _position = Tween<Offset>(
+      begin: const Offset(0, 1),
+      end: Offset.zero,
+    ).animate(_curved);
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SlideTransition(
+      position: _position,
+      child: widget.child,
+    );
+  }
 }
 
 class _V3SheetState extends State<V3Sheet> {
@@ -161,29 +215,18 @@ class _V3SheetState extends State<V3Sheet> {
     final maxSheetHeight = screenHeight > V3Size.sheetTopClearance * 2
         ? screenHeight - V3Size.sheetTopClearance
         : screenHeight;
-    final snapDuration = _dragging
-        ? Duration.zero
-        : V3Motion.resolve(context, V3Motion.quick);
 
-    final sheetContainer = AnimatedSlide(
-      duration: snapDuration,
-      curve: V3Motion.easing,
-      offset: Offset.zero,
-      child: Transform.translate(
-        offset: Offset(0, _dragOffset),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxSheetHeight),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.only(bottom: keyboardInset),
-              decoration: CoveShape.topDecoration(
-                V3Radius.sheet,
-                color: widget.backgroundColor,
-                smoothing: V3Radius.smoothing,
-              ),
-              child: Stack(
+    Widget sheetSurface = ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxSheetHeight),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.only(bottom: keyboardInset),
+        decoration: CoveShape.topDecoration(
+          V3Radius.sheet,
+          color: widget.backgroundColor,
+          smoothing: V3Radius.smoothing,
+        ),
+        child: Stack(
                 children: [
                   Column(
                     mainAxisSize: MainAxisSize.min,
@@ -303,10 +346,21 @@ class _V3SheetState extends State<V3Sheet> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
     );
+
+    if (Material.maybeOf(context) == null) {
+      sheetSurface = Material(
+        type: MaterialType.transparency,
+        child: sheetSurface,
+      );
+    }
+
+    final Widget sheetContainer = _dragOffset == 0.0
+        ? sheetSurface
+        : Transform.translate(
+            offset: Offset(0, _dragOffset),
+            child: sheetSurface,
+          );
 
     if (widget.onDismiss == null) {
       return sheetContainer;

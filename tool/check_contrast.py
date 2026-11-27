@@ -395,6 +395,12 @@ require(
     v3_rgb('color', 'ink'),
     4.5,
 )
+require(
+    "v3 selected day secondary text: color.ghost on color.ink",
+    v3_rgb('color', 'ghost'),
+    v3_rgb('color', 'ink'),
+    4.5,
+)
 
 for g, n in V3_LARGE_TEXT:
     c = v3_rgb(g, n)
