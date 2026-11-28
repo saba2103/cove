@@ -28,7 +28,11 @@ class V3TickBar extends StatelessWidget {
   /// Height of the vertical hairlines.
   final double height;
 
-  /// Clear horizontal gap between `1dp` hairlines when [expand] is `false`.
+  /// Stroke width of each vertical tick (defaults to [V3Size.hairline] `1dp`;
+  /// `1.5dp` [V3Size.iconStroke] on loan progress bars `486:17090`).
+  final double strokeWidth;
+
+  /// Clear horizontal gap between hairlines when [expand] is `false`.
   final double gap;
 
   /// When `true`, distributes [count] hairlines evenly across the available width.
@@ -55,6 +59,7 @@ class V3TickBar extends StatelessWidget {
     this.color = V3Colors.ink,
     this.unfilledColor = V3Colors.ghost,
     this.height = V3Size.linkArrow,
+    this.strokeWidth = V3Size.hairline,
     this.gap = V3Space.xs,
     this.expand = false,
     this.trackColor,
@@ -84,7 +89,7 @@ class V3TickBar extends StatelessWidget {
             builder: (context, constraints) {
               final naturalWidth = count <= 0
                   ? 0.0
-                  : count * V3Size.hairline +
+                  : count * strokeWidth +
                       math.max(0, count - 1) * gap;
               final canvasWidth = constraints.maxWidth.isFinite
                   ? (expand
@@ -99,6 +104,7 @@ class V3TickBar extends StatelessWidget {
                   targetShare: clampedTarget,
                   color: color,
                   unfilledColor: unfilledColor,
+                  strokeWidth: strokeWidth,
                   gap: gap,
                   expand: expand,
                 ),
@@ -133,6 +139,7 @@ class _V3TickBarPainter extends CustomPainter {
   final double targetShare;
   final Color color;
   final Color unfilledColor;
+  final double strokeWidth;
   final double gap;
   final bool expand;
 
@@ -142,6 +149,7 @@ class _V3TickBarPainter extends CustomPainter {
     required this.targetShare,
     required this.color,
     required this.unfilledColor,
+    required this.strokeWidth,
     required this.gap,
     required this.expand,
   });
@@ -150,7 +158,7 @@ class _V3TickBarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (count <= 0 || size.height <= 0 || size.width <= 0) return;
 
-    const strokeW = V3Size.hairline;
+    final strokeW = strokeWidth;
     final naturalPitch = strokeW + gap;
     final maxFitPitch = count > 1
         ? (size.width - strokeW) / (count - 1)
@@ -202,6 +210,7 @@ class _V3TickBarPainter extends CustomPainter {
         oldDelegate.targetShare != targetShare ||
         oldDelegate.color != color ||
         oldDelegate.unfilledColor != unfilledColor ||
+        oldDelegate.strokeWidth != strokeWidth ||
         oldDelegate.gap != gap ||
         oldDelegate.expand != expand;
   }

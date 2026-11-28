@@ -263,6 +263,43 @@ final v3SelectedLoanSortProvider =
   V3SelectedLoanSortNotifier.new,
 );
 
+/// Per-session folded person groups on All loans (`486:18610` & `V3.4f` item 3:
+/// *"fold state is per session"*). Kept strictly in-memory inside the active
+/// [ProviderScope] (never persisted to `SharedPreferences`).
+class V3FoldedLoanGroupsNotifier extends Notifier<Set<CommitmentWhoPays>> {
+  final Map<String, Set<CommitmentWhoPays>> _byHome =
+      <String, Set<CommitmentWhoPays>>{};
+
+  @override
+  Set<CommitmentWhoPays> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    return _byHome[homeId] ?? const <CommitmentWhoPays>{};
+  }
+
+  void toggle(CommitmentWhoPays who) {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = Set<CommitmentWhoPays>.of(_byHome[homeId] ?? state);
+    if (!next.remove(who)) {
+      next.add(who);
+    }
+    final frozen = Set<CommitmentWhoPays>.unmodifiable(next);
+    _byHome[homeId] = frozen;
+    state = frozen;
+  }
+
+  void setFolded(Iterable<CommitmentWhoPays> folded) {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final frozen = Set<CommitmentWhoPays>.unmodifiable(folded);
+    _byHome[homeId] = frozen;
+    state = frozen;
+  }
+}
+
+final v3FoldedLoanGroupsProvider =
+    NotifierProvider<V3FoldedLoanGroupsNotifier, Set<CommitmentWhoPays>>(
+  V3FoldedLoanGroupsNotifier.new,
+);
+
 /// Device-local preference for `"Your plan"` radio choice (`Smallest first` /
 /// `Costliest first`, `V3.4b` item 5 & `V3.4e` item 5).
 class V3SelectedLoanPlanStrategyNotifier extends Notifier<LoanPlanStrategy> {

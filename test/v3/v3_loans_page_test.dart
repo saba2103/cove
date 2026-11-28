@@ -1060,13 +1060,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(V3LoansPage.addLoanDebugStubSheetKey), findsNothing);
 
-      // 2. "All loans >" -> All loans debug stub
+      // 2. "All loans >" -> pushes V3AllLoansPage (V3.4f) and pops back cleanly
       await tester.tap(find.byKey(V3LoansPage.allLoansButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3LoansPage.allLoansDebugStubSheetKey), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      expect(find.byType(V3AllLoansPage), findsOneWidget);
+      await tester.tap(find.byKey(V3AllLoansPage.backButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3LoansPage.allLoansDebugStubSheetKey), findsNothing);
+      expect(find.byType(V3AllLoansPage), findsNothing);
 
       // 3. Coming up row -> Loan detail debug stub
       await tester.tap(find.byKey(V3LoansPage.loanRowKey('e10')));

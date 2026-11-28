@@ -198,6 +198,7 @@ class V3CommitmentFixture {
     String? selectedMonth,
     BillsTabFilter? billsTab,
     LoanSortMode? loanSort,
+    Set<CommitmentWhoPays>? loanFoldedGroups,
     LoanPlanStrategy? loanPlanStrategy,
     int? loanExtraChip,
     Set<String>? closeEarlyPickedIds,
@@ -277,6 +278,10 @@ class V3CommitmentFixture {
       if (loanSort != null)
         v3SelectedLoanSortProvider.overrideWith(
           () => _FixedLoanSort(loanSort),
+        ),
+      if (loanFoldedGroups != null)
+        v3FoldedLoanGroupsProvider.overrideWith(
+          () => _FixedLoanFoldedGroups(loanFoldedGroups),
         ),
       if (loanPlanStrategy != null)
         v3SelectedLoanPlanStrategyProvider.overrideWith(
@@ -362,6 +367,21 @@ class _FixedLoanSort extends V3SelectedLoanSortNotifier {
   _FixedLoanSort(this.initial);
   @override
   LoanSortMode build() => initial;
+}
+
+class _FixedLoanFoldedGroups extends V3FoldedLoanGroupsNotifier {
+  final Set<CommitmentWhoPays> initial;
+  bool _seeded = false;
+  _FixedLoanFoldedGroups(this.initial);
+  @override
+  Set<CommitmentWhoPays> build() {
+    final current = super.build();
+    if (!_seeded) {
+      _seeded = true;
+      return Set<CommitmentWhoPays>.unmodifiable(initial);
+    }
+    return current;
+  }
 }
 
 class _FixedLoanStrategy extends V3SelectedLoanPlanStrategyNotifier {
@@ -705,6 +725,178 @@ abstract final class V3CommitmentFixtures {
       moneyBase: base,
       subscriptions: data.subscriptions,
       payments: data.payments,
+    );
+  }
+
+  /// **One loan** (`V3.4f` item 6): single active loan (`Wedding loan`,
+  /// `₹25,201/month`, `34` left of `48`, `Cred · Bank loan`, `You`), alongside
+  /// the household's bills and regular pay (`₹5,10,000` -> `5%` of pay).
+  static V3CommitmentFixture oneLoan() {
+    final base = today();
+    final keptSubs = base.subscriptions
+        .where((s) => s.kind != CommitmentKind.loan.wireValue || s.id == 'e1')
+        .toList(growable: false);
+    final keptSubIds = keptSubs.map((s) => s.id).toSet();
+    final keptPayments = base.payments
+        .where((p) => keptSubIds.contains(p.subscriptionId))
+        .toList(growable: false);
+    return V3CommitmentFixture(
+      scenario: V3CommitmentScenario.today,
+      now: base.now,
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: base.partnerProfile,
+      hasPartner: base.hasPartner,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: keptSubs,
+      payments: keptPayments,
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
+    );
+  }
+
+  /// **40 running loans** (`V3.4f` item 5 performance fixture): deterministic
+  /// `40`-loan household (`28` You + `12` Ancy across `Bank loan`, `Card EMI`,
+  /// and `Merchant EMI`) for verifying jank-free sliver scrolling.
+  static V3CommitmentFixture fortyLoans({int count = 40}) {
+    final base = today();
+    final nonLoanSubs = base.subscriptions
+        .where((s) => s.kind != CommitmentKind.loan.wireValue)
+        .toList(growable: false);
+    final nonLoanIds = nonLoanSubs.map((s) => s.id).toSet();
+    final nonLoanPayments = base.payments
+        .where((p) => nonLoanIds.contains(p.subscriptionId))
+        .toList(growable: false);
+
+    const types = <CommitmentLoanType>[
+      CommitmentLoanType.bank,
+      CommitmentLoanType.cardEmi,
+      CommitmentLoanType.merchantEmi,
+    ];
+    const lendersByType = <CommitmentLoanType, List<String>>{
+      CommitmentLoanType.bank: <String>['SBI', 'HDFC', 'Bajaj Finance', 'Cred'],
+      CommitmentLoanType.cardEmi: <String>[
+        'Amex card',
+        'HDFC card',
+        'SBI card',
+        'ICICI card',
+      ],
+      CommitmentLoanType.merchantEmi: <String>[
+        'Bajaj Finserv',
+        'Pepperfry',
+        'Amazon Pay Later',
+        'Paytm',
+      ],
+    };
+
+    final generatedSubs = <LocalSubscription>[...nonLoanSubs];
+    final generatedPayments = <LocalCommitmentPayment>[...nonLoanPayments];
+
+    for (var i = 0; i < count; i++) {
+      final id = 'perf_loan_${i + 1}';
+      final type = types[i % types.length];
+      final lenders = lendersByType[type]!;
+      final lender = lenders[i % lenders.length];
+      final isPartner = i % 10 >= 7; // 70% You (28), 30% Ancy (12)
+      final who = isPartner ? CommitmentWhoPays.ancy : CommitmentWhoPays.you;
+      final payerId = isPartner
+          ? V3CommitmentFixture.partnerUserId
+          : V3CommitmentFixture.viewerUserId;
+      final total = 12 + (i % 5) * 12; // 12, 24, 36, 48, 60
+      final paid = (3 + (i * 3) % (total - 2)).clamp(1, total - 1);
+      final dueDay = (i % 27) + 1;
+      final amount = 1200.0 + ((count - i) * 425.0);
+      final isPastOrTodayInOct = dueDay <= base.now.day;
+      final nextBilling = isPastOrTodayInOct
+          ? DateTime(2026, 11, dueDay)
+          : DateTime(2026, 10, dueDay);
+      final nextKey = formatCommitmentMonthKey(nextBilling);
+      final firstMonth = addCommitmentMonths(nextKey, -paid);
+      final endMonth = addCommitmentMonths(firstMonth, total - 1);
+      final endDate = resolveCommitmentDueDate(month: endMonth, dueDay: dueDay);
+
+      generatedSubs.add(
+        LocalSubscription(
+          id: id,
+          homeId: V3CommitmentFixture.homeId,
+          name: 'Loan #${i + 1}',
+          amount: amount,
+          currency: 'INR',
+          billingCycle: 'monthly',
+          nextBillingDate: nextBilling,
+          category: 'Loan',
+          isActive: true,
+          isPrivate: false,
+          createdBy: payerId,
+          createdAt: DateTime.utc(2025, 1, 1),
+          endDate: endDate,
+          paidBy: payerId,
+          financedThrough: lender,
+          totalInstallments: total,
+          paidInstallments: paid,
+          kind: CommitmentKind.loan.wireValue,
+          loanType: type.wireValue,
+          lender: lender,
+          dueDay: dueDay,
+          markedHow: type == CommitmentLoanType.cardEmi
+              ? CommitmentMarkedHow.manual.wireValue
+              : CommitmentMarkedHow.auto.wireValue,
+          whoPays: who.wireValue,
+          remindDaysBefore: 2,
+          firstEmiMonth: firstMonth,
+        ),
+      );
+
+      final specs = buildInferredLoanPayments(
+        subscriptionId: id,
+        paidCount: paid,
+        dueDay: dueDay,
+        amount: amount,
+        markedAtUtc: DateTime.utc(2026, 10, 1, 10, 0),
+        markedBy: payerId,
+        firstEmiMonthKey: firstMonth,
+      );
+      for (final spec in specs) {
+        generatedPayments.add(
+          LocalCommitmentPayment(
+            id: spec.id,
+            subscriptionId: spec.subscriptionId,
+            dueOn: spec.dueOn,
+            state: spec.state,
+            paidOn: spec.paidOn,
+            amount: spec.amount,
+            source: spec.source,
+            markedBy: spec.markedBy,
+            markedAt: spec.markedAtUtc,
+          ),
+        );
+      }
+    }
+
+    return V3CommitmentFixture(
+      scenario: V3CommitmentScenario.today,
+      now: base.now,
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: base.partnerProfile,
+      hasPartner: base.hasPartner,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: generatedSubs,
+      payments: generatedPayments,
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
     );
   }
 

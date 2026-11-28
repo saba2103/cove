@@ -25,6 +25,7 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'v3_all_loans_page.dart';
 
 /// Cove v3 Loans overview and Day-one Loans page (`V3.4e`; Figma `486:16857`
 /// `Cove · Loans · 2 Loan-free`, `486:21381` `Cove · Loans · 7 Month · missed EMI on top`,
@@ -288,19 +289,12 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
       widget.onOpenAllLoans!();
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3Sheet(
-        key: V3LoansPage.allLoansDebugStubSheetKey,
-        title: 'All loans',
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: V3Button.secondary(
-          label: 'Close',
-          expand: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-        ),
-      ),
+    await V3AllLoansPage.push(
+      context,
+      hasBottomNav: widget.hasBottomNav,
+      isDebugBuildOverride: widget.isDebugBuildOverride,
+      onOpenLoan: widget.onOpenLoan,
+      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 
@@ -452,7 +446,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
           sortKey: const OrdinalSortKey(2.0),
           container: true,
           explicitChildNodes: true,
-          child: _V3LoansDayOneBody(
+          child: V3LoansDayOneBody(
             key: V3LoansPage.dayOneBodyKey,
             onTapAddBankLoan: () => _handleOpenAddLoan(
               hostContext,
@@ -1959,11 +1953,11 @@ class _V3LoanComingUpRow extends StatelessWidget {
 ///   `486:35838` above `"See the day you’re loan-free"`) is intentionally omitted.
 /// - Step isometric icons (`icon1/loan` `486:35853`, `icon1/spend` `486:35859`)
 ///   are replaced by v3 line icons ([V3Icons]) inside `48×48dp` `mist` `r12` plates.
-class _V3LoansDayOneBody extends StatelessWidget {
+class V3LoansDayOneBody extends StatelessWidget {
   final VoidCallback onTapAddBankLoan;
   final VoidCallback onTapAddCardEmi;
 
-  const _V3LoansDayOneBody({
+  const V3LoansDayOneBody({
     super.key,
     required this.onTapAddBankLoan,
     required this.onTapAddCardEmi,

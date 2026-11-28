@@ -147,6 +147,22 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
   - **Plan Controls (`486:16881`)**: `"Smallest first"` vs `"Costliest first"` (disabled with `"Least interest. Add each loan’s rate to see it."` until every running loan has a rate, persisted locally via `v3SelectedLoanPlanStrategyProvider`), plus live recomputing `No extra / +₹2K / +₹5K / +₹10K` chips that write nothing to SQLite or the sync outbox.
   - **Missed-EMI Nudge (`486:21387`) & Day One (`486:35826`)**: Shows at most one missed-EMI card on top for viewer-payable `'manual'` loans (`"Mark it paid"` calling `CommitmentsController.markCommitmentPaid` + `Undo` until `V3.4i`, `"Remind me tonight"` scheduling `21:00` via `remindV3MissedPaymentTonight`). Day one renders `"See the day you’re loan-free"`, `01` `"Add a bank loan"`, `02` `"Add a card EMI"`, and `"No account numbers. Ever."` with `V3Icons` line icons and zero illustration artwork.
 
+---
+
+## 9. All Loans Page, Sort Modes & Per-Session Group Folding (`V3.4f`)
+
+- **Entry Point & Reachability**:
+  - Reached from `"All loans >"` on [`V3LoansPage`](../lib/v3/loans/v3_loans_page.dart)'s `"LEFT TO PAY"` card via [`V3AllLoansPage.push`](../lib/v3/loans/v3_all_loans_page.dart) (`CupertinoPageRoute`), keeping the floating `Money` [`V3Nav`](../lib/v3/shell/v3_nav.dart) bar visible.
+  - When a household has zero running loans (`noLoans` / `dayOne`), `V3LoansPage` renders its Day-one view without `"All loans >"`, so `V3AllLoansPage` is unreachable with none (`V3AllLoansPage` still safely renders `V3LoansDayOneBody` if mounted standalone in tests).
+- **Hero, Stacked Bars & Close Early (`486:16944`)**:
+  - Header `<` back + `"All loans"`, `"EVERY MONTH"` + `"<N> RUNNING"`, full Indian-grouped monthly hero `CoveAmount` (`V3Text.monoAmountInput`), prose summary `"27% of your pay. Free of them all in Aug 2029. ₹23.3L left to pay."` (omitting `"% of your pay. "` when `regularPay <= 0`), and `V3SplitBars` (`MERCHANT EMIS · 4` `₹11.5K`, `CARD EMIS · 8` `₹29.7K`, `BANK LOANS · 7` `₹98.1K`), followed by the white `"Want more in hand each month?"` card with its `burnt` `"Close early"` pill (`V3.4j`).
+- **Sorting, Per-Session Folding & Sliver Virtualisation (`486:16944`, `486:18610` & `money.js:184–197`)**:
+  - Sort choice (`By who`, `Ends first`, `Biggest`) is stored per active home in `SharedPreferences` via `v3SelectedLoanSortProvider`.
+  - **Design arbitration (`486:17080` & `486:18746` vs `money.js:187`)**: Figma frames `486:16944` and `486:18610` omit avatars in the collapsible section header (`"You · 16"` / `"₹1,14,100 a month"` + `chevron-up`/`chevron-down`), whereas `money.js:187` included a `22px` avatar; per the Figma-wins-layout rule, `V3AllLoansPage` renders the text-only section header matching `486:16944` and `486:18610`.
+  - Per-person fold state (`v3FoldedLoanGroupsProvider`) lives strictly in session memory (surviving forward/back navigation within the session while never writing to `SharedPreferences`).
+  - Rows render inside lazy `SliverList` delegates on `V3Scaffold.slivers` (`71`-tick `1.5dp` `V3TickBar`, `good` green paid, `ghost` remaining), scrolling `40` running loans well under `16ms/frame`.
+
+
 
 
 

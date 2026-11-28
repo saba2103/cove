@@ -831,34 +831,34 @@ List<LoanSummaryItem> sortLoanItems(
   LoanSortMode mode,
 ) {
   final list = loans.toList(growable: false);
-  final copy = List<LoanSummaryItem>.of(list);
+  final indexed = <(int, LoanSummaryItem)>[
+    for (var i = 0; i < list.length; i++) (i, list[i]),
+  ];
   switch (mode) {
     case LoanSortMode.endsFirst:
-      copy.sort((a, b) {
-        final leftCmp = a.leftInstallments.compareTo(b.leftInstallments);
+      indexed.sort((a, b) {
+        final leftCmp = a.$2.leftInstallments.compareTo(b.$2.leftInstallments);
         if (leftCmp != 0) return leftCmp;
-        final endCmp = a.endMonth.compareTo(b.endMonth);
+        final endCmp = a.$2.endMonth.compareTo(b.$2.endMonth);
         if (endCmp != 0) return endCmp;
-        final dueCmp = a.dueDay.compareTo(b.dueDay);
+        final dueCmp = a.$2.dueDay.compareTo(b.$2.dueDay);
         if (dueCmp != 0) return dueCmp;
-        final amtCmp = moneyAmountInPaise(b.monthlyEmi)
-            .compareTo(moneyAmountInPaise(a.monthlyEmi));
-        if (amtCmp != 0) return amtCmp;
-        return a.subscription.id.compareTo(b.subscription.id);
+        return a.$1.compareTo(b.$1);
       });
     case LoanSortMode.biggest:
     case LoanSortMode.byWho:
-      copy.sort((a, b) {
-        final amtCmp = moneyAmountInPaise(b.monthlyEmi)
-            .compareTo(moneyAmountInPaise(a.monthlyEmi));
+      indexed.sort((a, b) {
+        final amtCmp = moneyAmountInPaise(b.$2.monthlyEmi)
+            .compareTo(moneyAmountInPaise(a.$2.monthlyEmi));
         if (amtCmp != 0) return amtCmp;
-        final balCmp = moneyAmountInPaise(b.leftToPay)
-            .compareTo(moneyAmountInPaise(a.leftToPay));
-        if (balCmp != 0) return balCmp;
-        return a.subscription.id.compareTo(b.subscription.id);
+        final leftCmp = a.$2.leftInstallments.compareTo(b.$2.leftInstallments);
+        if (leftCmp != 0) return leftCmp;
+        return a.$1.compareTo(b.$1);
       });
   }
-  return List<LoanSummaryItem>.unmodifiable(copy);
+  return List<LoanSummaryItem>.unmodifiable(<LoanSummaryItem>[
+    for (final entry in indexed) entry.$2,
+  ]);
 }
 
 /// Per-person group for `LoanSortMode.byWho` (`"You · 16 · ₹1,14,100 a month"`,
