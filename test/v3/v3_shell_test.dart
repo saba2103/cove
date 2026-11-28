@@ -27,7 +27,6 @@ import 'package:cove/features/reminders/reminder_models.dart';
 import 'package:cove/features/routines/routine_controller.dart';
 import 'package:cove/features/routines/routine_models.dart';
 import 'package:cove/features/routines/routine_screen.dart';
-import 'package:cove/features/subscriptions/subscriptions_screen.dart';
 import 'package:cove/features/today/today_screen.dart';
 import 'package:cove/features/weather/weather_controller.dart';
 import 'package:cove/features/weather/weather_model.dart';
@@ -41,6 +40,7 @@ import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/sync/sync_engine.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/add/v3_add.dart';
+import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
@@ -793,7 +793,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ProfileScreen), findsOneWidget);
 
-        // Notification -> SubscriptionsScreen (commitments)
+        // Notification -> V3BillsPage (commitments)
         fakeNotif.onNotificationTapped(
           const CoveNotificationPayload(
             homeId: 'home_123',
@@ -805,7 +805,7 @@ void main() {
         );
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(SubscriptionsScreen), findsOneWidget);
+        expect(find.byType(V3BillsPage), findsOneWidget);
 
         // Notification -> ListsScreen
         fakeNotif.onNotificationTapped(
@@ -872,13 +872,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ListsScreen), findsOneWidget);
 
-        // Widget URI: cove://widget/ledger/commitments -> SubscriptionsScreen
+        // Widget URI: cove://widget/ledger/commitments -> V3BillsPage
         fakeBridge.clickController.add(
           Uri.parse('cove://widget/ledger/commitments'),
         );
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(SubscriptionsScreen), findsOneWidget);
+        expect(find.byType(V3BillsPage), findsOneWidget);
 
         // Widget URI: cove://widget/ledger -> V3SpendsPage
         fakeBridge.clickController.add(Uri.parse('cove://widget/ledger'));

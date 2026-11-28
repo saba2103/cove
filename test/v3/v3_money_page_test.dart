@@ -25,6 +25,7 @@ import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
+import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/charts/v3_split_bars.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
@@ -738,7 +739,7 @@ void main() {
 
   group('V3MoneyPage — Hand-offs & navigation', () {
     testWidgets(
-        'INCOME > opens V3IncomePage; EXPENSES and LEFT TO SPEND open V3SpendsPage; BILLS LEFT opens SubscriptionsScreen; LOAN-FREE IN opens EmiTrackerScreen; flag off preserves ExpensesScreen',
+        'INCOME > opens V3IncomePage; EXPENSES and LEFT TO SPEND open V3SpendsPage; BILLS LEFT opens V3BillsPage; LOAN-FREE IN opens EmiTrackerScreen; flag off preserves ExpensesScreen and SubscriptionsScreen',
         (tester) async {
       final fixture = V3MoneyFixtures.today();
       await _pumpMoneyPage(
@@ -783,12 +784,12 @@ void main() {
       expect(find.byType(V3SpendsPage), findsNothing);
       expect(find.byType(V3MoneyPage), findsOneWidget);
 
-      // 4. BILLS LEFT -> v2 SubscriptionsScreen
+      // 4. BILLS LEFT -> V3BillsPage (V3.4c)
       await tester.tap(find.byKey(V3MoneyPage.billsLeftCardKey));
       await tester.pumpAndSettle();
-      expect(find.byType(SubscriptionsScreen), findsOneWidget);
+      expect(find.byType(V3BillsPage), findsOneWidget);
 
-      Navigator.of(tester.element(find.byType(SubscriptionsScreen))).pop();
+      Navigator.of(tester.element(find.byType(V3BillsPage))).pop();
       await tester.pumpAndSettle();
       expect(find.byType(V3MoneyPage), findsOneWidget);
 
@@ -807,7 +808,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(V3MoneyPage), findsOneWidget);
 
-      // 6. Flag off -> openV3Expenses still pushes legacy v2 ExpensesScreen
+      // 6. Flag off -> openV3Expenses & openV3Bills still push legacy v2 screens
       await withClock(Clock.fixed(fixture.now), () async {
         await tester.pumpWidget(
           ProviderScope(
@@ -817,11 +818,18 @@ void main() {
               theme: CoveTheme.darkTheme,
               home: Builder(
                 builder: (context) => Scaffold(
-                  body: Center(
-                    child: ElevatedButton(
-                      onPressed: () => openV3Expenses(context),
-                      child: const Text('Open legacy expenses'),
-                    ),
+                  body: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => openV3Expenses(context),
+                        child: const Text('Open legacy expenses'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => openV3Bills(context),
+                        child: const Text('Open legacy bills'),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -833,6 +841,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ExpensesScreen), findsOneWidget);
         expect(find.byType(V3MoneyPage), findsNothing);
+
+        Navigator.of(tester.element(find.byType(ExpensesScreen))).pop();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open legacy bills'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SubscriptionsScreen), findsOneWidget);
+        expect(find.byType(V3BillsPage), findsNothing);
       });
     });
   });

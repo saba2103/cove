@@ -11,6 +11,7 @@ import '../sync/pending_delete_service.dart';
 import '../sync/providers/active_home_provider.dart';
 import '../sync/providers/cove_sync_providers.dart';
 import '../v3/add/v3_add.dart';
+import '../v3/bills/v3_bills_page.dart';
 import '../v3/shell/v3_shell.dart';
 import '../v3/spends/v3_spends_page.dart';
 import '../v3/theme/v3_tokens.dart';
@@ -338,6 +339,7 @@ class _AppShellState extends ConsumerState<AppShell>
   void _handleSeatTap(String id) {
     final isV3Shell = ref.read(v3ShellProvider);
     var shouldPushV3Spends = false;
+    var shouldPushV3Bills = false;
     setState(() {
       _lastBackPressed = null;
       switch (id) {
@@ -372,7 +374,8 @@ class _AppShellState extends ConsumerState<AppShell>
           _barState =
               const CoveFloatingBarState.money(selectedId: 'commitments');
           _v3Place = V3NavPlace.money;
-          _v3DeepLinkDestination = 'commitments';
+          _v3DeepLinkDestination = isV3Shell ? null : 'commitments';
+          shouldPushV3Bills = isV3Shell;
           break;
         case 'profile':
           _v3Place = V3NavPlace.more;
@@ -424,6 +427,15 @@ class _AppShellState extends ConsumerState<AppShell>
       Navigator.of(context).popUntil((route) => route.isFirst);
       unawaited(
         V3SpendsPage.push(
+          context,
+          onSelectNavPlace: _handleV3PlaceSelect,
+        ),
+      );
+    }
+    if (shouldPushV3Bills && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(
+        V3BillsPage.push(
           context,
           onSelectNavPlace: _handleV3PlaceSelect,
         ),

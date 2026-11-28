@@ -921,17 +921,17 @@ abstract final class V3CommitmentFixtures {
             billingCycle: 'annual',
             nextBillingDate: yearlyDiwaliDueThisMonth
                 ? DateTime(2026, 10, 25)
-                : DateTime(2027, 10, 25),
+                : DateTime(2027, 10, 10),
             category: 'Gifts',
             isActive: true,
             isPrivate: false,
             createdBy: V3CommitmentFixture.viewerUserId,
             createdAt: yearlyDiwaliDueThisMonth
                 ? DateTime.utc(2025, 11, 1)
-                : DateTime.utc(2026, 10, 1),
+                : DateTime.utc(2026, 10, 15),
             paidBy: 'split',
             kind: CommitmentKind.bill.wireValue,
-            dueDay: 25,
+            dueDay: yearlyDiwaliDueThisMonth ? 25 : 10,
             markedHow: CommitmentMarkedHow.manual.wireValue,
             whoPays: CommitmentWhoPays.both.wireValue,
             remindDaysBefore: 7,

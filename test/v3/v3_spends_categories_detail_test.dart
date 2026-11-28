@@ -1,5 +1,5 @@
-import 'package:cove/features/subscriptions/subscriptions_screen.dart';
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -264,7 +264,7 @@ void main() {
     });
 
     testWidgets(
-        '4. Over budget shows "All paid" in Bills foot block, and "All bills" navigates to SubscriptionsScreen',
+        '4. Over budget shows "All paid" in Bills foot block, and "All bills" navigates to V3BillsPage',
         (tester) async {
       final fixture = V3SpendFixtures.overBudget();
       await _pumpSpendsApp(
@@ -280,7 +280,7 @@ void main() {
 
       await tester.tap(find.byKey(V3SpendsBillsSection.allBillsButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byType(SubscriptionsScreen), findsOneWidget);
+      expect(find.byType(V3BillsPage), findsOneWidget);
     });
 
     testWidgets(

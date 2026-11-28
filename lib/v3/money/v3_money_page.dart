@@ -10,6 +10,7 @@ import '../../features/add/add_draft.dart';
 import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../add/v3_add.dart';
+import '../bills/v3_bills_page.dart';
 import '../charts/v3_split_bars.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
@@ -52,8 +53,8 @@ import 'money_sources.dart';
 ///   equals Home:
 ///   1. `"LEFT TO SPEND"` (`"runs out 27 Oct"` / `"ran out 27 Oct"` in `burnt`,
 ///      tap opens [V3SpendsPage]).
-///   2. `"BILLS LEFT"` (amount left + next bill with day, tap opens v2 Bills
-///      until Phase 4).
+///   2. `"BILLS LEFT"` (amount left + next bill with day, tap opens
+///      [V3BillsPage]).
 ///   3. `"LOAN-FREE IN"` (month & year + `"34 EMIs to go"`, tap opens v2 EMI
 ///      tracker until Phase 4).
 ///   4. `"SAVED SO FAR"` (`+₹19K this month` with green `up` arrow — omitted
@@ -239,12 +240,16 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
     );
   }
 
-  void _openBillsScreen(BuildContext context) {
+  Future<void> _openBillsScreen(BuildContext context) async {
     if (widget.onOpenBills != null) {
       widget.onOpenBills!();
       return;
     }
-    openV3Bills(context);
+    await V3BillsPage.push(
+      context,
+      hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
   }
 
   void _openLoansScreen(BuildContext context) {

@@ -21,7 +21,9 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
+import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/charts/v3_time_strip.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -32,6 +34,11 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
+
+class _EnabledV3ShellFlag extends V3ShellFlagNotifier {
+  @override
+  bool build() => true;
+}
 
 class _TestAuthNotifier extends Notifier<AsyncValue<CoveUser?>>
     implements AuthNotifier {
@@ -792,7 +799,9 @@ void main() {
       }
     });
 
-    testWidgets('tapping Bills card body opens SubscriptionsScreen', (tester) async {
+    testWidgets(
+        'tapping Bills card body opens V3BillsPage when v3Shell is on and SubscriptionsScreen when off',
+        (tester) async {
       final allPaidData = V3BillsWidgetData(
         state: V3BillsState.allPaid,
         totalMonthAmount: 146000,
@@ -800,6 +809,35 @@ void main() {
         dueDate: DateTime(2026, 11, 2),
       );
 
+      // Flag ON -> V3BillsPage
+      await tester.pumpWidget(
+        _wrapMaterial(
+          SizedBox(
+            width: 170.5,
+            child: V3BillsWidget(data: allPaidData),
+          ),
+          overrides: <Override>[
+            ..._buildHomeOverrides(),
+            v3ShellProvider.overrideWith(_EnabledV3ShellFlag.new),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(V3BillsWidget.cardKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(V3BillsPage), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(V3BillsPage))).pop();
+      await tester.pumpAndSettle();
+
+      // Tear down the first ProviderScope before mounting a second scope with
+      // different override list length.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      // Flag OFF -> legacy SubscriptionsScreen
       await tester.pumpWidget(
         _wrapMaterial(
           SizedBox(

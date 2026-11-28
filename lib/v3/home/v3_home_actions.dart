@@ -26,6 +26,7 @@ import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../bills/v3_bills_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
 import '../widgets/v3_toast.dart';
@@ -89,9 +90,18 @@ void openV3Expenses(BuildContext context) {
   );
 }
 
-/// Navigates to [SubscriptionsScreen] via [AppShell] when mounted, or pushes it.
+/// Navigates to Bills ([V3BillsPage] when [v3ShellProvider] is on, or legacy
+/// [SubscriptionsScreen] when off) via [AppShell] when mounted, or pushes it.
 void openV3Bills(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'commitments')) return;
+  final isV3 = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(v3ShellProvider);
+  if (isV3) {
+    unawaited(V3BillsPage.push(context, hasBottomNav: false));
+    return;
+  }
   Navigator.of(context).push<void>(
     MaterialPageRoute<void>(builder: (_) => const SubscriptionsScreen()),
   );

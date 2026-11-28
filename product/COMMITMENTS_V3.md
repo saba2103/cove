@@ -106,3 +106,17 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
    - `evaluateCommitmentsDueAndMissed`: single function classifying every active non-savings commitment into `missed` (`'manual'` + `dueOn < today` + unmarked, ordered oldest first), `dueToday`, `dueTomorrow`, `dueUpcoming`, and `autoDue` (`whatAutoWillMarkToday`).
    - `markDueAutoPayments(now)` & `V3AutoPaymentOpenGate`: runs idempotently on `V3Shell` open and foreground resume (`AppLifecycleState.resumed`), writing backdated (`paidOn = dueOn`, `source = 'auto'`) `LocalCommitmentPayments` rows in chronological order across single-day or multi-month offline gaps, advancing `nextBillingDate` and `paidInstallments` (closing loans `'paid_off'` on their final EMI), and presenting a `3.2 s` `"Marked N as paid · Undo"` toast at most once per calendar day.
 
+---
+
+## 6. Bills Page UI & Navigation Hand-Off (`V3.4c`)
+
+- **Entry Points (`v3ShellProvider == true`)**:
+  - Money overview's `"BILLS LEFT"` card ([`V3MoneyPage`](../lib/v3/money/v3_money_page.dart)), Spends' `"All bills"` link ([`V3SpendsPage`](../lib/v3/spends/v3_spends_page.dart)), Home's `V3BillsWidget` ([`openV3Bills`](../lib/v3/home/v3_home_actions.dart)), and v3 commitment deep-links ([`app_shell.dart`](../lib/features/app_shell.dart)) push [`V3BillsPage`](../lib/v3/bills/v3_bills_page.dart) over `V3NavPlace.money`. When `v3ShellProvider` is `false`, legacy `SubscriptionsScreen` remains active.
+- **Design Arbitrations (`486:16726` vs Prototype `wave1.js` / `charts.js`)**:
+  - **No Month Pill**: `486:16726` has no month picker pill in the header (`<` back, `"Bills"`, `"₹… a month"`, white `40×40dp` `+` circle); none is added.
+  - **Day-Dot Calendar (`486:16751`)**: Uses `26dp` `V3Colors.ink` black circles with white numbers for paid bill days, `6dp` `V3Colors.ghost` grey dots for empty days, a `V3Colors.burnt` outline ring on today (`10dp` ring when empty, outer halo when paid), and `26dp` `V3Colors.burnt` outlined circles (`2.5dp`, dashed when missed) with burnt numbers for unpaid due days, paired with `"21 of 22 paid"` and `"Car insurance, tomorrow"` (`"tomorrow"` in `V3Colors.burnt`).
+  - **Single-Nudge Rule (`04-states-and-reminders.md`)**: Shows `V3MissedPaymentCard` when a viewer-payable bill slipped, or `"Still using <Name>?"` (`"Keep it"` writing `lastCheckedAt` + `Undo`, `"Cancel it"` invoking `SubscriptionController.cancelSubscription` + `Undo`), never both together and never when any household missed-payment card is active.
+  - **Section Copy & Yearly Progress**: Uses Figma `486:16759` `"Still to go"` (rather than `wave1.js`'s `"Due"`), collapses `"Paid in <Month>"` to 3 date groups behind `"All N paid"`, colours `"Yearly, set aside monthly"` progress bars `V3Colors.good` green (`V3Colors.goodTextOnBg` `"Ready by <Mon>"`) when `isNearlyReady` (`>= 70%`) and `V3Colors.midMark` grey (`V3Colors.graphite` label) while still filling, and renders Day-one onboarding (`wave4.js:13` + `486:35677`) with `V3Icons` line icons and zero illustration artwork.
+  - **Pre-`V3.4d` Stubs**: Tapping `+`, a bill row, or a Day-one step card invokes `onOpenAddBill` / `onOpenBillDetail` when supplied, or opens a `kDebugMode`-gated `V3Sheet` stub in debug builds (no-op in release until `V3.4d` lands).
+
+
