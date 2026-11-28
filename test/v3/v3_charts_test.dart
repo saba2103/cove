@@ -553,12 +553,82 @@ void main() {
                   startLabel: "Nov '25",
                   endLabel: 'At this pace',
                 ),
+                V3LoansPayoffCurve(
+                  values: [3163958, 2746028, 2328098, 1200000, 400000, 0],
+                  todayIndex: 2,
+                  startLabel: 'Apr ’26',
+                  endLabel: 'Loan-free · Aug ’29',
+                ),
               ],
             ),
           ),
         ),
       );
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('V3LoansPayoffCurve (Chart v3/Loans left 486:10675)', () {
+    testWidgets(
+        'renders start/end labels with mono digits, exposes screen-reader summary, and handles edge indices',
+        (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          _wrapChart(
+            disableAnimations: true,
+            const V3LoansPayoffCurve(
+              values: [3163958, 2746028, 2328098, 1150000, 0],
+              todayIndex: 2,
+              startLabel: 'Apr ’26',
+              endLabel: 'Loan-free · Aug ’29',
+            ),
+          ),
+        );
+
+        expect(find.byKey(V3LoansPayoffCurve.canvasKey), findsOneWidget);
+        expect(find.byKey(V3LoansPayoffCurve.footerKey), findsOneWidget);
+        expect(find.text('Apr ’26'), findsOneWidget);
+        expect(find.text('Loan-free · Aug ’29'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.byType(V3LoansPayoffCurve)).label,
+          equals(
+            'Left to pay curve: from Apr ’26, ₹23.3L left today, to Loan-free · Aug ’29.',
+          ),
+        );
+
+        // Edge case 1: todayIndex == 0 (loan starting this month)
+        await tester.pumpWidget(
+          _wrapChart(
+            disableAnimations: true,
+            const V3LoansPayoffCurve(
+              values: [500000, 250000, 0],
+              todayIndex: 0,
+              startLabel: 'Oct ’26',
+              endLabel: 'Loan-free · Dec ’26',
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        // Edge case 2: empty values
+        await tester.pumpWidget(
+          _wrapChart(
+            disableAnimations: true,
+            const V3LoansPayoffCurve(
+              values: <num>[],
+              todayIndex: 0,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byType(V3LoansPayoffCurve)).label,
+          equals('Left to pay curve: no loans'),
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        semanticsHandle.dispose();
+      }
     });
   });
 }

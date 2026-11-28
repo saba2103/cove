@@ -418,4 +418,65 @@ void main() {
       ),
     );
   });
+
+  testWidgets('11. V3LoansPayoffCurve at 320, 411, 840 (light)',
+      (tester) async {
+    // 6 past months (Apr ’26 .. Oct ’26) + 34 future months down to Aug ’29 (`0`),
+    // matching `Chart v3/Loans left` (`486:10675` in `486:10496` & `charts.js` `loanSeries`).
+    const values = <double>[
+      3163958,
+      3024648,
+      2885338,
+      2746028,
+      2606718,
+      2467408,
+      2328098,
+      2188788,
+      2049478,
+      1910168,
+      1774832,
+      1640796,
+      1523901,
+      1413206,
+      1325008,
+      1236810,
+      1151111,
+      1065412,
+      979713,
+      894014,
+      808315,
+      729486,
+      653657,
+      577828,
+      514349,
+      450870,
+      402402,
+      353934,
+      305466,
+      256998,
+      208530,
+      176042,
+      143554,
+      126406,
+      100804,
+      75603,
+      50402,
+      25201,
+      0,
+    ];
+    await _pumpChartLightMatrix(
+      tester,
+      'v3_chart_loans_payoff_curve',
+      height: 268,
+      () => const V3WidgetCard(
+        padding: EdgeInsets.all(V3Space.pageMargin),
+        child: V3LoansPayoffCurve(
+          values: values,
+          todayIndex: 6,
+          startLabel: 'Apr ’26',
+          endLabel: 'Loan-free · Aug ’29',
+        ),
+      ),
+    );
+  });
 }

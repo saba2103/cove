@@ -17,7 +17,8 @@ import '../v3_home_data.dart';
 ///   instalments left, and `"₹X left of ₹Y"` from remaining and total
 ///   instalment amounts.
 /// - Hidden via `HomeWidgetRegistry.isAvailable` when the home has no EMIs.
-/// - Tapping opens the existing [EmiTrackerScreen].
+/// - Tapping opens [V3LoansPage] when [v3ShellProvider] is on, or legacy
+///   [EmiTrackerScreen] when off.
 class V3LoanFreeWidget extends StatelessWidget {
   static const ValueKey<String> cardKey =
       ValueKey<String>('v3_loan_free_widget');
@@ -57,7 +58,7 @@ class V3LoanFreeWidget extends StatelessWidget {
       key: cardKey,
       variant: V3CardVariant.burnt,
       semanticLabel: _composeSemanticSummary(),
-      onTap: onTap ?? () => openV3EmiTracker(context),
+      onTap: onTap ?? () => openV3Loans(context),
       child: ExcludeSemantics(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: _kInnerMinHeight),

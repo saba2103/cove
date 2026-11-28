@@ -175,6 +175,7 @@
     "pickerTileHeight":    {"$type":"dimension","$value":"120dp","$description":"Height of the four white + picker type tiles (486:11906)."},
     "illustrationSmall":   {"$type":"dimension","$value":"64dp","$description":"Small illustration slot size (handoff components.md S 64)."},
     "illustrationMedium":  {"$type":"dimension","$value":"140dp","$description":"Medium day-one illustration slot size (handoff components.md M 140)."},
+    "loansCurveHeight":    {"$type":"dimension","$value":"150dp","$description":"Canvas height of V3LoansPayoffCurve on the Left to pay card (486:10681)."},
     "growthChartHeight":   {"$type":"dimension","$value":"170dp","$description":"Canvas height of V3GrowthBars on the Worth now card (486:10807)."},
     "illustrationLarge":   {"$type":"dimension","$value":"200dp","$description":"Large welcome/celebration illustration slot size (handoff components.md L 200)."},
     "contentDesignWidth":  {"$type":"dimension","$value":"353dp","$description":"Reference content width at 393dp viewport (393 - 2 * 20)."},

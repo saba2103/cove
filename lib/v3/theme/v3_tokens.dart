@@ -308,6 +308,8 @@ abstract final class V3Size {
   static const double illustrationSmall = 64.0;
   /// Medium day-one illustration slot size (handoff components.md M 140).
   static const double illustrationMedium = 140.0;
+  /// Canvas height of V3LoansPayoffCurve on the Left to pay card (486:10681).
+  static const double loansCurveHeight = 150.0;
   /// Canvas height of V3GrowthBars on the Worth now card (486:10807).
   static const double growthChartHeight = 170.0;
   /// Large welcome/celebration illustration slot size (handoff components.md L 200).

@@ -4,6 +4,7 @@ export 'v3_chart_motion.dart';
 export 'v3_day_ring.dart';
 export 'v3_free_strip.dart';
 export 'v3_growth_bars.dart';
+export 'v3_loans_payoff_curve.dart';
 export 'v3_split_bars.dart';
 export 'v3_tick_bar.dart';
 export 'v3_time_strip.dart';

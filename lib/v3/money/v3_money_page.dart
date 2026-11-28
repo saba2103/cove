@@ -20,6 +20,7 @@ import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../income/v3_income_page.dart';
 import '../income/v3_income_sheets.dart';
+import '../loans/v3_loans_page.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -57,8 +58,8 @@ import 'money_sources.dart';
 ///      tap opens [V3SpendsPage]).
 ///   2. `"BILLS LEFT"` (amount left + next bill with day, tap opens
 ///      [V3BillsPage]).
-///   3. `"LOAN-FREE IN"` (month & year + `"34 EMIs to go"`, tap opens v2 EMI
-///      tracker until Phase 4).
+///   3. `"LOAN-FREE IN"` (month & year + `"34 EMIs to go"`, tap opens
+///      [V3LoansPage]).
 ///   4. `"SAVED SO FAR"` (`+₹19K this month` with green `up` arrow — omitted
 ///      until Phase 6 supplies savings data, letting the grid reflow cleanly to
 ///      three cards).
@@ -254,12 +255,20 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
     );
   }
 
-  void _openLoansScreen(BuildContext context) {
+  Future<void> _openLoansScreen(BuildContext context) async {
     if (widget.onOpenLoans != null) {
       widget.onOpenLoans!();
       return;
     }
-    openV3EmiTracker(context);
+    if (!ref.read(v3ShellProvider)) {
+      openV3Loans(context);
+      return;
+    }
+    await V3LoansPage.push(
+      context,
+      hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
   }
 
   Future<void> _openDayOneAddIncome(BuildContext context) async {

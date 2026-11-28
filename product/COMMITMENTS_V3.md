@@ -133,5 +133,20 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
   - **Phase 5 Omission**: `"PAID WITH"` (`UPI`, `Card ••4521`, `Bank ••7781`) and `"+ Add account"` are intentionally omitted until Phase 5 (`accountRef` stays `null`).
   - **Price Change, Mark Paid & Entry Points**: Editing a subscription's amount writes `lastAmount` (`V3.4a`), surfacing `"up ₹X from ₹Y"` on `V3BillsPage` and `"Up ₹X from ₹Y"` (`wave1.js:199,205`) on `V3BillSheet`. `"Mark it paid"` writes through `CommitmentsController.markCommitmentPaid` with toast `"Saved. ₹X left this month · Undo"`. Wired via `openAddBill({kind})` and `openEditBill(id)` in `V3BillsPage`, `V3MoneyPage`'s Day-one `"Add your bills"`, and Home's `V3BillsWidget` when `V3BillsState.empty` (`+` picker stays at 4 items).
 
+---
+
+## 8. Loans Overview & Left-to-Pay Curve (`V3.4e`)
+
+- **Entry Points (`v3ShellProvider == true`)**:
+  - Money overview's `"LOAN-FREE IN"` card ([`V3MoneyPage`](../lib/v3/money/v3_money_page.dart)), Home's [`V3LoanFreeWidget`](../lib/v3/home/widgets/loan_free_widget.dart) ([`openV3Loans`](../lib/v3/home/v3_home_actions.dart)), and v3 `'loans'` deep-links ([`app_shell.dart`](../lib/features/app_shell.dart)) push [`V3LoansPage`](../lib/v3/loans/v3_loans_page.dart) over `V3NavPlace.money`. When `v3ShellProvider` is `false`, legacy `EmiTrackerScreen` remains active.
+- **Pure Left-to-Pay Curve ([`v3_loans_payoff_curve.dart`](../lib/v3/charts/v3_loans_payoff_curve.dart))**:
+  - Built from `Chart v3/Loans left` (`486:10675` in Charts & widgets kit `486:10496` — single symbol, no sub-variants): `1dp` `V3Colors.line` baseline, `2.2dp` solid `V3Colors.ink` past segment up to `todayIndex`, `2.0dp` dotted `V3Colors.graphite` future segment to `loanFreeMonth`, `1dp` vertical `ink` hairline, `ink` `"Today"` bubble (`22dp` tall), `ink` dot with `2dp` `paper` ring at today, `good` green dot with `2dp` `paper` ring at zero, and `startLabel` (`"Apr ’26"`, using the 6-month lookback window of `charts.js:29` `loanSeries(emis, back = 6)`) + `"Loan-free · Aug ’29"` (`V3Colors.goodText`) under the baseline.
+- **Design Arbitrations & State Rules (`486:16857`, `486:21381`, `486:35826` vs Handoff)**:
+  - **`LOAN-FREE IN` readout (`486:16938` vs `486:21478` / `wave1.js:46`)**: Primary frame `486:16857` uses `"Aug ’29"`, whereas `486:21381` and `wave1.js:46` show `"Aug 2029"`; `V3LoansPage` uses `"Aug ’29"` (`loanFreeShortLabel`, matching `486:16857` and `"Mar ’28"`).
+  - **`Share of your pay` bands (`486:16870` & `wave1.js:45`)**: Renders `"Under 40% is calm. You’re well under it."` (`<= 30%`, `ink`), `"Under 40% is calm. You’re close to it."` (`31..40%`, `ink`), `"Past 40%, lenders get careful. Worth slowing down."` (`> 40%`, `burnt` bar), and `"Unknown"` (`0%` fill, no status line) when `regularPay <= 0`.
+  - **Plan Controls (`486:16881`)**: `"Smallest first"` vs `"Costliest first"` (disabled with `"Least interest. Add each loan’s rate to see it."` until every running loan has a rate, persisted locally via `v3SelectedLoanPlanStrategyProvider`), plus live recomputing `No extra / +₹2K / +₹5K / +₹10K` chips that write nothing to SQLite or the sync outbox.
+  - **Missed-EMI Nudge (`486:21387`) & Day One (`486:35826`)**: Shows at most one missed-EMI card on top for viewer-payable `'manual'` loans (`"Mark it paid"` calling `CommitmentsController.markCommitmentPaid` + `Undo` until `V3.4i`, `"Remind me tonight"` scheduling `21:00` via `remindV3MissedPaymentTonight`). Day one renders `"See the day you’re loan-free"`, `01` `"Add a bank loan"`, `02` `"Add a card EMI"`, and `"No account numbers. Ever."` with `V3Icons` line icons and zero illustration artwork.
+
+
 
 

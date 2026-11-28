@@ -25,7 +25,11 @@ import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/v3/charts/v3_candles.dart';
 import 'package:cove/v3/charts/v3_day_ring.dart';
 import 'package:cove/v3/charts/v3_week_dots.dart';
+import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/income/income_data.dart';
+import 'package:cove/v3/loans/v3_loans.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
@@ -106,6 +110,22 @@ class _TestMonthlyBudgetNotifier extends MonthlyBudgetNotifier {
 
   @override
   double? build() => initial;
+}
+
+class _EnabledV3ShellFlag extends V3ShellFlagNotifier {
+  @override
+  bool build() => true;
+}
+
+class _NoopCommitmentsController extends Fake implements CommitmentsController {
+  @override
+  Future<AutoMarkResult> markDueAutoPayments(
+    DateTime now, {
+    String? homeIdOverride,
+    Duration? timeZoneOffset,
+    Set<String> pendingDeleteIds = const <String>{},
+  }) async =>
+      AutoMarkResult.empty();
 }
 
 class _StubAppDatabase extends Fake implements AppDatabase {
@@ -720,6 +740,49 @@ void main() {
         await tester.tap(find.byKey(V3LoanFreeWidget.cardKey));
         await tester.pumpAndSettle();
         expect(find.byType(EmiTrackerScreen), findsOneWidget);
+
+        Navigator.of(tester.element(find.byType(EmiTrackerScreen))).pop();
+        await tester.pumpAndSettle();
+
+        // Tear down the first scope before mounting with v3ShellProvider enabled.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        V3AutoPaymentOpenGate.resetTestState();
+
+        await tester.pumpWidget(
+          _wrapMaterial(
+            SizedBox(
+              width: 170.5,
+              child: V3LoanFreeWidget(data: loanData),
+            ),
+            overrides: <Override>[
+              ..._buildOverrides(
+                subscriptions: <LocalSubscription>[weddingLoan, carLoan],
+              ),
+              v3ShellProvider.overrideWith(_EnabledV3ShellFlag.new),
+              activeHomeCommitmentPaymentsProvider.overrideWith(
+                (ref) => Stream.value(const <LocalCommitmentPayment>[]),
+              ),
+              activeHomeIncomesProvider.overrideWith(
+                (ref) => Stream.value(const <LocalIncome>[]),
+              ),
+              activeHomeIncomeAmountsProvider.overrideWith(
+                (ref) => Stream.value(const <LocalIncomeAmount>[]),
+              ),
+              activeHomeIncomeReceiptsProvider.overrideWith(
+                (ref) => Stream.value(const <LocalIncomeReceipt>[]),
+              ),
+              commitmentsControllerProvider.overrideWithValue(
+                _NoopCommitmentsController(),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(V3LoanFreeWidget.cardKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3LoansPage), findsOneWidget);
       } finally {
         semanticsHandle.dispose();
       }

@@ -27,6 +27,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../bills/v3_bills_page.dart';
+import '../loans/v3_loans_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
 import '../widgets/v3_toast.dart';
@@ -131,11 +132,26 @@ void openV3Habits(BuildContext context) {
   );
 }
 
-/// Pushes the existing [EmiTrackerScreen].
-void openV3EmiTracker(BuildContext context) {
+/// Navigates to Loans ([V3LoansPage] when [v3ShellProvider] is on, or legacy
+/// [EmiTrackerScreen] when off) via [AppShell] when mounted, or pushes it.
+void openV3Loans(BuildContext context) {
+  if (AppShell.maybeNavigateTo(context, 'loans')) return;
+  final isV3 = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(v3ShellProvider);
+  if (isV3) {
+    unawaited(V3LoansPage.push(context, hasBottomNav: false));
+    return;
+  }
   Navigator.of(context).push<void>(
     MaterialPageRoute<void>(builder: (_) => const EmiTrackerScreen()),
   );
+}
+
+/// Backwards-compatible alias for [openV3Loans].
+void openV3EmiTracker(BuildContext context) {
+  openV3Loans(context);
 }
 
 /// Opens the existing [AddFlow] directly on the task/list-item step.

@@ -12,6 +12,7 @@ import '../sync/providers/active_home_provider.dart';
 import '../sync/providers/cove_sync_providers.dart';
 import '../v3/add/v3_add.dart';
 import '../v3/bills/v3_bills_page.dart';
+import '../v3/loans/v3_loans_page.dart';
 import '../v3/shell/v3_shell.dart';
 import '../v3/spends/v3_spends_page.dart';
 import '../v3/theme/v3_tokens.dart';
@@ -340,6 +341,8 @@ class _AppShellState extends ConsumerState<AppShell>
     final isV3Shell = ref.read(v3ShellProvider);
     var shouldPushV3Spends = false;
     var shouldPushV3Bills = false;
+    var shouldPushV3Loans = false;
+    var shouldPushLegacyLoans = false;
     setState(() {
       _lastBackPressed = null;
       switch (id) {
@@ -376,6 +379,20 @@ class _AppShellState extends ConsumerState<AppShell>
           _v3Place = V3NavPlace.money;
           _v3DeepLinkDestination = isV3Shell ? null : 'commitments';
           shouldPushV3Bills = isV3Shell;
+          break;
+        case 'loans':
+          if (isV3Shell) {
+            _activeDestination = 'expenses';
+            _moneySeatId = 'expenses';
+            _currentIndex = 4;
+            _barState =
+                const CoveFloatingBarState.money(selectedId: 'expenses');
+            _v3Place = V3NavPlace.money;
+            _v3DeepLinkDestination = null;
+            shouldPushV3Loans = true;
+          } else {
+            shouldPushLegacyLoans = true;
+          }
           break;
         case 'profile':
           _v3Place = V3NavPlace.more;
@@ -439,6 +456,20 @@ class _AppShellState extends ConsumerState<AppShell>
           context,
           onSelectNavPlace: _handleV3PlaceSelect,
         ),
+      );
+    }
+    if (shouldPushV3Loans && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(
+        V3LoansPage.push(
+          context,
+          onSelectNavPlace: _handleV3PlaceSelect,
+        ),
+      );
+    }
+    if (shouldPushLegacyLoans && mounted) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const EmiTrackerScreen()),
       );
     }
   }
