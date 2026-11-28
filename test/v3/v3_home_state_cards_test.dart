@@ -22,6 +22,7 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
+import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -232,6 +233,58 @@ class _RecordingSubscriptionController extends Fake
   }
 }
 
+class _RecordingCommitmentsController extends Fake
+    implements CommitmentsController {
+  final List<String> markedIds = <String>[];
+  int undoCount = 0;
+  final ValueNotifier<List<LocalSubscription>> liveSubs;
+  final void Function(List<LocalSubscription>) onChanged;
+
+  _RecordingCommitmentsController({
+    required this.liveSubs,
+    required this.onChanged,
+  });
+
+  @override
+  Future<CommitmentMutationResult> markCommitmentPaid({
+    required String id,
+    String? dueOn,
+    String? paidOn,
+    double? amount,
+    CommitmentPaymentSource source = CommitmentPaymentSource.exact,
+    bool? isPrivateOverride,
+    DateTime? nowOverride,
+  }) async {
+    markedIds.add(id);
+    final snapshotBefore = List<LocalSubscription>.of(liveSubs.value);
+    final next = liveSubs.value.map((s) {
+      if (s.id != id) return s;
+      return s.copyWith(
+        nextBillingDate: DateTime(
+          s.nextBillingDate.year,
+          s.nextBillingDate.month + 1,
+          s.nextBillingDate.day,
+        ),
+        paidInstallments: s.totalInstallments != null
+            ? Value<int?>((s.paidInstallments ?? 0) + 1)
+            : Value<int?>(s.paidInstallments),
+      );
+    }).toList();
+    liveSubs.value = next;
+    onChanged(next);
+    return CommitmentMutationResult(
+      subscriptionId: id,
+      paymentId: 'pay_$id',
+      dueOn: dueOn,
+      onUndo: () async {
+        undoCount++;
+        liveSubs.value = snapshotBefore;
+        onChanged(snapshotBefore);
+      },
+    );
+  }
+}
+
 class _NoopExpenseController extends Fake implements ExpenseController {}
 
 final _kTestHome = LocalHome(
@@ -280,6 +333,7 @@ List<Override> _buildHomeOverrides({
   List<LocalSubscription> subscriptions = const <LocalSubscription>[],
   Stream<List<LocalSubscription>>? subscriptionsStream,
   SubscriptionController? subController,
+  CommitmentsController? commitmentsController,
   NotificationService? notificationService,
   bool isEditing = false,
 }) {
@@ -348,6 +402,8 @@ List<Override> _buildHomeOverrides({
     expenseControllerProvider.overrideWithValue(_NoopExpenseController()),
     if (subController != null)
       subscriptionControllerProvider.overrideWithValue(subController),
+    if (commitmentsController != null)
+      commitmentsControllerProvider.overrideWithValue(commitmentsController),
     if (notificationService != null)
       notificationServiceProvider.overrideWithValue(notificationService),
     v3HomeEditingProvider.overrideWith(() => _FixedEditingNotifier(isEditing)),
@@ -570,6 +626,10 @@ void main() {
           liveSubs: liveSubs,
           onChanged: subsStream.add,
         );
+        final commitCtrl = _RecordingCommitmentsController(
+          liveSubs: liveSubs,
+          onChanged: subsStream.add,
+        );
         final sink = _RecordingNotificationSink();
         final notifService = NotificationService(
           appDatabase: _StubAppDatabase(),
@@ -587,6 +647,7 @@ void main() {
                 monthlyBudget: 50000,
                 subscriptionsStream: subsStream.stream,
                 subController: subCtrl,
+                commitmentsController: commitCtrl,
                 notificationService: notifService,
               ),
             ),
@@ -636,20 +697,25 @@ void main() {
           );
           expect(find.text('Cove reminds you at 9 PM'), findsOneWidget);
 
-          // 2. Tap "Mark it paid" -> uses existing mark-paid flow + Undo, unpinning card.
+          // 2. Tap "Mark it paid" -> opens V3DidYouPaySheet, writes via CommitmentsController + Undo, unpinning card.
           await tester.tap(markBtn);
           await tester.pumpAndSettle();
+          expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 
-          expect(subCtrl.renewedIds, equals(<String>['emi_wedding']));
+          await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
+          await tester.pumpAndSettle();
+
+          expect(commitCtrl.markedIds, equals(<String>['emi_wedding']));
+          expect(subCtrl.renewedIds, isEmpty);
           expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
-          expect(find.text('Marked paid'), findsOneWidget);
+          expect(find.textContaining('Saved.'), findsOneWidget);
           expect(find.text('Undo'), findsOneWidget);
 
           // 3. Tap Undo -> restores commitment and re-pins the missed-payment card!
           await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
           await tester.pumpAndSettle();
 
-          expect(subCtrl.updatedCalls, hasLength(1));
+          expect(commitCtrl.undoCount, equals(1));
           expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
         });
       } finally {

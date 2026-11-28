@@ -1170,6 +1170,30 @@ class CommitmentMutationResult {
   Future<void> undo() => onUndo();
 }
 
+/// Per-session cycle keys (`'${subscriptionId}_${dueOn}'`) whose auto-mark was
+/// explicitly undone by the user via `"Marked N as paid · Undo"` so `V3Shell`
+/// does not immediately re-mark them on the next rebuild.
+class V3UndoneAutoPaymentKeysNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void addAll(Iterable<String> keys) {
+    final next = <String>{...state, ...keys};
+    if (next.length != state.length) {
+      state = Set<String>.unmodifiable(next);
+    }
+  }
+
+  void clear() {
+    if (state.isNotEmpty) state = const <String>{};
+  }
+}
+
+final v3UndoneAutoPaymentKeysProvider =
+    NotifierProvider<V3UndoneAutoPaymentKeysNotifier, Set<String>>(
+  V3UndoneAutoPaymentKeysNotifier.new,
+);
+
 final commitmentsControllerProvider = Provider<CommitmentsController>((ref) {
   return CommitmentsController(ref);
 });
@@ -3204,7 +3228,12 @@ class CommitmentsController {
     final markedItems = <AutoMarkedPaymentItem>[];
     final mutations = <CommitmentMutationResult>[];
 
+    final undoneKeys = ref.read(v3UndoneAutoPaymentKeysProvider);
     for (final dueItem in snapshot.autoDueItems) {
+      if (undoneKeys
+          .contains('${dueItem.subscription.id}_${dueItem.dueOn}')) {
+        continue;
+      }
       final liveSub = await _db.getSubscriptionById(dueItem.subscription.id);
       if (liveSub == null ||
           !liveSub.isActive ||

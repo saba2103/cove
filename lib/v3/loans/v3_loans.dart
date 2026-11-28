@@ -1,3 +1,4 @@
+export '../commitments/v3_did_you_pay_sheet.dart';
 export 'loan_page_helpers.dart';
 export 'loan_sheet_helpers.dart';
 export 'v3_all_loans_page.dart';

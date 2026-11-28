@@ -13,6 +13,8 @@ import '../../core/theme/cove_tokens.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../sync/sync_engine.dart';
+import '../../v3/commitments/commitment_backfill.dart';
+import '../../v3/commitments/commitment_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_copy.dart';
 import 'notification_models.dart';
@@ -529,7 +531,9 @@ class NotificationService {
           if (payloadStr != null && payloadStr.isNotEmpty) {
             try {
               final data = jsonDecode(payloadStr) as Map<String, dynamic>;
-              final payload = CoveNotificationPayload.fromMap(data);
+              final payload = CoveNotificationPayload.fromMap(data).copyWith(
+                actionId: response.actionId,
+              );
               onNotificationTapped(payload);
             } catch (_) {}
           }
@@ -568,11 +572,14 @@ class NotificationService {
       final launchDetails =
           await _localNotifications.getNotificationAppLaunchDetails();
       if (launchDetails != null && launchDetails.didNotificationLaunchApp) {
-        final payloadStr = launchDetails.notificationResponse?.payload;
+        final response = launchDetails.notificationResponse;
+        final payloadStr = response?.payload;
         if (payloadStr != null && payloadStr.isNotEmpty) {
           try {
             final data = jsonDecode(payloadStr) as Map<String, dynamic>;
-            final payload = CoveNotificationPayload.fromMap(data);
+            final payload = CoveNotificationPayload.fromMap(data).copyWith(
+              actionId: response?.actionId,
+            );
             debugPrint(
                 '[NotificationService] App launched from local notification: ${payload.module}');
             onNotificationTapped(payload);
@@ -624,9 +631,21 @@ class NotificationService {
     }
   }
 
+  final Set<String> _scheduledTonightKeys = <String>{};
+  final Map<String, DateTime> _scheduledCommitmentReminders = <String, DateTime>{};
+
+  @visibleForTesting
+  void clearScheduledReminderTracking() {
+    _scheduledTonightKeys.clear();
+    _scheduledCommitmentReminders.clear();
+  }
+
   /// Schedules one calm local reminder at [kMissedPaymentTonightReminderHour]
   /// (`21:00` / `9:00 PM`) today through [pipeline] using
-  /// [composeMissedPaymentTonightReminder] (`486:11689`).
+  /// [composeMissedPaymentTonightReminder] (`486:11689`, `V3.4i` item 1).
+  ///
+  /// Deduplicated per `(homeId, subscriptionId, calendarDay)` so tapping
+  /// `"Not yet"` or `"Remind me tonight"` repeatedly schedules strictly once.
   Future<RenderedNotification?> scheduleMissedPaymentTonightReminder({
     required String subscriptionId,
     required String name,
@@ -638,6 +657,13 @@ class NotificationService {
   }) async {
     if (kIsWeb) return null;
     final effectiveNow = now ?? clock.now();
+    final dayKey =
+        '${effectiveNow.year.toString().padLeft(4, '0')}-${effectiveNow.month.toString().padLeft(2, '0')}-${effectiveNow.day.toString().padLeft(2, '0')}';
+    final dedupeKey = '${homeId ?? ''}|$subscriptionId|$dayKey';
+    if (_scheduledTonightKeys.contains(dedupeKey)) {
+      return null;
+    }
+
     final tonight = DateTime(
       effectiveNow.year,
       effectiveNow.month,
@@ -654,11 +680,13 @@ class NotificationService {
       homeId: homeId ?? '',
       subscriptionId: subscriptionId,
     );
+    final tag = commitmentTonightReminderTag(subscriptionId);
     try {
-      return await pipeline.scheduleLocalReminder(
+      final rendered = await pipeline.scheduleLocalReminder(
         copy: copy,
         scheduledAt: tonight,
-        tag: 'cove_missed_tonight_$subscriptionId',
+        idOverride: commitmentReminderNotificationId(tag),
+        tag: tag,
         color: CoveTokens.light.accentFill,
         payload: <String, dynamic>{
           'subscription_id': subscriptionId,
@@ -667,12 +695,141 @@ class NotificationService {
           if (additionalCount > 0) 'additional_count': additionalCount,
         },
       );
+      if (rendered != null) {
+        _scheduledTonightKeys.add(dedupeKey);
+      }
+      return rendered;
     } catch (e) {
       debugPrint(
         '[NotificationService] Error scheduling tonight reminder: $e',
       );
       return null;
     }
+  }
+
+  /// Cancels any scheduled advance, due-day 7 PM, or tonight 9 PM local
+  /// reminders for [subscriptionId] and [dueOn] once the item is marked paid.
+  Future<void> cancelCommitmentRemindersForCycle({
+    required String subscriptionId,
+    required String dueOn,
+  }) async {
+    _scheduledTonightKeys.removeWhere(
+      (k) => k.contains('|$subscriptionId|'),
+    );
+    final tags = <String>[
+      commitmentAdvanceReminderTag(subscriptionId, dueOn),
+      commitmentDueTodayReminderTag(subscriptionId, dueOn),
+      commitmentTonightReminderTag(subscriptionId),
+    ];
+    for (final tag in tags) {
+      _scheduledCommitmentReminders.remove(tag);
+      if (kIsWeb ||
+          (notificationSink == null && !_localNotificationsInitialized)) {
+        continue;
+      }
+      try {
+        await _sink.cancel(
+          id: commitmentReminderNotificationId(tag),
+          tag: tag,
+        );
+      } catch (e) {
+        debugPrint(
+          '[NotificationService] Error cancelling commitment reminder ($tag): $e',
+        );
+      }
+    }
+  }
+
+  /// Synchronizes calm advance (`dueDate - remindDaysBefore` @ 9 AM) and
+  /// due-day evening (`dueDate` @ 7 PM with `Mark it paid` + `Remind me tonight`
+  /// actions) local reminders for [viewerRole] (`V3.4i` item 4).
+  ///
+  /// Cancels previously scheduled reminders when muted in Notification settings,
+  /// disabled in Check-in Reminders settings, or already marked paid.
+  Future<List<RenderedNotification>> syncCommitmentReminders({
+    required Iterable<LocalSubscription> subscriptions,
+    Iterable<LocalCommitmentPayment> payments = const <LocalCommitmentPayment>[],
+    required CommitmentWhoPays viewerRole,
+    required DateTime now,
+    Duration? timeZoneOffset,
+    String? homeCreatorId,
+    String? homeId,
+    String homeName = 'Home',
+    String? currencySymbol,
+  }) async {
+    if (kIsWeb) return const <RenderedNotification>[];
+
+    var muted = false;
+    var remindersEnabled = true;
+    try {
+      final prefs = await getPreferences();
+      muted = prefs.muteSubscriptions;
+    } catch (_) {}
+
+    if (appDatabase != null && homeId != null && homeId.isNotEmpty) {
+      try {
+        final rows = await appDatabase!.getCheckinReminders(homeId);
+        if (rows.isNotEmpty && rows.every((r) => !r.isEnabled)) {
+          remindersEnabled = false;
+        }
+      } catch (_) {}
+    }
+
+    final resolvedSymbol =
+        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final plans = evaluateCommitmentRemindersForViewer(
+      subscriptions: subscriptions,
+      payments: payments,
+      now: now,
+      viewerRole: viewerRole,
+      remindersEnabled: remindersEnabled,
+      commitmentsNotificationsMuted: muted,
+      onlyFutureFromNow: true,
+      homeName: homeName,
+      currencySymbol: resolvedSymbol,
+      timeZoneOffset: timeZoneOffset,
+      homeCreatorId: homeCreatorId,
+    );
+
+    final desiredTags = <String>{for (final p in plans) p.tag};
+    final staleTags = _scheduledCommitmentReminders.keys
+        .where((t) => !desiredTags.contains(t))
+        .toList(growable: false);
+    for (final tag in staleTags) {
+      _scheduledCommitmentReminders.remove(tag);
+      try {
+        await _sink.cancel(
+          id: commitmentReminderNotificationId(tag),
+          tag: tag,
+        );
+      } catch (_) {}
+    }
+
+    final scheduled = <RenderedNotification>[];
+    for (final plan in plans) {
+      if (_scheduledCommitmentReminders[plan.tag] == plan.scheduledAt) {
+        continue;
+      }
+      try {
+        final rendered = await pipeline.scheduleLocalReminder(
+          copy: plan.copy,
+          scheduledAt: plan.scheduledAt,
+          idOverride: plan.notificationId,
+          tag: plan.tag,
+          color: CoveTokens.light.accentFill,
+          payload: plan.toPayloadMap(),
+        );
+        if (rendered != null) {
+          _scheduledCommitmentReminders[plan.tag] = plan.scheduledAt;
+          scheduled.add(rendered);
+        }
+      } catch (e) {
+        debugPrint(
+          '[NotificationService] Error scheduling commitment reminder (${plan.tag}): $e',
+        );
+      }
+    }
+    return scheduled;
   }
 
   /// Schedules the calm 1st-of-the-month household report notification
@@ -759,7 +916,11 @@ class NotificationService {
 
   /// Dispatches a deep link navigation action to open the appropriate module screen.
   void onNotificationTapped(CoveNotificationPayload payload) {
-    final key = payload.eventId ?? '${payload.module.name}_${payload.eventType}_${payload.title}';
+    final baseKey = payload.eventId ??
+        '${payload.module.name}_${payload.eventType}_${payload.title}';
+    final key = payload.actionId != null
+        ? '${baseKey}_${payload.actionId}'
+        : baseKey;
     final now = clock.now();
     if (_lastTappedKey == key &&
         _lastTappedAt != null &&

@@ -1,6 +1,46 @@
 import 'dart:convert';
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'notification_copy.dart';
+
+/// Action button attached to an interactive local notification (`V3.4i` item 4:
+/// `"Did you pay the rent?"` with `"Mark it paid"` and `"Remind me tonight"`).
+@immutable
+class CoveNotificationAction {
+  static const String markPaidId = 'mark_it_paid';
+  static const String remindTonightId = 'remind_me_tonight';
+
+  static const CoveNotificationAction markItPaid = CoveNotificationAction(
+    id: markPaidId,
+    label: 'Mark it paid',
+  );
+
+  static const CoveNotificationAction remindMeTonight = CoveNotificationAction(
+    id: remindTonightId,
+    label: 'Remind me tonight',
+  );
+
+  final String id;
+  final String label;
+
+  const CoveNotificationAction({
+    required this.id,
+    required this.label,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoveNotificationAction &&
+          id == other.id &&
+          label == other.label;
+
+  @override
+  int get hashCode => Object.hash(id, label);
+
+  @override
+  String toString() => 'CoveNotificationAction(id: $id, label: "$label")';
+}
 
 enum NotificationModule {
   subscriptions,
@@ -137,6 +177,7 @@ class CoveNotificationPayload {
   final String? actorName;
   final String? listId;
   final bool isBatch;
+  final String? actionId;
 
   const CoveNotificationPayload({
     required this.homeId,
@@ -149,6 +190,7 @@ class CoveNotificationPayload {
     this.actorName,
     this.listId,
     this.isBatch = false,
+    this.actionId,
   });
 
   /// Anti-spam collapse key for FCM / Android Tag / APNs collapse-id:
@@ -158,7 +200,12 @@ class CoveNotificationPayload {
   static NotificationModule moduleForEventType(String eventType) {
     if (eventType.startsWith('list_')) return NotificationModule.lists;
     if (eventType.startsWith('expense_')) return NotificationModule.expenses;
-    if (eventType.startsWith('subscription_')) return NotificationModule.subscriptions;
+    if (eventType.startsWith('subscription_') ||
+        eventType == 'commitment_advance_reminder' ||
+        eventType == 'commitment_due_today_reminder' ||
+        eventType == 'missed_payment_tonight_reminder') {
+      return NotificationModule.subscriptions;
+    }
     if (eventType.startsWith('habit_')) return NotificationModule.habits;
     if (eventType.startsWith('calendar_')) return NotificationModule.calendar;
     if (eventType.startsWith('home_') ||
@@ -384,6 +431,8 @@ class CoveNotificationPayload {
         (payloadMap?['list_id'] as String?);
     final isBatch =
         (data['is_batch'] == true) || (payloadMap?['is_batch'] == true);
+    final actionId = (data['action_id'] as String?) ??
+        (payloadMap?['action_id'] as String?);
 
     return CoveNotificationPayload(
       homeId: homeId,
@@ -396,6 +445,7 @@ class CoveNotificationPayload {
       actorName: effectiveActorName,
       listId: listId,
       isBatch: isBatch,
+      actionId: actionId,
     );
   }
 
@@ -438,6 +488,7 @@ class CoveNotificationPayload {
     String? actorName,
     String? listId,
     bool? isBatch,
+    String? actionId,
   }) {
     return CoveNotificationPayload(
       homeId: homeId ?? this.homeId,
@@ -450,6 +501,7 @@ class CoveNotificationPayload {
       actorName: actorName ?? this.actorName,
       listId: listId ?? this.listId,
       isBatch: isBatch ?? this.isBatch,
+      actionId: actionId ?? this.actionId,
     );
   }
 
@@ -465,6 +517,7 @@ class CoveNotificationPayload {
       if (actorName != null) 'actor_name': actorName,
       if (listId != null) 'list_id': listId,
       if (isBatch) 'is_batch': true,
+      if (actionId != null) 'action_id': actionId,
       if (payload != null) 'payload': payload,
     };
   }

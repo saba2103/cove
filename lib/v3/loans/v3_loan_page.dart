@@ -22,6 +22,7 @@ import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../commitments/commitment_providers.dart';
 import '../commitments/loans_maths.dart';
+import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
@@ -331,19 +332,13 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
       await widget.onOpenDidYouPay!(loan, dueOn);
       return;
     }
-    final now = ref.read(homeClockNowProvider);
-    final result = await ref
-        .read(commitmentsControllerProvider)
-        .markCommitmentPaid(
-          id: loan.subscription.id,
-          dueOn: dueOn,
-          nowOverride: now,
-        );
-    if (!context.mounted) return;
-    _showToast(
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openDidYouPaySheet(
       context,
-      message: 'Marked paid',
-      onUndo: result.undo,
+      subscription: loan.subscription,
+      dueOn: dueOn,
+      toastHost: toastHost,
     );
   }
 

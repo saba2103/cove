@@ -9,7 +9,6 @@ import '../../features/add/add_draft.dart';
 import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../../features/calendar/calendar_screen.dart';
-import '../../features/expenses/expense_controller.dart';
 import '../../features/expenses/expenses_screen.dart';
 import '../../features/habits/habit_controller.dart';
 import '../../features/habits/habits_screen.dart';
@@ -21,12 +20,12 @@ import '../../features/notifications/notification_controller.dart';
 import '../../features/notifications/notification_copy.dart';
 import '../../features/profile/preferences_controller.dart';
 import '../../features/subscriptions/emi_tracker_screen.dart';
-import '../../features/subscriptions/subscription_controller.dart';
 import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../bills/v3_bills_page.dart';
+import '../commitments/v3_did_you_pay_sheet.dart';
 import '../loans/v3_loans_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
@@ -180,57 +179,22 @@ Future<void> openV3AddHabit(
   );
 }
 
-/// Marks [subscription] paid using the existing [SubscriptionController.renewOrPaySubscription]
-/// flow and registers an Undo callback restoring the prior commitment state.
+/// Opens the v3 `"Did you pay ₹X?"` sheet ([openDidYouPaySheet], `V3.4i` item 2)
+/// for [subscription], writing the payment record via
+/// `CommitmentsController.markCommitmentPaid` (`V3.4a`) and showing an Undo toast.
 Future<void> markV3CommitmentPaidWithUndo(
   BuildContext context,
   WidgetRef ref,
-  LocalSubscription subscription,
-) async {
-  final subController = ref.read(subscriptionControllerProvider);
-  final expenseController = ref.read(expenseControllerProvider);
-
-  final createdExpenseId = await subController.renewOrPaySubscription(
-    subscription.id,
-    isPrivate: subscription.isPrivate,
-  );
-
-  if (!context.mounted) return;
-  showV3OrLegacyUndoToast(
+  LocalSubscription subscription, {
+  String? dueOn,
+  int additionalCount = 0,
+}) async {
+  await openDidYouPaySheet(
     context,
-    message: 'Marked paid',
-    onUndo: () async {
-      if (createdExpenseId != null) {
-        await expenseController.deleteExpense(
-          createdExpenseId,
-          visibility: subscription.isPrivate
-              ? ExpenseVisibility.privateToMe
-              : ExpenseVisibility.shared,
-        );
-      }
-      if (subController.runtimeType == SubscriptionController) {
-        await subController.undoLastRenewOrPay(
-          subscription.id,
-          fallbackBeforeMark: subscription,
-        );
-      } else {
-        await subController.updateSubscription(
-          id: subscription.id,
-          name: subscription.name,
-          amount: subscription.amount,
-          currency: subscription.currency,
-          billingCycle: subscription.billingCycle,
-          nextBillingDate: subscription.nextBillingDate,
-          category: subscription.category,
-          isPrivate: subscription.isPrivate,
-          endDate: subscription.endDate,
-          paidBy: subscription.paidBy,
-          financedThrough: subscription.financedThrough,
-          totalInstallments: subscription.totalInstallments,
-          paidInstallments: subscription.paidInstallments,
-        );
-      }
-    },
+    subscription: subscription,
+    dueOn: dueOn,
+    additionalMissedCount: additionalCount,
+    toastHost: V3ToastHost.maybeOf(context),
   );
 }
 

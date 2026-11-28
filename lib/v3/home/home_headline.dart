@@ -9,16 +9,19 @@ import '../../features/habits/habit_schedule.dart';
 import '../../features/profile/user_profile_controller.dart';
 import '../../features/routines/routine_controller.dart';
 import '../../features/routines/routine_models.dart';
-import '../../features/subscriptions/commitment_models.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../commitments/commitment_backfill.dart';
+import '../commitments/commitment_data.dart';
+import '../commitments/commitment_due_maths.dart';
 import '../income/income_data.dart';
 import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../reports/report_data.dart';
 import '../reports/report_maths.dart';
+import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -313,6 +316,11 @@ class HomeSignals {
     String? currentUserId,
     double? monthlyBudget,
     List<LocalSubscription> subscriptions = const <LocalSubscription>[],
+    List<LocalCommitmentPayment> commitmentPayments =
+        const <LocalCommitmentPayment>[],
+    CommitmentWhoPays? viewerCommitmentRole,
+    bool onlyMissedWhenPayableByViewer = false,
+    String? homeCreatorId,
     List<LocalExpense> expenses = const <LocalExpense>[],
     List<LocalHabit> habits = const <LocalHabit>[],
     List<LocalHabitCheckin> habitCheckins = const <LocalHabitCheckin>[],
@@ -340,21 +348,20 @@ class HomeSignals {
     final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final todayKey = _formatIsoDate(today);
 
-    // 1. Slipped commitments / EMIs (due date strictly before today, still active).
-    var slippedEmis = 0;
-    var slippedPayments = 0;
-    for (final sub in subscriptions) {
-      if (!sub.isActive || sub.isEmiFinished) continue;
-      final dueZoned = alignZone(sub.nextBillingDate);
-      final dueDay = DateTime(dueZoned.year, dueZoned.month, dueZoned.day);
-      if (dueDay.isBefore(today)) {
-        if (sub.isEmi) {
-          slippedEmis++;
-        } else {
-          slippedPayments++;
-        }
-      }
-    }
+    // 1. Slipped commitments / EMIs (shared due/missed rule: only `'manual'`
+    //    unpaid items strictly before today; `'auto'` items and savings never
+    //    count as missed).
+    final dueSnapshot = evaluateCommitmentsDueAndMissed(
+      subscriptions: subscriptions,
+      payments: commitmentPayments,
+      now: now,
+      timeZoneOffset: timeZoneOffset,
+      viewerRole: viewerCommitmentRole,
+      onlyMissedWhenPayableByViewer: onlyMissedWhenPayableByViewer,
+      homeCreatorId: homeCreatorId,
+    );
+    final slippedEmis = dueSnapshot.missedLoanCount;
+    final slippedPayments = dueSnapshot.missedBillCount;
 
     // 2. Monthly budget & spend pace in the active cycle.
     final safeStartDay = monthStartDay.clamp(1, 28);
@@ -929,6 +936,23 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     timeZoneOffset: timeZoneOffset,
   );
 
+  final useV3 = ref.watch(v3ShellProvider);
+  final commitmentPayments = useV3
+      ? (ref.watch(activeHomeCommitmentPaymentsProvider).value ??
+              const <LocalCommitmentPayment>[])
+          .where((p) => !pendingCommitments.contains(p.subscriptionId))
+          .toList(growable: false)
+      : const <LocalCommitmentPayment>[];
+  final homeCreatorId = home?.createdBy;
+  final CommitmentWhoPays? viewerCommitmentRole = useV3
+      ? ((authUser?.id != null &&
+              homeCreatorId != null &&
+              homeCreatorId.isNotEmpty &&
+              authUser!.id != homeCreatorId)
+          ? CommitmentWhoPays.ancy
+          : CommitmentWhoPays.you)
+      : null;
+
   return HomeSignals.fromRecords(
     now: now,
     timeZoneOffset: timeZoneOffset,
@@ -937,6 +961,10 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     currentUserId: authUser?.id,
     monthlyBudget: monthlyBudget,
     subscriptions: subscriptions,
+    commitmentPayments: commitmentPayments,
+    viewerCommitmentRole: viewerCommitmentRole,
+    onlyMissedWhenPayableByViewer: useV3,
+    homeCreatorId: homeCreatorId,
     expenses: expenses,
     habits: habits,
     habitCheckins: checkins,

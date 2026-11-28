@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:intl/intl.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
@@ -103,6 +104,7 @@ class NotificationCopy {
   final String eventId;
   final String homeId;
   final String eventType;
+  final List<CoveNotificationAction> actions;
 
   const NotificationCopy({
     required this.title,
@@ -115,6 +117,7 @@ class NotificationCopy {
     this.eventId = '',
     this.homeId = '',
     this.eventType = '',
+    this.actions = const <CoveNotificationAction>[],
   });
 
   NotificationModule get module => groupKey;
@@ -130,7 +133,8 @@ class NotificationCopy {
           batchKey == other.batchKey &&
           groupKey == other.groupKey &&
           batchLine == other.batchLine &&
-          canStartCard == other.canStartCard;
+          canStartCard == other.canStartCard &&
+          listEquals(actions, other.actions);
 
   @override
   int get hashCode => Object.hash(
@@ -140,6 +144,7 @@ class NotificationCopy {
         groupKey,
         batchLine,
         canStartCard,
+        Object.hashAll(actions),
       );
 
   @override
@@ -190,6 +195,44 @@ NotificationCopy? composeNotification(
       homeName: ctx.homeName,
       homeId: event.homeId,
       monthKey: _extractString(p, const ['month_key', 'month']) ?? event.id,
+    );
+  }
+  if (event.eventType == 'commitment_advance_reminder') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    if ((p['marked_how'] as String?) == 'auto') return null;
+    final name = _extractString(p, const ['name', 'title']) ?? '';
+    if (name.isEmpty) return null;
+    final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+    final daysBefore = (p['days_before'] as num?)?.toInt() ?? 1;
+    final subId =
+        _extractString(p, const ['subscription_id', 'id']) ?? event.id;
+    final dueOn = _extractString(p, const ['due_on']) ?? '';
+    return composeCommitmentAdvanceReminder(
+      name: name,
+      amount: amount,
+      daysBefore: daysBefore,
+      currencySymbol: ctx.currencySymbol,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      subscriptionId: subId,
+      dueOn: dueOn,
+    );
+  }
+  if (event.eventType == 'commitment_due_today_reminder') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    if ((p['marked_how'] as String?) == 'auto') return null;
+    if ((p['is_marked'] as bool?) == true) return null;
+    final name = _extractString(p, const ['name', 'title']) ?? '';
+    if (name.isEmpty) return null;
+    final subId =
+        _extractString(p, const ['subscription_id', 'id']) ?? event.id;
+    final dueOn = _extractString(p, const ['due_on']) ?? '';
+    return composeCommitmentDueTodayEveningReminder(
+      name: name,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      subscriptionId: subId,
+      dueOn: dueOn,
     );
   }
 
@@ -637,6 +680,41 @@ NotificationCopy? composeNotification(
       );
     }
 
+    case 'commitment_advance_reminder': {
+      final name = _extractString(p, const ['name', 'title']) ?? '';
+      if (name.isEmpty) return null;
+      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+      final daysBefore = (p['days_before'] as num?)?.toInt() ?? 1;
+      final dueOn = _extractString(p, const ['due_on']) ?? '';
+      final subId =
+          _extractString(p, const ['subscription_id', 'id']) ?? event.id;
+      return composeCommitmentAdvanceReminder(
+        name: name,
+        amount: amount,
+        daysBefore: daysBefore,
+        currencySymbol: ctx.currencySymbol,
+        homeName: ctx.homeName,
+        homeId: event.homeId,
+        subscriptionId: subId,
+        dueOn: dueOn,
+      );
+    }
+
+    case 'commitment_due_today_reminder': {
+      final name = _extractString(p, const ['name', 'title']) ?? '';
+      if (name.isEmpty) return null;
+      final dueOn = _extractString(p, const ['due_on']) ?? '';
+      final subId =
+          _extractString(p, const ['subscription_id', 'id']) ?? event.id;
+      return composeCommitmentDueTodayEveningReminder(
+        name: name,
+        homeName: ctx.homeName,
+        homeId: event.homeId,
+        subscriptionId: subId,
+        dueOn: dueOn,
+      );
+    }
+
     // -------------------------------------------------------------------------
     // NEVER SENT (§3)
     // -------------------------------------------------------------------------
@@ -690,6 +768,90 @@ NotificationCopy composeCheckinReminder({String? label}) {
 /// card (`"Remind me tonight"`, `486:11689`, prototype `ACT.remind`) schedules
 /// its local notification.
 const int kMissedPaymentTonightReminderHour = 21;
+
+/// Local 24-hour clock hour (`9` = `9:00 AM`) at which advance commitment
+/// reminders (`dueDate - remindDaysBefore`) are scheduled (`V3.4i` item 4).
+const int kCommitmentAdvanceReminderHour = 9;
+
+/// Local 24-hour clock hour (`19` = `7:00 PM`) at which due-day commitment
+/// reminders (`"Did you pay the rent?"`) fire when still unmarked (`04-states-and-reminders.md`
+/// line 38 & `V3.4i` item 4).
+const int kCommitmentDueDayEveningReminderHour = 19;
+
+/// Composes the calm advance reminder before a by-you bill, subscription, or
+/// EMI (`04-states-and-reminders.md` line 37 — Ancy confirms wording):
+/// - `daysBefore == 1`: `"<Name> is due tomorrow · ₹3,600"`
+/// - `daysBefore >= 2`: `"<Name> is due in <N> days · ₹3,600"`
+///
+/// Calm voice (`05-copy.md`): no `"overdue"`, no `"late"`, no long dashes, and
+/// amounts formatted through [formatCoveAmount]. Returns `null` when
+/// `daysBefore <= 0` (`"On the day"`).
+NotificationCopy? composeCommitmentAdvanceReminder({
+  required String name,
+  required double amount,
+  int daysBefore = 1,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String subscriptionId = '',
+  String dueOn = '',
+}) {
+  if (daysBefore <= 0 || !amount.isFinite || amount <= 0) return null;
+  final cleanName = name.trim().isNotEmpty ? name.trim() : 'Payment';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
+  final whenPhrase = daysBefore == 1 ? 'tomorrow' : 'in $daysBefore days';
+  final eventKey =
+      dueOn.isNotEmpty ? '${subscriptionId}_$dueOn' : subscriptionId;
+  return NotificationCopy(
+    title: cleanHome,
+    body: '$cleanName is due $whenPhrase · $amountText',
+    batchKey: null,
+    groupKey: NotificationModule.subscriptions,
+    batchLine: null,
+    canStartCard: true,
+    eventId: eventKey,
+    homeId: homeId,
+    eventType: 'commitment_advance_reminder',
+  );
+}
+
+/// Composes the calm due-day `19:00` (`7:00 PM`) reminder when a by-you bill,
+/// subscription, or EMI is still unmarked on its due day
+/// (`04-states-and-reminders.md` line 38 — Ancy confirms wording):
+/// - `"Did you pay the rent?"` (when [name] is `'Rent'` / `'the rent'`, or
+///   `"Did you pay <Name>?"` otherwise), carrying the `"Mark it paid"` and
+///   `"Remind me tonight"` notification actions.
+NotificationCopy composeCommitmentDueTodayEveningReminder({
+  required String name,
+  String homeName = 'Home',
+  String homeId = '',
+  String subscriptionId = '',
+  String dueOn = '',
+}) {
+  final cleanName = name.trim().isNotEmpty ? name.trim() : 'Payment';
+  final lower = cleanName.toLowerCase();
+  final targetPhrase =
+      (lower == 'rent' || lower == 'the rent') ? 'the rent' : cleanName;
+  final eventKey =
+      dueOn.isNotEmpty ? '${subscriptionId}_$dueOn' : subscriptionId;
+  return NotificationCopy(
+    title: cleanName,
+    body: 'Did you pay $targetPhrase?',
+    batchKey: null,
+    groupKey: NotificationModule.subscriptions,
+    batchLine: null,
+    canStartCard: true,
+    actions: const <CoveNotificationAction>[
+      CoveNotificationAction.markItPaid,
+      CoveNotificationAction.remindMeTonight,
+    ],
+    eventId: eventKey,
+    homeId: homeId,
+    eventType: 'commitment_due_today_reminder',
+  );
+}
 
 /// Returns the confirmation toast copy (`"Cove reminds you at 9 PM"`) derived
 /// from [kMissedPaymentTonightReminderHour].

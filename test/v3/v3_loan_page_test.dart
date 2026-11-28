@@ -965,8 +965,12 @@ void main() {
             findsOneWidget,
           );
 
-          // 2. Mark it paid -> clears missed card, updates 14 -> 15 OF 48 PAID, turns 25 Oct Paid:
+          // 2. Mark it paid -> opens Did you pay sheet, "Yes, I paid it" clears missed card, updates 14 -> 15 OF 48 PAID, turns 25 Oct Paid:
           await tester.tap(find.byKey(V3LoanPage.missedMarkPaidButtonKey));
+          await tester.pumpAndSettle();
+          expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
+
+          await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
           await tester.pumpAndSettle();
 
           expect(find.byKey(V3LoanPage.missedCardKey), findsNothing);
@@ -974,7 +978,7 @@ void main() {
           expect(find.text('Missed'), findsNothing);
           expect(find.text('₹8,31,633', findRichText: true), findsOneWidget);
           expect(find.text('₹3,78,015', findRichText: true), findsOneWidget);
-          expect(find.text('Marked paid'), findsOneWidget);
+          expect(find.textContaining('Saved.'), findsOneWidget);
 
           // 3. Undo -> restores missed card, 14 OF 48 PAID, and burnt Missed row:
           await tester.tap(find.text('Undo'));
@@ -1053,8 +1057,12 @@ void main() {
           expect(find.text('Tomorrow', findRichText: true), findsOneWidget);
           expect(find.byKey(V3LoanPage.editButtonKey), findsOneWidget);
 
-          // Mark 12th EMI paid via "Paid already? Mark it paid":
+          // Mark 12th EMI paid via "Paid already? Mark it paid" -> opens Did you pay sheet:
           await tester.tap(find.byKey(V3LoanPage.markPaidEarlyLinkKey));
+          await tester.pumpAndSettle();
+          expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
+
+          await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
           await tester.pumpAndSettle();
 
           expect(find.text('12 OF 12 PAID', findRichText: true), findsOneWidget);

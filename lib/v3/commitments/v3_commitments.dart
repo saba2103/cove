@@ -4,5 +4,7 @@ export 'commitment_data.dart';
 export 'commitment_due_maths.dart';
 export 'commitment_fixtures.dart';
 export 'commitment_providers.dart';
+export 'commitment_reminders.dart';
 export 'commitment_sources.dart';
 export 'loans_maths.dart';
+export 'v3_did_you_pay_sheet.dart';

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/shape/cove_shape.dart';
 import '../../../core/utils/cove_currency_formatter.dart';
+import '../../commitments/commitment_backfill.dart' show formatCommitmentDateKey;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -72,7 +73,13 @@ class V3MissedPaymentCard extends ConsumerWidget {
         onMarkPaid!();
         return;
       }
-      markV3CommitmentPaidWithUndo(context, ref, item);
+      markV3CommitmentPaidWithUndo(
+        context,
+        ref,
+        item,
+        dueOn: formatCommitmentDateKey(due),
+        additionalCount: extra,
+      );
     }
 
     void handleRemindTonight() {

@@ -23,6 +23,7 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/charts/v3_time_strip.dart';
+import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -187,6 +188,48 @@ class _RecordingSubscriptionController extends Fake
   }
 }
 
+class _RecordingCommitmentsController extends Fake
+    implements CommitmentsController {
+  final List<String> markedIds = <String>[];
+  int undoCount = 0;
+  final ValueNotifier<List<LocalSubscription>> liveSubs;
+
+  _RecordingCommitmentsController({required this.liveSubs});
+
+  @override
+  Future<CommitmentMutationResult> markCommitmentPaid({
+    required String id,
+    String? dueOn,
+    String? paidOn,
+    double? amount,
+    CommitmentPaymentSource source = CommitmentPaymentSource.exact,
+    bool? isPrivateOverride,
+    DateTime? nowOverride,
+  }) async {
+    markedIds.add(id);
+    final before = List<LocalSubscription>.of(liveSubs.value);
+    liveSubs.value = liveSubs.value.map((s) {
+      if (s.id != id) return s;
+      return s.copyWith(
+        nextBillingDate: DateTime(
+          s.nextBillingDate.year,
+          s.nextBillingDate.month + 1,
+          s.nextBillingDate.day,
+        ),
+      );
+    }).toList();
+    return CommitmentMutationResult(
+      subscriptionId: id,
+      paymentId: 'pay_$id',
+      dueOn: dueOn,
+      onUndo: () async {
+        undoCount++;
+        liveSubs.value = before;
+      },
+    );
+  }
+}
+
 class _NoopExpenseController extends Fake implements ExpenseController {}
 
 class _RecordingListController extends Fake implements ListController {
@@ -258,6 +301,7 @@ List<Override> _buildHomeOverrides({
   List<LocalListItem> listItems = const <LocalListItem>[],
   Stream<List<LocalListItem>>? listItemsStream,
   SubscriptionController? subController,
+  CommitmentsController? commitmentsController,
   ListController? listController,
 }) {
   return <Override>[
@@ -323,6 +367,8 @@ List<Override> _buildHomeOverrides({
     ),
     if (subController != null)
       subscriptionControllerProvider.overrideWithValue(subController),
+    if (commitmentsController != null)
+      commitmentsControllerProvider.overrideWithValue(commitmentsController),
   ];
 }
 
@@ -724,6 +770,7 @@ void main() {
         );
         addTearDown(liveSubs.dispose);
         final subCtrl = _RecordingSubscriptionController(liveSubs: liveSubs);
+        final commitCtrl = _RecordingCommitmentsController(liveSubs: liveSubs);
 
         await withClock(Clock.fixed(_kNow), () async {
           await tester.pumpWidget(
@@ -742,6 +789,7 @@ void main() {
                   overrides: _buildHomeOverrides(
                     subscriptions: subs,
                     subController: subCtrl,
+                    commitmentsController: commitCtrl,
                   ),
                 );
               },
@@ -773,25 +821,28 @@ void main() {
                   .toList();
           expect(billsCustomActions, contains('Mark Car insurance paid'));
 
-          // Tap check circle -> marks paid, flips card to All paid!, shows V3Toast with Undo.
+          // Tap check circle -> opens V3DidYouPaySheet -> marks paid, flips card to All paid!, shows V3Toast with Undo.
           await tester.tap(markBtn);
           await tester.pumpAndSettle();
+          expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 
-          expect(subCtrl.renewedIds, equals(<String>['bill_car']));
+          await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
+          await tester.pumpAndSettle();
+
+          expect(commitCtrl.markedIds, equals(<String>['bill_car']));
           expect(find.text('All paid!'), findsOneWidget);
           expect(
             find.text('Nothing due till 2 Nov', findRichText: true),
             findsOneWidget,
           );
-          expect(find.text('Marked paid'), findsOneWidget);
+          expect(find.textContaining('Saved.'), findsOneWidget);
           expect(find.text('Undo'), findsOneWidget);
 
           // Tap Undo -> restores commitment due date and returns card to To pay!
           await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
           await tester.pumpAndSettle();
 
-          expect(subCtrl.updatedCalls, hasLength(1));
-          expect(subCtrl.updatedCalls.first['id'], equals('bill_car'));
+          expect(commitCtrl.undoCount, equals(1));
           expect(find.text('CAR INSURANCE'), findsOneWidget);
         });
       } finally {

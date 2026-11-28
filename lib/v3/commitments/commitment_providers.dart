@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/auth_controller.dart';
+import '../../features/notifications/notification_controller.dart';
+import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
@@ -108,13 +110,20 @@ final v3ViewerCommitmentsDueProvider = Provider<CommitmentsDueSnapshot>((ref) {
 });
 
 /// `true` when at least one active `'auto'` bill, subscription, or loan has an
-/// unmarked due date on or before today (`V3.4b` item 8).
+/// unmarked due date on or before today (`V3.4b` item 8), excluding cycles
+/// undone in this session.
 final v3HasPendingAutoPaymentsProvider = Provider<bool>((ref) {
   final subsAsync = ref.watch(activeHomeSubscriptionsProvider);
   final paysAsync = ref.watch(activeHomeCommitmentPaymentsProvider);
   if (subsAsync.isLoading || paysAsync.isLoading) return false;
-  return ref.watch(
-    v3CommitmentsDueProvider.select((s) => s.autoDueItems.isNotEmpty),
+  final undoneKeys = ref.watch(v3UndoneAutoPaymentKeysProvider);
+  final autoDue = ref.watch(
+    v3CommitmentsDueProvider.select((s) => s.autoDueItems),
+  );
+  if (autoDue.isEmpty) return false;
+  if (undoneKeys.isEmpty) return true;
+  return autoDue.any(
+    (i) => !undoneKeys.contains('${i.subscription.id}_${i.dueOn}'),
   );
 });
 
@@ -547,6 +556,27 @@ abstract final class V3AutoPaymentOpenGate {
         pendingDeleteIds: pendingDeletes,
       );
 
+      // Keep upcoming commitment reminders in sync for the active viewer.
+      try {
+        final subs = ref.read(v3FilteredSubscriptionsProvider);
+        final payments = ref.read(v3FilteredCommitmentPaymentsProvider);
+        final viewerRole = ref.read(v3ViewerCommitmentRoleProvider);
+        final creatorId = ref.read(v3SafeActiveHomeCreatorIdProvider);
+        final symbol = ref.read(currencyPreferenceProvider).symbol;
+        unawaited(
+          ref.read(notificationServiceProvider).syncCommitmentReminders(
+                subscriptions: subs,
+                payments: payments,
+                viewerRole: viewerRole,
+                now: now,
+                timeZoneOffset: tzOffset,
+                homeCreatorId: creatorId,
+                homeId: homeId,
+                currencySymbol: symbol,
+              ),
+        );
+      } catch (_) {}
+
       if (!result.didMarkAny || !context.mounted) {
         return result;
       }
@@ -574,10 +604,15 @@ abstract final class V3AutoPaymentOpenGate {
       }
 
       if (!alreadyToastedToday && context.mounted) {
+        final cycleKeysToSkipOnUndo = <String>[
+          for (final m in result.markedItems) '${m.subscriptionId}_${m.dueOn}',
+        ];
+        final undoneNotifier = ref.read(v3UndoneAutoPaymentKeysProvider.notifier);
         showV3OrLegacyUndoToast(
           context,
           message: result.countToastMessage,
           onUndo: () async {
+            undoneNotifier.addAll(cycleKeysToSkipOnUndo);
             await result.undo();
           },
         );

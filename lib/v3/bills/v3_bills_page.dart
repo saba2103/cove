@@ -18,6 +18,7 @@ import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../commitments/commitment_providers.dart';
+import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
@@ -338,21 +339,17 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
 
   Future<void> _handleMarkMissedBillPaid(
     BuildContext context,
-    CommitmentEvaluatedItem missedItem,
-  ) async {
-    final now = ref.read(homeClockNowProvider);
-    final result = await ref
-        .read(commitmentsControllerProvider)
-        .markCommitmentPaid(
-          id: missedItem.subscription.id,
-          dueOn: missedItem.dueOn,
-          nowOverride: now,
-        );
-    if (!context.mounted) return;
-    _showToast(
+    CommitmentEvaluatedItem missedItem, {
+    required int additionalCount,
+  }) async {
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openDidYouPaySheet(
       context,
-      message: 'Marked paid',
-      onUndo: result.undo,
+      subscription: missedItem.subscription,
+      dueOn: missedItem.dueOn,
+      additionalMissedCount: additionalCount,
+      toastHost: toastHost,
     );
   }
 
@@ -569,6 +566,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
                       onMarkPaid: () => _handleMarkMissedBillPaid(
                         bodyContext,
                         oldestMissedBill,
+                        additionalCount: missedBillCardData.additionalCount,
                       ),
                       onRemindTonight: () => remindV3MissedPaymentTonight(
                         bodyContext,

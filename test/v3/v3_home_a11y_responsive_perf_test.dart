@@ -25,6 +25,7 @@ import 'package:cove/v3/charts/v3_day_ring.dart';
 import 'package:cove/v3/charts/v3_tick_bar.dart';
 import 'package:cove/v3/charts/v3_time_strip.dart';
 import 'package:cove/v3/charts/v3_week_dots.dart';
+import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/home/v3_home_headline.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
@@ -184,6 +185,30 @@ class _RecordingSubController extends Fake implements SubscriptionController {
   }) async {
     renewedIds.add(id);
     return null;
+  }
+}
+
+class _RecordingCommitmentsController extends Fake
+    implements CommitmentsController {
+  final List<String> markedIds = <String>[];
+
+  @override
+  Future<CommitmentMutationResult> markCommitmentPaid({
+    required String id,
+    String? dueOn,
+    String? paidOn,
+    double? amount,
+    CommitmentPaymentSource source = CommitmentPaymentSource.exact,
+    bool? isPrivateOverride,
+    DateTime? nowOverride,
+  }) async {
+    markedIds.add(id);
+    return CommitmentMutationResult(
+      subscriptionId: id,
+      paymentId: 'pay_$id',
+      dueOn: dueOn,
+      onUndo: () async {},
+    );
   }
 }
 
@@ -385,6 +410,7 @@ List<Override> _buildFixtureOverrides({
   Stream<List<LocalListItem>>? listItemsStream,
   List<LocalListItem>? listItems,
   SubscriptionController? subController,
+  CommitmentsController? commitmentsController,
   HabitController? habitController,
   ListController? listController,
 }) {
@@ -593,6 +619,9 @@ List<Override> _buildFixtureOverrides({
     ),
     subscriptionControllerProvider.overrideWithValue(
       subController ?? _RecordingSubController(),
+    ),
+    commitmentsControllerProvider.overrideWithValue(
+      commitmentsController ?? _RecordingCommitmentsController(),
     ),
     coveEmitActionProvider.overrideWithValue(
       ({
@@ -1040,6 +1069,7 @@ void main() {
             due: DateTime(2026, 10, 28),
           );
           final subCtrl = _RecordingSubController();
+          final commitCtrl = _RecordingCommitmentsController();
           final habitCtrl = _RecordingHabitController();
           final listCtrl = _RecordingListController();
 
@@ -1076,6 +1106,7 @@ void main() {
                     ),
                   ],
                   subController: subCtrl,
+                  commitmentsController: commitCtrl,
                   habitController: habitCtrl,
                   listController: listCtrl,
                 ),
@@ -1226,7 +1257,10 @@ void main() {
               ),
             );
             await tester.pumpAndSettle();
-            expect(subCtrl.renewedIds, equals(<String>['sub_car']));
+            expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
+            await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
+            await tester.pumpAndSettle();
+            expect(commitCtrl.markedIds, equals(<String>['sub_car']));
 
             tester.semantics.performAction(
               find.semantics.byLabel(RegExp(r'^Habit: Read before bed')),

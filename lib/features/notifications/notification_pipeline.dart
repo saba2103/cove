@@ -61,6 +61,7 @@ class RenderedNotification {
   final String title;
   final String body;
   final List<String> inboxLines;
+  final List<CoveNotificationAction> actions;
   final bool onlyAlertOnce;
   final bool isFallback;
   final bool isBatch;
@@ -78,6 +79,7 @@ class RenderedNotification {
     this.icon = smallIconResource,
     required this.color,
     this.inboxLines = const <String>[],
+    this.actions = const <CoveNotificationAction>[],
     this.onlyAlertOnce = false,
     this.isFallback = false,
     this.isBatch = false,
@@ -138,6 +140,16 @@ class FlutterLocalNotificationSink implements LocalNotificationSink {
       onlyAlertOnce: notification.onlyAlertOnce,
       tag: notification.tag,
       styleInformation: styleInfo,
+      actions: notification.actions.isEmpty
+          ? null
+          : <AndroidNotificationAction>[
+              for (final act in notification.actions)
+                AndroidNotificationAction(
+                  act.id,
+                  act.label,
+                  showsUserInterface: true,
+                ),
+            ],
     );
 
     const iosDetails = DarwinNotificationDetails(
@@ -563,8 +575,8 @@ class NotificationPipeline {
   }
 
   /// Schedules a local reminder [copy] for [scheduledAt] through [sink],
-  /// respecting module mute preferences and using a calm non-red accent colour
-  /// (`CoveTokens.light.accentFill`).
+  /// respecting module mute preferences and existing Reminders settings, and
+  /// using a calm non-red accent colour (`CoveTokens.light.accentFill`).
   Future<RenderedNotification?> scheduleLocalReminder({
     required NotificationCopy copy,
     required DateTime scheduledAt,
@@ -575,6 +587,10 @@ class NotificationPipeline {
   }) async {
     final prefs = await _readNotificationPreferences();
     if (prefs.isMuted(copy.groupKey)) {
+      return null;
+    }
+    if (copy.groupKey == NotificationModule.subscriptions &&
+        await _areHomeRemindersDisabled(copy.homeId)) {
       return null;
     }
 
@@ -600,11 +616,25 @@ class NotificationPipeline {
       color: color ?? CoveTokens.light.accentFill,
       title: copy.title,
       body: copy.body,
+      actions: copy.actions,
       tapPayload: tapPayload,
     );
 
     await sink.schedule(rendered, scheduledAt: scheduledAt);
     return rendered;
+  }
+
+  /// Returns `true` when the home's existing Check-in Reminders settings have
+  /// explicitly turned all reminders off (`RemindersScreen` / `LocalCheckinReminders`).
+  Future<bool> _areHomeRemindersDisabled(String homeId) async {
+    if (database == null || homeId.isEmpty) return false;
+    try {
+      final rows = await database!.getCheckinReminders(homeId);
+      if (rows.isEmpty) return false;
+      return rows.every((r) => !r.isEnabled);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Processes a data message through:

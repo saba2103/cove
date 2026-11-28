@@ -4,6 +4,9 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../../v3/commitments/v3_did_you_pay_sheet.dart';
+import '../../v3/home/v3_home_actions.dart';
+import '../../v3/shell/v3_shell.dart';
 import '../auth/auth_controller.dart';
 import '../calendar/calendar_event_form_sheet.dart';
 import '../expenses/expense_detail_sheet.dart';
@@ -150,7 +153,25 @@ class NotificationDetailDispatcher {
           }
 
           if (sub != null && context.mounted) {
-            CommitmentDetailSheet.show(context, sub);
+            if (ref.read(v3ShellProvider)) {
+              final resolvedSub = sub;
+              if (payload.actionId == CoveNotificationAction.remindTonightId) {
+                await remindV3MissedPaymentTonight(context, ref, resolvedSub);
+              } else if (payload.actionId == CoveNotificationAction.markPaidId ||
+                  payload.eventType == 'commitment_due_today_reminder' ||
+                  payload.eventType == 'commitment_advance_reminder' ||
+                  payload.eventType == 'missed_payment_tonight_reminder') {
+                await openDidYouPaySheet(
+                  context,
+                  subscription: resolvedSub,
+                  dueOn: rawPayload?['due_on'] as String?,
+                );
+              } else {
+                CommitmentDetailSheet.show(context, resolvedSub);
+              }
+            } else {
+              CommitmentDetailSheet.show(context, sub);
+            }
           }
           break;
 

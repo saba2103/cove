@@ -20,6 +20,7 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../charts/v3_week_dots.dart';
+import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../commitments/commitment_providers.dart';
 import '../commitments/commitment_sources.dart';
@@ -940,6 +941,8 @@ V3MissedPaymentCardData? computeV3MissedPaymentCardData({
   required DateTime now,
   Duration? timeZoneOffset,
   Iterable<LocalCommitmentPayment> payments = const <LocalCommitmentPayment>[],
+  CommitmentWhoPays? viewerRole,
+  bool onlyMissedWhenPayableByViewer = false,
   String? homeCreatorId,
 }) {
   final snapshot = evaluateCommitmentsDueAndMissed(
@@ -947,6 +950,8 @@ V3MissedPaymentCardData? computeV3MissedPaymentCardData({
     payments: payments,
     now: now,
     timeZoneOffset: timeZoneOffset,
+    viewerRole: viewerRole,
+    onlyMissedWhenPayableByViewer: onlyMissedWhenPayableByViewer,
     homeCreatorId: homeCreatorId,
   );
   final oldest = snapshot.oldestMissed;
@@ -1712,6 +1717,7 @@ final v3HomeMissedPaymentProvider = Provider<V3MissedPaymentCardData?>((ref) {
   final payments = useV3
       ? ref.watch(v3FilteredCommitmentPaymentsProvider)
       : const <LocalCommitmentPayment>[];
+  final viewerRole = useV3 ? ref.watch(v3ViewerCommitmentRoleProvider) : null;
   final homeCreatorId = useV3
       ? ref.watch(v3SafeActiveHomeCreatorIdProvider)
       : null;
@@ -1720,6 +1726,8 @@ final v3HomeMissedPaymentProvider = Provider<V3MissedPaymentCardData?>((ref) {
     now: now,
     timeZoneOffset: timeZoneOffset,
     payments: payments,
+    viewerRole: viewerRole,
+    onlyMissedWhenPayableByViewer: useV3,
     homeCreatorId: homeCreatorId,
   );
 });

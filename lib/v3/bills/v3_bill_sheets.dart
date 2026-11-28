@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
-import '../../features/auth/auth_controller.dart';
+import '../../features/notifications/notification_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
@@ -17,9 +17,9 @@ import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../commitments/commitment_providers.dart';
+import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
-import '../income/income_data.dart' show formatIncomeMonthKey;
 import '../income/v3_income_pickers.dart'
     show
         V3IncomeActionRow,
@@ -27,7 +27,6 @@ import '../income/v3_income_pickers.dart'
         V3IncomeDangerTextButton,
         V3IncomeUnderlineTextField;
 import '../money/money_maths.dart';
-import '../money/money_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -855,66 +854,6 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     }
   }
 
-  Future<double> _computeLeftThisMonthAfterMarkPaid({
-    required DateTime now,
-    required Duration? timeZoneOffset,
-    required LocalSubscription markedSub,
-    required CommitmentMutationResult mutation,
-  }) async {
-    final zonedNow =
-        (timeZoneOffset != null && now.isUtc) ? now.add(timeZoneOffset) : now;
-    final currentMonthKey = formatIncomeMonthKey(zonedNow);
-
-    final incomeFigures = ref.read(v3IncomeFiguresForMonthProvider(currentMonthKey));
-    if (moneyAmountInPaise(incomeFigures.incomeThisMonth) > 0) {
-      final split = ref.read(v3MoneyOverviewSplitForMonthProvider(currentMonthKey));
-      return split.left;
-    }
-
-    // No household income recorded yet: compute remaining unpaid bills left
-    // this month from fresh SQLite rows (falling back to provider snapshots +
-    // the just-written payment record).
-    List<LocalSubscription> subs;
-    List<LocalCommitmentPayment> payments;
-    try {
-      final db = ref.read(appDatabaseProvider);
-      final homeId = ref.read(activeHomeIdProvider) ?? markedSub.homeId;
-      final userId = ref.read(authProvider).value?.id;
-      subs = await db.getSubscriptions(homeId, currentUserId: userId);
-      payments =
-          await db.getCommitmentPaymentsForHome(homeId, currentUserId: userId);
-    } catch (_) {
-      final cachedSubs = ref.read(v3FilteredSubscriptionsProvider);
-      final cachedPayments = ref.read(v3FilteredCommitmentPaymentsProvider);
-      subs = cachedSubs;
-      final dueOn = mutation.dueOn ??
-          formatCommitmentDateKey(markedSub.nextBillingDate.toLocal());
-      payments = <LocalCommitmentPayment>[
-        ...cachedPayments,
-        LocalCommitmentPayment(
-          id: mutation.paymentId ?? 'temp_paid_${markedSub.id}',
-          subscriptionId: markedSub.id,
-          dueOn: dueOn,
-          state: CommitmentPaymentState.paid.wireValue,
-          paidOn: formatCommitmentDateKey(zonedNow),
-          amount: markedSub.amount,
-          source: CommitmentPaymentSource.exact.wireValue,
-          markedAt: now.toUtc(),
-        ),
-      ];
-    }
-
-    final overview = computeBillsOverview(
-      subscriptions: subs,
-      payments: payments,
-      month: currentMonthKey,
-      now: now,
-      timeZoneOffset: timeZoneOffset,
-      homeCreatorId: ref.read(v3SafeActiveHomeCreatorIdProvider),
-    );
-    return overview.leftThisMonth;
-  }
-
   Future<void> _handleMarkPaid({
     required DateTime now,
     required Duration? timeZoneOffset,
@@ -926,28 +865,54 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     setState(() => _busy = true);
     try {
       final ctrl = ref.read(commitmentsControllerProvider);
-      final editedAmount = _parsedAmount;
+      final payments = ref.read(v3FilteredCommitmentPaymentsProvider);
+      final homeCreatorId = ref.read(v3SafeActiveHomeCreatorIdProvider);
+      final evaluated = evaluateSingleCommitmentDue(
+        subscription: existing,
+        now: now,
+        payments: payments,
+        timeZoneOffset: timeZoneOffset,
+        homeCreatorId: homeCreatorId,
+      );
+      final targetDueOn = evaluated
+          .where((i) => i.isMissed)
+          .firstOrNull
+          ?.dueOn ??
+          evaluated.firstOrNull?.dueOn;
+      final effectiveAmount = _parsedAmount ?? existing.amount;
       final result = await ctrl.markCommitmentPaid(
         id: existing.id,
-        amount: editedAmount ?? existing.amount,
+        dueOn: targetDueOn,
+        amount: effectiveAmount,
         nowOverride: now,
       );
 
-      final leftAmount = await _computeLeftThisMonthAfterMarkPaid(
+      if (result.dueOn != null) {
+        try {
+          await ref
+              .read(notificationServiceProvider)
+              .cancelCommitmentRemindersForCycle(
+                subscriptionId: existing.id,
+                dueOn: result.dueOn!,
+              );
+        } catch (_) {}
+      }
+
+      final toastMessage = await computePostMarkCommitmentToastMessage(
+        ref: ref,
         now: now,
         timeZoneOffset: timeZoneOffset,
-        markedSub: existing,
+        markedSubscription: existing,
         mutation: result,
+        paidAmount: effectiveAmount,
+        currencySymbol: currencySymbol,
       );
 
       if (!mounted) return;
       showV3BillToast(
         context: context,
         toastHost: widget.toastHost,
-        message: formatBillMarkPaidToastMessage(
-          leftThisMonth: leftAmount,
-          currencySymbol: currencySymbol,
-        ),
+        message: toastMessage,
         onUndo: () {
           unawaited(result.undo());
         },

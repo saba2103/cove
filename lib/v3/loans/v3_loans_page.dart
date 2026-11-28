@@ -16,6 +16,7 @@ import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../commitments/commitment_providers.dart';
 import '../commitments/loans_maths.dart';
+import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../shell/v3_shell.dart';
@@ -309,25 +310,21 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
 
   Future<void> _handleMarkMissedLoanPaid(
     BuildContext context,
-    CommitmentEvaluatedItem missedItem,
-  ) async {
+    CommitmentEvaluatedItem missedItem, {
+    required int additionalCount,
+  }) async {
     if (widget.onMarkMissedLoanPaid != null) {
       widget.onMarkMissedLoanPaid!(missedItem);
       return;
     }
-    final now = ref.read(homeClockNowProvider);
-    final result = await ref
-        .read(commitmentsControllerProvider)
-        .markCommitmentPaid(
-          id: missedItem.subscription.id,
-          dueOn: missedItem.dueOn,
-          nowOverride: now,
-        );
-    if (!context.mounted) return;
-    _showToast(
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openDidYouPaySheet(
       context,
-      message: 'Marked paid',
-      onUndo: result.undo,
+      subscription: missedItem.subscription,
+      dueOn: missedItem.dueOn,
+      additionalMissedCount: additionalCount,
+      toastHost: toastHost,
     );
   }
 
@@ -345,34 +342,6 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
       ref,
       missedItem.subscription,
       additionalCount: additionalCount,
-    );
-  }
-
-  void _showToast(
-    BuildContext context, {
-    required String message,
-    FutureOr<void> Function()? onUndo,
-  }) {
-    final host =
-        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
-    if (host != null) {
-      host.show(
-        CoveToastEntry(
-          message: message,
-          undoLabel: 'Undo',
-          onUndo: onUndo == null
-              ? null
-              : () {
-                  unawaited(Future<void>.sync(onUndo));
-                },
-        ),
-      );
-      return;
-    }
-    showV3OrLegacyUndoToast(
-      context,
-      message: message,
-      onUndo: onUndo,
     );
   }
 
@@ -486,6 +455,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
                   onMarkPaid: () => _handleMarkMissedLoanPaid(
                     hostContext,
                     oldestMissedLoan,
+                    additionalCount: additionalMissedCount,
                   ),
                   onRemindTonight: () => _handleRemindMissedLoanTonight(
                     hostContext,

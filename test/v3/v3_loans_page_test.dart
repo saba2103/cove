@@ -806,12 +806,16 @@ void main() {
             findsOneWidget,
           );
 
-          // 2. "Mark it paid" -> writes payment record, hides missed card, updates hero, shows Undo
+          // 2. "Mark it paid" -> opens Did you pay sheet, "Yes, I paid it" writes payment record, hides missed card, updates hero, shows Undo
           await tester.tap(find.byKey(V3LoansPage.missedMarkPaidButtonKey));
+          await tester.pumpAndSettle();
+          expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
+
+          await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
           await tester.pumpAndSettle();
 
           expect(find.byKey(V3LoansPage.missedLoanCardKey), findsNothing);
-          expect(find.text('Marked paid'), findsOneWidget);
+          expect(find.textContaining('Saved.'), findsOneWidget);
           expect(find.text('Undo'), findsOneWidget);
 
           final heroAfterPay =
