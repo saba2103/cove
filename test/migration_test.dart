@@ -23,6 +23,7 @@ import 'drift/generated/schema_v12.dart' as v12;
 import 'drift/generated/schema_v13.dart' as v13;
 import 'drift/generated/schema_v14.dart' as v14;
 import 'drift/generated/schema_v15.dart' as v15;
+import 'drift/generated/schema_v16.dart' as v16;
 
 class _FakeNotificationSink implements LocalNotificationSink {
   final List<RenderedNotification> shown = <RenderedNotification>[];
@@ -65,6 +66,7 @@ class _AppDatabaseAtV11 extends AppDatabase {
     'local_income_receipts',
     'local_money_date_marks',
     'local_pay_allocations',
+    'local_commitment_payments',
   };
 
   @override
@@ -83,7 +85,7 @@ class _AppDatabaseAtV11 extends AppDatabase {
 
 /// Simulates a v12 `AppDatabase` instance (`schemaVersion == 12`, only the 19
 /// v12 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v12 <-> v13/v14/v15/v16` boundary.
+/// verified across the `v12 <-> v13/v14/v15/v16/v17` boundary.
 class _AppDatabaseAtV12 extends AppDatabase {
   _AppDatabaseAtV12(super.executor);
 
@@ -95,6 +97,7 @@ class _AppDatabaseAtV12 extends AppDatabase {
     'local_income_receipts',
     'local_money_date_marks',
     'local_pay_allocations',
+    'local_commitment_payments',
   };
 
   @override
@@ -113,7 +116,7 @@ class _AppDatabaseAtV12 extends AppDatabase {
 
 /// Simulates a v13 `AppDatabase` instance (`schemaVersion == 13`, only the 20
 /// v13 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v13 <-> v14/v15/v16` boundary.
+/// verified across the `v13 <-> v14/v15/v16/v17` boundary.
 class _AppDatabaseAtV13 extends AppDatabase {
   _AppDatabaseAtV13(super.executor);
 
@@ -124,6 +127,7 @@ class _AppDatabaseAtV13 extends AppDatabase {
     'local_income_receipts',
     'local_money_date_marks',
     'local_pay_allocations',
+    'local_commitment_payments',
   };
 
   @override
@@ -142,7 +146,7 @@ class _AppDatabaseAtV13 extends AppDatabase {
 
 /// Simulates a v14 `AppDatabase` instance (`schemaVersion == 14`, only the 21
 /// v14 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v14 <-> v15/v16` boundary.
+/// verified across the `v14 <-> v15/v16/v17` boundary.
 class _AppDatabaseAtV14 extends AppDatabase {
   _AppDatabaseAtV14(super.executor);
 
@@ -152,6 +156,7 @@ class _AppDatabaseAtV14 extends AppDatabase {
     'local_income_receipts',
     'local_money_date_marks',
     'local_pay_allocations',
+    'local_commitment_payments',
   };
 
   @override
@@ -170,13 +175,14 @@ class _AppDatabaseAtV14 extends AppDatabase {
 
 /// Simulates a v15 `AppDatabase` instance (`schemaVersion == 15`, only the 24
 /// v15 tables) so `BackupSnapshotService.export()` and `.restore()` can be
-/// verified across the `v15 <-> v16` boundary.
+/// verified across the `v15 <-> v16/v17` boundary.
 class _AppDatabaseAtV15 extends AppDatabase {
   _AppDatabaseAtV15(super.executor);
 
   static const Set<String> _postV15Tables = <String>{
     'local_money_date_marks',
     'local_pay_allocations',
+    'local_commitment_payments',
   };
 
   @override
@@ -192,6 +198,53 @@ class _AppDatabaseAtV15 extends AppDatabase {
         onUpgrade: (m, from, to) async {},
       );
 }
+
+/// Simulates a v16 `AppDatabase` instance (`schemaVersion == 16`, only the 26
+/// v16 tables) so `BackupSnapshotService.export()` and `.restore()` can be
+/// verified across the `v16 <-> v17` boundary.
+class _AppDatabaseAtV16 extends AppDatabase {
+  _AppDatabaseAtV16(super.executor);
+
+  static const Set<String> _postV16Tables = <String>{
+    'local_commitment_payments',
+  };
+
+  @override
+  int get schemaVersion => 16;
+
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      super.allTables.where((t) => !_postV16Tables.contains(t.actualTableName));
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {},
+        onUpgrade: (m, from, to) async {},
+      );
+}
+
+const Set<String> _v17SubscriptionAddedColumns = <String>{
+  'kind',
+  'loan_type',
+  'lender',
+  'due_day',
+  'marked_how',
+  'who_pays',
+  'split_json',
+  'remind_days_before',
+  'first_emi_month',
+  'loan_amount',
+  'interest_rate',
+  'interest_kind',
+  'bought_for',
+  'loan_account_last4',
+  'order_number',
+  'last_checked_at',
+  'last_amount',
+  'account_ref',
+  'closed_at',
+  'closed_how',
+};
 
 const List<String> _v11TableNames = <String>[
   'local_homes',
@@ -737,6 +790,9 @@ Future<Map<String, List<Map<String, Object?>>>> _dumpRawTables(
       case 'local_money_date_marks':
         orderBy = '"home_id" ASC, "month" ASC, "user_id" ASC';
         break;
+      case 'local_commitment_payments':
+        orderBy = '"subscription_id" ASC, "due_on" ASC';
+        break;
       default:
         orderBy = '"id" ASC';
     }
@@ -809,6 +865,24 @@ void _assertV11ToV12RowsAndDefaults({
           reason: 'Every pre-existing column in local_list_items row $i must be untouched.',
         );
       }
+    } else if (tableName == 'local_subscriptions') {
+      for (var i = 0; i < afterRows.length; i++) {
+        final copy = Map<String, Object?>.from(afterRows[i]);
+        for (final col in _v17SubscriptionAddedColumns) {
+          expect(
+            copy.containsKey(col),
+            isTrue,
+            reason: 'local_subscriptions must have schema v17 column $col.',
+          );
+          copy.remove(col);
+        }
+        expect(
+          copy,
+          equals(beforeRows[i]),
+          reason:
+              'Every pre-existing v2 column in local_subscriptions row $i must be untouched.',
+        );
+      }
     } else {
       expect(
         afterRows,
@@ -864,7 +938,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 16);
+      expect(db.schemaVersion, 17);
       expect(
         db.schemaVersion,
         lessThanOrEqualTo(newestSnapshot),
@@ -880,7 +954,7 @@ void main() {
       );
     });
 
-    test('SchemaVerifier validates v11 -> v16 migration and v16 snapshot',
+    test('SchemaVerifier validates v11 -> v17 migration and v17 snapshot',
         () async {
       final connection = await verifier.startAt(11);
       final db = AppDatabase(connection);
@@ -888,13 +962,13 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
     });
 
     test(
-        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v16 -> identical rows, defaults set, outbox untouched, user_version = 16',
+        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v17 -> identical rows, defaults set, outbox untouched, user_version = 17',
         () async {
       final schema = await verifier.schemaAt(11);
 
@@ -904,24 +978,24 @@ void main() {
       final beforeV11 = await _dumpRawTables(oldDb, _v11TableNames);
       await oldDb.close();
 
-      // 2. Run migration from v11 to v16 and validate schema.
+      // 2. Run migration from v11 to v17 and validate schema.
       final migratedDb = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
 
-      // 3. Re-open with AppDatabase and verify user_version = 16, all 17 v11 tables,
-      //    the new defaults, the untouched outbox, and the 9 post-v11 empty tables.
+      // 3. Re-open with AppDatabase and verify user_version = 17, all 17 v11 tables,
+      //    the new defaults, the untouched outbox, and the post-v11 tables.
       final db = AppDatabase(schema.newConnection());
       addTearDown(db.close);
 
       final userVersionRow =
           await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(userVersionRow.read<int>('user_version'), 16);
-      expect(db.allTables.length, 26);
+      expect(userVersionRow.read<int>('user_version'), 17);
+      expect(db.allTables.length, 27);
 
       final afterV12 = await _dumpRawTables(db, _v11TableNames);
       _assertV11ToV12RowsAndDefaults(
@@ -977,11 +1051,11 @@ void main() {
       final beforeV11 = await _dumpRawTables(v11OnDisk, _v11TableNames);
       await v11OnDisk.close();
 
-      // 2. First open with AppDatabase -> migrates 11 -> 16.
+      // 2. First open with AppDatabase -> migrates 11 -> 17.
       final firstOpenDb = AppDatabase(NativeDatabase(dbFile));
       final verAfterFirst =
           await firstOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterFirst.read<int>('user_version'), 16);
+      expect(verAfterFirst.read<int>('user_version'), 17);
 
       // Also insert a pet and a custom owner on one event after first migration
       // to prove a second open doesn't overwrite or reset anything.
@@ -1001,7 +1075,7 @@ void main() {
 
       final verAfterSecond =
           await secondOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterSecond.read<int>('user_version'), 16);
+      expect(verAfterSecond.read<int>('user_version'), 17);
 
       final snapshotAfterSecondOpen =
           await _dumpRawTables(secondOpenDb, allTableNames);
@@ -1104,7 +1178,7 @@ void main() {
       );
       const passphrase = 'correct horse battery staple';
 
-      // 1. Export and seal a backup from a current AppDatabase (v16).
+      // 1. Export and seal a backup from a current AppDatabase (v17).
       final v13Db = AppDatabase(NativeDatabase.memory());
       addTearDown(v13Db.close);
       final keyStore = HomeKeyStore();
@@ -1113,14 +1187,14 @@ void main() {
         keyStore: keyStore,
       );
       final v13Payload = await v13Exporter.export();
-      expect(v13Payload['schemaVersion'], 16);
+      expect(v13Payload['schemaVersion'], 17);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealedV13Bytes = BackupCrypto.seal(
         payload: v13Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: 17,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t2,
       );
@@ -1129,7 +1203,7 @@ void main() {
         envelopeBytes: sealedV13Bytes,
         passphrase: passphrase,
       );
-      expect(openedV13.envelope.schemaVersion, 16);
+      expect(openedV13.envelope.schemaVersion, 17);
 
       // 2. Attempt to restore the v13 backup into a v11 app -> refused.
       final schema11 = await verifier.schemaAt(11);
@@ -1253,13 +1327,13 @@ void main() {
         expect(itemStillOpen.isCompleted, 0);
         await v11Check.close();
 
-        // 5. Now the current app opens the file -> migrates 11 -> 16 -> replays the queued intent.
+        // 5. Now the current app opens the file -> migrates 11 -> 17 -> replays the queued intent.
         final appDb = AppDatabase(NativeDatabase(dbFile));
         addTearDown(appDb.close);
 
         final verAfterMigrate =
             await appDb.customSelect('PRAGMA user_version;').getSingle();
-        expect(verAfterMigrate.read<int>('user_version'), 16);
+        expect(verAfterMigrate.read<int>('user_version'), 17);
 
         final mainTickService = CoveWidgetTickService(
           appDatabase: appDb,
@@ -1426,8 +1500,8 @@ void main() {
     });
   });
 
-  group('Drift schema & migration safety (v12 -> v16, LocalHomeLayouts, LocalBudgetMonths, Income & Reports)', () {
-    test('SchemaVerifier validates v12 -> v16 migration and v16 snapshot',
+  group('Drift schema & migration safety (v12 -> v17, LocalHomeLayouts, LocalBudgetMonths, Income, Reports & Commitments)', () {
+    test('SchemaVerifier validates v12 -> v17 migration and v17 snapshot',
         () async {
       final connection = await verifier.startAt(12);
       final db = AppDatabase(connection);
@@ -1435,7 +1509,7 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
     });
@@ -1493,11 +1567,11 @@ void main() {
       final beforeV12 = await _dumpRawTables(oldV12, v12TableNames);
       await oldV12.close();
 
-      // Migrate v12 -> v16 and validate schema.
+      // Migrate v12 -> v17 and validate schema.
       final migratedDb = AppDatabase(schema12.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -1506,8 +1580,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 16);
-      expect(db.allTables.length, 26);
+      expect(verRow.read<int>('user_version'), 17);
+      expect(db.allTables.length, 27);
 
       final afterV14 = await _dumpRawTables(db, v12TableNames);
       expect(afterV14, equals(beforeV12));
@@ -1635,7 +1709,7 @@ void main() {
         db: v14TargetFromV12,
         keyStore: v12KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 16);
+      expect(v14Payload['schemaVersion'], 17);
       expect(
         (v14Payload['tables'] as Map)['local_home_layouts'],
         hasLength(2),
@@ -1646,7 +1720,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: 17,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -1694,8 +1768,8 @@ void main() {
     });
   });
 
-  group('Drift schema & migration safety (v13 -> v16, LocalBudgetMonths, Income & Reports)', () {
-    test('SchemaVerifier validates v13 -> v16 migration and v16 snapshot',
+  group('Drift schema & migration safety (v13 -> v17, LocalBudgetMonths, Income, Reports & Commitments)', () {
+    test('SchemaVerifier validates v13 -> v17 migration and v17 snapshot',
         () async {
       final connection = await verifier.startAt(13);
       final db = AppDatabase(connection);
@@ -1703,7 +1777,7 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
     });
@@ -1761,11 +1835,11 @@ void main() {
       final beforeV13 = await _dumpRawTables(oldV13, v13TableNames);
       await oldV13.close();
 
-      // Migrate v13 -> v16 and validate against drift_schema_v16.json.
+      // Migrate v13 -> v17 and validate against drift_schema_v17.json.
       final migratedDb = AppDatabase(schema13.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -1774,8 +1848,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 16);
-      expect(db.allTables.length, 26);
+      expect(verRow.read<int>('user_version'), 17);
+      expect(db.allTables.length, 27);
 
       final afterV14 = await _dumpRawTables(db, v13TableNames);
       expect(afterV14, equals(beforeV13));
@@ -1917,7 +1991,7 @@ void main() {
         db: v14FromV13,
         keyStore: v13KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 16);
+      expect(v14Payload['schemaVersion'], 17);
       expect(
         (v14Payload['tables'] as Map)['local_budget_months'],
         hasLength(2),
@@ -1928,7 +2002,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: 17,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -1936,7 +2010,7 @@ void main() {
         envelopeBytes: sealedV14,
         passphrase: passphrase,
       );
-      expect(openedV14.envelope.schemaVersion, 16);
+      expect(openedV14.envelope.schemaVersion, 17);
 
       final freshV14 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV14.close);
@@ -2058,7 +2132,7 @@ void main() {
       final migratedDb = AppDatabase(schema14.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -2067,8 +2141,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 16);
-      expect(db.allTables.length, 26);
+      expect(verRow.read<int>('user_version'), 17);
+      expect(db.allTables.length, 27);
 
       final afterV15 = await _dumpRawTables(db, v14TableNames);
       expect(afterV15, equals(beforeV14));
@@ -2273,7 +2347,7 @@ void main() {
         db: v15FromV14,
         keyStore: v14KeyStore,
       ).export();
-      expect(v15Payload['schemaVersion'], 16);
+      expect(v15Payload['schemaVersion'], 17);
       expect((v15Payload['tables'] as Map)['local_incomes'], hasLength(1));
       expect(
         (v15Payload['tables'] as Map)['local_income_amounts'],
@@ -2289,7 +2363,7 @@ void main() {
         payload: v15Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: 17,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -2297,7 +2371,7 @@ void main() {
         envelopeBytes: sealedV15,
         passphrase: passphrase,
       );
-      expect(openedV15.envelope.schemaVersion, 16);
+      expect(openedV15.envelope.schemaVersion, 17);
 
       final freshV15 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV15.close);
@@ -2405,14 +2479,14 @@ void main() {
       final migratedDb = AppDatabase(schema14.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
 
       final db = AppDatabase(schema14.newConnection());
       addTearDown(db.close);
-      expect(db.allTables.length, 26);
+      expect(db.allTables.length, 27);
       expect(await _dumpRawTables(db, v14TableNames), equals(beforeV14));
       expect(await db.getIncomes('home_cove_1'), isEmpty);
       expect(await db.getMoneyDateMarks('home_cove_1'), isEmpty);
@@ -2507,7 +2581,7 @@ void main() {
       final migratedDb = AppDatabase(schema15.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        16,
+        17,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -2516,8 +2590,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 16);
-      expect(db.allTables.length, 26);
+      expect(verRow.read<int>('user_version'), 17);
+      expect(db.allTables.length, 27);
 
       final afterV16 = await _dumpRawTables(db, v15TableNames);
       expect(afterV16, equals(beforeV15));
@@ -2691,7 +2765,7 @@ void main() {
         db: v16FromV15,
         keyStore: v15KeyStore,
       ).export();
-      expect(v16Payload['schemaVersion'], 16);
+      expect(v16Payload['schemaVersion'], 17);
       expect(
         (v16Payload['tables'] as Map)['local_money_date_marks'],
         hasLength(1),
@@ -2706,7 +2780,7 @@ void main() {
         payload: v16Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: 17,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -2714,7 +2788,7 @@ void main() {
         envelopeBytes: sealedV16,
         passphrase: passphrase,
       );
-      expect(openedV16.envelope.schemaVersion, 16);
+      expect(openedV16.envelope.schemaVersion, 17);
 
       final freshV16 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV16.close);
@@ -2828,7 +2902,7 @@ void main() {
         keyStore: v16FromV13Keys,
       ).restore(openedV13.payload);
 
-      expect(v16FromV13.schemaVersion, 16);
+      expect(v16FromV13.schemaVersion, 17);
       final restoredAlpha1Home = await (v16FromV13.select(v16FromV13.localHomes)
             ..where((t) => t.id.equals('home_alpha1')))
           .getSingle();
@@ -2901,7 +2975,7 @@ void main() {
         keyStore: v16FromV14Keys,
       ).restore(openedV14.payload);
 
-      expect(v16FromV14.schemaVersion, 16);
+      expect(v16FromV14.schemaVersion, 17);
       final restoredBudgets = await v16FromV14.getBudgetMonths('home_alpha2');
       expect(restoredBudgets, hasLength(1));
       expect(restoredBudgets.single.total, 50000.0);
@@ -2954,13 +3028,13 @@ void main() {
         db: v16FromV14,
         keyStore: v16FromV14Keys,
       ).export();
-      expect(v16Payload['schemaVersion'], 16);
+      expect(v16Payload['schemaVersion'], 17);
 
       final sealedV16 = BackupCrypto.seal(
         payload: v16Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: 17,
         appVersion: '3.0.0-alpha.3+5',
         createdAt: _t3,
       );
@@ -2968,7 +3042,7 @@ void main() {
         envelopeBytes: sealedV16,
         passphrase: passphrase,
       );
-      expect(openedV16.envelope.schemaVersion, 16);
+      expect(openedV16.envelope.schemaVersion, 17);
 
       final schema15 = await verifier.schemaAt(15);
       final v15Seed = v15.DatabaseAtV15(schema15.newConnection());
@@ -3011,6 +3085,661 @@ void main() {
         equals(existingV15Key),
       );
       await v15AppDb.close();
+    });
+  });
+
+  group(
+      'V3.4a Drift schema v17 & commitment back-fill safety (v15 -> v17, v16 -> v17, 22 bills + 19 loans + 3 savings, and .covebackup boundary)',
+      () {
+    Future<void> seedV16CommitmentFixture(v16.DatabaseAtV16 db) async {
+      await db.into(db.localHomes).insert(
+            v16.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+
+      const bills = <(String, String, double, int, String)>[
+        ('u1', 'Rent', 85000, 2, 'Rent'),
+        ('u2', 'Car parking', 2500, 2, 'Car'),
+        ('u3', "Lyla & Cabo's food", 6800, 4, 'Pets'),
+        ('u4', 'Home Wi-Fi', 1178, 5, 'Internet'),
+        ('u5', 'Dog walker', 4000, 6, 'Pets'),
+        ('u6', 'Milk', 2700, 6, 'Home'),
+        ('u7', 'Newspaper', 450, 6, 'Home'),
+        ('u8', 'House help', 9000, 7, 'Home'),
+        ('u9', 'Cook', 7500, 7, 'Home'),
+        ('u10', 'Mobile plans', 1198, 9, 'Phone'),
+        ('u11', 'Cult gym', 2999, 9, 'Fitness'),
+        ('u12', 'Water cans', 600, 10, 'Home'),
+        ('u13', 'Netflix', 649, 11, 'Streaming'),
+        ('u14', 'Car wash', 900, 12, 'Car'),
+        ('u15', 'iCloud', 219, 13, 'Cloud'),
+        ('u16', 'Electricity', 5736, 14, 'Home'),
+        ('u17', 'Piped gas', 900, 14, 'Home'),
+        ('u18', 'Spotify', 179, 16, 'Music'),
+        ('u19', 'YouTube Premium', 299, 19, 'Streaming'),
+        ('u20', 'Laundry', 1500, 20, 'Home'),
+        ('u21', 'Pet daycare', 8000, 20, 'Pets'),
+        ('u22', 'Car insurance', 3600, 22, 'Insurance'),
+      ];
+
+      const emis = <(String, String, double, String, int, int, int, bool)>[
+        ('e1', 'Wedding loan', 25201, 'Cred', 34, 48, 25, true),
+        ('e2', 'Moneyview', 13141, 'Moneyview app', 5, 18, 3, true),
+        ('e3', 'Personal loan', 12350, 'HDFC', 14, 36, 1, true),
+        ('e4', 'Gold loan', 12019, 'HDFC', 15, 24, 7, true),
+        ('e5', 'Renovation loan', 12000, 'Bajaj Finance', 22, 36, 2, true),
+        ('e6', 'Bike loan', 6870, 'Hero FinCorp', 11, 24, 10, true),
+        ('e7', 'iPhone EMI', 5000, 'Amex card', 15, 24, 18, true),
+        ('e8', 'Fridge EMI', 4999, 'HDFC card', 6, 12, 12, true),
+        ('e9', 'Sofa EMI', 4000, 'Pepperfry', 22, 24, 20, true),
+        ('e10', 'AC instalment', 3974, 'Bajaj Finserv', 3, 12, 22, true),
+        ('e11', 'TV EMI', 3749, 'HDFC card', 6, 12, 12, true),
+        ('e12', 'Camera EMI', 3000, 'SBI card', 11, 12, 15, true),
+        ('e13', 'Watch EMI', 3000, 'Amex card', 15, 18, 18, true),
+        ('e14', 'Mattress EMI', 2250, 'Amazon Pay Later', 6, 9, 15, true),
+        ('e15', 'Merchant loan', 1300, 'Paytm', 4, 24, 22, true),
+        ('e16', 'Earbuds EMI', 1247, 'SBI card', 6, 9, 15, true),
+        ('e17', 'Education loan', 16511, 'SBI', 20, 60, 7, false),
+        ('e18', 'Laptop EMI', 6200, 'ICICI card', 5, 12, 8, false),
+        ('e19', 'Phone EMI', 2499, 'HDFC card', 8, 12, 5, false),
+      ];
+
+      const savings = <(String, String, double, int, String)>[
+        ('s1', 'Emergency SIP', 25000, 5, 'SIP'),
+        ('s2', 'Nifty 50 Mutual Fund', 15000, 10, 'Mutual_Funds'),
+        ('s3', 'Gold SIP', 5000, 15, 'Savings'),
+      ];
+
+      await db.batch((b) {
+        for (final (id, name, amt, dueDay, cat) in bills) {
+          final nextDate = dueDay <= 21
+              ? DateTime(2026, 11, dueDay)
+              : DateTime(2026, 10, dueDay);
+          b.insert(
+            db.localSubscriptions,
+            v16.LocalSubscriptionsCompanion.insert(
+              id: id,
+              homeId: 'home_cove_1',
+              name: name,
+              amount: amt,
+              currency: const Value('INR'),
+              billingCycle: const Value('monthly'),
+              nextBillingDate: _sec(nextDate),
+              category: Value(cat),
+              isActive: const Value(1),
+              isPrivate: const Value(0),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_saba'),
+            ),
+          );
+        }
+
+        for (final (id, name, amt, lender, left, total, dueDay, byViewer)
+            in emis) {
+          // Wedding loan missed Oct 25; others next due in Nov 2026.
+          final nextDate = id == 'e1'
+              ? DateTime(2026, 10, dueDay)
+              : DateTime(2026, 11, dueDay);
+          b.insert(
+            db.localSubscriptions,
+            v16.LocalSubscriptionsCompanion.insert(
+              id: id,
+              homeId: 'home_cove_1',
+              name: name,
+              amount: amt,
+              currency: const Value('INR'),
+              billingCycle: const Value('monthly'),
+              nextBillingDate: _sec(nextDate),
+              category: const Value('EMI'),
+              isActive: const Value(1),
+              isPrivate: const Value(0),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: Value(byViewer ? 'user_saba' : 'user_ancy'),
+              financedThrough: Value(lender),
+              totalInstallments: Value(total),
+              paidInstallments: Value(total - left),
+            ),
+          );
+        }
+
+        for (final (id, name, amt, dueDay, cat) in savings) {
+          b.insert(
+            db.localSubscriptions,
+            v16.LocalSubscriptionsCompanion.insert(
+              id: id,
+              homeId: 'home_cove_1',
+              name: name,
+              amount: amt,
+              currency: const Value('INR'),
+              billingCycle: const Value('monthly'),
+              nextBillingDate: _sec(DateTime(2026, 11, dueDay)),
+              category: Value(cat),
+              isActive: const Value(1),
+              isPrivate: const Value(0),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_saba'),
+            ),
+          );
+        }
+      });
+    }
+
+    test('SchemaVerifier validates v16 -> v17 migration and v17 snapshot',
+        () async {
+      final connection = await verifier.startAt(16);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        17,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test('SchemaVerifier validates v15 -> v17 migration and v17 snapshot',
+        () async {
+      final connection = await verifier.startAt(15);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        17,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test(
+        'populated v15 database with commitments -> migrate directly to v17 -> preserves v2 columns, back-fills v17 fields & inferred loan payments, and creates v16 + v17 tables',
+        () async {
+      final schema15 = await verifier.schemaAt(15);
+      final oldV15 = v15.DatabaseAtV15(schema15.newConnection());
+
+      await oldV15.into(oldV15.localHomes).insert(
+            v15.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV15.into(oldV15.localSubscriptions).insert(
+            v15.LocalSubscriptionsCompanion.insert(
+              id: 'sub_netflix_v15',
+              homeId: 'home_cove_1',
+              name: 'Netflix',
+              amount: 649.0,
+              currency: const Value('INR'),
+              billingCycle: const Value('monthly'),
+              nextBillingDate: _sec(DateTime(2026, 11, 11)),
+              category: const Value('Streaming'),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_saba'),
+            ),
+          );
+      await oldV15.into(oldV15.localSubscriptions).insert(
+            v15.LocalSubscriptionsCompanion.insert(
+              id: 'loan_car_v15',
+              homeId: 'home_cove_1',
+              name: 'Car loan',
+              amount: 18400.0,
+              currency: const Value('INR'),
+              billingCycle: const Value('monthly'),
+              nextBillingDate: _sec(DateTime(2026, 11, 5)),
+              category: const Value('EMI'),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_saba'),
+              financedThrough: const Value('HDFC Bank'),
+              totalInstallments: const Value(60),
+              paidInstallments: const Value(4),
+            ),
+          );
+      await oldV15.into(oldV15.localSubscriptions).insert(
+            v15.LocalSubscriptionsCompanion.insert(
+              id: 'sip_v15',
+              homeId: 'home_cove_1',
+              name: 'Index SIP',
+              amount: 10000.0,
+              currency: const Value('INR'),
+              billingCycle: const Value('monthly'),
+              nextBillingDate: _sec(DateTime(2026, 11, 10)),
+              category: const Value('SIP'),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_saba'),
+            ),
+          );
+
+      final beforeSubs =
+          await _dumpRawTables(oldV15, const <String>['local_subscriptions']);
+      await oldV15.close();
+
+      final migratedDb = AppDatabase(schema15.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        17,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema15.newConnection());
+      addTearDown(db.close);
+      expect(db.allTables.length, 27);
+
+      final afterSubs =
+          await _dumpRawTables(db, const <String>['local_subscriptions']);
+      for (var i = 0; i < beforeSubs['local_subscriptions']!.length; i++) {
+        final copy =
+            Map<String, Object?>.from(afterSubs['local_subscriptions']![i]);
+        for (final col in _v17SubscriptionAddedColumns) {
+          expect(copy.containsKey(col), isTrue);
+          copy.remove(col);
+        }
+        expect(copy, equals(beforeSubs['local_subscriptions']![i]));
+      }
+
+      final netflix = await db.getSubscriptionById('sub_netflix_v15');
+      expect(netflix!.kind, 'subscription');
+      expect(netflix.dueDay, 11);
+      expect(netflix.markedHow, 'manual');
+      expect(netflix.whoPays, 'you');
+
+      final carLoan = await db.getSubscriptionById('loan_car_v15');
+      expect(carLoan!.kind, 'loan');
+      expect(carLoan.loanType, 'bank');
+      expect(carLoan.lender, 'HDFC Bank');
+      expect(carLoan.dueDay, 5);
+      expect(carLoan.markedHow, 'manual');
+      expect(carLoan.firstEmiMonth, '2026-07');
+      final carPayments = await db.getCommitmentPayments('loan_car_v15');
+      expect(carPayments, hasLength(4));
+      expect(
+        carPayments.map((p) => p.dueOn).toList(),
+        <String>['2026-07-05', '2026-08-05', '2026-09-05', '2026-10-05'],
+      );
+      expect(carPayments.every((p) => p.source == 'inferred'), isTrue);
+
+      final sip = await db.getSubscriptionById('sip_v15');
+      expect(sip!.kind, isNull);
+      expect(sip.dueDay, isNull);
+      expect(await db.getCommitmentPayments('sip_v15'), isEmpty);
+    });
+
+    test(
+        'populated v16 database with 22 bills, 19 loans (16 yours, 3 Ancy) and 3 savings commitments -> migrate to v17 -> preserves all v2 columns, back-fills exact counts & 198 inferred loan payments, leaves savings untouched',
+        () async {
+      final schema16 = await verifier.schemaAt(16);
+      final oldV16 = v16.DatabaseAtV16(schema16.newConnection());
+      await seedV16CommitmentFixture(oldV16);
+
+      final v16TableNames =
+          oldV16.allTables.map((t) => t.actualTableName).toList();
+      expect(v16TableNames, hasLength(26));
+      final beforeV16 = await _dumpRawTables(oldV16, v16TableNames);
+      expect(beforeV16['local_subscriptions'], hasLength(44));
+      await oldV16.close();
+
+      final migratedDb = AppDatabase(schema16.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        17,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema16.newConnection());
+      addTearDown(db.close);
+
+      final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
+      expect(verRow.read<int>('user_version'), 17);
+      expect(db.allTables.length, 27);
+
+      // Verify idx_local_commitment_payments_sub and UNIQUE(subscription_id, due_on).
+      final idxRows = await db
+          .customSelect("PRAGMA index_list('local_commitment_payments');")
+          .get();
+      expect(
+        idxRows.map((r) => r.read<String>('name')).toList(),
+        contains('idx_local_commitment_payments_sub'),
+      );
+      expect(
+        idxRows.where((r) => r.read<int>('unique') == 1).length,
+        greaterThanOrEqualTo(2), // PK (id) + UNIQUE (subscription_id, due_on)
+      );
+
+      // Every single pre-existing v2 column across all 26 v16 tables (including
+      // nextBillingDate, paidInstallments, amount on all 44 LocalSubscriptions)
+      // must be 100% untouched!
+      final afterV17 = await _dumpRawTables(db, v16TableNames);
+      for (final tableName in v16TableNames) {
+        if (tableName == 'local_subscriptions') {
+          final beforeSubs = beforeV16[tableName]!;
+          final afterSubs = afterV17[tableName]!;
+          expect(afterSubs, hasLength(44));
+          for (var i = 0; i < 44; i++) {
+            final stripped = Map<String, Object?>.from(afterSubs[i]);
+            for (final col in _v17SubscriptionAddedColumns) {
+              expect(stripped.containsKey(col), isTrue);
+              stripped.remove(col);
+            }
+            expect(stripped, equals(beforeSubs[i]));
+          }
+        } else {
+          expect(afterV17[tableName], equals(beforeV16[tableName]));
+        }
+      }
+
+      // Inspect back-filled rows & counts:
+      final subs = await (db.select(db.localSubscriptions)
+            ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+          .get();
+      expect(subs, hasLength(44));
+
+      final billsOnly = subs.where((s) => s.kind == 'bill').toList();
+      final subscriptionsOnly =
+          subs.where((s) => s.kind == 'subscription').toList();
+      final loansOnly = subs.where((s) => s.kind == 'loan').toList();
+      final savingsLeftAlone = subs.where((s) => s.kind == null).toList();
+
+      expect(billsOnly, hasLength(17));
+      expect(
+        subscriptionsOnly.map((s) => s.name).toSet(),
+        equals(<String>{
+          'Cult gym',
+          'Netflix',
+          'iCloud',
+          'Spotify',
+          'YouTube Premium',
+        }),
+      );
+      expect(loansOnly, hasLength(19));
+      expect(
+        savingsLeftAlone.map((s) => s.id).toSet(),
+        equals(<String>{'s1', 's2', 's3'}),
+      );
+      for (final sav in savingsLeftAlone) {
+        expect(sav.loanType, isNull);
+        expect(sav.dueDay, isNull);
+        expect(sav.markedHow, isNull);
+        expect(sav.whoPays, isNull);
+        expect(sav.firstEmiMonth, isNull);
+        expect(await db.getCommitmentPayments(sav.id), isEmpty);
+      }
+
+      // Loan type & payer counts:
+      expect(loansOnly.where((s) => s.loanType == 'bank'), hasLength(7));
+      expect(loansOnly.where((s) => s.loanType == 'card_emi'), hasLength(8));
+      expect(
+        loansOnly.where((s) => s.loanType == 'merchant_emi'),
+        hasLength(4),
+      );
+      expect(loansOnly.where((s) => s.whoPays == 'you'), hasLength(16));
+      expect(loansOnly.where((s) => s.whoPays == 'ancy'), hasLength(3));
+
+      // All 41 non-savings rows default markedHow to 'manual' and set dueDay
+      // from nextBillingDate; accountRef is null everywhere.
+      for (final s in subs.where((r) => r.kind != null)) {
+        expect(s.markedHow, 'manual');
+        expect(s.dueDay, s.nextBillingDate.toLocal().day);
+        expect(s.accountRef, isNull);
+      }
+
+      // Specific loan back-fill anchors:
+      final weddingLoan = subs.firstWhere((s) => s.id == 'e1');
+      expect(weddingLoan.loanType, 'bank');
+      expect(weddingLoan.lender, 'Cred');
+      expect(weddingLoan.firstEmiMonth, '2025-08');
+      expect(weddingLoan.paidInstallments, 14);
+
+      final iphoneEmi = subs.firstWhere((s) => s.id == 'e7');
+      expect(iphoneEmi.loanType, 'card_emi');
+      expect(iphoneEmi.lender, 'Amex card');
+      expect(iphoneEmi.firstEmiMonth, '2026-02');
+      expect(iphoneEmi.paidInstallments, 9);
+
+      final acInstalment = subs.firstWhere((s) => s.id == 'e10');
+      expect(acInstalment.loanType, 'merchant_emi');
+      expect(acInstalment.lender, 'Bajaj Finserv');
+
+      final renoLoan = subs.firstWhere((s) => s.id == 'e5');
+      expect(renoLoan.loanType, 'bank');
+      expect(renoLoan.lender, 'Bajaj Finance');
+
+      // Inferred payment records across all 19 loans = 198 total!
+      final allPayments =
+          await db.getCommitmentPaymentsForHome('home_cove_1');
+      expect(allPayments, hasLength(198));
+      expect(allPayments.every((p) => p.state == 'paid'), isTrue);
+      expect(allPayments.every((p) => p.source == 'inferred'), isTrue);
+      expect(allPayments.every((p) => p.paidOn == p.dueOn), isTrue);
+
+      final weddingPayments = await db.getCommitmentPayments('e1');
+      expect(weddingPayments, hasLength(14));
+      expect(weddingPayments.first.dueOn, '2025-08-25');
+      expect(weddingPayments.last.dueOn, '2026-09-25');
+      expect(weddingPayments.first.amount, 25201.0);
+    });
+
+    test(
+        'v16 backup restores cleanly onto v17; v17 backup with all 20 commitment columns and LocalCommitmentPayments round-trips on v17 and throws BackupFormatException on v16 before touching SQLite',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'bills and loans calm and true';
+
+      // 1. Seed a v16 database and export a v16 backup.
+      final schema16 = await verifier.schemaAt(16);
+      final v16Seed = v16.DatabaseAtV16(schema16.newConnection());
+      await seedV16CommitmentFixture(v16Seed);
+      await v16Seed.close();
+
+      final v16KeyStore = HomeKeyStore();
+      final homeKey = BackupCrypto.randomBytes(32);
+      await v16KeyStore.saveKey('home_cove_1', homeKey);
+
+      final v16AppDb = _AppDatabaseAtV16(schema16.newConnection());
+      final v16Payload = await BackupSnapshotService(
+        db: v16AppDb,
+        keyStore: v16KeyStore,
+      ).export();
+      expect(v16Payload['schemaVersion'], 16);
+      expect(
+        (v16Payload['tables'] as Map).containsKey('local_commitment_payments'),
+        isFalse,
+      );
+
+      // 2. Restore v16 backup onto v17 -> succeeds with all 44 subscriptions intact.
+      final v17FromV16 = AppDatabase(NativeDatabase.memory());
+      addTearDown(v17FromV16.close);
+      await BackupSnapshotService(
+        db: v17FromV16,
+        keyStore: HomeKeyStore(),
+      ).restore(v16Payload);
+      expect(
+        await (v17FromV16.select(v17FromV16.localSubscriptions)).get(),
+        hasLength(44),
+      );
+      expect(
+        await v17FromV16.getCommitmentPaymentsForHome('home_cove_1'),
+        isEmpty,
+      );
+
+      // 3. Populate v17 commitment fields + LocalCommitmentPayments, seal
+      //    encrypted .covebackup, and verify v17 -> v17 round-trip.
+      await v17FromV16
+          .into(v17FromV16.localSubscriptions)
+          .insertOnConflictUpdate(
+            LocalSubscription(
+              id: 'loan_full_v17',
+              homeId: 'home_cove_1',
+              name: 'Car loan',
+              amount: 18400.0,
+              currency: 'INR',
+              billingCycle: 'monthly',
+              nextBillingDate: DateTime(2026, 11, 5),
+              category: 'EMI',
+              isActive: false,
+              isPrivate: false,
+              createdBy: 'user_saba',
+              createdAt: _t1,
+              endDate: DateTime(2028, 10, 5),
+              paidBy: 'split',
+              financedThrough: 'HDFC Bank',
+              totalInstallments: 60,
+              paidInstallments: 36,
+              kind: 'loan',
+              loanType: 'bank',
+              lender: 'HDFC Bank',
+              dueDay: 5,
+              markedHow: 'auto',
+              whoPays: 'both',
+              splitJson: '{"you":10000.0,"ancy":8400.0}',
+              remindDaysBefore: 3,
+              firstEmiMonth: '2023-11',
+              loanAmount: 900000.0,
+              interestRate: 8.75,
+              interestKind: 'rate',
+              boughtFor: 1150000.0,
+              loanAccountLast4: '4821',
+              orderNumber: 'ORD-HDFC-99',
+              lastCheckedAt: _t2,
+              lastAmount: 18000.0,
+              accountRef: null,
+              closedAt: _t3,
+              closedHow: 'early',
+            ),
+          );
+      await v17FromV16.into(v17FromV16.localCommitmentPayments).insert(
+            LocalCommitmentPaymentsCompanion.insert(
+              id: 'cpay_v17_1',
+              subscriptionId: 'loan_full_v17',
+              dueOn: '2026-10-05',
+              state: 'paid',
+              paidOn: const Value('2026-10-05'),
+              amount: const Value(18400.0),
+              source: 'auto',
+              markedBy: const Value('user_saba'),
+              markedAt: _t2,
+            ),
+          );
+      await v17FromV16.into(v17FromV16.localCommitmentPayments).insert(
+            LocalCommitmentPaymentsCompanion.insert(
+              id: 'cpay_v17_2',
+              subscriptionId: 'u16',
+              dueOn: '2026-10-14',
+              state: 'paid',
+              paidOn: const Value('2026-10-15'),
+              amount: const Value(6120.0), // variable electricity bill paid amount
+              source: 'exact',
+              markedBy: const Value('user_ancy'),
+              markedAt: _t2,
+            ),
+          );
+
+      final v17Payload = await BackupSnapshotService(
+        db: v17FromV16,
+        keyStore: v16KeyStore,
+      ).export();
+      expect(v17Payload['schemaVersion'], 17);
+      expect(
+        (v17Payload['tables'] as Map)['local_commitment_payments'],
+        hasLength(2),
+      );
+
+      final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+      final sealedV17 = BackupCrypto.seal(
+        payload: v17Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 17,
+        appVersion: '3.0.0-alpha.3+5',
+        createdAt: _t3,
+      );
+      final openedV17 = await BackupCrypto.open(
+        envelopeBytes: sealedV17,
+        passphrase: passphrase,
+      );
+      expect(openedV17.envelope.schemaVersion, 17);
+
+      final freshV17 = AppDatabase(NativeDatabase.memory());
+      addTearDown(freshV17.close);
+      final freshV17Keys = HomeKeyStore();
+      await BackupSnapshotService(
+        db: freshV17,
+        keyStore: freshV17Keys,
+      ).restore(openedV17.payload);
+
+      final restoredLoan = await freshV17.getSubscriptionById('loan_full_v17');
+      expect(restoredLoan, isNotNull);
+      expect(restoredLoan!.kind, 'loan');
+      expect(restoredLoan.loanType, 'bank');
+      expect(restoredLoan.lender, 'HDFC Bank');
+      expect(restoredLoan.dueDay, 5);
+      expect(restoredLoan.markedHow, 'auto');
+      expect(restoredLoan.whoPays, 'both');
+      expect(restoredLoan.splitJson, '{"you":10000.0,"ancy":8400.0}');
+      expect(restoredLoan.remindDaysBefore, 3);
+      expect(restoredLoan.firstEmiMonth, '2023-11');
+      expect(restoredLoan.loanAmount, 900000.0);
+      expect(restoredLoan.interestRate, 8.75);
+      expect(restoredLoan.interestKind, 'rate');
+      expect(restoredLoan.boughtFor, 1150000.0);
+      expect(restoredLoan.loanAccountLast4, '4821');
+      expect(restoredLoan.orderNumber, 'ORD-HDFC-99');
+      expect(restoredLoan.lastCheckedAt?.toUtc(), _t2);
+      expect(restoredLoan.lastAmount, 18000.0);
+      expect(restoredLoan.accountRef, isNull);
+      expect(restoredLoan.closedAt?.toUtc(), _t3);
+      expect(restoredLoan.closedHow, 'early');
+
+      final restoredPayments =
+          await freshV17.getCommitmentPaymentsForHome('home_cove_1');
+      expect(restoredPayments, hasLength(2));
+      final elecPay =
+          restoredPayments.firstWhere((p) => p.subscriptionId == 'u16');
+      expect(elecPay.amount, 6120.0);
+      expect(elecPay.paidOn, '2026-10-15');
+      expect(elecPay.source, 'exact');
+      expect(await freshV17Keys.getKey('home_cove_1'), equals(homeKey));
+
+      // 4. Attempting to restore the v17 backup onto a v16 build throws
+      //    BackupFormatException BEFORE touching v16's SQLite tables or keys.
+      await expectLater(
+        () => BackupSnapshotService(
+          db: v16AppDb,
+          keyStore: HomeKeyStore(),
+        ).restore(openedV17.payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+
+      final v16SubsStillIntact =
+          await v16AppDb.customSelect('SELECT COUNT(*) AS c FROM local_subscriptions;').getSingle();
+      expect(v16SubsStillIntact.read<int>('c'), 44);
+      await v16AppDb.close();
     });
   });
 }

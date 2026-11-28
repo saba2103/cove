@@ -1077,6 +1077,47 @@ class ActivityFormatter {
           targetTitle: label,
         );
 
+      case 'commitment_payment_updated':
+      case 'commitment_payment_deleted':
+        final dueOn = (payload['due_on'] as String?)?.trim();
+        final state = (payload['state'] as String?)?.trim() ?? 'paid';
+        final amt = (payload['amount'] as num?)?.toDouble();
+        final sym = getCurrencySymbol(
+          payload['currency'] as String?,
+          fallbackSymbol: preferredCurrencySymbol,
+        );
+        final String actionDesc;
+        if (rawEvent.eventType == 'commitment_payment_deleted') {
+          actionDesc = dueOn != null && dueOn.isNotEmpty
+              ? 'undid payment for $dueOn'
+              : 'undid commitment payment';
+        } else if (state == 'skipped') {
+          actionDesc = dueOn != null && dueOn.isNotEmpty
+              ? 'skipped payment for $dueOn'
+              : 'skipped commitment payment';
+        } else if (amt != null && amt > 0) {
+          actionDesc = 'marked commitment paid ($sym${formatCoveAmount(amt)})';
+        } else {
+          actionDesc = 'marked commitment paid';
+        }
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: actionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.subscriptions,
+          icon: Icons.receipt_long_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Commitments',
+        );
+
       default:
         return FormattedActivityItem(
           id: rawEvent.id,

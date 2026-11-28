@@ -68,11 +68,13 @@ export const SILENT_SYNC_EVENTS = new Set([
   "habit_archived",
   "habits_reordered",
 
-  // §3 Commitments: commitment changed, restarted or deleted
+  // §3 Commitments: commitment changed, restarted or deleted, and v17 per-month payment records
   "subscription_updated",
   "subscription_restarted",
   "subscription_reactivated",
   "subscription_deleted",
+  "commitment_payment_updated",
+  "commitment_payment_deleted",
 
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
@@ -138,7 +140,8 @@ export function isSilentEventType(eventType: string): boolean {
     eventType.startsWith("checkin_reminder_") ||
     eventType.startsWith("check_in_reminder_") ||
     eventType.startsWith("budget_month_") ||
-    eventType.startsWith("income_")
+    eventType.startsWith("income_") ||
+    eventType.startsWith("commitment_payment_")
   ) {
     return true;
   }

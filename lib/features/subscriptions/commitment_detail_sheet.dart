@@ -480,20 +480,9 @@ class _CommitmentDetailSheetState extends ConsumerState<CommitmentDetailSheet> {
                     : ExpenseVisibility.shared,
               );
             }
-            await subController.updateSubscription(
-              id: _sub.id,
-              name: _sub.name,
-              amount: _sub.amount,
-              currency: _sub.currency,
-              billingCycle: _sub.billingCycle,
-              nextBillingDate: _sub.nextBillingDate,
-              category: _sub.category,
-              isPrivate: _sub.isPrivate,
-              endDate: _sub.endDate,
-              paidBy: _sub.paidBy,
-              financedThrough: _sub.financedThrough,
-              totalInstallments: _sub.totalInstallments,
-              paidInstallments: _sub.paidInstallments,
+            await subController.undoLastRenewOrPay(
+              _sub.id,
+              fallbackBeforeMark: _sub,
             );
             if (mounted) {
               setState(() {
@@ -745,20 +734,9 @@ class _CommitmentDetailSheetState extends ConsumerState<CommitmentDetailSheet> {
                     : ExpenseVisibility.shared,
               );
             }
-            await subController.updateSubscription(
-              id: _sub.id,
-              name: _sub.name,
-              amount: _sub.amount,
-              currency: _sub.currency,
-              billingCycle: _sub.billingCycle,
-              nextBillingDate: _sub.nextBillingDate,
-              category: _sub.category,
-              isPrivate: _sub.isPrivate,
-              endDate: _sub.endDate,
-              paidBy: _sub.paidBy,
-              financedThrough: _sub.financedThrough,
-              totalInstallments: _sub.totalInstallments,
-              paidInstallments: _sub.paidInstallments,
+            await subController.undoLastRenewOrPay(
+              _sub.id,
+              fallbackBeforeMark: _sub,
             );
           },
         );

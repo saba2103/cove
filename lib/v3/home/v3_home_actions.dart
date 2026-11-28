@@ -182,21 +182,28 @@ Future<void> markV3CommitmentPaidWithUndo(
               : ExpenseVisibility.shared,
         );
       }
-      await subController.updateSubscription(
-        id: subscription.id,
-        name: subscription.name,
-        amount: subscription.amount,
-        currency: subscription.currency,
-        billingCycle: subscription.billingCycle,
-        nextBillingDate: subscription.nextBillingDate,
-        category: subscription.category,
-        isPrivate: subscription.isPrivate,
-        endDate: subscription.endDate,
-        paidBy: subscription.paidBy,
-        financedThrough: subscription.financedThrough,
-        totalInstallments: subscription.totalInstallments,
-        paidInstallments: subscription.paidInstallments,
-      );
+      if (subController.runtimeType == SubscriptionController) {
+        await subController.undoLastRenewOrPay(
+          subscription.id,
+          fallbackBeforeMark: subscription,
+        );
+      } else {
+        await subController.updateSubscription(
+          id: subscription.id,
+          name: subscription.name,
+          amount: subscription.amount,
+          currency: subscription.currency,
+          billingCycle: subscription.billingCycle,
+          nextBillingDate: subscription.nextBillingDate,
+          category: subscription.category,
+          isPrivate: subscription.isPrivate,
+          endDate: subscription.endDate,
+          paidBy: subscription.paidBy,
+          financedThrough: subscription.financedThrough,
+          totalInstallments: subscription.totalInstallments,
+          paidInstallments: subscription.paidInstallments,
+        );
+      }
     },
   );
 }

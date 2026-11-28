@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart' show OpenMode, sqlite3;
 
+import '../../v3/commitments/commitment_backfill.dart';
+
 part 'app_database.g.dart';
 
 // --- DRIFT TABLES: SCOPED BY homeId ---
@@ -78,6 +80,31 @@ class LocalSubscriptions extends Table {
   TextColumn get financedThrough => text().nullable()();
   IntColumn get totalInstallments => integer().nullable()();
   IntColumn get paidInstallments => integer().nullable()();
+
+  // --- Cove v3 Commitments additive columns (`V3.4a`, schema v17) ---
+  TextColumn get kind =>
+      text().nullable()(); // 'bill' | 'subscription' | 'loan'
+  TextColumn get loanType =>
+      text().nullable()(); // 'bank' | 'card_emi' | 'merchant_emi'
+  TextColumn get lender => text().nullable()();
+  IntColumn get dueDay => integer().nullable()(); // 1..31 (31 = last day)
+  TextColumn get markedHow => text().nullable()(); // 'auto' | 'manual'
+  TextColumn get whoPays => text().nullable()(); // 'you' | 'ancy' | 'both'
+  TextColumn get splitJson => text().nullable()(); // custom split when 'both'
+  IntColumn get remindDaysBefore => integer().nullable()(); // 0..7
+  TextColumn get firstEmiMonth => text().nullable()(); // 'YYYY-MM'
+  RealColumn get loanAmount => real().nullable()();
+  RealColumn get interestRate => real().nullable()();
+  TextColumn get interestKind => text().nullable()(); // 'rate' | 'no_cost'
+  RealColumn get boughtFor => real().nullable()();
+  TextColumn get loanAccountLast4 => text().nullable()();
+  TextColumn get orderNumber => text().nullable()();
+  DateTimeColumn get lastCheckedAt => dateTime().nullable()();
+  RealColumn get lastAmount => real().nullable()();
+  TextColumn get accountRef =>
+      text().nullable()(); // reserved for Phase 5 (unused)
+  DateTimeColumn get closedAt => dateTime().nullable()();
+  TextColumn get closedHow => text().nullable()(); // 'paid_off' | 'early'
 
   @override
   Set<Column> get primaryKey => {id};
@@ -467,6 +494,39 @@ class LocalPayAllocations extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Per-month payment, missed, and skipped records for [LocalSubscriptions]
+/// (`V3.4a`, schema v17).
+///
+/// Unique on `(subscriptionId, dueOn)` (`dueOn` & `paidOn` are `'YYYY-MM-DD'`
+/// calendar date strings). Shared commitments sync rows via
+/// `commitment_payment_updated` / `commitment_payment_deleted`; commitments
+/// with `isPrivate == true` write rows strictly locally and never touch
+/// [LocalOutboxEvents]. Included automatically in `.covebackup` snapshots via
+/// [AppDatabase.allTables].
+@TableIndex(
+  name: 'idx_local_commitment_payments_sub',
+  columns: {#subscriptionId},
+)
+class LocalCommitmentPayments extends Table {
+  TextColumn get id => text()();
+  TextColumn get subscriptionId => text()();
+  TextColumn get dueOn => text()(); // 'YYYY-MM-DD'
+  TextColumn get state => text()(); // 'paid' | 'missed' | 'skipped'
+  TextColumn get paidOn => text().nullable()(); // 'YYYY-MM-DD'
+  RealColumn get amount => real().nullable()();
+  TextColumn get source => text()(); // 'exact' | 'inferred' | 'auto'
+  TextColumn get markedBy => text().nullable()();
+  DateTimeColumn get markedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {subscriptionId, dueOn},
+      ];
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -547,6 +607,7 @@ class FirstRunCounts {
   LocalIncomeReceipts,
   LocalMoneyDateMarks,
   LocalPayAllocations,
+  LocalCommitmentPayments,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -628,7 +689,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 16;
+  static const int currentSchemaVersion = 17;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -817,9 +878,365 @@ class AppDatabase extends _$AppDatabase {
               'CREATE INDEX IF NOT EXISTS idx_local_pay_allocations_home ON local_pay_allocations (home_id);',
             );
           }
+          if (from < 17 && to >= 17) {
+            final subColsRows = await customSelect(
+              "PRAGMA table_info('local_subscriptions');",
+            ).get();
+            final existingSubCols = subColsRows
+                .map((r) => r.data['name']?.toString() ?? '')
+                .toSet();
+            Future<void> addSubColumnIfMissing(
+              GeneratedColumn<Object> col,
+            ) async {
+              if (!existingSubCols.contains(col.$name)) {
+                await m.addColumn(localSubscriptions, col);
+              }
+            }
+
+            await addSubColumnIfMissing(localSubscriptions.kind);
+            await addSubColumnIfMissing(localSubscriptions.loanType);
+            await addSubColumnIfMissing(localSubscriptions.lender);
+            await addSubColumnIfMissing(localSubscriptions.dueDay);
+            await addSubColumnIfMissing(localSubscriptions.markedHow);
+            await addSubColumnIfMissing(localSubscriptions.whoPays);
+            await addSubColumnIfMissing(localSubscriptions.splitJson);
+            await addSubColumnIfMissing(localSubscriptions.remindDaysBefore);
+            await addSubColumnIfMissing(localSubscriptions.firstEmiMonth);
+            await addSubColumnIfMissing(localSubscriptions.loanAmount);
+            await addSubColumnIfMissing(localSubscriptions.interestRate);
+            await addSubColumnIfMissing(localSubscriptions.interestKind);
+            await addSubColumnIfMissing(localSubscriptions.boughtFor);
+            await addSubColumnIfMissing(localSubscriptions.loanAccountLast4);
+            await addSubColumnIfMissing(localSubscriptions.orderNumber);
+            await addSubColumnIfMissing(localSubscriptions.lastCheckedAt);
+            await addSubColumnIfMissing(localSubscriptions.lastAmount);
+            await addSubColumnIfMissing(localSubscriptions.accountRef);
+            await addSubColumnIfMissing(localSubscriptions.closedAt);
+            await addSubColumnIfMissing(localSubscriptions.closedHow);
+
+            final existingPaymentTable = await customSelect(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='local_commitment_payments';",
+            ).get();
+            if (existingPaymentTable.isEmpty) {
+              await m.createTable(localCommitmentPayments);
+            }
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_commitment_payments_sub ON local_commitment_payments (subscription_id);',
+            );
+            await _backfillCommitmentsV17();
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
+
+  /// Non-destructive schema v17 migration back-fill (`V3.4a` item 2):
+  /// - Never touches `next_billing_date`, `paid_installments`, `amount`, or any
+  ///   column read by v2.
+  /// - Leaves savings / SIP commitments untouched (`kind IS NULL`, 0 payments).
+  /// - Populates `kind`, `loan_type`, `lender`, `due_day`, `marked_how`,
+  ///   `who_pays`, and `first_emi_month`, and inserts inferred `'paid'` rows
+  ///   into `local_commitment_payments` for existing loans.
+  Future<void> _backfillCommitmentsV17() async {
+    final homeRows = await customSelect(
+      'SELECT id, created_by FROM local_homes;',
+    ).get();
+    final homeCreators = <String, String>{
+      for (final r in homeRows)
+        if (r.data['id'] != null && r.data['created_by'] != null)
+          r.data['id'].toString(): r.data['created_by'].toString(),
+    };
+
+    final rawSubs = await customSelect(
+      '''
+      SELECT
+        id,
+        home_id,
+        name,
+        amount,
+        billing_cycle,
+        next_billing_date,
+        category,
+        is_active,
+        is_private,
+        created_by,
+        created_at,
+        end_date,
+        paid_by,
+        financed_through,
+        total_installments,
+        paid_installments
+      FROM local_subscriptions
+      ORDER BY id ASC;
+      ''',
+    ).get();
+
+    DateTime decodeEpochSeconds(Object? raw) {
+      if (raw is int) {
+        return DateTime.fromMillisecondsSinceEpoch(raw * 1000);
+      }
+      if (raw is num) {
+        return DateTime.fromMillisecondsSinceEpoch(raw.toInt() * 1000);
+      }
+      if (raw is String) {
+        final parsedInt = int.tryParse(raw);
+        if (parsedInt != null) {
+          return DateTime.fromMillisecondsSinceEpoch(parsedInt * 1000);
+        }
+        final parsedDt = DateTime.tryParse(raw);
+        if (parsedDt != null) return parsedDt;
+      }
+      return DateTime.fromMillisecondsSinceEpoch(0);
+    }
+
+    for (final row in rawSubs) {
+      final data = row.data;
+      final id = data['id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      final homeId = data['home_id']?.toString() ?? '';
+      final input = LegacySubscriptionBackfillInput(
+        id: id,
+        homeId: homeId,
+        name: data['name']?.toString() ?? '',
+        amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+        billingCycle: data['billing_cycle']?.toString() ?? 'monthly',
+        nextBillingDate: decodeEpochSeconds(data['next_billing_date']),
+        category: data['category'] as String?,
+        isActive: (data['is_active'] as num?)?.toInt() != 0 &&
+            data['is_active'] != false,
+        isPrivate: (data['is_private'] as num?)?.toInt() == 1 ||
+            data['is_private'] == true,
+        createdBy: data['created_by'] as String?,
+        createdAt: decodeEpochSeconds(data['created_at']),
+        endDate: data['end_date'] != null
+            ? decodeEpochSeconds(data['end_date'])
+            : null,
+        paidBy: data['paid_by'] as String?,
+        financedThrough: data['financed_through'] as String?,
+        totalInstallments: (data['total_installments'] as num?)?.toInt(),
+        paidInstallments: (data['paid_installments'] as num?)?.toInt(),
+        homeCreatorId: homeCreators[homeId],
+      );
+
+      final plan = classifyLegacySubscriptionForV17(input);
+      if (plan.isSavingsLeftAlone) {
+        continue;
+      }
+
+      await customStatement(
+        '''
+        UPDATE local_subscriptions
+        SET
+          kind = ?1,
+          loan_type = ?2,
+          lender = ?3,
+          due_day = ?4,
+          marked_how = ?5,
+          who_pays = ?6,
+          first_emi_month = ?7
+        WHERE id = ?8 AND kind IS NULL;
+        ''',
+        <Object?>[
+          plan.kind?.wireValue,
+          plan.loanType?.wireValue,
+          plan.lender,
+          plan.dueDay,
+          plan.markedHow?.wireValue,
+          plan.whoPays?.wireValue,
+          plan.firstEmiMonth,
+          id,
+        ],
+      );
+
+      for (final p in plan.inferredPayments) {
+        final markedAtSec = p.markedAtUtc.millisecondsSinceEpoch ~/ 1000;
+        await customStatement(
+          '''
+          INSERT OR IGNORE INTO local_commitment_payments (
+            id,
+            subscription_id,
+            due_on,
+            state,
+            paid_on,
+            amount,
+            source,
+            marked_by,
+            marked_at
+          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9);
+          ''',
+          <Object?>[
+            p.id,
+            p.subscriptionId,
+            p.dueOn,
+            p.state,
+            p.paidOn,
+            p.amount,
+            p.source,
+            p.markedBy,
+            markedAtSec,
+          ],
+        );
+      }
+    }
+  }
+
+  // --- LOCAL COMMITMENT PAYMENTS (v3 Bills & Loans, schema v17, synced/private) ---
+
+  Future<LocalSubscription?> getSubscriptionById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalSubscription?>.value(null);
+    }
+    return (select(localSubscriptions)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalCommitmentPayment>> getCommitmentPayments(
+    String subscriptionId,
+  ) {
+    if (_isClosed || subscriptionId.isEmpty) {
+      return Future<List<LocalCommitmentPayment>>.value(
+        const <LocalCommitmentPayment>[],
+      );
+    }
+    return (select(localCommitmentPayments)
+          ..where((t) => t.subscriptionId.equals(subscriptionId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.dueOn),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalCommitmentPayment?> getCommitmentPaymentByDueOn(
+    String subscriptionId,
+    String dueOn,
+  ) {
+    if (_isClosed || subscriptionId.isEmpty || dueOn.isEmpty) {
+      return Future<LocalCommitmentPayment?>.value(null);
+    }
+    return (select(localCommitmentPayments)
+          ..where(
+            (t) =>
+                t.subscriptionId.equals(subscriptionId) &
+                t.dueOn.equals(dueOn),
+          ))
+        .getSingleOrNull();
+  }
+
+  Future<LocalCommitmentPayment?> getCommitmentPaymentById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalCommitmentPayment?>.value(null);
+    }
+    return (select(localCommitmentPayments)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalCommitmentPayment>> getCommitmentPaymentsForHome(
+    String homeId, {
+    String? currentUserId,
+  }) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalCommitmentPayment>>.value(
+        const <LocalCommitmentPayment>[],
+      );
+    }
+    final visibilityPredicate = currentUserId != null
+        ? (localSubscriptions.isPrivate.equals(false) |
+            localSubscriptions.createdBy.equals(currentUserId))
+        : localSubscriptions.isPrivate.equals(false);
+    final query = select(localCommitmentPayments).join([
+      innerJoin(
+        localSubscriptions,
+        localSubscriptions.id.equalsExp(localCommitmentPayments.subscriptionId),
+      ),
+    ])
+      ..where(localSubscriptions.homeId.equals(homeId) & visibilityPredicate)
+      ..orderBy([
+        OrderingTerm.asc(localCommitmentPayments.subscriptionId),
+        OrderingTerm.asc(localCommitmentPayments.dueOn),
+      ]);
+    return query.get().then(
+          (rows) => rows
+              .map((r) => r.readTable(localCommitmentPayments))
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<LocalCommitmentPayment>> watchCommitmentPayments(
+    String subscriptionId,
+  ) {
+    if (_isClosed || subscriptionId.isEmpty) {
+      return Stream<List<LocalCommitmentPayment>>.value(
+        const <LocalCommitmentPayment>[],
+      );
+    }
+    return Stream<List<LocalCommitmentPayment>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getCommitmentPayments(subscriptionId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onTable(localCommitmentPayments),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Stream<List<LocalCommitmentPayment>> watchCommitmentPaymentsForHome(
+    String homeId, {
+    String? currentUserId,
+  }) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalCommitmentPayment>>.value(
+        const <LocalCommitmentPayment>[],
+      );
+    }
+    return Stream<List<LocalCommitmentPayment>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getCommitmentPaymentsForHome(
+            homeId,
+            currentUserId: currentUserId,
+          );
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onAllTables([
+          localCommitmentPayments,
+          localSubscriptions,
+        ]),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
 
   // --- LOCAL MONEY DATE MARKS & PAY ALLOCATIONS (v3 Reports & Payday, schema v16, synced) ---
 
@@ -2119,7 +2536,9 @@ class AppDatabase extends _$AppDatabase {
           'money_date_mark_deleted',
           'pay_allocation_created',
           'pay_allocation_updated',
-          'pay_allocation_deleted'
+          'pay_allocation_deleted',
+          'commitment_payment_updated',
+          'commitment_payment_deleted'
         )) AS activity_count,
         (
           SELECT CASE WHEN (

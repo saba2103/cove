@@ -10,10 +10,13 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../auth/auth_controller.dart';
 import '../expenses/expense_controller.dart';
 import '../profile/preferences_controller.dart';
+import '../../v3/commitments/v3_commitments.dart';
 import 'commitment_models.dart';
 
 class SubscriptionController {
   final Ref ref;
+  final Map<String, CommitmentMutationResult> _lastMarkPaidResults =
+      <String, CommitmentMutationResult>{};
 
   SubscriptionController(this.ref);
 
@@ -163,9 +166,19 @@ class SubscriptionController {
         ? currency
         : (existing?.currency ?? ref.read(currencyPreferenceProvider).code);
     final resolvedPaidBy = paidBy ?? existing?.paidBy ?? userId;
+    final preservedDueDay = existing?.dueDay != null
+        ? nextBillingDate.toLocal().day
+        : null;
+    final preservedLender = financedThrough ?? existing?.lender;
+    final preservedLastAmount = (existing?.kind ==
+                CommitmentKind.subscription.wireValue &&
+            existing != null &&
+            (amount - existing.amount).abs() >= 0.005)
+        ? existing.amount
+        : existing?.lastAmount;
 
     if (isPrivate) {
-      // Direct local SQLite write only
+      // Direct local SQLite write only (preserving schema v17 fields)
       await (_db.update(_db.localSubscriptions)..where((t) => t.id.equals(id)))
           .write(
         LocalSubscriptionsCompanion(
@@ -182,31 +195,66 @@ class SubscriptionController {
           financedThrough: Value(financedThrough),
           totalInstallments: Value(totalInstallments),
           paidInstallments: Value(paidInstallments),
+          dueDay: existing?.dueDay != null
+              ? Value(preservedDueDay)
+              : const Value.absent(),
+          lender: existing?.lender != null || financedThrough != null
+              ? Value(preservedLender)
+              : const Value.absent(),
+          lastAmount: preservedLastAmount != existing?.lastAmount
+              ? Value(preservedLastAmount)
+              : const Value.absent(),
         ),
       );
     } else {
-      // Shared update via Sync Engine
+      // Shared update via Sync Engine (preserving schema v17 fields when present)
+      final nowUtc = clock.now().toUtc();
       final emit = ref.read(coveEmitActionProvider);
+      final Map<String, dynamic> payload = existing != null
+          ? CommitmentsController.encodeSubscriptionPayload(
+              sub: existing.copyWith(
+                homeId: homeId,
+                name: name,
+                amount: amount,
+                currency: resolvedCurrency,
+                billingCycle: billingCycle,
+                nextBillingDate: nextBillingDate,
+                category: Value(category),
+                isActive: true,
+                isPrivate: false,
+                endDate: Value(endDate),
+                paidBy: Value(resolvedPaidBy),
+                financedThrough: Value(financedThrough),
+                totalInstallments: Value(totalInstallments),
+                paidInstallments: Value(paidInstallments),
+                dueDay: Value(preservedDueDay),
+                lender: Value(preservedLender),
+                lastAmount: Value(preservedLastAmount),
+              ),
+              updatedAtUtc: nowUtc,
+              updatedBy: userId,
+            )
+          : <String, dynamic>{
+              'id': id,
+              'home_id': homeId,
+              'name': name,
+              'amount': amount,
+              'currency': resolvedCurrency,
+              'billing_cycle': billingCycle,
+              'next_billing_date': nextBillingDate.toIso8601String(),
+              'category': category,
+              'is_active': true,
+              'is_private': false,
+              'created_by': userId,
+              'end_date': endDate?.toIso8601String(),
+              'paid_by': resolvedPaidBy,
+              'financed_through': financedThrough,
+              'total_installments': totalInstallments,
+              'paid_installments': paidInstallments,
+            };
       await emit(
         eventType: 'subscription_updated',
-        payload: {
-          'id': id,
-          'home_id': homeId,
-          'name': name,
-          'amount': amount,
-          'currency': resolvedCurrency,
-          'billing_cycle': billingCycle,
-          'next_billing_date': nextBillingDate.toIso8601String(),
-          'category': category,
-          'is_active': true,
-          'is_private': false,
-          'created_by': userId,
-          'end_date': endDate?.toIso8601String(),
-          'paid_by': resolvedPaidBy,
-          'financed_through': financedThrough,
-          'total_installments': totalInstallments,
-          'paid_installments': paidInstallments,
-        },
+        payload: payload,
       );
     }
   }
@@ -262,7 +310,13 @@ class SubscriptionController {
   }
 
   /// Advances next billing date by 1 billing cycle, increments paid installments if EMI,
-  /// completes EMI if reached total installments, and optionally records payment to Expenses.
+  /// completes EMI if reached total installments, writes a [LocalCommitmentPayments]
+  /// row via [CommitmentsController.markCommitmentPaid], and optionally records
+  /// payment to Expenses.
+  ///
+  /// Both v2 (`SubscriptionController.renewOrPaySubscription`) and v3
+  /// (`CommitmentsController.markCommitmentPaid`) share the exact same payment
+  /// and commitment mutation path so both feature flags stay in lockstep.
   /// Returns the created expense ID when [logExpense] is true, or `null` otherwise.
   Future<String?> renewOrPaySubscription(
     String id, {
@@ -272,68 +326,34 @@ class SubscriptionController {
     final homeId = _activeHomeId;
     if (homeId == null) throw StateError('No active home selected.');
 
-    final sub = await (_db.select(_db.localSubscriptions)..where((t) => t.id.equals(id))).getSingleOrNull();
+    final sub = await (_db.select(_db.localSubscriptions)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
     if (sub == null) return null;
 
-    final cycleMonths = getBillingCycleMonths(sub.billingCycle);
-    final currentNext = sub.nextBillingDate.toLocal();
-    final advancedNext = DateTime(
-      currentNext.year,
-      currentNext.month + cycleMonths,
-      currentNext.day,
-    );
+    final markResult = await ref
+        .read(commitmentsControllerProvider)
+        .markCommitmentPaid(
+          id: id,
+          isPrivateOverride: isPrivate,
+        );
+    _lastMarkPaidResults[id] = markResult;
 
-    final isEmi = sub.endDate != null || (sub.totalInstallments != null && sub.totalInstallments! > 0);
-    int? newPaid;
-    bool newIsActive = sub.isActive;
-
-    if (isEmi) {
-      final total = sub.totalInstallments ?? 12;
-      final currentPaid = sub.paidInstallments ?? 0;
-      newPaid = currentPaid + 1;
-      if (newPaid >= total) {
-        newPaid = total;
-        newIsActive = false; // Completed
-      }
-    }
-
-    if (isPrivate) {
-      await (_db.update(_db.localSubscriptions)..where((t) => t.id.equals(id))).write(
-        LocalSubscriptionsCompanion(
-          nextBillingDate: Value(advancedNext),
-          paidInstallments: Value(newPaid),
-          isActive: Value(newIsActive),
-        ),
-      );
-    } else {
-      final emit = ref.read(coveEmitActionProvider);
-      await emit(
-        eventType: 'subscription_updated',
-        payload: {
-          'id': id,
-          'home_id': homeId,
-          'name': sub.name,
-          'amount': sub.amount,
-          'currency': sub.currency,
-          'billing_cycle': sub.billingCycle,
-          'next_billing_date': advancedNext.toIso8601String(),
-          'category': sub.category,
-          'is_active': newIsActive,
-          'is_private': false,
-          'created_by': sub.createdBy,
-          'end_date': sub.endDate?.toIso8601String(),
-          'paid_by': sub.paidBy,
-          'financed_through': sub.financedThrough,
-          'total_installments': sub.totalInstallments,
-          'paid_installments': newPaid,
-        },
-      );
-    }
+    final updatedSub = await _db.getSubscriptionById(id);
+    final isEmi = sub.kind == CommitmentKind.loan.wireValue ||
+        sub.endDate != null ||
+        (sub.totalInstallments != null && sub.totalInstallments! > 0);
+    final int? newPaid = isEmi
+        ? (updatedSub?.paidInstallments ??
+            ((sub.paidInstallments ?? 0) + 1)
+                .clamp(0, sub.totalInstallments ?? 12))
+        : null;
 
     if (logExpense) {
       final expenseCtrl = ref.read(expenseControllerProvider);
       final payer = sub.paidBy ?? _currentUser?.id ?? 'me';
-      final isSplit = payer == 'split' || payer == '50/50' || payer == 'split_50_50';
+      final isSplit =
+          payer == 'split' || payer == '50/50' || payer == 'split_50_50';
       final visibility = isPrivate
           ? ExpenseVisibility.privateToMe
           : (isSplit ? ExpenseVisibility.shared : ExpenseVisibility.shared);
@@ -359,6 +379,28 @@ class SubscriptionController {
     return null;
   }
 
+  /// Reverses the most recent [renewOrPaySubscription] call for [id] (removing
+  /// the [LocalCommitmentPayments] row, restoring `nextBillingDate`, and
+  /// restoring `paidInstallments` / `isActive`).
+  Future<void> undoLastRenewOrPay(
+    String id, {
+    LocalSubscription? fallbackBeforeMark,
+  }) async {
+    final cached = _lastMarkPaidResults.remove(id);
+    if (cached != null) {
+      await cached.undo();
+      return;
+    }
+    if (fallbackBeforeMark != null) {
+      await ref.read(commitmentsControllerProvider).undoMarkCommitmentPaid(
+            subscriptionBeforeMark: fallbackBeforeMark,
+            dueOn: formatCommitmentDateKey(
+              fallbackBeforeMark.nextBillingDate.toLocal(),
+            ),
+          );
+    }
+  }
+
   /// Forecloses/precloses an EMI: marks all remaining installments as paid and marks isActive = false.
   /// Optionally logs the full payoff amount as an expense.
   /// Returns the created expense ID when [logExpense] is true, or `null` otherwise.
@@ -378,37 +420,15 @@ class SubscriptionController {
     final remainingInstallments = (total - currentPaid).clamp(0, total);
     final payoffAmount = remainingInstallments * sub.amount;
 
-    if (isPrivate) {
-      await (_db.update(_db.localSubscriptions)..where((t) => t.id.equals(id))).write(
-        LocalSubscriptionsCompanion(
-          paidInstallments: Value(total),
-          isActive: const Value(false),
-        ),
-      );
-    } else {
-      final emit = ref.read(coveEmitActionProvider);
-      await emit(
-        eventType: 'subscription_updated',
-        payload: {
-          'id': id,
-          'home_id': homeId,
-          'name': sub.name,
-          'amount': sub.amount,
-          'currency': sub.currency,
-          'billing_cycle': sub.billingCycle,
-          'next_billing_date': sub.nextBillingDate.toIso8601String(),
-          'category': sub.category,
-          'is_active': false,
-          'is_private': false,
-          'created_by': sub.createdBy,
-          'end_date': sub.endDate?.toIso8601String(),
-          'paid_by': sub.paidBy,
-          'financed_through': sub.financedThrough,
-          'total_installments': total,
-          'paid_installments': total,
-        },
-      );
-    }
+    final closeResult = await ref
+        .read(commitmentsControllerProvider)
+        .closeCommitment(
+          id: id,
+          how: CommitmentClosedHow.paidOff,
+          isPrivateOverride: isPrivate,
+          totalInstallmentsOverride: total,
+        );
+    _lastMarkPaidResults[id] = closeResult;
 
     if (logExpense && payoffAmount > 0) {
       final expenseCtrl = ref.read(expenseControllerProvider);
@@ -443,12 +463,15 @@ class SubscriptionController {
     final homeId = _activeHomeId ?? sub?.homeId;
     if (homeId == null) throw StateError('No active home selected.');
 
-    // 1. Immediately record tombstone and delete locally
+    // 1. Immediately record tombstone and delete locally (including child payment rows)
     try {
       await _db.recordTombstone(id, 'subscription');
       if (isPrivate) {
         await _db.deletePetTagsForRecord('commitment', id);
       }
+      await (_db.delete(_db.localCommitmentPayments)
+            ..where((t) => t.subscriptionId.equals(id)))
+          .go();
       await (_db.delete(_db.localSubscriptions)..where((t) => t.id.equals(id))).go();
     } catch (_) {}
 

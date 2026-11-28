@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
+import '../../v3/commitments/commitment_backfill.dart';
+import '../../v3/commitments/commitment_data.dart';
 import '../../v3/income/income_data.dart';
 import '../../v3/reports/report_data.dart';
 import '../../v3/spends/budget_months.dart';
@@ -104,6 +106,8 @@ class LocalStateStoreImpl implements LocalStateStore {
         'pay_allocation_created',
         'pay_allocation_updated',
         'pay_allocation_deleted',
+        'commitment_payment_updated',
+        'commitment_payment_deleted',
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -402,53 +406,271 @@ class LocalStateStoreImpl implements LocalStateStore {
           await db.clearCompletedListItems(homeId, targetListId);
           break;
 
-        // --- SUBSCRIPTIONS ---
+        // --- SUBSCRIPTIONS & V3 COMMITMENTS (schema v17) ---
         case 'subscription_added':
         case 'subscription_updated':
-          final subId = payload['id'] as String;
-          if (await db.isTombstoned(subId)) break;
+          final subId = payload['id'] as String?;
+          if (subId == null || subId.isEmpty) break;
 
-          final nextDateStr = payload['next_billing_date'] as String?;
-          final nextDate = nextDateStr != null
-              ? DateTime.tryParse(nextDateStr) ?? timestamp
-              : timestamp;
-          final endDateStr = payload['end_date'] as String?;
-          final endDate = endDateStr != null ? DateTime.tryParse(endDateStr) : null;
+          final rawUpdatedAt = payload['updated_at'] as String?;
+          final incomingUpdatedAt = (rawUpdatedAt != null
+                      ? DateTime.tryParse(rawUpdatedAt)
+                      : null)
+                  ?.toUtc() ??
+              timestamp.toUtc();
+          final incomingUpdatedBy =
+              (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['updated_by'] as String).trim()
+                  : authorId;
 
-          var currencyVal = (payload['currency'] as String?)?.trim();
-          if (currencyVal == null || currencyVal.isEmpty || currencyVal == 'USD') {
-            final home = await (db.select(db.localHomes)..where((t) => t.id.equals(homeId))).getSingleOrNull();
-            if (home != null && home.currency.isNotEmpty) {
-              currencyVal = home.currency;
-            } else {
-              currencyVal ??= 'USD';
+          final existingSubTomb = await db.getTombstone(subId);
+          if (existingSubTomb != null) {
+            final allowRestore = payload['restored_after_delete'] == true &&
+                !isCommitmentBlockedByTombstone(
+                  tombstoneDeletedAt: existingSubTomb.deletedAt,
+                  incomingUpdatedAt: incomingUpdatedAt,
+                );
+            if (!allowRestore) break;
+            await db.clearTombstone(subId);
+          }
+
+          final existingSub = await db.getSubscriptionById(subId);
+          var subRowWins = true;
+          if (existingSub != null && rawUpdatedAt != null) {
+            final latestApplied = await _latestSubscriptionUpdatedMeta(
+              homeId: homeId,
+              subscriptionId: subId,
+              excludeEventId: eventId,
+            );
+            if (latestApplied != null &&
+                !shouldIncomingCommitmentWin(
+                  existingUpdatedAt: latestApplied.updatedAt,
+                  existingUpdatedBy: latestApplied.updatedBy,
+                  incomingUpdatedAt: incomingUpdatedAt,
+                  incomingUpdatedBy: incomingUpdatedBy,
+                )) {
+              subRowWins = false;
             }
           }
 
-          await db.into(db.localSubscriptions).insertOnConflictUpdate(
-                LocalSubscriptionsCompanion.insert(
-                  id: subId,
-                  homeId: homeId,
-                  name: (payload['name'] as String?) ?? '',
-                  amount: (payload['amount'] as num?)?.toDouble() ?? 0.0,
-                  currency: Value(currencyVal),
-                  billingCycle:
-                      Value((payload['billing_cycle'] as String?) ?? 'monthly'),
-                  nextBillingDate: nextDate,
-                  category: Value(payload['category'] as String?),
-                  isActive: Value((payload['is_active'] as bool?) ?? true),
-                  isPrivate: Value((payload['is_private'] as bool?) ?? false),
-                  createdBy: Value((payload['created_by'] as String?) ?? authorId),
-                  createdAt: timestamp,
-                  endDate: Value(endDate),
-                  paidBy: Value((payload['paid_by'] as String?) ??
+          if (subRowWins) {
+            final nextDateStr = payload['next_billing_date'] as String?;
+            final nextDate = nextDateStr != null
+                ? DateTime.tryParse(nextDateStr) ??
+                    (existingSub?.nextBillingDate ?? timestamp)
+                : (existingSub?.nextBillingDate ?? timestamp);
+            final hasEndDate = payload.containsKey('end_date');
+            final endDateStr = payload['end_date'] as String?;
+            final endDate = hasEndDate
+                ? (endDateStr != null ? DateTime.tryParse(endDateStr) : null)
+                : existingSub?.endDate;
+
+            var currencyVal = (payload['currency'] as String?)?.trim();
+            if (currencyVal == null ||
+                currencyVal.isEmpty ||
+                currencyVal == 'USD') {
+              final home = await (db.select(db.localHomes)
+                    ..where((t) => t.id.equals(homeId)))
+                  .getSingleOrNull();
+              if (home != null && home.currency.isNotEmpty) {
+                currencyVal = home.currency;
+              } else {
+                currencyVal ??= existingSub?.currency ?? 'USD';
+              }
+            }
+
+            final rawCreatedAt = payload['created_at'] as String?;
+            final createdAt = (rawCreatedAt != null
+                        ? DateTime.tryParse(rawCreatedAt)
+                        : null) ??
+                existingSub?.createdAt ??
+                timestamp;
+
+            final hasKind = payload.containsKey('kind');
+            final resolvedKind = hasKind
+                ? CommitmentKind.tryFromWire(payload['kind'] as String?)
+                    ?.wireValue
+                : existingSub?.kind;
+            final hasLoanType = payload.containsKey('loan_type');
+            final resolvedLoanType = hasLoanType
+                ? CommitmentLoanType.tryFromWire(
+                    payload['loan_type'] as String?,
+                  )?.wireValue
+                : existingSub?.loanType;
+            final resolvedLender = payload.containsKey('lender')
+                ? (payload['lender'] as String?)?.trim()
+                : existingSub?.lender;
+            final resolvedDueDay = payload.containsKey('due_day')
+                ? (payload['due_day'] as num?)?.toInt()
+                : existingSub?.dueDay;
+            final resolvedMarkedHow = payload.containsKey('marked_how')
+                ? CommitmentMarkedHow.tryFromWire(
+                    payload['marked_how'] as String?,
+                  )?.wireValue
+                : existingSub?.markedHow;
+            final resolvedWhoPays = payload.containsKey('who_pays')
+                ? CommitmentWhoPays.tryFromWire(
+                    payload['who_pays'] as String?,
+                  )?.wireValue
+                : existingSub?.whoPays;
+            final resolvedSplitJson = payload.containsKey('split_json')
+                ? payload['split_json'] as String?
+                : existingSub?.splitJson;
+            final resolvedRemindDays = payload.containsKey('remind_days_before')
+                ? (payload['remind_days_before'] as num?)?.toInt()
+                : existingSub?.remindDaysBefore;
+            final resolvedFirstEmiMonth =
+                payload.containsKey('first_emi_month')
+                    ? payload['first_emi_month'] as String?
+                    : existingSub?.firstEmiMonth;
+            final resolvedLoanAmount = payload.containsKey('loan_amount')
+                ? (payload['loan_amount'] as num?)?.toDouble()
+                : existingSub?.loanAmount;
+            final resolvedInterestRate = payload.containsKey('interest_rate')
+                ? (payload['interest_rate'] as num?)?.toDouble()
+                : existingSub?.interestRate;
+            final resolvedInterestKind = payload.containsKey('interest_kind')
+                ? CommitmentInterestKind.tryFromWire(
+                    payload['interest_kind'] as String?,
+                  )?.wireValue
+                : existingSub?.interestKind;
+            final resolvedBoughtFor = payload.containsKey('bought_for')
+                ? (payload['bought_for'] as num?)?.toDouble()
+                : existingSub?.boughtFor;
+            String? resolvedLast4 = existingSub?.loanAccountLast4;
+            if (payload.containsKey('loan_account_last4')) {
+              final rawL4 = payload['loan_account_last4'] as String?;
+              try {
+                resolvedLast4 = sanitizeLoanAccountLast4(rawL4);
+              } catch (_) {
+                resolvedLast4 = null;
+              }
+            }
+            final resolvedOrderNumber = payload.containsKey('order_number')
+                ? payload['order_number'] as String?
+                : existingSub?.orderNumber;
+            final resolvedLastCheckedAt = payload.containsKey('last_checked_at')
+                ? (payload['last_checked_at'] != null
+                    ? DateTime.tryParse(payload['last_checked_at'].toString())
+                    : null)
+                : existingSub?.lastCheckedAt;
+            final resolvedLastAmount = payload.containsKey('last_amount')
+                ? (payload['last_amount'] as num?)?.toDouble()
+                : existingSub?.lastAmount;
+            final resolvedAccountRef = payload.containsKey('account_ref')
+                ? payload['account_ref'] as String?
+                : existingSub?.accountRef;
+            final resolvedClosedAt = payload.containsKey('closed_at')
+                ? (payload['closed_at'] != null
+                    ? DateTime.tryParse(payload['closed_at'].toString())
+                    : null)
+                : existingSub?.closedAt;
+            final resolvedClosedHow = payload.containsKey('closed_how')
+                ? CommitmentClosedHow.tryFromWire(
+                    payload['closed_how'] as String?,
+                  )?.wireValue
+                : existingSub?.closedHow;
+
+            await db.into(db.localSubscriptions).insertOnConflictUpdate(
+                  LocalSubscriptionsCompanion.insert(
+                    id: subId,
+                    homeId: homeId,
+                    name: (payload['name'] as String?) ??
+                        existingSub?.name ??
+                        '',
+                    amount: (payload['amount'] as num?)?.toDouble() ??
+                        existingSub?.amount ??
+                        0.0,
+                    currency: Value(currencyVal),
+                    billingCycle: Value(
+                      (payload['billing_cycle'] as String?) ??
+                          existingSub?.billingCycle ??
+                          'monthly',
+                    ),
+                    nextBillingDate: nextDate,
+                    category: Value(
+                      payload.containsKey('category')
+                          ? payload['category'] as String?
+                          : existingSub?.category,
+                    ),
+                    isActive: Value(
+                      (payload['is_active'] as bool?) ??
+                          existingSub?.isActive ??
+                          true,
+                    ),
+                    isPrivate: Value(
+                      (payload['is_private'] as bool?) ??
+                          existingSub?.isPrivate ??
+                          false,
+                    ),
+                    createdBy: Value(
                       (payload['created_by'] as String?) ??
-                      authorId),
-                  financedThrough: Value(payload['financed_through'] as String?),
-                  totalInstallments: Value(payload['total_installments'] as int?),
-                  paidInstallments: Value(payload['paid_installments'] as int?),
-                ),
+                          existingSub?.createdBy ??
+                          authorId,
+                    ),
+                    createdAt: createdAt,
+                    endDate: Value(endDate),
+                    paidBy: Value(
+                      (payload['paid_by'] as String?) ??
+                          existingSub?.paidBy ??
+                          (payload['created_by'] as String?) ??
+                          authorId,
+                    ),
+                    financedThrough: Value(
+                      payload.containsKey('financed_through')
+                          ? payload['financed_through'] as String?
+                          : existingSub?.financedThrough,
+                    ),
+                    totalInstallments: Value(
+                      payload.containsKey('total_installments')
+                          ? (payload['total_installments'] as num?)?.toInt()
+                          : existingSub?.totalInstallments,
+                    ),
+                    paidInstallments: Value(
+                      payload.containsKey('paid_installments')
+                          ? (payload['paid_installments'] as num?)?.toInt()
+                          : existingSub?.paidInstallments,
+                    ),
+                    kind: Value(resolvedKind),
+                    loanType: Value(resolvedLoanType),
+                    lender: Value(
+                      (resolvedLender != null && resolvedLender.isNotEmpty)
+                          ? resolvedLender
+                          : null,
+                    ),
+                    dueDay: Value(resolvedDueDay),
+                    markedHow: Value(resolvedMarkedHow),
+                    whoPays: Value(resolvedWhoPays),
+                    splitJson: Value(resolvedSplitJson),
+                    remindDaysBefore: Value(resolvedRemindDays),
+                    firstEmiMonth: Value(resolvedFirstEmiMonth),
+                    loanAmount: Value(resolvedLoanAmount),
+                    interestRate: Value(resolvedInterestRate),
+                    interestKind: Value(resolvedInterestKind),
+                    boughtFor: Value(resolvedBoughtFor),
+                    loanAccountLast4: Value(resolvedLast4),
+                    orderNumber: Value(resolvedOrderNumber),
+                    lastCheckedAt: Value(resolvedLastCheckedAt),
+                    lastAmount: Value(resolvedLastAmount),
+                    accountRef: Value(resolvedAccountRef),
+                    closedAt: Value(resolvedClosedAt),
+                    closedHow: Value(resolvedClosedHow),
+                  ),
+                );
+          }
+
+          final rawPayments = payload['upserted_payments'];
+          if (rawPayments is List) {
+            for (final rawItem in rawPayments) {
+              if (rawItem is! Map) continue;
+              await _applyCommitmentPaymentUpsertPayload(
+                payload: Map<String, dynamic>.from(rawItem),
+                fallbackSubscriptionId: subId,
+                timestamp: timestamp,
+                authorId: authorId,
               );
+            }
+          }
           break;
 
         case 'subscription_cancelled':
@@ -469,10 +691,78 @@ class LocalStateStoreImpl implements LocalStateStore {
 
         case 'subscription_deleted':
           final deleteId = payload['id'] as String;
-          await db.recordTombstone(deleteId, 'subscription');
+          final rawSubDelAt = payload['deleted_at'] as String?;
+          final subDelAt = (rawSubDelAt != null
+                      ? DateTime.tryParse(rawSubDelAt)
+                      : null)
+                  ?.toUtc() ??
+              timestamp.toUtc();
+          await db.recordTombstone(
+            deleteId,
+            'subscription',
+            deletedAt: subDelAt,
+          );
           await db.deletePetTagsForRecord('commitment', deleteId);
+          await (db.delete(db.localCommitmentPayments)
+                ..where((t) => t.subscriptionId.equals(deleteId)))
+              .go();
           await (db.delete(db.localSubscriptions)
                 ..where((t) => t.id.equals(deleteId)))
+              .go();
+          break;
+
+        case 'commitment_payment_updated':
+          await _applyCommitmentPaymentUpsertPayload(
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
+          break;
+
+        case 'commitment_payment_deleted':
+          final pSubId = payload['subscription_id'] as String?;
+          final pDueOn = payload['due_on'] as String?;
+          if (pSubId == null ||
+              pSubId.isEmpty ||
+              pDueOn == null ||
+              !isValidCommitmentDateKey(pDueOn)) {
+            break;
+          }
+          final rawDelAt =
+              (payload['deleted_at'] ?? payload['marked_at']) as String?;
+          final deletedAt = (rawDelAt != null
+                      ? DateTime.tryParse(rawDelAt)
+                      : null)
+                  ?.toUtc() ??
+              timestamp.toUtc();
+
+          final existingPay = await db.getCommitmentPaymentByDueOn(
+            pSubId,
+            pDueOn,
+          );
+          if (!shouldCommitmentDeleteApply(
+            existingUpdatedAt: existingPay?.markedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final payTombId = commitmentPaymentTombstoneId(pSubId, pDueOn);
+          final existingTomb = await db.getTombstone(payTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+          await db.recordTombstone(
+            payTombId,
+            'commitment_payment',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localCommitmentPayments)
+                ..where(
+                  (t) =>
+                      t.subscriptionId.equals(pSubId) & t.dueOn.equals(pDueOn),
+                ))
               .go();
           break;
 
@@ -2066,9 +2356,144 @@ class LocalStateStoreImpl implements LocalStateStore {
     return postCommit;
   }
 
+  Future<({DateTime updatedAt, String updatedBy})?>
+      _latestSubscriptionUpdatedMeta({
+    required String homeId,
+    required String subscriptionId,
+    String? excludeEventId,
+  }) async {
+    final rows = await (db.select(db.localActivityEvents)
+          ..where(
+            (t) =>
+                t.homeId.equals(homeId) &
+                t.eventType.isIn(const [
+                  'subscription_added',
+                  'subscription_updated',
+                ]),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
+    ({DateTime updatedAt, String updatedBy})? best;
+    for (final row in rows) {
+      if (excludeEventId != null && row.id == excludeEventId) continue;
+      try {
+        final decoded = jsonDecode(row.payloadJson);
+        if (decoded is! Map) continue;
+        if (decoded['id'] != subscriptionId) continue;
+        final rawAt = decoded['updated_at'] as String?;
+        if (rawAt == null) continue;
+        final parsedAt = DateTime.tryParse(rawAt)?.toUtc();
+        if (parsedAt == null) continue;
+        final by = (decoded['updated_by'] as String?)?.trim().isNotEmpty == true
+            ? (decoded['updated_by'] as String).trim()
+            : row.actorId;
+        if (best == null ||
+            shouldIncomingCommitmentWin(
+              existingUpdatedAt: best.updatedAt,
+              existingUpdatedBy: best.updatedBy,
+              incomingUpdatedAt: parsedAt,
+              incomingUpdatedBy: by,
+            )) {
+          best = (updatedAt: parsedAt, updatedBy: by);
+        }
+      } catch (_) {}
+    }
+    return best;
+  }
+
+  Future<void> _applyCommitmentPaymentUpsertPayload({
+    required Map<String, dynamic> payload,
+    String? fallbackSubscriptionId,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final subId =
+        (payload['subscription_id'] as String?) ?? fallbackSubscriptionId;
+    final dueOn = payload['due_on'] as String?;
+    final stateObj =
+        CommitmentPaymentState.tryFromWire(payload['state'] as String?);
+    if (subId == null ||
+        subId.isEmpty ||
+        dueOn == null ||
+        !isValidCommitmentDateKey(dueOn) ||
+        stateObj == null) {
+      return;
+    }
+
+    // Never resurrect payments on a deleted parent subscription.
+    if (await db.isTombstoned(subId)) return;
+
+    final rawMarkedAt =
+        (payload['marked_at'] ?? payload['updated_at']) as String?;
+    final markedAt = (rawMarkedAt != null
+                ? DateTime.tryParse(rawMarkedAt)
+                : null)
+            ?.toUtc() ??
+        timestamp.toUtc();
+    final markedBy =
+        (payload['marked_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['marked_by'] as String).trim()
+            : authorId;
+
+    final payTombId = commitmentPaymentTombstoneId(subId, dueOn);
+    final existingTomb = await db.getTombstone(payTombId);
+    if (existingTomb != null) {
+      if (isCommitmentBlockedByTombstone(
+        tombstoneDeletedAt: existingTomb.deletedAt,
+        incomingUpdatedAt: markedAt,
+      )) {
+        return;
+      }
+      await db.clearTombstone(payTombId);
+    }
+
+    final existingRow = await db.getCommitmentPaymentByDueOn(subId, dueOn);
+    if (existingRow != null &&
+        !shouldIncomingCommitmentWin(
+          existingUpdatedAt: existingRow.markedAt,
+          existingUpdatedBy: existingRow.markedBy,
+          incomingUpdatedAt: markedAt,
+          incomingUpdatedBy: markedBy,
+        )) {
+      return;
+    }
+
+    final rawPaidOn = payload['paid_on'] as String?;
+    final cleanPaidOn =
+        (rawPaidOn != null && isValidCommitmentDateKey(rawPaidOn))
+            ? rawPaidOn
+            : null;
+    final rawAmt = (payload['amount'] as num?)?.toDouble();
+    final cleanAmt =
+        (rawAmt != null && rawAmt.isFinite && rawAmt > 0) ? rawAmt : null;
+    final sourceObj =
+        CommitmentPaymentSource.tryFromWire(payload['source'] as String?) ??
+            CommitmentPaymentSource.exact;
+    final incomingId = (payload['id'] as String?)?.trim();
+    final effectiveId = existingRow?.id ??
+        ((incomingId != null && incomingId.isNotEmpty)
+            ? incomingId
+            : 'cp_${subId}_$dueOn');
+
+    await db.into(db.localCommitmentPayments).insertOnConflictUpdate(
+          LocalCommitmentPaymentsCompanion.insert(
+            id: effectiveId,
+            subscriptionId: subId,
+            dueOn: dueOn,
+            state: stateObj.wireValue,
+            paidOn: Value(cleanPaidOn),
+            amount: Value(cleanAmt),
+            source: sourceObj.wireValue,
+            markedBy: Value(markedBy),
+            markedAt: markedAt,
+          ),
+        );
+  }
+
   @override
   Future<void> clearAll() async {
     await db.transaction(() async {
+      await db.delete(db.localCommitmentPayments).go();
       await db.delete(db.localMoneyDateMarks).go();
       await db.delete(db.localPayAllocations).go();
       await db.delete(db.localIncomeReceipts).go();

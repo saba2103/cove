@@ -1897,6 +1897,221 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loanTypeMeta = const VerificationMeta(
+    'loanType',
+  );
+  @override
+  late final GeneratedColumn<String> loanType = GeneratedColumn<String>(
+    'loan_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lenderMeta = const VerificationMeta('lender');
+  @override
+  late final GeneratedColumn<String> lender = GeneratedColumn<String>(
+    'lender',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+    'due_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _markedHowMeta = const VerificationMeta(
+    'markedHow',
+  );
+  @override
+  late final GeneratedColumn<String> markedHow = GeneratedColumn<String>(
+    'marked_how',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _whoPaysMeta = const VerificationMeta(
+    'whoPays',
+  );
+  @override
+  late final GeneratedColumn<String> whoPays = GeneratedColumn<String>(
+    'who_pays',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _splitJsonMeta = const VerificationMeta(
+    'splitJson',
+  );
+  @override
+  late final GeneratedColumn<String> splitJson = GeneratedColumn<String>(
+    'split_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remindDaysBeforeMeta = const VerificationMeta(
+    'remindDaysBefore',
+  );
+  @override
+  late final GeneratedColumn<int> remindDaysBefore = GeneratedColumn<int>(
+    'remind_days_before',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _firstEmiMonthMeta = const VerificationMeta(
+    'firstEmiMonth',
+  );
+  @override
+  late final GeneratedColumn<String> firstEmiMonth = GeneratedColumn<String>(
+    'first_emi_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loanAmountMeta = const VerificationMeta(
+    'loanAmount',
+  );
+  @override
+  late final GeneratedColumn<double> loanAmount = GeneratedColumn<double>(
+    'loan_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _interestRateMeta = const VerificationMeta(
+    'interestRate',
+  );
+  @override
+  late final GeneratedColumn<double> interestRate = GeneratedColumn<double>(
+    'interest_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _interestKindMeta = const VerificationMeta(
+    'interestKind',
+  );
+  @override
+  late final GeneratedColumn<String> interestKind = GeneratedColumn<String>(
+    'interest_kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _boughtForMeta = const VerificationMeta(
+    'boughtFor',
+  );
+  @override
+  late final GeneratedColumn<double> boughtFor = GeneratedColumn<double>(
+    'bought_for',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loanAccountLast4Meta = const VerificationMeta(
+    'loanAccountLast4',
+  );
+  @override
+  late final GeneratedColumn<String> loanAccountLast4 = GeneratedColumn<String>(
+    'loan_account_last4',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _orderNumberMeta = const VerificationMeta(
+    'orderNumber',
+  );
+  @override
+  late final GeneratedColumn<String> orderNumber = GeneratedColumn<String>(
+    'order_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastCheckedAtMeta = const VerificationMeta(
+    'lastCheckedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastCheckedAt =
+      GeneratedColumn<DateTime>(
+        'last_checked_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastAmountMeta = const VerificationMeta(
+    'lastAmount',
+  );
+  @override
+  late final GeneratedColumn<double> lastAmount = GeneratedColumn<double>(
+    'last_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountRefMeta = const VerificationMeta(
+    'accountRef',
+  );
+  @override
+  late final GeneratedColumn<String> accountRef = GeneratedColumn<String>(
+    'account_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _closedAtMeta = const VerificationMeta(
+    'closedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> closedAt = GeneratedColumn<DateTime>(
+    'closed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _closedHowMeta = const VerificationMeta(
+    'closedHow',
+  );
+  @override
+  late final GeneratedColumn<String> closedHow = GeneratedColumn<String>(
+    'closed_how',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1916,6 +2131,26 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
     financedThrough,
     totalInstallments,
     paidInstallments,
+    kind,
+    loanType,
+    lender,
+    dueDay,
+    markedHow,
+    whoPays,
+    splitJson,
+    remindDaysBefore,
+    firstEmiMonth,
+    loanAmount,
+    interestRate,
+    interestKind,
+    boughtFor,
+    loanAccountLast4,
+    orderNumber,
+    lastCheckedAt,
+    lastAmount,
+    accountRef,
+    closedAt,
+    closedHow,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2055,6 +2290,147 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
         ),
       );
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('loan_type')) {
+      context.handle(
+        _loanTypeMeta,
+        loanType.isAcceptableOrUnknown(data['loan_type']!, _loanTypeMeta),
+      );
+    }
+    if (data.containsKey('lender')) {
+      context.handle(
+        _lenderMeta,
+        lender.isAcceptableOrUnknown(data['lender']!, _lenderMeta),
+      );
+    }
+    if (data.containsKey('due_day')) {
+      context.handle(
+        _dueDayMeta,
+        dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta),
+      );
+    }
+    if (data.containsKey('marked_how')) {
+      context.handle(
+        _markedHowMeta,
+        markedHow.isAcceptableOrUnknown(data['marked_how']!, _markedHowMeta),
+      );
+    }
+    if (data.containsKey('who_pays')) {
+      context.handle(
+        _whoPaysMeta,
+        whoPays.isAcceptableOrUnknown(data['who_pays']!, _whoPaysMeta),
+      );
+    }
+    if (data.containsKey('split_json')) {
+      context.handle(
+        _splitJsonMeta,
+        splitJson.isAcceptableOrUnknown(data['split_json']!, _splitJsonMeta),
+      );
+    }
+    if (data.containsKey('remind_days_before')) {
+      context.handle(
+        _remindDaysBeforeMeta,
+        remindDaysBefore.isAcceptableOrUnknown(
+          data['remind_days_before']!,
+          _remindDaysBeforeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('first_emi_month')) {
+      context.handle(
+        _firstEmiMonthMeta,
+        firstEmiMonth.isAcceptableOrUnknown(
+          data['first_emi_month']!,
+          _firstEmiMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('loan_amount')) {
+      context.handle(
+        _loanAmountMeta,
+        loanAmount.isAcceptableOrUnknown(data['loan_amount']!, _loanAmountMeta),
+      );
+    }
+    if (data.containsKey('interest_rate')) {
+      context.handle(
+        _interestRateMeta,
+        interestRate.isAcceptableOrUnknown(
+          data['interest_rate']!,
+          _interestRateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('interest_kind')) {
+      context.handle(
+        _interestKindMeta,
+        interestKind.isAcceptableOrUnknown(
+          data['interest_kind']!,
+          _interestKindMeta,
+        ),
+      );
+    }
+    if (data.containsKey('bought_for')) {
+      context.handle(
+        _boughtForMeta,
+        boughtFor.isAcceptableOrUnknown(data['bought_for']!, _boughtForMeta),
+      );
+    }
+    if (data.containsKey('loan_account_last4')) {
+      context.handle(
+        _loanAccountLast4Meta,
+        loanAccountLast4.isAcceptableOrUnknown(
+          data['loan_account_last4']!,
+          _loanAccountLast4Meta,
+        ),
+      );
+    }
+    if (data.containsKey('order_number')) {
+      context.handle(
+        _orderNumberMeta,
+        orderNumber.isAcceptableOrUnknown(
+          data['order_number']!,
+          _orderNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_checked_at')) {
+      context.handle(
+        _lastCheckedAtMeta,
+        lastCheckedAt.isAcceptableOrUnknown(
+          data['last_checked_at']!,
+          _lastCheckedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_amount')) {
+      context.handle(
+        _lastAmountMeta,
+        lastAmount.isAcceptableOrUnknown(data['last_amount']!, _lastAmountMeta),
+      );
+    }
+    if (data.containsKey('account_ref')) {
+      context.handle(
+        _accountRefMeta,
+        accountRef.isAcceptableOrUnknown(data['account_ref']!, _accountRefMeta),
+      );
+    }
+    if (data.containsKey('closed_at')) {
+      context.handle(
+        _closedAtMeta,
+        closedAt.isAcceptableOrUnknown(data['closed_at']!, _closedAtMeta),
+      );
+    }
+    if (data.containsKey('closed_how')) {
+      context.handle(
+        _closedHowMeta,
+        closedHow.isAcceptableOrUnknown(data['closed_how']!, _closedHowMeta),
+      );
+    }
     return context;
   }
 
@@ -2132,6 +2508,86 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
         DriftSqlType.int,
         data['${effectivePrefix}paid_installments'],
       ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      ),
+      loanType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}loan_type'],
+      ),
+      lender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lender'],
+      ),
+      dueDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due_day'],
+      ),
+      markedHow: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}marked_how'],
+      ),
+      whoPays: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}who_pays'],
+      ),
+      splitJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}split_json'],
+      ),
+      remindDaysBefore: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remind_days_before'],
+      ),
+      firstEmiMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}first_emi_month'],
+      ),
+      loanAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}loan_amount'],
+      ),
+      interestRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}interest_rate'],
+      ),
+      interestKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}interest_kind'],
+      ),
+      boughtFor: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}bought_for'],
+      ),
+      loanAccountLast4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}loan_account_last4'],
+      ),
+      orderNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}order_number'],
+      ),
+      lastCheckedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_checked_at'],
+      ),
+      lastAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}last_amount'],
+      ),
+      accountRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_ref'],
+      ),
+      closedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}closed_at'],
+      ),
+      closedHow: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}closed_how'],
+      ),
     );
   }
 
@@ -2160,6 +2616,26 @@ class LocalSubscription extends DataClass
   final String? financedThrough;
   final int? totalInstallments;
   final int? paidInstallments;
+  final String? kind;
+  final String? loanType;
+  final String? lender;
+  final int? dueDay;
+  final String? markedHow;
+  final String? whoPays;
+  final String? splitJson;
+  final int? remindDaysBefore;
+  final String? firstEmiMonth;
+  final double? loanAmount;
+  final double? interestRate;
+  final String? interestKind;
+  final double? boughtFor;
+  final String? loanAccountLast4;
+  final String? orderNumber;
+  final DateTime? lastCheckedAt;
+  final double? lastAmount;
+  final String? accountRef;
+  final DateTime? closedAt;
+  final String? closedHow;
   const LocalSubscription({
     required this.id,
     required this.homeId,
@@ -2178,6 +2654,26 @@ class LocalSubscription extends DataClass
     this.financedThrough,
     this.totalInstallments,
     this.paidInstallments,
+    this.kind,
+    this.loanType,
+    this.lender,
+    this.dueDay,
+    this.markedHow,
+    this.whoPays,
+    this.splitJson,
+    this.remindDaysBefore,
+    this.firstEmiMonth,
+    this.loanAmount,
+    this.interestRate,
+    this.interestKind,
+    this.boughtFor,
+    this.loanAccountLast4,
+    this.orderNumber,
+    this.lastCheckedAt,
+    this.lastAmount,
+    this.accountRef,
+    this.closedAt,
+    this.closedHow,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2212,6 +2708,66 @@ class LocalSubscription extends DataClass
     }
     if (!nullToAbsent || paidInstallments != null) {
       map['paid_installments'] = Variable<int>(paidInstallments);
+    }
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
+    }
+    if (!nullToAbsent || loanType != null) {
+      map['loan_type'] = Variable<String>(loanType);
+    }
+    if (!nullToAbsent || lender != null) {
+      map['lender'] = Variable<String>(lender);
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
+    }
+    if (!nullToAbsent || markedHow != null) {
+      map['marked_how'] = Variable<String>(markedHow);
+    }
+    if (!nullToAbsent || whoPays != null) {
+      map['who_pays'] = Variable<String>(whoPays);
+    }
+    if (!nullToAbsent || splitJson != null) {
+      map['split_json'] = Variable<String>(splitJson);
+    }
+    if (!nullToAbsent || remindDaysBefore != null) {
+      map['remind_days_before'] = Variable<int>(remindDaysBefore);
+    }
+    if (!nullToAbsent || firstEmiMonth != null) {
+      map['first_emi_month'] = Variable<String>(firstEmiMonth);
+    }
+    if (!nullToAbsent || loanAmount != null) {
+      map['loan_amount'] = Variable<double>(loanAmount);
+    }
+    if (!nullToAbsent || interestRate != null) {
+      map['interest_rate'] = Variable<double>(interestRate);
+    }
+    if (!nullToAbsent || interestKind != null) {
+      map['interest_kind'] = Variable<String>(interestKind);
+    }
+    if (!nullToAbsent || boughtFor != null) {
+      map['bought_for'] = Variable<double>(boughtFor);
+    }
+    if (!nullToAbsent || loanAccountLast4 != null) {
+      map['loan_account_last4'] = Variable<String>(loanAccountLast4);
+    }
+    if (!nullToAbsent || orderNumber != null) {
+      map['order_number'] = Variable<String>(orderNumber);
+    }
+    if (!nullToAbsent || lastCheckedAt != null) {
+      map['last_checked_at'] = Variable<DateTime>(lastCheckedAt);
+    }
+    if (!nullToAbsent || lastAmount != null) {
+      map['last_amount'] = Variable<double>(lastAmount);
+    }
+    if (!nullToAbsent || accountRef != null) {
+      map['account_ref'] = Variable<String>(accountRef);
+    }
+    if (!nullToAbsent || closedAt != null) {
+      map['closed_at'] = Variable<DateTime>(closedAt);
+    }
+    if (!nullToAbsent || closedHow != null) {
+      map['closed_how'] = Variable<String>(closedHow);
     }
     return map;
   }
@@ -2249,6 +2805,64 @@ class LocalSubscription extends DataClass
       paidInstallments: paidInstallments == null && nullToAbsent
           ? const Value.absent()
           : Value(paidInstallments),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+      loanType: loanType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loanType),
+      lender: lender == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lender),
+      dueDay: dueDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueDay),
+      markedHow: markedHow == null && nullToAbsent
+          ? const Value.absent()
+          : Value(markedHow),
+      whoPays: whoPays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(whoPays),
+      splitJson: splitJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(splitJson),
+      remindDaysBefore: remindDaysBefore == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remindDaysBefore),
+      firstEmiMonth: firstEmiMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstEmiMonth),
+      loanAmount: loanAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loanAmount),
+      interestRate: interestRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(interestRate),
+      interestKind: interestKind == null && nullToAbsent
+          ? const Value.absent()
+          : Value(interestKind),
+      boughtFor: boughtFor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(boughtFor),
+      loanAccountLast4: loanAccountLast4 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loanAccountLast4),
+      orderNumber: orderNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(orderNumber),
+      lastCheckedAt: lastCheckedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastCheckedAt),
+      lastAmount: lastAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAmount),
+      accountRef: accountRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountRef),
+      closedAt: closedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(closedAt),
+      closedHow: closedHow == null && nullToAbsent
+          ? const Value.absent()
+          : Value(closedHow),
     );
   }
 
@@ -2275,6 +2889,26 @@ class LocalSubscription extends DataClass
       financedThrough: serializer.fromJson<String?>(json['financedThrough']),
       totalInstallments: serializer.fromJson<int?>(json['totalInstallments']),
       paidInstallments: serializer.fromJson<int?>(json['paidInstallments']),
+      kind: serializer.fromJson<String?>(json['kind']),
+      loanType: serializer.fromJson<String?>(json['loanType']),
+      lender: serializer.fromJson<String?>(json['lender']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
+      markedHow: serializer.fromJson<String?>(json['markedHow']),
+      whoPays: serializer.fromJson<String?>(json['whoPays']),
+      splitJson: serializer.fromJson<String?>(json['splitJson']),
+      remindDaysBefore: serializer.fromJson<int?>(json['remindDaysBefore']),
+      firstEmiMonth: serializer.fromJson<String?>(json['firstEmiMonth']),
+      loanAmount: serializer.fromJson<double?>(json['loanAmount']),
+      interestRate: serializer.fromJson<double?>(json['interestRate']),
+      interestKind: serializer.fromJson<String?>(json['interestKind']),
+      boughtFor: serializer.fromJson<double?>(json['boughtFor']),
+      loanAccountLast4: serializer.fromJson<String?>(json['loanAccountLast4']),
+      orderNumber: serializer.fromJson<String?>(json['orderNumber']),
+      lastCheckedAt: serializer.fromJson<DateTime?>(json['lastCheckedAt']),
+      lastAmount: serializer.fromJson<double?>(json['lastAmount']),
+      accountRef: serializer.fromJson<String?>(json['accountRef']),
+      closedAt: serializer.fromJson<DateTime?>(json['closedAt']),
+      closedHow: serializer.fromJson<String?>(json['closedHow']),
     );
   }
   @override
@@ -2298,6 +2932,26 @@ class LocalSubscription extends DataClass
       'financedThrough': serializer.toJson<String?>(financedThrough),
       'totalInstallments': serializer.toJson<int?>(totalInstallments),
       'paidInstallments': serializer.toJson<int?>(paidInstallments),
+      'kind': serializer.toJson<String?>(kind),
+      'loanType': serializer.toJson<String?>(loanType),
+      'lender': serializer.toJson<String?>(lender),
+      'dueDay': serializer.toJson<int?>(dueDay),
+      'markedHow': serializer.toJson<String?>(markedHow),
+      'whoPays': serializer.toJson<String?>(whoPays),
+      'splitJson': serializer.toJson<String?>(splitJson),
+      'remindDaysBefore': serializer.toJson<int?>(remindDaysBefore),
+      'firstEmiMonth': serializer.toJson<String?>(firstEmiMonth),
+      'loanAmount': serializer.toJson<double?>(loanAmount),
+      'interestRate': serializer.toJson<double?>(interestRate),
+      'interestKind': serializer.toJson<String?>(interestKind),
+      'boughtFor': serializer.toJson<double?>(boughtFor),
+      'loanAccountLast4': serializer.toJson<String?>(loanAccountLast4),
+      'orderNumber': serializer.toJson<String?>(orderNumber),
+      'lastCheckedAt': serializer.toJson<DateTime?>(lastCheckedAt),
+      'lastAmount': serializer.toJson<double?>(lastAmount),
+      'accountRef': serializer.toJson<String?>(accountRef),
+      'closedAt': serializer.toJson<DateTime?>(closedAt),
+      'closedHow': serializer.toJson<String?>(closedHow),
     };
   }
 
@@ -2319,6 +2973,26 @@ class LocalSubscription extends DataClass
     Value<String?> financedThrough = const Value.absent(),
     Value<int?> totalInstallments = const Value.absent(),
     Value<int?> paidInstallments = const Value.absent(),
+    Value<String?> kind = const Value.absent(),
+    Value<String?> loanType = const Value.absent(),
+    Value<String?> lender = const Value.absent(),
+    Value<int?> dueDay = const Value.absent(),
+    Value<String?> markedHow = const Value.absent(),
+    Value<String?> whoPays = const Value.absent(),
+    Value<String?> splitJson = const Value.absent(),
+    Value<int?> remindDaysBefore = const Value.absent(),
+    Value<String?> firstEmiMonth = const Value.absent(),
+    Value<double?> loanAmount = const Value.absent(),
+    Value<double?> interestRate = const Value.absent(),
+    Value<String?> interestKind = const Value.absent(),
+    Value<double?> boughtFor = const Value.absent(),
+    Value<String?> loanAccountLast4 = const Value.absent(),
+    Value<String?> orderNumber = const Value.absent(),
+    Value<DateTime?> lastCheckedAt = const Value.absent(),
+    Value<double?> lastAmount = const Value.absent(),
+    Value<String?> accountRef = const Value.absent(),
+    Value<DateTime?> closedAt = const Value.absent(),
+    Value<String?> closedHow = const Value.absent(),
   }) => LocalSubscription(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -2343,6 +3017,34 @@ class LocalSubscription extends DataClass
     paidInstallments: paidInstallments.present
         ? paidInstallments.value
         : this.paidInstallments,
+    kind: kind.present ? kind.value : this.kind,
+    loanType: loanType.present ? loanType.value : this.loanType,
+    lender: lender.present ? lender.value : this.lender,
+    dueDay: dueDay.present ? dueDay.value : this.dueDay,
+    markedHow: markedHow.present ? markedHow.value : this.markedHow,
+    whoPays: whoPays.present ? whoPays.value : this.whoPays,
+    splitJson: splitJson.present ? splitJson.value : this.splitJson,
+    remindDaysBefore: remindDaysBefore.present
+        ? remindDaysBefore.value
+        : this.remindDaysBefore,
+    firstEmiMonth: firstEmiMonth.present
+        ? firstEmiMonth.value
+        : this.firstEmiMonth,
+    loanAmount: loanAmount.present ? loanAmount.value : this.loanAmount,
+    interestRate: interestRate.present ? interestRate.value : this.interestRate,
+    interestKind: interestKind.present ? interestKind.value : this.interestKind,
+    boughtFor: boughtFor.present ? boughtFor.value : this.boughtFor,
+    loanAccountLast4: loanAccountLast4.present
+        ? loanAccountLast4.value
+        : this.loanAccountLast4,
+    orderNumber: orderNumber.present ? orderNumber.value : this.orderNumber,
+    lastCheckedAt: lastCheckedAt.present
+        ? lastCheckedAt.value
+        : this.lastCheckedAt,
+    lastAmount: lastAmount.present ? lastAmount.value : this.lastAmount,
+    accountRef: accountRef.present ? accountRef.value : this.accountRef,
+    closedAt: closedAt.present ? closedAt.value : this.closedAt,
+    closedHow: closedHow.present ? closedHow.value : this.closedHow,
   );
   LocalSubscription copyWithCompanion(LocalSubscriptionsCompanion data) {
     return LocalSubscription(
@@ -2373,6 +3075,46 @@ class LocalSubscription extends DataClass
       paidInstallments: data.paidInstallments.present
           ? data.paidInstallments.value
           : this.paidInstallments,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      loanType: data.loanType.present ? data.loanType.value : this.loanType,
+      lender: data.lender.present ? data.lender.value : this.lender,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      markedHow: data.markedHow.present ? data.markedHow.value : this.markedHow,
+      whoPays: data.whoPays.present ? data.whoPays.value : this.whoPays,
+      splitJson: data.splitJson.present ? data.splitJson.value : this.splitJson,
+      remindDaysBefore: data.remindDaysBefore.present
+          ? data.remindDaysBefore.value
+          : this.remindDaysBefore,
+      firstEmiMonth: data.firstEmiMonth.present
+          ? data.firstEmiMonth.value
+          : this.firstEmiMonth,
+      loanAmount: data.loanAmount.present
+          ? data.loanAmount.value
+          : this.loanAmount,
+      interestRate: data.interestRate.present
+          ? data.interestRate.value
+          : this.interestRate,
+      interestKind: data.interestKind.present
+          ? data.interestKind.value
+          : this.interestKind,
+      boughtFor: data.boughtFor.present ? data.boughtFor.value : this.boughtFor,
+      loanAccountLast4: data.loanAccountLast4.present
+          ? data.loanAccountLast4.value
+          : this.loanAccountLast4,
+      orderNumber: data.orderNumber.present
+          ? data.orderNumber.value
+          : this.orderNumber,
+      lastCheckedAt: data.lastCheckedAt.present
+          ? data.lastCheckedAt.value
+          : this.lastCheckedAt,
+      lastAmount: data.lastAmount.present
+          ? data.lastAmount.value
+          : this.lastAmount,
+      accountRef: data.accountRef.present
+          ? data.accountRef.value
+          : this.accountRef,
+      closedAt: data.closedAt.present ? data.closedAt.value : this.closedAt,
+      closedHow: data.closedHow.present ? data.closedHow.value : this.closedHow,
     );
   }
 
@@ -2395,13 +3137,33 @@ class LocalSubscription extends DataClass
           ..write('paidBy: $paidBy, ')
           ..write('financedThrough: $financedThrough, ')
           ..write('totalInstallments: $totalInstallments, ')
-          ..write('paidInstallments: $paidInstallments')
+          ..write('paidInstallments: $paidInstallments, ')
+          ..write('kind: $kind, ')
+          ..write('loanType: $loanType, ')
+          ..write('lender: $lender, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('markedHow: $markedHow, ')
+          ..write('whoPays: $whoPays, ')
+          ..write('splitJson: $splitJson, ')
+          ..write('remindDaysBefore: $remindDaysBefore, ')
+          ..write('firstEmiMonth: $firstEmiMonth, ')
+          ..write('loanAmount: $loanAmount, ')
+          ..write('interestRate: $interestRate, ')
+          ..write('interestKind: $interestKind, ')
+          ..write('boughtFor: $boughtFor, ')
+          ..write('loanAccountLast4: $loanAccountLast4, ')
+          ..write('orderNumber: $orderNumber, ')
+          ..write('lastCheckedAt: $lastCheckedAt, ')
+          ..write('lastAmount: $lastAmount, ')
+          ..write('accountRef: $accountRef, ')
+          ..write('closedAt: $closedAt, ')
+          ..write('closedHow: $closedHow')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     homeId,
     name,
@@ -2419,7 +3181,27 @@ class LocalSubscription extends DataClass
     financedThrough,
     totalInstallments,
     paidInstallments,
-  );
+    kind,
+    loanType,
+    lender,
+    dueDay,
+    markedHow,
+    whoPays,
+    splitJson,
+    remindDaysBefore,
+    firstEmiMonth,
+    loanAmount,
+    interestRate,
+    interestKind,
+    boughtFor,
+    loanAccountLast4,
+    orderNumber,
+    lastCheckedAt,
+    lastAmount,
+    accountRef,
+    closedAt,
+    closedHow,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2440,7 +3222,27 @@ class LocalSubscription extends DataClass
           other.paidBy == this.paidBy &&
           other.financedThrough == this.financedThrough &&
           other.totalInstallments == this.totalInstallments &&
-          other.paidInstallments == this.paidInstallments);
+          other.paidInstallments == this.paidInstallments &&
+          other.kind == this.kind &&
+          other.loanType == this.loanType &&
+          other.lender == this.lender &&
+          other.dueDay == this.dueDay &&
+          other.markedHow == this.markedHow &&
+          other.whoPays == this.whoPays &&
+          other.splitJson == this.splitJson &&
+          other.remindDaysBefore == this.remindDaysBefore &&
+          other.firstEmiMonth == this.firstEmiMonth &&
+          other.loanAmount == this.loanAmount &&
+          other.interestRate == this.interestRate &&
+          other.interestKind == this.interestKind &&
+          other.boughtFor == this.boughtFor &&
+          other.loanAccountLast4 == this.loanAccountLast4 &&
+          other.orderNumber == this.orderNumber &&
+          other.lastCheckedAt == this.lastCheckedAt &&
+          other.lastAmount == this.lastAmount &&
+          other.accountRef == this.accountRef &&
+          other.closedAt == this.closedAt &&
+          other.closedHow == this.closedHow);
 }
 
 class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
@@ -2461,6 +3263,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
   final Value<String?> financedThrough;
   final Value<int?> totalInstallments;
   final Value<int?> paidInstallments;
+  final Value<String?> kind;
+  final Value<String?> loanType;
+  final Value<String?> lender;
+  final Value<int?> dueDay;
+  final Value<String?> markedHow;
+  final Value<String?> whoPays;
+  final Value<String?> splitJson;
+  final Value<int?> remindDaysBefore;
+  final Value<String?> firstEmiMonth;
+  final Value<double?> loanAmount;
+  final Value<double?> interestRate;
+  final Value<String?> interestKind;
+  final Value<double?> boughtFor;
+  final Value<String?> loanAccountLast4;
+  final Value<String?> orderNumber;
+  final Value<DateTime?> lastCheckedAt;
+  final Value<double?> lastAmount;
+  final Value<String?> accountRef;
+  final Value<DateTime?> closedAt;
+  final Value<String?> closedHow;
   final Value<int> rowid;
   const LocalSubscriptionsCompanion({
     this.id = const Value.absent(),
@@ -2480,6 +3302,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     this.financedThrough = const Value.absent(),
     this.totalInstallments = const Value.absent(),
     this.paidInstallments = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.loanType = const Value.absent(),
+    this.lender = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.markedHow = const Value.absent(),
+    this.whoPays = const Value.absent(),
+    this.splitJson = const Value.absent(),
+    this.remindDaysBefore = const Value.absent(),
+    this.firstEmiMonth = const Value.absent(),
+    this.loanAmount = const Value.absent(),
+    this.interestRate = const Value.absent(),
+    this.interestKind = const Value.absent(),
+    this.boughtFor = const Value.absent(),
+    this.loanAccountLast4 = const Value.absent(),
+    this.orderNumber = const Value.absent(),
+    this.lastCheckedAt = const Value.absent(),
+    this.lastAmount = const Value.absent(),
+    this.accountRef = const Value.absent(),
+    this.closedAt = const Value.absent(),
+    this.closedHow = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalSubscriptionsCompanion.insert({
@@ -2500,6 +3342,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     this.financedThrough = const Value.absent(),
     this.totalInstallments = const Value.absent(),
     this.paidInstallments = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.loanType = const Value.absent(),
+    this.lender = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.markedHow = const Value.absent(),
+    this.whoPays = const Value.absent(),
+    this.splitJson = const Value.absent(),
+    this.remindDaysBefore = const Value.absent(),
+    this.firstEmiMonth = const Value.absent(),
+    this.loanAmount = const Value.absent(),
+    this.interestRate = const Value.absent(),
+    this.interestKind = const Value.absent(),
+    this.boughtFor = const Value.absent(),
+    this.loanAccountLast4 = const Value.absent(),
+    this.orderNumber = const Value.absent(),
+    this.lastCheckedAt = const Value.absent(),
+    this.lastAmount = const Value.absent(),
+    this.accountRef = const Value.absent(),
+    this.closedAt = const Value.absent(),
+    this.closedHow = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -2525,6 +3387,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     Expression<String>? financedThrough,
     Expression<int>? totalInstallments,
     Expression<int>? paidInstallments,
+    Expression<String>? kind,
+    Expression<String>? loanType,
+    Expression<String>? lender,
+    Expression<int>? dueDay,
+    Expression<String>? markedHow,
+    Expression<String>? whoPays,
+    Expression<String>? splitJson,
+    Expression<int>? remindDaysBefore,
+    Expression<String>? firstEmiMonth,
+    Expression<double>? loanAmount,
+    Expression<double>? interestRate,
+    Expression<String>? interestKind,
+    Expression<double>? boughtFor,
+    Expression<String>? loanAccountLast4,
+    Expression<String>? orderNumber,
+    Expression<DateTime>? lastCheckedAt,
+    Expression<double>? lastAmount,
+    Expression<String>? accountRef,
+    Expression<DateTime>? closedAt,
+    Expression<String>? closedHow,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2545,6 +3427,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
       if (financedThrough != null) 'financed_through': financedThrough,
       if (totalInstallments != null) 'total_installments': totalInstallments,
       if (paidInstallments != null) 'paid_installments': paidInstallments,
+      if (kind != null) 'kind': kind,
+      if (loanType != null) 'loan_type': loanType,
+      if (lender != null) 'lender': lender,
+      if (dueDay != null) 'due_day': dueDay,
+      if (markedHow != null) 'marked_how': markedHow,
+      if (whoPays != null) 'who_pays': whoPays,
+      if (splitJson != null) 'split_json': splitJson,
+      if (remindDaysBefore != null) 'remind_days_before': remindDaysBefore,
+      if (firstEmiMonth != null) 'first_emi_month': firstEmiMonth,
+      if (loanAmount != null) 'loan_amount': loanAmount,
+      if (interestRate != null) 'interest_rate': interestRate,
+      if (interestKind != null) 'interest_kind': interestKind,
+      if (boughtFor != null) 'bought_for': boughtFor,
+      if (loanAccountLast4 != null) 'loan_account_last4': loanAccountLast4,
+      if (orderNumber != null) 'order_number': orderNumber,
+      if (lastCheckedAt != null) 'last_checked_at': lastCheckedAt,
+      if (lastAmount != null) 'last_amount': lastAmount,
+      if (accountRef != null) 'account_ref': accountRef,
+      if (closedAt != null) 'closed_at': closedAt,
+      if (closedHow != null) 'closed_how': closedHow,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2567,6 +3469,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     Value<String?>? financedThrough,
     Value<int?>? totalInstallments,
     Value<int?>? paidInstallments,
+    Value<String?>? kind,
+    Value<String?>? loanType,
+    Value<String?>? lender,
+    Value<int?>? dueDay,
+    Value<String?>? markedHow,
+    Value<String?>? whoPays,
+    Value<String?>? splitJson,
+    Value<int?>? remindDaysBefore,
+    Value<String?>? firstEmiMonth,
+    Value<double?>? loanAmount,
+    Value<double?>? interestRate,
+    Value<String?>? interestKind,
+    Value<double?>? boughtFor,
+    Value<String?>? loanAccountLast4,
+    Value<String?>? orderNumber,
+    Value<DateTime?>? lastCheckedAt,
+    Value<double?>? lastAmount,
+    Value<String?>? accountRef,
+    Value<DateTime?>? closedAt,
+    Value<String?>? closedHow,
     Value<int>? rowid,
   }) {
     return LocalSubscriptionsCompanion(
@@ -2587,6 +3509,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
       financedThrough: financedThrough ?? this.financedThrough,
       totalInstallments: totalInstallments ?? this.totalInstallments,
       paidInstallments: paidInstallments ?? this.paidInstallments,
+      kind: kind ?? this.kind,
+      loanType: loanType ?? this.loanType,
+      lender: lender ?? this.lender,
+      dueDay: dueDay ?? this.dueDay,
+      markedHow: markedHow ?? this.markedHow,
+      whoPays: whoPays ?? this.whoPays,
+      splitJson: splitJson ?? this.splitJson,
+      remindDaysBefore: remindDaysBefore ?? this.remindDaysBefore,
+      firstEmiMonth: firstEmiMonth ?? this.firstEmiMonth,
+      loanAmount: loanAmount ?? this.loanAmount,
+      interestRate: interestRate ?? this.interestRate,
+      interestKind: interestKind ?? this.interestKind,
+      boughtFor: boughtFor ?? this.boughtFor,
+      loanAccountLast4: loanAccountLast4 ?? this.loanAccountLast4,
+      orderNumber: orderNumber ?? this.orderNumber,
+      lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
+      lastAmount: lastAmount ?? this.lastAmount,
+      accountRef: accountRef ?? this.accountRef,
+      closedAt: closedAt ?? this.closedAt,
+      closedHow: closedHow ?? this.closedHow,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2645,6 +3587,66 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     if (paidInstallments.present) {
       map['paid_installments'] = Variable<int>(paidInstallments.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (loanType.present) {
+      map['loan_type'] = Variable<String>(loanType.value);
+    }
+    if (lender.present) {
+      map['lender'] = Variable<String>(lender.value);
+    }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
+    if (markedHow.present) {
+      map['marked_how'] = Variable<String>(markedHow.value);
+    }
+    if (whoPays.present) {
+      map['who_pays'] = Variable<String>(whoPays.value);
+    }
+    if (splitJson.present) {
+      map['split_json'] = Variable<String>(splitJson.value);
+    }
+    if (remindDaysBefore.present) {
+      map['remind_days_before'] = Variable<int>(remindDaysBefore.value);
+    }
+    if (firstEmiMonth.present) {
+      map['first_emi_month'] = Variable<String>(firstEmiMonth.value);
+    }
+    if (loanAmount.present) {
+      map['loan_amount'] = Variable<double>(loanAmount.value);
+    }
+    if (interestRate.present) {
+      map['interest_rate'] = Variable<double>(interestRate.value);
+    }
+    if (interestKind.present) {
+      map['interest_kind'] = Variable<String>(interestKind.value);
+    }
+    if (boughtFor.present) {
+      map['bought_for'] = Variable<double>(boughtFor.value);
+    }
+    if (loanAccountLast4.present) {
+      map['loan_account_last4'] = Variable<String>(loanAccountLast4.value);
+    }
+    if (orderNumber.present) {
+      map['order_number'] = Variable<String>(orderNumber.value);
+    }
+    if (lastCheckedAt.present) {
+      map['last_checked_at'] = Variable<DateTime>(lastCheckedAt.value);
+    }
+    if (lastAmount.present) {
+      map['last_amount'] = Variable<double>(lastAmount.value);
+    }
+    if (accountRef.present) {
+      map['account_ref'] = Variable<String>(accountRef.value);
+    }
+    if (closedAt.present) {
+      map['closed_at'] = Variable<DateTime>(closedAt.value);
+    }
+    if (closedHow.present) {
+      map['closed_how'] = Variable<String>(closedHow.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2671,6 +3673,26 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
           ..write('financedThrough: $financedThrough, ')
           ..write('totalInstallments: $totalInstallments, ')
           ..write('paidInstallments: $paidInstallments, ')
+          ..write('kind: $kind, ')
+          ..write('loanType: $loanType, ')
+          ..write('lender: $lender, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('markedHow: $markedHow, ')
+          ..write('whoPays: $whoPays, ')
+          ..write('splitJson: $splitJson, ')
+          ..write('remindDaysBefore: $remindDaysBefore, ')
+          ..write('firstEmiMonth: $firstEmiMonth, ')
+          ..write('loanAmount: $loanAmount, ')
+          ..write('interestRate: $interestRate, ')
+          ..write('interestKind: $interestKind, ')
+          ..write('boughtFor: $boughtFor, ')
+          ..write('loanAccountLast4: $loanAccountLast4, ')
+          ..write('orderNumber: $orderNumber, ')
+          ..write('lastCheckedAt: $lastCheckedAt, ')
+          ..write('lastAmount: $lastAmount, ')
+          ..write('accountRef: $accountRef, ')
+          ..write('closedAt: $closedAt, ')
+          ..write('closedHow: $closedHow, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13584,6 +14606,572 @@ class LocalPayAllocationsCompanion extends UpdateCompanion<LocalPayAllocation> {
   }
 }
 
+class $LocalCommitmentPaymentsTable extends LocalCommitmentPayments
+    with TableInfo<$LocalCommitmentPaymentsTable, LocalCommitmentPayment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalCommitmentPaymentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subscriptionIdMeta = const VerificationMeta(
+    'subscriptionId',
+  );
+  @override
+  late final GeneratedColumn<String> subscriptionId = GeneratedColumn<String>(
+    'subscription_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueOnMeta = const VerificationMeta('dueOn');
+  @override
+  late final GeneratedColumn<String> dueOn = GeneratedColumn<String>(
+    'due_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paidOnMeta = const VerificationMeta('paidOn');
+  @override
+  late final GeneratedColumn<String> paidOn = GeneratedColumn<String>(
+    'paid_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _markedByMeta = const VerificationMeta(
+    'markedBy',
+  );
+  @override
+  late final GeneratedColumn<String> markedBy = GeneratedColumn<String>(
+    'marked_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _markedAtMeta = const VerificationMeta(
+    'markedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> markedAt = GeneratedColumn<DateTime>(
+    'marked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    subscriptionId,
+    dueOn,
+    state,
+    paidOn,
+    amount,
+    source,
+    markedBy,
+    markedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_commitment_payments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalCommitmentPayment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('subscription_id')) {
+      context.handle(
+        _subscriptionIdMeta,
+        subscriptionId.isAcceptableOrUnknown(
+          data['subscription_id']!,
+          _subscriptionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_subscriptionIdMeta);
+    }
+    if (data.containsKey('due_on')) {
+      context.handle(
+        _dueOnMeta,
+        dueOn.isAcceptableOrUnknown(data['due_on']!, _dueOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueOnMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('paid_on')) {
+      context.handle(
+        _paidOnMeta,
+        paidOn.isAcceptableOrUnknown(data['paid_on']!, _paidOnMeta),
+      );
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('marked_by')) {
+      context.handle(
+        _markedByMeta,
+        markedBy.isAcceptableOrUnknown(data['marked_by']!, _markedByMeta),
+      );
+    }
+    if (data.containsKey('marked_at')) {
+      context.handle(
+        _markedAtMeta,
+        markedAt.isAcceptableOrUnknown(data['marked_at']!, _markedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_markedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {subscriptionId, dueOn},
+  ];
+  @override
+  LocalCommitmentPayment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalCommitmentPayment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      subscriptionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subscription_id'],
+      )!,
+      dueOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}due_on'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      paidOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paid_on'],
+      ),
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      markedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}marked_by'],
+      ),
+      markedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}marked_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalCommitmentPaymentsTable createAlias(String alias) {
+    return $LocalCommitmentPaymentsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalCommitmentPayment extends DataClass
+    implements Insertable<LocalCommitmentPayment> {
+  final String id;
+  final String subscriptionId;
+  final String dueOn;
+  final String state;
+  final String? paidOn;
+  final double? amount;
+  final String source;
+  final String? markedBy;
+  final DateTime markedAt;
+  const LocalCommitmentPayment({
+    required this.id,
+    required this.subscriptionId,
+    required this.dueOn,
+    required this.state,
+    this.paidOn,
+    this.amount,
+    required this.source,
+    this.markedBy,
+    required this.markedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['subscription_id'] = Variable<String>(subscriptionId);
+    map['due_on'] = Variable<String>(dueOn);
+    map['state'] = Variable<String>(state);
+    if (!nullToAbsent || paidOn != null) {
+      map['paid_on'] = Variable<String>(paidOn);
+    }
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<double>(amount);
+    }
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || markedBy != null) {
+      map['marked_by'] = Variable<String>(markedBy);
+    }
+    map['marked_at'] = Variable<DateTime>(markedAt);
+    return map;
+  }
+
+  LocalCommitmentPaymentsCompanion toCompanion(bool nullToAbsent) {
+    return LocalCommitmentPaymentsCompanion(
+      id: Value(id),
+      subscriptionId: Value(subscriptionId),
+      dueOn: Value(dueOn),
+      state: Value(state),
+      paidOn: paidOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidOn),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+      source: Value(source),
+      markedBy: markedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(markedBy),
+      markedAt: Value(markedAt),
+    );
+  }
+
+  factory LocalCommitmentPayment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalCommitmentPayment(
+      id: serializer.fromJson<String>(json['id']),
+      subscriptionId: serializer.fromJson<String>(json['subscriptionId']),
+      dueOn: serializer.fromJson<String>(json['dueOn']),
+      state: serializer.fromJson<String>(json['state']),
+      paidOn: serializer.fromJson<String?>(json['paidOn']),
+      amount: serializer.fromJson<double?>(json['amount']),
+      source: serializer.fromJson<String>(json['source']),
+      markedBy: serializer.fromJson<String?>(json['markedBy']),
+      markedAt: serializer.fromJson<DateTime>(json['markedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'subscriptionId': serializer.toJson<String>(subscriptionId),
+      'dueOn': serializer.toJson<String>(dueOn),
+      'state': serializer.toJson<String>(state),
+      'paidOn': serializer.toJson<String?>(paidOn),
+      'amount': serializer.toJson<double?>(amount),
+      'source': serializer.toJson<String>(source),
+      'markedBy': serializer.toJson<String?>(markedBy),
+      'markedAt': serializer.toJson<DateTime>(markedAt),
+    };
+  }
+
+  LocalCommitmentPayment copyWith({
+    String? id,
+    String? subscriptionId,
+    String? dueOn,
+    String? state,
+    Value<String?> paidOn = const Value.absent(),
+    Value<double?> amount = const Value.absent(),
+    String? source,
+    Value<String?> markedBy = const Value.absent(),
+    DateTime? markedAt,
+  }) => LocalCommitmentPayment(
+    id: id ?? this.id,
+    subscriptionId: subscriptionId ?? this.subscriptionId,
+    dueOn: dueOn ?? this.dueOn,
+    state: state ?? this.state,
+    paidOn: paidOn.present ? paidOn.value : this.paidOn,
+    amount: amount.present ? amount.value : this.amount,
+    source: source ?? this.source,
+    markedBy: markedBy.present ? markedBy.value : this.markedBy,
+    markedAt: markedAt ?? this.markedAt,
+  );
+  LocalCommitmentPayment copyWithCompanion(
+    LocalCommitmentPaymentsCompanion data,
+  ) {
+    return LocalCommitmentPayment(
+      id: data.id.present ? data.id.value : this.id,
+      subscriptionId: data.subscriptionId.present
+          ? data.subscriptionId.value
+          : this.subscriptionId,
+      dueOn: data.dueOn.present ? data.dueOn.value : this.dueOn,
+      state: data.state.present ? data.state.value : this.state,
+      paidOn: data.paidOn.present ? data.paidOn.value : this.paidOn,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      source: data.source.present ? data.source.value : this.source,
+      markedBy: data.markedBy.present ? data.markedBy.value : this.markedBy,
+      markedAt: data.markedAt.present ? data.markedAt.value : this.markedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalCommitmentPayment(')
+          ..write('id: $id, ')
+          ..write('subscriptionId: $subscriptionId, ')
+          ..write('dueOn: $dueOn, ')
+          ..write('state: $state, ')
+          ..write('paidOn: $paidOn, ')
+          ..write('amount: $amount, ')
+          ..write('source: $source, ')
+          ..write('markedBy: $markedBy, ')
+          ..write('markedAt: $markedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    subscriptionId,
+    dueOn,
+    state,
+    paidOn,
+    amount,
+    source,
+    markedBy,
+    markedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalCommitmentPayment &&
+          other.id == this.id &&
+          other.subscriptionId == this.subscriptionId &&
+          other.dueOn == this.dueOn &&
+          other.state == this.state &&
+          other.paidOn == this.paidOn &&
+          other.amount == this.amount &&
+          other.source == this.source &&
+          other.markedBy == this.markedBy &&
+          other.markedAt == this.markedAt);
+}
+
+class LocalCommitmentPaymentsCompanion
+    extends UpdateCompanion<LocalCommitmentPayment> {
+  final Value<String> id;
+  final Value<String> subscriptionId;
+  final Value<String> dueOn;
+  final Value<String> state;
+  final Value<String?> paidOn;
+  final Value<double?> amount;
+  final Value<String> source;
+  final Value<String?> markedBy;
+  final Value<DateTime> markedAt;
+  final Value<int> rowid;
+  const LocalCommitmentPaymentsCompanion({
+    this.id = const Value.absent(),
+    this.subscriptionId = const Value.absent(),
+    this.dueOn = const Value.absent(),
+    this.state = const Value.absent(),
+    this.paidOn = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.source = const Value.absent(),
+    this.markedBy = const Value.absent(),
+    this.markedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalCommitmentPaymentsCompanion.insert({
+    required String id,
+    required String subscriptionId,
+    required String dueOn,
+    required String state,
+    this.paidOn = const Value.absent(),
+    this.amount = const Value.absent(),
+    required String source,
+    this.markedBy = const Value.absent(),
+    required DateTime markedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       subscriptionId = Value(subscriptionId),
+       dueOn = Value(dueOn),
+       state = Value(state),
+       source = Value(source),
+       markedAt = Value(markedAt);
+  static Insertable<LocalCommitmentPayment> custom({
+    Expression<String>? id,
+    Expression<String>? subscriptionId,
+    Expression<String>? dueOn,
+    Expression<String>? state,
+    Expression<String>? paidOn,
+    Expression<double>? amount,
+    Expression<String>? source,
+    Expression<String>? markedBy,
+    Expression<DateTime>? markedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (subscriptionId != null) 'subscription_id': subscriptionId,
+      if (dueOn != null) 'due_on': dueOn,
+      if (state != null) 'state': state,
+      if (paidOn != null) 'paid_on': paidOn,
+      if (amount != null) 'amount': amount,
+      if (source != null) 'source': source,
+      if (markedBy != null) 'marked_by': markedBy,
+      if (markedAt != null) 'marked_at': markedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalCommitmentPaymentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? subscriptionId,
+    Value<String>? dueOn,
+    Value<String>? state,
+    Value<String?>? paidOn,
+    Value<double?>? amount,
+    Value<String>? source,
+    Value<String?>? markedBy,
+    Value<DateTime>? markedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalCommitmentPaymentsCompanion(
+      id: id ?? this.id,
+      subscriptionId: subscriptionId ?? this.subscriptionId,
+      dueOn: dueOn ?? this.dueOn,
+      state: state ?? this.state,
+      paidOn: paidOn ?? this.paidOn,
+      amount: amount ?? this.amount,
+      source: source ?? this.source,
+      markedBy: markedBy ?? this.markedBy,
+      markedAt: markedAt ?? this.markedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (subscriptionId.present) {
+      map['subscription_id'] = Variable<String>(subscriptionId.value);
+    }
+    if (dueOn.present) {
+      map['due_on'] = Variable<String>(dueOn.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (paidOn.present) {
+      map['paid_on'] = Variable<String>(paidOn.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (markedBy.present) {
+      map['marked_by'] = Variable<String>(markedBy.value);
+    }
+    if (markedAt.present) {
+      map['marked_at'] = Variable<DateTime>(markedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalCommitmentPaymentsCompanion(')
+          ..write('id: $id, ')
+          ..write('subscriptionId: $subscriptionId, ')
+          ..write('dueOn: $dueOn, ')
+          ..write('state: $state, ')
+          ..write('paidOn: $paidOn, ')
+          ..write('amount: $amount, ')
+          ..write('source: $source, ')
+          ..write('markedBy: $markedBy, ')
+          ..write('markedAt: $markedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -13631,6 +15219,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalMoneyDateMarksTable(this);
   late final $LocalPayAllocationsTable localPayAllocations =
       $LocalPayAllocationsTable(this);
+  late final $LocalCommitmentPaymentsTable localCommitmentPayments =
+      $LocalCommitmentPaymentsTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -13642,6 +15232,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxLocalPayAllocationsHome = Index(
     'idx_local_pay_allocations_home',
     'CREATE INDEX idx_local_pay_allocations_home ON local_pay_allocations (home_id)',
+  );
+  late final Index idxLocalCommitmentPaymentsSub = Index(
+    'idx_local_commitment_payments_sub',
+    'CREATE INDEX idx_local_commitment_payments_sub ON local_commitment_payments (subscription_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -13674,9 +15268,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localIncomeReceipts,
     localMoneyDateMarks,
     localPayAllocations,
+    localCommitmentPayments,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
     idxLocalPayAllocationsHome,
+    idxLocalCommitmentPaymentsSub,
   ];
 }
 
@@ -14564,6 +16160,26 @@ typedef $$LocalSubscriptionsTableCreateCompanionBuilder =
       Value<String?> financedThrough,
       Value<int?> totalInstallments,
       Value<int?> paidInstallments,
+      Value<String?> kind,
+      Value<String?> loanType,
+      Value<String?> lender,
+      Value<int?> dueDay,
+      Value<String?> markedHow,
+      Value<String?> whoPays,
+      Value<String?> splitJson,
+      Value<int?> remindDaysBefore,
+      Value<String?> firstEmiMonth,
+      Value<double?> loanAmount,
+      Value<double?> interestRate,
+      Value<String?> interestKind,
+      Value<double?> boughtFor,
+      Value<String?> loanAccountLast4,
+      Value<String?> orderNumber,
+      Value<DateTime?> lastCheckedAt,
+      Value<double?> lastAmount,
+      Value<String?> accountRef,
+      Value<DateTime?> closedAt,
+      Value<String?> closedHow,
       Value<int> rowid,
     });
 typedef $$LocalSubscriptionsTableUpdateCompanionBuilder =
@@ -14585,6 +16201,26 @@ typedef $$LocalSubscriptionsTableUpdateCompanionBuilder =
       Value<String?> financedThrough,
       Value<int?> totalInstallments,
       Value<int?> paidInstallments,
+      Value<String?> kind,
+      Value<String?> loanType,
+      Value<String?> lender,
+      Value<int?> dueDay,
+      Value<String?> markedHow,
+      Value<String?> whoPays,
+      Value<String?> splitJson,
+      Value<int?> remindDaysBefore,
+      Value<String?> firstEmiMonth,
+      Value<double?> loanAmount,
+      Value<double?> interestRate,
+      Value<String?> interestKind,
+      Value<double?> boughtFor,
+      Value<String?> loanAccountLast4,
+      Value<String?> orderNumber,
+      Value<DateTime?> lastCheckedAt,
+      Value<double?> lastAmount,
+      Value<String?> accountRef,
+      Value<DateTime?> closedAt,
+      Value<String?> closedHow,
       Value<int> rowid,
     });
 
@@ -14679,6 +16315,106 @@ class $$LocalSubscriptionsTableFilterComposer
 
   ColumnFilters<int> get paidInstallments => $composableBuilder(
     column: $table.paidInstallments,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loanType => $composableBuilder(
+    column: $table.loanType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lender => $composableBuilder(
+    column: $table.lender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dueDay => $composableBuilder(
+    column: $table.dueDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get markedHow => $composableBuilder(
+    column: $table.markedHow,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whoPays => $composableBuilder(
+    column: $table.whoPays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get splitJson => $composableBuilder(
+    column: $table.splitJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remindDaysBefore => $composableBuilder(
+    column: $table.remindDaysBefore,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get firstEmiMonth => $composableBuilder(
+    column: $table.firstEmiMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get loanAmount => $composableBuilder(
+    column: $table.loanAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get interestRate => $composableBuilder(
+    column: $table.interestRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get interestKind => $composableBuilder(
+    column: $table.interestKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get boughtFor => $composableBuilder(
+    column: $table.boughtFor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loanAccountLast4 => $composableBuilder(
+    column: $table.loanAccountLast4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get orderNumber => $composableBuilder(
+    column: $table.orderNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lastAmount => $composableBuilder(
+    column: $table.lastAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get closedAt => $composableBuilder(
+    column: $table.closedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get closedHow => $composableBuilder(
+    column: $table.closedHow,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -14776,6 +16512,106 @@ class $$LocalSubscriptionsTableOrderingComposer
     column: $table.paidInstallments,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loanType => $composableBuilder(
+    column: $table.loanType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lender => $composableBuilder(
+    column: $table.lender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+    column: $table.dueDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get markedHow => $composableBuilder(
+    column: $table.markedHow,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get whoPays => $composableBuilder(
+    column: $table.whoPays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get splitJson => $composableBuilder(
+    column: $table.splitJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remindDaysBefore => $composableBuilder(
+    column: $table.remindDaysBefore,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get firstEmiMonth => $composableBuilder(
+    column: $table.firstEmiMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get loanAmount => $composableBuilder(
+    column: $table.loanAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get interestRate => $composableBuilder(
+    column: $table.interestRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get interestKind => $composableBuilder(
+    column: $table.interestKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get boughtFor => $composableBuilder(
+    column: $table.boughtFor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loanAccountLast4 => $composableBuilder(
+    column: $table.loanAccountLast4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get orderNumber => $composableBuilder(
+    column: $table.orderNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lastAmount => $composableBuilder(
+    column: $table.lastAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get closedAt => $composableBuilder(
+    column: $table.closedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get closedHow => $composableBuilder(
+    column: $table.closedHow,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalSubscriptionsTableAnnotationComposer
@@ -14847,6 +16683,86 @@ class $$LocalSubscriptionsTableAnnotationComposer
     column: $table.paidInstallments,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get loanType =>
+      $composableBuilder(column: $table.loanType, builder: (column) => column);
+
+  GeneratedColumn<String> get lender =>
+      $composableBuilder(column: $table.lender, builder: (column) => column);
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumn<String> get markedHow =>
+      $composableBuilder(column: $table.markedHow, builder: (column) => column);
+
+  GeneratedColumn<String> get whoPays =>
+      $composableBuilder(column: $table.whoPays, builder: (column) => column);
+
+  GeneratedColumn<String> get splitJson =>
+      $composableBuilder(column: $table.splitJson, builder: (column) => column);
+
+  GeneratedColumn<int> get remindDaysBefore => $composableBuilder(
+    column: $table.remindDaysBefore,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get firstEmiMonth => $composableBuilder(
+    column: $table.firstEmiMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get loanAmount => $composableBuilder(
+    column: $table.loanAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get interestRate => $composableBuilder(
+    column: $table.interestRate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get interestKind => $composableBuilder(
+    column: $table.interestKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get boughtFor =>
+      $composableBuilder(column: $table.boughtFor, builder: (column) => column);
+
+  GeneratedColumn<String> get loanAccountLast4 => $composableBuilder(
+    column: $table.loanAccountLast4,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get orderNumber => $composableBuilder(
+    column: $table.orderNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lastAmount => $composableBuilder(
+    column: $table.lastAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get closedAt =>
+      $composableBuilder(column: $table.closedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get closedHow =>
+      $composableBuilder(column: $table.closedHow, builder: (column) => column);
 }
 
 class $$LocalSubscriptionsTableTableManager
@@ -14906,6 +16822,26 @@ class $$LocalSubscriptionsTableTableManager
                 Value<String?> financedThrough = const Value.absent(),
                 Value<int?> totalInstallments = const Value.absent(),
                 Value<int?> paidInstallments = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<String?> loanType = const Value.absent(),
+                Value<String?> lender = const Value.absent(),
+                Value<int?> dueDay = const Value.absent(),
+                Value<String?> markedHow = const Value.absent(),
+                Value<String?> whoPays = const Value.absent(),
+                Value<String?> splitJson = const Value.absent(),
+                Value<int?> remindDaysBefore = const Value.absent(),
+                Value<String?> firstEmiMonth = const Value.absent(),
+                Value<double?> loanAmount = const Value.absent(),
+                Value<double?> interestRate = const Value.absent(),
+                Value<String?> interestKind = const Value.absent(),
+                Value<double?> boughtFor = const Value.absent(),
+                Value<String?> loanAccountLast4 = const Value.absent(),
+                Value<String?> orderNumber = const Value.absent(),
+                Value<DateTime?> lastCheckedAt = const Value.absent(),
+                Value<double?> lastAmount = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
+                Value<DateTime?> closedAt = const Value.absent(),
+                Value<String?> closedHow = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalSubscriptionsCompanion(
                 id: id,
@@ -14925,6 +16861,26 @@ class $$LocalSubscriptionsTableTableManager
                 financedThrough: financedThrough,
                 totalInstallments: totalInstallments,
                 paidInstallments: paidInstallments,
+                kind: kind,
+                loanType: loanType,
+                lender: lender,
+                dueDay: dueDay,
+                markedHow: markedHow,
+                whoPays: whoPays,
+                splitJson: splitJson,
+                remindDaysBefore: remindDaysBefore,
+                firstEmiMonth: firstEmiMonth,
+                loanAmount: loanAmount,
+                interestRate: interestRate,
+                interestKind: interestKind,
+                boughtFor: boughtFor,
+                loanAccountLast4: loanAccountLast4,
+                orderNumber: orderNumber,
+                lastCheckedAt: lastCheckedAt,
+                lastAmount: lastAmount,
+                accountRef: accountRef,
+                closedAt: closedAt,
+                closedHow: closedHow,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14946,6 +16902,26 @@ class $$LocalSubscriptionsTableTableManager
                 Value<String?> financedThrough = const Value.absent(),
                 Value<int?> totalInstallments = const Value.absent(),
                 Value<int?> paidInstallments = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<String?> loanType = const Value.absent(),
+                Value<String?> lender = const Value.absent(),
+                Value<int?> dueDay = const Value.absent(),
+                Value<String?> markedHow = const Value.absent(),
+                Value<String?> whoPays = const Value.absent(),
+                Value<String?> splitJson = const Value.absent(),
+                Value<int?> remindDaysBefore = const Value.absent(),
+                Value<String?> firstEmiMonth = const Value.absent(),
+                Value<double?> loanAmount = const Value.absent(),
+                Value<double?> interestRate = const Value.absent(),
+                Value<String?> interestKind = const Value.absent(),
+                Value<double?> boughtFor = const Value.absent(),
+                Value<String?> loanAccountLast4 = const Value.absent(),
+                Value<String?> orderNumber = const Value.absent(),
+                Value<DateTime?> lastCheckedAt = const Value.absent(),
+                Value<double?> lastAmount = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
+                Value<DateTime?> closedAt = const Value.absent(),
+                Value<String?> closedHow = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalSubscriptionsCompanion.insert(
                 id: id,
@@ -14965,6 +16941,26 @@ class $$LocalSubscriptionsTableTableManager
                 financedThrough: financedThrough,
                 totalInstallments: totalInstallments,
                 paidInstallments: paidInstallments,
+                kind: kind,
+                loanType: loanType,
+                lender: lender,
+                dueDay: dueDay,
+                markedHow: markedHow,
+                whoPays: whoPays,
+                splitJson: splitJson,
+                remindDaysBefore: remindDaysBefore,
+                firstEmiMonth: firstEmiMonth,
+                loanAmount: loanAmount,
+                interestRate: interestRate,
+                interestKind: interestKind,
+                boughtFor: boughtFor,
+                loanAccountLast4: loanAccountLast4,
+                orderNumber: orderNumber,
+                lastCheckedAt: lastCheckedAt,
+                lastAmount: lastAmount,
+                accountRef: accountRef,
+                closedAt: closedAt,
+                closedHow: closedHow,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -21034,6 +23030,315 @@ typedef $$LocalPayAllocationsTableProcessedTableManager =
       LocalPayAllocation,
       PrefetchHooks Function()
     >;
+typedef $$LocalCommitmentPaymentsTableCreateCompanionBuilder =
+    LocalCommitmentPaymentsCompanion Function({
+      required String id,
+      required String subscriptionId,
+      required String dueOn,
+      required String state,
+      Value<String?> paidOn,
+      Value<double?> amount,
+      required String source,
+      Value<String?> markedBy,
+      required DateTime markedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalCommitmentPaymentsTableUpdateCompanionBuilder =
+    LocalCommitmentPaymentsCompanion Function({
+      Value<String> id,
+      Value<String> subscriptionId,
+      Value<String> dueOn,
+      Value<String> state,
+      Value<String?> paidOn,
+      Value<double?> amount,
+      Value<String> source,
+      Value<String?> markedBy,
+      Value<DateTime> markedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalCommitmentPaymentsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalCommitmentPaymentsTable> {
+  $$LocalCommitmentPaymentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subscriptionId => $composableBuilder(
+    column: $table.subscriptionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paidOn => $composableBuilder(
+    column: $table.paidOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get markedBy => $composableBuilder(
+    column: $table.markedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get markedAt => $composableBuilder(
+    column: $table.markedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalCommitmentPaymentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalCommitmentPaymentsTable> {
+  $$LocalCommitmentPaymentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subscriptionId => $composableBuilder(
+    column: $table.subscriptionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get paidOn => $composableBuilder(
+    column: $table.paidOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get markedBy => $composableBuilder(
+    column: $table.markedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get markedAt => $composableBuilder(
+    column: $table.markedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalCommitmentPaymentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalCommitmentPaymentsTable> {
+  $$LocalCommitmentPaymentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get subscriptionId => $composableBuilder(
+    column: $table.subscriptionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dueOn =>
+      $composableBuilder(column: $table.dueOn, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get paidOn =>
+      $composableBuilder(column: $table.paidOn, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get markedBy =>
+      $composableBuilder(column: $table.markedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get markedAt =>
+      $composableBuilder(column: $table.markedAt, builder: (column) => column);
+}
+
+class $$LocalCommitmentPaymentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalCommitmentPaymentsTable,
+          LocalCommitmentPayment,
+          $$LocalCommitmentPaymentsTableFilterComposer,
+          $$LocalCommitmentPaymentsTableOrderingComposer,
+          $$LocalCommitmentPaymentsTableAnnotationComposer,
+          $$LocalCommitmentPaymentsTableCreateCompanionBuilder,
+          $$LocalCommitmentPaymentsTableUpdateCompanionBuilder,
+          (
+            LocalCommitmentPayment,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalCommitmentPaymentsTable,
+              LocalCommitmentPayment
+            >,
+          ),
+          LocalCommitmentPayment,
+          PrefetchHooks Function()
+        > {
+  $$LocalCommitmentPaymentsTableTableManager(
+    _$AppDatabase db,
+    $LocalCommitmentPaymentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalCommitmentPaymentsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LocalCommitmentPaymentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalCommitmentPaymentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> subscriptionId = const Value.absent(),
+                Value<String> dueOn = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String?> paidOn = const Value.absent(),
+                Value<double?> amount = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> markedBy = const Value.absent(),
+                Value<DateTime> markedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalCommitmentPaymentsCompanion(
+                id: id,
+                subscriptionId: subscriptionId,
+                dueOn: dueOn,
+                state: state,
+                paidOn: paidOn,
+                amount: amount,
+                source: source,
+                markedBy: markedBy,
+                markedAt: markedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String subscriptionId,
+                required String dueOn,
+                required String state,
+                Value<String?> paidOn = const Value.absent(),
+                Value<double?> amount = const Value.absent(),
+                required String source,
+                Value<String?> markedBy = const Value.absent(),
+                required DateTime markedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalCommitmentPaymentsCompanion.insert(
+                id: id,
+                subscriptionId: subscriptionId,
+                dueOn: dueOn,
+                state: state,
+                paidOn: paidOn,
+                amount: amount,
+                source: source,
+                markedBy: markedBy,
+                markedAt: markedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $LocalCommitmentPaymentsTable,
+                    LocalCommitmentPayment
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalCommitmentPaymentsTable,
+                    LocalCommitmentPayment
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalCommitmentPaymentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalCommitmentPaymentsTable,
+      LocalCommitmentPayment,
+      $$LocalCommitmentPaymentsTableFilterComposer,
+      $$LocalCommitmentPaymentsTableOrderingComposer,
+      $$LocalCommitmentPaymentsTableAnnotationComposer,
+      $$LocalCommitmentPaymentsTableCreateCompanionBuilder,
+      $$LocalCommitmentPaymentsTableUpdateCompanionBuilder,
+      (
+        LocalCommitmentPayment,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalCommitmentPaymentsTable,
+          LocalCommitmentPayment
+        >,
+      ),
+      LocalCommitmentPayment,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -21097,4 +23402,9 @@ class $AppDatabaseManager {
       $$LocalMoneyDateMarksTableTableManager(_db, _db.localMoneyDateMarks);
   $$LocalPayAllocationsTableTableManager get localPayAllocations =>
       $$LocalPayAllocationsTableTableManager(_db, _db.localPayAllocations);
+  $$LocalCommitmentPaymentsTableTableManager get localCommitmentPayments =>
+      $$LocalCommitmentPaymentsTableTableManager(
+        _db,
+        _db.localCommitmentPayments,
+      );
 }

@@ -1021,14 +1021,14 @@ void main() {
         db: sourceDb,
         keyStore: keyStore,
       ).export();
-      expect(payload['schemaVersion'], 16);
+      expect(payload['schemaVersion'], AppDatabase.currentSchemaVersion);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealed = BackupCrypto.seal(
         payload: payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 16,
+        schemaVersion: AppDatabase.currentSchemaVersion,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: t1,
       );

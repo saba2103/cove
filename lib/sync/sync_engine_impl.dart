@@ -58,6 +58,12 @@ class SyncEngineImpl implements SyncEngine {
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemoteV16ReportEvents;
 
+  /// Optional override for fetching remote schema v17 commitment events in
+  /// [reconcileUnprojectedV17CommitmentEvents] (used in unit tests without a
+  /// live Supabase client).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteV17CommitmentEvents;
+
   static const List<String> petEventTypes = <String>[
     'pet_created',
     'pet_renamed',
@@ -88,6 +94,13 @@ class SyncEngineImpl implements SyncEngine {
     'pay_allocation_deleted',
   ];
 
+  static const List<String> v17CommitmentEventTypes = <String>[
+    'subscription_added',
+    'subscription_updated',
+    'commitment_payment_updated',
+    'commitment_payment_deleted',
+  ];
+
   static String petReconciledPrefKey(String homeId) =>
       'cove_v12_pet_events_reconciled_$homeId';
 
@@ -99,6 +112,9 @@ class SyncEngineImpl implements SyncEngine {
 
   static String v16ReportReconciledPrefKey(String homeId) =>
       'cove_v16_report_events_reconciled_$homeId';
+
+  static String v17CommitmentReconciledPrefKey(String homeId) =>
+      'cove_v17_commitment_events_reconciled_$homeId';
 
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
@@ -126,6 +142,7 @@ class SyncEngineImpl implements SyncEngine {
     this.fetchRemoteBudgetMonthEvents,
     this.fetchRemoteIncomeEvents,
     this.fetchRemoteV16ReportEvents,
+    this.fetchRemoteV17CommitmentEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -172,13 +189,14 @@ class SyncEngineImpl implements SyncEngine {
     _startOutboxTimer();
     _startForegroundPoller();
 
-    // Trigger immediate outbox flush, delivery reconciliation, and v12/v14/v15 upgrade safety nets
+    // Trigger immediate outbox flush, delivery reconciliation, and v12/v14/v15/v16/v17 upgrade safety nets
     unawaited(flushOutbox());
     unawaited(reconcileDeliveryConfirmations());
     unawaited(reconcileUnprojectedPetEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedBudgetMonthEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedIncomeEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV16ReportEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedV17CommitmentEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -1041,6 +1059,97 @@ class SyncEngineImpl implements SyncEngine {
     } catch (e) {
       debugPrint(
         '[SyncEngine] Error reconciling unprojected v16 report/allocation events: $e',
+      );
+      return 0;
+    }
+  }
+
+  /// First-launch v17 safety net (`V3.4a`):
+  ///
+  /// When a partner phone is still on schema v16 (or earlier) while a v17 phone
+  /// emits `subscription_added`, `subscription_updated`,
+  /// `commitment_payment_updated`, or `commitment_payment_deleted` events, the
+  /// v16 phone projects only legacy subscription columns and ignores unknown
+  /// `commitment_payment_*` events cleanly (`default: break;`) after recording
+  /// their IDs in `local_applied_events`. Once that phone upgrades to v17, this
+  /// one-time catch-up replays any `v17CommitmentEventTypes` from `home_events`
+  /// in chronological order (with LWW + tombstones) so the 20 new v17
+  /// commitment columns and `local_commitment_payments` converge immediately.
+  Future<int> reconcileUnprojectedV17CommitmentEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteV17CommitmentEvents == null && supabaseClient == null) {
+      return 0;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = v17CommitmentReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) {
+        return 0;
+      }
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteV17CommitmentEvents != null) {
+        rows = await fetchRemoteV17CommitmentEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', v17CommitmentEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final recordHomeId = record['home_id']?.toString() ?? targetHomeId;
+        final actorId = record['actor_id']?.toString() ?? 'partner';
+        final eventId = record['id']?.toString() ?? '';
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        final createdAt =
+            DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc();
+
+        if (!v17CommitmentEventTypes.contains(eventType) ||
+            rawCiphertext.isEmpty) {
+          continue;
+        }
+
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        await localStateStore.applyEvent(
+          eventId: eventId.isEmpty ? null : eventId,
+          homeId: recordHomeId,
+          eventType: eventType,
+          payload: payloadMap,
+          timestamp: createdAt,
+          authorId: actorId,
+        );
+        if (eventId.isNotEmpty) {
+          _processedEventIds.add(eventId);
+        }
+        appliedCount++;
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (e) {
+      debugPrint(
+        '[SyncEngine] Error reconciling unprojected v17 commitment events: $e',
       );
       return 0;
     }
