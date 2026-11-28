@@ -20,6 +20,7 @@ import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../income/v3_income_page.dart';
 import '../income/v3_income_sheets.dart';
+import '../loans/v3_loan_sheet.dart';
 import '../loans/v3_loans_page.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_maths.dart';
@@ -314,12 +315,21 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
       widget.onOpenAddLoan!();
       return;
     }
-    final now = ref.read(homeClockNowProvider);
-    await AddFlow.show(
+    if (!ref.read(v3ShellProvider)) {
+      final now = ref.read(homeClockNowProvider);
+      await AddFlow.show(
+        context,
+        kind: AddKind.commitment,
+        presetEmi: true,
+        anchor: now,
+      );
+      return;
+    }
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openAddLoan(
       context,
-      kind: AddKind.commitment,
-      presetEmi: true,
-      anchor: now,
+      toastHost: toastHost,
     );
   }
 

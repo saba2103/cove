@@ -18,7 +18,8 @@ enum V3PrimaryIconKey {
   budget('budget.png', 'Budget'),
   report('report.png', 'Report'),
   bill('bill.png', 'Bill'),
-  subscription('subscription.png', 'Subscription');
+  subscription('subscription.png', 'Subscription'),
+  loan('loan.png', 'Loan');
 
   final String fileName;
   final String defaultLabel;

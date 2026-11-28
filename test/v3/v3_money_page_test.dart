@@ -2,8 +2,6 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
-import 'package:cove/features/add/add_flow.dart';
-import 'package:cove/features/add/widgets/add_keypad.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/expenses/expense_controller.dart';
 import 'package:cove/features/expenses/expenses_screen.dart';
@@ -266,18 +264,6 @@ Future<ProviderContainer> _pumpMoneyPage(
   );
   await tester.pumpAndSettle();
   return container;
-}
-
-Future<void> _tapV2AddKeypadDigits(WidgetTester tester, String digits) async {
-  for (final ch in digits.split('')) {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AddKeypad),
-        matching: find.text(ch),
-      ),
-    );
-    await tester.pump();
-  }
 }
 
 void _expectNoClippedParagraphs(WidgetTester tester) {
@@ -992,61 +978,47 @@ void main() {
         expect(find.byKey(V3MoneyPage.dayOneStepKey(2)), findsNothing);
         expect(find.byKey(V3MoneyPage.dayOneStepKey(3)), findsOneWidget);
 
-        // Step 3: Tap "Add your loans" -> complete real v2 AddFlow EMI ("Home loan", ₹45,000, 24 EMIs, 0 paid).
+        // Step 3: Tap "Add your loans" -> save ₹45,000 loan ("Home loan", 24 EMIs, 0 paid, due 10th) via V3LoanSheet (`V3.4h`).
         await withClock(
           Clock.fixed(seed.now.add(const Duration(seconds: 5))),
           () async {
             await tester.tap(find.byKey(V3MoneyPage.dayOneStepKey(3)));
             await tester.pumpAndSettle();
-            expect(find.byType(AddFlow), findsOneWidget);
+            expect(find.byKey(V3LoanSheet.sheetKey), findsOneWidget);
+            expect(find.text('New loan'), findsOneWidget);
 
             await tester.enterText(
-              find.byKey(const ValueKey<String>('add_flow_text_input')),
+              find.byKey(V3LoanSheet.nameInputKey),
               'Home loan',
             );
+            await tester.enterText(
+              find.byKey(V3LoanSheet.amountInputKey),
+              '45000',
+            );
             await tester.pump();
-            await tester.tap(find.text('Next'));
+
+            final loanSheetScroll = find.descendant(
+              of: find.byKey(V3LoanSheet.sheetKey),
+              matching: find.byType(Scrollable),
+            );
+            await tester.scrollUntilVisible(
+              find.byKey(V3LoanSheet.dueOnRowKey),
+              180,
+              scrollable: loanSheetScroll.first,
+            );
+            await tester.tap(find.byKey(V3LoanSheet.dueOnRowKey));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(V3LoanDueOnPickerSheet.dayKey(10)));
+            await tester.pump();
+            await tester.tap(find.byKey(V3LoanDueOnPickerSheet.doneButtonKey));
             await tester.pumpAndSettle();
 
-            await _tapV2AddKeypadDigits(tester, '45000');
-            await tester.tap(find.text('Next'));
-            await tester.pumpAndSettle();
-
-            // How often does it come? (preset to EMI -> Next)
-            expect(find.text('How often does it come?'), findsOneWidget);
-            await tester.tap(find.text('Next'));
-            await tester.pumpAndSettle();
-
-            // How many instalments in all? -> 24
-            expect(find.text('How many instalments in all?'), findsOneWidget);
-            await _tapV2AddKeypadDigits(tester, '24');
-            await tester.tap(find.text('Next'));
-            await tester.pumpAndSettle();
-
-            // How many are paid already? -> defaults to 0 -> Next
-            expect(find.text('How many are paid already?'), findsOneWidget);
-            await tester.tap(find.text('Next'));
-            await tester.pumpAndSettle();
-
-            // Which day of the month? -> 10
-            expect(find.text('Which day of the month?'), findsOneWidget);
-            await tester.tap(find.text('10'));
-            await tester.pumpAndSettle();
-
-            // Paid from? -> Skip
-            expect(find.text('Paid from?'), findsOneWidget);
-            await tester.tap(find.text('Skip'));
-            await tester.pumpAndSettle();
-
-            // Whose is it? -> Next
-            expect(find.text('Whose is it?'), findsOneWidget);
-            await tester.tap(find.text('Next'));
-            await tester.pumpAndSettle();
-
-            // Review -> Add commitment -> Done
-            await tester.tap(find.text('Add commitment'));
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('Done'));
+            await tester.scrollUntilVisible(
+              find.byKey(V3LoanSheet.saveButtonKey),
+              220,
+              scrollable: loanSheetScroll.first,
+            );
+            await tester.tap(find.byKey(V3LoanSheet.saveButtonKey));
             await tester.pumpAndSettle();
           },
         );

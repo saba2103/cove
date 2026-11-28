@@ -1293,6 +1293,7 @@ class CommitmentsController {
     required String updatedBy,
     List<Map<String, dynamic>> upsertedPayments =
         const <Map<String, dynamic>>[],
+    List<String> deletedPaymentDueOns = const <String>[],
     bool restoredAfterDelete = false,
   }) {
     return <String, dynamic>{
@@ -1336,6 +1337,8 @@ class CommitmentsController {
       'closed_how': sub.closedHow,
       'updated_at': updatedAtUtc.toUtc().toIso8601String(),
       'updated_by': updatedBy,
+      if (deletedPaymentDueOns.isNotEmpty)
+        'deleted_payment_due_ons': deletedPaymentDueOns,
       if (upsertedPayments.isNotEmpty) 'upserted_payments': upsertedPayments,
       if (restoredAfterDelete) 'restored_after_delete': true,
     };
@@ -2010,6 +2013,7 @@ class CommitmentsController {
     bool clearOrderNumber = false,
     DateTime? lastCheckedAt,
     bool clearLastAmount = false,
+    bool reconcileInferredPayments = false,
     DateTime? nowOverride,
   }) async {
     final existing = await _db.getSubscriptionById(id);
@@ -2140,8 +2144,23 @@ class CommitmentsController {
       );
     }
 
+    final cycleMonths = getBillingCycleMonths(nextCycle);
     DateTime resolvedNextBilling = nextBillingDate ?? existing.nextBillingDate;
     if (nextBillingDate == null &&
+        effectiveKind == CommitmentKind.loan &&
+        reconcileInferredPayments &&
+        nextFirstEmiMonth != null &&
+        nextPaid != null) {
+      final nextMonthKey = addCommitmentMonths(
+        nextFirstEmiMonth,
+        nextPaid * cycleMonths,
+      );
+      resolvedNextBilling = resolveCommitmentDueDate(
+        month: nextMonthKey,
+        dueDay: nextDueDay,
+        lastDay: lastDay,
+      );
+    } else if (nextBillingDate == null &&
         (dueDay != null || lastDay) &&
         dueDay != existing.dueDay) {
       final curLocal = existing.nextBillingDate.toLocal();
@@ -2159,7 +2178,6 @@ class CommitmentsController {
         endDate == null &&
         nextFirstEmiMonth != null &&
         nextTotal != null) {
-      final cycleMonths = getBillingCycleMonths(nextCycle);
       final endMonthKey = addCommitmentMonths(
         nextFirstEmiMonth,
         (nextTotal - 1) * cycleMonths,
@@ -2171,7 +2189,78 @@ class CommitmentsController {
       );
     }
 
+    var resolvedIsActive = existing.isActive;
+    DateTime? resolvedClosedAt = existing.closedAt;
+    String? resolvedClosedHow = existing.closedHow;
+    if (effectiveKind == CommitmentKind.loan &&
+        reconcileInferredPayments &&
+        nextTotal != null &&
+        nextPaid != null &&
+        existing.closedHow != CommitmentClosedHow.early.wireValue) {
+      if (nextPaid >= nextTotal) {
+        resolvedIsActive = false;
+        resolvedClosedAt = existing.closedAt ?? nowUtc;
+        resolvedClosedHow = CommitmentClosedHow.paidOff.wireValue;
+      } else if (existing.closedHow == CommitmentClosedHow.paidOff.wireValue) {
+        resolvedIsActive = true;
+        resolvedClosedAt = null;
+        resolvedClosedHow = null;
+      }
+    }
+
     final nextIsPrivate = isPrivate ?? existing.isPrivate;
+
+    List<LocalCommitmentPayment> snapshotPayments =
+        const <LocalCommitmentPayment>[];
+    List<LocalCommitmentPayment> reconciledTargetPayments =
+        const <LocalCommitmentPayment>[];
+    List<String> deletedPaymentDueOns = const <String>[];
+    if (effectiveKind == CommitmentKind.loan &&
+        reconcileInferredPayments &&
+        nextFirstEmiMonth != null &&
+        nextPaid != null) {
+      snapshotPayments = await _db.getCommitmentPayments(id);
+      final nonInferredMonths = <String>{
+        for (final p in snapshotPayments)
+          if (p.source != CommitmentPaymentSource.inferred.wireValue &&
+              p.dueOn.length >= 7)
+            p.dueOn.substring(0, 7),
+      };
+      final targetSpecs = buildInferredLoanPayments(
+        subscriptionId: id,
+        paidCount: nextPaid,
+        dueDay: nextDueDay,
+        amount: nextAmount,
+        markedAtUtc: nowUtc,
+        markedBy: actorId,
+        cycleMonths: cycleMonths,
+        firstEmiMonthKey: nextFirstEmiMonth,
+      );
+      reconciledTargetPayments = <LocalCommitmentPayment>[
+        for (final spec in targetSpecs)
+          if (!nonInferredMonths.contains(spec.dueOn.substring(0, 7)))
+            LocalCommitmentPayment(
+              id: spec.id,
+              subscriptionId: spec.subscriptionId,
+              dueOn: spec.dueOn,
+              state: spec.state,
+              paidOn: spec.paidOn,
+              amount: spec.amount,
+              source: spec.source,
+              markedBy: spec.markedBy,
+              markedAt: spec.markedAtUtc,
+            ),
+      ];
+      final targetDueOns = <String>{
+        for (final p in reconciledTargetPayments) p.dueOn,
+      };
+      deletedPaymentDueOns = <String>[
+        for (final p in snapshotPayments)
+          if (p.source == CommitmentPaymentSource.inferred.wireValue &&
+              !targetDueOns.contains(p.dueOn))
+            p.dueOn,
+      ];
+    }
 
     final updatedRow = LocalSubscription(
       id: existing.id,
@@ -2182,7 +2271,7 @@ class CommitmentsController {
       billingCycle: nextCycle,
       nextBillingDate: resolvedNextBilling,
       category: nextCategory,
-      isActive: existing.isActive,
+      isActive: resolvedIsActive,
       isPrivate: nextIsPrivate,
       createdBy: existing.createdBy,
       createdAt: existing.createdAt,
@@ -2219,8 +2308,8 @@ class CommitmentsController {
       lastCheckedAt: lastCheckedAt?.toUtc() ?? existing.lastCheckedAt,
       lastAmount: nextLastAmount,
       accountRef: existing.accountRef,
-      closedAt: existing.closedAt,
-      closedHow: existing.closedHow,
+      closedAt: resolvedClosedAt,
+      closedHow: resolvedClosedHow,
     );
 
     await _applySubscriptionWrite(
@@ -2228,17 +2317,38 @@ class CommitmentsController {
       next: updatedRow,
       updatedAtUtc: nowUtc,
       actorId: actorId,
+      upsertedPayments: reconciledTargetPayments,
+      deletedPaymentDueOns: deletedPaymentDueOns,
     );
 
     return CommitmentMutationResult(
       subscriptionId: id,
       onUndo: () async {
         final undoNow = _monotonicTimestampAfter(nowUtc, subscriptionId: id);
+        final undoActor = _resolveActorId();
+        List<LocalCommitmentPayment> undoUpserts =
+            const <LocalCommitmentPayment>[];
+        List<String> undoDeletes = const <String>[];
+        if (effectiveKind == CommitmentKind.loan && reconcileInferredPayments) {
+          final snapshotDueOns = <String>{
+            for (final p in snapshotPayments) p.dueOn,
+          };
+          undoDeletes = <String>[
+            for (final p in reconciledTargetPayments)
+              if (!snapshotDueOns.contains(p.dueOn)) p.dueOn,
+          ];
+          undoUpserts = <LocalCommitmentPayment>[
+            for (final p in snapshotPayments)
+              p.copyWith(markedAt: undoNow),
+          ];
+        }
         await _applySubscriptionWrite(
           previous: updatedRow,
           next: existing,
           updatedAtUtc: undoNow,
-          actorId: _resolveActorId(),
+          actorId: undoActor,
+          upsertedPayments: undoUpserts,
+          deletedPaymentDueOns: undoDeletes,
         );
       },
     );
@@ -2249,6 +2359,9 @@ class CommitmentsController {
     required LocalSubscription next,
     required DateTime updatedAtUtc,
     required String actorId,
+    List<LocalCommitmentPayment> upsertedPayments =
+        const <LocalCommitmentPayment>[],
+    List<String> deletedPaymentDueOns = const <String>[],
   }) async {
     if (next.isPrivate) {
       // If transitioning from shared -> private, remove from partner's relay
@@ -2266,14 +2379,48 @@ class CommitmentsController {
         );
         await _db.clearTombstone(next.id);
       }
-      await _db.into(_db.localSubscriptions).insertOnConflictUpdate(next);
+      await _db.transaction(() async {
+        await _db.into(_db.localSubscriptions).insertOnConflictUpdate(next);
+        for (final dueOn in deletedPaymentDueOns) {
+          await (_db.delete(_db.localCommitmentPayments)
+                ..where(
+                  (t) =>
+                      t.subscriptionId.equals(next.id) &
+                      t.dueOn.equals(dueOn),
+                ))
+              .go();
+        }
+        for (final row in upsertedPayments) {
+          await _upsertPrivatePaymentRow(row);
+        }
+      });
       return;
     }
+
+    final encodedPayments = <Map<String, dynamic>>[
+      for (final p in upsertedPayments)
+        encodePaymentPayload(
+          id: p.id,
+          homeId: next.homeId,
+          subscriptionId: next.id,
+          dueOn: p.dueOn,
+          state: CommitmentPaymentState.tryFromWire(p.state) ??
+              CommitmentPaymentState.paid,
+          paidOn: p.paidOn,
+          amount: p.amount,
+          source: CommitmentPaymentSource.tryFromWire(p.source) ??
+              CommitmentPaymentSource.inferred,
+          markedBy: p.markedBy ?? actorId,
+          markedAtUtc: updatedAtUtc,
+        ),
+    ];
 
     final payload = encodeSubscriptionPayload(
       sub: next,
       updatedAtUtc: updatedAtUtc,
       updatedBy: actorId,
+      upsertedPayments: encodedPayments,
+      deletedPaymentDueOns: deletedPaymentDueOns,
     );
     await _emitAndEnsureApplied(
       homeId: next.homeId,
@@ -2289,11 +2436,39 @@ class CommitmentsController {
         final nextCheckedSec = next.lastCheckedAt == null
             ? null
             : next.lastCheckedAt!.toUtc().millisecondsSinceEpoch ~/ 1000;
-        return row != null &&
+        var paymentsOk = true;
+        if (deletedPaymentDueOns.isNotEmpty) {
+          for (final dueOn in deletedPaymentDueOns) {
+            if (await _db.getCommitmentPaymentByDueOn(next.id, dueOn) != null) {
+              paymentsOk = false;
+              break;
+            }
+          }
+        }
+        if (paymentsOk && upsertedPayments.isNotEmpty) {
+          for (final p in upsertedPayments) {
+            if (await _db.getCommitmentPaymentByDueOn(next.id, p.dueOn) ==
+                null) {
+              paymentsOk = false;
+              break;
+            }
+          }
+        }
+        return paymentsOk &&
+            row != null &&
             row.name == next.name &&
             _sameCommitmentAmount(row.amount, next.amount) &&
             row.nextBillingDate == next.nextBillingDate &&
+            row.totalInstallments == next.totalInstallments &&
             row.paidInstallments == next.paidInstallments &&
+            row.firstEmiMonth == next.firstEmiMonth &&
+            row.loanType == next.loanType &&
+            row.lender == next.lender &&
+            row.remindDaysBefore == next.remindDaysBefore &&
+            row.loanAccountLast4 == next.loanAccountLast4 &&
+            row.orderNumber == next.orderNumber &&
+            _sameCommitmentAmount(row.loanAmount, next.loanAmount) &&
+            _sameCommitmentAmount(row.boughtFor, next.boughtFor) &&
             row.isActive == next.isActive &&
             row.closedHow == next.closedHow &&
             row.dueDay == next.dueDay &&

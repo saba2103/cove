@@ -659,6 +659,48 @@ class LocalStateStoreImpl implements LocalStateStore {
                 );
           }
 
+          if (subRowWins) {
+            final rawDeletedDueOns = payload['deleted_payment_due_ons'];
+            if (rawDeletedDueOns is List) {
+              for (final rawDueOn in rawDeletedDueOns) {
+                if (rawDueOn is! String ||
+                    !isValidCommitmentDateKey(rawDueOn)) {
+                  continue;
+                }
+                final existingPay = await db.getCommitmentPaymentByDueOn(
+                  subId,
+                  rawDueOn,
+                );
+                if (!shouldCommitmentDeleteApply(
+                  existingUpdatedAt: existingPay?.markedAt,
+                  incomingDeletedAt: incomingUpdatedAt,
+                )) {
+                  continue;
+                }
+                final payTombId = commitmentPaymentTombstoneId(subId, rawDueOn);
+                final existingTomb = await db.getTombstone(payTombId);
+                final effectiveDelAt = (existingTomb != null &&
+                        existingTomb.deletedAt
+                            .toUtc()
+                            .isAfter(incomingUpdatedAt))
+                    ? existingTomb.deletedAt.toUtc()
+                    : incomingUpdatedAt;
+                await db.recordTombstone(
+                  payTombId,
+                  'commitment_payment',
+                  deletedAt: effectiveDelAt,
+                );
+                await (db.delete(db.localCommitmentPayments)
+                      ..where(
+                        (t) =>
+                            t.subscriptionId.equals(subId) &
+                            t.dueOn.equals(rawDueOn),
+                      ))
+                    .go();
+              }
+            }
+          }
+
           final rawPayments = payload['upserted_payments'];
           if (rawPayments is List) {
             for (final rawItem in rawPayments) {

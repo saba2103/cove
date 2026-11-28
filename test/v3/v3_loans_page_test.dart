@@ -1040,10 +1040,10 @@ void main() {
     });
   });
 
-  group('V3LoansPage — Debug stubs & callbacks (+, All loans >, Coming up row, Day one)',
+  group('V3LoansPage — Navigation & callbacks (+, All loans >, Coming up row, Day one)',
       () {
     testWidgets(
-        'opens debug stub sheets in debug mode, invokes callbacks when supplied, and no-ops in release mode',
+        'opens V3LoanSheet from + in both debug and release modes and invokes callbacks when supplied',
         (tester) async {
       final fixture = V3CommitmentFixtures.today();
       await _pumpLoansPage(
@@ -1052,13 +1052,13 @@ void main() {
         size: const Size(393, 2400),
       );
 
-      // 1. Header `+` -> New loan debug stub
+      // 1. Header `+` -> opens live V3LoanSheet (`V3.4h`) and closes cleanly when untouched
       await tester.tap(find.byKey(V3LoansPage.headerAddButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3LoansPage.addLoanDebugStubSheetKey), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      expect(find.byKey(V3LoanSheet.sheetKey), findsOneWidget);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byKey(V3LoansPage.addLoanDebugStubSheetKey), findsNothing);
+      expect(find.byKey(V3LoanSheet.sheetKey), findsNothing);
 
       // 2. "All loans >" -> pushes V3AllLoansPage (V3.4f) and pops back cleanly
       await tester.tap(find.byKey(V3LoansPage.allLoansButtonKey));
@@ -1076,7 +1076,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(V3LoanPage), findsNothing);
 
-      // 4. Release mode (`isDebugBuildOverride: false`): stubs never open
+      // 4. Release mode (`isDebugBuildOverride: false`): live V3LoanSheet opens (not a debug stub)
       await _pumpLoansPage(
         tester,
         fixture: fixture,
@@ -1085,7 +1085,10 @@ void main() {
       );
       await tester.tap(find.byKey(V3LoansPage.headerAddButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3LoansPage.addLoanDebugStubSheetKey), findsNothing);
+      expect(find.byKey(V3LoanSheet.sheetKey), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3LoanSheet.sheetKey), findsNothing);
 
       // 5. Day-one step callbacks pass exact CommitmentLoanType (`bank` & `cardEmi`)
       final tappedKinds = <CommitmentLoanType>[];

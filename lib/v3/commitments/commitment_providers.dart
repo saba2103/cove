@@ -465,6 +465,26 @@ final v3CloseEarlyForIdsProvider =
   );
 });
 
+/// Per-session newly-added loan ID (`V3.4h` item 4 & Figma `486:21703`
+/// `"JUST ADDED"` badge next to the new loan title on All loans / Loans).
+class V3JustAddedLoanIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void markJustAdded(String? loanId) {
+    if (state != loanId) state = loanId;
+  }
+
+  void clearIfMatches(String loanId) {
+    if (state == loanId) state = null;
+  }
+}
+
+final v3JustAddedLoanIdProvider =
+    NotifierProvider<V3JustAddedLoanIdNotifier, String?>(
+  V3JustAddedLoanIdNotifier.new,
+);
+
 // =============================================================================
 // 4. AUTO-MARKING ON APP OPEN GATE (`V3.4b` item 8)
 // =============================================================================

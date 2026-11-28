@@ -180,8 +180,15 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
   - **Closed loans** (`closedHow == 'paid_off'` or `'early'`): green `"Closed · paid off"` / `"Closed · closed early"`, read-only (`Edit` pill, `Next EMI`, `Edit anytime`, empty `Add` rows, row chevrons/taps, and `Close it early` hidden).
   - **Design arbitrations**: Figma `486:19272` (`486:19376`) includes `"Paid already? Mark it paid ->"` on auto-debit loans (adopted over `money.js:225`); `money.js:226` & Prompt items 3/5 keep `"Paid"` / `"Newest first"` on the missed state instead of Figma `486:21325`'s duplicate `"Loans"` / `"14 of 48 paid"` header (Rule 1: say each fact once); Figma's `28dp` one-tick-per-EMI bar with burnt missed tick (`486:21250`) wins over `money.js:221`'s fixed `71 × 14px` bar.
 
+---
 
+## 11. Add & Edit Loans (`V3.4h`)
 
-
-
+- **Surfaces (`lib/v3/loans/`)**:
+  - [`V3LoanSheet`](../lib/v3/loans/v3_loan_sheet.dart) (wrapped in `V3LoanSheetShell` over `V3Sheet` + `V3DiscardConfirmSheet` with `V3PrimaryIconKey.loan`) merges `486:23450` (top) and `486:21484` (schedule + optional block) in this exact order:
+    1. `NAME` -> 2. `EVERY MONTH` -> 3. `TYPE` (`Bank loan`, `Card EMI`, `Merchant EMI`) -> 4. `LENDER` -> 5. `Due on` (`V3LoanDueOnPickerSheet`, `486:21617`) -> 6. `HOW IT’S PAID` (`Auto-debit` / `I pay it`, locked to `I pay it` on `Card EMI` with `"On your <Card> bill, every <N>th. You pay it, then tick it."`) -> 7. `WHO PAYS` (`You` / `<Partner>` / `Both`) -> 8. `Remind me` (`0..7` days) -> 9. `TENURE` (`12, 24, 36, 48, 60 months`, `Other` `1..360`) -> 10. `EMIS ALREADY PAID` (`0, 3, 6, 12, 15`, `Other` `0..tenure`) -> 11. `First EMI` (`V3LoanFirstEmiPickerSheet`) -> 12. Live `"LAST EMI"` / `"LEFT TO PAY"` white card + `"Loan-free in <New>, not <Old>."` shift line -> 13. `"LOANS, SHARE OF YOUR PAY"` (`"<before>% → <after>%"`, hidden when `regularPay <= 0`) -> 14. `OPTIONAL` (`Loan amount`, `Interest rate` / `No-cost`, `Loan account` `<= 4` digits on bank/merchant; `Bought for`, `Interest rate` / `No-cost`, `Order number` on Card EMIs) -> 15. `"Save loan"` (or `"Save changes"`, `"Close it early"`, `"Delete this loan"` on Edit).
+- **Precedence, Phase Boundaries & Sync Reconciliation**:
+  - **`First EMI` vs `EMIs already paid`**: Whichever field the user edited most recently (`V3LoanScheduleAuthority`) wins and live-derives the companion field (`firstEmiMonth = nextUnpaidMonth - paidCount` vs `computeLoanEmiSchedule(...).paidInstallments`).
+  - **Phase 5 Omissions**: `"PAID FROM"` chips, `"+ Add account"`, and `"Keep ₹18,465 in Bank ··7781 by the 10th"` are omitted (`accountRef` stays `null`).
+  - **Atomic Schedule Edit & Delete Guard**: `CommitmentsController.editCommitment(..., reconcileInferredPayments: true)` reconciles `'inferred'` `LocalCommitmentPayments` rows (`deleted_payment_due_ons` + `upserted_payments`) inside a single `subscription_updated` event (with full `Undo`), while preserving any `'exact'` or `'auto'` rows and keeping `isPrivate == true` strictly local. Deleting a loan with paid history (`> 0` paid) asks `"Delete this loan?"` (`V3DeleteLoanConfirmSheet`) first; `openAddLoan()` sets `v3JustAddedLoanIdProvider` (`"JUST ADDED"`, `486:21703`) and shows `"<Name> added to Loans · Undo"` (`money.js:314`).
 

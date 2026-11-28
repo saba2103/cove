@@ -32,6 +32,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'loan_page_helpers.dart';
 import 'v3_loan_detail_sheets.dart';
+import 'v3_loan_sheet.dart';
 
 /// Cove v3 Loan detail page (`V3.4g`; Figma `486:19272` `Car loan (auto-debit)`,
 /// `486:18995` `Wedding loan (by you)`, `486:19145` `iPhone EMI (card EMI)`,
@@ -203,6 +204,7 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
   final ScrollController _fallbackScrollController = ScrollController();
+  bool _deletedInSession = false;
 
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
@@ -300,20 +302,23 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
       widget.onOpenEditLoan!(loan);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3Sheet(
-        key: V3LoanPage.editLoanDebugStubSheetKey,
-        capsLabel: loan.loanTypeLabel.toUpperCase(),
-        title: 'Edit loan',
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: V3Button.secondary(
-          label: 'Close',
-          expand: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-        ),
-      ),
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openEditLoan(
+      context,
+      loan.subscription.id,
+      toastHost: toastHost,
+      isDebugBuildOverride: widget.isDebugBuildOverride,
+      onOpenCloseEarly: (_) {
+        if (context.mounted) {
+          unawaited(_handleOpenCloseEarly(context, loan));
+        }
+      },
+      onDeleted: () {
+        if (mounted) {
+          setState(() => _deletedInSession = true);
+        }
+      },
     );
   }
 
@@ -775,7 +780,11 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
         break;
       }
     }
-    resolvedSub ??= widget.fallbackSubscription;
+    if (resolvedSub != null) {
+      _deletedInSession = false;
+    } else if (!_deletedInSession) {
+      resolvedSub = widget.fallbackSubscription;
+    }
 
     final topInset = MediaQuery.paddingOf(hostContext).top;
     final topPad = math.max(

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +26,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_all_loans_page.dart';
 import 'v3_loan_page.dart';
+import 'v3_loan_sheet.dart';
 
 /// Cove v3 Loans overview and Day-one Loans page (`V3.4e`; Figma `486:16857`
 /// `Cove · Loans · 2 Loan-free`, `486:21381` `Cove · Loans · 7 Month · missed EMI on top`,
@@ -200,8 +200,6 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
 
-  bool get _effectiveDebugMode => widget.isDebugBuildOverride ?? kDebugMode;
-
   @override
   void dispose() {
     _fallbackScrollController.dispose();
@@ -268,20 +266,12 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
       widget.onOpenAddLoan!(loanType);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3Sheet(
-        key: V3LoansPage.addLoanDebugStubSheetKey,
-        capsLabel: formatLoanTypeSingular(loanType).toUpperCase(),
-        title: 'New loan',
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: V3Button.secondary(
-          label: 'Close',
-          expand: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-        ),
-      ),
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openAddLoan(
+      context,
+      loanType: loanType,
+      toastHost: toastHost,
     );
   }
 
@@ -577,6 +567,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
               key: V3LoansPage.comingUpSectionKey,
               groups: overview.comingUpGroups,
               currentMonthFullName: currentMonthFullName,
+              justAddedLoanId: ref.watch(v3JustAddedLoanIdProvider),
               onTapLoan: (loan) => _handleOpenLoanDetail(hostContext, loan),
             ),
           ),
@@ -1749,12 +1740,14 @@ class _V3PlanRadioCard extends StatelessWidget {
 class _V3LoansComingUpSection extends StatelessWidget {
   final List<LoanComingUpGroup> groups;
   final String currentMonthFullName;
+  final String? justAddedLoanId;
   final ValueChanged<LoanSummaryItem> onTapLoan;
 
   const _V3LoansComingUpSection({
     super.key,
     required this.groups,
     required this.currentMonthFullName,
+    this.justAddedLoanId,
     required this.onTapLoan,
   });
 
@@ -1786,6 +1779,8 @@ class _V3LoansComingUpSection extends StatelessWidget {
                 ),
                 loan: groups[gIdx].loans[lIdx],
                 dueDate: groups[gIdx].dueDate,
+                isJustAdded:
+                    groups[gIdx].loans[lIdx].subscription.id == justAddedLoanId,
                 showSeparator: lIdx < groups[gIdx].loans.length - 1,
                 onTap: () => onTapLoan(groups[gIdx].loans[lIdx]),
               ),
@@ -1899,6 +1894,7 @@ class _V3LoanComingUpDayHeader extends StatelessWidget {
 class _V3LoanComingUpRow extends StatelessWidget {
   final LoanSummaryItem loan;
   final DateTime dueDate;
+  final bool isJustAdded;
   final bool showSeparator;
   final VoidCallback onTap;
 
@@ -1906,6 +1902,7 @@ class _V3LoanComingUpRow extends StatelessWidget {
     super.key,
     required this.loan,
     required this.dueDate,
+    this.isJustAdded = false,
     required this.showSeparator,
     required this.onTap,
   });
@@ -1915,11 +1912,31 @@ class _V3LoanComingUpRow extends StatelessWidget {
     final amountStr = '₹${formatCoveAmount(loan.installmentAmount)}';
     final dateSpoken =
         '${dueDate.day} ${shortSpendMonthName(dueDate.month)}';
+    final justAddedSpoken = isJustAdded ? 'just added, ' : '';
     final semanticSummary =
-        '${loan.subscription.name}, $amountStr, ${loan.typeThenLenderSubtitle}, due $dateSpoken.';
+        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loan.typeThenLenderSubtitle}, due $dateSpoken.';
+
+    final Widget? customTitle = isJustAdded
+        ? Wrap(
+            spacing: V3Space.sm,
+            runSpacing: V3Space.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                loan.subscription.name,
+                style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+              ),
+              Text(
+                'JUST ADDED',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+              ),
+            ],
+          )
+        : null;
 
     return V3Row(
       title: loan.subscription.name,
+      titleWidget: customTitle,
       subLine: loan.typeThenLenderSubtitle,
       trailing: CoveAmount(
         amount: loan.installmentAmount,

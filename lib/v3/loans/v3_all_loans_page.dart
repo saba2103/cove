@@ -24,6 +24,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_loan_page.dart';
+import 'v3_loan_sheet.dart';
 import 'v3_loans_page.dart';
 
 /// Builds the hero summary sentence beneath the monthly EMI figure on
@@ -112,6 +113,9 @@ class V3AllLoansPage extends ConsumerStatefulWidget {
 
   static ValueKey<String> loanTickBarKey(String subscriptionId) =>
       ValueKey<String>('v3_all_loans_tick_bar_$subscriptionId');
+
+  static ValueKey<String> justAddedBadgeKey(String subscriptionId) =>
+      ValueKey<String>('v3_all_loans_just_added_$subscriptionId');
 
   final ScrollController? scrollController;
   final bool hasBottomNav;
@@ -257,6 +261,23 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
     );
   }
 
+  Future<void> _handleOpenAddLoan(
+    BuildContext context, {
+    required CommitmentLoanType loanType,
+  }) async {
+    if (widget.onOpenAddLoan != null) {
+      widget.onOpenAddLoan!(loanType);
+      return;
+    }
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openAddLoan(
+      context,
+      loanType: loanType,
+      toastHost: toastHost,
+    );
+  }
+
   Future<void> _handleOpenLoan(
     BuildContext context,
     LoanSummaryItem loan,
@@ -296,6 +317,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
     final overview = ref.watch(v3LoansOverviewProvider);
     final sortMode = ref.watch(v3SelectedLoanSortProvider);
     final foldedGroups = ref.watch(v3FoldedLoanGroupsProvider);
+    final justAddedLoanId = ref.watch(v3JustAddedLoanIdProvider);
 
     final topInset = MediaQuery.paddingOf(hostContext).top;
     final rawTopPad = math.max(V3Space.headerTop, topInset + V3Space.md);
@@ -333,10 +355,14 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
           explicitChildNodes: true,
           child: V3LoansDayOneBody(
             key: V3AllLoansPage.dayOneFallbackBodyKey,
-            onTapAddBankLoan: () =>
-                widget.onOpenAddLoan?.call(CommitmentLoanType.bank),
-            onTapAddCardEmi: () =>
-                widget.onOpenAddLoan?.call(CommitmentLoanType.cardEmi),
+            onTapAddBankLoan: () => _handleOpenAddLoan(
+              hostContext,
+              loanType: CommitmentLoanType.bank,
+            ),
+            onTapAddCardEmi: () => _handleOpenAddLoan(
+              hostContext,
+              loanType: CommitmentLoanType.cardEmi,
+            ),
           ),
         ),
       );
@@ -431,12 +457,20 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
         );
 
         if (!isFolded && group.loans.isNotEmpty) {
+          final orderedGroupLoans = justAddedLoanId == null
+              ? group.loans
+              : <LoanSummaryItem>[
+                  for (final l in group.loans)
+                    if (l.subscription.id == justAddedLoanId) l,
+                  for (final l in group.loans)
+                    if (l.subscription.id != justAddedLoanId) l,
+                ];
           final groupBaseOrder = 5.0 + gIdx * 2.0;
           bodySlivers.add(
             SliverList(
               delegate: SliverChildBuilderDelegate(
                 (itemContext, index) {
-                  final loan = group.loans[index];
+                  final loan = orderedGroupLoans[index];
                   return Semantics(
                     sortKey: OrdinalSortKey(
                       groupBaseOrder + (index + 1) * 0.0001,
@@ -447,12 +481,13 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
                       child: _V3AllLoansRow(
                         key: V3AllLoansPage.loanRowKey(loan.subscription.id),
                         loan: loan,
+                        isJustAdded: loan.subscription.id == justAddedLoanId,
                         onTap: () => _handleOpenLoan(itemContext, loan),
                       ),
                     ),
                   );
                 },
-                childCount: group.loans.length,
+                childCount: orderedGroupLoans.length,
                 addAutomaticKeepAlives: false,
                 addRepaintBoundaries: false,
               ),
@@ -480,6 +515,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
                   child: _V3AllLoansRow(
                     key: V3AllLoansPage.loanRowKey(loan.subscription.id),
                     loan: loan,
+                    isJustAdded: loan.subscription.id == justAddedLoanId,
                     onTap: () => _handleOpenLoan(itemContext, loan),
                   ),
                 ),
@@ -1092,11 +1128,13 @@ class _V3AllLoansRow extends StatelessWidget {
   static const int _kLoanProgressTickCount = 71;
 
   final LoanSummaryItem loan;
+  final bool isJustAdded;
   final VoidCallback onTap;
 
   const _V3AllLoansRow({
     super.key,
     required this.loan,
+    this.isJustAdded = false,
     required this.onTap,
   });
 
@@ -1114,18 +1152,38 @@ class _V3AllLoansRow extends StatelessWidget {
       '₹',
       compact: false,
     );
+    final justAddedSpoken = isJustAdded ? 'just added, ' : '';
     final spokenLabel =
-        '${loan.subscription.name}, $subtitle, $formattedEmi a month, '
+        '${loan.subscription.name}, $justAddedSpoken$subtitle, $formattedEmi a month, '
         '$leftLabel, ${loan.paidInstallments} of ${loan.totalInstallments} paid';
+
+    final Widget titleLine = isJustAdded
+        ? Wrap(
+            spacing: V3Space.sm,
+            runSpacing: V3Space.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                loan.subscription.name,
+                style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+              ),
+              Text(
+                'JUST ADDED',
+                key: V3AllLoansPage.justAddedBadgeKey(loan.subscription.id),
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+              ),
+            ],
+          )
+        : Text(
+            loan.subscription.name,
+            style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+          );
 
     final leftColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          loan.subscription.name,
-          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-        ),
+        titleLine,
         const SizedBox(height: V3Space.xxs),
         V3InlineMonoText(
           text: subtitle,
