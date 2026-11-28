@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,9 @@ import 'package:intl/intl.dart';
 
 import '../../../core/shape/cove_shape.dart';
 import '../../../core/utils/cove_currency_formatter.dart';
+import '../../bills/v3_bill_sheets.dart';
+import '../../commitments/commitment_backfill.dart';
+import '../../shell/v3_shell_flag.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -99,7 +103,14 @@ class V3BillsWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAllPaid = data.state == V3BillsState.allPaid;
     final variant = isAllPaid ? V3CardVariant.goodTint : V3CardVariant.mist;
-    final handleOpenBills = onTap ?? () => openV3Bills(context);
+    final VoidCallback handleOpenBills = onTap ??
+        () {
+          if (data.state == V3BillsState.empty && ref.read(v3ShellProvider)) {
+            unawaited(openAddBill(context, kind: CommitmentKind.bill));
+            return;
+          }
+          openV3Bills(context);
+        };
     final summary = _composeSemanticSummary();
 
     final hasMarkPaidAction = data.state == V3BillsState.toPay &&

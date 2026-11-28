@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +28,7 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'v3_bill_sheets.dart';
 
 /// Cove v3 Bills page (`V3.4c`; Figma `486:16726` `Cove · Spends · Bills`,
 /// `486:16830` `All bills paid` celebration link target, `486:35677` Money
@@ -197,8 +197,6 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
 
-  bool get _effectiveDebugMode => widget.isDebugBuildOverride ?? kDebugMode;
-
   @override
   void dispose() {
     _fallbackScrollController.dispose();
@@ -265,36 +263,12 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
       widget.onOpenAddBill!(kind);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    final title = kind == CommitmentKind.subscription
-        ? 'New subscription'
-        : 'New monthly bill';
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetCtx) => V3Sheet(
-        title: title,
-        onDismiss: () => Navigator.of(sheetCtx).maybePop(),
-        child: SizedBox(
-          key: V3BillsPage.addBillDebugStubSheetKey,
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Add it once. Cove reminds you before it’s due.',
-                style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-              ),
-              const SizedBox(height: V3Space.lg),
-              V3Button.secondary(
-                label: 'Close',
-                expand: true,
-                onPressed: () => Navigator.of(sheetCtx).maybePop(),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openAddBill(
+      context,
+      kind: kind,
+      toastHost: toastHost,
     );
   }
 
@@ -306,38 +280,12 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
       widget.onOpenBillDetail!(subscription);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetCtx) => V3Sheet(
-        capsLabel: subscription.category?.trim().isNotEmpty == true
-            ? subscription.category!.trim()
-            : 'Bills',
-        title: subscription.name,
-        onDismiss: () => Navigator.of(sheetCtx).maybePop(),
-        child: SizedBox(
-          key: V3BillsPage.billDetailDebugStubSheetKey,
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CoveAmount(
-                amount: subscription.amount,
-                compact: false,
-                style: V3Text.monoCard,
-                color: V3Colors.ink,
-              ),
-              const SizedBox(height: V3Space.lg),
-              V3Button.secondary(
-                label: 'Close',
-                expand: true,
-                onPressed: () => Navigator.of(sheetCtx).maybePop(),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openEditBill(
+      context,
+      subscription.id,
+      toastHost: toastHost,
     );
   }
 

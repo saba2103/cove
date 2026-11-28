@@ -10,8 +10,10 @@ import '../../features/add/add_draft.dart';
 import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../add/v3_add.dart';
+import '../bills/v3_bill_sheets.dart';
 import '../bills/v3_bills_page.dart';
 import '../charts/v3_split_bars.dart';
+import '../commitments/commitment_backfill.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
@@ -279,12 +281,22 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
       widget.onOpenAddBill!();
       return;
     }
-    final now = ref.read(homeClockNowProvider);
-    await AddFlow.show(
+    if (!ref.read(v3ShellProvider)) {
+      final now = ref.read(homeClockNowProvider);
+      await AddFlow.show(
+        context,
+        kind: AddKind.commitment,
+        presetMonthly: true,
+        anchor: now,
+      );
+      return;
+    }
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await openAddBill(
       context,
-      kind: AddKind.commitment,
-      presetMonthly: true,
-      anchor: now,
+      kind: CommitmentKind.bill,
+      toastHost: toastHost,
     );
   }
 

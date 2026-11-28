@@ -855,7 +855,7 @@ void main() {
 
   group('V3MoneyPage — Day-one progressive row hiding & live v2 SQLite flows', () {
     testWidgets(
-        'live SQLite Day-one: Add your income (v3), Add your bills (v2 AddFlow), and Add your loans (v2 AddFlow) each hide their row as data appears and open normal overview when all three exist',
+        'live SQLite Day-one: Add your income (v3), Add your bills (v3), and Add your loans (v2 AddFlow) each hide their row as data appears and open normal overview when all three exist',
         (tester) async {
       PendingDeleteService.resetBackgroundIsolateMarkForTest();
       final seed = V3MoneyFixtures.dayOne();
@@ -944,51 +944,32 @@ void main() {
         expect(find.byKey(V3MoneyPage.dayOneStepKey(2)), findsOneWidget);
         expect(find.byKey(V3MoneyPage.dayOneStepKey(3)), findsOneWidget);
 
-        // Step 2: Tap "Add your bills" -> complete real v2 AddFlow monthly commitment ("Rent", ₹38,000).
+        // Step 2: Tap "Add your bills" -> save ₹38,000 monthly bill ("Rent") via V3BillSheet.
         await tester.tap(find.byKey(V3MoneyPage.dayOneStepKey(2)));
         await tester.pumpAndSettle();
-        expect(find.byType(AddFlow), findsOneWidget);
-        expect(find.text('What is it?'), findsOneWidget);
+        expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
+        expect(find.text('New monthly bill'), findsOneWidget);
 
         await tester.enterText(
-          find.byKey(const ValueKey<String>('add_flow_text_input')),
+          find.byKey(V3BillSheet.nameInputKey),
           'Rent',
         );
+        await tester.enterText(
+          find.byKey(V3BillSheet.amountInputKey),
+          '38000',
+        );
         await tester.pump();
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
 
-        // How much, each time?
-        expect(find.text('How much, each time?'), findsOneWidget);
-        await _tapV2AddKeypadDigits(tester, '38000');
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-
-        // How often does it come? (preset to Every month)
-        expect(find.text('How often does it come?'), findsOneWidget);
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-
-        // Which day of the month? -> tap day 5 (auto-advances)
-        expect(find.text('Which day of the month?'), findsOneWidget);
-        await tester.tap(find.text('5'));
-        await tester.pumpAndSettle();
-
-        // Paid from? (optional -> Skip)
-        expect(find.text('Paid from?'), findsOneWidget);
-        await tester.tap(find.text('Skip'));
-        await tester.pumpAndSettle();
-
-        // Whose is it? (defaults to viewer -> Next)
-        expect(find.text('Whose is it?'), findsOneWidget);
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-
-        // Review -> Add commitment -> Done
-        expect(find.text('Does this look right?'), findsOneWidget);
-        await tester.tap(find.text('Add commitment'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Done'));
+        final billSheetScroll = find.descendant(
+          of: find.byKey(V3BillSheet.sheetKey),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(V3BillSheet.saveButtonKey),
+          180,
+          scrollable: billSheetScroll.first,
+        );
+        await tester.tap(find.byKey(V3BillSheet.saveButtonKey));
         await tester.pumpAndSettle();
 
         // Bills row hides; only Loans row remains!

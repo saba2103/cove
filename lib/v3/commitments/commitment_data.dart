@@ -1181,6 +1181,7 @@ final commitmentsControllerProvider = Provider<CommitmentsController>((ref) {
 /// [markCommitmentPaid] so both feature-flag modes write identical state.
 class CommitmentsController {
   final Ref ref;
+  final Map<String, DateTime> _lastEmittedUtcBySub = <String, DateTime>{};
 
   CommitmentsController(this.ref);
 
@@ -1222,10 +1223,22 @@ class CommitmentsController {
     }
   }
 
-  DateTime _monotonicTimestampAfter(DateTime? floorUtc, {DateTime? nowOverride}) {
+  DateTime _monotonicTimestampAfter(
+    DateTime? floorUtc, {
+    DateTime? nowOverride,
+    String? subscriptionId,
+  }) {
     final candidate = (nowOverride ?? clock.now()).toUtc();
-    if (floorUtc == null) return candidate;
-    final floorSec = floorUtc.toUtc().millisecondsSinceEpoch ~/ 1000;
+    DateTime? effectiveFloor = floorUtc?.toUtc();
+    if (subscriptionId != null) {
+      final lastForSub = _lastEmittedUtcBySub[subscriptionId];
+      if (lastForSub != null &&
+          (effectiveFloor == null || lastForSub.isAfter(effectiveFloor))) {
+        effectiveFloor = lastForSub;
+      }
+    }
+    if (effectiveFloor == null) return candidate;
+    final floorSec = effectiveFloor.millisecondsSinceEpoch ~/ 1000;
     final candSec = candidate.millisecondsSinceEpoch ~/ 1000;
     if (candSec <= floorSec) {
       return DateTime.fromMillisecondsSinceEpoch(
@@ -1244,6 +1257,13 @@ class CommitmentsController {
     required String actorId,
     required Future<bool> Function() verifyApplied,
   }) async {
+    final subId = (payload['id'] ?? payload['subscription_id']) as String?;
+    if (subId != null && subId.isNotEmpty) {
+      final prev = _lastEmittedUtcBySub[subId];
+      if (prev == null || timestampUtc.isAfter(prev)) {
+        _lastEmittedUtcBySub[subId] = timestampUtc.toUtc();
+      }
+    }
     final emit = ref.read(coveEmitActionProvider);
     await emit(
       eventType: eventType,
@@ -2001,6 +2021,7 @@ class CommitmentsController {
     final nowUtc = _monotonicTimestampAfter(
       existing.createdAt,
       nowOverride: nowOverride,
+      subscriptionId: id,
     );
 
     if (amount != null && (!amount.isFinite || amount <= 0)) {
@@ -2212,7 +2233,7 @@ class CommitmentsController {
     return CommitmentMutationResult(
       subscriptionId: id,
       onUndo: () async {
-        final undoNow = _monotonicTimestampAfter(nowUtc);
+        final undoNow = _monotonicTimestampAfter(nowUtc, subscriptionId: id);
         await _applySubscriptionWrite(
           previous: updatedRow,
           next: existing,
@@ -2355,6 +2376,7 @@ class CommitmentsController {
     final paymentMarkedAt = _monotonicTimestampAfter(
       previousPayment?.markedAt,
       nowOverride: nowUtc,
+      subscriptionId: existing.id,
     );
 
     final shouldAdvanceNext = resolvedDueOn.compareTo(currentNextKey) >= 0;
@@ -2494,6 +2516,7 @@ class CommitmentsController {
     final undoNow = _monotonicTimestampAfter(
       floorUtc ?? previousPayment?.markedAt,
       nowOverride: nowOverride,
+      subscriptionId: subscriptionBeforeMark.id,
     );
 
     if (subscriptionBeforeMark.isPrivate) {
@@ -2761,6 +2784,7 @@ class CommitmentsController {
     final nowUtc = _monotonicTimestampAfter(
       existing.closedAt ?? existing.createdAt,
       nowOverride: nowOverride,
+      subscriptionId: id,
     );
     final effectiveClosedAt = (closedAtOverride ?? nowUtc).toUtc();
 
@@ -2791,7 +2815,7 @@ class CommitmentsController {
     return CommitmentMutationResult(
       subscriptionId: id,
       onUndo: () async {
-        final undoNow = _monotonicTimestampAfter(nowUtc);
+        final undoNow = _monotonicTimestampAfter(nowUtc, subscriptionId: id);
         await _applySubscriptionWrite(
           previous: closedRow,
           next: existing,
@@ -2818,6 +2842,7 @@ class CommitmentsController {
     final deletedAtUtc = _monotonicTimestampAfter(
       existing?.closedAt ?? existing?.createdAt,
       nowOverride: nowOverride,
+      subscriptionId: id,
     );
 
     final snapshotPayments = existing != null

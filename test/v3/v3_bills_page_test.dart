@@ -470,41 +470,33 @@ void main() {
     });
 
     testWidgets(
-        'debug-only add and detail stubs open in debug mode and no-op when debug is disabled',
+        'header + button and bill rows open real V3BillSheet add and edit sheets',
         (tester) async {
       final fixture = V3CommitmentFixtures.today();
       await _pumpBillsPage(
         tester,
         fixture: fixture,
         size: const Size(393, 1200),
-        home: const V3BillsPage(isDebugBuildOverride: true),
+        home: const V3BillsPage(),
       );
 
       await tester.tap(find.byKey(V3BillsPage.headerAddButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3BillsPage.addBillDebugStubSheetKey), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
+      expect(find.text('New monthly bill'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
+      expect(find.byKey(V3BillSheet.sheetKey), findsNothing);
 
       await tester.tap(find.byKey(V3BillsPage.billRowKey('u22')));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(V3BillsPage.billDetailDebugStubSheetKey),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Close'));
+      expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
+      expect(find.byKey(V3BillSheet.saveButtonKey), findsOneWidget);
+      expect(find.text('Save changes'), findsOneWidget);
+      expect(find.text('Mark it paid'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
-
-      // Release-like guard (`isDebugBuildOverride: false`) -> safe no-op
-      await _pumpBillsPage(
-        tester,
-        fixture: fixture,
-        size: const Size(393, 1200),
-        home: const V3BillsPage(isDebugBuildOverride: false),
-      );
-      await tester.tap(find.byKey(V3BillsPage.headerAddButtonKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3BillsPage.addBillDebugStubSheetKey), findsNothing);
+      expect(find.byKey(V3BillSheet.sheetKey), findsNothing);
     });
   });
 
