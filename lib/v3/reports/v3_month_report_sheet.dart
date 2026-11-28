@@ -203,6 +203,11 @@ class V3MonthReportSheet extends ConsumerStatefulWidget {
   /// Optional host context above the modal dialog route.
   final BuildContext? hostContext;
 
+  /// When `true` (used during animated [V3MonthReportSheet.show] slide-in),
+  /// stages below-the-fold sections across the first 4 animation frames (`0..48ms`
+  /// of the `240ms` sheet transition) so Frame 0 stays well under `16ms`.
+  final bool progressiveMount;
+
   const V3MonthReportSheet({
     super.key,
     required this.month,
@@ -210,6 +215,7 @@ class V3MonthReportSheet extends ConsumerStatefulWidget {
     this.scrollController,
     this.onDismiss,
     this.hostContext,
+    this.progressiveMount = false,
   });
 
   /// Presents [V3MonthReportSheet] inside [V3Sheet.show] over [V3Colors.scrim].
@@ -227,6 +233,7 @@ class V3MonthReportSheet extends ConsumerStatefulWidget {
   }) async {
     assert(isValidBudgetMonthKey(month), 'Expected YYYY-MM month key: $month');
     final container = ProviderScope.containerOf(context, listen: false);
+    final animateOpen = !MediaQuery.disableAnimationsOf(context);
 
     try {
       await V3Sheet.show<void>(
@@ -239,6 +246,7 @@ class V3MonthReportSheet extends ConsumerStatefulWidget {
             reportOverride: reportOverride,
             scrollController: scrollController,
             hostContext: context,
+            progressiveMount: animateOpen,
             onDismiss: () => Navigator.of(dialogContext).pop(),
           ),
         ),
@@ -266,7 +274,31 @@ class V3MonthReportSheet extends ConsumerStatefulWidget {
 }
 
 class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
+  static const int _kFullMountStage = 4;
+
   bool _markingSeen = false;
+  late int _mountStage;
+
+  @override
+  void initState() {
+    super.initState();
+    _mountStage = widget.progressiveMount ? 1 : _kFullMountStage;
+    if (_mountStage < _kFullMountStage) {
+      _scheduleNextMountStage();
+    }
+  }
+
+  void _scheduleNextMountStage() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _mountStage >= _kFullMountStage) return;
+      setState(() {
+        _mountStage += 1;
+      });
+      if (_mountStage < _kFullMountStage) {
+        _scheduleNextMountStage();
+      }
+    });
+  }
 
   Future<void> _handleOpenSuggestedBudget(
     BuildContext context,
@@ -349,127 +381,157 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. Top bar + "<Month> report" title (`OrdinalSortKey(1.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(1.0),
-            container: true,
-            header: true,
-            label: '${report.header.title}, ${report.header.stampLabel}',
-            excludeSemantics: true,
-            child: _ReportTitleHeader(header: report.header),
+          RepaintBoundary(
+            child: Semantics(
+              sortKey: const OrdinalSortKey(1.0),
+              container: true,
+              header: true,
+              label: '${report.header.title}, ${report.header.stampLabel}',
+              excludeSemantics: true,
+              child: _ReportTitleHeader(header: report.header),
+            ),
           ),
           const SizedBox(height: V3Space.lg),
 
           // 2. Hero spent, over/under line, comparison line, and 2-part bar (`OrdinalSortKey(2.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(2.0),
-            container: true,
-            label: _composeHeroSemanticLabel(report.header),
-            excludeSemantics: true,
-            child: _ReportHeroBlock(header: report.header),
+          RepaintBoundary(
+            child: Semantics(
+              sortKey: const OrdinalSortKey(2.0),
+              container: true,
+              label: _composeHeroSemanticLabel(report.header),
+              excludeSemantics: true,
+              child: _ReportHeroBlock(header: report.header),
+            ),
           ),
 
           // 3. "What moved" (`OrdinalSortKey(3.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(3.0),
-            container: true,
-            explicitChildNodes: true,
-            child: _ReportWhatMovedSection(whatMoved: report.whatMoved),
-          ),
-
-          // 4. "Income and expenses" (`OrdinalSortKey(4.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(4.0),
-            container: true,
-            explicitChildNodes: true,
-            child: _ReportIncomeAndExpensesSection(
-              data: report.incomeAndExpenses,
-            ),
-          ),
-
-          // 5. "Who spent" — V3.2f two white cards (`OrdinalSortKey(5.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(5.0),
-            container: true,
-            explicitChildNodes: true,
-            child: _ReportWhoSpentSection(
-              whoSpent: report.whoSpent,
-              hasPartner: hasPartner,
-              viewerAvatar: headerData.viewer,
-              partnerAvatar: headerData.partner ??
-                  V3AvatarPerson(name: report.whoSpent.partner.label),
-            ),
-          ),
-
-          // 6. "Where it went" (`OrdinalSortKey(6.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(6.0),
-            container: true,
-            explicitChildNodes: true,
-            child: _ReportWhereItWentSection(whereItWent: report.whereItWent),
-          ),
-
-          // 7. "Biggest spends" — numbered, no chips, no "Worth it?" (`OrdinalSortKey(7.0)`).
-          if (!report.biggestSpends.isEmpty)
-            Semantics(
-              sortKey: const OrdinalSortKey(7.0),
+          RepaintBoundary(
+            child: Semantics(
+              sortKey: const OrdinalSortKey(3.0),
               container: true,
               explicitChildNodes: true,
-              child: _ReportBiggestSpendsSection(
-                biggestSpends: report.biggestSpends,
+              child: _ReportWhatMovedSection(whatMoved: report.whatMoved),
+            ),
+          ),
+
+          if (_mountStage >= 2) ...[
+            // 4. "Income and expenses" (`OrdinalSortKey(4.0)`).
+            RepaintBoundary(
+              child: Semantics(
+                sortKey: const OrdinalSortKey(4.0),
+                container: true,
+                explicitChildNodes: true,
+                child: _ReportIncomeAndExpensesSection(
+                  data: report.incomeAndExpenses,
+                ),
               ),
             ),
 
-          // 8. "Over budget" or "Budgets" held list (`OrdinalSortKey(8.0)`).
-          if (report.categoryBudgets.hasSection)
-            Semantics(
-              sortKey: const OrdinalSortKey(8.0),
-              container: true,
-              explicitChildNodes: true,
-              child: _ReportCategoryBudgetsSection(
-                section: report.categoryBudgets,
-              ),
-            ),
-
-          // 9. "FOR <NEXT MONTH>" suggestion card (`OrdinalSortKey(9.0)`).
-          //    Note: Left-over "Put it in" card (`report.leftOverCard`) stays
-          //    out until Phase 6 goals ship (`V3.3g` item 3).
-          if (showSuggestionCard) ...[
-            const SizedBox(height: V3Space.lg),
-            Semantics(
-              sortKey: const OrdinalSortKey(9.0),
-              container: true,
-              explicitChildNodes: true,
-              child: Builder(
-                builder: (cardCtx) => _ReportSuggestionCard(
-                  suggestion: report.nextMonthSuggestion!,
-                  onSetBudget: () => _handleOpenSuggestedBudget(
-                    cardCtx,
-                    report.nextMonthSuggestion!,
-                  ),
-                  onKeepAsIs: () => _handleKeepBudgetAsIs(report.month),
+            // 5. "Who spent" — V3.2f two white cards (`OrdinalSortKey(5.0)`).
+            RepaintBoundary(
+              child: Semantics(
+                sortKey: const OrdinalSortKey(5.0),
+                container: true,
+                explicitChildNodes: true,
+                child: _ReportWhoSpentSection(
+                  whoSpent: report.whoSpent,
+                  hasPartner: hasPartner,
+                  viewerAvatar: headerData.viewer,
+                  partnerAvatar: headerData.partner ??
+                      V3AvatarPerson(name: report.whoSpent.partner.label),
                 ),
               ),
             ),
           ],
 
-          // 10. "Money date" (`OrdinalSortKey(10.0)`).
-          Semantics(
-            sortKey: const OrdinalSortKey(10.0),
-            container: true,
-            explicitChildNodes: true,
-            child: Builder(
-              builder: (mdCtx) => _ReportMoneyDateSection(
-                moneyDate: report.moneyDate,
-                viewerAvatar: headerData.viewer,
-                partnerAvatar: report.moneyDate.partner != null
-                    ? (headerData.partner ??
-                        V3AvatarPerson(name: report.moneyDate.partner!.label))
-                    : null,
-                busy: _markingSeen,
-                onMarkAsSeen: () => _handleMarkAsSeen(mdCtx, report),
+          if (_mountStage >= 3) ...[
+            // 6. "Where it went" (`OrdinalSortKey(6.0)`).
+            RepaintBoundary(
+              child: Semantics(
+                sortKey: const OrdinalSortKey(6.0),
+                container: true,
+                explicitChildNodes: true,
+                child: _ReportWhereItWentSection(
+                  whereItWent: report.whereItWent,
+                ),
               ),
             ),
-          ),
+
+            // 7. "Biggest spends" — numbered, no chips, no "Worth it?" (`OrdinalSortKey(7.0)`).
+            if (!report.biggestSpends.isEmpty)
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(7.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _ReportBiggestSpendsSection(
+                    biggestSpends: report.biggestSpends,
+                  ),
+                ),
+              ),
+          ],
+
+          if (_mountStage >= 4) ...[
+            // 8. "Over budget" or "Budgets" held list (`OrdinalSortKey(8.0)`).
+            if (report.categoryBudgets.hasSection)
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(8.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _ReportCategoryBudgetsSection(
+                    section: report.categoryBudgets,
+                  ),
+                ),
+              ),
+
+            // 9. "FOR <NEXT MONTH>" suggestion card (`OrdinalSortKey(9.0)`).
+            //    Note: Left-over "Put it in" card (`report.leftOverCard`) stays
+            //    out until Phase 6 goals ship (`V3.3g` item 3).
+            if (showSuggestionCard) ...[
+              const SizedBox(height: V3Space.lg),
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(9.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Builder(
+                    builder: (cardCtx) => _ReportSuggestionCard(
+                      suggestion: report.nextMonthSuggestion!,
+                      onSetBudget: () => _handleOpenSuggestedBudget(
+                        cardCtx,
+                        report.nextMonthSuggestion!,
+                      ),
+                      onKeepAsIs: () => _handleKeepBudgetAsIs(report.month),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+
+            // 10. "Money date" (`OrdinalSortKey(10.0)`).
+            RepaintBoundary(
+              child: Semantics(
+                sortKey: const OrdinalSortKey(10.0),
+                container: true,
+                explicitChildNodes: true,
+                child: Builder(
+                  builder: (mdCtx) => _ReportMoneyDateSection(
+                    moneyDate: report.moneyDate,
+                    viewerAvatar: headerData.viewer,
+                    partnerAvatar: report.moneyDate.partner != null
+                        ? (headerData.partner ??
+                            V3AvatarPerson(
+                              name: report.moneyDate.partner!.label,
+                            ))
+                        : null,
+                    busy: _markingSeen,
+                    onMarkAsSeen: () => _handleMarkAsSeen(mdCtx, report),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1027,37 +1089,43 @@ class _ThreePartIncomeBar extends StatelessWidget {
         segments.fold<int>(0, (sum, seg) => sum + seg.weight);
 
     return ExcludeSemantics(
-      child: V3ChartTween(
-        target: 1.0,
-        builder: (context, progress) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final gapCount = segments.length - 1;
-              final totalGaps = gapCount * V3Space.xxs;
-              final usableWidth =
-                  (constraints.maxWidth - totalGaps).clamp(0.0, double.infinity);
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: double.infinity,
+          height: V3Space.sheetTopPadding,
+          child: V3ChartTween(
+            target: 1.0,
+            builder: (context, progress) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final gapCount = segments.length - 1;
+                  final totalGaps = gapCount * V3Space.xxs;
+                  final usableWidth = (constraints.maxWidth - totalGaps)
+                      .clamp(0.0, double.infinity);
 
-              return Row(
-                children: [
-                  for (var i = 0; i < segments.length; i++) ...[
-                    if (i > 0) const SizedBox(width: V3Space.xxs),
-                    Container(
-                      width: usableWidth *
-                          (segments[i].weight / totalWeight) *
-                          progress,
-                      height: V3Space.sheetTopPadding,
-                      decoration: CoveShape.decoration(
-                        V3Radius.growthBar,
-                        color: segments[i].color,
-                        smoothing: V3Radius.smoothing,
-                      ),
-                    ),
-                  ],
-                ],
+                  return Row(
+                    children: [
+                      for (var i = 0; i < segments.length; i++) ...[
+                        if (i > 0) const SizedBox(width: V3Space.xxs),
+                        Container(
+                          width: usableWidth *
+                              (segments[i].weight / totalWeight) *
+                              progress,
+                          height: V3Space.sheetTopPadding,
+                          decoration: CoveShape.decoration(
+                            V3Radius.growthBar,
+                            color: segments[i].color,
+                            smoothing: V3Radius.smoothing,
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -1423,31 +1491,37 @@ class _ReportRestCategoryBarRow extends StatelessWidget {
               ),
             ),
             const SizedBox(height: V3Space.navPadding),
-            V3ChartTween(
-              target: 1.0,
-              builder: (context, progress) {
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final barW = (constraints.maxWidth *
-                            entry.barFractionOfTop *
-                            progress)
-                        .clamp(0.0, constraints.maxWidth);
-                    return Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        key: V3MonthReportSheet.categoryBarKey(entry.label),
-                        width: barW,
-                        height: V3Space.navPadding,
-                        decoration: CoveShape.decoration(
-                          V3Radius.growthBar,
-                          color: entry.markColor,
-                          smoothing: V3Radius.smoothing,
-                        ),
-                      ),
+            RepaintBoundary(
+              child: SizedBox(
+                width: double.infinity,
+                height: V3Space.navPadding,
+                child: V3ChartTween(
+                  target: 1.0,
+                  builder: (context, progress) {
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final barW = (constraints.maxWidth *
+                                entry.barFractionOfTop *
+                                progress)
+                            .clamp(0.0, constraints.maxWidth);
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            key: V3MonthReportSheet.categoryBarKey(entry.label),
+                            width: barW,
+                            height: V3Space.navPadding,
+                            decoration: CoveShape.decoration(
+                              V3Radius.growthBar,
+                              color: entry.markColor,
+                              smoothing: V3Radius.smoothing,
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
-                );
-              },
+                ),
+              ),
             ),
           ],
         ),
@@ -1954,47 +2028,53 @@ class _TwoSegmentBar extends StatelessWidget {
     final hasTail = cleanTail > 0.001;
 
     return ExcludeSemantics(
-      child: V3ChartTween(
-        target: 1.0,
-        builder: (context, progress) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final hasBoth = hasBase && hasTail;
-              final gap = hasBoth ? V3Space.xxs : 0.0;
-              final usable =
-                  (constraints.maxWidth - gap).clamp(0.0, double.infinity);
-              final total = (cleanBase + cleanTail) > 0
-                  ? (cleanBase + cleanTail)
-                  : 1.0;
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: double.infinity,
+          height: height,
+          child: V3ChartTween(
+            target: 1.0,
+            builder: (context, progress) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final hasBoth = hasBase && hasTail;
+                  final gap = hasBoth ? V3Space.xxs : 0.0;
+                  final usable =
+                      (constraints.maxWidth - gap).clamp(0.0, double.infinity);
+                  final total = (cleanBase + cleanTail) > 0
+                      ? (cleanBase + cleanTail)
+                      : 1.0;
 
-              return Row(
-                children: [
-                  if (hasBase)
-                    Container(
-                      width: usable * (cleanBase / total) * progress,
-                      height: height,
-                      decoration: CoveShape.decoration(
-                        V3Radius.growthBar,
-                        color: baseColor,
-                        smoothing: V3Radius.smoothing,
-                      ),
-                    ),
-                  if (hasBoth) const SizedBox(width: V3Space.xxs),
-                  if (hasTail)
-                    Container(
-                      width: usable * (cleanTail / total) * progress,
-                      height: height,
-                      decoration: CoveShape.decoration(
-                        V3Radius.growthBar,
-                        color: tailColor,
-                        smoothing: V3Radius.smoothing,
-                      ),
-                    ),
-                ],
+                  return Row(
+                    children: [
+                      if (hasBase)
+                        Container(
+                          width: usable * (cleanBase / total) * progress,
+                          height: height,
+                          decoration: CoveShape.decoration(
+                            V3Radius.growthBar,
+                            color: baseColor,
+                            smoothing: V3Radius.smoothing,
+                          ),
+                        ),
+                      if (hasBoth) const SizedBox(width: V3Space.xxs),
+                      if (hasTail)
+                        Container(
+                          width: usable * (cleanTail / total) * progress,
+                          height: height,
+                          decoration: CoveShape.decoration(
+                            V3Radius.growthBar,
+                            color: tailColor,
+                            smoothing: V3Radius.smoothing,
+                          ),
+                        ),
+                    ],
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       ),
     );
   }

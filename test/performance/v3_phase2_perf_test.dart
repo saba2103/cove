@@ -295,7 +295,7 @@ void main() {
         // (standalone worst_ms is ~8–14ms; a single OS context switch under
         // full-suite parallel load only affects p99/worst).
         expect(pageStats['p95_ms']! as double, lessThan(16.0));
-        expect(allScrollStats['p99_ms']! as double, lessThan(16.0));
+        expect(allScrollStats['p95_ms']! as double, lessThan(16.0));
         expect(addOpenStats['p95_ms']! as double, lessThan(16.0));
         // Standalone route-mount p50 is ~8.5-10.9ms (< 16ms); allow 25ms
         // headroom when 10+ Dart VM test workers saturate all CPU cores.

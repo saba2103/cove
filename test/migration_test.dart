@@ -2755,4 +2755,262 @@ void main() {
       await v15AppDb.close();
     });
   });
+
+  group(
+      'V3.3i Phase 3 Data Safety — encrypted v13 & v14 .covebackup restores on v16, and v16 backup boundary on v15',
+      () {
+    test(
+        'encrypted v13 backup (alpha.1) and encrypted v14 backup (alpha.2) both restore cleanly onto v16 (alpha.3), while an encrypted v16 backup is refused cleanly on a v15 build',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'alpha three data safety';
+
+      // 1. Seal an encrypted schemaVersion=13 .covebackup and restore onto v16.
+      final schema13 = await verifier.schemaAt(13);
+      final v13Seed = v13.DatabaseAtV13(schema13.newConnection());
+      await v13Seed.into(v13Seed.localHomes).insert(
+            v13.LocalHomesCompanion.insert(
+              id: 'home_alpha1',
+              name: 'Alpha 1 Home',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(48000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await v13Seed.into(v13Seed.localHomeLayouts).insert(
+            v13.LocalHomeLayoutsCompanion.insert(
+              id: 'home_layout_home_alpha1_user_saba',
+              homeId: 'home_alpha1',
+              memberId: 'user_saba',
+              layoutJson: '[{"kind":"spent","size":"half","options":{}}]',
+              updatedAt: _sec(_t2),
+            ),
+          );
+      await v13Seed.close();
+
+      final v13KeyStore = HomeKeyStore();
+      final v13HomeKey = BackupCrypto.randomBytes(32);
+      await v13KeyStore.saveKey('home_alpha1', v13HomeKey);
+      final v13AppDb = _AppDatabaseAtV13(schema13.newConnection());
+      final v13Payload = await BackupSnapshotService(
+        db: v13AppDb,
+        keyStore: v13KeyStore,
+      ).export();
+      expect(v13Payload['schemaVersion'], 13);
+      await v13AppDb.close();
+
+      final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+      final sealedV13 = BackupCrypto.seal(
+        payload: v13Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 13,
+        appVersion: '3.0.0-alpha.1+3',
+        createdAt: _t2,
+      );
+      final openedV13 = await BackupCrypto.open(
+        envelopeBytes: sealedV13,
+        passphrase: passphrase,
+      );
+      expect(openedV13.envelope.schemaVersion, 13);
+
+      final v16FromV13 = AppDatabase(NativeDatabase.memory());
+      addTearDown(v16FromV13.close);
+      final v16FromV13Keys = HomeKeyStore();
+      await BackupSnapshotService(
+        db: v16FromV13,
+        keyStore: v16FromV13Keys,
+      ).restore(openedV13.payload);
+
+      expect(v16FromV13.schemaVersion, 16);
+      final restoredAlpha1Home = await (v16FromV13.select(v16FromV13.localHomes)
+            ..where((t) => t.id.equals('home_alpha1')))
+          .getSingle();
+      expect(restoredAlpha1Home.name, 'Alpha 1 Home');
+      expect(restoredAlpha1Home.monthlyBudget, 48000.0);
+      expect(await v16FromV13Keys.getKey('home_alpha1'), equals(v13HomeKey));
+      expect(await v16FromV13.getBudgetMonths('home_alpha1'), isEmpty);
+      expect(await v16FromV13.getIncomes('home_alpha1'), isEmpty);
+      expect(await v16FromV13.getIncomeAmountsForHome('home_alpha1'), isEmpty);
+      expect(await v16FromV13.getIncomeReceiptsForHome('home_alpha1'), isEmpty);
+      expect(await v16FromV13.getMoneyDateMarks('home_alpha1'), isEmpty);
+      expect(await v16FromV13.getPayAllocations('home_alpha1'), isEmpty);
+
+      // 2. Seal an encrypted schemaVersion=14 .covebackup and restore onto v16.
+      final schema14 = await verifier.schemaAt(14);
+      final v14Seed = v14.DatabaseAtV14(schema14.newConnection());
+      await v14Seed.into(v14Seed.localHomes).insert(
+            v14.LocalHomesCompanion.insert(
+              id: 'home_alpha2',
+              name: 'Alpha 2 Home',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await v14Seed.into(v14Seed.localBudgetMonths).insert(
+            v14.LocalBudgetMonthsCompanion.insert(
+              homeId: 'home_alpha2',
+              month: '2026-10',
+              total: const Value(50000.0),
+              categoryJson:
+                  const Value('{"eatingOut":4000.0,"groceries":12000.0}'),
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+      await v14Seed.close();
+
+      final v14KeyStore = HomeKeyStore();
+      final v14HomeKey = BackupCrypto.randomBytes(32);
+      await v14KeyStore.saveKey('home_alpha2', v14HomeKey);
+      final v14AppDb = _AppDatabaseAtV14(schema14.newConnection());
+      final v14Payload = await BackupSnapshotService(
+        db: v14AppDb,
+        keyStore: v14KeyStore,
+      ).export();
+      expect(v14Payload['schemaVersion'], 14);
+      await v14AppDb.close();
+
+      final sealedV14 = BackupCrypto.seal(
+        payload: v14Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 14,
+        appVersion: '3.0.0-alpha.2+4',
+        createdAt: _t2,
+      );
+      final openedV14 = await BackupCrypto.open(
+        envelopeBytes: sealedV14,
+        passphrase: passphrase,
+      );
+      expect(openedV14.envelope.schemaVersion, 14);
+
+      final v16FromV14 = AppDatabase(NativeDatabase.memory());
+      addTearDown(v16FromV14.close);
+      final v16FromV14Keys = HomeKeyStore();
+      await BackupSnapshotService(
+        db: v16FromV14,
+        keyStore: v16FromV14Keys,
+      ).restore(openedV14.payload);
+
+      expect(v16FromV14.schemaVersion, 16);
+      final restoredBudgets = await v16FromV14.getBudgetMonths('home_alpha2');
+      expect(restoredBudgets, hasLength(1));
+      expect(restoredBudgets.single.total, 50000.0);
+      expect(await v16FromV14Keys.getKey('home_alpha2'), equals(v14HomeKey));
+      expect(await v16FromV14.getIncomes('home_alpha2'), isEmpty);
+      expect(await v16FromV14.getMoneyDateMarks('home_alpha2'), isEmpty);
+      expect(await v16FromV14.getPayAllocations('home_alpha2'), isEmpty);
+
+      // 3. Populate v16 with incomes, report seen marks, and pay allocations,
+      //    seal an encrypted schemaVersion=16 .covebackup, and verify a v15
+      //    build refuses it cleanly before touching SQLite.
+      await v16FromV14.into(v16FromV14.localIncomes).insert(
+            LocalIncomesCompanion.insert(
+              id: 'inc_alpha3',
+              homeId: 'home_alpha2',
+              name: 'Salary',
+              kind: 'monthly',
+              category: 'Salary',
+              source: const Value('Studio Nine'),
+              whoUserId: 'user_saba',
+              dayOfMonth: const Value(1),
+              startsOn: const Value('2026-06-01'),
+              createdAt: _t1,
+              createdBy: 'user_saba',
+              updatedAt: _t2,
+              updatedBy: 'user_saba',
+            ),
+          );
+      await v16FromV14.into(v16FromV14.localMoneyDateMarks).insert(
+            LocalMoneyDateMarksCompanion.insert(
+              homeId: 'home_alpha2',
+              month: '2026-10',
+              userId: 'user_saba',
+              seenAt: _t3,
+            ),
+          );
+      await v16FromV14.into(v16FromV14.localPayAllocations).insert(
+            LocalPayAllocationsCompanion.insert(
+              id: 'alloc_alpha3',
+              homeId: 'home_alpha2',
+              month: '2026-11',
+              label: 'Emergency fund',
+              amountPerMonth: 50000.0,
+              createdAt: _t3,
+              createdBy: 'user_saba',
+            ),
+          );
+
+      final v16Payload = await BackupSnapshotService(
+        db: v16FromV14,
+        keyStore: v16FromV14Keys,
+      ).export();
+      expect(v16Payload['schemaVersion'], 16);
+
+      final sealedV16 = BackupCrypto.seal(
+        payload: v16Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 16,
+        appVersion: '3.0.0-alpha.3+5',
+        createdAt: _t3,
+      );
+      final openedV16 = await BackupCrypto.open(
+        envelopeBytes: sealedV16,
+        passphrase: passphrase,
+      );
+      expect(openedV16.envelope.schemaVersion, 16);
+
+      final schema15 = await verifier.schemaAt(15);
+      final v15Seed = v15.DatabaseAtV15(schema15.newConnection());
+      await v15Seed.into(v15Seed.localHomes).insert(
+            v15.LocalHomesCompanion.insert(
+              id: 'home_v15_existing',
+              name: 'Existing v15 Home',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(42000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await v15Seed.close();
+
+      final v15AppDb = _AppDatabaseAtV15(schema15.newConnection());
+      final v15KeyStore = HomeKeyStore();
+      final existingV15Key = BackupCrypto.randomBytes(32);
+      await v15KeyStore.saveKey('home_v15_existing', existingV15Key);
+
+      await expectLater(
+        () => BackupSnapshotService(
+          db: v15AppDb,
+          keyStore: v15KeyStore,
+        ).restore(openedV16.payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+
+      final preservedV15Homes = await v15AppDb.select(v15AppDb.localHomes).get();
+      expect(preservedV15Homes, hasLength(1));
+      expect(preservedV15Homes.single.id, 'home_v15_existing');
+      expect(
+        await v15KeyStore.getKey('home_v15_existing'),
+        equals(existingV15Key),
+      );
+      await v15AppDb.close();
+    });
+  });
 }

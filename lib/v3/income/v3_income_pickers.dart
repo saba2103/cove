@@ -306,6 +306,23 @@ class V3IncomeKindSwitch extends StatelessWidget {
   }
 }
 
+double _measureIncomeCapsReserveTop(
+  BuildContext context,
+  String capsLabel,
+) {
+  final style =
+      V3Text.widgetCaps.copyWith(color: V3Colors.graphite).resolveBold(context);
+  final tp = TextPainter(
+    text: TextSpan(text: capsLabel, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final h = tp.height;
+  tp.dispose();
+  return h + V3Space.navPadding;
+}
+
 /// Underline text input field (`NAME`, `FROM`) with uppercase [capsLabel],
 /// `22dp` Medium `Urbanist` text, trailing `18dp` pencil icon (`V3IconKey.edit`),
 /// and `1dp` [V3Colors.ink] bottom rule (`486:12330`, `486:12354`).
@@ -334,6 +351,7 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final capsReserveTop = _measureIncomeCapsReserveTop(context, capsLabel);
     final inputStyle = V3Text.planTitle
         .copyWith(
           fontWeight: FontWeight.w500,
@@ -365,57 +383,65 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
               ),
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  capsLabel,
-                  style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          child: Stack(
+            alignment: Alignment.topLeft,
+            children: [
+              IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Text(
+                    capsLabel,
+                    style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                  ),
                 ),
-                const SizedBox(height: V3Space.navPadding),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        label: semanticLabel,
-                        child: TextField(
-                          key: fieldKey,
-                          controller: controller,
-                          focusNode: focusNode,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          maxLines: textScale > 1.0 ? null : 1,
-                          style: inputStyle,
-                          cursorColor: V3Colors.burnt,
-                          decoration: InputDecoration(
-                            isCollapsed: true,
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                            hintText: hintText,
-                            hintStyle: hintStyle,
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      label: semanticLabel,
+                      child: TextField(
+                        key: fieldKey,
+                        controller: controller,
+                        focusNode: focusNode,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        maxLines: textScale > 1.0 ? null : 1,
+                        style: inputStyle,
+                        cursorColor: V3Colors.burnt,
+                        decoration: InputDecoration(
+                          isCollapsed: true,
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.only(
+                            top: capsReserveTop,
+                            bottom: V3Space.sheetTopPadding,
                           ),
-                          onChanged: onChanged,
+                          hintText: hintText,
+                          hintStyle: hintStyle,
                         ),
+                        onChanged: onChanged,
                       ),
                     ),
-                    const SizedBox(width: V3Space.sheetTopPadding),
-                    V3Icons.of(
+                  ),
+                  const SizedBox(width: V3Space.sheetTopPadding),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: capsReserveTop,
+                      bottom: V3Space.sheetTopPadding,
+                    ),
+                    child: V3Icons.of(
                       V3IconKey.edit,
                       size: V3Size.addHeaderChevron,
                       color: V3Colors.ink,
                       excludeFromSemantics: true,
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -451,6 +477,7 @@ class V3IncomeAmountField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final capsReserveTop = _measureIncomeCapsReserveTop(context, capsLabel);
     final digitStyle = (largeFigure ? V3Text.monoWidget : V3Text.monoAmount)
         .copyWith(color: V3Colors.ink)
         .resolveBold(context);
@@ -481,78 +508,92 @@ class V3IncomeAmountField extends StatelessWidget {
               ),
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  capsLabel,
-                  style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          child: Stack(
+            alignment: Alignment.topLeft,
+            children: [
+              IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Text(
+                    capsLabel,
+                    style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                  ),
                 ),
-                const SizedBox(height: V3Space.navPadding),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          ExcludeSemantics(
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        ExcludeSemantics(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              top: capsReserveTop,
+                              bottom: V3Space.sheetTopPadding,
+                            ),
                             child: Text(
                               '₹',
                               style: rupeeStyle,
                             ),
                           ),
-                          if (largeFigure) const SizedBox(width: V3Space.xxs),
-                          Expanded(
-                            child: Semantics(
-                              label: semanticLabel,
-                              child: TextField(
-                                key: fieldKey,
-                                controller: controller,
-                                focusNode: focusNode,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                  signed: false,
-                                ),
-                                textInputAction: TextInputAction.done,
-                                inputFormatters: const <TextInputFormatter>[
-                                  V3IndianAmountInputFormatter(),
-                                ],
-                                style: digitStyle,
-                                cursorColor: V3Colors.burnt,
-                                decoration: InputDecoration(
-                                  isCollapsed: true,
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
-                                  hintText: '0',
-                                  hintStyle: hintStyle,
-                                ),
-                                onChanged: onChanged,
+                        ),
+                        if (largeFigure) const SizedBox(width: V3Space.xxs),
+                        Expanded(
+                          child: Semantics(
+                            label: semanticLabel,
+                            child: TextField(
+                              key: fieldKey,
+                              controller: controller,
+                              focusNode: focusNode,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                                signed: false,
                               ),
+                              textInputAction: TextInputAction.done,
+                              inputFormatters: const <TextInputFormatter>[
+                                V3IndianAmountInputFormatter(),
+                              ],
+                              style: digitStyle,
+                              cursorColor: V3Colors.burnt,
+                              decoration: InputDecoration(
+                                isCollapsed: true,
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.only(
+                                  top: capsReserveTop,
+                                  bottom: V3Space.sheetTopPadding,
+                                ),
+                                hintText: '0',
+                                hintStyle: hintStyle,
+                              ),
+                              onChanged: onChanged,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: V3Space.sheetTopPadding),
-                    V3Icons.of(
+                  ),
+                  const SizedBox(width: V3Space.sheetTopPadding),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: capsReserveTop,
+                      bottom: V3Space.sheetTopPadding,
+                    ),
+                    child: V3Icons.of(
                       V3IconKey.edit,
                       size: V3Size.addHeaderChevron,
                       color: V3Colors.ink,
                       excludeFromSemantics: true,
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -799,7 +840,7 @@ class _V3IncomeCategoryChipsState extends State<V3IncomeCategoryChips> {
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(
-                            vertical: V3Space.xs,
+                            vertical: V3Space.cardPadding,
                           ),
                           hintText: 'Category',
                           hintStyle: V3Text.secondary
@@ -825,7 +866,7 @@ class _V3IncomeCategoryChipsState extends State<V3IncomeCategoryChips> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           minWidth: V3Size.minTapTarget,
-                          minHeight: V3Size.chipHeight,
+                          minHeight: V3Size.minTapTarget,
                         ),
                         child: Center(
                           child: V3Icons.of(
@@ -1320,19 +1361,23 @@ class _V3IncomeDayOfMonthPickerSheetState
           LayoutBuilder(
             builder: (context, constraints) {
               final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-              final cols = (constraints.maxWidth >= 340.0 && textScale <= 1.35)
+              const minSevenColWidth =
+                  7 * V3Size.minTapTarget + 6 * V3Space.calendarGap;
+              final cols = (constraints.maxWidth >= minSevenColWidth &&
+                      textScale <= 1.35)
                   ? 7
                   : 5;
               final rows = <Widget>[];
               for (var start = 1; start <= 31; start += cols) {
                 if (rows.isNotEmpty) {
-                  rows.add(const SizedBox(height: V3Space.navPadding));
+                  rows.add(const SizedBox(height: V3Space.calendarGap));
                 }
                 rows.add(
                   Row(
                     children: [
                       for (var col = 0; col < cols; col++) ...[
-                        if (col > 0) const SizedBox(width: V3Space.navPadding),
+                        if (col > 0)
+                          const SizedBox(width: V3Space.calendarGap),
                         Expanded(
                           child: (start + col <= 31)
                               ? _buildDayCell(context, start + col)
@@ -1602,7 +1647,6 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
       _visibleMonth.month,
     );
     final leadingBlanks = _visibleMonth.weekday - 1; // Monday = 0
-    final totalSlots = ((leadingBlanks + dim + 6) ~/ 7) * 7;
 
     final prevMonthEnd = DateTime.utc(
       _visibleMonth.year,
@@ -1688,52 +1732,81 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
             ],
           ),
           const SizedBox(height: V3Space.xs),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++) ...[
-                if (i > 0) const SizedBox(width: V3Space.calendarGap),
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      _kWeekdayInitials[i],
-                      style: V3Text.monoCaps.copyWith(
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.0,
-                        color: V3Colors.graphite,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+              const minSevenColWidth =
+                  7 * V3Size.minTapTarget + 6 * V3Space.calendarGap;
+              final useCompactGrid =
+                  constraints.maxWidth < minSevenColWidth || textScale > 1.35;
+              final cols = useCompactGrid ? 4 : 7;
+              final effLeading = useCompactGrid ? 0 : leadingBlanks;
+              final effSlots = ((effLeading + dim + cols - 1) ~/ cols) * cols;
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!useCompactGrid) ...[
+                    ExcludeSemantics(
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < 7; i++) ...[
+                            if (i > 0)
+                              const SizedBox(width: V3Space.calendarGap),
+                            Expanded(
+                              child: Center(
+                                child: Text(
+                                  _kWeekdayInitials[i],
+                                  style: V3Text.monoCaps.copyWith(
+                                    letterSpacing: 0.0,
+                                    color: V3Colors.graphite,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: V3Space.navPadding),
-          for (var rowStart = 0; rowStart < totalSlots; rowStart += 7) ...[
-            if (rowStart > 0) const SizedBox(height: V3Space.calendarGap),
-            Row(
-              children: [
-                for (var col = 0; col < 7; col++) ...[
-                  if (col > 0) const SizedBox(width: V3Space.calendarGap),
-                  Expanded(
-                    child: () {
-                      final dayNum = rowStart + col - leadingBlanks + 1;
-                      if (dayNum < 1 || dayNum > dim) {
-                        return const SizedBox(height: V3Size.minTapTarget);
-                      }
-                      return _buildDayCell(
-                        context,
-                        DateTime.utc(
-                          _visibleMonth.year,
-                          _visibleMonth.month,
-                          dayNum,
-                        ),
-                      );
-                    }(),
-                  ),
+                    const SizedBox(height: V3Space.navPadding),
+                  ],
+                  for (var rowStart = 0;
+                      rowStart < effSlots;
+                      rowStart += cols) ...[
+                    if (rowStart > 0)
+                      const SizedBox(height: V3Space.calendarGap),
+                    Row(
+                      children: [
+                        for (var col = 0; col < cols; col++) ...[
+                          if (col > 0)
+                            const SizedBox(width: V3Space.calendarGap),
+                          Expanded(
+                            child: () {
+                              final dayNum = rowStart + col - effLeading + 1;
+                              if (dayNum < 1 || dayNum > dim) {
+                                return const SizedBox(
+                                  height: V3Size.minTapTarget,
+                                );
+                              }
+                              return _buildDayCell(
+                                context,
+                                DateTime.utc(
+                                  _visibleMonth.year,
+                                  _visibleMonth.month,
+                                  dayNum,
+                                ),
+                              );
+                            }(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ],
+              );
+            },
+          ),
           const SizedBox(height: V3Space.pageMargin),
           Semantics(
             container: true,
@@ -1876,43 +1949,47 @@ class _V3IncomeNoteSheetState extends State<V3IncomeNoteSheet> {
                 ),
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'NOTE',
-                    style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-                  ),
-                  const SizedBox(height: V3Space.navPadding),
-                  Semantics(
-                    label: 'Note',
-                    child: TextField(
-                      key: V3IncomeNoteSheet.textFieldKey,
-                      controller: _controller,
-                      autofocus: widget.autofocus,
-                      textCapitalization: TextCapitalization.sentences,
-                      textInputAction: TextInputAction.done,
-                      maxLines: textScale > 1.0 ? null : 1,
-                      cursorColor: V3Colors.burnt,
-                      cursorWidth: V3Size.iconStroke,
-                      style: inputStyle,
-                      decoration: InputDecoration(
-                        isCollapsed: true,
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                        hintText: 'What to remember',
-                        hintStyle: hintStyle,
-                      ),
-                      onSubmitted: (_) => _commit(),
+            child: Stack(
+              alignment: Alignment.topLeft,
+              children: [
+                IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      'NOTE',
+                      style:
+                          V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
                     ),
                   ),
-                ],
-              ),
+                ),
+                Semantics(
+                  label: 'Note',
+                  child: TextField(
+                    key: V3IncomeNoteSheet.textFieldKey,
+                    controller: _controller,
+                    autofocus: widget.autofocus,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    maxLines: textScale > 1.0 ? null : 1,
+                    cursorColor: V3Colors.burnt,
+                    cursorWidth: V3Size.iconStroke,
+                    style: inputStyle,
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.only(
+                        top: _measureIncomeCapsReserveTop(context, 'NOTE'),
+                        bottom: V3Space.sheetTopPadding,
+                      ),
+                      hintText: 'What to remember',
+                      hintStyle: hintStyle,
+                    ),
+                    onSubmitted: (_) => _commit(),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: V3Space.pageMargin),

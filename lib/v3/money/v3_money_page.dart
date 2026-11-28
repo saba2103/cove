@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
@@ -355,16 +354,26 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
         topPadding: topPad,
         headerGap: V3Space.pickerSectionTop,
         bottomBar: bottomBar,
-        header: const V3PageHeader(title: 'Money'),
-        body: Builder(
-          builder: (bodyContext) => _V3MoneyDayOneBody(
-            key: V3MoneyPage.dayOneBodyKey,
-            showIncomeStep: !hasIncomeData,
-            showBillsStep: !hasBillsData,
-            showLoansStep: !hasLoansData,
-            onTapAddIncome: () => _openDayOneAddIncome(bodyContext),
-            onTapAddBills: () => _openDayOneAddBill(bodyContext),
-            onTapAddLoans: () => _openDayOneAddLoan(bodyContext),
+        header: Semantics(
+          sortKey: const OrdinalSortKey(1.0),
+          container: true,
+          explicitChildNodes: true,
+          child: const V3PageHeader(title: 'Money'),
+        ),
+        body: Semantics(
+          sortKey: const OrdinalSortKey(2.0),
+          container: true,
+          explicitChildNodes: true,
+          child: Builder(
+            builder: (bodyContext) => _V3MoneyDayOneBody(
+              key: V3MoneyPage.dayOneBodyKey,
+              showIncomeStep: !hasIncomeData,
+              showBillsStep: !hasBillsData,
+              showLoansStep: !hasLoansData,
+              onTapAddIncome: () => _openDayOneAddIncome(bodyContext),
+              onTapAddBills: () => _openDayOneAddBill(bodyContext),
+              onTapAddLoans: () => _openDayOneAddLoan(bodyContext),
+            ),
           ),
         ),
       );
@@ -395,13 +404,18 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
         topPadding: topPad,
         headerGap: V3Space.lg,
         bottomBar: bottomBar,
-        header: Builder(
-          builder: (headerContext) => V3PageHeader(
-            title: 'Money',
-            trailing: V3HeaderMonthPill(
-              key: V3MoneyPage.monthPillKey,
-              label: spendTotals.monthName,
-              onTap: () => _openMonthPicker(headerContext),
+        header: Semantics(
+          sortKey: const OrdinalSortKey(1.0),
+          container: true,
+          explicitChildNodes: true,
+          child: Builder(
+            builder: (headerContext) => V3PageHeader(
+              title: 'Money',
+              trailing: V3HeaderMonthPill(
+                key: V3MoneyPage.monthPillKey,
+                label: spendTotals.monthName,
+                onTap: () => _openMonthPicker(headerContext),
+              ),
             ),
           ),
         ),
@@ -409,35 +423,56 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
           builder: (bodyContext) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _V3MoneyIncomeSection(
-                key: V3MoneyPage.incomeBlockKey,
-                figures: incomeFigures,
-                payday: payday,
-                split: split,
-                onTap: () => _openIncomePage(bodyContext),
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(2.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3MoneyIncomeSection(
+                    key: V3MoneyPage.incomeBlockKey,
+                    figures: incomeFigures,
+                    payday: payday,
+                    split: split,
+                    onTap: () => _openIncomePage(bodyContext),
+                  ),
+                ),
               ),
               const SizedBox(height: V3Space.xl),
-              _V3MoneyExpensesSection(
-                key: V3MoneyPage.expensesBlockKey,
-                split: split,
-                onTap: () => _openSpendsPage(bodyContext),
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(3.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3MoneyExpensesSection(
+                    key: V3MoneyPage.expensesBlockKey,
+                    split: split,
+                    onTap: () => _openSpendsPage(bodyContext),
+                  ),
+                ),
               ),
               const SizedBox(height: V3Space.xl),
-              _V3MoneyStatusCardsGrid(
-                key: V3MoneyPage.statusCardsGridKey,
-                zonedNow: zonedNow,
-                isCurrentMonth: isCurrentMonth,
-                spendTotals: spendTotals,
-                homeSpent: homeSpent,
-                billsSnapshot: billsSnapshot,
-                homeBills: homeBills,
-                loansSnapshot: loansSnapshot,
-                homeLoanFree: homeLoanFree,
-                savingsSnapshot: savingsSnapshot,
-                onTapLeftToSpend: () => _openSpendsPage(bodyContext),
-                onTapBillsLeft: () => _openBillsScreen(bodyContext),
-                onTapLoanFree: () => _openLoansScreen(bodyContext),
-                onTapSavedSoFar: widget.onOpenSavings,
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(4.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3MoneyStatusCardsGrid(
+                    key: V3MoneyPage.statusCardsGridKey,
+                    zonedNow: zonedNow,
+                    isCurrentMonth: isCurrentMonth,
+                    spendTotals: spendTotals,
+                    homeSpent: homeSpent,
+                    billsSnapshot: billsSnapshot,
+                    homeBills: homeBills,
+                    loansSnapshot: loansSnapshot,
+                    homeLoanFree: homeLoanFree,
+                    savingsSnapshot: savingsSnapshot,
+                    onTapLeftToSpend: () => _openSpendsPage(bodyContext),
+                    onTapBillsLeft: () => _openBillsScreen(bodyContext),
+                    onTapLoanFree: () => _openLoansScreen(bodyContext),
+                    onTapSavedSoFar: widget.onOpenSavings,
+                  ),
+                ),
               ),
             ],
           ),
@@ -445,13 +480,14 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
       );
     }
 
+    final isolatedScaffold = RepaintBoundary(child: scaffold);
     if (V3ToastHost.maybeOf(context) != null) {
-      return scaffold;
+      return isolatedScaffold;
     }
     return V3ToastHost(
       key: _localToastHostKey,
       aboveNavBar: widget.hasBottomNav,
-      child: scaffold,
+      child: isolatedScaffold,
     );
   }
 }
@@ -663,6 +699,7 @@ class _V3MoneyIncomeSection extends StatelessWidget {
         const SizedBox(height: V3Space.pageMargin),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTap: onTap,
           child: V3SplitBars(
             key: V3MoneyPage.incomeSplitBarsKey,
@@ -1437,8 +1474,9 @@ class _V3MoneyStatusCardsGrid extends StatelessWidget {
       );
     }
 
-    final monthShort = DateFormat('MMM').format(loanFreeDate);
-    final fullMonthYear = DateFormat('MMMM y').format(loanFreeDate);
+    final monthShort = shortSpendMonthName(loanFreeDate.month);
+    final fullMonthYear =
+        '${fullSpendMonthName(loanFreeDate.month)} ${loanFreeDate.year}';
     final emiCountText = '$emisLeft ${emisLeft == 1 ? 'EMI' : 'EMIs'} to go';
 
     return _V3MoneyStatusCardShell(

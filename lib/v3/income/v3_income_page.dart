@@ -118,6 +118,7 @@ class V3IncomePage extends ConsumerStatefulWidget {
   final ValueChanged<IncomeKind>? onOpenAddIncome;
   final ValueChanged<String>? onOpenEditIncome;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
+  final bool progressiveMount;
 
   const V3IncomePage({
     super.key,
@@ -129,6 +130,7 @@ class V3IncomePage extends ConsumerStatefulWidget {
     this.onOpenAddIncome,
     this.onOpenEditIncome,
     this.onSelectNavPlace,
+    this.progressiveMount = false,
   });
 
   /// Pushes [V3IncomePage] via [CupertinoPageRoute] so Android/system Back,
@@ -140,6 +142,7 @@ class V3IncomePage extends ConsumerStatefulWidget {
     bool hasBottomNav = true,
     ValueChanged<V3NavPlace>? onSelectNavPlace,
   }) {
+    final animatePush = !MediaQuery.disableAnimationsOf(context);
     return Navigator.of(context).push<void>(
       CupertinoPageRoute<void>(
         settings: routeName == null ? null : RouteSettings(name: routeName),
@@ -147,6 +150,7 @@ class V3IncomePage extends ConsumerStatefulWidget {
           monthOverride: monthOverride,
           hasBottomNav: hasBottomNav,
           onSelectNavPlace: onSelectNavPlace,
+          progressiveMount: animatePush,
         ),
       ),
     );
@@ -158,9 +162,24 @@ class V3IncomePage extends ConsumerStatefulWidget {
 
 class _V3IncomePageState extends ConsumerState<V3IncomePage> {
   final ScrollController _fallbackScrollController = ScrollController();
+  late bool _showPayGoesSection;
 
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _showPayGoesSection = !widget.progressiveMount;
+    if (!_showPayGoesSection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _showPayGoesSection) return;
+        setState(() {
+          _showPayGoesSection = true;
+        });
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -328,17 +347,27 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
         topPadding: topPad,
         headerGap: V3Space.pickerSectionTop,
         bottomBar: widget.hasBottomNav ? bottomNav : null,
-        header: const V3PageHeader(title: 'Income'),
-        body: Builder(
-          builder: (bodyContext) => _V3IncomeDayOneBody(
-            partnerName: partnerName,
-            onTapAddMonthly: () => _handleAddIncome(
-              bodyContext,
-              kind: IncomeKind.monthly,
-            ),
-            onTapAddOneTime: () => _handleAddIncome(
-              bodyContext,
-              kind: IncomeKind.oneTime,
+        header: Semantics(
+          sortKey: const OrdinalSortKey(1.0),
+          container: true,
+          explicitChildNodes: true,
+          child: const V3PageHeader(title: 'Income'),
+        ),
+        body: Semantics(
+          sortKey: const OrdinalSortKey(2.0),
+          container: true,
+          explicitChildNodes: true,
+          child: Builder(
+            builder: (bodyContext) => _V3IncomeDayOneBody(
+              partnerName: partnerName,
+              onTapAddMonthly: () => _handleAddIncome(
+                bodyContext,
+                kind: IncomeKind.monthly,
+              ),
+              onTapAddOneTime: () => _handleAddIncome(
+                bodyContext,
+                kind: IncomeKind.oneTime,
+              ),
             ),
           ),
         ),
@@ -357,14 +386,19 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
         topPadding: topPad,
         headerGap: V3Space.md,
         bottomBar: widget.hasBottomNav ? bottomNav : null,
-        header: Builder(
-          builder: (headerContext) => V3PageHeader(
-            title: 'Income',
-            trailing: _V3IncomeHeaderAddButton(
-              key: V3IncomePage.headerAddButtonKey,
-              onTap: () => _handleAddIncome(
-                headerContext,
-                kind: IncomeKind.monthly,
+        header: Semantics(
+          sortKey: const OrdinalSortKey(1.0),
+          container: true,
+          explicitChildNodes: true,
+          child: Builder(
+            builder: (headerContext) => V3PageHeader(
+              title: 'Income',
+              trailing: _V3IncomeHeaderAddButton(
+                key: V3IncomePage.headerAddButtonKey,
+                onTap: () => _handleAddIncome(
+                  headerContext,
+                  kind: IncomeKind.monthly,
+                ),
               ),
             ),
           ),
@@ -373,61 +407,92 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           builder: (bodyContext) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _V3IncomeThisMonthHero(
-                key: V3IncomePage.thisMonthHeroKey,
-                figures: figures,
-                payday: payday,
-                isCurrentMonth: isCurrentMonth,
-                onTapAddExpectedDate: payday.kind == PaydayStatusKind.noDate
-                    ? () => _handleAddIncome(
-                          bodyContext,
-                          kind: IncomeKind.oneTime,
-                        )
-                    : null,
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(2.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3IncomeThisMonthHero(
+                    key: V3IncomePage.thisMonthHeroKey,
+                    figures: figures,
+                    payday: payday,
+                    isCurrentMonth: isCurrentMonth,
+                    onTapAddExpectedDate: payday.kind == PaydayStatusKind.noDate
+                        ? () => _handleAddIncome(
+                              bodyContext,
+                              kind: IncomeKind.oneTime,
+                            )
+                        : null,
+                  ),
+                ),
               ),
               const SizedBox(height: V3Space.xl),
-              _V3WhereItCameFromSection(
-                key: V3IncomePage.whereItCameFromKey,
-                items: figures.landedItems,
-                onTapItem: (id) => _handleEditIncome(bodyContext, id),
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(3.0),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3WhereItCameFromSection(
+                    key: V3IncomePage.whereItCameFromKey,
+                    items: figures.landedItems,
+                    onTapItem: (id) => _handleEditIncome(bodyContext, id),
+                  ),
+                ),
               ),
               if (figures.expectedItems.isNotEmpty) ...[
                 const SizedBox(height: V3Space.xl),
-                _V3OnTheWaySection(
-                  key: V3IncomePage.onTheWayKey,
-                  expectedTotal: figures.expectedThisMonth,
-                  hasWithheldExpected:
-                      figures.expectedItems.any((e) => e.isAmountWithheld),
-                  items: figures.expectedItems,
-                  onTapItem: (id) => _handleEditIncome(bodyContext, id),
+                RepaintBoundary(
+                  child: Semantics(
+                    sortKey: const OrdinalSortKey(4.0),
+                    container: true,
+                    explicitChildNodes: true,
+                    child: _V3OnTheWaySection(
+                      key: V3IncomePage.onTheWayKey,
+                      expectedTotal: figures.expectedThisMonth,
+                      hasWithheldExpected:
+                          figures.expectedItems.any((e) => e.isAmountWithheld),
+                      items: figures.expectedItems,
+                      onTapItem: (id) => _handleEditIncome(bodyContext, id),
+                    ),
+                  ),
                 ),
               ],
-              const SizedBox(height: V3Space.xl + V3Space.sm),
-              _V3WhereThePayGoesSection(
-                key: V3IncomePage.wherePayGoesKey,
-                payPlan: payPlan,
-                hasGoals: hasGoals,
-                onTapGiveItAJob: () =>
-                    _handleGiveItAJob(bodyContext, viewedMonth),
-                onTapChangeBudget: () =>
-                    _handleChangeBudget(bodyContext, viewedMonth),
-                onTapAddExpectedMoney: () => _handleAddIncome(
-                  bodyContext,
-                  kind: IncomeKind.oneTime,
+              if (_showPayGoesSection) ...[
+                const SizedBox(height: V3Space.xl + V3Space.sm),
+                RepaintBoundary(
+                  child: Semantics(
+                    sortKey: const OrdinalSortKey(5.0),
+                    container: true,
+                    explicitChildNodes: true,
+                    child: _V3WhereThePayGoesSection(
+                      key: V3IncomePage.wherePayGoesKey,
+                      payPlan: payPlan,
+                      hasGoals: hasGoals,
+                      onTapGiveItAJob: () =>
+                          _handleGiveItAJob(bodyContext, viewedMonth),
+                      onTapChangeBudget: () =>
+                          _handleChangeBudget(bodyContext, viewedMonth),
+                      onTapAddExpectedMoney: () => _handleAddIncome(
+                        bodyContext,
+                        kind: IncomeKind.oneTime,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
       );
     }
 
+    final isolatedScaffold = RepaintBoundary(child: scaffold);
     if (V3ToastHost.maybeOf(context) != null) {
-      return scaffold;
+      return isolatedScaffold;
     }
     return V3ToastHost(
       aboveNavBar: widget.hasBottomNav,
-      child: scaffold,
+      child: isolatedScaffold,
     );
   }
 }

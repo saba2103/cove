@@ -157,7 +157,36 @@ class V3SplitBars extends StatelessWidget {
               final double effectiveStepHeight;
               final double effectiveRuleOffset;
               final double totalHeight;
+              var anyNeedsStack = false;
               if (!isScaled) {
+                for (final item in resolvedItems) {
+                  final amtP = TextPainter(
+                    text: TextSpan(
+                      text: item.caption,
+                      style: V3Text.monoRow.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    textDirection: textDirection,
+                    textScaler: textScaler,
+                    maxLines: 1,
+                  )..layout(maxWidth: width);
+                  final lblP = TextPainter(
+                    text: TextSpan(
+                      text: item.label,
+                      style: V3Text.tinyCaps,
+                    ),
+                    textDirection: textDirection,
+                    textScaler: textScaler,
+                    maxLines: 1,
+                  )..layout(maxWidth: width);
+                  if (amtP.width + V3Space.sm + lblP.width > width) {
+                    anyNeedsStack = true;
+                    break;
+                  }
+                }
+              }
+              if (!isScaled && !anyNeedsStack) {
                 effectiveStepHeight = stepHeight;
                 effectiveRuleOffset = V3Size.todayPillHeight;
                 totalHeight =
@@ -207,17 +236,19 @@ class V3SplitBars extends StatelessWidget {
                     effectiveBottomTier;
               }
 
-              return CustomPaint(
-                size: Size(width, totalHeight),
-                painter: _V3SplitBarsPainter(
-                  items: resolvedItems,
-                  explicitTotal: total?.toDouble(),
-                  progress: progress,
-                  stepHeight: effectiveStepHeight,
-                  ruleOffset: effectiveRuleOffset,
-                  isScaled: isScaled,
-                  textScaler: textScaler,
-                  textDirection: textDirection,
+              return RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(width, totalHeight),
+                  painter: _V3SplitBarsPainter(
+                    items: resolvedItems,
+                    explicitTotal: total?.toDouble(),
+                    progress: progress,
+                    stepHeight: effectiveStepHeight,
+                    ruleOffset: effectiveRuleOffset,
+                    isScaled: isScaled,
+                    textScaler: textScaler,
+                    textDirection: textDirection,
+                  ),
                 ),
               );
             },
@@ -319,7 +350,7 @@ class _V3SplitBarsPainter extends CustomPainter {
 
       final minHeaderSpan =
           amountPainter.width + V3Space.sm + labelPainter.width;
-      final stackHeader = isScaled && minHeaderSpan > size.width;
+      final stackHeader = minHeaderSpan > size.width;
       final maxHeaderStart = stackHeader
           ? math.max(
               0.0,
@@ -328,6 +359,29 @@ class _V3SplitBarsPainter extends CustomPainter {
           : math.max(0.0, size.width - minHeaderSpan);
       final headerStart = math.min(sliceStart, maxHeaderStart);
       final ruleStart = math.min(sliceStart, headerStart);
+      final labelLeft = stackHeader
+          ? math.max(0.0, size.width - labelPainter.width)
+          : math.max(
+              headerStart + amountPainter.width + V3Space.xs,
+              size.width - labelPainter.width,
+            );
+      final double headerTop;
+      if (stackHeader) {
+        final labelY = math.max(
+          0.0,
+          ruleY - labelPainter.height - V3Space.xxs,
+        );
+        headerTop = math.max(
+          0.0,
+          labelY - amountPainter.height - V3Space.xxs,
+        );
+      } else {
+        headerTop = math.min(
+          math.max(0.0, ruleY - amountPainter.height - V3Space.xxs),
+          math.max(0.0, ruleY - labelPainter.height - V3Space.xxs),
+        );
+      }
+      final occupiedLeft = math.min(ruleStart, labelLeft);
 
       layouts.add(
         _TierLayout(
@@ -336,6 +390,9 @@ class _V3SplitBarsPainter extends CustomPainter {
           sliceWidth: sliceWidth,
           headerStart: headerStart,
           ruleStart: ruleStart,
+          labelLeft: labelLeft,
+          occupiedLeft: occupiedLeft,
+          headerTop: headerTop,
           tierTop: tierTop,
           ruleY: ruleY,
           ticksTop: ticksTop,
@@ -360,10 +417,7 @@ class _V3SplitBarsPainter extends CustomPainter {
           labelY - t.amountPainter.height - V3Space.xxs,
         );
         t.amountPainter.paint(canvas, Offset(t.headerStart, amountY));
-        t.labelPainter.paint(
-          canvas,
-          Offset(math.max(0.0, size.width - t.labelPainter.width), labelY),
-        );
+        t.labelPainter.paint(canvas, Offset(t.labelLeft, labelY));
       } else {
         t.amountPainter.paint(
           canvas,
@@ -375,10 +429,7 @@ class _V3SplitBarsPainter extends CustomPainter {
         t.labelPainter.paint(
           canvas,
           Offset(
-            math.max(
-              t.headerStart + t.amountPainter.width + V3Space.xs,
-              size.width - t.labelPainter.width,
-            ),
+            t.labelLeft,
             math.max(0.0, t.ruleY - t.labelPainter.height - V3Space.xxs),
           ),
         );
@@ -398,7 +449,7 @@ class _V3SplitBarsPainter extends CustomPainter {
       // Vertical 1dp hairlines across this slice's own width down to baseline,
       // leaving an 8dp clear gap before the next slice's staircase offset
       // (matching Figma 486:12096), and stopping cleanly above any shifted
-      // lower-tier caption on narrow 320dp screens.
+      // lower-tier caption, right-aligned label, or rule on narrow 320dp screens.
       if (item.amount > 0 && t.sliceWidth >= strokeW && t.ticksTop < size.height) {
         final barSpan = i < layouts.length - 1
             ? math.max(strokeW, t.sliceWidth - V3Space.sm * progress)
@@ -417,12 +468,11 @@ class _V3SplitBarsPainter extends CustomPainter {
           var tickBottom = size.height;
           for (var m = i + 1; m < layouts.length; m++) {
             final lower = layouts[m];
-            if ((lower.headerStart < lower.sliceStart || lower.stackHeader) &&
-                x >= lower.headerStart - V3Space.xs &&
-                x <= lower.sliceStart + V3Space.xxs) {
+            if (x >= lower.occupiedLeft - V3Space.xs) {
+              final clearY = math.min(lower.tierTop, lower.headerTop) - V3Space.xs;
               tickBottom = math.min(
                 tickBottom,
-                math.max(t.ticksTop, lower.tierTop - V3Space.xs),
+                math.max(t.ticksTop, clearY),
               );
             }
           }
@@ -457,6 +507,9 @@ class _TierLayout {
   final double sliceWidth;
   final double headerStart;
   final double ruleStart;
+  final double labelLeft;
+  final double occupiedLeft;
+  final double headerTop;
   final double tierTop;
   final double ruleY;
   final double ticksTop;
@@ -470,6 +523,9 @@ class _TierLayout {
     required this.sliceWidth,
     required this.headerStart,
     required this.ruleStart,
+    required this.labelLeft,
+    required this.occupiedLeft,
+    required this.headerTop,
     required this.tierTop,
     required this.ruleY,
     required this.ticksTop,

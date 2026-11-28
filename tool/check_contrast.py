@@ -439,6 +439,36 @@ require(
     3.0,
 )
 
+# Phase 3 (V3.3i) Money, Income, Report & Give-it-a-job surface pairs:
+# - Money/Income split-bar Bills caption (money.billsText on bg) & Expenses mini-bar
+# - Report positive deltas, Money date "Seen", and Give-it-a-job split caption (status.goodTextOnBg on bg)
+# - Money status card positive sublines ("All paid", "Loan-free", "+₹19K this month") on paper
+# - Income danger text button ("Stop this salary", "Delete this income") in burnt on bg
+require(
+    "v3 phase3 split-bar bills caption: money.billsText on color.bg",
+    v3_rgb('money', 'billsText'),
+    v3_surfaces['bg'],
+    4.5,
+)
+require(
+    "v3 phase3 report & payday positive caption: status.goodTextOnBg on color.bg",
+    v3_rgb('status', 'goodTextOnBg'),
+    v3_surfaces['bg'],
+    4.5,
+)
+require(
+    "v3 phase3 money status card positive subline: status.goodText on color.paper",
+    v3_rgb('status', 'goodText'),
+    v3_surfaces['paper'],
+    4.5,
+)
+require(
+    "v3 phase3 income danger text button: color.burnt on color.bg",
+    v3_rgb('color', 'burnt'),
+    v3_surfaces['bg'],
+    4.5,
+)
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const String kCoveCurrentAppVersion = '3.0.0-alpha.2';
+const String kCoveCurrentAppVersion = '3.0.0-alpha.3';
 const String kCoveLastSeenFreshVersionKey = 'cove_last_seen_fresh_version';
 
 enum ChangelogPreviewType {

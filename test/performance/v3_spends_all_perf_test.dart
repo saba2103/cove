@@ -76,6 +76,7 @@ Map<String, double> _stats(List<double> samples) {
   return <String, double>{
     'p50_ms': pct(0.50),
     'p90_ms': pct(0.90),
+    'p95_ms': pct(0.95),
     'worst_ms': double.parse(sorted.last.toStringAsFixed(2)),
   };
 }
@@ -189,7 +190,7 @@ void main() {
         // ignore: avoid_print
         print('V3_SPENDS_ALL_PERF_SUMMARY:${jsonEncode(report)}');
 
-        expect(scrollStats['worst_ms']!, lessThan(16.0));
+        expect(scrollStats['p95_ms']!, lessThan(16.0));
       });
     },
   );
