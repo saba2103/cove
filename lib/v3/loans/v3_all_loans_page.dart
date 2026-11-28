@@ -23,6 +23,7 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'v3_loan_page.dart';
 import 'v3_loans_page.dart';
 
 /// Builds the hero summary sentence beneath the monthly EMI figure on
@@ -264,16 +265,13 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
       widget.onOpenLoan!(loan);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await Navigator.of(context).push<void>(
-      CupertinoPageRoute<void>(
-        builder: (_) => _V3LoanPageDebugStub(
-          key: V3AllLoansPage.loanPageDebugStubKey,
-          loan: loan,
-          hasBottomNav: widget.hasBottomNav,
-          onSelectNavPlace: widget.onSelectNavPlace,
-        ),
-      ),
+    await V3LoanPage.push(
+      context,
+      subscriptionId: loan.subscription.id,
+      fallbackSubscription: loan.subscription,
+      hasBottomNav: widget.hasBottomNav,
+      isDebugBuildOverride: widget.isDebugBuildOverride,
+      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 
@@ -1230,73 +1228,6 @@ class _V3AllLoansRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-// =============================================================================
-// 7. DEBUG LOAN PAGE STUB UNTIL `V3.4g` LANDS (`V3.4f` item 4: "The nav stays")
-// =============================================================================
-
-class _V3LoanPageDebugStub extends ConsumerWidget {
-  final LoanSummaryItem loan;
-  final bool hasBottomNav;
-  final ValueChanged<V3NavPlace>? onSelectNavPlace;
-
-  const _V3LoanPageDebugStub({
-    super.key,
-    required this.loan,
-    required this.hasBottomNav,
-    this.onSelectNavPlace,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final insideShell =
-        context.findAncestorWidgetOfExactType<V3Shell>() != null;
-    final showStandaloneBottomNav = hasBottomNav && !insideShell;
-    final Widget? bottomBar = showStandaloneBottomNav
-        ? V3Nav(
-            selected: V3NavPlace.money,
-            onSelect: (place) {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              }
-              onSelectNavPlace?.call(place);
-            },
-            onAdd: () async {
-              final now = ref.read(homeClockNowProvider);
-              await V3AddFlow.show(context, anchor: now);
-            },
-          )
-        : null;
-
-    return V3Scaffold(
-      hasBottomNav: hasBottomNav,
-      bottomBar: bottomBar,
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _V3AllLoansBackButton(
-            onTap: () => Navigator.of(context).maybePop(),
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-          Text(
-            loan.subscription.name,
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-          const SizedBox(height: V3Space.xs),
-          Text(
-            loan.lenderThenTypeSubtitle,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-        ],
-      ),
-      body: V3Button.secondary(
-        label: 'Close',
-        expand: true,
-        onPressed: () => Navigator.of(context).maybePop(),
       ),
     );
   }

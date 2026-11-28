@@ -569,16 +569,16 @@ void main() {
       expect(find.byType(V3AllLoansPage), findsOneWidget);
       expect(find.byType(V3Nav), findsOneWidget);
 
-      // 3. Tap `Wedding loan` row -> opens loan page route while V3Nav stays visible:
+      // 3. Tap `Wedding loan` row -> opens V3LoanPage (V3.4g) while V3Nav stays visible:
       await tester.tap(find.byKey(V3AllLoansPage.loanRowKey('e1')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3AllLoansPage.loanPageDebugStubKey), findsOneWidget);
+      expect(find.byType(V3LoanPage), findsOneWidget);
       expect(find.byType(V3Nav), findsOneWidget);
 
       // Back pops to All loans:
-      await tester.tap(find.byKey(V3AllLoansPage.backButtonKey));
+      await tester.tap(find.byKey(V3LoanPage.backButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3AllLoansPage.loanPageDebugStubKey), findsNothing);
+      expect(find.byType(V3LoanPage), findsNothing);
       expect(find.byType(V3AllLoansPage), findsOneWidget);
 
       // Close early opens debug stub sheet in debug mode:

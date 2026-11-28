@@ -1068,15 +1068,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(V3AllLoansPage), findsNothing);
 
-      // 3. Coming up row -> Loan detail debug stub
+      // 3. Coming up row -> pushes V3LoanPage (V3.4g) and pops back cleanly
       await tester.tap(find.byKey(V3LoansPage.loanRowKey('e10')));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(V3LoansPage.loanDetailDebugStubSheetKey),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Close'));
+      expect(find.byType(V3LoanPage), findsOneWidget);
+      await tester.tap(find.byKey(V3LoanPage.backButtonKey));
       await tester.pumpAndSettle();
+      expect(find.byType(V3LoanPage), findsNothing);
 
       // 4. Release mode (`isDebugBuildOverride: false`): stubs never open
       await _pumpLoansPage(

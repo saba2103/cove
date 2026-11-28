@@ -162,6 +162,25 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
   - Per-person fold state (`v3FoldedLoanGroupsProvider`) lives strictly in session memory (surviving forward/back navigation within the session while never writing to `SharedPreferences`).
   - Rows render inside lazy `SliverList` delegates on `V3Scaffold.slivers` (`71`-tick `1.5dp` `V3TickBar`, `good` green paid, `ghost` remaining), scrolling `40` running loans well under `16ms/frame`.
 
+---
+
+## 10. Individual Loan Page, Three Payment Styles, Missed State & Inline Details (`V3.4g`)
+
+- **Entry Points & Reachability**:
+  - Reached by tapping any loan row in [`V3LoansPage`](../lib/v3/loans/v3_loans_page.dart)'s `"Coming up"` section or [`V3AllLoansPage`](../lib/v3/loans/v3_all_loans_page.dart) via [`V3LoanPage.push`](../lib/v3/loans/v3_loan_page.dart) (`CupertinoPageRoute`), keeping the floating `Money` [`V3Nav`](../lib/v3/shell/v3_nav.dart) bar visible.
+- **One Layout, Three Payment Styles (`486:19272`, `486:18995`, `486:19145`)**:
+  - **Header & Hero**: `<` back + white `"Edit"` pill (opening the edit loan sheet from `V3.4h`, debug stub until it lands), loan name, `"<Lender> · <Kind>"` (`"SBI · Car"`, `"Cred · Wedding"`, `"Amex card · Card EMI"`), `"EVERY MONTH"` with `"<paid> OF <total> PAID"`, full Indian-grouped hero `CoveAmount`, style subline (`"On the 10th. Cove marks it paid that day."` for auto-debit; `"On the 25th. You pay it, then tick it."` for paid by you; `"On your Amex bill, every 18th. You pay it, then tick it."` for card EMI), `28dp`-tall `1.5dp` [`V3LoanEmiTickBar`](../lib/v3/loans/v3_loan_page.dart) (`good` green paid, `burnt` missed, `ghost` left) with `"AUG 2025"` and `"JUL 2030"` end caps, `"LEFT TO PAY"` (`emi × left`), and `"Paid so far"` (`emi × paid`).
+  - **Next EMI**: countdown (`"In 20 days"`, `"Tomorrow"`, `"Today"`), date (`"Tue 10 Nov"`), `"Reminder on Sun 8 Nov"`, `"Pay your <Card> bill by then."` on card EMIs (while omitting `"Keep it in Bank ··7781 by then."` until Phase 5 accounts), and quiet `"Paid already? Mark it paid"` (marking paid via `CommitmentsController.markCommitmentPaid` + `Undo` until `V3.4i`'s `"Did you pay it?"` sheet lands).
+  - **Paid & Full History**: `"Paid"` / `"Newest first"` showing up to 3 rows (`"10 Oct"` + green `"Paid"` or burnt `"Missed"`), plus `"All <N> EMIs"` pushing [`V3LoanAllEmisPage`](../lib/v3/loans/v3_loan_detail_sheets.dart) (`V3Scaffold.slivers` virtualised list disambiguating past years as `"10 Aug 2025"`).
+  - **Details (`Edit anytime`)**:
+    - Bank / merchant loans: `Lender`, `Pays from` (`"Auto-debit"` / `"By you"` — no Phase 5 account numbers), `Who pays`, `Remind me`, `Loan account` (`••8842`, strictly `<= 4` digits per Rule 7), `Loan amount`, `Interest rate` (`"Add"` when empty), and `"Close it early"` pre-picking this loan in `v3CloseEarlyPickedIdsProvider` (`V3.4j`).
+    - Card EMI: `Card` (`"Amex card"` — no `··4521` until Phase 5), `Pays from` (`"Card bill, by you"`), `Who pays`, `Remind me`, `Bought for`, `Interest` (`"No-cost"` or `"<rate>% a year"`), `Order number`, and `"Close it early"`.
+- **Missed State (`486:21219`), Last EMI, Closed Loans & No First EMI**:
+  - **Missed state**: top white card with `24dp` dashed `burnt` circle (`"Missed ₹25,201 for October"`, `"Due Sun 25 Oct. Pay it today, then mark it paid."`, `burnt` `"Mark it paid"` + `Undo`, and outlined `"Remind me tonight"` scheduling `21:00`), `burnt` tick in `V3LoanEmiTickBar`, and `"25 Oct"` / `"Missed"` in `burnt` at the top of `"Paid"`.
+  - **Closed loans** (`closedHow == 'paid_off'` or `'early'`): green `"Closed · paid off"` / `"Closed · closed early"`, read-only (`Edit` pill, `Next EMI`, `Edit anytime`, empty `Add` rows, row chevrons/taps, and `Close it early` hidden).
+  - **Design arbitrations**: Figma `486:19272` (`486:19376`) includes `"Paid already? Mark it paid ->"` on auto-debit loans (adopted over `money.js:225`); `money.js:226` & Prompt items 3/5 keep `"Paid"` / `"Newest first"` on the missed state instead of Figma `486:21325`'s duplicate `"Loans"` / `"14 of 48 paid"` header (Rule 1: say each fact once); Figma's `28dp` one-tick-per-EMI bar with burnt missed tick (`486:21250`) wins over `money.js:221`'s fixed `71 × 14px` bar.
+
+
 
 
 

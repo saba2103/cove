@@ -26,6 +26,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_all_loans_page.dart';
+import 'v3_loan_page.dart';
 
 /// Cove v3 Loans overview and Day-one Loans page (`V3.4e`; Figma `486:16857`
 /// `Cove · Loans · 2 Loan-free`, `486:21381` `Cove · Loans · 7 Month · missed EMI on top`,
@@ -306,20 +307,13 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
       widget.onOpenLoan!(loan);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3Sheet(
-        key: V3LoansPage.loanDetailDebugStubSheetKey,
-        capsLabel: loan.typeThenLenderSubtitle.toUpperCase(),
-        title: loan.subscription.name,
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: V3Button.secondary(
-          label: 'Close',
-          expand: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-        ),
-      ),
+    await V3LoanPage.push(
+      context,
+      subscriptionId: loan.subscription.id,
+      fallbackSubscription: loan.subscription,
+      hasBottomNav: widget.hasBottomNav,
+      isDebugBuildOverride: widget.isDebugBuildOverride,
+      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 

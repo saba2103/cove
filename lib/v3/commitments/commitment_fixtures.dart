@@ -900,6 +900,221 @@ abstract final class V3CommitmentFixtures {
     );
   }
 
+  /// **Car loan, auto-debit** (`V3.4g` frame `486:19272`):
+  /// `Car loan` (`SBI · Car`, `₹18,465/month`, `15 of 60 paid`, `dueDay 10`,
+  /// `firstEmiMonth '2025-08'`, `endMonth '2030-07'`, `loanAccountLast4 '3391'`,
+  /// `Next EMI: Tue 10 Nov` / `In 20 days` / `Reminder on Sun 8 Nov`).
+  static V3CommitmentFixture carLoanAutoDebit() {
+    final base = today();
+    const carLoanId = 'e_car';
+    const firstMonth = '2025-08';
+    final carSub = LocalSubscription(
+      id: carLoanId,
+      homeId: V3CommitmentFixture.homeId,
+      name: 'Car loan',
+      amount: 18465,
+      currency: 'INR',
+      billingCycle: 'monthly',
+      nextBillingDate: DateTime(2026, 11, 10),
+      category: 'Car',
+      isActive: true,
+      isPrivate: false,
+      createdBy: V3CommitmentFixture.viewerUserId,
+      createdAt: DateTime.utc(2025, 8, 1),
+      endDate: DateTime(2030, 7, 10),
+      paidBy: V3CommitmentFixture.viewerUserId,
+      financedThrough: 'SBI',
+      totalInstallments: 60,
+      paidInstallments: 15,
+      kind: CommitmentKind.loan.wireValue,
+      loanType: CommitmentLoanType.bank.wireValue,
+      lender: 'SBI',
+      dueDay: 10,
+      markedHow: CommitmentMarkedHow.auto.wireValue,
+      whoPays: CommitmentWhoPays.you.wireValue,
+      remindDaysBefore: 2,
+      firstEmiMonth: firstMonth,
+      loanAccountLast4: '3391',
+    );
+    final inferred = buildInferredLoanPayments(
+      subscriptionId: carLoanId,
+      paidCount: 15,
+      dueDay: 10,
+      amount: 18465,
+      markedAtUtc: DateTime.utc(2026, 10, 10, 10, 0),
+      markedBy: V3CommitmentFixture.viewerUserId,
+      firstEmiMonthKey: firstMonth,
+    );
+    return V3CommitmentFixture(
+      scenario: V3CommitmentScenario.today,
+      now: base.now,
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: base.partnerProfile,
+      hasPartner: base.hasPartner,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: <LocalSubscription>[...base.subscriptions, carSub],
+      payments: <LocalCommitmentPayment>[
+        ...base.payments,
+        for (final spec in inferred)
+          LocalCommitmentPayment(
+            id: spec.id,
+            subscriptionId: spec.subscriptionId,
+            dueOn: spec.dueOn,
+            state: spec.state,
+            paidOn: spec.paidOn,
+            amount: spec.amount,
+            source: spec.source,
+            markedBy: spec.markedBy,
+            markedAt: spec.markedAtUtc,
+          ),
+      ],
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
+    );
+  }
+
+  /// **Loan closed (paid off)** (`V3.4g` item 6): `AC instalment` finished all
+  /// `12 of 12` EMIs (`isActive = false`, `closedHow = 'paid_off'`, read-only).
+  static V3CommitmentFixture loanPaidOff() {
+    final base = loanOnLastEmi();
+    final updatedSubs = <LocalSubscription>[
+      for (final s in base.subscriptions)
+        if (s.id == 'e_last_emi')
+          s.copyWith(
+            nextBillingDate: DateTime(2026, 11, 22),
+            isActive: false,
+            paidInstallments: const Value<int?>(12),
+            closedAt: Value<DateTime?>(DateTime.utc(2026, 10, 22, 10, 0)),
+            closedHow: Value<String?>(CommitmentClosedHow.paidOff.wireValue),
+          )
+        else
+          s,
+    ];
+    final finalPay = LocalCommitmentPayment(
+      id: 'pay_e_last_emi_2026-10-22',
+      subscriptionId: 'e_last_emi',
+      dueOn: '2026-10-22',
+      state: CommitmentPaymentState.paid.wireValue,
+      paidOn: '2026-10-22',
+      amount: 3974,
+      source: CommitmentPaymentSource.exact.wireValue,
+      markedBy: V3CommitmentFixture.viewerUserId,
+      markedAt: DateTime.utc(2026, 10, 22, 10, 0),
+    );
+    return V3CommitmentFixture(
+      scenario: V3CommitmentScenario.today,
+      now: DateTime(2026, 10, 23, 12, 0),
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: base.partnerProfile,
+      hasPartner: base.hasPartner,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: updatedSubs,
+      payments: <LocalCommitmentPayment>[...base.payments, finalPay],
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
+    );
+  }
+
+  /// **Loan with no first EMI** (`V3.4g` item 6): includes both:
+  /// - `'e_no_first_emi'` (`firstEmiMonth == null`, `0` paid of `24`, brand-new
+  ///   loan whose first EMI hasn't occurred yet), and
+  /// - `'e_legacy_null_first'` (`firstEmiMonth == null`, `6` paid of `18`,
+  ///   un-backfilled legacy loan row).
+  static V3CommitmentFixture loanWithNoFirstEmi() {
+    final base = today();
+    final brandNewLoan = LocalSubscription(
+      id: 'e_no_first_emi',
+      homeId: V3CommitmentFixture.homeId,
+      name: 'Home interior loan',
+      amount: 9500,
+      currency: 'INR',
+      billingCycle: 'monthly',
+      nextBillingDate: DateTime(2026, 11, 15),
+      category: 'Home',
+      isActive: true,
+      isPrivate: false,
+      createdBy: V3CommitmentFixture.viewerUserId,
+      createdAt: DateTime.utc(2026, 10, 21),
+      endDate: DateTime(2028, 10, 15),
+      paidBy: V3CommitmentFixture.viewerUserId,
+      financedThrough: 'HDFC',
+      totalInstallments: 24,
+      paidInstallments: 0,
+      kind: CommitmentKind.loan.wireValue,
+      loanType: CommitmentLoanType.bank.wireValue,
+      lender: 'HDFC',
+      dueDay: 15,
+      markedHow: CommitmentMarkedHow.manual.wireValue,
+      whoPays: CommitmentWhoPays.you.wireValue,
+      remindDaysBefore: 2,
+      firstEmiMonth: null,
+    );
+    final legacyLoan = LocalSubscription(
+      id: 'e_legacy_null_first',
+      homeId: V3CommitmentFixture.homeId,
+      name: 'Solar loan',
+      amount: 4200,
+      currency: 'INR',
+      billingCycle: 'monthly',
+      nextBillingDate: DateTime(2026, 11, 5),
+      category: 'Loan',
+      isActive: true,
+      isPrivate: false,
+      createdBy: V3CommitmentFixture.viewerUserId,
+      createdAt: DateTime.utc(2026, 5, 1),
+      endDate: DateTime(2027, 10, 5),
+      paidBy: V3CommitmentFixture.viewerUserId,
+      financedThrough: 'SBI',
+      totalInstallments: 18,
+      paidInstallments: 6,
+      kind: CommitmentKind.loan.wireValue,
+      loanType: CommitmentLoanType.bank.wireValue,
+      lender: 'SBI',
+      dueDay: 5,
+      markedHow: CommitmentMarkedHow.auto.wireValue,
+      whoPays: CommitmentWhoPays.both.wireValue,
+      remindDaysBefore: 2,
+      firstEmiMonth: null,
+    );
+    return V3CommitmentFixture(
+      scenario: V3CommitmentScenario.today,
+      now: base.now,
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: base.partnerProfile,
+      hasPartner: base.hasPartner,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: <LocalSubscription>[
+        ...base.subscriptions,
+        brandNewLoan,
+        legacyLoan,
+      ],
+      payments: base.payments,
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
+    );
+  }
+
   static V3CommitmentFixture _fromMoneyBase({
     required V3CommitmentScenario scenario,
     required V3MoneyFixture moneyBase,
@@ -1251,7 +1466,7 @@ abstract final class V3CommitmentFixtures {
             currency: 'INR',
             billingCycle: 'monthly',
             nextBillingDate: nextBillingDate,
-            category: 'Loan',
+            category: id == 'e1' ? 'Wedding' : 'Loan',
             isActive: !isClosedEarly && !isFinished,
             isPrivate: false,
             createdBy: who == CommitmentWhoPays.ancy
@@ -1276,6 +1491,7 @@ abstract final class V3CommitmentFixtures {
             whoPays: who.wireValue,
             remindDaysBefore: 2,
             firstEmiMonth: firstEmiMonth,
+            boughtFor: id == 'e7' ? 120000.0 : null,
             interestKind: id == 'e7'
                 ? CommitmentInterestKind.noCost.wireValue
                 : null,
