@@ -20,11 +20,15 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../charts/v3_week_dots.dart';
+import '../commitments/commitment_due_maths.dart';
+import '../commitments/commitment_providers.dart';
+import '../commitments/commitment_sources.dart';
 import '../income/income_data.dart';
 import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../reports/report_data.dart';
 import '../reports/report_maths.dart';
+import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -923,50 +927,44 @@ V3BillsWidgetData computeV3BillsWidgetData({
   );
 }
 
-/// Computes [V3MissedPaymentCardData] when `V3.1b` rule 1 applies (at least one
-/// active, unfinished commitment whose due date is strictly before today),
-/// selecting the oldest due item and returning the total slipped count.
+/// Computes [V3MissedPaymentCardData] via the shared due/missed evaluator
+/// ([evaluateCommitmentsDueAndMissed], `V3.4b` item 7) so Home's missed card,
+/// Bills, Loans, and Reminders all share the exact same rule:
+/// - Only `'manual'` ("by-you") unpaid commitments strictly past their due date
+///   count as missed; `'auto'` commitments and savings/SIP rows never trigger a
+///   false missed-payment card.
+/// - Ordered oldest missed first, with [V3MissedPaymentCardData.totalCount]
+///   carrying the total missed count.
 V3MissedPaymentCardData? computeV3MissedPaymentCardData({
   required List<LocalSubscription> subscriptions,
   required DateTime now,
   Duration? timeZoneOffset,
+  Iterable<LocalCommitmentPayment> payments = const <LocalCommitmentPayment>[],
+  String? homeCreatorId,
 }) {
-  DateTime alignZone(DateTime dt) {
-    if (timeZoneOffset != null) {
-      return dt.toUtc().add(timeZoneOffset);
-    }
-    return now.isUtc ? dt.toUtc() : dt.toLocal();
-  }
+  final snapshot = evaluateCommitmentsDueAndMissed(
+    subscriptions: subscriptions,
+    payments: payments,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    homeCreatorId: homeCreatorId,
+  );
+  final oldest = snapshot.oldestMissed;
+  if (oldest == null) return null;
 
-  final zonedNow =
-      timeZoneOffset != null && now.isUtc ? now.add(timeZoneOffset) : now;
-  final today = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
+  final alignedNext = alignCommitmentDateZone(
+    oldest.subscription.nextBillingDate,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+  );
+  final matchesNextDay = alignedNext.year == oldest.dueDate.year &&
+      alignedNext.month == oldest.dueDate.month &&
+      alignedNext.day == oldest.dueDate.day;
 
-  final slipped = <({LocalSubscription sub, DateTime dueDay, DateTime dueZoned})>[];
-  for (final sub in subscriptions) {
-    if (!sub.isActive || sub.isEmiFinished) continue;
-    final dueZoned = alignZone(sub.nextBillingDate);
-    final dueDay = DateTime(dueZoned.year, dueZoned.month, dueZoned.day);
-    if (dueDay.isBefore(today)) {
-      slipped.add((sub: sub, dueDay: dueDay, dueZoned: dueZoned));
-    }
-  }
-
-  if (slipped.isEmpty) return null;
-
-  slipped.sort((a, b) {
-    final dueCmp = a.dueDay.compareTo(b.dueDay);
-    if (dueCmp != 0) return dueCmp;
-    final createdCmp = a.sub.createdAt.compareTo(b.sub.createdAt);
-    if (createdCmp != 0) return createdCmp;
-    return a.sub.id.compareTo(b.sub.id);
-  });
-
-  final oldest = slipped.first;
   return V3MissedPaymentCardData(
-    oldestCommitment: oldest.sub,
-    dueDate: oldest.dueZoned,
-    totalCount: slipped.length,
+    oldestCommitment: oldest.subscription,
+    dueDate: matchesNextDay ? alignedNext : oldest.dueDate,
+    totalCount: snapshot.missedCount,
   );
 }
 
@@ -1704,15 +1702,25 @@ final v3HomePaydayGiveItAJobProvider =
   );
 });
 
-/// Per-section provider for the pinned Missed-payment state card (`V3.1b` rule 1).
+/// Per-section provider for the pinned Missed-payment state card (`V3.1b` rule 1
+/// & `V3.4b` item 7).
 final v3HomeMissedPaymentProvider = Provider<V3MissedPaymentCardData?>((ref) {
   final now = ref.watch(homeClockNowProvider);
   final timeZoneOffset = ref.watch(homeTimeZoneOffsetProvider);
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
+  final useV3 = ref.watch(v3ShellProvider);
+  final payments = useV3
+      ? ref.watch(v3FilteredCommitmentPaymentsProvider)
+      : const <LocalCommitmentPayment>[];
+  final homeCreatorId = useV3
+      ? ref.watch(v3SafeActiveHomeCreatorIdProvider)
+      : null;
   return computeV3MissedPaymentCardData(
     subscriptions: subscriptions,
     now: now,
     timeZoneOffset: timeZoneOffset,
+    payments: payments,
+    homeCreatorId: homeCreatorId,
   );
 });
 
@@ -1740,13 +1748,27 @@ final v3SpentWidgetDataProvider = Provider<V3SpentWidgetData>((ref) {
 
 /// Per-widget provider for `Widget/Bills` (`HomeWidgetKind.bills`).
 ///
-/// Rebuilds only when subscriptions or the Home clock change.
+/// Reads schema-v17 commitments + [LocalCommitmentPayment] records when
+/// [v3ShellProvider] is enabled (`V3.4b` item 1) so Home, Money, and Bills
+/// agree on every figure.
 final v3BillsWidgetDataProvider = Provider<V3BillsWidgetData>((ref) {
   final now = ref.watch(homeClockNowProvider);
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
-  return computeV3BillsWidgetData(
+  if (!ref.watch(v3ShellProvider)) {
+    return computeV3BillsWidgetData(
+      subscriptions: subscriptions,
+      now: now,
+    );
+  }
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+  return computeV3HomeBillsFromV17(
     subscriptions: subscriptions,
+    payments: payments,
     now: now,
+    timeZoneOffset: tzOffset,
+    homeCreatorId: homeCreatorId,
   );
 });
 
@@ -1843,13 +1865,27 @@ final v3TodoWidgetDataProvider = Provider<V3TodoWidgetData>((ref) {
 
 /// Per-widget provider for `Widget/Loan-free` (`HomeWidgetKind.loanFree`).
 ///
-/// Rebuilds only when EMI subscriptions or the Home clock change.
+/// Reads schema-v17 loan commitments + [LocalCommitmentPayment] records when
+/// [v3ShellProvider] is enabled (`V3.4b` item 1) so Home, Money, and Loans
+/// agree on every figure.
 final v3LoanFreeWidgetDataProvider = Provider<V3LoanFreeWidgetData?>((ref) {
   final now = ref.watch(homeClockNowProvider);
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
-  return computeV3LoanFreeWidgetData(
+  if (!ref.watch(v3ShellProvider)) {
+    return computeV3LoanFreeWidgetData(
+      subscriptions: subscriptions,
+      now: now,
+    );
+  }
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+  return computeV3HomeLoanFreeFromV17(
     subscriptions: subscriptions,
+    payments: payments,
     now: now,
+    timeZoneOffset: tzOffset,
+    homeCreatorId: homeCreatorId,
   );
 });
 

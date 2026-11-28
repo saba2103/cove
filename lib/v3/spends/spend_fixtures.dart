@@ -14,6 +14,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../commitments/commitment_data.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
@@ -178,6 +179,11 @@ class V3SpendFixture {
       ),
       activeHomeSubscriptionsProvider.overrideWithValue(
         AsyncData<List<LocalSubscription>>(subscriptions),
+      ),
+      activeHomeCommitmentPaymentsProvider.overrideWithValue(
+        const AsyncData<List<LocalCommitmentPayment>>(
+          <LocalCommitmentPayment>[],
+        ),
       ),
       activeHomeIncomesProvider.overrideWithValue(
         const AsyncData<List<LocalIncome>>(<LocalIncome>[]),

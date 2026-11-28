@@ -19,6 +19,7 @@ import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
 import 'commitment_backfill.dart';
+import 'commitment_due_maths.dart';
 
 const List<String> _kShortMonthNames = <String>[
   'Jan',
@@ -2261,6 +2262,12 @@ class CommitmentsController {
       actorId: actorId,
       verifyApplied: () async {
         final row = await _db.getSubscriptionById(next.id);
+        final rowCheckedSec = row?.lastCheckedAt == null
+            ? null
+            : row!.lastCheckedAt!.toUtc().millisecondsSinceEpoch ~/ 1000;
+        final nextCheckedSec = next.lastCheckedAt == null
+            ? null
+            : next.lastCheckedAt!.toUtc().millisecondsSinceEpoch ~/ 1000;
         return row != null &&
             row.name == next.name &&
             _sameCommitmentAmount(row.amount, next.amount) &&
@@ -2268,6 +2275,13 @@ class CommitmentsController {
             row.paidInstallments == next.paidInstallments &&
             row.isActive == next.isActive &&
             row.closedHow == next.closedHow &&
+            row.dueDay == next.dueDay &&
+            row.markedHow == next.markedHow &&
+            row.whoPays == next.whoPays &&
+            row.splitJson == next.splitJson &&
+            row.interestKind == next.interestKind &&
+            _sameCommitmentAmount(row.interestRate, next.interestRate) &&
+            rowCheckedSec == nextCheckedSec &&
             _sameCommitmentAmount(row.lastAmount, next.lastAmount);
       },
     );
@@ -2328,7 +2342,8 @@ class CommitmentsController {
     final effectiveIsPrivate = isPrivateOverride ?? existing.isPrivate;
 
     final currentNextLocal = existing.nextBillingDate.toLocal();
-    final resolvedDueOn = dueOn ?? formatCommitmentDateKey(currentNextLocal);
+    final currentNextKey = formatCommitmentDateKey(currentNextLocal);
+    final resolvedDueOn = dueOn ?? currentNextKey;
     final resolvedPaidOn = paidOn ?? formatCommitmentDateKey(nowLocal);
     final resolvedAmount = amount ?? existing.amount;
 
@@ -2342,11 +2357,17 @@ class CommitmentsController {
       nowOverride: nowUtc,
     );
 
-    final advancedNext = advanceNextBillingDate(
-      currentNextBillingDate: existing.nextBillingDate,
-      billingCycle: existing.billingCycle,
-      dueDay: existing.dueDay,
-    );
+    final shouldAdvanceNext = resolvedDueOn.compareTo(currentNextKey) >= 0;
+    final advanceAnchor = resolvedDueOn.compareTo(currentNextKey) > 0
+        ? parseCommitmentDateKey(resolvedDueOn)
+        : existing.nextBillingDate;
+    final advancedNext = shouldAdvanceNext
+        ? advanceNextBillingDate(
+            currentNextBillingDate: advanceAnchor,
+            billingCycle: existing.billingCycle,
+            dueDay: existing.dueDay,
+          )
+        : existing.nextBillingDate;
 
     final isEmi = existing.kind == CommitmentKind.loan.wireValue ||
         existing.endDate != null ||
@@ -2893,6 +2914,150 @@ class CommitmentsController {
           verifyApplied: () async =>
               (await _db.getSubscriptionById(existing.id)) != null,
         );
+      },
+    );
+  }
+
+  /// Records `"Keep it"` on a `"Still using?"` subscription check card (`V3.4b`
+  /// item 3 & `V3.4g` item 4), bumping `lastCheckedAt` to [nowOverride] (or
+  /// `clock.now()`) so the check rests for another three months, with full Undo.
+  Future<CommitmentMutationResult> keepSubscriptionChecked({
+    required String id,
+    DateTime? nowOverride,
+  }) {
+    final checkedAt = (nowOverride ?? clock.now()).toUtc();
+    return editCommitment(
+      id: id,
+      lastCheckedAt: checkedAt,
+      nowOverride: checkedAt,
+    );
+  }
+
+  /// Auto-marking pass (`V3.4b` item 8 & `V3.4i` item 3): writes backdated
+  /// `'paid'` records (`paidOn = dueOn`, `source = 'auto'`) for every active
+  /// `'auto'` bill, subscription, and auto-debit loan whose scheduled due date
+  /// has arrived or passed (`dueOn <= today`) and has no record yet.
+  ///
+  /// - **Idempotent**: calling again on the same day writes nothing and returns
+  ///   [AutoMarkResult.empty].
+  /// - **Multi-day / multi-month catch-up**: if the phone was not opened for
+  ///   days or weeks, every elapsed unrecorded `'auto'` cycle up through `today`
+  ///   is backdated to its real `dueOn` in chronological order, advancing
+  ///   `nextBillingDate` and `paidInstallments` cleanly to the next future cycle.
+  /// - **Undoable**: calling `.undo()` on the returned [AutoMarkResult] reverses
+  ///   all written payment rows, `nextBillingDate` advances, and `paidInstallments`
+  ///   increments in reverse order.
+  Future<AutoMarkResult> markDueAutoPayments(
+    DateTime now, {
+    String? homeIdOverride,
+    Duration? timeZoneOffset,
+    Set<String> pendingDeleteIds = const <String>{},
+  }) async {
+    final homeId = homeIdOverride ?? _activeHomeId;
+    if (homeId == null || homeId.isEmpty) {
+      return AutoMarkResult.empty();
+    }
+
+    List<LocalSubscription> subscriptions;
+    List<LocalCommitmentPayment> payments;
+    String? homeCreatorId;
+    try {
+      final userId = _currentUser?.id;
+      subscriptions = await _db.getSubscriptions(
+        homeId,
+        currentUserId: userId,
+      );
+      payments = await _db.getCommitmentPaymentsForHome(
+        homeId,
+        currentUserId: userId,
+      );
+      final homeRow = await (_db.select(_db.localHomes)
+            ..where((t) => t.id.equals(homeId)))
+          .getSingleOrNull();
+      homeCreatorId = homeRow?.createdBy;
+    } on UnimplementedError {
+      // Lightweight `Fake` databases in isolated widget tests do not implement
+      // SQLite queries; treat as a no-op.
+      return AutoMarkResult.empty();
+    }
+
+    final filteredSubs = pendingDeleteIds.isEmpty
+        ? subscriptions
+        : subscriptions
+            .where((s) => !pendingDeleteIds.contains(s.id))
+            .toList(growable: false);
+    if (filteredSubs.isEmpty) {
+      return AutoMarkResult.empty();
+    }
+
+    final snapshot = evaluateCommitmentsDueAndMissed(
+      subscriptions: filteredSubs,
+      payments: payments,
+      now: now,
+      timeZoneOffset: timeZoneOffset,
+      homeCreatorId: homeCreatorId,
+    );
+    if (snapshot.autoDueItems.isEmpty) {
+      return AutoMarkResult.empty();
+    }
+
+    final markedItems = <AutoMarkedPaymentItem>[];
+    final mutations = <CommitmentMutationResult>[];
+
+    for (final dueItem in snapshot.autoDueItems) {
+      final liveSub = await _db.getSubscriptionById(dueItem.subscription.id);
+      if (liveSub == null ||
+          !liveSub.isActive ||
+          liveSub.closedAt != null ||
+          CommitmentClosedHow.tryFromWire(liveSub.closedHow) != null) {
+        continue;
+      }
+      final existingPayment = await _db.getCommitmentPaymentByDueOn(
+        liveSub.id,
+        dueItem.dueOn,
+      );
+      if (existingPayment != null) {
+        // Already recorded (idempotent guard).
+        continue;
+      }
+
+      final mutation = await markCommitmentPaid(
+        id: liveSub.id,
+        dueOn: dueItem.dueOn,
+        paidOn: dueItem.dueOn,
+        amount: dueItem.amount,
+        source: CommitmentPaymentSource.auto,
+        nowOverride: now,
+      );
+      final afterSub = await _db.getSubscriptionById(liveSub.id);
+      final didFinish = afterSub != null &&
+          afterSub.closedHow == CommitmentClosedHow.paidOff.wireValue;
+
+      mutations.add(mutation);
+      markedItems.add(
+        AutoMarkedPaymentItem(
+          subscriptionId: liveSub.id,
+          name: liveSub.name,
+          kind: dueItem.kind,
+          dueOn: dueItem.dueOn,
+          paidOn: dueItem.dueOn,
+          amount: dueItem.amount,
+          paymentId: mutation.paymentId,
+          didFinishLoan: didFinish,
+        ),
+      );
+    }
+
+    if (markedItems.isEmpty) {
+      return AutoMarkResult.empty();
+    }
+
+    return AutoMarkResult(
+      markedItems: markedItems,
+      onUndo: () async {
+        for (var i = mutations.length - 1; i >= 0; i--) {
+          await mutations[i].undo();
+        }
       },
     );
   }

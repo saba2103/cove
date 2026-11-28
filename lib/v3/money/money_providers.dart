@@ -3,31 +3,58 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../commitments/commitment_providers.dart';
+import '../commitments/commitment_sources.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
+import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
 import 'money_maths.dart';
 import 'money_sources.dart';
 
 // =============================================================================
-// 1. SOURCE PROVIDERS (`V3.3b` item 1 — swappable in Phases 4 to 6)
+// 1. SOURCE PROVIDERS (`V3.3b` item 1 & `V3.4b` item 1)
 // =============================================================================
 
-/// Pluggable [MoneyBillsSource] provider (`LocalSubscriptions` today; Phase 4
-/// swaps in real Bill + BillPayment records without touching downstream maths).
+/// Pluggable [MoneyBillsSource] provider: reads schema-v17 commitments +
+/// [LocalCommitmentPayment] records via [V3CommitmentsBillsSource] when
+/// [v3ShellProvider] is enabled (`V3.4b` item 1), and falls back to
+/// [LocalSubscriptionsBillsSource] when the v3 flag is off.
 final v3MoneyBillsSourceProvider = Provider<MoneyBillsSource>((ref) {
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
-  return LocalSubscriptionsBillsSource(subscriptions: subscriptions);
+  final useV3 = ref.watch(v3ShellProvider);
+  if (!useV3) {
+    return LocalSubscriptionsBillsSource(subscriptions: subscriptions);
+  }
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+  return V3CommitmentsBillsSource(
+    subscriptions: subscriptions,
+    payments: payments,
+    homeCreatorId: homeCreatorId,
+  );
 });
 
-/// Pluggable [MoneyLoansSource] provider (`LocalSubscriptions` today; Phase 4
-/// swaps in real Loan + LoanPayment records without touching downstream maths).
+/// Pluggable [MoneyLoansSource] provider: reads schema-v17 loan commitments +
+/// [LocalCommitmentPayment] records via [V3CommitmentsLoansSource] when
+/// [v3ShellProvider] is enabled (`V3.4b` item 1), and falls back to
+/// [LocalSubscriptionsLoansSource] when the v3 flag is off.
 final v3MoneyLoansSourceProvider = Provider<MoneyLoansSource>((ref) {
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
-  return LocalSubscriptionsLoansSource(subscriptions: subscriptions);
+  final useV3 = ref.watch(v3ShellProvider);
+  if (!useV3) {
+    return LocalSubscriptionsLoansSource(subscriptions: subscriptions);
+  }
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+  return V3CommitmentsLoansSource(
+    subscriptions: subscriptions,
+    payments: payments,
+    homeCreatorId: homeCreatorId,
+  );
 });
 
 /// Pluggable [MoneySavingsSource] provider (`ZeroMoneySavingsSource` returning

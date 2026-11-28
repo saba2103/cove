@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../commitments/commitment_providers.dart';
 import '../home/v3_home.dart';
 import '../money/v3_money_page.dart';
 import '../reports/report_providers.dart';
@@ -65,15 +66,37 @@ class V3Shell extends ConsumerStatefulWidget {
   ConsumerState<V3Shell> createState() => _V3ShellState();
 }
 
-class _V3ShellState extends ConsumerState<V3Shell> {
+class _V3ShellState extends ConsumerState<V3Shell>
+    with WidgetsBindingObserver {
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _moneyScrollController = ScrollController();
+  BuildContext? _toastHostContext;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _homeScrollController.dispose();
     _moneyScrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final targetCtx = _toastHostContext;
+      if (targetCtx != null && targetCtx.mounted) {
+        V3AutoPaymentOpenGate.maybePresentPostFrame(
+          context: targetCtx,
+          ref: ref,
+        );
+      }
+    }
   }
 
   void _scrollToTopIfNeeded(BuildContext context, ScrollController controller) {
@@ -157,6 +180,7 @@ class _V3ShellState extends ConsumerState<V3Shell> {
     final pendingReportMonth = widget.enableAutoReport
         ? ref.watch(v3ReportToOpenOnceProvider)
         : null;
+    final hasPendingAutoPayments = ref.watch(v3HasPendingAutoPaymentsProvider);
     if (pendingCelebration != null) {
       V3BudgetHeldCelebrationGate.maybePresentPostFrame(
         context: context,
@@ -185,39 +209,48 @@ class _V3ShellState extends ConsumerState<V3Shell> {
       body: V3ToastHost(
         aboveNavBar: true,
         child: Builder(
-          builder: (innerContext) => Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: _buildActivePage(),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Semantics(
-                  sortKey: const OrdinalSortKey(20.0),
-                  container: true,
-                  explicitChildNodes: true,
+          builder: (innerContext) {
+            _toastHostContext = innerContext;
+            if (hasPendingAutoPayments) {
+              V3AutoPaymentOpenGate.maybePresentPostFrame(
+                context: innerContext,
+                ref: ref,
+              );
+            }
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
                   child: RepaintBoundary(
-                    child: V3Nav(
-                      selected: widget.selected,
-                      onSelect: (place) => _handleSelectPlace(context, place),
-                      onAdd: () {
-                        if (widget.onAddWithContext != null) {
-                          widget.onAddWithContext!(innerContext);
-                        } else {
-                          widget.onAdd();
-                        }
-                      },
+                    child: _buildActivePage(),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Semantics(
+                    sortKey: const OrdinalSortKey(20.0),
+                    container: true,
+                    explicitChildNodes: true,
+                    child: RepaintBoundary(
+                      child: V3Nav(
+                        selected: widget.selected,
+                        onSelect: (place) => _handleSelectPlace(context, place),
+                        onAdd: () {
+                          if (widget.onAddWithContext != null) {
+                            widget.onAddWithContext!(innerContext);
+                          } else {
+                            widget.onAdd();
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
     );

@@ -12,6 +12,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../commitments/commitment_data.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
@@ -292,6 +293,11 @@ class V3MoneyFixture {
       ),
       activeHomeSubscriptionsProvider.overrideWithValue(
         AsyncData<List<LocalSubscription>>(filteredSubs),
+      ),
+      activeHomeCommitmentPaymentsProvider.overrideWithValue(
+        const AsyncData<List<LocalCommitmentPayment>>(
+          <LocalCommitmentPayment>[],
+        ),
       ),
       activeHomeIncomesProvider.overrideWithValue(
         AsyncData<List<LocalIncome>>(filteredIncomes),
