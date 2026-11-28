@@ -2,6 +2,8 @@ import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_add.dart';
+import 'package:cove/v3/money/money_fixtures.dart';
+import 'package:cove/v3/money/money_sources.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -10,6 +12,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
+
+class _FixedStep1SavingsSource implements MoneySavingsSource {
+  final MoneySavingsSnapshot snapshot;
+  const _FixedStep1SavingsSource(this.snapshot);
+
+  @override
+  MoneySavingsSnapshot savingsForMonth({
+    required String month,
+    required DateTime now,
+  }) =>
+      snapshot;
+}
 
 Widget _buildStep1Harness({
   required V3SpendFixture fixture,
@@ -434,9 +448,9 @@ void main() {
     );
   });
 
-  group('V3AddSpendStep1Sheet — Live Notes, Money Left Absence & Frame States (Items 3 & 6)', () {
+  group('V3AddSpendStep1Sheet — Live Notes, Money Left Gate & Frame States (Items 3 & 6 + V3.3h Part 3)', () {
     testWidgets(
-      'covers plain, big-spend pause, month over, category over, category-wins-over-month, no budget, live updates on typing, and absence of Money left',
+      'covers plain, big-spend pause, month over, category over, category-wins-over-month, no budget, live updates on typing, and Money left absent when no income exists',
       (tester) async {
         await loadV3GoldenAssets(tester);
         await tester.binding.setSurfaceSize(const Size(393, 852));
@@ -553,7 +567,7 @@ void main() {
           expect(find.textContaining('Money left'), findsNothing);
         });
 
-        // 4. All five canonical scenarios render cleanly with >= 44x44 targets and zero Money left.
+        // 4. All five spend-only scenarios (no income rows) hide Money left cleanly with >= 44x44 targets.
         for (final stateFixture in V3SpendFixtures.allFiveStates()) {
           await withClock(Clock.fixed(stateFixture.now), () async {
             await tester.pumpWidget(
@@ -572,6 +586,128 @@ void main() {
             expect(nextSize.height, greaterThanOrEqualTo(44.0));
           });
         }
+      },
+    );
+
+    testWidgets(
+      'V3.3h Part 3: Money left renders ₹2,07,363 → ₹2,06,521 when income exists, hides when no income exists, and survives 320dp + 200% text scale',
+      (tester) async {
+        await loadV3GoldenAssets(tester);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        // 1. Absent when no income exists (`noIncomeAtAll`).
+        final noIncome = V3MoneyFixtures.noIncomeAtAll();
+        await tester.binding.setSurfaceSize(const Size(393, 852));
+        await withClock(Clock.fixed(noIncome.now), () async {
+          await tester.pumpWidget(
+            ProviderScope(
+              key: UniqueKey(),
+              overrides: noIncome.providerOverrides(),
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: CoveTheme.lightTheme.copyWith(
+                  scaffoldBackgroundColor: V3Colors.bg,
+                ),
+                home: const Scaffold(
+                  backgroundColor: V3Colors.bg,
+                  body: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: V3AddSpendStep1Sheet(initialRawAmount: '842'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byKey(V3AddSpendStep1Sheet.moneyLeftRowKey), findsNothing);
+          expect(find.text('Money left'), findsNothing);
+        });
+
+        // 2. Present when income exists (`today` + ₹19,000 savings -> exact Figma 486:15469: ₹2,07,363 → ₹2,06,521).
+        final withIncome = V3MoneyFixtures.today();
+        const savings19k = _FixedStep1SavingsSource(
+          MoneySavingsSnapshot(
+            savedThisMonth: 19000,
+            savedSoFar: 648500,
+            hasData: true,
+          ),
+        );
+        await withClock(Clock.fixed(withIncome.now), () async {
+          await tester.pumpWidget(
+            ProviderScope(
+              key: UniqueKey(),
+              overrides: withIncome.providerOverrides(
+                savingsSource: savings19k,
+              ),
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: CoveTheme.lightTheme.copyWith(
+                  scaffoldBackgroundColor: V3Colors.bg,
+                ),
+                home: const Scaffold(
+                  backgroundColor: V3Colors.bg,
+                  body: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: V3AddSpendStep1Sheet(),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Empty keypad shows "Money left" and "₹2,07,363".
+          expect(find.byKey(V3AddSpendStep1Sheet.moneyLeftRowKey), findsOneWidget);
+          expect(find.text('Money left'), findsOneWidget);
+          expect(find.text('₹2,07,363'), findsOneWidget);
+
+          // Typing 842 updates live to "₹2,07,363 → ₹2,06,521".
+          await _tapDigits(tester, const <int>[8, 4, 2]);
+          expect(find.text('₹2,07,363 → ₹2,06,521'), findsOneWidget);
+
+          // Check keypad at 320dp wide (`1.0x` and `2.0x` text scale): zero overflow & operable!
+          for (final scale in const <double>[1.0, 2.0]) {
+            await tester.binding.setSurfaceSize(const Size(320, 852));
+            await tester.pumpWidget(
+              ProviderScope(
+                key: UniqueKey(),
+                overrides: withIncome.providerOverrides(
+                  savingsSource: savings19k,
+                ),
+                child: MediaQuery(
+                  data: MediaQueryData(
+                    size: const Size(320, 852),
+                    textScaler: TextScaler.linear(scale),
+                  ),
+                  child: MaterialApp(
+                    debugShowCheckedModeBanner: false,
+                    theme: CoveTheme.lightTheme.copyWith(
+                      scaffoldBackgroundColor: V3Colors.bg,
+                    ),
+                    builder: (context, child) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        size: const Size(320, 852),
+                        textScaler: TextScaler.linear(scale),
+                      ),
+                      child: child!,
+                    ),
+                    home: const Scaffold(
+                      backgroundColor: V3Colors.bg,
+                      body: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: V3AddSpendStep1Sheet(initialRawAmount: '842'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(find.text('Money left'), findsOneWidget);
+            expect(find.text('₹2,07,363 → ₹2,06,521'), findsOneWidget);
+          }
+        });
       },
     );
   });

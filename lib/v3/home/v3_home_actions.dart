@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/cove_sheet.dart';
 import '../../core/widgets/cove_undo_toast.dart';
 import '../../features/add/add_draft.dart';
 import '../../features/add/add_flow.dart';
@@ -12,6 +13,8 @@ import '../../features/expenses/expense_controller.dart';
 import '../../features/expenses/expenses_screen.dart';
 import '../../features/habits/habit_controller.dart';
 import '../../features/habits/habits_screen.dart';
+import '../../features/home/home_controller.dart';
+import '../../features/home/home_settings_screen.dart';
 import '../../features/lists/list_controller.dart';
 import '../../features/lists/lists_screen.dart';
 import '../../features/notifications/notification_controller.dart';
@@ -21,11 +24,13 @@ import '../../features/subscriptions/emi_tracker_screen.dart';
 import '../../features/subscriptions/subscription_controller.dart';
 import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
+import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
+import 'v3_home_data.dart';
 import 'v3_home_photo_controller.dart';
 
 /// Shows an undo/info toast inside the nearest [V3ToastHost] (`3.2s` v3 dark
@@ -323,5 +328,72 @@ Future<void> removeV3HomePhotoWithUndo(
         : () async {
             await notifier.restoreRemovedPhoto(removed);
           },
+  );
+}
+
+/// Dismisses Home's `"<Month> report is ready"` card (`"Later"`, `486:11757`)
+/// for the active person and shows a `3.2 s` Undo toast (`home.js:151`).
+Future<void> dismissV3HomeMonthReportCardWithUndo(
+  BuildContext context,
+  WidgetRef ref, {
+  required String month,
+}) async {
+  final notifier = ref.read(v3HomeReportCardDismissedMonthsProvider.notifier);
+  await notifier.dismiss(month);
+  if (!context.mounted) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: 'The report stays on Spends',
+    onUndo: () async {
+      await notifier.undoDismiss(month);
+    },
+  );
+}
+
+/// Dismisses Home's payday `"Give it a job"` card (`"Later"`, `486:11826`) for
+/// the active person and month and shows a `3.2 s` Undo toast (`home.js:144`).
+Future<void> dismissV3HomePaydayCardWithUndo(
+  BuildContext context,
+  WidgetRef ref, {
+  required String month,
+}) async {
+  final notifier = ref.read(v3HomePaydayCardDismissedMonthsProvider.notifier);
+  await notifier.dismiss(month);
+  if (!context.mounted) return;
+  showV3OrLegacyUndoToast(
+    context,
+    message: 'It stays on Income',
+    onUndo: () async {
+      await notifier.undoDismiss(month);
+    },
+  );
+}
+
+/// Opens the existing household pairing invite QR sheet (`PairingQrView`,
+/// falling back to `HomeSettingsScreen` when no symmetric key is stored yet in
+/// isolated test harnesses).
+Future<void> openV3PairingInvite(BuildContext context, WidgetRef ref) async {
+  final activeHomeId = ref.read(activeHomeIdProvider);
+  if (activeHomeId != null && activeHomeId.isNotEmpty) {
+    try {
+      final homeController = ref.read(homeControllerProvider);
+      final payload = await homeController.getPairingPayload(activeHomeId);
+      if (payload != null && context.mounted) {
+        await CoveSheet.show<void>(
+          context: context,
+          builder: (_) => PairingQrView(payload: payload),
+        );
+        homeController.pairingCodeRevision.value++;
+        return;
+      }
+    } catch (_) {
+      // Fall through to HomeSettingsScreen when running without HomeKeyStore.
+    }
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => const HomeSettingsScreen(),
+    ),
   );
 }

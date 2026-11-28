@@ -675,6 +675,85 @@ class NotificationService {
     }
   }
 
+  /// Schedules the calm 1st-of-the-month household report notification
+  /// (`"<Month>'s report is ready. Ten minutes, both of you."`, `V3.3h` Part 4)
+  /// through [NotificationPipeline.scheduleLocalReminder] (warm accent, no red).
+  Future<RenderedNotification?> scheduleMonthReportReadyNotification({
+    required String monthKey,
+    required String monthName,
+    required DateTime scheduledAt,
+    String homeName = 'Home',
+    String? homeId,
+  }) async {
+    final copy = composeMonthReportReadyNotification(
+      monthName: monthName,
+      homeName: homeName,
+      homeId: homeId ?? '',
+      monthKey: monthKey,
+    );
+    try {
+      return await pipeline.scheduleLocalReminder(
+        copy: copy,
+        scheduledAt: scheduledAt,
+        tag: 'cove_month_report_$monthKey',
+        color: CoveTokens.light.accentFill,
+        payload: <String, dynamic>{
+          'month_key': monthKey,
+          'month_name': monthName,
+        },
+      );
+    } catch (e) {
+      debugPrint(
+        '[NotificationService] Error scheduling month report reminder: $e',
+      );
+      return null;
+    }
+  }
+
+  /// Schedules the calm payday `"Give it a job"` household notification
+  /// (`"Payday! Give ₹1.56L a job."`, `V3.3h` Part 4) through
+  /// [NotificationPipeline.scheduleLocalReminder] **only** when [hasGoals] is
+  /// `true` and [unplannedAmount] is positive (warm accent, no red).
+  Future<RenderedNotification?> schedulePaydayGiveItAJobNotification({
+    required String monthKey,
+    required double unplannedAmount,
+    required bool hasGoals,
+    required DateTime scheduledAt,
+    String? currencySymbol,
+    String homeName = 'Home',
+    String? homeId,
+  }) async {
+    final resolvedSymbol =
+        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final copy = composePaydayGiveItAJobNotification(
+      unplannedAmount: unplannedAmount,
+      hasGoals: hasGoals,
+      currencySymbol: resolvedSymbol,
+      homeName: homeName,
+      homeId: homeId ?? '',
+      monthKey: monthKey,
+    );
+    if (copy == null) return null;
+    try {
+      return await pipeline.scheduleLocalReminder(
+        copy: copy,
+        scheduledAt: scheduledAt,
+        tag: 'cove_payday_job_$monthKey',
+        color: CoveTokens.light.accentFill,
+        payload: <String, dynamic>{
+          'month_key': monthKey,
+          'unplanned_amount': unplannedAmount,
+          'has_goals': hasGoals,
+        },
+      );
+    } catch (e) {
+      debugPrint(
+        '[NotificationService] Error scheduling payday reminder: $e',
+      );
+      return null;
+    }
+  }
+
   String? _lastTappedKey;
   DateTime? _lastTappedAt;
 

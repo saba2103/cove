@@ -161,7 +161,10 @@ class CoveNotificationPayload {
     if (eventType.startsWith('subscription_')) return NotificationModule.subscriptions;
     if (eventType.startsWith('habit_')) return NotificationModule.habits;
     if (eventType.startsWith('calendar_')) return NotificationModule.calendar;
-    if (eventType.startsWith('home_') || eventType.startsWith('member_')) {
+    if (eventType.startsWith('home_') ||
+        eventType.startsWith('member_') ||
+        eventType == 'month_report_ready' ||
+        eventType == 'payday_give_it_a_job') {
       return NotificationModule.home;
     }
     return NotificationModule.activity;

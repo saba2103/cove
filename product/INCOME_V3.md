@@ -172,3 +172,24 @@ Three tables power household monthly salaries and one-time incomes:
 - **Month Picker & Spends Month-End Entry Points**:
   - `V3SpendsMonthPickerSheet` (`V3.2j`) adds a `"Report"` trailing action on each completed month (`!isCurrentMonth`) opening `V3MonthReportSheet` without altering row-tap month selection.
   - `V3SpendsPage` (`V3.2f` Month end state) renders the `"<Month> report is ready"` foot link during the month-end window while the viewer has not marked the ended month's report seen, opening `V3MonthReportSheet.show`.
+
+---
+
+## 12. Give It a Job, Home States, Money Left & Notifications (`V3.3h`)
+
+- **Give It a Job Sheet (`V3GiveItAJobSheet`, Figma `486:12632`, `lib/v3/income/v3_give_it_a_job_sheet.dart`)**:
+  - Reads `v3PayPlanForMonthProvider(month)` (`V3.3b` + `V3.3f` `LocalPayAllocations`) and `v3SavingsGoalsProvider` (stubbed empty until Phase 6):
+    - Header `"PAYDAY · <D MON>"` from the household's real payday in that month, `"Give it a job"`, and `"₹<compact> came in. Savings go first, then the rest."`.
+    - Breakdown rows (`01..03` while `v3MoneySavingsSourceProvider` reports `!hasSavingsData`, omitting `Savings` until Phase 6; `01..04` once Phase 6 savings/goals land): `Savings` (`"<N> SIPs · <M> goals"`), `Loans` (`"<N> EMIs"`), `Bills` (`"<N> bills"`), and `Spend budget` (`"₹<compact> a day"` divided by real month length).
+    - `"NO JOB YET"` + `"<N>% OF PAY"`, hero `CoveAmount`, green `V3TickBar` (`allocated / noJobYet`), goal chips from `v3SavingsGoalsProvider` (plus `"Leave in buffer"`), `"HOW MUCH, EVERY MONTH"` preset chips (`₹25K`, `₹50K`, `₹1L` filtered to `<= noJobYet`, falling back to `noJobYet` when smaller than `₹25K`), live goal completion projection (`"<Goal> is done in about <N> months."` from `ceil(remaining / monthlyTotal)`), `burnt` `"Give ₹<compact> a job"` writing a `LocalPayAllocations` row via `PayAllocationsController.addAllocation` with a `3.2 s` `V3Toast` + `Undo` (`PendingDeleteKind.payAllocation`), and quiet `"Not now"`.
+  - **Phase 6 Gate**: Both entry points (`V3IncomePage`'s `"Give it a job"` button and Home's `V3PaydayGiveItAJobCard`) are gated on `v3HasSavingsGoalsProvider` (`v3SavingsGoalsProvider.isNotEmpty`), which returns `false` until Phase 6 ships goals.
+- **Home Completion (`lib/v3/home/`)**:
+  - **Single-Card Priority (`v3HomeStateCardProvider`)**: Strict priority `missedPayment` → `monthReportReady` (`V3MonthReportReadyCard`, `486:11757`, `"Open the report"` per Figma `486:11765` & `"Later"`, hidden once marked seen in `LocalMoneyDateMarks` or dismissed) → `paydayGiveItAJob` (`V3PaydayGiveItAJobCard`, `486:11826`, gated on `v3HasSavingsGoalsProvider && noJobYet > 0`, hidden once allocated or dismissed).
+  - **Headline (`home_headline.dart`)**: `HomeSignals` incorporates real unseen report availability (`hasUnseenMonthReport`), payday (`isPaydayToday`), `noJobYetAmount`, and Day-one onboarding (`isDayOneOnboarding`), producing `"Payday! A fresh month."` / `"Plan it together today."` on payday and `"Welcome home, <Name>."` / `"Let’s set up money first."` on Day one.
+  - **Day-One Home (`V3HomeDayOneBody`, `486:35617`)**: Renders `"Three steps, in any order."`, `"START HERE"`, `"Add your income"` (`openAddIncome`), `"Invite <Partner>"` (`openV3PairingInvite`), `"Add your first plan"` (`V3AddFlow.show(..., initialType: V3AddType.plan)`), and `"You add everything yourself. Cove never reads your bank, SMS or email."` using `V3Icons` line icons in `mist` `r12` plates (omitting illustration slots until Phase 9). Each step card drops independently as its data arrives.
+- **Money Left & From Your Pay Switched On**:
+  - `V3AddSpendStep1Sheet` (`486:15469`) renders `"Money left"` (`"₹<before> → ₹<after>"` via `v3KeypadMoneyLeftPairProvider`, with negative `after` in `burnt`) whenever `hasIncome` is `true`, and hides it cleanly when the home has no income.
+  - `V3BudgetSetupSheet` (`486:14304`) renders `"FROM YOUR PAY"` (`Pay`, `Bills & loans`, `Savings` when `hasSavingsData`, and `Left for spends & buffer` updated live as the budget draft changes) whenever `payPlan.hasRegularPay` is `true`, and hides it when no regular pay exists.
+- **Calm Notifications (`lib/features/notifications/`)**:
+  - `'month_report_ready'`: `"<Month>'s report is ready. Ten minutes, both of you."` (`NotificationModule.home`, delivered to **both** people on the 1st).
+  - `'payday_give_it_a_job'`: `"Payday! Give ₹<compact> a job."` (`NotificationModule.home`, delivered to **both** people on payday **only** when `shouldSendPaydayGiveItAJobNotification(hasGoals: ..., noJobYetAmount: ...)` is `true`). Both schedule through `NotificationPipeline.scheduleLocalReminder` with `CoveTokens.light.accentFill` (calm terracotta, no red).

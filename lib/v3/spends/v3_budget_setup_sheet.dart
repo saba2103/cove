@@ -13,6 +13,8 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
+import '../money/money_maths.dart';
+import '../money/money_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -117,8 +119,13 @@ class V3BudgetSetupSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_budget_setup_monthly_input');
   static const ValueKey<String> lastMonthShortcutKey =
       ValueKey<String>('v3_budget_setup_last_month_shortcut');
+  static const ValueKey<String> fromYourPaySectionKey =
+      ValueKey<String>('v3_budget_setup_from_your_pay');
   static const ValueKey<String> repeatsRowKey =
       ValueKey<String>('v3_budget_setup_repeats_row');
+
+  static ValueKey<String> fromYourPayOptionKey(int rupees) =>
+      ValueKey<String>('v3_budget_setup_pay_option_$rupees');
   static const ValueKey<String> warnAtRowKey =
       ValueKey<String>('v3_budget_setup_warn_at_row');
   static const ValueKey<String> summaryCardKey =
@@ -398,6 +405,223 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
       _draftTotal = total;
       _draftCategories = Map<String, double>.from(cats);
     });
+  }
+
+  void _applyFromYourPayOption(double optionAmount) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final formatted = formatCoveAmount(optionAmount);
+    _monthlyController.value = TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+    setState(() {
+      _draftTotal = normalizeBudgetTotal(optionAmount);
+    });
+  }
+
+  static List<double> _computeFromYourPayOptions(double regularPay) {
+    if (moneyAmountInPaise(regularPay) <= 0) return const <double>[];
+    final double step = regularPay >= 50000.0
+        ? 5000.0
+        : (regularPay >= 10000.0 ? 1000.0 : 100.0);
+    final seenPaise = <int>{};
+    final result = <double>[];
+    for (final pct in const <int>[10, 15, 20]) {
+      final raw = regularPay * pct / 100.0;
+      final rounded = (raw / step).round() * step;
+      final effective = rounded > 0.0 ? rounded : raw.roundToDouble();
+      final paise = moneyAmountInPaise(effective);
+      if (paise > 0 && seenPaise.add(paise)) {
+        result.add(paiseToRupees(paise));
+      }
+    }
+    return List<double>.unmodifiable(result);
+  }
+
+  Widget _buildFromYourPaySection(BuildContext context, PayPlan payPlan) {
+    if (!payPlan.hasRegularPay) return const SizedBox.shrink();
+
+    final leftAfterCommitments = payPlan.regularPay -
+        payPlan.bills -
+        payPlan.loans -
+        payPlan.savings -
+        payPlan.extraAllocatedPerMonth;
+    final leftPaise = moneyAmountInPaise(leftAfterCommitments);
+    final options = leftPaise > 0
+        ? _computeFromYourPayOptions(payPlan.regularPay)
+        : const <double>[];
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final normalizedDraft = normalizeBudgetTotal(_draftTotal);
+
+    final subtitleText = leftPaise > 0
+        ? '${formatCoveCurrency(leftAfterCommitments, '₹', compact: false)} is left after bills, loans and savings. Pick a budget. Save the rest.'
+        : 'Bills and loans already use your regular pay.';
+
+    return Column(
+      key: V3BudgetSetupSheet.fromYourPaySectionKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: V3Space.lg),
+        Text(
+          'FROM YOUR PAY',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.navPadding),
+        V3InlineMonoText(
+          text: subtitleText,
+          proseStyle: V3Text.small.copyWith(
+            color: leftPaise > 0 ? V3Colors.graphite : V3Colors.burnt,
+          ),
+          monoStyle: V3Text.monoSmall.copyWith(
+            fontWeight: FontWeight.w400,
+            color: leftPaise > 0 ? V3Colors.graphite : V3Colors.burnt,
+          ),
+        ),
+        if (options.isNotEmpty) ...[
+          const SizedBox(height: V3Space.sm),
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0)
+              const ColoredBox(
+                color: V3Colors.line,
+                child: SizedBox(
+                  height: V3Size.hairline,
+                  width: double.infinity,
+                ),
+              ),
+            _buildFromYourPayOptionRow(
+              context,
+              optionAmount: options[i],
+              regularPay: payPlan.regularPay,
+              leftAfterCommitments: leftAfterCommitments,
+              selected: normalizedDraft != null &&
+                  areSameMoneyAmounts(normalizedDraft, options[i]),
+              textScale: textScale,
+            ),
+          ],
+          const ColoredBox(
+            color: V3Colors.line,
+            child: SizedBox(
+              height: V3Size.hairline,
+              width: double.infinity,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFromYourPayOptionRow(
+    BuildContext context, {
+    required double optionAmount,
+    required double regularPay,
+    required double leftAfterCommitments,
+    required bool selected,
+    required double textScale,
+  }) {
+    final leftToSave = leftAfterCommitments - optionAmount;
+    final leftToSavePaise = moneyAmountInPaise(leftToSave);
+    final sharePct = regularPay > 0
+        ? ((optionAmount / regularPay) * 100.0).round()
+        : 0;
+    final subline = leftToSavePaise >= 0
+        ? '${formatCoveCurrency(leftToSave, '₹', compact: false)} a month left to save'
+        : '${formatCoveCurrency(-leftToSave, '₹', compact: false)} over what is left';
+    final sublineColor =
+        leftToSavePaise >= 0 ? V3Colors.graphite : V3Colors.burnt;
+
+    final radioCircle = Container(
+      width: V3Size.avatarSmall,
+      height: V3Size.avatarSmall,
+      decoration: CoveShape.decoration(
+        V3Radius.pill,
+        color: selected ? V3Colors.good : Colors.transparent,
+        side: selected
+            ? BorderSide.none
+            : const BorderSide(
+                color: V3Colors.midMark,
+                width: V3Size.hairline,
+              ),
+        smoothing: V3Radius.smoothing,
+      ),
+      child: selected
+          ? Center(
+              child: V3Icons.of(
+                V3IconKey.tick,
+                size: V3Size.chevron,
+                color: V3Colors.paper,
+                excludeFromSemantics: true,
+              ),
+            )
+          : null,
+    );
+
+    final shareWidget = V3InlineMonoText(
+      text: '$sharePct% of pay',
+      proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+      monoStyle: V3Text.monoSmall.copyWith(
+        fontWeight: FontWeight.w400,
+        color: V3Colors.graphite,
+      ),
+    );
+
+    final spokenAmount = formatCoveCurrency(optionAmount, '₹', compact: false);
+
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: '$spokenAmount, $sharePct% of pay, $subline',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: V3BudgetSetupSheet.fromYourPayOptionKey(optionAmount.round()),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _applyFromYourPayOption(optionAmount),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: V3Space.cardPadding),
+            child: CoveReflowRow(
+              allowStack: textScale > 1.35,
+              stackGap: V3Space.xs,
+              trailingGap: V3Space.gridGap,
+              body: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  radioCircle,
+                  const SizedBox(width: V3Space.gridGap),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CoveAmount(
+                          amount: optionAmount,
+                          compact: false,
+                          style: V3Text.monoAmount,
+                          color: V3Colors.ink,
+                        ),
+                        const SizedBox(height: V3Space.xxs),
+                        V3InlineMonoText(
+                          text: subline,
+                          proseStyle: V3Text.small.copyWith(
+                            color: sublineColor,
+                          ),
+                          monoStyle: V3Text.monoSmall.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: sublineColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              trailing: shareWidget,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _handleSave() async {
@@ -1034,6 +1258,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
       month: _targetMonth,
       budgetRows: budgetRows,
     );
+    final payPlan = ref.watch(v3PayPlanForMonthProvider(_targetMonth));
     final summary = computeBudgetSetupSummary(
       month: _targetMonth,
       draftTotal: _draftTotal,
@@ -1073,7 +1298,10 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
             context,
             lastMonthShortcut: lastMonthShortcut,
           ),
-          const SizedBox(height: V3Space.lg),
+          _buildFromYourPaySection(context, payPlan),
+          SizedBox(
+            height: payPlan.hasRegularPay ? V3Space.gridGap : V3Space.lg,
+          ),
           _buildRepeatsSection(context),
           const SizedBox(height: V3Space.gridGap),
           _buildWarnAtSection(context),

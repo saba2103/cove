@@ -9,6 +9,8 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_headline.dart';
+import 'package:cove/v3/income/income_data.dart';
+import 'package:cove/v3/reports/report_data.dart';
 import 'package:cove/v3/spends/budget_months.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/theme/v3_type.dart';
@@ -521,6 +523,27 @@ void main() {
                 ),
                 activeHomeAllListItemsProvider.overrideWith(
                   (ref) => Stream.value(const <LocalListItem>[]),
+                ),
+                activeHomeIncomesProvider.overrideWithValue(
+                  const AsyncData<List<LocalIncome>>(<LocalIncome>[]),
+                ),
+                activeHomeIncomeAmountsProvider.overrideWithValue(
+                  const AsyncData<List<LocalIncomeAmount>>(<LocalIncomeAmount>[]),
+                ),
+                activeHomeIncomeReceiptsProvider.overrideWithValue(
+                  const AsyncData<List<LocalIncomeReceipt>>(
+                    <LocalIncomeReceipt>[],
+                  ),
+                ),
+                activeHomeMoneyDateMarksProvider.overrideWithValue(
+                  const AsyncData<List<LocalMoneyDateMark>>(
+                    <LocalMoneyDateMark>[],
+                  ),
+                ),
+                activeHomePayAllocationsProvider.overrideWithValue(
+                  const AsyncData<List<LocalPayAllocation>>(
+                    <LocalPayAllocation>[],
+                  ),
                 ),
               ],
               child: Consumer(

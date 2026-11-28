@@ -1073,22 +1073,11 @@ void main() {
       expect(noInc.hasIncome, isFalse);
     });
 
-    test('remains unused in lib/v3/add/ until V3.3h switches it on', () {
-      final addDir = Directory('lib/v3/add');
-      expect(addDir.existsSync(), isTrue);
-      for (final entity in addDir.listSync(recursive: true)) {
-        if (entity is File && entity.path.endsWith('.dart')) {
-          final src = entity.readAsStringSync();
-          expect(
-            src.contains('money_providers.dart') ||
-                src.contains('v3_money.dart') ||
-                src.contains('v3KeypadMoneyLeft'),
-            isFalse,
-            reason:
-                '${entity.path} must not wire Money left until V3.3h switches it on',
-          );
-        }
-      }
+    test('is wired into V3AddSpendStep1Sheet in V3.3h', () {
+      final step1File = File('lib/v3/add/v3_add_spend_step1_sheet.dart');
+      expect(step1File.existsSync(), isTrue);
+      final src = step1File.readAsStringSync();
+      expect(src.contains('v3KeypadMoneyLeftPairProvider'), isTrue);
     });
   });
 

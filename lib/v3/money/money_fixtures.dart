@@ -13,6 +13,7 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
+import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
 import '../shell/v3_shell_flag.dart';
@@ -231,6 +232,8 @@ class V3MoneyFixture {
     List<LocalMoneyDateMark>? moneyDateMarks,
     List<LocalPayAllocation> payAllocations = const <LocalPayAllocation>[],
     Set<String>? dismissedReportLaterMonths,
+    Set<String>? dismissedHomeReportMonths,
+    Set<String>? dismissedHomePaydayMonths,
     Set<String> pendingDeleteIncomeIds = const <String>{},
     Set<String> pendingDeleteExpenseIds = const <String>{},
     Set<String> pendingDeleteCommitmentIds = const <String>{},
@@ -316,6 +319,14 @@ class V3MoneyFixture {
       if (dismissedReportLaterMonths != null)
         v3ReportDismissedLaterMonthsProvider.overrideWith(
           () => _FixedReportLaterMonths(dismissedReportLaterMonths),
+        ),
+      if (dismissedHomeReportMonths != null)
+        v3HomeReportCardDismissedMonthsProvider.overrideWith(
+          () => _FixedHomeReportCardMonths(dismissedHomeReportMonths),
+        ),
+      if (dismissedHomePaydayMonths != null)
+        v3HomePaydayCardDismissedMonthsProvider.overrideWith(
+          () => _FixedHomePaydayCardMonths(dismissedHomePaydayMonths),
         ),
       if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
@@ -453,6 +464,22 @@ class _FixedReportLaterMonths extends V3ReportAutoOpenDismissedNotifier {
   Set<String> build() => Set<String>.unmodifiable(initial);
 }
 
+class _FixedHomeReportCardMonths extends V3HomeReportCardDismissedNotifier {
+  final Set<String> initial;
+  _FixedHomeReportCardMonths(this.initial);
+
+  @override
+  Set<String> build() => Set<String>.unmodifiable(initial);
+}
+
+class _FixedHomePaydayCardMonths extends V3HomePaydayCardDismissedNotifier {
+  final Set<String> initial;
+  _FixedHomePaydayCardMonths(this.initial);
+
+  @override
+  Set<String> build() => Set<String>.unmodifiable(initial);
+}
+
 /// Canonical five-state + five edge-case fixture factory for Cove v3 Money &
 /// Income (`V3.3b` item 7; matches `04-states-and-reminders.md`, `money.js`,
 /// `wave1.js`, and `V3SpendFixtures`).
@@ -536,12 +563,31 @@ abstract final class V3MoneyFixtures {
       partnerName: partnerName,
       hasPartner: hasPartner,
     );
-    return _fromSpendBase(
+    final base = _fromSpendBase(
       scenario: V3MoneyScenario.dayOne,
       spendBase: spendBase,
       subscriptions: const <LocalSubscription>[],
       incomes: const <LocalIncome>[],
       incomeAmounts: const <LocalIncomeAmount>[],
+    );
+    if (hasPartner || partnerName.trim().isEmpty) return base;
+    return V3MoneyFixture(
+      scenario: base.scenario,
+      now: base.now,
+      activeMonth: base.activeMonth,
+      home: base.home,
+      authUser: base.authUser,
+      viewerProfile: base.viewerProfile,
+      partnerProfile: PartnerProfileState(displayName: partnerName.trim()),
+      hasPartner: false,
+      viewerAvatar: base.viewerAvatar,
+      partnerAvatar: base.partnerAvatar,
+      budgetRows: base.budgetRows,
+      expenses: base.expenses,
+      subscriptions: base.subscriptions,
+      incomes: base.incomes,
+      incomeAmounts: base.incomeAmounts,
+      incomeReceipts: base.incomeReceipts,
     );
   }
 
@@ -1158,6 +1204,20 @@ abstract final class V3IncomeFixtures {
       targetAmount: 300000,
       savedAmount: 180000,
       monthlySip: 15000,
+    ),
+    MoneyGoalSummary(
+      id: 'g2',
+      name: 'Amma & Appa’s gift',
+      targetAmount: 40000,
+      savedAmount: 27500,
+      monthlySip: 4000,
+    ),
+    MoneyGoalSummary(
+      id: 'g3',
+      name: 'Goa trip',
+      targetAmount: 50000,
+      savedAmount: 0,
+      monthlySip: 10000,
     ),
   ];
 

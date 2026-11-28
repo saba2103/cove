@@ -520,7 +520,7 @@ void main() {
       'V3.2k — Budget Setup Sheet: Save, Undo, History, Zero Budget & Discard',
       () {
     testWidgets(
-        '1. Setup sheet matches 486:14304, omits "From your pay", saves to current month with 3.2s Undo toast, and leaves last month history untouched',
+        '1. Setup sheet matches 486:14304, hides "From your pay" when no regular income exists, saves to current month with 3.2s Undo toast, and leaves last month history untouched',
         (tester) async {
       final seed = V3SpendFixtures.today();
       final harness = (await tester.runAsync(
@@ -567,10 +567,9 @@ void main() {
         findsOneWidget,
       );
 
-      // Phase 2 Decision #2: "From your pay" section must NOT render.
+      // V3.3h Part 3: Without regular income (`V3SpendFixtures`), "From your pay" stays hidden.
       expect(find.textContaining('FROM YOUR PAY'), findsNothing);
       expect(find.textContaining('From your pay'), findsNothing);
-      expect(find.textContaining('left after fixed costs'), findsNothing);
 
       // Edit monthly total to ₹60,000 and add ₹8,000 for Travel.
       await tester.enterText(

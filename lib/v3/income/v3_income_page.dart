@@ -24,6 +24,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
+import 'v3_give_it_a_job_sheet.dart';
 import 'v3_income_sheets.dart';
 
 /// Debug-only route guard for opening [V3IncomePage] before `V3.3e` (`Money`
@@ -260,18 +261,18 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
     );
   }
 
-  Future<void> _handleGiveItAJob(BuildContext context) async {
+  Future<void> _handleGiveItAJob(
+    BuildContext context,
+    String viewedMonth,
+  ) async {
     if (widget.onOpenGiveItAJob != null) {
       widget.onOpenGiveItAJob!();
       return;
     }
-    // Real `V3GiveItAJobSheet` arrives in `V3.3h` alongside `LocalPayAllocations`.
-    await V3Sheet.show<void>(
+    await V3GiveItAJobSheet.show(
       context: context,
-      builder: (sheetContext) => _V3EmptyGiveItAJobStubSheet(
-        key: V3IncomePage.giveItAJobStubSheetKey,
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-      ),
+      monthOverride: viewedMonth,
+      toastHost: V3ToastHost.maybeOf(context),
     );
   }
 
@@ -406,7 +407,8 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
                 key: V3IncomePage.wherePayGoesKey,
                 payPlan: payPlan,
                 hasGoals: hasGoals,
-                onTapGiveItAJob: () => _handleGiveItAJob(bodyContext),
+                onTapGiveItAJob: () =>
+                    _handleGiveItAJob(bodyContext, viewedMonth),
                 onTapChangeBudget: () =>
                     _handleChangeBudget(bodyContext, viewedMonth),
                 onTapAddExpectedMoney: () => _handleAddIncome(
@@ -1226,30 +1228,6 @@ class _V3IncomeDayOneStepCard extends StatelessWidget {
       semanticLabel: spoken,
       onTap: onTap,
       child: ExcludeSemantics(child: innerContent),
-    );
-  }
-}
-
-class _V3EmptyGiveItAJobStubSheet extends StatelessWidget {
-  final VoidCallback onDismiss;
-
-  const _V3EmptyGiveItAJobStubSheet({
-    super.key,
-    required this.onDismiss,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return V3Sheet(
-      onDismiss: onDismiss,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onDismiss,
-        child: const SizedBox(
-          width: double.infinity,
-          height: V3Size.minTapTarget,
-        ),
-      ),
     );
   }
 }

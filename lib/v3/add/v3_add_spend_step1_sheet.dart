@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../../core/widgets/cove_reflow_row.dart';
 import '../home/home_headline.dart';
+import '../money/money_providers.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -72,6 +74,10 @@ class V3AddSpendStep1Sheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_add_spend_step1_sheet');
   static const ValueKey<String> liveNoteKey =
       ValueKey<String>('v3_add_spend_live_note');
+  static const ValueKey<String> moneyLeftRowKey =
+      ValueKey<String>('v3_add_spend_money_left_row');
+  static const ValueKey<String> moneyLeftValueKey =
+      ValueKey<String>('v3_add_spend_money_left_value');
   static const ValueKey<String> categoryScrollKey =
       ValueKey<String>('v3_add_spend_category_scroll');
   static const ValueKey<String> nextButtonKey =
@@ -342,6 +348,99 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
     );
   }
 
+  /// `"Money left"` live before -> after row (`V3.3h` Part 3; Figma `486:15483`
+  /// inside `486:15469`, `spends.js:274`), hidden when no income has landed
+  /// this month (`!pair.hasIncome`).
+  Widget _buildMoneyLeftRow(BuildContext context) {
+    final pair = ref.watch(v3KeypadMoneyLeftPairProvider(_amount));
+    if (!pair.hasIncome) return const SizedBox.shrink();
+
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final boldText = MediaQuery.boldTextOf(context);
+    final beforeText = pair.formattedBefore();
+    final afterText = pair.formattedAfter();
+
+    final monoBase = V3Text.monoAmount.copyWith(fontWeight: FontWeight.w400);
+    final arrowStyle = V3Text.secondary
+        .copyWith(color: V3Colors.graphite)
+        .withBoldText(boldText);
+
+    final Widget valueWidget;
+    final String semanticReadout;
+    if (_hasPositiveAmount) {
+      valueWidget = Text.rich(
+        key: V3AddSpendStep1Sheet.moneyLeftValueKey,
+        textAlign: TextAlign.right,
+        TextSpan(
+          children: [
+            TextSpan(
+              text: beforeText,
+              style: monoBase
+                  .copyWith(
+                    color: pair.isBeforeNegative
+                        ? V3Colors.burnt
+                        : V3Colors.graphite,
+                  )
+                  .withBoldText(boldText),
+            ),
+            TextSpan(
+              text: ' → ',
+              style: arrowStyle,
+            ),
+            TextSpan(
+              text: afterText,
+              style: monoBase
+                  .copyWith(
+                    color: pair.isAfterNegative
+                        ? V3Colors.burnt
+                        : V3Colors.ink,
+                  )
+                  .withBoldText(boldText),
+            ),
+          ],
+        ),
+      );
+      semanticReadout = 'Money left $beforeText to $afterText';
+    } else {
+      valueWidget = Text(
+        beforeText,
+        key: V3AddSpendStep1Sheet.moneyLeftValueKey,
+        textAlign: TextAlign.right,
+        style: monoBase
+            .copyWith(
+              color: pair.isBeforeNegative ? V3Colors.burnt : V3Colors.ink,
+            )
+            .withBoldText(boldText),
+      );
+      semanticReadout = 'Money left $beforeText';
+    }
+
+    return Padding(
+      key: V3AddSpendStep1Sheet.moneyLeftRowKey,
+      padding: const EdgeInsets.only(top: V3Space.sheetTopPadding),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        label: semanticReadout,
+        excludeSemantics: true,
+        child: CoveReflowRow(
+          allowStack: textScale > 1.2,
+          stackGap: V3Space.xxs,
+          trailingGap: V3Space.sm,
+          body: Text(
+            'Money left',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          trailing: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: valueWidget,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCategoryChips(
     BuildContext context,
     List<V3SpendCategoryOption> categories,
@@ -438,6 +537,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
                   debugForceBlink: widget.debugForceCaretBlink,
                 ),
                 _buildLiveNote(context),
+                _buildMoneyLeftRow(context),
               ],
             ),
           ),

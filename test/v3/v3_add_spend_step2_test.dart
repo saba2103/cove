@@ -19,6 +19,8 @@ import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
+import 'package:cove/v3/income/v3_income.dart';
+import 'package:cove/v3/reports/v3_reports.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -285,6 +287,24 @@ class _RealDbHarness {
       homeTimeZoneOffsetProvider.overrideWithValue(Duration.zero),
       activeHomeBudgetMonthsProvider.overrideWithValue(
         const AsyncData<List<LocalBudgetMonth>>(<LocalBudgetMonth>[]),
+      ),
+      activeHomeIncomesProvider.overrideWithValue(
+        const AsyncData<List<LocalIncome>>(<LocalIncome>[]),
+      ),
+      activeHomeIncomeAmountsProvider.overrideWithValue(
+        const AsyncData<List<LocalIncomeAmount>>(<LocalIncomeAmount>[]),
+      ),
+      activeHomeIncomeReceiptsProvider.overrideWithValue(
+        const AsyncData<List<LocalIncomeReceipt>>(<LocalIncomeReceipt>[]),
+      ),
+      activeHomePayAllocationsProvider.overrideWithValue(
+        const AsyncData<List<LocalPayAllocation>>(<LocalPayAllocation>[]),
+      ),
+      activeHomeMoneyDateMarksProvider.overrideWithValue(
+        const AsyncData<List<LocalMoneyDateMark>>(<LocalMoneyDateMark>[]),
+      ),
+      activeHomeSubscriptionsProvider.overrideWithValue(
+        const AsyncData<List<LocalSubscription>>(<LocalSubscription>[]),
       ),
       coveEmitActionProvider.overrideWithValue(({
         required String eventType,

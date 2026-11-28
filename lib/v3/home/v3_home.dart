@@ -21,6 +21,7 @@ import 'v3_home_grid.dart';
 import 'v3_home_headline.dart';
 import 'v3_home_layout_controller.dart';
 import 'v3_home_state_card.dart';
+import 'widgets/home_day_one_body.dart';
 
 export 'home_widget_registry.dart';
 export 'v3_home_data.dart';
@@ -32,9 +33,12 @@ export 'v3_home_state_card.dart';
 export 'widgets/bills_widget.dart';
 export 'widgets/habit_streak_sheet.dart';
 export 'widgets/habit_widget.dart';
+export 'widgets/home_day_one_body.dart';
 export 'widgets/loan_free_widget.dart';
 export 'widgets/missed_payment_card.dart';
+export 'widgets/month_report_ready_card.dart';
 export 'widgets/next_plan_widget.dart';
+export 'widgets/payday_give_it_a_job_card.dart';
 export 'widgets/photo_widget.dart';
 export 'widgets/spent_widget.dart';
 export 'widgets/todo_widget.dart';
@@ -78,6 +82,9 @@ class V3Home extends ConsumerWidget {
 
   final VoidCallback? onOpenSettings;
   final VoidCallback? onEditHome;
+  final VoidCallback? onDayOneAddIncome;
+  final VoidCallback? onDayOneInvitePartner;
+  final VoidCallback? onDayOneAddPlan;
   final ScrollController? scrollController;
   final List<HomeWidgetKind>? widgetOrder;
   final bool? isEditingOverride;
@@ -86,6 +93,9 @@ class V3Home extends ConsumerWidget {
     super.key,
     this.onOpenSettings,
     this.onEditHome,
+    this.onDayOneAddIncome,
+    this.onDayOneInvitePartner,
+    this.onDayOneAddPlan,
     this.scrollController,
     this.widgetOrder,
     this.isEditingOverride,
@@ -96,6 +106,9 @@ class V3Home extends ConsumerWidget {
     return _V3HomeScopeHost(
       onOpenSettings: onOpenSettings,
       onEditHome: onEditHome,
+      onDayOneAddIncome: onDayOneAddIncome,
+      onDayOneInvitePartner: onDayOneInvitePartner,
+      onDayOneAddPlan: onDayOneAddPlan,
       scrollController: scrollController,
       widgetOrder: widgetOrder,
       isEditingOverride: isEditingOverride,
@@ -109,6 +122,9 @@ class V3Home extends ConsumerWidget {
 class _V3HomeScopeHost extends ConsumerWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onEditHome;
+  final VoidCallback? onDayOneAddIncome;
+  final VoidCallback? onDayOneInvitePartner;
+  final VoidCallback? onDayOneAddPlan;
   final ScrollController? scrollController;
   final List<HomeWidgetKind>? widgetOrder;
   final bool? isEditingOverride;
@@ -116,6 +132,9 @@ class _V3HomeScopeHost extends ConsumerWidget {
   const _V3HomeScopeHost({
     this.onOpenSettings,
     this.onEditHome,
+    this.onDayOneAddIncome,
+    this.onDayOneInvitePartner,
+    this.onDayOneAddPlan,
     this.scrollController,
     this.widgetOrder,
     this.isEditingOverride,
@@ -128,6 +147,9 @@ class _V3HomeScopeHost extends ConsumerWidget {
     final content = _V3HomeContent(
       onOpenSettings: onOpenSettings,
       onEditHome: onEditHome,
+      onDayOneAddIncome: onDayOneAddIncome,
+      onDayOneInvitePartner: onDayOneInvitePartner,
+      onDayOneAddPlan: onDayOneAddPlan,
       scrollController: scrollController,
       widgetOrder: widgetOrder,
       isEditingOverride: isEditingOverride,
@@ -147,6 +169,9 @@ class _V3HomeScopeHost extends ConsumerWidget {
 class _V3HomeContent extends ConsumerWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onEditHome;
+  final VoidCallback? onDayOneAddIncome;
+  final VoidCallback? onDayOneInvitePartner;
+  final VoidCallback? onDayOneAddPlan;
   final ScrollController? scrollController;
   final List<HomeWidgetKind>? widgetOrder;
   final bool? isEditingOverride;
@@ -154,6 +179,9 @@ class _V3HomeContent extends ConsumerWidget {
   const _V3HomeContent({
     this.onOpenSettings,
     this.onEditHome,
+    this.onDayOneAddIncome,
+    this.onDayOneInvitePartner,
+    this.onDayOneAddPlan,
     this.scrollController,
     this.widgetOrder,
     this.isEditingOverride,
@@ -324,43 +352,62 @@ class _V3HomeContent extends ConsumerWidget {
       );
     }
 
+    final dayOneState = ref.watch(v3HomeDayOneStateProvider);
+
     return V3Scaffold(
       key: V3Home.pageKey,
       controller: scrollController,
       topPadding: V3Scaffold.topPaddingFor(context) -
           V3Home._kHeaderTapOverhang,
-      headerGap: V3Space.md - V3Home._kHeaderTapOverhang,
+      headerGap: (dayOneState.showDayOneBody
+              ? V3Space.pickerSectionTop
+              : V3Space.md) -
+          V3Home._kHeaderTapOverhang,
       header: _V3HomeHeaderBar(onOpenSettings: handleOpenSettings),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _V3HomeHeadlineSlot(),
-          const SizedBox(height: V3Space.pageMargin),
-          const V3HomeStateCardSlot(
-            semanticsSortKey: OrdinalSortKey(2.0),
-          ),
-          V3HomeGrid(
-            order: widgetOrder,
-            onLongPressEnterEdit: enterEditMode,
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          Center(
-            child: _EditHomePill(
-              key: V3Home.editHomePillKey,
-              semanticsSortKey: const OrdinalSortKey(10.0),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                enterEditMode();
-              },
+      body: dayOneState.showDayOneBody
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _V3HomeHeadlineSlot(),
+                V3HomeDayOneBody(
+                  state: dayOneState,
+                  onAddIncome: onDayOneAddIncome,
+                  onInvitePartner: onDayOneInvitePartner,
+                  onAddFirstPlan: onDayOneAddPlan,
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _V3HomeHeadlineSlot(),
+                const SizedBox(height: V3Space.pageMargin),
+                const V3HomeStateCardSlot(
+                  semanticsSortKey: OrdinalSortKey(2.0),
+                ),
+                V3HomeGrid(
+                  order: widgetOrder,
+                  onLongPressEnterEdit: enterEditMode,
+                ),
+                const SizedBox(height: V3Space.pageMargin),
+                Center(
+                  child: _EditHomePill(
+                    key: V3Home.editHomePillKey,
+                    semanticsSortKey: const OrdinalSortKey(10.0),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      enterEditMode();
+                    },
+                  ),
+                ),
+                const SizedBox(height: V3Space.lg),
+                const _V3HomeFootLine(
+                  semanticsSortKey: OrdinalSortKey(11.0),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          const _V3HomeFootLine(
-            semanticsSortKey: OrdinalSortKey(11.0),
-          ),
-        ],
-      ),
     );
   }
 }

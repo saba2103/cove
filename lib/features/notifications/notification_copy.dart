@@ -161,6 +161,38 @@ NotificationCopy? composeNotification(
 ) {
   final p = event.payload;
 
+  // Household-wide v3 scheduled / 1st-of-month notifications go to BOTH people
+  // (`V3.3h` Part 4 & `04-states-and-reminders.md`), so evaluate them before
+  // the partner-only self-actor filter.
+  if (event.eventType == 'month_report_ready') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    final monthName =
+        _extractString(p, const ['month_name', 'month_label', 'month']) ?? '';
+    if (monthName.isEmpty) return null;
+    return composeMonthReportReadyNotification(
+      monthName: monthName,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      monthKey: _extractString(p, const ['month_key', 'month']) ?? event.id,
+    );
+  }
+  if (event.eventType == 'payday_give_it_a_job') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    final hasGoals =
+        (p['has_goals'] as bool?) ?? ((p['goal_count'] as num? ?? 0) > 0);
+    final unplannedAmount = (p['unplanned_amount'] as num?)?.toDouble() ??
+        (p['amount'] as num?)?.toDouble() ??
+        0.0;
+    return composePaydayGiveItAJobNotification(
+      unplannedAmount: unplannedAmount,
+      hasGoals: hasGoals,
+      currencySymbol: ctx.currencySymbol,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      monthKey: _extractString(p, const ['month_key', 'month']) ?? event.id,
+    );
+  }
+
   // §3: Anything the user did themselves on another device -> never sent.
   if (ctx.createdByViewer) return null;
   if (ctx.viewerUserId.isNotEmpty) {
@@ -702,6 +734,82 @@ NotificationCopy composeMissedPaymentTonightReminder({
     eventId: subscriptionId,
     homeId: homeId,
     eventType: 'missed_payment_tonight_reminder',
+  );
+}
+
+/// Composes the 1st-of-the-month household report notification (`V3.3h` Part 4,
+/// `04-states-and-reminders.md`: sent to **both** people).
+///
+/// Copy verbatim: `"<Month>'s report is ready. Ten minutes, both of you."`
+NotificationCopy composeMonthReportReadyNotification({
+  required String monthName,
+  String homeName = 'Home',
+  String homeId = '',
+  String monthKey = '',
+}) {
+  final cleanMonth = monthName.trim().isNotEmpty ? monthName.trim() : 'Last month';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  return NotificationCopy(
+    title: cleanHome,
+    body: "$cleanMonth's report is ready. Ten minutes, both of you.",
+    batchKey: null,
+    groupKey: NotificationModule.home,
+    batchLine: null,
+    canStartCard: true,
+    eventId: monthKey,
+    homeId: homeId,
+    eventType: 'month_report_ready',
+  );
+}
+
+/// Gate for the payday `"Give it a job"` notification (`V3.3h` Part 4):
+/// returns `true` **only** when at least one savings goal exists ([hasGoals])
+/// and [unplannedAmount] (`noJobYet`) is strictly positive.
+bool shouldSendPaydayGiveItAJobNotification({
+  required bool hasGoals,
+  required double unplannedAmount,
+}) {
+  if (!hasGoals || !unplannedAmount.isFinite) return false;
+  return (unplannedAmount * 100.0).round() > 0;
+}
+
+/// Composes the payday household `"Give it a job"` notification (`V3.3h` Part 4,
+/// `04-states-and-reminders.md`: sent to **both** people **only** when goals
+/// exist and unplanned monthly pay is positive).
+///
+/// Copy verbatim: `"Payday! Give ₹1.56L a job."` (compact Indian grouping via
+/// [formatCoveCurrency]). Returns `null` when gated off.
+NotificationCopy? composePaydayGiveItAJobNotification({
+  required double unplannedAmount,
+  required bool hasGoals,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String monthKey = '',
+}) {
+  if (!shouldSendPaydayGiveItAJobNotification(
+    hasGoals: hasGoals,
+    unplannedAmount: unplannedAmount,
+  )) {
+    return null;
+  }
+  final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  final compactAmount = formatCoveCurrency(
+    unplannedAmount,
+    cleanSymbol,
+    compact: true,
+  );
+  return NotificationCopy(
+    title: cleanHome,
+    body: 'Payday! Give $compactAmount a job.',
+    batchKey: null,
+    groupKey: NotificationModule.home,
+    batchLine: null,
+    canStartCard: true,
+    eventId: monthKey,
+    homeId: homeId,
+    eventType: 'payday_give_it_a_job',
   );
 }
 

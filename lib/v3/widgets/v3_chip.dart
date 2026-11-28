@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
@@ -26,6 +27,7 @@ class V3Chip extends StatelessWidget {
   final V3ChipVariant variant;
   final Widget? leading;
   final bool hasLeadingAvatar;
+  final bool monoFigures;
   final int? count;
   final String? semanticLabel;
 
@@ -37,6 +39,7 @@ class V3Chip extends StatelessWidget {
     this.variant = V3ChipVariant.choice,
     this.leading,
     this.hasLeadingAvatar = false,
+    this.monoFigures = false,
     this.count,
     this.semanticLabel,
   });
@@ -47,6 +50,7 @@ class V3Chip extends StatelessWidget {
     this.selected = false,
     this.onSelected,
     this.leading,
+    this.monoFigures = false,
     this.count,
     this.semanticLabel,
   })  : variant = V3ChipVariant.solid,
@@ -140,7 +144,19 @@ class V3Chip extends StatelessWidget {
                             const SizedBox(width: V3Space.navPadding),
                           ],
                           Flexible(
-                            child: Text(label, style: labelStyle),
+                            child: monoFigures
+                                ? V3InlineMonoText(
+                                    text: label,
+                                    proseStyle: labelStyle,
+                                    monoStyle: labelStyle.copyWith(
+                                      fontFamily: V3Text.monoFamily,
+                                      fontWeight: FontWeight.w400,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  )
+                                : Text(label, style: labelStyle),
                           ),
                           if (count != null) ...[
                             const SizedBox(width: V3Space.navPadding),

@@ -992,4 +992,146 @@ void main() {
       expect(formatStreakCount(145), '145');
     });
   });
+
+  group('V3.3h Part 4 — 1st-of-month report & goal-gated payday notifications', () {
+    test('composeMonthReportReadyNotification & composeNotification deliver calm copy to BOTH people', () {
+      final direct = composeMonthReportReadyNotification(
+        monthName: 'October',
+        homeName: 'Home',
+        homeId: 'h1',
+        monthKey: '2026-10',
+      );
+      expect(
+        direct.body,
+        "October's report is ready. Ten minutes, both of you.",
+      );
+      expect(direct.title, 'Home');
+      expect(direct.groupKey, NotificationModule.home);
+      expect(direct.canStartCard, isTrue);
+
+      const reportEvent = DecryptedEvent(
+        id: 'rep_2026_10',
+        homeId: 'h1',
+        actorId: 'viewer_saba',
+        eventType: 'month_report_ready',
+        payload: <String, dynamic>{
+          'month_key': '2026-10',
+          'month_name': 'October',
+        },
+      );
+
+      // Delivered to viewer (self) AND to partner (both people receive it).
+      final forSelf = composeNotification(
+        reportEvent,
+        baseCtx(createdByViewer: true),
+      );
+      final forPartner = composeNotification(
+        reportEvent,
+        baseCtx(createdByViewer: false),
+      );
+      expect(
+        forSelf?.body,
+        "October's report is ready. Ten minutes, both of you.",
+      );
+      expect(
+        forPartner?.body,
+        "October's report is ready. Ten minutes, both of you.",
+      );
+    });
+
+    test('payday notification gates strictly on hasGoals && unplannedAmount > 0 and formats ₹1.56L', () {
+      expect(
+        shouldSendPaydayGiveItAJobNotification(
+          hasGoals: false,
+          unplannedAmount: 155783,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldSendPaydayGiveItAJobNotification(
+          hasGoals: true,
+          unplannedAmount: 0,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldSendPaydayGiveItAJobNotification(
+          hasGoals: true,
+          unplannedAmount: -500,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldSendPaydayGiveItAJobNotification(
+          hasGoals: true,
+          unplannedAmount: 155783,
+        ),
+        isTrue,
+      );
+
+      // Gated off when no goals exist.
+      expect(
+        composePaydayGiveItAJobNotification(
+          unplannedAmount: 155783,
+          hasGoals: false,
+        ),
+        isNull,
+      );
+      // Gated off when unplanned amount is zero.
+      expect(
+        composePaydayGiveItAJobNotification(
+          unplannedAmount: 0,
+          hasGoals: true,
+        ),
+        isNull,
+      );
+
+      // Gated on when goals exist and unplanned amount > 0.
+      final active = composePaydayGiveItAJobNotification(
+        unplannedAmount: 155783,
+        hasGoals: true,
+        homeName: 'Home',
+        homeId: 'h1',
+        monthKey: '2026-11',
+      );
+      expect(active, isNotNull);
+      expect(active!.body, 'Payday! Give ₹1.56L a job.');
+      expect(active.groupKey, NotificationModule.home);
+
+      // Through composeNotification: delivered to BOTH people when has_goals == true,
+      // and suppressed when has_goals == false.
+      const paydayWithGoals = DecryptedEvent(
+        id: 'payday_2026_11',
+        homeId: 'h1',
+        actorId: 'viewer_saba',
+        eventType: 'payday_give_it_a_job',
+        payload: <String, dynamic>{
+          'month_key': '2026-11',
+          'unplanned_amount': 155783,
+          'has_goals': true,
+        },
+      );
+      expect(
+        composeNotification(paydayWithGoals, baseCtx(createdByViewer: true))?.body,
+        'Payday! Give ₹1.56L a job.',
+      );
+      expect(
+        composeNotification(paydayWithGoals, baseCtx(createdByViewer: false))?.body,
+        'Payday! Give ₹1.56L a job.',
+      );
+
+      const paydayWithoutGoals = DecryptedEvent(
+        id: 'payday_2026_11_empty',
+        homeId: 'h1',
+        actorId: 'partner_ancy',
+        eventType: 'payday_give_it_a_job',
+        payload: <String, dynamic>{
+          'month_key': '2026-11',
+          'unplanned_amount': 155783,
+          'has_goals': false,
+        },
+      );
+      expect(composeNotification(paydayWithoutGoals, baseCtx()), isNull);
+    });
+  });
 }

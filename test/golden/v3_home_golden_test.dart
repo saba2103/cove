@@ -1374,7 +1374,20 @@ void main() {
         ),
         overrides: _buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,
-          expenses: const <LocalExpense>[],
+          expenses: <LocalExpense>[
+            LocalExpense(
+              id: 'exp_oct_month_end',
+              homeId: 'home_golden',
+              title: 'October spends',
+              amount: 52340,
+              currency: 'INR',
+              paidBy: 'user_priya',
+              splitRatio: 0.5,
+              isTransfer: false,
+              expenseDate: DateTime(2026, 10, 29),
+              createdAt: DateTime(2026, 10, 29),
+            ),
+          ],
           subscriptions: <LocalSubscription>[
             _bill(
               id: 'sub_rent',

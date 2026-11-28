@@ -9,6 +9,8 @@ import '../../features/habits/habit_schedule.dart';
 import '../../features/habits/habit_streak_calculator.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
+import '../../features/routines/routine_controller.dart';
+import '../../features/routines/routine_models.dart';
 import '../../features/subscriptions/commitment_models.dart';
 import '../../features/subscriptions/subscription_controller.dart';
 import '../../features/today/today_controller.dart';
@@ -18,6 +20,13 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../charts/v3_week_dots.dart';
+import '../income/income_data.dart';
+import '../money/money_maths.dart';
+import '../money/money_providers.dart';
+import '../reports/report_data.dart';
+import '../reports/report_maths.dart';
+import '../spends/budget_months.dart';
+import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
@@ -553,6 +562,110 @@ class V3MissedPaymentCardData {
   int get hashCode => Object.hash(oldestCommitment, dueDate, totalCount);
 }
 
+/// Immutable input model for `V3MonthReportReadyCard` (`486:11757`).
+@immutable
+class V3MonthReportReadyCardData {
+  /// Canonical `'YYYY-MM'` month key of the ready report (`'2026-10'`).
+  final String month;
+
+  /// Full month name (`'October'`).
+  final String monthName;
+
+  const V3MonthReportReadyCardData({
+    required this.month,
+    required this.monthName,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3MonthReportReadyCardData &&
+          other.month == month &&
+          other.monthName == monthName);
+
+  @override
+  int get hashCode => Object.hash(month, monthName);
+}
+
+/// Immutable input model for `V3PaydayGiveItAJobCard` (`486:11826`).
+@immutable
+class V3PaydayGiveItAJobCardData {
+  /// Canonical `'YYYY-MM'` month key (`'2026-11'`).
+  final String month;
+
+  /// Unplanned regular monthly pay (`PayPlan.noJobYet`, `> 0`).
+  final double unplannedAmount;
+
+  const V3PaydayGiveItAJobCardData({
+    required this.month,
+    required this.unplannedAmount,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3PaydayGiveItAJobCardData &&
+          other.month == month &&
+          areSameMoneyAmounts(other.unplannedAmount, unplannedAmount));
+
+  @override
+  int get hashCode => Object.hash(month, moneyAmountInPaise(unplannedAmount));
+}
+
+/// Day-one onboarding checklist state on `V3Home` (`486:35617`, `V3.3h` Part 2d).
+@immutable
+class V3HomeDayOneState {
+  final bool hasIncome;
+  final bool hasPartner;
+  final bool hasPlan;
+  final bool hasOtherRecords;
+  final String partnerDisplayName;
+
+  const V3HomeDayOneState({
+    required this.hasIncome,
+    required this.hasPartner,
+    required this.hasPlan,
+    required this.hasOtherRecords,
+    this.partnerDisplayName = 'Partner',
+  });
+
+  /// `true` while the home has no non-onboarding records and at least one of
+  /// the three `START HERE` steps is still incomplete.
+  bool get showDayOneBody =>
+      !hasOtherRecords && !(hasIncome && hasPartner && hasPlan);
+
+  /// Title for step `02` (`"Invite Ancy"` when a custom partner name exists,
+  /// `"Invite your partner"` when generic).
+  String get inviteTitle {
+    final trimmed = partnerDisplayName.trim();
+    if (trimmed.isNotEmpty &&
+        trimmed.toLowerCase() != 'partner' &&
+        trimmed.toLowerCase() != 'you') {
+      return 'Invite $trimmed';
+    }
+    return 'Invite your partner';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is V3HomeDayOneState &&
+          other.hasIncome == hasIncome &&
+          other.hasPartner == hasPartner &&
+          other.hasPlan == hasPlan &&
+          other.hasOtherRecords == hasOtherRecords &&
+          other.partnerDisplayName == partnerDisplayName);
+
+  @override
+  int get hashCode => Object.hash(
+        hasIncome,
+        hasPartner,
+        hasPlan,
+        hasOtherRecords,
+        partnerDisplayName,
+      );
+}
+
 /// Household viewer + partner identity resolved for Home's header and avatar
 /// badges.
 @immutable
@@ -602,6 +715,8 @@ class V3HomeData {
   final V3AvatarPerson? partner;
   final HomeHeadline headline;
   final V3MissedPaymentCardData? missedPayment;
+  final V3MonthReportReadyCardData? monthReportReady;
+  final V3PaydayGiveItAJobCardData? paydayGiveItAJob;
   final V3SpentWidgetData spent;
   final V3BillsWidgetData bills;
   final V3NextPlanWidgetData nextPlan;
@@ -617,6 +732,8 @@ class V3HomeData {
     this.partner,
     required this.headline,
     this.missedPayment,
+    this.monthReportReady,
+    this.paydayGiveItAJob,
     required this.spent,
     required this.bills,
     required this.nextPlan,
@@ -642,6 +759,10 @@ class V3HomeData {
     HomeHeadline? headline,
     V3MissedPaymentCardData? missedPayment,
     bool clearMissedPayment = false,
+    V3MonthReportReadyCardData? monthReportReady,
+    bool clearMonthReportReady = false,
+    V3PaydayGiveItAJobCardData? paydayGiveItAJob,
+    bool clearPaydayGiveItAJob = false,
     V3SpentWidgetData? spent,
     V3BillsWidgetData? bills,
     V3NextPlanWidgetData? nextPlan,
@@ -659,6 +780,12 @@ class V3HomeData {
       missedPayment: clearMissedPayment
           ? null
           : (missedPayment ?? this.missedPayment),
+      monthReportReady: clearMonthReportReady
+          ? null
+          : (monthReportReady ?? this.monthReportReady),
+      paydayGiveItAJob: clearPaydayGiveItAJob
+          ? null
+          : (paydayGiveItAJob ?? this.paydayGiveItAJob),
       spent: spent ?? this.spent,
       bills: bills ?? this.bills,
       nextPlan: nextPlan ?? this.nextPlan,
@@ -1247,7 +1374,334 @@ final v3FilteredSubscriptionsProvider = Provider<List<LocalSubscription>>((ref) 
 
 /// Per-section provider reporting whether the home is in Day-one empty state.
 final v3HomeIsDayOneProvider = Provider<bool>((ref) {
-  return ref.watch(homeSignalsProvider.select((s) => s.isDayOne));
+  return ref.watch(v3HomeDayOneStateProvider.select((s) => s.showDayOneBody));
+});
+
+/// Onboarding step completion state for Day-one Home (`486:35617`).
+final v3HomeDayOneStateProvider = Provider<V3HomeDayOneState>((ref) {
+  final incomes = ref.watch(v3FilteredIncomesProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final hasPartner =
+      ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
+  final partnerProfile = ref.watch(partnerProfileProvider);
+
+  final pendingEvents = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.event),
+  );
+  final calendarEvents =
+      (ref.watch(activeHomeCalendarEventsProvider).value ??
+              const <LocalCalendarEvent>[])
+          .where((e) => !pendingEvents.contains(e.id))
+          .toList(growable: false);
+
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
+  final expenses = ref.watch(v3AllDayToDaySpendsProvider);
+  final pendingHabits = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.habit),
+  );
+  final habits =
+      (ref.watch(activeHomeHabitsProvider).value ?? const <LocalHabit>[])
+          .where((h) => !pendingHabits.contains(h.id))
+          .toList(growable: false);
+  final checkins = ref.watch(activeHomeAllHabitCheckinsProvider).value ??
+      const <LocalHabitCheckin>[];
+  final pendingRoutineEvents = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.routineEvent),
+  );
+  final routineEvents =
+      (ref.watch(activeHomeAllRoutineEventsProvider).value ??
+              const <RoutineEvent>[])
+          .where((e) => !pendingRoutineEvents.contains(e.id))
+          .toList(growable: false);
+  final pendingListItems = ref.watch(
+    pendingDeleteIdsProvider(PendingDeleteKind.listItem),
+  );
+  final listItems =
+      (ref.watch(activeHomeAllListItemsProvider).value ??
+              const <LocalListItem>[])
+          .where((i) => !pendingListItems.contains(i.id))
+          .toList(growable: false);
+  final monthlyBudget = ref.watch(v3CurrentMonthBudgetProvider).effectiveTotal;
+
+  final hasOtherRecords = subscriptions.isNotEmpty ||
+      expenses.isNotEmpty ||
+      habits.isNotEmpty ||
+      checkins.isNotEmpty ||
+      routineEvents.isNotEmpty ||
+      listItems.isNotEmpty ||
+      (monthlyBudget != null && monthlyBudget > 0);
+
+  return V3HomeDayOneState(
+    hasIncome: incomes.isNotEmpty,
+    hasPartner: hasPartner,
+    hasPlan: calendarEvents.isNotEmpty,
+    hasOtherRecords: hasOtherRecords,
+    partnerDisplayName: partnerProfile.displayName,
+  );
+});
+
+/// Device-local per-`(homeId, userId)` set of `'YYYY-MM'` months whose Home
+/// `"<Month> report is ready"` card was dismissed via `"Later"` (`486:11757`).
+class V3HomeReportCardDismissedNotifier extends Notifier<Set<String>> {
+  static const String _kPrefPrefix = 'v3_home_report_card_later_';
+  static final Map<String, Set<String>> _memoryCache = <String, Set<String>>{};
+
+  static void resetTestState() {
+    _memoryCache.clear();
+  }
+
+  static String _scopeKey(String homeId, String userId) => '$homeId|$userId';
+
+  String _currentScopeKey() {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final userId = ref.read(authProvider).value?.id ?? 'local_user';
+    return _scopeKey(homeId, userId);
+  }
+
+  @override
+  Set<String> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final userId = ref.watch(authProvider.select((a) => a.value?.id)) ??
+        'local_user';
+    final scope = _scopeKey(homeId, userId);
+    final cached = _memoryCache[scope];
+    ensureHydrated();
+    return cached != null ? Set<String>.unmodifiable(cached) : const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final scope = _currentScopeKey();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('$_kPrefPrefix$scope');
+      final merged = <String>{
+        ...?_memoryCache[scope],
+        if (list != null) ...list.where(isValidBudgetMonthKey),
+      };
+      _memoryCache[scope] = merged;
+      if (ref.mounted &&
+          (merged.length != state.length || !state.containsAll(merged))) {
+        state = Set<String>.unmodifiable(merged);
+      }
+      return Set<String>.unmodifiable(merged);
+    } catch (_) {
+      return state;
+    }
+  }
+
+  Future<void> dismiss(String month) async {
+    if (!isValidBudgetMonthKey(month)) return;
+    final scope = _currentScopeKey();
+    final next = <String>{
+      ...?_memoryCache[scope],
+      ...state,
+      month,
+    };
+    _memoryCache[scope] = next;
+    state = Set<String>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = next.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$scope', sorted);
+    } catch (_) {}
+  }
+
+  Future<void> undoDismiss(String month) async {
+    if (!isValidBudgetMonthKey(month)) return;
+    final scope = _currentScopeKey();
+    final next = <String>{
+      for (final m in <String>{...?_memoryCache[scope], ...state})
+        if (m != month) m,
+    };
+    _memoryCache[scope] = next;
+    state = Set<String>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = next.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$scope', sorted);
+    } catch (_) {}
+  }
+}
+
+final v3HomeReportCardDismissedMonthsProvider =
+    NotifierProvider<V3HomeReportCardDismissedNotifier, Set<String>>(
+  V3HomeReportCardDismissedNotifier.new,
+);
+
+/// Device-local per-`(homeId, userId)` set of `'YYYY-MM'` months whose Home
+/// payday `"Give it a job"` card was dismissed via `"Later"` (`486:11826`).
+class V3HomePaydayCardDismissedNotifier extends Notifier<Set<String>> {
+  static const String _kPrefPrefix = 'v3_home_payday_card_later_';
+  static final Map<String, Set<String>> _memoryCache = <String, Set<String>>{};
+
+  static void resetTestState() {
+    _memoryCache.clear();
+  }
+
+  static String _scopeKey(String homeId, String userId) => '$homeId|$userId';
+
+  String _currentScopeKey() {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final userId = ref.read(authProvider).value?.id ?? 'local_user';
+    return _scopeKey(homeId, userId);
+  }
+
+  @override
+  Set<String> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final userId = ref.watch(authProvider.select((a) => a.value?.id)) ??
+        'local_user';
+    final scope = _scopeKey(homeId, userId);
+    final cached = _memoryCache[scope];
+    ensureHydrated();
+    return cached != null ? Set<String>.unmodifiable(cached) : const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final scope = _currentScopeKey();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('$_kPrefPrefix$scope');
+      final merged = <String>{
+        ...?_memoryCache[scope],
+        if (list != null) ...list.where(isValidBudgetMonthKey),
+      };
+      _memoryCache[scope] = merged;
+      if (ref.mounted &&
+          (merged.length != state.length || !state.containsAll(merged))) {
+        state = Set<String>.unmodifiable(merged);
+      }
+      return Set<String>.unmodifiable(merged);
+    } catch (_) {
+      return state;
+    }
+  }
+
+  Future<void> dismiss(String month) async {
+    if (!isValidBudgetMonthKey(month)) return;
+    final scope = _currentScopeKey();
+    final next = <String>{
+      ...?_memoryCache[scope],
+      ...state,
+      month,
+    };
+    _memoryCache[scope] = next;
+    state = Set<String>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = next.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$scope', sorted);
+    } catch (_) {}
+  }
+
+  Future<void> undoDismiss(String month) async {
+    if (!isValidBudgetMonthKey(month)) return;
+    final scope = _currentScopeKey();
+    final next = <String>{
+      for (final m in <String>{...?_memoryCache[scope], ...state})
+        if (m != month) m,
+    };
+    _memoryCache[scope] = next;
+    state = Set<String>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = next.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$scope', sorted);
+    } catch (_) {}
+  }
+}
+
+final v3HomePaydayCardDismissedMonthsProvider =
+    NotifierProvider<V3HomePaydayCardDismissedNotifier, Set<String>>(
+  V3HomePaydayCardDismissedNotifier.new,
+);
+
+/// Per-section provider for the pinned `"<Month> report is ready"` Home card
+/// (`486:11757`, `V3.3h` Part 2a). Active during the month-end window
+/// (`day <= 7`, matching `V3SpendsPage`); gone once marked seen in
+/// `LocalMoneyDateMarks` or dismissed via `"Later"` on Home.
+final v3HomeMonthReportReadyProvider =
+    Provider<V3MonthReportReadyCardData?>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+  if (zonedNow.day > 7) return null;
+  final userId = ref.watch(authProvider.select((a) => a.value?.id)) ??
+      ref.watch(v3HomeHeaderProvider.select((h) => h.currentUserId)) ??
+      'local_user';
+
+  final moneyDateMarks = ref.watch(v3EffectiveMoneyDateMarksProvider);
+  final homeDismissed = ref.watch(v3HomeReportCardDismissedMonthsProvider);
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);
+  final incomes = ref.watch(v3FilteredIncomesProvider);
+  final incomeAmounts = ref.watch(activeHomeIncomeAmountsProvider).value ??
+      const <LocalIncomeAmount>[];
+  final incomeReceipts = ref.watch(activeHomeIncomeReceiptsProvider).value ??
+      const <LocalIncomeReceipt>[];
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
+  final home = ref.watch(activeHomeProvider).value;
+
+  final readyMonth = reportToOpenOnce(
+    now: now,
+    userId: userId,
+    moneyDateMarks: moneyDateMarks,
+    dismissedLaterMonths: homeDismissed,
+    expenses: allSpends,
+    budgetRows: budgetRows,
+    incomes: incomes,
+    incomeAmounts: incomeAmounts,
+    incomeReceipts: incomeReceipts,
+    subscriptions: subscriptions,
+    homeCreatedAt: home?.createdAt,
+    timeZoneOffset: tzOffset,
+  );
+  if (readyMonth == null) return null;
+  final parsed = parseIncomeMonthKey(readyMonth);
+  return V3MonthReportReadyCardData(
+    month: readyMonth,
+    monthName: fullSpendMonthName(parsed.month),
+  );
+});
+
+/// Per-section provider for the pinned payday `"Give it a job"` Home card
+/// (`486:11826`, `V3.3h` Part 2b). Active only when household goals exist,
+/// it is payday / cycle start day, regular pay has unplanned money (`noJobYet > 0`),
+/// and this month has not been allocated or dismissed on Home.
+final v3HomePaydayGiveItAJobProvider =
+    Provider<V3PaydayGiveItAJobCardData?>((ref) {
+  final hasGoals = ref.watch(v3HasSavingsGoalsProvider);
+  if (!hasGoals) return null;
+
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+  final currentMonth = formatIncomeMonthKey(zonedNow);
+
+  final dismissed = ref.watch(v3HomePaydayCardDismissedMonthsProvider);
+  if (dismissed.contains(currentMonth)) return null;
+
+  final safeStartDay = ref.watch(monthStartsOnProvider).clamp(1, 28);
+  final payday = ref.watch(v3PaydayProvider);
+  final isPaydayOrCycleStart = payday.isToday || zonedNow.day == safeStartDay;
+  if (!isPaydayOrCycleStart) return null;
+
+  final allocations = ref.watch(v3FilteredPayAllocationsProvider);
+  final alreadyAllocatedThisMonth = allocations.any(
+    (a) =>
+        a.month == currentMonth &&
+        PayAllocationStatus.fromWire(a.status) == PayAllocationStatus.active &&
+        moneyAmountInPaise(a.amountPerMonth) > 0,
+  );
+  if (alreadyAllocatedThisMonth) return null;
+
+  final payPlan = ref.watch(v3PayPlanForMonthProvider(currentMonth));
+  if (!payPlan.hasRegularPay || !payPlan.hasUnplannedPay) return null;
+
+  return V3PaydayGiveItAJobCardData(
+    month: currentMonth,
+    unplannedAmount: payPlan.noJobYet,
+  );
 });
 
 /// Per-section provider for the pinned Missed-payment state card (`V3.1b` rule 1).
@@ -1458,6 +1912,8 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final header = ref.watch(v3HomeHeaderProvider);
   final headline = ref.watch(homeHeadlineProvider);
   final missedPayment = ref.watch(v3HomeMissedPaymentProvider);
+  final monthReportReady = ref.watch(v3HomeMonthReportReadyProvider);
+  final paydayGiveItAJob = ref.watch(v3HomePaydayGiveItAJobProvider);
   final spent = ref.watch(v3SpentWidgetDataProvider);
   final bills = ref.watch(v3BillsWidgetDataProvider);
   final nextPlan = ref.watch(v3NextPlanWidgetDataProvider);
@@ -1473,6 +1929,8 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     partner: header.partner,
     headline: headline,
     missedPayment: missedPayment,
+    monthReportReady: monthReportReady,
+    paydayGiveItAJob: paydayGiveItAJob,
     spent: spent,
     bills: bills,
     nextPlan: nextPlan,

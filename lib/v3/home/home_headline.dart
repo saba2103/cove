@@ -12,7 +12,13 @@ import '../../features/routines/routine_models.dart';
 import '../../features/subscriptions/commitment_models.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../income/income_data.dart';
+import '../money/money_maths.dart';
+import '../money/money_providers.dart';
+import '../reports/report_data.dart';
+import '../reports/report_maths.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -218,6 +224,18 @@ class HomeSignals {
   /// done` from `zero habits`).
   final int completedDailyHabitCount;
 
+  /// Optional real-data month-end report status (`true` when the completed
+  /// previous month has an unseen report for the current viewer).
+  final bool? hasUnseenMonthReport;
+
+  /// Optional real-data payday status (`true` when a household monthly salary
+  /// lands today).
+  final bool? isPaydayToday;
+
+  /// Optional real-data unplanned monthly pay (`PayPlan.noJobYet` when regular
+  /// monthly pay exists, `null` when no regular monthly pay is configured).
+  final double? noJobYetAmount;
+
   const HomeSignals({
     this.slippedEmiCount = 0,
     this.slippedPaymentCount = 0,
@@ -231,6 +249,9 @@ class HomeSignals {
     this.busyIntervalsToday = const <HomeBusyInterval>[],
     this.remainingDailyHabitNames = const <String>[],
     this.completedDailyHabitCount = 0,
+    this.hasUnseenMonthReport,
+    this.isPaydayToday,
+    this.noJobYetAmount,
   });
 
   int get totalSlippedCount => slippedEmiCount + slippedPaymentCount;
@@ -299,6 +320,11 @@ class HomeSignals {
     List<Routine> routines = const <Routine>[],
     List<RoutineEvent> routineEvents = const <RoutineEvent>[],
     List<LocalListItem> listItems = const <LocalListItem>[],
+    List<LocalIncome> incomes = const <LocalIncome>[],
+    bool? isDayOneOverride,
+    bool? hasUnseenMonthReport,
+    bool? isPaydayToday,
+    double? noJobYetAmount,
   }) {
     DateTime alignZone(DateTime dt) {
       if (timeZoneOffset != null) {
@@ -464,9 +490,11 @@ class HomeSignals {
       }
     }
 
-    // 5. Day one: true only when no records of any kind exist yet and no budget is set.
+    // 5. Day one: true only when no records of any kind exist yet and no budget is set
+    // (or when onboarding steps on Day-one Home are still in progress).
     final hasAnyRecord = subscriptions.isNotEmpty ||
         expenses.isNotEmpty ||
+        incomes.isNotEmpty ||
         habits.isNotEmpty ||
         habitCheckins.isNotEmpty ||
         calendarEvents.isNotEmpty ||
@@ -480,11 +508,14 @@ class HomeSignals {
       monthStartDay: safeStartDay,
       monthlyBudget: monthlyBudget,
       monthlySpent: spentThisCycle,
-      isDayOne: !hasAnyRecord,
+      isDayOne: isDayOneOverride ?? !hasAnyRecord,
       userName: userName,
       busyIntervalsToday: busy,
       remainingDailyHabitNames: remainingHabits,
       completedDailyHabitCount: completedHabits,
+      hasUnseenMonthReport: hasUnseenMonthReport,
+      isPaydayToday: isPaydayToday,
+      noJobYetAmount: noJobYetAmount,
     );
   }
 
@@ -506,7 +537,10 @@ class HomeSignals {
             remainingDailyHabitNames,
             other.remainingDailyHabitNames,
           ) &&
-          completedDailyHabitCount == other.completedDailyHabitCount;
+          completedDailyHabitCount == other.completedDailyHabitCount &&
+          hasUnseenMonthReport == other.hasUnseenMonthReport &&
+          isPaydayToday == other.isPaydayToday &&
+          noJobYetAmount == other.noJobYetAmount;
 
   @override
   int get hashCode => Object.hash(
@@ -522,6 +556,9 @@ class HomeSignals {
         Object.hashAll(busyIntervalsToday),
         Object.hashAll(remainingDailyHabitNames),
         completedDailyHabitCount,
+        hasUnseenMonthReport,
+        isPaydayToday,
+        noJobYetAmount,
       );
 }
 
@@ -661,9 +698,24 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
     );
   }
 
-  // 3. Payday: the 1st of the month (or configured cycle start day).
+  // 3. Payday & month-end (`486:11536`, `486:11744`, `486:11813`, `V3.3h` Part 2c):
+  //    - Active on the 1st / cycle start when a monthly report is ready or pay
+  //      still has unplanned money (or before income rows are configured).
+  //    - Also active on any custom salary payday when `noJobYet > 0`.
   final safeStartDay = s.monthStartDay.clamp(1, 28);
-  if (now.day == safeStartDay) {
+  final hasUnplannedPay = s.noJobYetAmount == null
+      ? null
+      : moneyAmountInPaise(s.noJobYetAmount!) > 0;
+  final isCycleStartDay = now.day == safeStartDay;
+  final reportReadyToday = isCycleStartDay && (s.hasUnseenMonthReport ?? false);
+  final paydayUnplannedToday = (s.isPaydayToday ?? false) &&
+      (hasUnplannedPay ?? true);
+  final cycleStartFreshToday = isCycleStartDay &&
+      (s.hasUnseenMonthReport == null &&
+              s.isPaydayToday == null &&
+              s.noJobYetAmount == null ||
+          hasUnplannedPay != false);
+  if (reportReadyToday || paydayUnplannedToday || cycleStartFreshToday) {
     return (HomeHeadlineCopy.paydayLine1, HomeHeadlineCopy.paydayLine2);
   }
 
@@ -835,6 +887,47 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
               const <LocalListItem>[])
           .where((i) => !pendingListItems.contains(i.id))
           .toList(growable: false);
+  final incomes = ref.watch(v3FilteredIncomesProvider);
+  final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+
+  final hasOtherRecords = subscriptions.isNotEmpty ||
+      expenses.isNotEmpty ||
+      habits.isNotEmpty ||
+      checkins.isNotEmpty ||
+      routineEvents.isNotEmpty ||
+      listItems.isNotEmpty ||
+      (monthlyBudget != null && monthlyBudget > 0);
+  final isDayOneOnboarding = !hasOtherRecords &&
+      !(incomes.isNotEmpty && hasPartner && calendarEvents.isNotEmpty);
+
+  final zonedNow =
+      timeZoneOffset != null && now.isUtc ? now.add(timeZoneOffset) : now;
+  final currentMonthKey = formatIncomeMonthKey(zonedNow);
+  final payPlan = ref.watch(v3PayPlanForMonthProvider(currentMonthKey));
+  final payday = ref.watch(v3PaydayProvider);
+
+  final viewerUserId = authUser?.id ?? 'local_user';
+  final moneyDateMarks = ref.watch(v3EffectiveMoneyDateMarksProvider);
+  final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);
+  final incomeAmounts = ref.watch(activeHomeIncomeAmountsProvider).value ??
+      const <LocalIncomeAmount>[];
+  final incomeReceipts = ref.watch(activeHomeIncomeReceiptsProvider).value ??
+      const <LocalIncomeReceipt>[];
+  final home = ref.watch(activeHomeProvider).value;
+  final unseenReportMonth = reportToOpenOnce(
+    now: now,
+    userId: viewerUserId,
+    moneyDateMarks: moneyDateMarks,
+    dismissedLaterMonths: const <String>{},
+    expenses: expenses.where(isDayToDaySpend).toList(growable: false),
+    budgetRows: budgetRows,
+    incomes: incomes,
+    incomeAmounts: incomeAmounts,
+    incomeReceipts: incomeReceipts,
+    subscriptions: subscriptions,
+    homeCreatedAt: home?.createdAt,
+    timeZoneOffset: timeZoneOffset,
+  );
 
   return HomeSignals.fromRecords(
     now: now,
@@ -851,6 +944,11 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     routines: routines,
     routineEvents: routineEvents,
     listItems: listItems,
+    incomes: incomes,
+    isDayOneOverride: isDayOneOnboarding ? true : false,
+    hasUnseenMonthReport: unseenReportMonth != null,
+    isPaydayToday: payday.isToday,
+    noJobYetAmount: payPlan.hasRegularPay ? payPlan.noJobYet : null,
   );
 });
 

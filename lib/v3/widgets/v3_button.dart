@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
@@ -40,6 +41,7 @@ class V3Button extends StatelessWidget {
   final Widget? trailing;
   final Color? foregroundColor;
   final bool expand;
+  final bool monoFigures;
   final String? semanticLabel;
 
   const V3Button({
@@ -53,6 +55,7 @@ class V3Button extends StatelessWidget {
     this.trailing,
     this.foregroundColor,
     this.expand = false,
+    this.monoFigures = false,
     this.semanticLabel,
   });
 
@@ -64,6 +67,7 @@ class V3Button extends StatelessWidget {
     this.leading,
     this.trailing,
     this.expand = false,
+    this.monoFigures = false,
     this.semanticLabel,
   })  : variant = V3ButtonVariant.primary,
         outlined = false,
@@ -78,6 +82,7 @@ class V3Button extends StatelessWidget {
     this.leading,
     this.trailing,
     this.expand = false,
+    this.monoFigures = false,
     this.semanticLabel,
   })  : variant = V3ButtonVariant.secondary,
         foregroundColor = null;
@@ -91,6 +96,7 @@ class V3Button extends StatelessWidget {
     this.trailing,
     this.foregroundColor,
     this.expand = false,
+    this.monoFigures = false,
     this.semanticLabel,
   })  : variant = V3ButtonVariant.quiet,
         outlined = false;
@@ -154,11 +160,22 @@ class V3Button extends StatelessWidget {
           const SizedBox(width: V3Space.sm),
         ],
         Flexible(
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: textStyle,
-          ),
+          child: monoFigures
+              ? V3InlineMonoText(
+                  text: label,
+                  textAlign: TextAlign.center,
+                  proseStyle: textStyle,
+                  monoStyle: textStyle.copyWith(
+                    fontFamily: V3Text.monoFamily,
+                    fontWeight: FontWeight.w400,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                )
+              : Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: textStyle,
+                ),
         ),
         if (trailing != null) ...[
           const SizedBox(width: V3Space.xs),

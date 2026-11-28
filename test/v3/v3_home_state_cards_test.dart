@@ -802,7 +802,7 @@ void main() {
       expect(find.text('All paid!'), findsNothing);
     });
 
-    testWidgets('Reserved Phase-3 report and payday Give-it-a-job slots stay absent on the 1st of the month', (tester) async {
+    testWidgets('V3.3h: 1st of the month renders Month-end report card when October had activity and hides payday Give-it-a-job while goals stub is empty', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -814,6 +814,20 @@ void main() {
             overrides: _buildHomeOverrides(
               now: paydayNow,
               monthlyBudget: 50000,
+              expenses: <LocalExpense>[
+                LocalExpense(
+                  id: 'oct_exp_1',
+                  homeId: 'home_1',
+                  title: 'Groceries',
+                  amount: 12400,
+                  currency: 'INR',
+                  paidBy: 'user_saba',
+                  splitRatio: 0.5,
+                  isTransfer: false,
+                  expenseDate: DateTime(2026, 10, 18),
+                  createdAt: DateTime(2026, 10, 18),
+                ),
+              ],
               subscriptions: <LocalSubscription>[
                 _makeCommitment(
                   id: 'b_rent',
@@ -831,28 +845,28 @@ void main() {
         expect(find.text('Payday! A fresh month.'), findsOneWidget);
         expect(find.text('Plan it together today.'), findsOneWidget);
 
-        // Reserved Phase-3 cards are explicitly disabled and absent.
-        expect(V3HomeStateCardSlot.isMonthReportReadyEnabled, isFalse);
-        expect(V3HomeStateCardSlot.isPaydayGiveItAJobEnabled, isFalse);
+        // Phase-3 report card is enabled and visible; payday card stays absent while goals are empty.
+        expect(V3HomeStateCardSlot.isMonthReportReadyEnabled, isTrue);
+        expect(V3HomeStateCardSlot.isPaydayGiveItAJobEnabled, isTrue);
         expect(
           find.byKey(V3HomeStateCardSlot.monthReportReadySlotKey),
-          findsNothing,
+          findsOneWidget,
         );
+        expect(find.text('October report is ready'), findsOneWidget);
+        expect(find.text('Open the report'), findsOneWidget);
         expect(
           find.byKey(V3HomeStateCardSlot.paydayGiveItAJobSlotKey),
           findsNothing,
         );
-        expect(find.textContaining('report is ready'), findsNothing);
-        expect(find.textContaining('Give it a job'), findsNothing);
         expect(find.textContaining('has no plan yet'), findsNothing);
       });
     });
 
-    testWidgets('Day one Home renders day-one headline, empty widgets (Spent ₹0 without budget pill), day-one foot line, and nothing else', (tester) async {
+    testWidgets('Day one Home renders day-one headline, START HERE step cards with v3 line icons, privacy footnote, and zero illustrations', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // Even on the 1st of the month, Day one outranks Payday and shows empty Home.
+      // Even on the 1st of the month, Day one outranks Payday and shows Day-one onboarding.
       final dayOneOnFirst = DateTime(2026, 11, 1, 9, 12);
       await withClock(Clock.fixed(dayOneOnFirst), () async {
         await tester.pumpWidget(
@@ -871,30 +885,23 @@ void main() {
         expect(find.text('PRIYA'), findsOneWidget);
         expect(find.text('Welcome home, Priya.'), findsOneWidget);
         expect(find.text('Let’s set up money first.'), findsOneWidget);
-
-        // Empty Spent widget: ₹0, empty track, NO budget pill.
-        expect(find.byKey(V3SpentWidget.cardKey), findsOneWidget);
-        expect(find.byKey(V3SpentWidget.budgetPillKey), findsNothing);
-        expect(find.text('Add your bills'), findsOneWidget);
-
-        // No illustrations, no START HERE step cards, no state cards.
-        expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
-        expect(find.text('START HERE'), findsNothing);
-        expect(find.text('Add your income'), findsNothing);
-
-        // Scroll to bottom and verify the Day-one foot line replaces the populated one.
-        await tester.scrollUntilVisible(
-          find.byKey(V3Home.footLineKey),
-          200.0,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-
+        expect(find.text('Three steps, in any order.'), findsOneWidget);
+        expect(find.text('START HERE'), findsOneWidget);
+        expect(find.text('Add your income'), findsOneWidget);
+        expect(find.text('Invite your partner'), findsOneWidget);
+        expect(find.text('Add your first plan'), findsOneWidget);
         expect(
-          find.text('Add a few things and Home fills in.'),
+          find.text(
+            'You add everything yourself. Cove never reads your bank, SMS or email.',
+          ),
           findsOneWidget,
         );
-        expect(find.text('Two lives. One calm home.'), findsNothing);
+
+        // No widget grid, no state cards, no illustration artwork.
+        expect(find.byKey(V3SpentWidget.cardKey), findsNothing);
+        expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+        expect(find.byType(V3Illustration), findsNothing);
+        expect(find.byType(V3PrimaryIcon), findsNothing);
       });
     });
   });
