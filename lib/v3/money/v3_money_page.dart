@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
-import '../../features/add/add_draft.dart';
-import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../add/v3_add.dart';
 import '../bills/v3_bill_sheets.dart';
@@ -15,7 +13,6 @@ import '../bills/v3_bills_page.dart';
 import '../charts/v3_split_bars.dart';
 import '../commitments/commitment_backfill.dart';
 import '../home/home_headline.dart';
-import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../income/v3_income_page.dart';
@@ -66,9 +63,9 @@ import 'money_sources.dart';
 ///      three cards).
 /// - **Day one (`486:35677`)**: `"One look at your month"`, `"Add your pay and
 ///   what goes out. Cove shows where it all goes."`, `"START HERE"` with
-///   `"Add your income"` (opens New income), `"Add your bills"` (opens v2 add
-///   bill flow until Phase 4), and `"Add your loans"` (opens v2 add EMI flow
-///   until Phase 4), plus `"Skip any step. Nothing locks."` Rows hide one by
+///   `"Add your income"` (opens New income), `"Add your bills"` (opens the v3
+///   New monthly bill sheet, `V3.4d`), and `"Add your loans"` (opens the v3 New
+///   loan sheet, `V3.4h`), plus `"Skip any step. Nothing locks."` Rows hide one by
 ///   one as their data appears; when all three have data the page shows the
 ///   normal overview. No illustration artwork is used anywhere on this page.
 class V3MoneyPage extends ConsumerStatefulWidget {
@@ -261,10 +258,6 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
       widget.onOpenLoans!();
       return;
     }
-    if (!ref.read(v3ShellProvider)) {
-      openV3Loans(context);
-      return;
-    }
     await V3LoansPage.push(
       context,
       hasBottomNav: widget.hasBottomNav,
@@ -291,16 +284,6 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
       widget.onOpenAddBill!();
       return;
     }
-    if (!ref.read(v3ShellProvider)) {
-      final now = ref.read(homeClockNowProvider);
-      await AddFlow.show(
-        context,
-        kind: AddKind.commitment,
-        presetMonthly: true,
-        anchor: now,
-      );
-      return;
-    }
     final toastHost =
         V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
     await openAddBill(
@@ -313,16 +296,6 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
   Future<void> _openDayOneAddLoan(BuildContext context) async {
     if (widget.onOpenAddLoan != null) {
       widget.onOpenAddLoan!();
-      return;
-    }
-    if (!ref.read(v3ShellProvider)) {
-      final now = ref.read(homeClockNowProvider);
-      await AddFlow.show(
-        context,
-        kind: AddKind.commitment,
-        presetEmi: true,
-        anchor: now,
-      );
       return;
     }
     final toastHost =
@@ -1334,6 +1307,7 @@ class _V3MoneyStatusCardsGrid extends StatelessWidget {
 
     final DateTime? upcomingWhenAllPaid = homeBills != null
         ? ((homeBills!.state == V3BillsState.allPaid ||
+                homeBills!.state == V3BillsState.upcoming ||
                 homeBills!.state == V3BillsState.nothingDue)
             ? homeBills!.dueDate
             : null)

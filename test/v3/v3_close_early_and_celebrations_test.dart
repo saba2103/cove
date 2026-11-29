@@ -751,17 +751,11 @@ void main() {
 
           // Every screen reads the same numbers (Home, Money, Loans, All loans).
           final overview = container.read(v3LoansOverviewProvider);
-          final subs = await db.getSubscriptions(seed.home.id,
-              currentUserId: seed.authUser.id);
-          final home = computeV3ActiveLoansSummary(
-            subscriptions: subs,
-            now: seed.now,
-          )!;
+          final home = container.read(v3LoanFreeWidgetDataProvider)!;
           final money = container.read(v3CurrentMonthLoansProvider);
           expect(overview.activeLoanCount, 16);
-          expect(home.activeLoanCount, 16);
+          expect(money.activeLoanCount, 16);
           expect(overview.monthlyEmis, closeTo(127310, 0.01));
-          expect(home.monthlyAmount, closeTo(overview.monthlyEmis, 0.01));
           expect(money.emisPerMonth, closeTo(overview.monthlyEmis, 0.01));
           expect(home.remainingAmount, closeTo(overview.leftToPay, 0.01));
           final hero = tester.widget<CoveAmount>(

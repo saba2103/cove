@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cove/v3/commitments/commitment_sources.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/expenses/monthly_budget_controller.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
@@ -318,7 +319,7 @@ void main() {
         createdBy: V3MoneyFixture.viewerUserId,
         createdAt: DateTime(2026, 1, 1),
       );
-      final qSource = LocalSubscriptionsBillsSource(
+      final qSource = V3CommitmentsBillsSource(
         subscriptions: <LocalSubscription>[quarterly],
       );
       final sepSnap = qSource.billsForMonth(

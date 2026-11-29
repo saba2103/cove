@@ -670,7 +670,7 @@ void main() {
       );
 
       expect(
-        computeV3LoanFreeWidgetData(
+        computeV3HomeLoanFreeFromV17(
           subscriptions: <LocalSubscription>[regularSub, finishedEmi],
           now: _kEveningNow,
         ),
@@ -678,7 +678,7 @@ void main() {
       );
     });
 
-    testWidgets('computes real last-instalment month, remaining/total amounts, renders V3Candles & opens EmiTrackerScreen', (tester) async {
+    testWidgets('computes real last-instalment month, remaining/total amounts, renders V3Candles & opens the v3 Loans page (never EmiTrackerScreen)', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       try {
         // Nov 2026 next due + 34 remaining monthly instalments -> last instalment in Aug 2029!
@@ -704,7 +704,7 @@ void main() {
           paidInstallments: 27,
         );
 
-        final loanData = computeV3LoanFreeWidgetData(
+        final loanData = computeV3HomeLoanFreeFromV17(
           subscriptions: <LocalSubscription>[weddingLoan, carLoan],
           now: _kEveningNow,
         )!;
@@ -739,9 +739,10 @@ void main() {
 
         await tester.tap(find.byKey(V3LoanFreeWidget.cardKey));
         await tester.pumpAndSettle();
-        expect(find.byType(EmiTrackerScreen), findsOneWidget);
+        expect(find.byType(EmiTrackerScreen), findsNothing);
+        expect(find.byType(V3LoansPage), findsOneWidget);
 
-        Navigator.of(tester.element(find.byType(EmiTrackerScreen))).pop();
+        Navigator.of(tester.element(find.byType(V3LoansPage))).pop();
         await tester.pumpAndSettle();
 
         // Tear down the first scope before mounting with v3ShellProvider enabled.

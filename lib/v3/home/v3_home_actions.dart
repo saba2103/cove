@@ -19,8 +19,6 @@ import '../../features/lists/lists_screen.dart';
 import '../../features/notifications/notification_controller.dart';
 import '../../features/notifications/notification_copy.dart';
 import '../../features/profile/preferences_controller.dart';
-import '../../features/subscriptions/emi_tracker_screen.dart';
-import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
@@ -90,21 +88,12 @@ void openV3Expenses(BuildContext context) {
   );
 }
 
-/// Navigates to Bills ([V3BillsPage] when [v3ShellProvider] is on, or legacy
-/// [SubscriptionsScreen] when off) via [AppShell] when mounted, or pushes it.
+/// Opens the v3 Bills page ([V3BillsPage]). Inside [AppShell] the shell does
+/// it (v3 shell: pushes [V3BillsPage]); anywhere else it is pushed directly.
+/// The v2 Subscriptions screen is reachable only from the v2 shell (flag off).
 void openV3Bills(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'commitments')) return;
-  final isV3 = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(v3ShellProvider);
-  if (isV3) {
-    unawaited(V3BillsPage.push(context, hasBottomNav: false));
-    return;
-  }
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const SubscriptionsScreen()),
-  );
+  unawaited(V3BillsPage.push(context, hasBottomNav: false));
 }
 
 /// Navigates to [CalendarScreen] via [AppShell] when mounted, or pushes it.
@@ -131,21 +120,12 @@ void openV3Habits(BuildContext context) {
   );
 }
 
-/// Navigates to Loans ([V3LoansPage] when [v3ShellProvider] is on, or legacy
-/// [EmiTrackerScreen] when off) via [AppShell] when mounted, or pushes it.
+/// Opens the v3 Loans page ([V3LoansPage]). Inside [AppShell] the shell does
+/// it (v3 shell: pushes [V3LoansPage]); anywhere else it is pushed directly.
+/// The v2 EMI tracker is reachable only from the v2 shell (flag off).
 void openV3Loans(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'loans')) return;
-  final isV3 = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(v3ShellProvider);
-  if (isV3) {
-    unawaited(V3LoansPage.push(context, hasBottomNav: false));
-    return;
-  }
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const EmiTrackerScreen()),
-  );
+  unawaited(V3LoansPage.push(context, hasBottomNav: false));
 }
 
 /// Backwards-compatible alias for [openV3Loans].

@@ -626,8 +626,7 @@ class _V3BiggestSpendRow extends StatelessWidget {
 /// - `"Bills"`, `"₹1,45,907 a month"`, `"21 of 22 paid"` + `"₹3,600 to go"`
 ///   (or `"All paid"` in [V3Colors.goodTextOnBg] when all paid), next unpaid
 ///   bill row (`"Car insurance"`, `"Tomorrow · Insurance"`, `"₹3,600"`), and
-///   `"All bills →"` navigating to the existing v2 `SubscriptionsScreen` until
-///   Phase 4.
+///   `"All bills →"` opening the v3 Bills page.
 class V3SpendsBillsSection extends ConsumerWidget {
   static const ValueKey<String> sectionKey =
       ValueKey<String>('v3_spends_bills_section');

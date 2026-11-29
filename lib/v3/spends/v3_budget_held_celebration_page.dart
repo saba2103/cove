@@ -13,6 +13,7 @@ import '../reports/v3_month_report_sheet.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_celebration_queue.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
@@ -22,6 +23,8 @@ import 'spend_providers.dart';
 abstract final class V3BudgetHeldCelebrationGate {
   static bool _isPresenting = false;
 
+  /// `true` from the moment the page is scheduled until it is dismissed
+  /// (including while it waits behind another celebration).
   static bool get isPresenting => _isPresenting;
 
   static void resetTestState() {
@@ -30,7 +33,9 @@ abstract final class V3BudgetHeldCelebrationGate {
 
   /// Presents [V3BudgetHeldCelebrationPage] once when
   /// [v3PendingBudgetHeldCelebrationProvider] returns an unseen budget-held
-  /// month within the month-end window.
+  /// month within the month-end window. It goes through the shared
+  /// [V3CelebrationQueue], so it never shows at the same time as another
+  /// celebration (`V3.4k` item 1).
   static void maybePresentPostFrame({
     required BuildContext context,
     required WidgetRef ref,
@@ -42,35 +47,41 @@ abstract final class V3BudgetHeldCelebrationGate {
     if (pending == null || _isPresenting) return;
     _isPresenting = true;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!context.mounted) {
         _isPresenting = false;
         return;
       }
-      await ref.read(v3BudgetHeldSeenMonthsProvider.notifier).ensureHydrated();
-      if (!context.mounted) {
-        _isPresenting = false;
-        return;
-      }
-      final currentPending = ref.read(v3PendingBudgetHeldCelebrationProvider);
-      if (currentPending == null) {
-        _isPresenting = false;
-        onClosed?.call();
-        return;
-      }
-      try {
-        await V3BudgetHeldCelebrationPage.push(
-          context,
-          data: currentPending,
-          hasBottomNav: hasBottomNav,
-          onSelectNavPlace: onSelectNavPlace,
-        );
-      } finally {
-        _isPresenting = false;
-        if (context.mounted) {
-          onClosed?.call();
-        }
-      }
+      unawaited(
+        V3CelebrationQueue.enqueue<void>(() async {
+          if (!context.mounted) {
+            return;
+          }
+          await ref
+              .read(v3BudgetHeldSeenMonthsProvider.notifier)
+              .ensureHydrated();
+          if (!context.mounted) {
+            return;
+          }
+          final currentPending =
+              ref.read(v3PendingBudgetHeldCelebrationProvider);
+          if (currentPending == null) {
+            onClosed?.call();
+            return;
+          }
+          await V3BudgetHeldCelebrationPage.push(
+            context,
+            data: currentPending,
+            hasBottomNav: hasBottomNav,
+            onSelectNavPlace: onSelectNavPlace,
+          );
+          if (context.mounted) {
+            onClosed?.call();
+          }
+        }).whenComplete(() {
+          _isPresenting = false;
+        }),
+      );
     });
   }
 }

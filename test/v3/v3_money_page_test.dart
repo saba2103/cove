@@ -726,7 +726,7 @@ void main() {
 
   group('V3MoneyPage — Hand-offs & navigation', () {
     testWidgets(
-        'INCOME > opens V3IncomePage; EXPENSES and LEFT TO SPEND open V3SpendsPage; BILLS LEFT opens V3BillsPage; LOAN-FREE IN opens V3LoansPage; flag off preserves ExpensesScreen, SubscriptionsScreen, and EmiTrackerScreen',
+        'INCOME > opens V3IncomePage; EXPENSES and LEFT TO SPEND open V3SpendsPage; BILLS LEFT opens V3BillsPage; LOAN-FREE IN opens V3LoansPage; flag off keeps ExpensesScreen only: Bills and Loans always open the v3 pages (V3.4k)',
         (tester) async {
       final fixture = V3MoneyFixtures.today();
       await _pumpMoneyPage(
@@ -796,7 +796,7 @@ void main() {
       expect(find.byType(V3LoansPage), findsNothing);
       expect(find.byType(V3MoneyPage), findsOneWidget);
 
-      // 6. Flag off -> openV3Expenses, openV3Bills & openV3Loans push legacy v2 screens
+      // 6. Flag off -> openV3Expenses pushes the legacy v2 screen; openV3Bills & openV3Loans always push the v3 pages
       await withClock(Clock.fixed(fixture.now), () async {
         await tester.pumpWidget(
           ProviderScope(
@@ -815,11 +815,11 @@ void main() {
                       ),
                       ElevatedButton(
                         onPressed: () => openV3Bills(context),
-                        child: const Text('Open legacy bills'),
+                        child: const Text('Open bills'),
                       ),
                       ElevatedButton(
                         onPressed: () => openV3Loans(context),
-                        child: const Text('Open legacy loans'),
+                        child: const Text('Open loans'),
                       ),
                     ],
                   ),
@@ -837,25 +837,25 @@ void main() {
         Navigator.of(tester.element(find.byType(ExpensesScreen))).pop();
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Open legacy bills'));
+        await tester.tap(find.text('Open bills'));
         await tester.pumpAndSettle();
-        expect(find.byType(SubscriptionsScreen), findsOneWidget);
-        expect(find.byType(V3BillsPage), findsNothing);
+        expect(find.byType(SubscriptionsScreen), findsNothing);
+        expect(find.byType(V3BillsPage), findsOneWidget);
 
-        Navigator.of(tester.element(find.byType(SubscriptionsScreen))).pop();
+        Navigator.of(tester.element(find.byType(V3BillsPage))).pop();
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Open legacy loans'));
+        await tester.tap(find.text('Open loans'));
         await tester.pumpAndSettle();
-        expect(find.byType(EmiTrackerScreen), findsOneWidget);
-        expect(find.byType(V3LoansPage), findsNothing);
+        expect(find.byType(EmiTrackerScreen), findsNothing);
+        expect(find.byType(V3LoansPage), findsOneWidget);
       });
     });
   });
 
   group('V3MoneyPage — Day-one progressive row hiding & live v2 SQLite flows', () {
     testWidgets(
-        'live SQLite Day-one: Add your income (v3), Add your bills (v3), and Add your loans (v2 AddFlow) each hide their row as data appears and open normal overview when all three exist',
+        'live SQLite Day-one: Add your income (v3), Add your bills (v3), and Add your loans (v3) each hide their row as data appears and open normal overview when all three exist',
         (tester) async {
       PendingDeleteService.resetBackgroundIsolateMarkForTest();
       final seed = V3MoneyFixtures.dayOne();

@@ -7,7 +7,6 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/money/money_providers.dart';
-import 'package:cove/v3/money/money_sources.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/theme/v3_type.dart';
 import 'package:drift/drift.dart' show Value;
@@ -165,18 +164,20 @@ void main() {
         isA<V3CommitmentsLoansSource>(),
       );
 
-      final v2Container = ProviderContainer(
+      // The flag no longer picks a source: even with the v3 shell off the Money
+      // sources are the v17 ones (`V3.4k` item 3, no v2-only read left).
+      final flagOffContainer = ProviderContainer(
         overrides: fixture.providerOverrides(v3ShellEnabled: false),
       );
-      addTearDown(v2Container.dispose);
+      addTearDown(flagOffContainer.dispose);
 
       expect(
-        v2Container.read(v3MoneyBillsSourceProvider),
-        isA<LocalSubscriptionsBillsSource>(),
+        flagOffContainer.read(v3MoneyBillsSourceProvider),
+        isA<V3CommitmentsBillsSource>(),
       );
       expect(
-        v2Container.read(v3MoneyLoansSourceProvider),
-        isA<LocalSubscriptionsLoansSource>(),
+        flagOffContainer.read(v3MoneyLoansSourceProvider),
+        isA<V3CommitmentsLoansSource>(),
       );
     });
 

@@ -740,6 +740,39 @@ class NotificationService {
     }
   }
 
+  /// Reads the two switches that decide whether commitment reminders run:
+  /// Notification settings (`muteSubscriptions`) and Check-in Reminders (every
+  /// reminder of the home turned off).
+  Future<({bool muted, bool remindersEnabled})> _commitmentReminderGate({
+    String? homeId,
+  }) async {
+    var muted = false;
+    var remindersEnabled = true;
+    try {
+      final prefs = await getPreferences();
+      muted = prefs.muteSubscriptions;
+    } catch (_) {}
+
+    if (appDatabase != null && homeId != null && homeId.isNotEmpty) {
+      try {
+        final rows = await appDatabase!.getCheckinReminders(homeId);
+        if (rows.isNotEmpty && rows.every((r) => !r.isEnabled)) {
+          remindersEnabled = false;
+        }
+      } catch (_) {}
+    }
+    return (muted: muted, remindersEnabled: remindersEnabled);
+  }
+
+  /// `true` when commitment reminders are switched on for [homeId] (not muted in
+  /// Notification settings and not all turned off in Check-in Reminders), so
+  /// copy such as "Cove reminds you on the 31st." is never a broken promise.
+  Future<bool> commitmentRemindersActive({String? homeId}) async {
+    if (kIsWeb) return false;
+    final gate = await _commitmentReminderGate(homeId: homeId);
+    return !gate.muted && gate.remindersEnabled;
+  }
+
   /// Synchronizes calm advance (`dueDate - remindDaysBefore` @ 9 AM) and
   /// due-day evening (`dueDate` @ 7 PM with `Mark it paid` + `Remind me tonight`
   /// actions) local reminders for [viewerRole] (`V3.4i` item 4).
@@ -759,21 +792,9 @@ class NotificationService {
   }) async {
     if (kIsWeb) return const <RenderedNotification>[];
 
-    var muted = false;
-    var remindersEnabled = true;
-    try {
-      final prefs = await getPreferences();
-      muted = prefs.muteSubscriptions;
-    } catch (_) {}
-
-    if (appDatabase != null && homeId != null && homeId.isNotEmpty) {
-      try {
-        final rows = await appDatabase!.getCheckinReminders(homeId);
-        if (rows.isNotEmpty && rows.every((r) => !r.isEnabled)) {
-          remindersEnabled = false;
-        }
-      } catch (_) {}
-    }
+    final gate = await _commitmentReminderGate(homeId: homeId);
+    final muted = gate.muted;
+    final remindersEnabled = gate.remindersEnabled;
 
     final resolvedSymbol =
         currencySymbol ?? getCurrencySymbol?.call() ?? '₹';

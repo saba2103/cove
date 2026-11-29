@@ -18,6 +18,7 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
+import '../bills/v3_all_bills_paid_celebration.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
@@ -32,6 +33,7 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'bills_celebration_maths.dart';
 import 'bills_maths.dart';
 import 'commitment_backfill.dart';
 import 'commitment_data.dart';
@@ -779,6 +781,44 @@ class _V3DidYouPaySheetState extends ConsumerState<V3DidYouPaySheet> {
         );
       }
       _finish(V3DidYouPayOutcome.markedPaid);
+
+      // The month's last bill: the silent "Every bill is paid" page, once, one
+      // celebration at a time (`V3.4k` item 1). Loan EMIs never trigger it.
+      // The Saved toast was hidden behind the page, so it is shown again (with
+      // its Undo) once the page is dismissed.
+      if (!data.isLoan && rootContext.mounted) {
+        unawaited(() async {
+          final celebrated =
+              await V3BillsCelebrationPresenter.presentAfterBillsPaid(
+            context: rootContext,
+            container: container,
+            marks: <BillPaidMark>[
+              (
+                subscriptionId: data.subscription.id,
+                dueOn: mutation.dueOn ?? data.dueOn,
+              ),
+            ],
+          );
+          if (!celebrated) return;
+          if (resolvedHost != null && resolvedHost.mounted) {
+            resolvedHost.show(
+              CoveToastEntry(
+                message: toastMessage,
+                undoLabel: 'Undo',
+                onUndo: () {
+                  unawaited(mutation.undo());
+                },
+              ),
+            );
+          } else if (rootContext.mounted) {
+            showV3OrLegacyUndoToast(
+              rootContext,
+              message: toastMessage,
+              onUndo: mutation.undo,
+            );
+          }
+        }());
+      }
 
       if (didFinishLoan) {
         final rolledBefore = container.read(v3LoanPlanRolledClosedEmiProvider);

@@ -27,6 +27,7 @@ import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_celebration_queue.dart';
 import '../widgets/v3_widgets.dart';
 
 // =============================================================================
@@ -45,43 +46,16 @@ import '../widgets/v3_widgets.dart';
 ///   several loans together, shows **one** page for the loan with the biggest
 ///   freed monthly EMI and marks the whole batch seen).
 abstract final class V3LoanCelebrationPresenter {
-  static Future<void>? _tail;
-  static int _activeCount = 0;
+  /// `true` while any whole-page celebration is on screen or waiting.
+  static bool get isPresenting => V3CelebrationQueue.isPresenting;
 
-  static bool get isPresenting => _activeCount > 0;
+  static void resetTestState() => V3CelebrationQueue.resetTestState();
 
-  static void resetTestState() {
-    _tail = null;
-    _activeCount = 0;
-  }
-
-  /// Enqueues [task] onto the celebration FIFO queue so two celebrations never
-  /// overlap on screen (`04-states-and-reminders.md` & `V3.4k` item 1).
-  static Future<T> enqueue<T>(Future<T> Function() task) {
-    final prev = _tail;
-    final completer = Completer<T>();
-    _activeCount += 1;
-
-    Future<void> run() async {
-      if (prev != null) {
-        try {
-          await prev;
-        } catch (_) {}
-      }
-      try {
-        final result = await task();
-        completer.complete(result);
-      } catch (e, st) {
-        completer.completeError(e, st);
-      } finally {
-        _activeCount = math.max(0, _activeCount - 1);
-      }
-    }
-
-    final tracked = run();
-    _tail = tracked;
-    return completer.future;
-  }
+  /// Enqueues [task] onto the shared celebration FIFO queue
+  /// ([V3CelebrationQueue]) so two celebrations never overlap on screen
+  /// (`04-states-and-reminders.md` & `V3.4k` item 1).
+  static Future<T> enqueue<T>(Future<T> Function() task) =>
+      V3CelebrationQueue.enqueue<T>(task);
 
   /// Evaluates the household's freshly updated loan records after closing
   /// [closedLoanIds] (either via marking a loan's last EMI paid or via

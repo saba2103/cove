@@ -805,7 +805,7 @@ void main() {
       final octNow = DateTime(2026, 10, 26, 12, 0);
 
       // 1. Monthly bill already paid for October (due 2 Nov) -> allPaid.
-      final allPaidData = computeV3BillsWidgetData(
+      final allPaidData = computeV3HomeBillsFromV17(
         subscriptions: <LocalSubscription>[
           _makeCommitment(
             id: 'b_rent',
@@ -837,7 +837,7 @@ void main() {
       );
 
       // 2. Annual bill due in March next year (nothing due or paid in October) -> nothingDue.
-      final nothingDueData = computeV3BillsWidgetData(
+      final nothingDueData = computeV3HomeBillsFromV17(
         subscriptions: <LocalSubscription>[
           _makeCommitment(
             id: 'b_annual',

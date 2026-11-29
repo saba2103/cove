@@ -21,7 +21,6 @@ import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../reports/report_data.dart';
 import '../reports/report_maths.dart';
-import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -936,22 +935,20 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     timeZoneOffset: timeZoneOffset,
   );
 
-  final useV3 = ref.watch(v3ShellProvider);
-  final commitmentPayments = useV3
-      ? (ref.watch(activeHomeCommitmentPaymentsProvider).value ??
+  // Bills, loans and the missed-payment count always read the v17 records and
+  // payments (`V3.4k` item 2); there is no v2-only read left on Home.
+  final commitmentPayments =
+      (ref.watch(activeHomeCommitmentPaymentsProvider).value ??
               const <LocalCommitmentPayment>[])
           .where((p) => !pendingCommitments.contains(p.subscriptionId))
-          .toList(growable: false)
-      : const <LocalCommitmentPayment>[];
+          .toList(growable: false);
   final homeCreatorId = home?.createdBy;
-  final CommitmentWhoPays? viewerCommitmentRole = useV3
-      ? ((authUser?.id != null &&
-              homeCreatorId != null &&
-              homeCreatorId.isNotEmpty &&
-              authUser!.id != homeCreatorId)
-          ? CommitmentWhoPays.ancy
-          : CommitmentWhoPays.you)
-      : null;
+  final CommitmentWhoPays viewerCommitmentRole = (authUser?.id != null &&
+          homeCreatorId != null &&
+          homeCreatorId.isNotEmpty &&
+          authUser!.id != homeCreatorId)
+      ? CommitmentWhoPays.ancy
+      : CommitmentWhoPays.you;
 
   return HomeSignals.fromRecords(
     now: now,
@@ -963,7 +960,7 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     subscriptions: subscriptions,
     commitmentPayments: commitmentPayments,
     viewerCommitmentRole: viewerCommitmentRole,
-    onlyMissedWhenPayableByViewer: useV3,
+    onlyMissedWhenPayableByViewer: true,
     homeCreatorId: homeCreatorId,
     expenses: expenses,
     habits: habits,

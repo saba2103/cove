@@ -1204,7 +1204,7 @@ void main() {
   group('5. v2 flag-off compatibility & 200% text scale across 320 / 411 / 840dp',
       () {
     testWidgets(
-        'with v3ShellProvider off, Money Day-one opens legacy AddFlow and v2 EMI creation + EmiTrackerScreen work unchanged',
+        'with v3ShellProvider off, Money Day-one still opens the v3 New loan sheet and v2 EMI creation + EmiTrackerScreen work unchanged',
         (tester) async {
       final harness = await _LiveLoansHarness.create(
         fixture: V3CommitmentFixtures.dayOne(),
@@ -1219,11 +1219,11 @@ void main() {
         home: const V3MoneyPage(),
       );
 
-      // Tapping "Add your loans" with v3ShellProvider == false opens legacy v2 AddFlow:
+      // Tapping "Add your loans" opens the v3 sheet whatever the flag says (V3.4k item 3):
       await tester.tap(find.byKey(V3MoneyPage.dayOneStepKey(3)));
       await tester.pumpAndSettle();
-      expect(find.byType(AddFlow), findsOneWidget);
-      expect(find.byKey(V3LoanSheet.sheetKey), findsNothing);
+      expect(find.byType(AddFlow), findsNothing);
+      expect(find.byKey(V3LoanSheet.sheetKey), findsOneWidget);
 
       // Tear down and mount legacy EmiTrackerScreen, creating a v2 EMI via SubscriptionController:
       await tester.pumpWidget(const SizedBox.shrink());

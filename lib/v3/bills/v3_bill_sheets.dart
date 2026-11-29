@@ -12,6 +12,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../add/v3_inline_mono_text.dart';
+import '../commitments/bills_celebration_maths.dart';
 import '../commitments/bills_maths.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
@@ -31,6 +32,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'bill_sheet_helpers.dart';
+import 'v3_all_bills_paid_celebration.dart';
 import 'v3_bill_pickers.dart';
 
 /// Optional pre-populated draft for [V3BillSheet] in Add mode (used by golden
@@ -917,7 +919,38 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           unawaited(result.undo());
         },
       );
+      final rootContext = Navigator.of(context).context;
+      final container = ProviderScope.containerOf(context, listen: false);
+      final toastHost = widget.toastHost;
       _closeEdit(true);
+
+      // The month's last bill: "Every bill is paid", once, one celebration at
+      // a time (`V3.4k` item 1). The Saved toast was hidden behind the page, so
+      // it is shown again (with its Undo) once the page is dismissed.
+      if (rootContext.mounted) {
+        unawaited(() async {
+          final celebrated =
+              await V3BillsCelebrationPresenter.presentAfterBillsPaid(
+            context: rootContext,
+            container: container,
+            marks: <BillPaidMark>[
+              (
+                subscriptionId: existing.id,
+                dueOn: result.dueOn ?? targetDueOn,
+              ),
+            ],
+          );
+          if (!celebrated || !rootContext.mounted) return;
+          showV3BillToast(
+            context: rootContext,
+            toastHost: toastHost,
+            message: toastMessage,
+            onUndo: () {
+              unawaited(result.undo());
+            },
+          );
+        }());
+      }
     } finally {
       if (mounted) {
         setState(() => _busy = false);

@@ -66,7 +66,7 @@ class V3CommitmentsBillsSource implements MoneyBillsSource {
     }
 
     // In completed past months without explicit unpaid rows, historical v2/v3
-    // cycles are settled (`left == 0`, matching `LocalSubscriptionsBillsSource`).
+    // cycles are settled (`left == 0`).
     final isPastMonth = month.compareTo(currentMonthKey) < 0;
     final effectiveLeft = isPastMonth ? 0.0 : overview.leftThisMonth;
 
@@ -143,6 +143,39 @@ V3BillsWidgetData computeV3HomeBillsFromV17({
       monthName: overview.monthName,
       dueDate: overview.nextUpcomingDueDate,
     );
+  }
+
+  // Four days before the next month, with everything paid, Home previews
+  // what the next month will need: `"Upcoming bills"` (Figma `486:11243`,
+  // `charts.js:528`: `toNext <= 4`, "what they'll need and when they start").
+  final nextUpcomingDue = overview.nextUpcomingDueDate;
+  final daysToNextMonth =
+      daysInCommitmentCalendarMonth(today.year, today.month) - today.day + 1;
+  if (nextUpcomingDue != null && daysToNextMonth <= 4) {
+    final nextMonth = addCommitmentMonths(currentMonth, 1);
+    if (formatCommitmentMonthKey(nextUpcomingDue) == nextMonth) {
+      final nextOverview = computeBillsOverview(
+        subscriptions: subscriptions,
+        payments: payments,
+        month: nextMonth,
+        now: now,
+        tab: BillsTabFilter.all,
+        timeZoneOffset: timeZoneOffset,
+        homeCreatorId: homeCreatorId,
+      );
+      final firstItem = nextOverview.stillToGoGroups.firstOrNull?.items.firstOrNull;
+      if (nextOverview.scheduledCount > 0 && firstItem != null) {
+        return V3BillsWidgetData(
+          state: V3BillsState.upcoming,
+          leftAmount: 0.0,
+          totalMonthAmount: nextOverview.totalThisMonth,
+          monthName: nextOverview.monthName,
+          dueDate: nextUpcomingDue,
+          upcomingBillCount: nextOverview.scheduledCount,
+          firstUpcomingBillName: firstItem.subscription.name,
+        );
+      }
+    }
   }
 
   return V3BillsWidgetData(

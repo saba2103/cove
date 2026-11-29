@@ -825,6 +825,15 @@ void main() {
               .nextBillingDate,
           DateTime(2026, 11, 25),
         );
+        // Netflix is the household's only bill, so marking it paid finishes the
+        // month: the silent "Every bill is paid" page opens (V3.4k). Leaving it
+        // shows the Saved toast again, with its Undo.
+        expect(find.byType(V3AllBillsPaidCelebrationPage), findsOneWidget);
+        await tester.tap(
+          find.byKey(V3AllBillsPaidCelebrationPage.backButtonKey),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(V3AllBillsPaidCelebrationPage), findsNothing);
         expect(
           find.textContaining('Saved. ₹'),
           findsOneWidget,
@@ -1057,7 +1066,7 @@ void main() {
     });
 
     testWidgets(
-        'Home Bills widget empty state opens openAddBill when v3 flag is on, SubscriptionsScreen when off, and + picker stays at 4 items',
+        'Home Bills widget empty state opens openAddBill with the flag on or off (never the v2 SubscriptionsScreen), and + picker stays at 4 items',
         (tester) async {
       final harness = await _LiveBillsHarness.create(seedCommitments: false);
 
@@ -1106,8 +1115,9 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
 
-      // 3. Flag OFF (`v3ShellProvider == false`) -> tapping empty V3BillsWidget opens legacy SubscriptionsScreen,
-      //    and v2 SubscriptionController add + renewOrPaySubscription work unchanged:
+      // 3. Flag OFF (`v3ShellProvider == false`) -> the v3 widget still opens the v3 sheet (v2 screens are
+      //    reachable only from the v2 shell, `V3.4k` item 4), and the v2 SubscriptionController add +
+      //    renewOrPaySubscription work unchanged:
       await _pumpLiveApp(
         tester,
         harness: harness,
@@ -1123,10 +1133,11 @@ void main() {
       );
       await tester.tap(find.byKey(V3BillsWidget.cardKey));
       await tester.pumpAndSettle();
-      expect(find.byType(SubscriptionsScreen), findsOneWidget);
+      expect(find.byType(SubscriptionsScreen), findsNothing);
+      expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
 
       final scopeContainer = ProviderScope.containerOf(
-        tester.element(find.byType(SubscriptionsScreen)),
+        tester.element(find.byKey(V3BillSheet.sheetKey)),
         listen: false,
       );
       final v2Ctrl = scopeContainer.read(subscriptionControllerProvider);

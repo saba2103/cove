@@ -17,8 +17,7 @@ import '../v3_home_data.dart';
 ///   instalments left, and `"₹X left of ₹Y"` from remaining and total
 ///   instalment amounts.
 /// - Hidden via `HomeWidgetRegistry.isAvailable` when the home has no EMIs.
-/// - Tapping opens [V3LoansPage] when [v3ShellProvider] is on, or legacy
-///   [EmiTrackerScreen] when off.
+/// - Tapping opens the v3 Loans page ([V3LoansPage], `V3.4k` item 2).
 class V3LoanFreeWidget extends StatelessWidget {
   static const ValueKey<String> cardKey =
       ValueKey<String>('v3_loan_free_widget');

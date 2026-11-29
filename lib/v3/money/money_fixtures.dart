@@ -17,6 +17,7 @@ import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
+import '../commitments/commitment_sources.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_fixtures.dart';
@@ -114,12 +115,12 @@ class V3MoneyFixture {
   }
 
   MoneyBillsSnapshot billsForMonth([String? month]) {
-    return LocalSubscriptionsBillsSource(subscriptions: subscriptions)
+    return V3CommitmentsBillsSource(subscriptions: subscriptions)
         .billsForMonth(month: month ?? activeMonth, now: now);
   }
 
   MoneyLoansSnapshot loansForMonth([String? month]) {
-    return LocalSubscriptionsLoansSource(subscriptions: subscriptions)
+    return V3CommitmentsLoansSource(subscriptions: subscriptions)
         .loansForMonth(month: month ?? activeMonth, now: now);
   }
 

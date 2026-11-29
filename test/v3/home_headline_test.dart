@@ -7,6 +7,7 @@ import 'package:cove/features/routines/routine_models.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
+import 'package:cove/v3/commitments/commitment_data.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_headline.dart';
 import 'package:cove/v3/income/income_data.dart';
@@ -502,6 +503,11 @@ void main() {
                 ),
                 activeHomeSubscriptionsProvider.overrideWith(
                   (ref) => Stream.value(const <LocalSubscription>[]),
+                ),
+                activeHomeCommitmentPaymentsProvider.overrideWithValue(
+                  const AsyncData<List<LocalCommitmentPayment>>(
+                    <LocalCommitmentPayment>[],
+                  ),
                 ),
                 activeHomeExpensesProvider.overrideWith(
                   (ref) => Stream.value(<LocalExpense>[sampleExpense]),

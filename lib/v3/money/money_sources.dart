@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 
-import '../../features/subscriptions/commitment_models.dart';
 import '../../sync/db/app_database.dart';
-import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 
 int _sourcePaise(num amount) {
@@ -11,8 +9,6 @@ int _sourcePaise(num amount) {
   final mag = (val.abs() * 100.0 + 0.5 + 1e-11).floor();
   return val < 0 ? -mag : mag;
 }
-
-double _cleanSourceRupees(num amount) => _sourcePaise(amount) / 100.0;
 
 // =============================================================================
 // 1. BILLS SOURCE (`V3.3b` item 1 — swapped out in Phase 4)
@@ -137,138 +133,6 @@ abstract interface class MoneyBillsSource {
   });
 }
 
-/// Phase 3 [MoneyBillsSource] backed by `LocalSubscriptions`, reusing Home's
-/// exact [computeV3BillsWidgetData] calculation without duplication (`V3.3b` item 1).
-@immutable
-class LocalSubscriptionsBillsSource implements MoneyBillsSource {
-  final List<LocalSubscription> subscriptions;
-
-  LocalSubscriptionsBillsSource({
-    required Iterable<LocalSubscription> subscriptions,
-  }) : subscriptions = List<LocalSubscription>.unmodifiable(subscriptions);
-
-  @override
-  MoneyBillsSnapshot billsForMonth({
-    required String month,
-    required DateTime now,
-  }) {
-    final parsed = parseIncomeMonthKey(month);
-    final activeBills = subscriptions
-        .where(isV3ActiveBillSubscription)
-        .toList(growable: false);
-    if (activeBills.isEmpty) {
-      return MoneyBillsSnapshot.empty(month: month);
-    }
-
-    final currentMonthKey = formatIncomeMonthKey(now);
-    if (month == currentMonthKey) {
-      final homeBills = computeV3BillsWidgetData(
-        subscriptions: subscriptions,
-        now: now,
-      );
-      final nextSub = homeBills.nextCommitment;
-      final nextDue = homeBills.dueDate;
-      final MoneyNextBill? nextBill;
-      if (homeBills.state == V3BillsState.toPay &&
-          nextSub != null &&
-          nextDue != null) {
-        final rawCat = nextSub.category?.trim();
-        nextBill = MoneyNextBill(
-          id: nextSub.id,
-          name: nextSub.name,
-          amount: _cleanSourceRupees(nextSub.amount),
-          dueDate: nextDue,
-          category: (rawCat != null && rawCat.isNotEmpty) ? rawCat : null,
-          subscription: nextSub,
-        );
-      } else {
-        nextBill = null;
-      }
-
-      final upcomingDue = (homeBills.state == V3BillsState.allPaid ||
-              homeBills.state == V3BillsState.nothingDue)
-          ? homeBills.dueDate
-          : null;
-
-      return MoneyBillsSnapshot(
-        month: month,
-        total: _cleanSourceRupees(homeBills.totalMonthAmount),
-        left: _cleanSourceRupees(homeBills.leftAmount),
-        nextBill: nextBill,
-        billCount: activeBills.length,
-        nextUpcomingDueDate: upcomingDue,
-      );
-    }
-
-    // Non-current months: `LocalSubscriptions` stores only the rolling
-    // `nextBillingDate` until Phase 4 adds per-month BillPayment history.
-    final monthStart = DateTime(parsed.year, parsed.month, 1);
-    final nextMonthStart = DateTime(parsed.year, parsed.month + 1, 1);
-
-    if (month.compareTo(currentMonthKey) < 0) {
-      final eligible = activeBills
-          .where((s) => s.createdAt.toLocal().isBefore(nextMonthStart))
-          .toList(growable: false);
-      if (eligible.isEmpty) {
-        return MoneyBillsSnapshot.empty(month: month);
-      }
-      var sumPaise = 0;
-      for (final sub in eligible) {
-        final cycleMonths = getBillingCycleMonths(sub.billingCycle);
-        if (cycleMonths <= 1) {
-          sumPaise += _sourcePaise(sub.amount);
-        } else {
-          final dueLocal = sub.nextBillingDate.toLocal();
-          final priorDue = DateTime(
-            dueLocal.year,
-            dueLocal.month - cycleMonths,
-            dueLocal.day,
-          );
-          if (!priorDue.isBefore(monthStart) &&
-              priorDue.isBefore(nextMonthStart)) {
-            sumPaise += _sourcePaise(sub.amount);
-          }
-        }
-      }
-      return MoneyBillsSnapshot(
-        month: month,
-        total: sumPaise / 100.0,
-        left: 0.0,
-        nextBill: null,
-        billCount: eligible.length,
-      );
-    }
-
-    // Future month: evaluate Home's exact function anchored on the 1st of that month.
-    final futureBills = computeV3BillsWidgetData(
-      subscriptions: subscriptions,
-      now: monthStart,
-    );
-    final nextSub = futureBills.nextCommitment;
-    final nextDue = futureBills.dueDate;
-    final rawCat = nextSub?.category?.trim();
-    return MoneyBillsSnapshot(
-      month: month,
-      total: _cleanSourceRupees(futureBills.totalMonthAmount),
-      left: _cleanSourceRupees(futureBills.leftAmount),
-      nextBill: (futureBills.state == V3BillsState.toPay &&
-              nextSub != null &&
-              nextDue != null)
-          ? MoneyNextBill(
-              id: nextSub.id,
-              name: nextSub.name,
-              amount: _cleanSourceRupees(nextSub.amount),
-              dueDate: nextDue,
-              category: (rawCat != null && rawCat.isNotEmpty) ? rawCat : null,
-              subscription: nextSub,
-            )
-          : null,
-      billCount: activeBills.length,
-      nextUpcomingDueDate: futureBills.dueDate,
-    );
-  }
-}
-
 // =============================================================================
 // 2. LOANS SOURCE (`V3.3b` item 1 — swapped out in Phase 4)
 // =============================================================================
@@ -354,53 +218,6 @@ abstract interface class MoneyLoansSource {
     required String month,
     required DateTime now,
   });
-}
-
-/// Phase 3 [MoneyLoansSource] backed by `LocalSubscriptions`, reusing Home's
-/// exact [computeV3ActiveLoansSummary] calculation without duplication (`V3.3b` item 1).
-@immutable
-class LocalSubscriptionsLoansSource implements MoneyLoansSource {
-  final List<LocalSubscription> subscriptions;
-
-  LocalSubscriptionsLoansSource({
-    required Iterable<LocalSubscription> subscriptions,
-  }) : subscriptions = List<LocalSubscription>.unmodifiable(subscriptions);
-
-  @override
-  MoneyLoansSnapshot loansForMonth({
-    required String month,
-    required DateTime now,
-  }) {
-    final parsed = parseIncomeMonthKey(month);
-    final currentMonthKey = formatIncomeMonthKey(now);
-    final List<LocalSubscription> eligibleSubs;
-    if (month.compareTo(currentMonthKey) < 0) {
-      final nextMonthStart = DateTime(parsed.year, parsed.month + 1, 1);
-      eligibleSubs = subscriptions
-          .where((s) => s.createdAt.toLocal().isBefore(nextMonthStart))
-          .toList(growable: false);
-    } else {
-      eligibleSubs = subscriptions;
-    }
-
-    final summary = computeV3ActiveLoansSummary(
-      subscriptions: eligibleSubs,
-      now: now,
-    );
-    if (summary == null) {
-      return MoneyLoansSnapshot.empty(month: month);
-    }
-
-    return MoneyLoansSnapshot(
-      month: month,
-      emisPerMonth: _cleanSourceRupees(summary.monthlyAmount),
-      emisLeft: summary.emisLeft,
-      loanFreeDate: summary.lastInstalmentMonth,
-      activeLoanCount: summary.activeLoanCount,
-      remainingBalance: _cleanSourceRupees(summary.remainingAmount),
-      totalBalance: _cleanSourceRupees(summary.totalAmount),
-    );
-  }
 }
 
 // =============================================================================

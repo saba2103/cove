@@ -162,6 +162,10 @@ class V3BillsPage extends ConsumerStatefulWidget {
     this.onSelectNavPlace,
   });
 
+  /// Default route name of a pushed [V3BillsPage], so the "All bills paid"
+  /// celebration can tell when the Bills page is already open underneath it.
+  static const String routeName = '/v3/bills';
+
   /// Pushes [V3BillsPage] via [CupertinoPageRoute] so `<` back, Android/system
   /// Back, horizontal edge swipe-back, and [V3Nav] tab transitions all work.
   static Future<void> push(
@@ -173,7 +177,7 @@ class V3BillsPage extends ConsumerStatefulWidget {
   }) {
     return Navigator.of(context).push<void>(
       CupertinoPageRoute<void>(
-        settings: routeName == null ? null : RouteSettings(name: routeName),
+        settings: RouteSettings(name: routeName ?? V3BillsPage.routeName),
         builder: (_) => V3BillsPage(
           monthOverride: monthOverride,
           hasBottomNav: hasBottomNav,

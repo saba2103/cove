@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show Color;
 
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../sync/db/app_database.dart';
+import '../commitments/commitment_sources.dart';
 import '../income/income_data.dart';
 import '../money/money_maths.dart';
 import '../money/money_sources.dart';
@@ -1839,9 +1840,9 @@ MonthReport reportFor({
   final subList = subscriptions.toList(growable: false);
 
   final effectiveBillsSource =
-      billsSource ?? LocalSubscriptionsBillsSource(subscriptions: subList);
+      billsSource ?? V3CommitmentsBillsSource(subscriptions: subList);
   final effectiveLoansSource =
-      loansSource ?? LocalSubscriptionsLoansSource(subscriptions: subList);
+      loansSource ?? V3CommitmentsLoansSource(subscriptions: subList);
 
   final monthBudget = resolveBudgetForMonth(
     month: month,

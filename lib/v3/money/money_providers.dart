@@ -9,7 +9,6 @@ import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
-import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
 import 'money_maths.dart';
@@ -19,16 +18,11 @@ import 'money_sources.dart';
 // 1. SOURCE PROVIDERS (`V3.3b` item 1 & `V3.4b` item 1)
 // =============================================================================
 
-/// Pluggable [MoneyBillsSource] provider: reads schema-v17 commitments +
-/// [LocalCommitmentPayment] records via [V3CommitmentsBillsSource] when
-/// [v3ShellProvider] is enabled (`V3.4b` item 1), and falls back to
-/// [LocalSubscriptionsBillsSource] when the v3 flag is off.
+/// Pluggable [MoneyBillsSource] provider: always reads schema-v17 commitments +
+/// [LocalCommitmentPayment] records via [V3CommitmentsBillsSource] (`V3.4b`
+/// item 1, `V3.4k` item 3), the same engine as Home and the Bills page.
 final v3MoneyBillsSourceProvider = Provider<MoneyBillsSource>((ref) {
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
-  final useV3 = ref.watch(v3ShellProvider);
-  if (!useV3) {
-    return LocalSubscriptionsBillsSource(subscriptions: subscriptions);
-  }
   final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
   final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
   return V3CommitmentsBillsSource(
@@ -38,16 +32,12 @@ final v3MoneyBillsSourceProvider = Provider<MoneyBillsSource>((ref) {
   );
 });
 
-/// Pluggable [MoneyLoansSource] provider: reads schema-v17 loan commitments +
-/// [LocalCommitmentPayment] records via [V3CommitmentsLoansSource] when
-/// [v3ShellProvider] is enabled (`V3.4b` item 1), and falls back to
-/// [LocalSubscriptionsLoansSource] when the v3 flag is off.
+/// Pluggable [MoneyLoansSource] provider: always reads schema-v17 loan
+/// commitments + [LocalCommitmentPayment] records via
+/// [V3CommitmentsLoansSource] (`V3.4b` item 1, `V3.4k` item 3), the same engine
+/// as Home and the Loans pages.
 final v3MoneyLoansSourceProvider = Provider<MoneyLoansSource>((ref) {
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
-  final useV3 = ref.watch(v3ShellProvider);
-  if (!useV3) {
-    return LocalSubscriptionsLoansSource(subscriptions: subscriptions);
-  }
   final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
   final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
   return V3CommitmentsLoansSource(

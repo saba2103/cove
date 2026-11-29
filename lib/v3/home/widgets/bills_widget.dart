@@ -10,7 +10,6 @@ import '../../../core/shape/cove_shape.dart';
 import '../../../core/utils/cove_currency_formatter.dart';
 import '../../bills/v3_bill_sheets.dart';
 import '../../commitments/commitment_backfill.dart';
-import '../../shell/v3_shell_flag.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -93,7 +92,7 @@ class V3BillsWidget extends ConsumerWidget {
         final fromStr = data.dueDate != null
             ? DateFormat('d MMM').format(data.dueDate!)
             : 'next month';
-        return 'Upcoming bills: $totStr from $fromStr, ${data.upcomingBillCount} bills.';
+        return 'Upcoming bills: $totStr from $fromStr, ${data.upcomingBillCount} ${data.upcomingBillCount == 1 ? 'bill' : 'bills'}.';
       case V3BillsState.empty:
         return 'Bills: ₹0 this month, add your bills.';
     }
@@ -105,7 +104,7 @@ class V3BillsWidget extends ConsumerWidget {
     final variant = isAllPaid ? V3CardVariant.goodTint : V3CardVariant.mist;
     final VoidCallback handleOpenBills = onTap ??
         () {
-          if (data.state == V3BillsState.empty && ref.read(v3ShellProvider)) {
+          if (data.state == V3BillsState.empty) {
             unawaited(openAddBill(context, kind: CommitmentKind.bill));
             return;
           }
@@ -541,7 +540,9 @@ class V3BillsWidget extends ConsumerWidget {
                     .withBoldText(boldText),
               ),
               TextSpan(
-                text: ' BILLS · $first FIRST',
+                text: data.upcomingBillCount == 1
+                    ? ' BILL · $first FIRST'
+                    : ' BILLS · $first FIRST',
                 style: V3Text.tinyCaps
                     .copyWith(color: V3Colors.midText)
                     .withBoldText(boldText),

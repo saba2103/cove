@@ -16,9 +16,11 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
+import '../bills/v3_all_bills_paid_celebration.dart';
 import '../loans/v3_loan_celebrations.dart';
 import '../money/money_providers.dart';
 import '../shell/v3_shell_flag.dart';
+import 'bills_celebration_maths.dart';
 import 'bills_maths.dart';
 import 'commitment_backfill.dart';
 import 'commitment_data.dart';
@@ -667,6 +669,71 @@ final v3SeenLoanFreeKeysProvider =
   V3SeenLoanFreeKeysNotifier.new,
 );
 
+/// Device-local seen-set (one `'YYYY-MM'` key per month) for the `"All bills
+/// paid"` whole-page celebration (`V3.4k` item 1: shown once, when the month's
+/// last bill is marked paid, and never again for that month, even after Undo).
+class V3SeenAllBillsPaidMonthsNotifier extends Notifier<Set<String>> {
+  static const String prefKeyPrefix = 'v3_seen_all_bills_paid_months_';
+  static final Map<String, Set<String>> _cache = <String, Set<String>>{};
+
+  static void resetTestState() => _cache.clear();
+
+  @override
+  Set<String> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _cache[homeId];
+    unawaited(_hydrate(homeId));
+    return cached ?? const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    return _hydrate(homeId);
+  }
+
+  Future<Set<String>> _hydrate(String homeId) async {
+    final existing = _cache[homeId];
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList('$prefKeyPrefix$homeId');
+      final merged = Set<String>.unmodifiable(<String>{
+        ...?existing,
+        ...?saved,
+      });
+      _cache[homeId] = merged;
+      if (ref.mounted && state.length != merged.length) {
+        state = merged;
+      }
+      return merged;
+    } catch (_) {
+      return existing ?? const <String>{};
+    }
+  }
+
+  Future<void> markSeen(String month) async {
+    if (month.isEmpty) return;
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = Set<String>.unmodifiable(<String>{
+      ...(_cache[homeId] ?? state),
+      month,
+    });
+    _cache[homeId] = next;
+    if (ref.mounted) state = next;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        '$prefKeyPrefix$homeId',
+        next.toList(growable: false),
+      );
+    } catch (_) {}
+  }
+}
+
+final v3SeenAllBillsPaidMonthsProvider =
+    NotifierProvider<V3SeenAllBillsPaidMonthsNotifier, Set<String>>(
+  V3SeenAllBillsPaidMonthsNotifier.new,
+);
+
 /// Device-local map of actual payoff figures entered in `"Mark N as closed"`
 /// (`V3.4j` item 2: *"asks what you really paid for each, defaulting to left to pay"*),
 /// cleared on Undo / Reopen without writing skipped-month payment rows.
@@ -940,6 +1007,21 @@ abstract final class V3AutoPaymentOpenGate {
         for (final m in result.markedItems)
           if (m.didFinishLoan) m.subscriptionId,
       ];
+      // Auto bills that settle the month's last bill: "Every bill is paid"
+      // (once, queued behind any loan celebration; loans are filtered out).
+      if (result.markedItems.isNotEmpty && context.mounted) {
+        final billsContainer = ProviderScope.containerOf(context, listen: false);
+        unawaited(
+          V3BillsCelebrationPresenter.presentAfterBillsPaid(
+            context: context,
+            container: billsContainer,
+            marks: <BillPaidMark>[
+              for (final m in result.markedItems)
+                (subscriptionId: m.subscriptionId, dueOn: m.dueOn),
+            ],
+          ),
+        );
+      }
       if (finishedLoanIds.isNotEmpty && context.mounted) {
         final container = ProviderScope.containerOf(context, listen: false);
         unawaited(

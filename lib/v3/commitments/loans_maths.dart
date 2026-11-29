@@ -455,7 +455,7 @@ LoanSummaryItem? computeLoanSummaryItem({
       (rawLender != null && rawLender.isNotEmpty) ? rawLender : null;
 
   // Legacy un-backfilled compatibility (`firstEmiMonth == null && subPayments.isEmpty`):
-  // preserves exact parity with `computeV3ActiveLoansSummary` on Phase 1–3 fixtures.
+  // keeps the loan-free month and EMIs left exactly as the Phase 1–3 fixtures show them.
   final LoanEmiScheduleSummary schedule;
   if (subscription.firstEmiMonth == null && subPayments.isEmpty) {
     final prog = normalizedSub.emiProgress;
@@ -471,7 +471,7 @@ LoanSummaryItem? computeLoanSummaryItem({
 
     // In legacy v2 fixtures (`V3MoneyFixtures`), `nextBillingDate + (rem - 1)`
     // represents `lastInstalmentMonth` / `loanFreeDate` (`Aug 2029`) directly,
-    // matching `computeV3ActiveLoansSummary` across all days of the month.
+    // the same on every day of the month.
     final nextMonthKey = formatCommitmentMonthKey(normalizedBilling);
     final legacyFreeMonth = rem > 0
         ? addCommitmentMonths(nextMonthKey, (rem - 1) * cycleMonths)

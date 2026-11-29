@@ -777,7 +777,7 @@ void main() {
             ValueListenableBuilder<List<LocalSubscription>>(
               valueListenable: liveSubs,
               builder: (context, subs, _) {
-                final billsData = computeV3BillsWidgetData(
+                final billsData = computeV3HomeBillsFromV17(
                   subscriptions: subs,
                   now: _kNow,
                 );
@@ -851,7 +851,7 @@ void main() {
     });
 
     testWidgets(
-        'tapping Bills card body opens V3BillsPage when v3Shell is on and SubscriptionsScreen when off',
+        'tapping Bills card body opens V3BillsPage whether the v3 shell flag is on or off (never SubscriptionsScreen)',
         (tester) async {
       final allPaidData = V3BillsWidgetData(
         state: V3BillsState.allPaid,
@@ -888,7 +888,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
 
-      // Flag OFF -> legacy SubscriptionsScreen
+      // Flag OFF -> still the v3 page: v2 screens are reachable only from the v2 shell (V3.4k item 4)
       await tester.pumpWidget(
         _wrapMaterial(
           SizedBox(
@@ -903,7 +903,8 @@ void main() {
       await tester.tap(find.byKey(V3BillsWidget.cardKey));
       await tester.pumpAndSettle();
 
-      expect(find.byType(SubscriptionsScreen), findsOneWidget);
+      expect(find.byType(SubscriptionsScreen), findsNothing);
+      expect(find.byType(V3BillsPage), findsOneWidget);
     });
   });
 
