@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +22,7 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'v3_close_early_page.dart';
 import 'v3_loan_page.dart';
 import 'v3_loan_sheet.dart';
 import 'v3_loans_page.dart';
@@ -93,6 +93,14 @@ class V3AllLoansPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_all_loans_close_early_card');
   static const ValueKey<String> closeEarlyButtonKey =
       ValueKey<String>('v3_all_loans_close_early_button');
+  static const ValueKey<String> justClosedCardKey =
+      ValueKey<String>('v3_all_loans_just_closed_card');
+  static const ValueKey<String> justClosedCloseMoreButtonKey =
+      ValueKey<String>('v3_all_loans_just_closed_close_more');
+  static const ValueKey<String> justClosedUndoButtonKey =
+      ValueKey<String>('v3_all_loans_just_closed_undo');
+  static const ValueKey<String> closedSectionHeaderKey =
+      ValueKey<String>('v3_all_loans_closed_section_header');
   static const ValueKey<String> sortChipsRowKey =
       ValueKey<String>('v3_all_loans_sort_chips');
   static const ValueKey<String> dayOneFallbackBodyKey =
@@ -110,6 +118,9 @@ class V3AllLoansPage extends ConsumerStatefulWidget {
 
   static ValueKey<String> loanRowKey(String subscriptionId) =>
       ValueKey<String>('v3_all_loans_row_$subscriptionId');
+
+  static ValueKey<String> closedLoanRowKey(String subscriptionId) =>
+      ValueKey<String>('v3_all_loans_closed_row_$subscriptionId');
 
   static ValueKey<String> loanTickBarKey(String subscriptionId) =>
       ValueKey<String>('v3_all_loans_tick_bar_$subscriptionId');
@@ -176,11 +187,10 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
   final ScrollController _fallbackScrollController = ScrollController();
+  bool _closedSectionExpanded = false;
 
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
-
-  bool get _effectiveDebugMode => widget.isDebugBuildOverride ?? kDebugMode;
 
   @override
   void dispose() {
@@ -245,19 +255,14 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
       widget.onOpenCloseEarly!();
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3Sheet(
-        key: V3AllLoansPage.closeEarlyDebugStubSheetKey,
-        title: 'Close early',
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: V3Button.secondary(
-          label: 'Close',
-          expand: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-        ),
-      ),
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await V3CloseEarlyPage.push(
+      context,
+      clearInitialSelection: true,
+      hasBottomNav: widget.hasBottomNav,
+      toastHost: toastHost,
+      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 
@@ -318,6 +323,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
     final sortMode = ref.watch(v3SelectedLoanSortProvider);
     final foldedGroups = ref.watch(v3FoldedLoanGroupsProvider);
     final justAddedLoanId = ref.watch(v3JustAddedLoanIdProvider);
+    final justClosedBanner = ref.watch(v3JustClosedLoansNoticeProvider);
 
     final topInset = MediaQuery.paddingOf(hostContext).top;
     final rawTopPad = math.max(V3Space.headerTop, topInset + V3Space.md);
@@ -329,11 +335,11 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
     final bottomBar =
         showStandaloneBottomNav ? _buildBottomNavBar(hostContext) : null;
 
-    // Not reachable from `V3LoansPage` when `overview.hasRunningLoans` is false
-    // (`V3LoansPage` shows its Day-one view with no `"All loans >"` button).
-    // If mounted directly in a test or after closing the final loan, render
-    // the approved Loans Day-one body cleanly without inventing copy.
-    if (!overview.hasRunningLoans) {
+    // True Day-one (`0` running loans and `0` closed loans): render the
+    // approved Loans Day-one body cleanly without inventing copy.
+    if (!overview.hasRunningLoans &&
+        overview.closedLoans.isEmpty &&
+        justClosedBanner == null) {
       return V3Scaffold(
         key: V3AllLoansPage.pageKey,
         controller: _effectiveScrollController,
@@ -368,165 +374,267 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
       );
     }
 
-    final bodySlivers = <Widget>[
-      SliverToBoxAdapter(
-        child: Semantics(
-          sortKey: const OrdinalSortKey(2.0),
-          container: true,
-          explicitChildNodes: true,
-          child: RepaintBoundary(
-            child: _V3AllLoansHeroAndSplitSection(
-              key: V3AllLoansPage.heroSectionKey,
-              overview: overview,
-            ),
-          ),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: Semantics(
-          sortKey: const OrdinalSortKey(3.0),
-          container: true,
-          explicitChildNodes: true,
-          child: RepaintBoundary(
-            child: Padding(
-              padding: const EdgeInsets.only(top: V3Space.lg),
-              child: _V3CloseEarlyCard(
-                key: V3AllLoansPage.closeEarlyCardKey,
-                onTapCloseEarly: () => _handleOpenCloseEarly(hostContext),
+    final bodySlivers = <Widget>[];
+
+    if (overview.hasRunningLoans) {
+      bodySlivers.addAll(<Widget>[
+        SliverToBoxAdapter(
+          child: Semantics(
+            sortKey: const OrdinalSortKey(2.0),
+            container: true,
+            explicitChildNodes: true,
+            child: RepaintBoundary(
+              child: _V3AllLoansHeroAndSplitSection(
+                key: V3AllLoansPage.heroSectionKey,
+                overview: overview,
               ),
             ),
           ),
         ),
-      ),
-      SliverToBoxAdapter(
-        child: Semantics(
-          sortKey: const OrdinalSortKey(4.0),
-          container: true,
-          explicitChildNodes: true,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              top: V3Space.pickerSectionTop - _kChipHitOverhang,
-              bottom: V3Space.sm - _kChipHitOverhang,
-            ),
-            child: _V3AllLoansSortChipsRow(
-              key: V3AllLoansPage.sortChipsRowKey,
-              selectedMode: sortMode,
-              onSelectMode: (mode) {
-                unawaited(
-                  ref.read(v3SelectedLoanSortProvider.notifier).select(mode),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    ];
-
-    if (sortMode == LoanSortMode.byWho) {
-      final groups = overview.byWhoGroups;
-      for (var gIdx = 0; gIdx < groups.length; gIdx++) {
-        final group = groups[gIdx];
-        final isFolded = foldedGroups.contains(group.who);
-        final topGap = math.max(
-          0.0,
-          V3Size.chipHeight -
-              (gIdx == 0 ? 0.0 : _kSectionHitOverhang),
-        );
-
-        bodySlivers.add(
-          SliverToBoxAdapter(
-            child: Semantics(
-              sortKey: OrdinalSortKey(5.0 + gIdx * 2.0),
-              container: true,
-              explicitChildNodes: true,
+        SliverToBoxAdapter(
+          child: Semantics(
+            sortKey: const OrdinalSortKey(3.0),
+            container: true,
+            explicitChildNodes: true,
+            child: RepaintBoundary(
               child: Padding(
-                padding: EdgeInsets.only(top: topGap),
-                child: _V3AllLoansPersonGroupHeader(
-                  key: V3AllLoansPage.groupHeaderKey(group.who),
-                  group: group,
-                  isFolded: isFolded,
-                  onToggle: () {
-                    ref
-                        .read(v3FoldedLoanGroupsProvider.notifier)
-                        .toggle(group.who);
-                  },
-                ),
+                padding: const EdgeInsets.only(top: V3Space.lg),
+                child: justClosedBanner != null
+                    ? _V3JustClosedLoansCard(
+                        key: V3AllLoansPage.justClosedCardKey,
+                        entry: justClosedBanner,
+                        showCloseMore: overview.hasRunningLoans,
+                        onTapCloseMore: () => _handleOpenCloseEarly(hostContext),
+                        onTapUndo: () {
+                          final undoFn = justClosedBanner.onUndo;
+                          ref
+                              .read(v3JustClosedLoansNoticeProvider.notifier)
+                              .clear();
+                          if (undoFn != null) {
+                            unawaited(undoFn());
+                          }
+                        },
+                      )
+                    : _V3CloseEarlyCard(
+                        key: V3AllLoansPage.closeEarlyCardKey,
+                        onTapCloseEarly: () =>
+                            _handleOpenCloseEarly(hostContext),
+                      ),
               ),
             ),
           ),
-        );
-
-        if (!isFolded && group.loans.isNotEmpty) {
-          final orderedGroupLoans = justAddedLoanId == null
-              ? group.loans
-              : <LoanSummaryItem>[
-                  for (final l in group.loans)
-                    if (l.subscription.id == justAddedLoanId) l,
-                  for (final l in group.loans)
-                    if (l.subscription.id != justAddedLoanId) l,
-                ];
-          final groupBaseOrder = 5.0 + gIdx * 2.0;
-          bodySlivers.add(
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (itemContext, index) {
-                  final loan = orderedGroupLoans[index];
-                  return Semantics(
-                    sortKey: OrdinalSortKey(
-                      groupBaseOrder + (index + 1) * 0.0001,
-                    ),
-                    container: true,
-                    explicitChildNodes: true,
-                    child: RepaintBoundary(
-                      child: _V3AllLoansRow(
-                        key: V3AllLoansPage.loanRowKey(loan.subscription.id),
-                        loan: loan,
-                        isJustAdded: loan.subscription.id == justAddedLoanId,
-                        onTap: () => _handleOpenLoan(itemContext, loan),
-                      ),
-                    ),
+        ),
+        SliverToBoxAdapter(
+          child: Semantics(
+            sortKey: const OrdinalSortKey(4.0),
+            container: true,
+            explicitChildNodes: true,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                top: V3Space.pickerSectionTop - _kChipHitOverhang,
+                bottom: V3Space.sm - _kChipHitOverhang,
+              ),
+              child: _V3AllLoansSortChipsRow(
+                key: V3AllLoansPage.sortChipsRowKey,
+                selectedMode: sortMode,
+                onSelectMode: (mode) {
+                  unawaited(
+                    ref.read(v3SelectedLoanSortProvider.notifier).select(mode),
                   );
                 },
-                childCount: orderedGroupLoans.length,
-                addAutomaticKeepAlives: false,
-                addRepaintBoundaries: false,
+              ),
+            ),
+          ),
+        ),
+      ]);
+
+      if (sortMode == LoanSortMode.byWho) {
+        final groups = overview.byWhoGroups;
+        for (var gIdx = 0; gIdx < groups.length; gIdx++) {
+          final group = groups[gIdx];
+          final isFolded = foldedGroups.contains(group.who);
+          final topGap = math.max(
+            0.0,
+            V3Size.chipHeight - (gIdx == 0 ? 0.0 : _kSectionHitOverhang),
+          );
+
+          bodySlivers.add(
+            SliverToBoxAdapter(
+              child: Semantics(
+                sortKey: OrdinalSortKey(5.0 + gIdx * 2.0),
+                container: true,
+                explicitChildNodes: true,
+                child: Padding(
+                  padding: EdgeInsets.only(top: topGap),
+                  child: _V3AllLoansPersonGroupHeader(
+                    key: V3AllLoansPage.groupHeaderKey(group.who),
+                    group: group,
+                    isFolded: isFolded,
+                    onToggle: () {
+                      ref
+                          .read(v3FoldedLoanGroupsProvider.notifier)
+                          .toggle(group.who);
+                    },
+                  ),
+                ),
               ),
             ),
           );
-        }
-      }
-    } else {
-      final flatLoans = overview.sortedLoans;
-      bodySlivers.add(
-        const SliverToBoxAdapter(
-          child: SizedBox(height: V3Space.md),
-        ),
-      );
-      bodySlivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (itemContext, index) {
-              final loan = flatLoans[index];
-              return Semantics(
-                sortKey: OrdinalSortKey(5.0 + index * 0.0001),
-                container: true,
-                explicitChildNodes: true,
-                child: RepaintBoundary(
-                  child: _V3AllLoansRow(
-                    key: V3AllLoansPage.loanRowKey(loan.subscription.id),
-                    loan: loan,
-                    isJustAdded: loan.subscription.id == justAddedLoanId,
-                    onTap: () => _handleOpenLoan(itemContext, loan),
-                  ),
+
+          if (!isFolded && group.loans.isNotEmpty) {
+            final orderedGroupLoans = justAddedLoanId == null
+                ? group.loans
+                : <LoanSummaryItem>[
+                    for (final l in group.loans)
+                      if (l.subscription.id == justAddedLoanId) l,
+                    for (final l in group.loans)
+                      if (l.subscription.id != justAddedLoanId) l,
+                  ];
+            final groupBaseOrder = 5.0 + gIdx * 2.0;
+            bodySlivers.add(
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (itemContext, index) {
+                    final loan = orderedGroupLoans[index];
+                    return Semantics(
+                      sortKey: OrdinalSortKey(
+                        groupBaseOrder + (index + 1) * 0.0001,
+                      ),
+                      container: true,
+                      explicitChildNodes: true,
+                      child: RepaintBoundary(
+                        child: _V3AllLoansRow(
+                          key: V3AllLoansPage.loanRowKey(loan.subscription.id),
+                          loan: loan,
+                          isJustAdded: loan.subscription.id == justAddedLoanId,
+                          onTap: () => _handleOpenLoan(itemContext, loan),
+                        ),
+                      ),
+                    );
+                  },
+                  childCount: orderedGroupLoans.length,
+                  addAutomaticKeepAlives: false,
+                  addRepaintBoundaries: false,
                 ),
-              );
-            },
-            childCount: flatLoans.length,
-            addAutomaticKeepAlives: false,
-            addRepaintBoundaries: false,
+              ),
+            );
+          }
+        }
+      } else {
+        final flatLoans = overview.sortedLoans;
+        bodySlivers.add(
+          const SliverToBoxAdapter(
+            child: SizedBox(height: V3Space.md),
+          ),
+        );
+        bodySlivers.add(
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (itemContext, index) {
+                final loan = flatLoans[index];
+                return Semantics(
+                  sortKey: OrdinalSortKey(5.0 + index * 0.0001),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: RepaintBoundary(
+                    child: _V3AllLoansRow(
+                      key: V3AllLoansPage.loanRowKey(loan.subscription.id),
+                      loan: loan,
+                      isJustAdded: loan.subscription.id == justAddedLoanId,
+                      onTap: () => _handleOpenLoan(itemContext, loan),
+                    ),
+                  ),
+                );
+              },
+              childCount: flatLoans.length,
+              addAutomaticKeepAlives: false,
+              addRepaintBoundaries: false,
+            ),
+          ),
+        );
+      }
+    } else if (justClosedBanner != null) {
+      bodySlivers.add(
+        SliverToBoxAdapter(
+          child: Semantics(
+            sortKey: const OrdinalSortKey(2.0),
+            container: true,
+            explicitChildNodes: true,
+            child: Padding(
+              padding: const EdgeInsets.only(top: V3Space.md),
+              child: _V3JustClosedLoansCard(
+                key: V3AllLoansPage.justClosedCardKey,
+                entry: justClosedBanner,
+                showCloseMore: false,
+                onTapCloseMore: () => _handleOpenCloseEarly(hostContext),
+                onTapUndo: () {
+                  final undoFn = justClosedBanner.onUndo;
+                  ref.read(v3JustClosedLoansNoticeProvider.notifier).clear();
+                  if (undoFn != null) {
+                    unawaited(undoFn());
+                  }
+                },
+              ),
+            ),
           ),
         ),
       );
+    }
+
+    if (overview.closedLoans.isNotEmpty) {
+      final isExpanded = !overview.hasRunningLoans || _closedSectionExpanded;
+      bodySlivers.add(
+        SliverToBoxAdapter(
+          child: Semantics(
+            sortKey: const OrdinalSortKey(14.0),
+            container: true,
+            explicitChildNodes: true,
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: overview.hasRunningLoans || justClosedBanner != null
+                    ? math.max(0.0, V3Size.chipHeight - _kSectionHitOverhang)
+                    : V3Space.md,
+              ),
+              child: _V3AllLoansClosedSectionHeader(
+                key: V3AllLoansPage.closedSectionHeaderKey,
+                count: overview.closedLoans.length,
+                isFolded: !isExpanded,
+                onToggle: () {
+                  setState(() {
+                    _closedSectionExpanded = !_closedSectionExpanded;
+                  });
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      if (isExpanded) {
+        bodySlivers.add(
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (itemContext, index) {
+                final loan = overview.closedLoans[index];
+                return Semantics(
+                  sortKey: OrdinalSortKey(14.0 + (index + 1) * 0.0001),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3AllLoansClosedRow(
+                    key: V3AllLoansPage.closedLoanRowKey(loan.subscription.id),
+                    loan: loan,
+                    showDivider: index < overview.closedLoans.length - 1,
+                    onTap: () => _handleOpenLoan(itemContext, loan),
+                  ),
+                );
+              },
+              childCount: overview.closedLoans.length,
+              addAutomaticKeepAlives: false,
+              addRepaintBoundaries: false,
+            ),
+          ),
+        );
+      }
     }
 
     return V3Scaffold.slivers(
@@ -1286,6 +1394,392 @@ class _V3AllLoansRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 7. POST-CLOSE CONFIRMATION CARD (`486:19825`: `"3 loans closed"`) & CLOSED SECTION
+// =============================================================================
+
+class _V3JustClosedLoansCard extends StatelessWidget {
+  static const double _kButtonHitOverhang =
+      (V3Size.minTapTarget - V3Size.buttonSmallHeight) / 2;
+
+  final V3JustClosedLoansBannerEntry entry;
+  final bool showCloseMore;
+  final VoidCallback onTapCloseMore;
+  final VoidCallback onTapUndo;
+
+  const _V3JustClosedLoansCard({
+    super.key,
+    required this.entry,
+    required this.showCloseMore,
+    required this.onTapCloseMore,
+    required this.onTapUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final notice = entry.notice;
+    final pillShape = CoveShape.border(
+      V3Radius.chip,
+      smoothing: V3Radius.smoothing,
+    );
+
+    return DecoratedBox(
+      decoration: CoveShape.decoration(
+        V3Radius.card,
+        color: V3Colors.paper,
+        smoothing: V3Radius.smoothing,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          V3Space.md,
+          V3Space.md,
+          V3Space.md,
+          V3Space.md - _kButtonHitOverhang,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              container: true,
+              label: '${notice.title}. ${notice.body}',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      V3Icons.of(
+                        V3IconKey.tick,
+                        size: V3Size.chevron,
+                        color: V3Colors.good,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: V3Space.sm),
+                      Expanded(
+                        child: V3InlineMonoText(
+                          text: notice.title,
+                          proseStyle: V3Text.rowTitle.copyWith(
+                            color: V3Colors.ink,
+                          ),
+                          monoStyle: V3Text.monoRow.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: V3Colors.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: textScale > 1.35
+                          ? 0.0
+                          : V3Size.chevron + V3Space.sm,
+                    ),
+                    child: V3InlineMonoText(
+                      text: notice.body,
+                      proseStyle: V3Text.small.copyWith(
+                        color: V3Colors.graphite,
+                      ),
+                      monoStyle: V3Text.monoSmall.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: V3Colors.graphite,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: V3Space.cardPadding - _kButtonHitOverhang),
+            Wrap(
+              spacing: V3Space.md,
+              runSpacing: 0.0,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (showCloseMore)
+                  Semantics(
+                    key: V3AllLoansPage.justClosedCloseMoreButtonKey,
+                    button: true,
+                    enabled: true,
+                    onTap: onTapCloseMore,
+                    label: 'Close more',
+                    excludeSemantics: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: V3Size.minTapTarget,
+                        minHeight: V3Size.minTapTarget,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Material(
+                          color: V3Colors.burnt,
+                          shape: pillShape,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            customBorder: pillShape,
+                            onTap: onTapCloseMore,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: V3Size.buttonSmallHeight,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: V3Space.md,
+                                  vertical: V3Space.sm,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        'Close more',
+                                        style: V3Text.pill.copyWith(
+                                          color: V3Colors.paper,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (entry.onUndo != null)
+                  Semantics(
+                    key: V3AllLoansPage.justClosedUndoButtonKey,
+                    button: true,
+                    enabled: true,
+                    onTap: onTapUndo,
+                    label: 'Undo',
+                    excludeSemantics: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        customBorder: pillShape,
+                        onTap: onTapUndo,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: V3Size.minTapTarget,
+                            minHeight: V3Size.minTapTarget,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: V3Space.xs,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 1.0,
+                              child: Text(
+                                'Undo',
+                                style: V3Text.pill.copyWith(
+                                  color: V3Colors.graphite,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _V3AllLoansClosedSectionHeader extends StatelessWidget {
+  final int count;
+  final bool isFolded;
+  final VoidCallback onToggle;
+
+  const _V3AllLoansClosedSectionHeader({
+    super.key,
+    required this.count,
+    required this.isFolded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final stateWord = isFolded ? 'collapsed' : 'expanded';
+    final spokenLabel =
+        'Closed, $count ${count == 1 ? 'loan' : 'loans'}, $stateWord';
+
+    return Semantics(
+      button: true,
+      header: true,
+      enabled: true,
+      expanded: !isFolded,
+      onTap: onToggle,
+      label: spokenLabel,
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: V3Size.hairline,
+            color: V3Colors.ink,
+          ),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onToggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: V3Size.minTapTarget,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: V3InlineMonoText(
+                        text: 'Closed · $count',
+                        proseStyle: V3Text.cardTitle.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: V3Colors.ink,
+                        ),
+                        monoStyle: V3Text.monoAmount.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: V3Colors.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: V3Space.sm),
+                    V3Icons.of(
+                      isFolded ? V3IconKey.chevronDown : V3IconKey.chevronUp,
+                      size: V3Size.chevron,
+                      color: V3Colors.graphite,
+                      excludeFromSemantics: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _V3AllLoansClosedRow extends StatelessWidget {
+  final LoanSummaryItem loan;
+  final bool showDivider;
+  final VoidCallback onTap;
+
+  const _V3AllLoansClosedRow({
+    super.key,
+    required this.loan,
+    required this.showDivider,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final closedLabel = loan.closedHow == CommitmentClosedHow.early
+        ? 'Closed early'
+        : 'Paid off';
+    final subtitle = loan.lenderThenTypeSubtitle;
+
+    final leftColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        V3InlineMonoText(
+          text: loan.subscription.name,
+          proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+          monoStyle: V3Text.monoRow.copyWith(color: V3Colors.ink),
+        ),
+        const SizedBox(height: V3Space.xxs),
+        V3InlineMonoText(
+          text: subtitle,
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoSmall.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
+        ),
+      ],
+    );
+
+    final rightBadge = Text(
+      closedLabel,
+      style: V3Text.small.copyWith(
+        fontWeight: FontWeight.w600,
+        color: V3Colors.goodTextOnBg,
+      ),
+    );
+
+    final rowLayout = textScale > 1.35
+        ? CoveReflowRow(
+            allowStack: true,
+            trailingGap: V3Space.gridGap,
+            stackGap: V3Space.xs,
+            body: leftColumn,
+            trailing: rightBadge,
+          )
+        : Row(
+            children: [
+              Expanded(child: leftColumn),
+              const SizedBox(width: V3Space.gridGap),
+              rightBadge,
+            ],
+          );
+
+    return Semantics(
+      button: true,
+      enabled: true,
+      onTap: onTap,
+      label: '${loan.subscription.name}, $subtitle, $closedLabel',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: V3Size.minTapTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: V3Space.gridGap,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: rowLayout,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (showDivider)
+            Container(
+              height: V3Size.hairline,
+              color: V3Colors.line,
+            ),
+        ],
       ),
     );
   }

@@ -23,6 +23,7 @@ import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../income/v3_income_pickers.dart' show V3IncomeAmountField;
+import '../loans/v3_loan_celebrations.dart';
 import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../spends/budget_months.dart';
@@ -765,11 +766,52 @@ class _V3DidYouPaySheetState extends ConsumerState<V3DidYouPaySheet> {
       );
 
       if (!mounted) return;
-      _showToast(
-        message: toastMessage,
-        onUndo: mutation.undo,
-      );
+      final didFinishLoan =
+          data.isLoan && (data.paidAfter ?? 0) >= (data.totalInstallments ?? 1);
+      final container = ProviderScope.containerOf(context, listen: false);
+      final rootContext = Navigator.of(context).context;
+      final resolvedHost = widget.toastHost ?? V3ToastHost.maybeOf(context);
+
+      if (!didFinishLoan) {
+        _showToast(
+          message: toastMessage,
+          onUndo: mutation.undo,
+        );
+      }
       _finish(V3DidYouPayOutcome.markedPaid);
+
+      if (didFinishLoan) {
+        final rolledBefore = container.read(v3LoanPlanRolledClosedEmiProvider);
+        if (rootContext.mounted) {
+          await V3LoanCelebrationPresenter.presentAfterLoanClose(
+            context: rootContext,
+            container: container,
+            closedLoanIds: <String>[data.subscription.id],
+            toastHost: resolvedHost,
+          );
+        }
+        final rolledAfter = container.read(v3LoanPlanRolledClosedEmiProvider);
+        final showedPlanToast = rolledAfter > rolledBefore + 1e-6;
+        if (!showedPlanToast) {
+          if (resolvedHost != null && resolvedHost.mounted) {
+            resolvedHost.show(
+              CoveToastEntry(
+                message: toastMessage,
+                undoLabel: 'Undo',
+                onUndo: () {
+                  unawaited(mutation.undo());
+                },
+              ),
+            );
+          } else if (rootContext.mounted) {
+            showV3OrLegacyUndoToast(
+              rootContext,
+              message: toastMessage,
+              onUndo: mutation.undo,
+            );
+          }
+        }
+      }
     } finally {
       if (mounted) {
         setState(() => _busy = false);

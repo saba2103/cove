@@ -1387,6 +1387,10 @@ class LoanPlanComparison {
   /// Selected extra monthly payment (`0`, `2000`, `5000`, `10000`, ...).
   final double selectedExtra;
 
+  /// Freed monthly EMI from already-closed loans rolled into the plan via
+  /// `"Put it on <NextLoan>"` (`V3.4j` item 4; plan setting only, `0` default).
+  final double rolledClosedEmi;
+
   /// Sum of active monthly EMIs (`₹1,39,310` -> `₹1.39L`).
   final double currentMonthlyEmis;
 
@@ -1397,6 +1401,7 @@ class LoanPlanComparison {
     required this.rolledNoExtra,
     required this.activePlan,
     required this.selectedExtra,
+    this.rolledClosedEmi = 0.0,
     required this.currentMonthlyEmis,
   });
 
@@ -1434,9 +1439,11 @@ class LoanPlanComparison {
   }
 
   /// `"Loan-free by then, paying the same ₹1.39L a month."` (`486:16897`).
-  String formatRolledSamePayLine({String currencySymbol = '₹'}) =>
-      'Loan-free by then, paying the same '
-      '${formatCoveCurrency(currentMonthlyEmis, currencySymbol, compact: true)} a month.';
+  String formatRolledSamePayLine({String currencySymbol = '₹'}) {
+    final totalSamePay = currentMonthlyEmis + math.max(0.0, rolledClosedEmi);
+    return 'Loan-free by then, paying the same '
+        '${formatCoveCurrency(totalSamePay, currencySymbol, compact: true)} a month.';
+  }
 
   /// Extra chip caption (`"+₹2K a month: loan-free Jan ’28, 2 more months sooner."`, `wave1.js:58`).
   String? formatExtraImpactLine({String currencySymbol = '₹'}) {
@@ -1462,6 +1469,7 @@ class LoanPlanComparison {
           rolledNoExtra == other.rolledNoExtra &&
           activePlan == other.activePlan &&
           areSameMoneyAmounts(selectedExtra, other.selectedExtra) &&
+          areSameMoneyAmounts(rolledClosedEmi, other.rolledClosedEmi) &&
           areSameMoneyAmounts(currentMonthlyEmis, other.currentMonthlyEmis);
 
   @override
@@ -1472,6 +1480,7 @@ class LoanPlanComparison {
         rolledNoExtra,
         activePlan,
         moneyAmountInPaise(selectedExtra),
+        moneyAmountInPaise(rolledClosedEmi),
         moneyAmountInPaise(currentMonthlyEmis),
       );
 }
@@ -1484,6 +1493,7 @@ LoanPlanComparison computeLoanPlanComparison({
   required String anchorMonth,
   LoanPlanStrategy preferredStrategy = LoanPlanStrategy.smallestFirst,
   double selectedExtra = 0.0,
+  double rolledClosedEmi = 0.0,
 }) {
   final active = runningLoans.where((l) => l.isRunning).toList(growable: false);
   final costliestAvailable = canUseCostliestFirstPlan(active);
@@ -1497,6 +1507,9 @@ LoanPlanComparison computeLoanPlanComparison({
     monthlyPaise += moneyAmountInPaise(l.monthlyEmi);
   }
 
+  final cleanRolled = math.max(0.0, rolledClosedEmi);
+  final cleanExtra = math.max(0.0, selectedExtra);
+
   final baseline = computeLoanPlan(
     runningLoans: active,
     anchorMonth: anchorMonth,
@@ -1507,17 +1520,16 @@ LoanPlanComparison computeLoanPlanComparison({
   final rolled = computeLoanPlan(
     runningLoans: active,
     anchorMonth: anchorMonth,
-    extra: 0.0,
+    extra: cleanRolled,
     roll: true,
     strategy: strategy,
   );
-  final cleanExtra = math.max(0.0, selectedExtra);
   final withExtra = moneyAmountInPaise(cleanExtra) == 0
       ? rolled
       : computeLoanPlan(
           runningLoans: active,
           anchorMonth: anchorMonth,
-          extra: cleanExtra,
+          extra: cleanRolled + cleanExtra,
           roll: true,
           strategy: strategy,
         );
@@ -1529,6 +1541,7 @@ LoanPlanComparison computeLoanPlanComparison({
     rolledNoExtra: rolled,
     activePlan: withExtra,
     selectedExtra: paiseToRupees(moneyAmountInPaise(cleanExtra)),
+    rolledClosedEmi: paiseToRupees(moneyAmountInPaise(cleanRolled)),
     currentMonthlyEmis: paiseToRupees(monthlyPaise),
   );
 }
@@ -1885,6 +1898,7 @@ LoansOverviewSummary computeLoansOverview({
   LoanSortMode sortMode = LoanSortMode.byWho,
   LoanPlanStrategy planStrategy = LoanPlanStrategy.smallestFirst,
   double selectedExtra = 0.0,
+  double rolledClosedEmi = 0.0,
   String viewerLabel = 'You',
   String partnerLabel = 'Ancy',
   Duration? timeZoneOffset,
@@ -1971,6 +1985,7 @@ LoansOverviewSummary computeLoansOverview({
     anchorMonth: todayMonth,
     preferredStrategy: planStrategy,
     selectedExtra: selectedExtra,
+    rolledClosedEmi: rolledClosedEmi,
   );
 
   // Coming up in `todayMonth` + shared missed-loan evaluation (`V3.4b` item 7).
@@ -2040,5 +2055,532 @@ LoansOverviewSummary computeLoansOverview({
     comingUpGroups: comingUpGroups,
     oldestMissedLoan: dueSnapshot.oldestMissedLoan,
     missedLoanCount: dueSnapshot.missedLoanCount,
+  );
+}
+
+// =============================================================================
+// CLOSE EARLY SHEET, AFTER-CLOSING CARD & CELEBRATIONS (`V3.4j`)
+// =============================================================================
+
+/// Formats `"From November, ₹12,000 more stays with you every month."`
+/// (`Figma 486:19704` & `money.js:269`).
+String formatCloseEarlyNextMonthLine({
+  required DateTime closedOn,
+  required double freedMonthlyAmount,
+  String currencySymbol = '₹',
+}) {
+  final nextMonthKey = addCommitmentMonths(formatCommitmentMonthKey(closedOn), 1);
+  final parsedNext = parseCommitmentMonthKey(nextMonthKey);
+  final nextMonthFull = fullSpendMonthName(parsedNext.month);
+  final formattedAmt = formatCoveCurrency(
+    freedMonthlyAmount,
+    currencySymbol,
+    compact: false,
+  );
+  return 'From $nextMonthFull, $formattedAmt more stays with you every month.';
+}
+
+String _stripTrailingEmiSuffix(String rawName) {
+  final trimmed = rawName.trim();
+  final stripped = trimmed
+      .replaceFirst(RegExp(r'\s+EMIs?$', caseSensitive: false), '')
+      .trim();
+  return stripped.isNotEmpty ? stripped : trimmed;
+}
+
+String _joinHumanLoanNames(List<String> names) {
+  if (names.isEmpty) return '';
+  if (names.length == 1) return names.single;
+  if (names.length == 2) return '${names[0]} and ${names[1]}';
+  if (names.length == 3) return '${names[0]}, ${names[1]} and ${names[2]}';
+  final extra = names.length - 2;
+  return '${names[0]}, ${names[1]} and $extra more';
+}
+
+/// Post-close confirmation card model on All loans (`Figma 486:19708` /
+/// `486:19825` `"3 loans closed"` & `money.js:189`).
+@immutable
+class JustClosedLoansNotice {
+  final List<String> closedIds;
+  final List<String> closedNames;
+  final double freedMonthlyAmount;
+  final DateTime closedOn;
+  final String currencySymbol;
+
+  JustClosedLoansNotice({
+    required List<String> closedIds,
+    required List<String> closedNames,
+    required this.freedMonthlyAmount,
+    required this.closedOn,
+    this.currencySymbol = '₹',
+  })  : closedIds = List<String>.unmodifiable(closedIds),
+        closedNames = List<String>.unmodifiable(closedNames);
+
+  int get count => closedIds.length;
+
+  /// `"3 loans closed"` / `"1 loan closed"` (`486:19832`).
+  String get title => '$count ${count == 1 ? 'loan' : 'loans'} closed';
+
+  /// `"iPhone, Sofa and Watch are off your list. ₹12,000 more stays with you every month from November."`
+  /// (`486:19833`).
+  String get body {
+    final nextMonthKey =
+        addCommitmentMonths(formatCommitmentMonthKey(closedOn), 1);
+    final nextMonthFull =
+        fullSpendMonthName(parseCommitmentMonthKey(nextMonthKey).month);
+    final formattedAmt = formatCoveCurrency(
+      freedMonthlyAmount,
+      currencySymbol,
+      compact: false,
+    );
+    if (closedNames.isEmpty) {
+      return '$formattedAmt more stays with you every month from $nextMonthFull.';
+    }
+    if (closedNames.length == 1) {
+      return '${closedNames.single} is off your list. '
+          '$formattedAmt more stays with you every month from $nextMonthFull.';
+    }
+    final shortNames =
+        closedNames.map(_stripTrailingEmiSuffix).toList(growable: false);
+    final joined = _joinHumanLoanNames(shortNames);
+    return '$joined are off your list. '
+        '$formattedAmt more stays with you every month from $nextMonthFull.';
+  }
+
+  /// Short `3.2 s` toast copy (`"3 loans closed"` / `"iPhone EMI closed"`).
+  String get toastMessage =>
+      closedNames.length == 1 ? '${closedNames.single} closed' : title;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JustClosedLoansNotice &&
+          listEquals(closedIds, other.closedIds) &&
+          listEquals(closedNames, other.closedNames) &&
+          areSameMoneyAmounts(freedMonthlyAmount, other.freedMonthlyAmount) &&
+          closedOn == other.closedOn &&
+          currencySymbol == other.currencySymbol;
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(closedIds),
+        Object.hashAll(closedNames),
+        moneyAmountInPaise(freedMonthlyAmount),
+        closedOn,
+        currencySymbol,
+      );
+}
+
+/// Worked-out view data for the whole-page `"Loan closed"` celebration
+/// (`V3.4j` item 4; Figma `486:21137` & `wave1.js:77-96`).
+@immutable
+class LoanClosedCelebrationData {
+  /// Hero closed loan ID (when several loans close together, the one with the
+  /// biggest freed monthly EMI).
+  final String closedLoanId;
+
+  final String closedLoanName;
+
+  /// All loan IDs closed in this close action (`1` when single, `N` when batch)
+  /// so marking seen marks the entire batch once (`V3.4j` item 4).
+  final List<String> allBatchClosedIds;
+
+  /// Canonical `'YYYY-MM'` month in which the loan closed (`'2026-12'`).
+  final String closedMonth;
+
+  final int paidInstallments;
+  final int totalInstallments;
+
+  /// Freed monthly EMI of the hero loan (`₹3,974` on `486:21147`).
+  final double freedMonthlyEmi;
+
+  /// Total monthly EMI freed across all loans closed in this action (equals
+  /// [freedMonthlyEmi] when closing 1 loan; equals the batch sum when closing
+  /// several together so `"Put it on <NextLoan>"` rolls the full freed amount).
+  final double batchFreedMonthlyEmi;
+
+  final String nextLoanId;
+  final String nextLoanName;
+  final int nextLoanMonthsSooner;
+  final int remainingLoanCount;
+  final String currencySymbol;
+
+  LoanClosedCelebrationData({
+    required this.closedLoanId,
+    required this.closedLoanName,
+    required List<String> allBatchClosedIds,
+    required this.closedMonth,
+    required this.paidInstallments,
+    required this.totalInstallments,
+    required this.freedMonthlyEmi,
+    required this.batchFreedMonthlyEmi,
+    required this.nextLoanId,
+    required this.nextLoanName,
+    required this.nextLoanMonthsSooner,
+    required this.remainingLoanCount,
+    this.currencySymbol = '₹',
+  }) : allBatchClosedIds = List<String>.unmodifiable(allBatchClosedIds);
+
+  /// `"LOAN CLOSED · DEC ’26"` (`486:21145`).
+  String get eyebrow =>
+      'LOAN CLOSED · ${formatShortLoanMonthYear(closedMonth).toUpperCase()}';
+
+  /// `"AC instalment is done"` (`486:21146`).
+  String get title => '$closedLoanName is done';
+
+  /// `"12 of 12 EMIs paid. ₹3,974 a month is free now."` (`486:21147`).
+  String get proofLine {
+    final unit = totalInstallments == 1 ? 'EMI' : 'EMIs';
+    final amt = formatCoveCurrency(
+      freedMonthlyEmi,
+      currencySymbol,
+      compact: false,
+    );
+    return '$paidInstallments of $totalInstallments $unit paid. $amt a month is free now.';
+  }
+
+  /// `"Put it on the next loan?"` (`486:21149`).
+  String get cardTitle => 'Put it on the next loan?';
+
+  /// `"Merchant loan closes 3 months sooner. Same money, one loan fewer."` (`486:21150`).
+  String get cardBody {
+    final unit = nextLoanMonthsSooner == 1 ? 'month' : 'months';
+    return '$nextLoanName closes $nextLoanMonthsSooner $unit sooner. '
+        'Same money, one loan fewer.';
+  }
+
+  /// `"Put it on Merchant loan"` (`486:21152`).
+  String get putItOnButtonLabel => 'Put it on $nextLoanName';
+
+  /// `"Keep it free"` (`486:21154`).
+  String get keepItFreeButtonLabel => 'Keep it free';
+
+  /// `"18 loans left"` (`486:21155`).
+  String get remainingLoansLabel =>
+      '$remainingLoanCount ${remainingLoanCount == 1 ? 'loan' : 'loans'} left';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LoanClosedCelebrationData &&
+          closedLoanId == other.closedLoanId &&
+          closedLoanName == other.closedLoanName &&
+          listEquals(allBatchClosedIds, other.allBatchClosedIds) &&
+          closedMonth == other.closedMonth &&
+          paidInstallments == other.paidInstallments &&
+          totalInstallments == other.totalInstallments &&
+          areSameMoneyAmounts(freedMonthlyEmi, other.freedMonthlyEmi) &&
+          areSameMoneyAmounts(
+            batchFreedMonthlyEmi,
+            other.batchFreedMonthlyEmi,
+          ) &&
+          nextLoanId == other.nextLoanId &&
+          nextLoanName == other.nextLoanName &&
+          nextLoanMonthsSooner == other.nextLoanMonthsSooner &&
+          remainingLoanCount == other.remainingLoanCount &&
+          currencySymbol == other.currencySymbol;
+
+  @override
+  int get hashCode => Object.hash(
+        closedLoanId,
+        closedLoanName,
+        Object.hashAll(allBatchClosedIds),
+        closedMonth,
+        paidInstallments,
+        totalInstallments,
+        moneyAmountInPaise(freedMonthlyEmi),
+        moneyAmountInPaise(batchFreedMonthlyEmi),
+        nextLoanId,
+        nextLoanName,
+        nextLoanMonthsSooner,
+        remainingLoanCount,
+        currencySymbol,
+      );
+}
+
+/// Pure calculation of [LoanClosedCelebrationData] (`V3.4j` item 4):
+/// - Returns `null` if [closedLoans] or [remainingRunningLoans] is empty
+///   (`remainingRunningLoans.isEmpty` triggers [LoanFreeCelebrationData] instead).
+/// - When several loans are closed together, selects the closed loan with the
+///   **biggest freed monthly EMI** (`monthlyEmi` descending; tie-breaking by
+///   `leftToPay` descending, then original order).
+/// - Suggests [nextLoan] according to [planStrategy] (`Smallest first` by
+///   `leftToPay` ascending; `Costliest first` by `effectiveInterestRate`
+///   descending when every remaining running loan has a rate, else falling back
+///   to `Smallest first`).
+LoanClosedCelebrationData? computeLoanClosedCelebrationData({
+  required Iterable<LoanSummaryItem> closedLoans,
+  required Iterable<LoanSummaryItem> remainingRunningLoans,
+  required String closedMonth,
+  LoanPlanStrategy planStrategy = LoanPlanStrategy.smallestFirst,
+  String currencySymbol = '₹',
+}) {
+  parseCommitmentMonthKey(closedMonth);
+  final closedList = closedLoans.toList(growable: false);
+  final remaining =
+      remainingRunningLoans.where((l) => l.isRunning).toList(growable: false);
+  if (closedList.isEmpty || remaining.isEmpty) {
+    return null;
+  }
+
+  // Pick biggest freed monthly EMI (`V3.4j` item 4).
+  var hero = closedList.first;
+  var batchFreedPaise = 0;
+  for (final c in closedList) {
+    final cEmiP = moneyAmountInPaise(c.monthlyEmi);
+    batchFreedPaise += cEmiP;
+    final heroEmiP = moneyAmountInPaise(hero.monthlyEmi);
+    if (cEmiP > heroEmiP ||
+        (cEmiP == heroEmiP &&
+            moneyAmountInPaise(c.leftToPay) >
+                moneyAmountInPaise(hero.leftToPay))) {
+      hero = c;
+    }
+  }
+
+  final useCostliest = planStrategy == LoanPlanStrategy.costliestFirst &&
+      canUseCostliestFirstPlan(remaining);
+  final indexedRemaining = <(int, LoanSummaryItem)>[
+    for (var i = 0; i < remaining.length; i++) (i, remaining[i]),
+  ];
+  indexedRemaining.sort((a, b) {
+    if (useCostliest) {
+      final rA = a.$2.effectiveInterestRate ?? 0.0;
+      final rB = b.$2.effectiveInterestRate ?? 0.0;
+      final rateCmp = rB.compareTo(rA);
+      if (rateCmp != 0) return rateCmp;
+    }
+    final balCmp = moneyAmountInPaise(a.$2.leftToPay)
+        .compareTo(moneyAmountInPaise(b.$2.leftToPay));
+    if (balCmp != 0) return balCmp;
+    return a.$1.compareTo(b.$1);
+  });
+
+  final nextLoan = indexedRemaining.first.$2;
+  final nextBalPaise = moneyAmountInPaise(nextLoan.leftToPay);
+  final nextEmiPaise = moneyAmountInPaise(nextLoan.monthlyEmi);
+  final heroEmiPaise = moneyAmountInPaise(hero.monthlyEmi);
+  final combinedPacePaise = nextEmiPaise + heroEmiPaise;
+  final monthsWithRoll = combinedPacePaise > 0
+      ? math.max(1, (nextBalPaise / combinedPacePaise).ceil())
+      : nextLoan.leftInstallments;
+  final sooner = math.max(1, nextLoan.leftInstallments - monthsWithRoll);
+
+  final effectivePaid = hero.closedHow == CommitmentClosedHow.paidOff
+      ? hero.totalInstallments
+      : hero.paidInstallments.clamp(0, hero.totalInstallments);
+
+  return LoanClosedCelebrationData(
+    closedLoanId: hero.subscription.id,
+    closedLoanName: hero.subscription.name,
+    allBatchClosedIds: <String>[
+      for (final c in closedList) c.subscription.id,
+    ],
+    closedMonth: closedMonth,
+    paidInstallments: effectivePaid,
+    totalInstallments: hero.totalInstallments,
+    freedMonthlyEmi: hero.monthlyEmi,
+    batchFreedMonthlyEmi: paiseToRupees(batchFreedPaise),
+    nextLoanId: nextLoan.subscription.id,
+    nextLoanName: nextLoan.subscription.name,
+    nextLoanMonthsSooner: sooner,
+    remainingLoanCount: remaining.length,
+    currencySymbol: currencySymbol,
+  );
+}
+
+/// Monthly compounding projection at `8%` annual rate (`03-rules-and-maths.md:88`
+/// & `charts.js:266` `projection(w0, sip, months, rate = 0.08)`):
+/// `round(w0 * (1 + r)^m + sip * (((1 + r)^m - 1) / r))`, where `r = annualRate / 12`.
+double computeSavingsMonthlyCompounding({
+  double initialWorth = 0.0,
+  required double monthlySip,
+  required int months,
+  double annualRate = 0.08,
+}) {
+  if (months <= 0) return math.max(0.0, initialWorth);
+  final w0 = math.max(0.0, initialWorth);
+  final sip = math.max(0.0, monthlySip);
+  if (annualRate <= 0) {
+    return (w0 + sip * months).roundToDouble();
+  }
+  final r = annualRate / 12.0;
+  final factor = math.pow(1.0 + r, months).toDouble();
+  final raw = w0 * factor + sip * ((factor - 1.0) / r);
+  return (raw + 0.5 + 1e-9).floorToDouble();
+}
+
+/// Worked-out view data for the whole-page `"Loan-free"` celebration
+/// (`V3.4j` item 5; Figma `486:23646` & `wave3.js:6-11`).
+@immutable
+class LoanFreeCelebrationData {
+  /// Deterministic key across the paid-off loans so the milestone is shown once.
+  final String milestoneKey;
+
+  /// Canonical `'YYYY-MM'` month in which the household became loan-free.
+  final String closedMonth;
+
+  /// Total count of paid-off / closed household loans (`19` on `486:23657`).
+  final int totalLoansPaidOff;
+
+  /// Total monthly EMIs freed across those loans (`₹1,39,310` on `486:23657`).
+  final double totalMonthlyFreed;
+
+  /// `round(totalMonthlyFreed / 2)` (`₹69,655` on `486:23660`).
+  final double halfMonthlyAmount;
+
+  /// 5-year (`60` months) `8%` compounding projection of [halfMonthlyAmount]
+  /// (`₹51,18,030` -> `₹51.2L` on `486:23660`).
+  final double fiveYearProjectionAmount;
+
+  /// `true` when Phase 6 savings goals exist (`v3SavingsGoalsProvider.isNotEmpty`),
+  /// showing the `"Give it a job"` card; `false` in Phase 4 when no goals exist
+  /// yet, omitting the card cleanly (`V3.4j` item 5).
+  final bool hasGoals;
+
+  final bool hasPartner;
+  final String partnerName;
+  final String currencySymbol;
+
+  const LoanFreeCelebrationData({
+    required this.milestoneKey,
+    required this.closedMonth,
+    required this.totalLoansPaidOff,
+    required this.totalMonthlyFreed,
+    required this.halfMonthlyAmount,
+    required this.fiveYearProjectionAmount,
+    required this.hasGoals,
+    this.hasPartner = true,
+    this.partnerName = 'Ancy',
+    this.currencySymbol = '₹',
+  });
+
+  /// `"LOAN-FREE · AUG 2029"` (`486:23655`).
+  String get eyebrow =>
+      'LOAN-FREE · ${formatLoanMonthFullYear(closedMonth).toUpperCase()}';
+
+  /// `"You’re loan-free"` (`486:23656`).
+  String get title => 'You’re loan-free';
+
+  /// `"All 19 loans paid off. ₹1,39,310 a month is yours again."` (`486:23657`).
+  String get proofLine {
+    final amt = formatCoveCurrency(
+      totalMonthlyFreed,
+      currencySymbol,
+      compact: false,
+    );
+    if (totalLoansPaidOff <= 1) {
+      return '1 loan paid off. $amt a month is yours again.';
+    }
+    return 'All $totalLoansPaidOff loans paid off. $amt a month is yours again.';
+  }
+
+  /// `"Give it a job"` (`486:23659`).
+  String get cardTitle => 'Give it a job';
+
+  /// `"Put half, ₹69,655, into savings. In five years that’s about ₹51.2L."` (`486:23660`).
+  String get cardBody {
+    final halfStr = formatCoveCurrency(
+      halfMonthlyAmount,
+      currencySymbol,
+      compact: false,
+    );
+    final projShort = formatCoveCurrency(
+      fiveYearProjectionAmount,
+      currencySymbol,
+      compact: true,
+    );
+    return 'Put half, $halfStr, into savings. In five years that’s about $projShort.';
+  }
+
+  /// `"Save half"` (`486:23662`).
+  String get saveHalfButtonLabel => 'Save half';
+
+  /// `"Decide on payday"` (`486:23664`).
+  String get decideOnPaydayButtonLabel => 'Decide on payday';
+
+  /// `"Ancy sees this too."` (`486:23665`; `null` when `!hasPartner`).
+  String? get partnerFootnote {
+    if (!hasPartner) return null;
+    final clean = partnerName.trim().isNotEmpty ? partnerName.trim() : 'Ancy';
+    return '$clean sees this too.';
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LoanFreeCelebrationData &&
+          milestoneKey == other.milestoneKey &&
+          closedMonth == other.closedMonth &&
+          totalLoansPaidOff == other.totalLoansPaidOff &&
+          areSameMoneyAmounts(totalMonthlyFreed, other.totalMonthlyFreed) &&
+          areSameMoneyAmounts(halfMonthlyAmount, other.halfMonthlyAmount) &&
+          areSameMoneyAmounts(
+            fiveYearProjectionAmount,
+            other.fiveYearProjectionAmount,
+          ) &&
+          hasGoals == other.hasGoals &&
+          hasPartner == other.hasPartner &&
+          partnerName == other.partnerName &&
+          currencySymbol == other.currencySymbol;
+
+  @override
+  int get hashCode => Object.hash(
+        milestoneKey,
+        closedMonth,
+        totalLoansPaidOff,
+        moneyAmountInPaise(totalMonthlyFreed),
+        moneyAmountInPaise(halfMonthlyAmount),
+        moneyAmountInPaise(fiveYearProjectionAmount),
+        hasGoals,
+        hasPartner,
+        partnerName,
+        currencySymbol,
+      );
+}
+
+/// Pure calculation of [LoanFreeCelebrationData] (`V3.4j` item 5), returning
+/// `null` if any running loan remains or if [allHouseholdLoans] is empty.
+LoanFreeCelebrationData? computeLoanFreeCelebrationData({
+  required Iterable<LoanSummaryItem> allHouseholdLoans,
+  required String closedMonth,
+  required bool hasGoals,
+  bool hasPartner = true,
+  String partnerName = 'Ancy',
+  String currencySymbol = '₹',
+}) {
+  parseCommitmentMonthKey(closedMonth);
+  final loans = allHouseholdLoans.toList(growable: false);
+  if (loans.isEmpty || loans.any((l) => l.isRunning)) {
+    return null;
+  }
+
+  var totalMonthlyPaise = 0;
+  final ids = <String>[];
+  for (final l in loans) {
+    totalMonthlyPaise += moneyAmountInPaise(l.monthlyEmi);
+    ids.add(l.subscription.id);
+  }
+  ids.sort();
+
+  final totalMonthly = paiseToRupees(totalMonthlyPaise);
+  final halfWholeRupees = ((totalMonthly / 2.0) + 0.5 + 1e-9).floorToDouble();
+  final fiveYear = computeSavingsMonthlyCompounding(
+    initialWorth: 0.0,
+    monthlySip: halfWholeRupees,
+    months: 60,
+  );
+
+  return LoanFreeCelebrationData(
+    milestoneKey: ids.join(','),
+    closedMonth: closedMonth,
+    totalLoansPaidOff: loans.length,
+    totalMonthlyFreed: totalMonthly,
+    halfMonthlyAmount: halfWholeRupees,
+    fiveYearProjectionAmount: fiveYear,
+    hasGoals: hasGoals,
+    hasPartner: hasPartner,
+    partnerName: partnerName,
+    currencySymbol: currencySymbol,
   );
 }

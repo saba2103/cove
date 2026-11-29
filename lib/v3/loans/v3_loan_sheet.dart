@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +34,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'loan_page_helpers.dart';
 import 'loan_sheet_helpers.dart';
+import 'v3_close_early_page.dart';
 import 'v3_loan_detail_sheets.dart';
 import 'v3_loan_pickers.dart';
 
@@ -264,19 +264,11 @@ Future<bool> openEditLoan(
   if (action == V3EditLoanAction.closeEarly) {
     if (onOpenCloseEarly != null) {
       onOpenCloseEarly(target.id);
-    } else if ((isDebugBuildOverride ?? kDebugMode) && context.mounted) {
-      await V3Sheet.show<void>(
-        context: context,
-        builder: (sheetContext) => V3Sheet(
-          key: V3LoanSheet.closeEarlyDebugStubSheetKey,
-          title: 'Close early',
-          onDismiss: () => Navigator.of(sheetContext).pop(),
-          child: V3Button.secondary(
-            label: 'Close',
-            expand: true,
-            onPressed: () => Navigator.of(sheetContext).pop(),
-          ),
-        ),
+    } else if (context.mounted) {
+      await V3CloseEarlyPage.push(
+        context,
+        initialPickedIds: <String>{target.id},
+        toastHost: resolvedHost,
       );
     }
     return true;

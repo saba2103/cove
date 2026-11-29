@@ -1170,6 +1170,50 @@ class CommitmentMutationResult {
   Future<void> undo() => onUndo();
 }
 
+/// Result of closing one or more loans early in a batch (`V3.4j` item 2).
+class CloseEarlyBatchMutationResult {
+  final List<String> closedSubscriptionIds;
+  final Future<void> Function() onUndo;
+
+  CloseEarlyBatchMutationResult({
+    required List<String> closedSubscriptionIds,
+    required this.onUndo,
+  }) : closedSubscriptionIds =
+            List<String>.unmodifiable(closedSubscriptionIds);
+
+  int get count => closedSubscriptionIds.length;
+  bool get didCloseAny => closedSubscriptionIds.isNotEmpty;
+
+  Future<void> undo() => onUndo();
+}
+
+/// Pure rule (`V3.4j` item 2): returns `true` when [subscription] was closed
+/// early (`closedHow == 'early'`) on the **same local calendar day** as [now],
+/// enabling the `"Reopen"` action on the closed loan's page within that day.
+bool canReopenLoanClosedEarlyOnSameDay({
+  required LocalSubscription subscription,
+  required DateTime now,
+  Duration? timeZoneOffset,
+}) {
+  final how = CommitmentClosedHow.tryFromWire(subscription.closedHow);
+  if (how != CommitmentClosedHow.early) return false;
+  final closedAt = subscription.closedAt;
+  if (closedAt == null) return false;
+
+  final today = resolveCommitmentToday(now, timeZoneOffset: timeZoneOffset);
+  final alignedClosed = alignCommitmentDateZone(
+    closedAt,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+  );
+  final closedDay = DateTime(
+    alignedClosed.year,
+    alignedClosed.month,
+    alignedClosed.day,
+  );
+  return closedDay == today;
+}
+
 /// Per-session cycle keys (`'${subscriptionId}_${dueOn}'`) whose auto-mark was
 /// explicitly undone by the user via `"Marked N as paid · Undo"` so `V3Shell`
 /// does not immediately re-mark them on the next rebuild.
@@ -3017,6 +3061,102 @@ class CommitmentsController {
         final undoNow = _monotonicTimestampAfter(nowUtc, subscriptionId: id);
         await _applySubscriptionWrite(
           previous: closedRow,
+          next: existing,
+          updatedAtUtc: undoNow,
+          actorId: _resolveActorId(),
+        );
+      },
+    );
+  }
+
+  /// Closes one or more loans early in one confirmed batch (`V3.4j` item 2),
+  /// delegating each loan write to `V3.4a`'s [closeCommitment] with
+  /// [CommitmentClosedHow.early]:
+  /// - Sets `isActive = false`, `closedAt`, and `closedHow = 'early'` on each
+  ///   loan (so v2 sees the loans as inactive).
+  /// - Writes **no** payment records for the skipped future months and leaves
+  ///   existing paid history untouched and read-only.
+  /// - Returns a [CloseEarlyBatchMutationResult] whose `.undo()` reopens every
+  ///   loan in reverse order.
+  Future<CloseEarlyBatchMutationResult> closeLoansEarly({
+    required List<String> ids,
+    DateTime? closedAtOverride,
+    DateTime? nowOverride,
+  }) async {
+    if (ids.isEmpty) {
+      return CloseEarlyBatchMutationResult(
+        closedSubscriptionIds: const <String>[],
+        onUndo: () async {},
+      );
+    }
+
+    final uniqueIds = <String>[];
+    final seen = <String>{};
+    for (final id in ids) {
+      if (id.isNotEmpty && seen.add(id)) {
+        uniqueIds.add(id);
+      }
+    }
+
+    final mutations = <CommitmentMutationResult>[];
+    for (final id in uniqueIds) {
+      final mut = await closeCommitment(
+        id: id,
+        how: CommitmentClosedHow.early,
+        closedAtOverride: closedAtOverride,
+        nowOverride: nowOverride,
+      );
+      mutations.add(mut);
+    }
+
+    return CloseEarlyBatchMutationResult(
+      closedSubscriptionIds: uniqueIds,
+      onUndo: () async {
+        for (var i = mutations.length - 1; i >= 0; i--) {
+          await mutations[i].undo();
+        }
+      },
+    );
+  }
+
+  /// Reopens a loan that was closed early on the same day (`V3.4j` item 2:
+  /// *"from the closed loan's page 'Reopen' within the same day"*), restoring
+  /// `isActive = true`, `closedAt = null`, and `closedHow = null` while keeping
+  /// all existing payment records intact. Calling `.undo()` re-closes it.
+  Future<CommitmentMutationResult> reopenClosedLoan({
+    required String id,
+    DateTime? nowOverride,
+  }) async {
+    final existing = await _db.getSubscriptionById(id);
+    if (existing == null) {
+      throw StateError('Commitment $id not found.');
+    }
+    final actorId = _resolveActorId();
+    final nowUtc = _monotonicTimestampAfter(
+      existing.closedAt ?? existing.createdAt,
+      nowOverride: nowOverride,
+      subscriptionId: id,
+    );
+
+    final reopenedRow = existing.copyWith(
+      isActive: true,
+      closedAt: const Value<DateTime?>(null),
+      closedHow: const Value<String?>(null),
+    );
+
+    await _applySubscriptionWrite(
+      previous: existing,
+      next: reopenedRow,
+      updatedAtUtc: nowUtc,
+      actorId: actorId,
+    );
+
+    return CommitmentMutationResult(
+      subscriptionId: id,
+      onUndo: () async {
+        final undoNow = _monotonicTimestampAfter(nowUtc, subscriptionId: id);
+        await _applySubscriptionWrite(
+          previous: reopenedRow,
           next: existing,
           updatedAtUtc: undoNow,
           actorId: _resolveActorId(),

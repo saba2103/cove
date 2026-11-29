@@ -266,6 +266,9 @@ void main() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     SharedPreferences.setMockInitialValues(<String, Object>{});
     V3AutoPaymentOpenGate.resetTestState();
+    V3LoanCelebrationPresenter.resetTestState();
+    V3SeenLoanClosedIdsNotifier.resetTestState();
+    V3SeenLoanFreeKeysNotifier.resetTestState();
   });
 
   group('V3LoanPage — Three payment styles & Phase 5 omissions (#1, #2, #4)', () {
@@ -1063,6 +1066,11 @@ void main() {
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 
           await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
+          await tester.pumpAndSettle();
+
+          // Last running loan paid off -> Loan-free celebration appears once (V3.4j):
+          expect(find.byType(V3LoanFreeCelebrationPage), findsOneWidget);
+          await tester.tap(find.byKey(V3LoanFreeCelebrationPage.backButtonKey));
           await tester.pumpAndSettle();
 
           expect(find.text('12 OF 12 PAID', findRichText: true), findsOneWidget);

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +31,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'loan_page_helpers.dart';
+import 'v3_close_early_page.dart';
 import 'v3_loan_detail_sheets.dart';
 import 'v3_loan_sheet.dart';
 
@@ -122,6 +122,8 @@ class V3LoanPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loan_details_section');
   static const ValueKey<String> closeEarlyLinkKey =
       ValueKey<String>('v3_loan_close_early_link');
+  static const ValueKey<String> reopenButtonKey =
+      ValueKey<String>('v3_loan_reopen_button');
   static const ValueKey<String> editLoanDebugStubSheetKey =
       ValueKey<String>('v3_loan_edit_stub_sheet');
   static const ValueKey<String> closeEarlyDebugStubSheetKey =
@@ -209,8 +211,6 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
 
   ScrollController get _effectiveScrollController =>
       widget.scrollController ?? _fallbackScrollController;
-
-  bool get _effectiveDebugMode => widget.isDebugBuildOverride ?? kDebugMode;
 
   @override
   void dispose() {
@@ -393,20 +393,38 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
       widget.onOpenCloseEarly!(loan);
       return;
     }
-    if (!_effectiveDebugMode) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => V3Sheet(
-        key: V3LoanPage.closeEarlyDebugStubSheetKey,
-        capsLabel: loan.subscription.name.toUpperCase(),
-        title: 'Close early',
-        onDismiss: () => Navigator.of(sheetContext).pop(),
-        child: V3Button.secondary(
-          label: 'Close',
-          expand: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-        ),
-      ),
+    final toastHost =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    await V3CloseEarlyPage.push(
+      context,
+      initialPickedIds: <String>{loan.subscription.id},
+      hasBottomNav: widget.hasBottomNav,
+      toastHost: toastHost,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
+  }
+
+  Future<void> _handleReopenClosedLoan(
+    BuildContext context,
+    LocalSubscription sub,
+  ) async {
+    final now = ref.read(homeClockNowProvider);
+    final controller = ref.read(commitmentsControllerProvider);
+    final mut = await controller.reopenClosedLoan(
+      id: sub.id,
+      nowOverride: now,
+    );
+    await ref
+        .read(v3LoanEarlyPayoffAmountsProvider.notifier)
+        .removeIds(<String>[sub.id]);
+    ref
+        .read(v3JustClosedLoansNoticeProvider.notifier)
+        .clearIfLoanReopened(sub.id);
+    if (!context.mounted) return;
+    _showToast(
+      context,
+      message: 'Reopened ${sub.name}',
+      onUndo: mut.undo,
     );
   }
 
@@ -1047,6 +1065,23 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
                       label: 'Close it early',
                       monoFigures: false,
                       onTap: () => _handleOpenCloseEarly(hostContext, data.loan),
+                    ),
+                  ),
+                ] else if (canReopenLoanClosedEarlyOnSameDay(
+                  subscription: resolvedSub,
+                  now: now,
+                  timeZoneOffset: tzOffset,
+                )) ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _V3LoanQuietArrowLink(
+                      key: V3LoanPage.reopenButtonKey,
+                      label: 'Reopen',
+                      monoFigures: false,
+                      onTap: () => _handleReopenClosedLoan(
+                        hostContext,
+                        resolvedSub!,
+                      ),
                     ),
                   ),
                 ],

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,7 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
+import '../loans/v3_loan_celebrations.dart';
 import '../money/money_providers.dart';
 import '../shell/v3_shell_flag.dart';
 import 'bills_maths.dart';
@@ -376,6 +379,67 @@ final v3SelectedLoanExtraChipProvider =
   V3SelectedLoanExtraChipNotifier.new,
 );
 
+/// Device-local plan-only rollover preference (`V3.4j` item 4:
+/// *"'Put it on' is a plan setting only in the plan (rolls the freed EMI into
+/// the next loan in the Loans overview's plan); it does not change a record"*).
+class V3LoanPlanRolledClosedEmiNotifier extends Notifier<double> {
+  static const String prefKeyPrefix = 'v3_loan_plan_rolled_emi_';
+  static final Map<String, double> _cache = <String, double>{};
+
+  static void resetTestState() => _cache.clear();
+
+  @override
+  double build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _cache[homeId];
+    _hydrate(homeId);
+    return cached ?? 0.0;
+  }
+
+  Future<void> _hydrate(String homeId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getDouble('$prefKeyPrefix$homeId');
+      if (raw == null) return;
+      final clean = raw.isFinite && raw > 0 ? raw : 0.0;
+      _cache[homeId] = clean;
+      if (ref.mounted && state != clean) {
+        state = clean;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setRolledEmi(double amount) async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final clean = amount.isFinite && amount > 0 ? amount : 0.0;
+    _cache[homeId] = clean;
+    state = clean;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (clean <= 0) {
+        await prefs.remove('$prefKeyPrefix$homeId');
+      } else {
+        await prefs.setDouble('$prefKeyPrefix$homeId', clean);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> addRolledEmi(double delta) {
+    if (!delta.isFinite || delta <= 0) return Future<void>.value();
+    return setRolledEmi(state + delta);
+  }
+
+  Future<void> subtractRolledEmi(double delta) {
+    if (!delta.isFinite || delta <= 0) return Future<void>.value();
+    return setRolledEmi(math.max(0.0, state - delta));
+  }
+}
+
+final v3LoanPlanRolledClosedEmiProvider =
+    NotifierProvider<V3LoanPlanRolledClosedEmiNotifier, double>(
+  V3LoanPlanRolledClosedEmiNotifier.new,
+);
+
 /// Complete [LoansOverviewSummary] reading v17 commitments, payments, and
 /// regular pay from `V3.3b` ([v3CurrentMonthIncomeFiguresProvider]).
 final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
@@ -389,6 +453,7 @@ final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
   final sortMode = ref.watch(v3SelectedLoanSortProvider);
   final planStrategy = ref.watch(v3SelectedLoanPlanStrategyProvider);
   final extra = ref.watch(v3SelectedLoanExtraChipProvider);
+  final rolledClosedEmi = ref.watch(v3LoanPlanRolledClosedEmiProvider);
   final header = ref.watch(v3HomeHeaderProvider);
   final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
@@ -403,6 +468,7 @@ final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
     sortMode: sortMode,
     planStrategy: planStrategy,
     selectedExtra: extra.toDouble(),
+    rolledClosedEmi: rolledClosedEmi,
     viewerLabel: 'You',
     partnerLabel: partnerLabel,
     timeZoneOffset: tzOffset,
@@ -473,6 +539,258 @@ final v3CloseEarlyForIdsProvider =
     regularPay: regularPay,
   );
 });
+
+/// Device-local seen-set for the `"Loan closed"` whole-page celebration
+/// (`V3.4j` item 4: shown at most once per closed loan).
+class V3SeenLoanClosedIdsNotifier extends Notifier<Set<String>> {
+  static const String prefKeyPrefix = 'v3_seen_loan_closed_ids_';
+  static final Map<String, Set<String>> _cache = <String, Set<String>>{};
+
+  static void resetTestState() => _cache.clear();
+
+  @override
+  Set<String> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _cache[homeId];
+    unawaited(_hydrate(homeId));
+    return cached ?? const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    return _hydrate(homeId);
+  }
+
+  Future<Set<String>> _hydrate(String homeId) async {
+    final existing = _cache[homeId];
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList('$prefKeyPrefix$homeId');
+      final merged = Set<String>.unmodifiable(<String>{
+        ...?existing,
+        ...?saved,
+      });
+      _cache[homeId] = merged;
+      if (ref.mounted && state.length != merged.length) {
+        state = merged;
+      }
+      return merged;
+    } catch (_) {
+      return existing ?? const <String>{};
+    }
+  }
+
+  Future<void> markAllSeen(Iterable<String> loanIds) async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = Set<String>.unmodifiable(<String>{
+      ...(_cache[homeId] ?? state),
+      ...loanIds.where((id) => id.isNotEmpty),
+    });
+    _cache[homeId] = next;
+    state = next;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        '$prefKeyPrefix$homeId',
+        next.toList(growable: false),
+      );
+    } catch (_) {}
+  }
+}
+
+final v3SeenLoanClosedIdsProvider =
+    NotifierProvider<V3SeenLoanClosedIdsNotifier, Set<String>>(
+  V3SeenLoanClosedIdsNotifier.new,
+);
+
+/// Device-local seen-set for the `"Loan-free"` whole-page celebration
+/// (`V3.4j` item 5: shown once when the last running loan closes).
+class V3SeenLoanFreeKeysNotifier extends Notifier<Set<String>> {
+  static const String prefKeyPrefix = 'v3_seen_loan_free_keys_';
+  static final Map<String, Set<String>> _cache = <String, Set<String>>{};
+
+  static void resetTestState() => _cache.clear();
+
+  @override
+  Set<String> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _cache[homeId];
+    unawaited(_hydrate(homeId));
+    return cached ?? const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    return _hydrate(homeId);
+  }
+
+  Future<Set<String>> _hydrate(String homeId) async {
+    final existing = _cache[homeId];
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList('$prefKeyPrefix$homeId');
+      final merged = Set<String>.unmodifiable(<String>{
+        ...?existing,
+        ...?saved,
+      });
+      _cache[homeId] = merged;
+      if (ref.mounted && state.length != merged.length) {
+        state = merged;
+      }
+      return merged;
+    } catch (_) {
+      return existing ?? const <String>{};
+    }
+  }
+
+  Future<void> markSeen(String milestoneKey) async {
+    if (milestoneKey.isEmpty) return;
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = Set<String>.unmodifiable(<String>{
+      ...(_cache[homeId] ?? state),
+      milestoneKey,
+    });
+    _cache[homeId] = next;
+    state = next;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        '$prefKeyPrefix$homeId',
+        next.toList(growable: false),
+      );
+    } catch (_) {}
+  }
+}
+
+final v3SeenLoanFreeKeysProvider =
+    NotifierProvider<V3SeenLoanFreeKeysNotifier, Set<String>>(
+  V3SeenLoanFreeKeysNotifier.new,
+);
+
+/// Device-local map of actual payoff figures entered in `"Mark N as closed"`
+/// (`V3.4j` item 2: *"asks what you really paid for each, defaulting to left to pay"*),
+/// cleared on Undo / Reopen without writing skipped-month payment rows.
+class V3LoanEarlyPayoffAmountsNotifier extends Notifier<Map<String, double>> {
+  static const String prefKeyPrefix = 'v3_loan_early_payoff_amounts_';
+  static final Map<String, Map<String, double>> _cache =
+      <String, Map<String, double>>{};
+
+  static void resetTestState() => _cache.clear();
+
+  @override
+  Map<String, double> build() {
+    final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _cache[homeId];
+    unawaited(_hydrate(homeId));
+    return cached ?? const <String, double>{};
+  }
+
+  Future<void> _hydrate(String homeId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$prefKeyPrefix$homeId');
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final parsed = <String, double>{};
+      decoded.forEach((k, v) {
+        final d = (v as num?)?.toDouble();
+        if (k is String && d != null && d.isFinite && d > 0) {
+          parsed[k] = d;
+        }
+      });
+      final merged = Map<String, double>.unmodifiable(<String, double>{
+        ...parsed,
+        ...?_cache[homeId],
+      });
+      _cache[homeId] = merged;
+      if (ref.mounted && state.length != merged.length) {
+        state = merged;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> recordPayoffs(Map<String, double> payoffs) async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = <String, double>{...(_cache[homeId] ?? state)};
+    payoffs.forEach((id, amount) {
+      if (id.isNotEmpty && amount.isFinite && amount > 0) {
+        next[id] = amount;
+      }
+    });
+    final frozen = Map<String, double>.unmodifiable(next);
+    _cache[homeId] = frozen;
+    state = frozen;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$prefKeyPrefix$homeId', jsonEncode(frozen));
+    } catch (_) {}
+  }
+
+  Future<void> removeIds(Iterable<String> ids) async {
+    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
+    final next = <String, double>{...(_cache[homeId] ?? state)};
+    for (final id in ids) {
+      next.remove(id);
+    }
+    final frozen = Map<String, double>.unmodifiable(next);
+    _cache[homeId] = frozen;
+    state = frozen;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (frozen.isEmpty) {
+        await prefs.remove('$prefKeyPrefix$homeId');
+      } else {
+        await prefs.setString('$prefKeyPrefix$homeId', jsonEncode(frozen));
+      }
+    } catch (_) {}
+  }
+}
+
+final v3LoanEarlyPayoffAmountsProvider =
+    NotifierProvider<V3LoanEarlyPayoffAmountsNotifier, Map<String, double>>(
+  V3LoanEarlyPayoffAmountsNotifier.new,
+);
+
+/// Active post-close confirmation card entry on All loans (`Figma 486:19708` /
+/// `486:19825` `"3 loans closed"` with `"Close more"` + `"Undo"`).
+@immutable
+class V3JustClosedLoansBannerEntry {
+  final JustClosedLoansNotice notice;
+  final Future<void> Function()? onUndo;
+
+  const V3JustClosedLoansBannerEntry({
+    required this.notice,
+    this.onUndo,
+  });
+}
+
+class V3JustClosedLoansNoticeNotifier
+    extends Notifier<V3JustClosedLoansBannerEntry?> {
+  @override
+  V3JustClosedLoansBannerEntry? build() => null;
+
+  void show(JustClosedLoansNotice notice, {Future<void> Function()? onUndo}) {
+    state = V3JustClosedLoansBannerEntry(notice: notice, onUndo: onUndo);
+  }
+
+  void clear() {
+    if (state != null) state = null;
+  }
+
+  void clearIfLoanReopened(String loanId) {
+    final current = state;
+    if (current == null) return;
+    if (current.notice.closedIds.contains(loanId)) {
+      state = null;
+    }
+  }
+}
+
+final v3JustClosedLoansNoticeProvider = NotifierProvider<
+    V3JustClosedLoansNoticeNotifier, V3JustClosedLoansBannerEntry?>(
+  V3JustClosedLoansNoticeNotifier.new,
+);
 
 /// Per-session newly-added loan ID (`V3.4h` item 4 & Figma `486:21703`
 /// `"JUST ADDED"` badge next to the new loan title on All loans / Loans).
@@ -615,6 +933,21 @@ abstract final class V3AutoPaymentOpenGate {
             undoneNotifier.addAll(cycleKeysToSkipOnUndo);
             await result.undo();
           },
+        );
+      }
+
+      final finishedLoanIds = <String>[
+        for (final m in result.markedItems)
+          if (m.didFinishLoan) m.subscriptionId,
+      ];
+      if (finishedLoanIds.isNotEmpty && context.mounted) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        unawaited(
+          V3LoanCelebrationPresenter.presentAfterLoanClose(
+            context: context,
+            container: container,
+            closedLoanIds: finishedLoanIds,
+          ),
         );
       }
 

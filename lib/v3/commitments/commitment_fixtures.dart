@@ -201,7 +201,10 @@ class V3CommitmentFixture {
     Set<CommitmentWhoPays>? loanFoldedGroups,
     LoanPlanStrategy? loanPlanStrategy,
     int? loanExtraChip,
+    double? loanRolledClosedEmi,
     Set<String>? closeEarlyPickedIds,
+    V3JustClosedLoansBannerEntry? justClosedNotice,
+    List<MoneyGoalSummary> savingsGoals = const <MoneyGoalSummary>[],
     Set<String> pendingDeleteCommitmentIds = const <String>{},
   }) {
     final filteredSubs = pendingDeleteCommitmentIds.isEmpty
@@ -266,7 +269,7 @@ class V3CommitmentFixture {
           .overrideWithValue(pendingDeleteCommitmentIds),
       pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
           .overrideWithValue(const <String>{}),
-      v3SavingsGoalsProvider.overrideWithValue(const <MoneyGoalSummary>[]),
+      v3SavingsGoalsProvider.overrideWithValue(savingsGoals),
       if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
           () => _FixedCommitmentSelectedMonth(effectiveSelectedMonth),
@@ -291,9 +294,17 @@ class V3CommitmentFixture {
         v3SelectedLoanExtraChipProvider.overrideWith(
           () => _FixedLoanExtra(loanExtraChip),
         ),
+      if (loanRolledClosedEmi != null)
+        v3LoanPlanRolledClosedEmiProvider.overrideWith(
+          () => _FixedLoanRolledClosedEmi(loanRolledClosedEmi),
+        ),
       if (closeEarlyPickedIds != null)
         v3CloseEarlyPickedIdsProvider.overrideWith(
           () => _FixedCloseEarlyPicked(closeEarlyPickedIds),
+        ),
+      if (justClosedNotice != null)
+        v3JustClosedLoansNoticeProvider.overrideWith(
+          () => _FixedJustClosedNotice(justClosedNotice),
         ),
     ];
   }
@@ -400,9 +411,39 @@ class _FixedLoanExtra extends V3SelectedLoanExtraChipNotifier {
 
 class _FixedCloseEarlyPicked extends V3CloseEarlyPickedIdsNotifier {
   final Set<String> initial;
+  bool _seeded = false;
   _FixedCloseEarlyPicked(this.initial);
   @override
-  Set<String> build() => Set<String>.unmodifiable(initial);
+  Set<String> build() {
+    final current = super.build();
+    if (!_seeded) {
+      _seeded = true;
+      return Set<String>.unmodifiable(initial);
+    }
+    return current;
+  }
+}
+
+class _FixedLoanRolledClosedEmi extends V3LoanPlanRolledClosedEmiNotifier {
+  final double initial;
+  _FixedLoanRolledClosedEmi(this.initial);
+  @override
+  double build() => initial;
+}
+
+class _FixedJustClosedNotice extends V3JustClosedLoansNoticeNotifier {
+  final V3JustClosedLoansBannerEntry? initial;
+  bool _seeded = false;
+  _FixedJustClosedNotice(this.initial);
+  @override
+  V3JustClosedLoansBannerEntry? build() {
+    final current = super.build();
+    if (!_seeded) {
+      _seeded = true;
+      return initial;
+    }
+    return current;
+  }
 }
 
 /// Deterministic fixture factory for all 12 scenarios (`V3.4b` item 9 & Rule 5).
@@ -1496,7 +1537,7 @@ abstract final class V3CommitmentFixtures {
                 ? CommitmentInterestKind.noCost.wireValue
                 : null,
             closedAt: isClosedEarly
-                ? DateTime.utc(2026, 10, 21, 19, 0)
+                ? DateTime.utc(2026, 10, 21, 10, 0)
                 : (isFinished ? today.toUtc() : null),
             closedHow: isClosedEarly
                 ? CommitmentClosedHow.early.wireValue

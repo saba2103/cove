@@ -581,14 +581,11 @@ void main() {
       expect(find.byType(V3LoanPage), findsNothing);
       expect(find.byType(V3AllLoansPage), findsOneWidget);
 
-      // Close early opens debug stub sheet in debug mode:
+      // Close early pushes V3CloseEarlyPage (V3.4j):
       await tester.tap(find.byKey(V3AllLoansPage.closeEarlyButtonKey));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(V3AllLoansPage.closeEarlyDebugStubSheetKey),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Close'));
+      expect(find.byType(V3CloseEarlyPage), findsOneWidget);
+      await tester.tap(find.byKey(V3CloseEarlyPage.backButtonKey));
       await tester.pumpAndSettle();
 
       // Tapping active `Money` tab on V3Nav pops back to V3MoneyPage:
