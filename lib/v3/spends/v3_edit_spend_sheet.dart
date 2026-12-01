@@ -9,6 +9,10 @@ import '../../features/expenses/expense_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/v3_account_chips.dart';
+import '../accounts/v3_account_sheets.dart';
 import '../add/v3_add.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -102,6 +106,12 @@ class V3EditSpendSheet extends ConsumerStatefulWidget {
   static ValueKey<String> paymentChipKey(String wireValue) =>
       ValueKey<String>('v3_edit_spend_method_$wireValue');
 
+  static ValueKey<String> cardChipKey(String accountId) =>
+      V3AccountChips.accountChipKey(accountId);
+
+  static const ValueKey<String> addAccountChipKey =
+      V3AccountChips.addAccountChipKey;
+
   static ValueKey<String> categoryChipKey(String label) =>
       ValueKey<String>('v3_edit_spend_category_chip_$label');
 
@@ -191,6 +201,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
   V3SpendWhose? _whose;
   late bool _wasInitiallyPrivateToMe;
   late String? _paymentMethodWire;
+  late String? _accountRef;
   DateTime? _selectedWhen;
   late String _titleDraft;
   late String _noteDraft;
@@ -208,6 +219,8 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
     _category = resolveSpendCategoryLabel(exp.category);
     _wasInitiallyPrivateToMe = exp.splitRatio < 0.0;
     _paymentMethodWire = _normalizePaymentMethodWire(exp.paymentMethod);
+    final rawRef = exp.accountRef?.trim();
+    _accountRef = (rawRef == null || rawRef.isEmpty) ? null : rawRef;
 
     final extractedNote = extractExpenseNotes(exp.category) ?? '';
     final cleanTitle = exp.title.trim();
@@ -340,6 +353,11 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
 
     final origMethod = _normalizePaymentMethodWire(widget.expense.paymentMethod);
     if (_paymentMethodWire != origMethod) return true;
+
+    final rawOrigRef = widget.expense.accountRef?.trim();
+    final origAccountRef =
+        (rawOrigRef == null || rawOrigRef.isEmpty) ? null : rawOrigRef;
+    if (_accountRef != origAccountRef) return true;
 
     final origWhen = _zonedInitialWhen(now: now, tzOffset: tzOffset);
     final curWhen = _effectiveWhen(now: now, tzOffset: tzOffset);
@@ -492,6 +510,11 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
     final keepsSameId = !(oldVisibility == ExpenseVisibility.privateToMe &&
         newVisibility != ExpenseVisibility.privateToMe);
 
+    final rawOrigRef = widget.expense.accountRef?.trim();
+    final origAccountRef =
+        (rawOrigRef == null || rawOrigRef.isEmpty) ? null : rawOrigRef;
+    final shouldClearAccountRef = _accountRef == null && origAccountRef != null;
+
     setState(() => _saving = true);
     if (keepsSameId) {
       ref.read(v3OptimisticEditedExpensesProvider.notifier).recordEdit(
@@ -507,6 +530,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
               expenseDate: chosenWhen,
               category: combinedCategory,
               paymentMethod: _paymentMethodWire,
+              accountRef: _accountRef,
               isTransfer: widget.expense.isTransfer,
               createdAt: widget.expense.createdAt,
             ),
@@ -524,6 +548,8 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
         category: categoryLabel,
         notes: resolvedTitleAndNotes.notes,
         paymentMethod: _paymentMethodWire,
+        accountRef: _accountRef,
+        clearAccountRef: shouldClearAccountRef,
         isTransfer: widget.expense.isTransfer,
         oldVisibility: oldVisibility,
         visibility: newVisibility,
@@ -546,6 +572,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
                 expenseDate: chosenWhen,
                 category: combinedCategory,
                 paymentMethod: _paymentMethodWire,
+                accountRef: _accountRef,
                 isTransfer: widget.expense.isTransfer,
                 createdAt: widget.expense.createdAt,
               ),
@@ -856,9 +883,64 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
     );
   }
 
-  Widget _buildPaidWithSection(BuildContext context) {
+  Future<AccountKind?> _resolveAddedAccountKind(String accountId) async {
+    try {
+      final fromMap = ref.read(v3AccountsByIdMapProvider)[accountId];
+      if (fromMap != null) {
+        return AccountKind.tryFromWire(fromMap.kind);
+      }
+      final db = ref.read(appDatabaseProvider);
+      final fromDb = await db.getAccountById(accountId);
+      if (fromDb != null) {
+        return AccountKind.tryFromWire(fromDb.kind);
+      }
+    } catch (_) {
+      // Isolated widget tests without an open SQLite database fall through.
+    }
+    return null;
+  }
+
+  Future<void> _handleAddAccountTap() async {
+    final createdId = await openAddAccount(
+      context,
+      kind: AccountKind.card,
+      toastHost: widget.toastHost,
+    );
+    if (createdId == null || createdId.isEmpty || !mounted) return;
+
+    final addedKind = await _resolveAddedAccountKind(createdId);
+    if (!mounted) return;
+    if (addedKind == null || addedKind == AccountKind.card) {
+      setState(() {
+        _paymentMethodWire = V3SpendPaymentMethod.card.wireValue;
+        _accountRef = createdId;
+      });
+    }
+  }
+
+  Widget _buildPaidWithSection({
+    required BuildContext context,
+    required List<LocalAccount> activeCards,
+    required Map<String, LocalAccount> accountsById,
+  }) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final wrapChips = textScale > 1.35;
+    final origMethod = _normalizePaymentMethodWire(widget.expense.paymentMethod);
+    final rawOrigRef = widget.expense.accountRef?.trim();
+    final origAccountRef =
+        (rawOrigRef == null || rawOrigRef.isEmpty) ? null : rawOrigRef;
+
+    final candidateAccountChips = <LocalAccount>[...activeCards];
+    if (origAccountRef != null &&
+        !candidateAccountChips.any((c) => c.id == origAccountRef)) {
+      final existingLinked = accountsById[origAccountRef];
+      if (existingLinked != null) {
+        candidateAccountChips.add(existingLinked);
+      }
+    }
+
+    final showPlainCard = candidateAccountChips.isEmpty ||
+        (origAccountRef == null &&
+            origMethod == V3SpendPaymentMethod.card.wireValue);
 
     final standardWires = <String>{
       for (final m in V3SpendPaymentMethod.values) m.wireValue,
@@ -868,21 +950,69 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
         ? _paymentMethodWire
         : null;
 
-    final options = <({String label, String wire})>[
-      for (final method in V3SpendPaymentMethod.values)
-        (label: method.label, wire: method.wireValue),
-      if (customLegacyWire != null)
-        (label: customLegacyWire, wire: customLegacyWire),
-    ];
-
-    Widget buildChip(({String label, String wire}) item) {
+    Widget buildMethodChip({
+      required String label,
+      required String wire,
+    }) {
       return V3Chip(
-        key: V3EditSpendSheet.paymentChipKey(item.wire),
-        label: item.label,
-        selected: _paymentMethodWire == item.wire,
-        onSelected: (_) => setState(() => _paymentMethodWire = item.wire),
+        key: V3EditSpendSheet.paymentChipKey(wire),
+        label: label,
+        selected: _accountRef == null && _paymentMethodWire == wire,
+        onSelected: (_) => setState(() {
+          _paymentMethodWire = wire;
+          _accountRef = null;
+        }),
       );
     }
+
+    Widget buildAccountChip(LocalAccount acc) {
+      final isSelected = _accountRef == acc.id;
+      return V3AccountChipItem(
+        key: V3EditSpendSheet.cardChipKey(acc.id),
+        entry: V3AccountChipEntry.account(
+          account: acc,
+          isSelected: isSelected,
+        ),
+        onTap: () => setState(() {
+          _accountRef = acc.id;
+          _paymentMethodWire = acc.kind == AccountKind.bank.wireValue
+              ? (origMethod ?? V3SpendPaymentMethod.bankTransfer.wireValue)
+              : V3SpendPaymentMethod.card.wireValue;
+        }),
+      );
+    }
+
+    final chips = <Widget>[
+      buildMethodChip(
+        label: V3SpendPaymentMethod.upi.label,
+        wire: V3SpendPaymentMethod.upi.wireValue,
+      ),
+      for (final acc in candidateAccountChips) buildAccountChip(acc),
+      if (showPlainCard)
+        buildMethodChip(
+          label: V3SpendPaymentMethod.card.label,
+          wire: V3SpendPaymentMethod.card.wireValue,
+        ),
+      buildMethodChip(
+        label: V3SpendPaymentMethod.cash.label,
+        wire: V3SpendPaymentMethod.cash.wireValue,
+      ),
+      buildMethodChip(
+        label: V3SpendPaymentMethod.bankTransfer.label,
+        wire: V3SpendPaymentMethod.bankTransfer.wireValue,
+      ),
+      if (customLegacyWire != null)
+        buildMethodChip(
+          label: customLegacyWire,
+          wire: customLegacyWire,
+        ),
+      V3AddAccountChip(
+        key: V3EditSpendSheet.addAccountChipKey,
+        onTap: _handleAddAccountTap,
+      ),
+    ];
+
+    final wrapChips = textScale > 1.35;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -902,9 +1032,8 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
             child: Wrap(
               spacing: V3Space.sm,
               runSpacing: V3Space.xs,
-              children: [
-                for (final item in options) buildChip(item),
-              ],
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: chips,
             ),
           )
         else
@@ -913,9 +1042,9 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
             padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
             child: Row(
               children: [
-                for (var i = 0; i < options.length; i++) ...[
+                for (var i = 0; i < chips.length; i++) ...[
                   if (i > 0) const SizedBox(width: V3Space.sm),
-                  buildChip(options[i]),
+                  chips[i],
                 ],
               ],
             ),
@@ -1020,6 +1149,8 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerProfile = ref.watch(partnerProfileProvider);
     final categories = ref.watch(v3SpendCategoriesProvider);
+    final activeCards = ref.watch(v3ActiveCardAccountsProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
     final partnerName = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
@@ -1139,7 +1270,11 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
                   ),
                 ),
                 const SizedBox(height: V3Space.pickerGap),
-                _buildPaidWithSection(context),
+                _buildPaidWithSection(
+                  context: context,
+                  activeCards: activeCards,
+                  accountsById: accountsById,
+                ),
                 const SizedBox(height: V3Space.md),
                 Padding(
                   padding: const EdgeInsets.symmetric(

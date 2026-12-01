@@ -12,6 +12,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_providers.dart';
 import '../commitments/commitment_data.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -315,6 +316,12 @@ class V3MoneyFixture {
       activeHomePayAllocationsProvider.overrideWithValue(
         AsyncData<List<LocalPayAllocation>>(payAllocations),
       ),
+      activeHomeAccountsProvider.overrideWithValue(
+        const AsyncData<List<LocalAccount>>(<LocalAccount>[]),
+      ),
+      activeHomeStatementChecksProvider.overrideWithValue(
+        const AsyncData<List<LocalStatementCheck>>(<LocalStatementCheck>[]),
+      ),
       pendingDeleteIdsProvider(PendingDeleteKind.income)
           .overrideWithValue(pendingDeleteIncomeIds),
       pendingDeleteIdsProvider(PendingDeleteKind.expense)
@@ -323,6 +330,8 @@ class V3MoneyFixture {
           .overrideWithValue(pendingDeleteCommitmentIds),
       pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
           .overrideWithValue(pendingDeleteAllocationIds),
+      pendingDeleteIdsProvider(PendingDeleteKind.account)
+          .overrideWithValue(const <String>{}),
       if (dismissedReportLaterMonths != null)
         v3ReportDismissedLaterMonthsProvider.overrideWith(
           () => _FixedReportLaterMonths(dismissedReportLaterMonths),

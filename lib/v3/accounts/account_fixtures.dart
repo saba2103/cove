@@ -1,17 +1,14 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../../features/auth/auth_controller.dart';
 import '../../sync/db/app_database.dart';
-import '../../sync/pending_delete_service.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_fixtures.dart';
 import '../money/money_sources.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'account_maths.dart';
-import 'account_providers.dart';
 
 /// All 11 deterministic account scenarios required by `V3.5a` item 6 & Rule 5:
 /// - Five canonical household states: [today] (the household in the frames),
@@ -131,29 +128,16 @@ class V3AccountFixture {
       incomeReceipts: incomeReceipts,
     );
 
-    final filteredAccounts = pendingDeleteAccountIds.isEmpty
-        ? accounts
-        : accounts
-            .where((a) => !pendingDeleteAccountIds.contains(a.id))
-            .toList(growable: false);
-
-    return <Override>[
-      ...adaptedBase.providerOverrides(
-        v3ShellEnabled: v3ShellEnabled,
-        selectedMonth: selectedMonth,
-        savingsGoals: savingsGoals,
-        pendingDeleteExpenseIds: pendingDeleteExpenseIds,
-        pendingDeleteCommitmentIds: pendingDeleteCommitmentIds,
-      ),
-      pendingDeleteIdsProvider(PendingDeleteKind.account)
-          .overrideWithValue(pendingDeleteAccountIds),
-      activeHomeAccountsProvider.overrideWithValue(
-        AsyncData<List<LocalAccount>>(filteredAccounts),
-      ),
-      activeHomeStatementChecksProvider.overrideWithValue(
-        AsyncData<List<LocalStatementCheck>>(statementChecks),
-      ),
-    ];
+    return adaptedBase.providerOverrides(
+      v3ShellEnabled: v3ShellEnabled,
+      selectedMonth: selectedMonth,
+      savingsGoals: savingsGoals,
+      accounts: accounts,
+      statementChecks: statementChecks,
+      pendingDeleteExpenseIds: pendingDeleteExpenseIds,
+      pendingDeleteCommitmentIds: pendingDeleteCommitmentIds,
+      pendingDeleteAccountIds: pendingDeleteAccountIds,
+    );
   }
 }
 

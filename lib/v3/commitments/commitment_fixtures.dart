@@ -11,6 +11,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_providers.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
 import '../money/money_fixtures.dart';
@@ -205,13 +206,21 @@ class V3CommitmentFixture {
     Set<String>? closeEarlyPickedIds,
     V3JustClosedLoansBannerEntry? justClosedNotice,
     List<MoneyGoalSummary> savingsGoals = const <MoneyGoalSummary>[],
+    List<LocalAccount> accounts = const <LocalAccount>[],
+    List<LocalStatementCheck> statementChecks = const <LocalStatementCheck>[],
     Set<String> pendingDeleteExpenseIds = const <String>{},
     Set<String> pendingDeleteCommitmentIds = const <String>{},
+    Set<String> pendingDeleteAccountIds = const <String>{},
   }) {
     final filteredSubs = pendingDeleteCommitmentIds.isEmpty
         ? subscriptions
         : subscriptions
               .where((s) => !pendingDeleteCommitmentIds.contains(s.id))
+              .toList(growable: false);
+    final filteredAccounts = pendingDeleteAccountIds.isEmpty
+        ? accounts
+        : accounts
+              .where((a) => !pendingDeleteAccountIds.contains(a.id))
               .toList(growable: false);
     final effectiveSelectedMonth =
         selectedMonth ??
@@ -265,6 +274,12 @@ class V3CommitmentFixture {
       activeHomePayAllocationsProvider.overrideWithValue(
         const AsyncData<List<LocalPayAllocation>>(<LocalPayAllocation>[]),
       ),
+      activeHomeAccountsProvider.overrideWithValue(
+        AsyncData<List<LocalAccount>>(filteredAccounts),
+      ),
+      activeHomeStatementChecksProvider.overrideWithValue(
+        AsyncData<List<LocalStatementCheck>>(statementChecks),
+      ),
       pendingDeleteIdsProvider(
         PendingDeleteKind.income,
       ).overrideWithValue(const <String>{}),
@@ -277,6 +292,9 @@ class V3CommitmentFixture {
       pendingDeleteIdsProvider(
         PendingDeleteKind.payAllocation,
       ).overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.account,
+      ).overrideWithValue(pendingDeleteAccountIds),
       v3SavingsGoalsProvider.overrideWithValue(savingsGoals),
       if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(

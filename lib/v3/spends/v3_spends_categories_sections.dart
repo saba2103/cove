@@ -906,6 +906,7 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
         : 'Partner';
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
     return SliverList.builder(
       key: listKey,
@@ -933,6 +934,7 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
           expense: expense,
           whoLabel: whoLabel,
           dateLabel: dateStr,
+          accountsById: accountsById,
           showSeparator: index < spends.length - 1,
           onTap: onTapSpend == null ? null : () => onTapSpend!(expense),
         );

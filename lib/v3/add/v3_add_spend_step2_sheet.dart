@@ -13,6 +13,10 @@ import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/v3_account_chips.dart';
+import '../accounts/v3_account_sheets.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../spends/budget_months.dart';
@@ -84,18 +88,22 @@ enum V3SpendPaymentMethod {
   });
 }
 
+const Object _kStep2DraftSentinel = Object();
+
 /// Preserved Step 2 form selections so stepping `<` back to Step 1 and pressing
 /// `Next` again keeps what the user already picked.
 @immutable
 class V3SpendStep2Draft {
   final V3SpendWhose? whose;
   final V3SpendPaymentMethod paymentMethod;
+  final String? accountRef;
   final DateTime? when;
   final String note;
 
   const V3SpendStep2Draft({
     this.whose,
     this.paymentMethod = V3SpendPaymentMethod.upi,
+    this.accountRef,
     this.when,
     this.note = '',
   });
@@ -103,12 +111,16 @@ class V3SpendStep2Draft {
   V3SpendStep2Draft copyWith({
     V3SpendWhose? whose,
     V3SpendPaymentMethod? paymentMethod,
+    Object? accountRef = _kStep2DraftSentinel,
     DateTime? when,
     String? note,
   }) {
     return V3SpendStep2Draft(
       whose: whose ?? this.whose,
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      accountRef: identical(accountRef, _kStep2DraftSentinel)
+          ? this.accountRef
+          : accountRef as String?,
       when: when ?? this.when,
       note: note ?? this.note,
     );
@@ -161,6 +173,12 @@ class V3AddSpendStep2Sheet extends ConsumerStatefulWidget {
   static ValueKey<String> paymentChipKey(V3SpendPaymentMethod method) =>
       ValueKey<String>('v3_add_spend_method_${method.wireValue}');
 
+  static ValueKey<String> cardChipKey(String accountId) =>
+      V3AccountChips.accountChipKey(accountId);
+
+  static const ValueKey<String> addAccountChipKey =
+      V3AccountChips.addAccountChipKey;
+
   final V3SpendStep1Draft step1Draft;
   final V3SpendStep2Draft? initialStep2Draft;
   final DateTime? anchor;
@@ -190,6 +208,8 @@ class V3AddSpendStep2Sheet extends ConsumerStatefulWidget {
 class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
   V3SpendWhose? _whose;
   late V3SpendPaymentMethod _paymentMethod;
+  String? _selectedAccountId;
+  bool _userSelectedPayment = false;
   DateTime? _selectedWhen;
   late String _note;
   LocalExpense? _pendingDuplicate;
@@ -200,7 +220,22 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     super.initState();
     final initial = widget.initialStep2Draft;
     _whose = initial?.whose;
-    _paymentMethod = initial?.paymentMethod ?? V3SpendPaymentMethod.upi;
+    if (initial != null) {
+      _userSelectedPayment = true;
+      _paymentMethod = initial.paymentMethod;
+      final cleanRef = initial.accountRef?.trim();
+      _selectedAccountId =
+          (cleanRef == null || cleanRef.isEmpty) ? null : cleanRef;
+    } else {
+      final preselectedCardId = ref.read(v3PreselectedSpendCardIdProvider);
+      if (preselectedCardId != null) {
+        _paymentMethod = V3SpendPaymentMethod.card;
+        _selectedAccountId = preselectedCardId;
+      } else {
+        _paymentMethod = V3SpendPaymentMethod.upi;
+        _selectedAccountId = null;
+      }
+    }
     _selectedWhen = initial?.when;
     _note = initial?.note ?? '';
   }
@@ -238,6 +273,9 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
       V3SpendStep2Draft(
         whose: _effectiveWhose(hasPartner),
         paymentMethod: _paymentMethod,
+        accountRef: _paymentMethod == V3SpendPaymentMethod.card
+            ? _selectedAccountId
+            : null,
         when: _effectiveWhen(now),
         note: _note,
       ),
@@ -352,6 +390,10 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
               : ref.read(currencyPreferenceProvider).code;
       final controller = ref.read(expenseControllerProvider);
 
+      final savedAccountRef = _paymentMethod == V3SpendPaymentMethod.card
+          ? _selectedAccountId
+          : null;
+
       final createdId = await controller.logExpense(
         title: resolvedTitle,
         amount: widget.step1Draft.amount,
@@ -361,9 +403,16 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
         category: categoryLabel,
         notes: null,
         paymentMethod: _paymentMethod.wireValue,
+        accountRef: savedAccountRef,
         isTransfer: false,
         visibility: visibility,
       );
+
+      ref.read(v3LastSavedSpendPaymentProvider.notifier).recordSave(
+            paymentMethod: _paymentMethod.wireValue,
+            accountRef: savedAccountRef,
+            savedAt: now,
+          );
 
       try {
         await ref
@@ -390,6 +439,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
             expenseDate: chosenWhen,
             category: categoryLabel,
             paymentMethod: _paymentMethod.wireValue,
+            accountRef: savedAccountRef,
             isTransfer: false,
             createdAt: now,
           ),
@@ -551,25 +601,106 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     );
   }
 
+  Future<AccountKind?> _resolveAddedAccountKind(String accountId) async {
+    try {
+      final fromMap = ref.read(v3AccountsByIdMapProvider)[accountId];
+      if (fromMap != null) {
+        return AccountKind.tryFromWire(fromMap.kind);
+      }
+      final db = ref.read(appDatabaseProvider);
+      final fromDb = await db.getAccountById(accountId);
+      if (fromDb != null) {
+        return AccountKind.tryFromWire(fromDb.kind);
+      }
+    } catch (_) {
+      // Isolated widget tests without an open SQLite database fall through.
+    }
+    return null;
+  }
+
+  Future<void> _handleAddAccountTap({
+    required bool hasPartner,
+    required DateTime now,
+  }) async {
+    final createdId = await openAddAccount(
+      context,
+      kind: AccountKind.card,
+      toastHost: widget.toastHost,
+    );
+    if (createdId == null || createdId.isEmpty || !mounted) return;
+
+    final addedKind = await _resolveAddedAccountKind(createdId);
+    if (!mounted) return;
+    if (addedKind == null || addedKind == AccountKind.card) {
+      setState(() {
+        _userSelectedPayment = true;
+        _paymentMethod = V3SpendPaymentMethod.card;
+        _selectedAccountId = createdId;
+      });
+      _emitDraftUpdate(hasPartner: hasPartner, now: now);
+    }
+  }
+
   Widget _buildPaidWithSection({
     required BuildContext context,
     required bool hasPartner,
     required DateTime now,
+    required List<LocalAccount> activeCards,
   }) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final wrapChips = textScale > 1.35;
 
-    Widget buildChip(V3SpendPaymentMethod method) {
+    Widget buildMethodChip(V3SpendPaymentMethod method) {
+      final isSelected = _paymentMethod == method && _selectedAccountId == null;
       return V3Chip(
         key: V3AddSpendStep2Sheet.paymentChipKey(method),
         label: method.label,
-        selected: _paymentMethod == method,
+        selected: isSelected,
         onSelected: (_) {
-          setState(() => _paymentMethod = method);
+          setState(() {
+            _userSelectedPayment = true;
+            _paymentMethod = method;
+            _selectedAccountId = null;
+          });
           _emitDraftUpdate(hasPartner: hasPartner, now: now);
         },
       );
     }
+
+    Widget buildCardChip(LocalAccount card) {
+      final isSelected = _paymentMethod == V3SpendPaymentMethod.card &&
+          _selectedAccountId == card.id;
+      return V3AccountChipItem(
+        key: V3AddSpendStep2Sheet.cardChipKey(card.id),
+        entry: V3AccountChipEntry.account(
+          account: card,
+          isSelected: isSelected,
+        ),
+        onTap: () {
+          setState(() {
+            _userSelectedPayment = true;
+            _paymentMethod = V3SpendPaymentMethod.card;
+            _selectedAccountId = card.id;
+          });
+          _emitDraftUpdate(hasPartner: hasPartner, now: now);
+        },
+      );
+    }
+
+    final chips = <Widget>[
+      buildMethodChip(V3SpendPaymentMethod.upi),
+      if (activeCards.isEmpty)
+        buildMethodChip(V3SpendPaymentMethod.card)
+      else
+        for (final card in activeCards) buildCardChip(card),
+      buildMethodChip(V3SpendPaymentMethod.cash),
+      buildMethodChip(V3SpendPaymentMethod.bankTransfer),
+      V3AddAccountChip(
+        key: V3AddSpendStep2Sheet.addAccountChipKey,
+        onTap: () => _handleAddAccountTap(hasPartner: hasPartner, now: now),
+      ),
+    ];
+
+    final wrapChips = textScale > 1.35;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -589,10 +720,8 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
             child: Wrap(
               spacing: V3Space.sm,
               runSpacing: V3Space.xs,
-              children: [
-                for (final method in V3SpendPaymentMethod.values)
-                  buildChip(method),
-              ],
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: chips,
             ),
           )
         else
@@ -601,11 +730,9 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
             padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
             child: Row(
               children: [
-                for (var i = 0;
-                    i < V3SpendPaymentMethod.values.length;
-                    i++) ...[
+                for (var i = 0; i < chips.length; i++) ...[
                   if (i > 0) const SizedBox(width: V3Space.sm),
-                  buildChip(V3SpendPaymentMethod.values[i]),
+                  chips[i],
                 ],
               ],
             ),
@@ -709,6 +836,22 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     final hasPartner =
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerProfile = ref.watch(partnerProfileProvider);
+    final activeCards = ref.watch(v3ActiveCardAccountsProvider);
+
+    ref.listen<String?>(v3PreselectedSpendCardIdProvider, (previous, next) {
+      if (_userSelectedPayment || widget.initialStep2Draft != null) return;
+      if (next != null && _selectedAccountId != next) {
+        setState(() {
+          _paymentMethod = V3SpendPaymentMethod.card;
+          _selectedAccountId = next;
+        });
+      } else if (next == null && _selectedAccountId != null) {
+        setState(() {
+          _paymentMethod = V3SpendPaymentMethod.upi;
+          _selectedAccountId = null;
+        });
+      }
+    });
 
     final partnerName = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
@@ -811,6 +954,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
             context: context,
             hasPartner: hasPartner,
             now: now,
+            activeCards: activeCards,
           ),
           const SizedBox(height: V3Space.md),
           Padding(

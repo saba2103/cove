@@ -62,6 +62,7 @@ final v3AllTabEntriesForMonthProvider =
   if (groups.isEmpty) return const <V3AllTabListEntry>[];
 
   final header = ref.watch(v3HomeHeaderProvider);
+  final accountsById = ref.watch(v3AccountsByIdMapProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
       : 'Partner';
@@ -86,7 +87,14 @@ final v3AllTabEntriesForMonthProvider =
       final whoLabel = byYou ? 'You' : partnerLabel;
       final categoryLabel = resolveSpendCategoryLabel(exp.category);
       final dotColor = resolveV3SpendCategoryMarkColor(exp.category);
-      final howLabel = formatSpendPaymentMethodLabel(exp.paymentMethod);
+      final howLabel = resolveSpendPaidWithLabel(
+        exp,
+        accountsById: accountsById,
+      );
+      final howSpeechLabel = resolveSpendPaidWithSpeechLabel(
+        exp,
+        accountsById: accountsById,
+      );
       final metaParts = <String>[
         categoryLabel,
         whoLabel,
@@ -94,7 +102,7 @@ final v3AllTabEntriesForMonthProvider =
       ];
       final metaStr = metaParts.join(' · ');
       final amountStr = '₹${formatCoveAmount(exp.amount)}';
-      final howSpeech = howLabel != null ? ', $howLabel' : '';
+      final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
       final semanticSummary =
           '${exp.title}, $amountStr, $categoryLabel, paid by $whoLabel$howSpeech.';
 
@@ -275,6 +283,7 @@ class V3SpendsAllTab extends ConsumerWidget {
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final header = ref.watch(v3HomeHeaderProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
     final partnerLabel = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
         : 'Partner';
@@ -330,6 +339,7 @@ class V3SpendsAllTab extends ConsumerWidget {
                   key: spendRowKey(entry.expense.id),
                   expense: entry.expense,
                   whoLabel: entry.whoLabel,
+                  accountsById: accountsById,
                   showSeparator: !entry.isLastInDay,
                   onTap: onTapSpend == null
                       ? null
@@ -701,6 +711,7 @@ class V3SpendListRow extends StatelessWidget {
   final LocalExpense expense;
   final String whoLabel;
   final String? dateLabel;
+  final Map<String, LocalAccount>? accountsById;
   final Color? precomputedDotColor;
   final String? precomputedMetaStr;
   final String? precomputedSemanticSummary;
@@ -712,6 +723,7 @@ class V3SpendListRow extends StatelessWidget {
     required this.expense,
     required this.whoLabel,
     this.dateLabel,
+    this.accountsById,
     this.precomputedDotColor,
     this.precomputedMetaStr,
     this.precomputedSemanticSummary,
@@ -736,7 +748,14 @@ class V3SpendListRow extends StatelessWidget {
       final categoryLabel = resolveSpendCategoryLabel(expense.category);
       dotColor =
           precomputedDotColor ?? resolveV3SpendCategoryMarkColor(expense.category);
-      final howLabel = formatSpendPaymentMethodLabel(expense.paymentMethod);
+      final howLabel = resolveSpendPaidWithLabel(
+        expense,
+        accountsById: accountsById,
+      );
+      final howSpeechLabel = resolveSpendPaidWithSpeechLabel(
+        expense,
+        accountsById: accountsById,
+      );
       final metaParts = <String>[
         categoryLabel,
         ?dateLabel,
@@ -746,7 +765,7 @@ class V3SpendListRow extends StatelessWidget {
       metaStr = metaParts.join(' · ');
       final amountStr = '₹${formatCoveAmount(expense.amount)}';
       final dateSpeech = dateLabel != null ? ', $dateLabel' : '';
-      final howSpeech = howLabel != null ? ', $howLabel' : '';
+      final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
       semanticSummary =
           '${expense.title}, $amountStr, $categoryLabel$dateSpeech, paid by $whoLabel$howSpeech.';
     }

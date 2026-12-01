@@ -197,6 +197,7 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
     final result = computeSpendSearchResults(
       allExpenses: allSpends,
@@ -209,11 +210,13 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
       viewerProfileName: header.viewer.name,
       hasPartner: hasPartner,
       timeZoneOffset: tzOffset,
+      accountsById: accountsById,
     );
 
     final whoChipLabel = filter.whoChipLabel(partnerLabel: partnerLabel);
     final catChipLabel = filter.categoryChipLabel;
-    final payChipLabel = filter.paymentChipLabel;
+    final payChipLabel =
+        filter.resolvePaymentChipLabel(accounts: accountsById.values);
     final monthChipLabel = result.expandedToAllMonths
         ? 'Any month'
         : filter.monthChipLabel(viewedMonth: viewedMonth, now: zonedNow);
@@ -316,7 +319,7 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
                       _V3SearchFilterDropdownChip(
                         key: V3SpendsSearchPage.filterChipKey('payment'),
                         label: payChipLabel,
-                        active: filter.paymentMethod != null,
+                        active: filter.hasPaymentOrAccountFilter,
                         onTap: () => _openFilterSheet(context),
                       ),
                       const SizedBox(width: V3Space.sm),
@@ -376,6 +379,7 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
                           key: V3SpendsSearchPage.spendRowKey(entry.expense.id),
                           expense: entry.expense,
                           whoLabel: entry.whoLabel,
+                          accountsById: accountsById,
                           onTap: () => V3SpendDetailPage.push(
                             context,
                             expenseId: entry.expense.id,
@@ -871,19 +875,28 @@ class _V3SearchDayHeader extends StatelessWidget {
 class _V3SearchSpendRow extends StatelessWidget {
   final LocalExpense expense;
   final String whoLabel;
+  final Map<String, LocalAccount> accountsById;
   final VoidCallback onTap;
 
   const _V3SearchSpendRow({
     super.key,
     required this.expense,
     required this.whoLabel,
+    required this.accountsById,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final categoryLabel = resolveSpendCategoryLabel(expense.category);
-    final howLabel = formatSpendPaymentMethodLabel(expense.paymentMethod);
+    final howLabel = resolveSpendPaidWithLabel(
+      expense,
+      accountsById: accountsById,
+    );
+    final howSpeechLabel = resolveSpendPaidWithSpeechLabel(
+      expense,
+      accountsById: accountsById,
+    );
     final metaParts = <String>[
       categoryLabel,
       whoLabel,
@@ -891,7 +904,7 @@ class _V3SearchSpendRow extends StatelessWidget {
     ];
     final metaStr = metaParts.join(' · ');
     final amountStr = '₹${formatCoveAmount(expense.amount)}';
-    final howSpeech = howLabel != null ? ', $howLabel' : '';
+    final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
     final semanticSummary =
         '${expense.title}, $amountStr, $categoryLabel, paid by $whoLabel$howSpeech.';
 

@@ -128,6 +128,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
         : 'Partner';
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
     final int matchCount;
     if (widget.searchQuery.trim().isNotEmpty) {
@@ -142,6 +143,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
         viewerProfileName: header.viewer.name,
         hasPartner: hasPartner,
         timeZoneOffset: tzOffset,
+        accountsById: accountsById,
       );
       matchCount = searchRes.matches.length;
     } else {
@@ -153,6 +155,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
         currentUserId: header.currentUserId,
         viewerProfileName: header.viewer.name,
         timeZoneOffset: tzOffset,
+        accountsById: accountsById,
       );
       matchCount = matches.length;
     }
@@ -267,20 +270,51 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
               V3Chip(
                 key: V3SpendsFilterSheet.paymentChipKey('any'),
                 label: 'Any',
-                selected: _draft.paymentMethod == null,
+                selected: !_draft.hasPaymentOrAccountFilter,
                 onSelected: (_) => setState(
-                  () => _draft = _draft.copyWith(paymentMethod: null),
+                  () => _draft = _draft.copyWith(
+                    paymentMethod: null,
+                    accountId: null,
+                  ),
                 ),
               ),
               for (final opt in paymentOptions)
-                V3Chip(
-                  key: V3SpendsFilterSheet.paymentChipKey(opt.key),
-                  label: opt.label,
-                  selected: _draft.paymentMethod != null &&
-                      matchesSpendPaymentMethod(_draft.paymentMethod, opt.key),
-                  onSelected: (_) => setState(
-                    () => _draft = _draft.copyWith(paymentMethod: opt.key),
-                  ),
+                Builder(
+                  builder: (context) {
+                    final isSelected = opt.isAccountOption
+                        ? _draft.accountId == opt.accountId
+                        : (_draft.accountId == null &&
+                            _draft.paymentMethod != null &&
+                            matchesSpendPaymentMethod(
+                              _draft.paymentMethod,
+                              opt.key,
+                            ));
+                    final semLabel = opt.semanticLabel == null
+                        ? null
+                        : (isSelected
+                            ? '${opt.semanticLabel}, selected'
+                            : opt.semanticLabel);
+                    return V3Chip(
+                      key: V3SpendsFilterSheet.paymentChipKey(opt.key),
+                      label: opt.label,
+                      monoFigures: opt.monoFigures,
+                      semanticLabel: semLabel,
+                      selected: isSelected,
+                      onSelected: (_) => setState(() {
+                        if (opt.isAccountOption) {
+                          _draft = _draft.copyWith(
+                            accountId: opt.accountId,
+                            paymentMethod: null,
+                          );
+                        } else {
+                          _draft = _draft.copyWith(
+                            paymentMethod: opt.key,
+                            accountId: null,
+                          );
+                        }
+                      }),
+                    );
+                  },
                 ),
             ],
           ),

@@ -18,6 +18,7 @@ import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
+import 'package:cove/v3/accounts/v3_accounts.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
@@ -363,6 +364,12 @@ class _DeviceHarness {
       ),
       activeHomeSubscriptionsProvider.overrideWithValue(
         const AsyncData<List<LocalSubscription>>(<LocalSubscription>[]),
+      ),
+      activeHomeAccountsProvider.overrideWithValue(
+        const AsyncData<List<LocalAccount>>(<LocalAccount>[]),
+      ),
+      activeHomeStatementChecksProvider.overrideWithValue(
+        const AsyncData<List<LocalStatementCheck>>(<LocalStatementCheck>[]),
       ),
       coveEmitActionProvider.overrideWithValue(({
         required String eventType,

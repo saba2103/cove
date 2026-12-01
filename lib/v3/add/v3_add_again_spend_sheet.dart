@@ -74,10 +74,13 @@ String formatV3SpendWhoSegment(
 String formatV3SpendRepeatMeta(
   LocalExpense expense, {
   required V3HomeHeaderData header,
+  Map<String, LocalAccount>? accountsById,
 }) {
   final category = resolveSpendCategoryLabel(expense.category);
   final who = formatV3SpendWhoSegment(expense, header: header);
-  final how = formatV3SpendPaymentMethodLabel(expense.paymentMethod);
+  final how = accountsById != null
+      ? resolveSpendPaidWithLabel(expense, accountsById: accountsById)
+      : formatV3SpendPaymentMethodLabel(expense.paymentMethod);
   if (how == null) {
     return '$category · $who';
   }
@@ -278,8 +281,15 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
         category: cleanCategory,
         notes: notes,
         paymentMethod: src.paymentMethod,
+        accountRef: src.accountRef,
         visibility: visibility,
       );
+
+      ref.read(v3LastSavedSpendPaymentProvider.notifier).recordSave(
+            paymentMethod: src.paymentMethod ?? '',
+            accountRef: src.accountRef,
+            savedAt: now,
+          );
 
       if (!mounted) return;
 
@@ -399,9 +409,11 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
   @override
   Widget build(BuildContext context) {
     final header = ref.watch(v3HomeHeaderProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
     final subLine = formatV3SpendRepeatMeta(
       widget.sourceExpense,
       header: header,
+      accountsById: accountsById,
     );
     final canSave = _amount > 0.0 && !_saving;
 

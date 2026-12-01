@@ -9,6 +9,7 @@ import '../../features/expenses/expense_controller.dart';
 import '../../features/subscriptions/commitment_models.dart';
 import '../../features/subscriptions/subscription_controller.dart';
 import '../../sync/db/app_database.dart';
+import '../accounts/account_label_format.dart';
 import '../home/home_headline_copy.dart';
 import '../theme/v3_tokens.dart';
 import 'budget_months.dart';
@@ -2388,6 +2389,109 @@ String? formatSpendPaymentMethodLabel(String? rawPaymentMethod) {
   }
 }
 
+/// Resolves the human-readable payment method or linked account/card display
+/// label for [expense] (`V3.5c` items 2 & 3):
+/// - When `expense.accountRef` matches a [LocalAccount] in [accountsById]
+///   (whether active or stopped), returns `"<Nickname> ··<last4>"` via
+///   [formatAccountDisplayLabel].
+/// - Otherwise falls back to [formatSpendPaymentMethodLabel].
+String? resolveSpendPaidWithLabel(
+  LocalExpense expense, {
+  Map<String, LocalAccount>? accountsById,
+}) {
+  final refId = expense.accountRef?.trim();
+  if (refId != null && refId.isNotEmpty && accountsById != null) {
+    final account = accountsById[refId];
+    if (account != null) {
+      return formatAccountDisplayLabel(
+        nickname: account.nickname,
+        last4: account.last4,
+      );
+    }
+  }
+  return formatSpendPaymentMethodLabel(expense.paymentMethod);
+}
+
+/// Resolves the screen-reader speech phrase for [expense]'s payment method or
+/// linked account (`"HDFC Regalia, ending 4821"` when linked, plain method
+/// otherwise).
+String? resolveSpendPaidWithSpeechLabel(
+  LocalExpense expense, {
+  Map<String, LocalAccount>? accountsById,
+}) {
+  final refId = expense.accountRef?.trim();
+  if (refId != null && refId.isNotEmpty && accountsById != null) {
+    final account = accountsById[refId];
+    if (account != null) {
+      return formatAccountSemanticsLabel(
+        nickname: account.nickname,
+        last4: account.last4,
+      );
+    }
+  }
+  return formatSpendPaymentMethodLabel(expense.paymentMethod);
+}
+
+/// Pure implementation of the `V3.5c` item 1 last-used card rule:
+/// *"The last-used card is preselected on the next spend only if the user used
+/// a card last; nothing else is guessed."*
+///
+/// Inspects only the viewer's most recent day-to-day spend (ordered by
+/// `createdAt` descending, then `expenseDate` descending, then `id` descending).
+/// Returns that spend's `accountRef` strictly when:
+/// 1. `normalizeSpendPaymentMethodKey(latest.paymentMethod) == 'card'`, and
+/// 2. `latest.accountRef` points to an active (`closedAt == null`) card in
+///    [accounts].
+/// Otherwise returns `null` (so `UPI` remains the default without guessing
+/// `Cash`, `Bank transfer`, or an older card).
+String? resolveLastUsedCardIdForSpend({
+  required Iterable<LocalExpense> expenses,
+  required Iterable<LocalAccount> accounts,
+  required String? currentUserId,
+  String? viewerProfileName,
+  Set<String> deletedIds = const <String>{},
+}) {
+  final activeCardIds = <String>{
+    for (final account in accounts)
+      if (account.closedAt == null &&
+          account.kind == AccountKind.card.wireValue)
+        account.id,
+  };
+  if (activeCardIds.isEmpty) return null;
+
+  LocalExpense? latestViewerSpend;
+  for (final exp in expenses) {
+    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
+    final byViewer = isSpendPaidByViewer(
+      exp,
+      currentUserId: currentUserId,
+      viewerName: viewerProfileName,
+    );
+    if (!byViewer) continue;
+    if (latestViewerSpend == null ||
+        _compareSpendRecency(exp, latestViewerSpend) > 0) {
+      latestViewerSpend = exp;
+    }
+  }
+
+  if (latestViewerSpend == null) return null;
+  if (normalizeSpendPaymentMethodKey(latestViewerSpend.paymentMethod) !=
+      'card') {
+    return null;
+  }
+  final refId = latestViewerSpend.accountRef?.trim();
+  if (refId == null || refId.isEmpty) return null;
+  return activeCardIds.contains(refId) ? refId : null;
+}
+
+int _compareSpendRecency(LocalExpense a, LocalExpense b) {
+  final byCreated = a.createdAt.compareTo(b.createdAt);
+  if (byCreated != 0) return byCreated;
+  final byDate = a.expenseDate.compareTo(b.expenseDate);
+  if (byDate != 0) return byDate;
+  return a.id.compareTo(b.id);
+}
+
 /// Returns the canonical `'YYYY-MM'` key for the calendar month immediately
 /// preceding [month].
 String previousSpendMonthKey(String month) {
@@ -3139,6 +3243,7 @@ SpendDetailViewData computeSpendDetailViewData({
   bool hasPartner = true,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
+  Map<String, LocalAccount>? accountsById,
 }) {
   final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
   final zonedDate = _alignToClockZone(
@@ -3152,7 +3257,10 @@ SpendDetailViewData computeSpendDetailViewData({
 
   final canonical = resolveV3SpendCategory(expense.category);
   final categoryLabel = resolveSpendCategoryLabel(expense.category);
-  final paidWithLabel = formatSpendPaymentMethodLabel(expense.paymentMethod);
+  final paidWithLabel = resolveSpendPaidWithLabel(
+    expense,
+    accountsById: accountsById,
+  );
   final noteLabel = extractExpenseNotes(expense.category);
 
   final cleanPartner =
@@ -3350,47 +3458,143 @@ bool matchesSpendPaymentMethod(
   return expKey == targetKey;
 }
 
-/// Single `PAID WITH` chip option in `Filter spends` (`486:14221` node `486:14264`).
+/// Single `PAID WITH` chip option in `Filter spends` (`486:14221` node `486:14264`
+/// & `V3.5c` item 4).
 @immutable
 class V3SpendPaymentFilterOption {
-  /// Normalized storage/filter key (`'upi'`, `'cash'`, `'card'`, `'bank_transfer'`, ...).
+  /// Canonical filter key for a tracked [LocalAccount] (`'account:<id>'`).
+  static String accountFilterKey(String accountId) => 'account:$accountId';
+
+  /// Normalized storage/filter key (`'upi'`, `'cash'`, `'card'`,
+  /// `'bank_transfer'`, `'account:<id>'`, ...).
   final String key;
 
-  /// Human-readable chip label (`'UPI'`, `'Cash'`, `'Card'`, `'Bank transfer'`, ...).
+  /// Human-readable chip label (`'UPI'`, `'Cash'`, `'HDFC Regalia ··4521'`,
+  /// `'Bank ··7781'`, `'Bank transfer'`, ...).
   final String label;
+
+  /// Non-null when this option filters by `LocalExpense.accountRef == accountId`
+  /// (`V3.5c` item 4). `null` when filtering by `paymentMethod`.
+  final String? accountId;
+
+  /// True when digits (`··last4`) should render in `SpaceMonoCove`.
+  final bool monoFigures;
+
+  /// Optional screen-reader label (`"HDFC Regalia, ending 4521"`).
+  final String? semanticLabel;
 
   const V3SpendPaymentFilterOption({
     required this.key,
     required this.label,
+    this.accountId,
+    this.monoFigures = false,
+    this.semanticLabel,
   });
+
+  bool get isAccountOption => accountId != null && accountId!.isNotEmpty;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is V3SpendPaymentFilterOption &&
           key == other.key &&
-          label == other.label;
+          label == other.label &&
+          accountId == other.accountId &&
+          monoFigures == other.monoFigures &&
+          semanticLabel == other.semanticLabel;
 
   @override
-  int get hashCode => Object.hash(key, label);
+  int get hashCode =>
+      Object.hash(key, label, accountId, monoFigures, semanticLabel);
 }
 
-/// Builds the `PAID WITH` options for `Filter spends` (`486:14221`), starting
-/// with the four canonical app payment methods (`UPI`, `Cash`, `Card`,
-/// `Bank transfer` in the frame's order; named cards wait until Phase 5),
-/// followed by any distinct legacy/custom `paymentMethod` values present on
-/// stored day-to-day spends.
+/// Builds the `PAID WITH` options for `Filter spends` (`486:14221` & `V3.5c`
+/// item 4):
+/// - Always starts with `UPI` and `Cash`.
+/// - When tracked cards exist, lists each active card (`"HDFC Regalia ··4521"`)
+///   followed by any stopped card that still has linked spends or is currently
+///   selected; when no cards exist (or [selectedPaymentMethod] is `'card'`),
+///   keeps the plain `'Card'` option as in Phase 2.
+/// - Lists tracked bank accounts (`"Bank ··7781"`, active + linked/selected
+///   stopped), followed by `Bank transfer` and any custom legacy stored
+///   `paymentMethod` values.
 List<V3SpendPaymentFilterOption> buildV3FilterPaymentOptions({
   required Iterable<LocalExpense> expenses,
+  Iterable<LocalAccount> accounts = const <LocalAccount>[],
+  String? selectedAccountId,
+  String? selectedPaymentMethod,
   Set<String> deletedIds = const <String>{},
 }) {
-  const canonical = <V3SpendPaymentFilterOption>[
-    V3SpendPaymentFilterOption(key: 'upi', label: 'UPI'),
-    V3SpendPaymentFilterOption(key: 'cash', label: 'Cash'),
-    V3SpendPaymentFilterOption(key: 'card', label: 'Card'),
-    V3SpendPaymentFilterOption(key: 'bank_transfer', label: 'Bank transfer'),
+  final linkedAccountIds = <String>{
+    for (final exp in expenses)
+      if (!deletedIds.contains(exp.id) &&
+          isDayToDaySpend(exp) &&
+          exp.accountRef != null &&
+          exp.accountRef!.trim().isNotEmpty)
+        exp.accountRef!.trim(),
+  };
+  final cleanSelectedAccId = selectedAccountId?.trim();
+
+  final sortedAccounts = accounts.toList()
+    ..sort((a, b) {
+      final cmp = a.createdAt.compareTo(b.createdAt);
+      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    });
+
+  V3SpendPaymentFilterOption toAccountOption(LocalAccount acc) {
+    final stopped = acc.closedAt != null;
+    return V3SpendPaymentFilterOption(
+      key: V3SpendPaymentFilterOption.accountFilterKey(acc.id),
+      label: formatAccountDisplayLabel(
+        nickname: acc.nickname,
+        last4: acc.last4,
+      ),
+      accountId: acc.id,
+      monoFigures: true,
+      semanticLabel: formatAccountSemanticsLabel(
+        nickname: acc.nickname,
+        last4: acc.last4,
+        stopped: stopped,
+      ),
+    );
+  }
+
+  final cardOptions = <V3SpendPaymentFilterOption>[];
+  final bankOptions = <V3SpendPaymentFilterOption>[];
+  for (final acc in sortedAccounts) {
+    final include = acc.closedAt == null ||
+        linkedAccountIds.contains(acc.id) ||
+        cleanSelectedAccId == acc.id;
+    if (!include) continue;
+    if (acc.kind == AccountKind.card.wireValue) {
+      cardOptions.add(toAccountOption(acc));
+    } else if (acc.kind == AccountKind.bank.wireValue) {
+      bankOptions.add(toAccountOption(acc));
+    }
+  }
+
+  final showPlainCard = cardOptions.isEmpty ||
+      normalizeSpendPaymentMethodKey(selectedPaymentMethod) == 'card';
+
+  final baseOptions = <V3SpendPaymentFilterOption>[
+    const V3SpendPaymentFilterOption(key: 'upi', label: 'UPI'),
+    const V3SpendPaymentFilterOption(key: 'cash', label: 'Cash'),
+    ...cardOptions,
+    if (showPlainCard)
+      const V3SpendPaymentFilterOption(key: 'card', label: 'Card'),
+    ...bankOptions,
+    const V3SpendPaymentFilterOption(
+      key: 'bank_transfer',
+      label: 'Bank transfer',
+    ),
   ];
-  final seenKeys = <String>{for (final c in canonical) c.key};
+
+  final seenMethodKeys = <String>{
+    'upi',
+    'cash',
+    'card',
+    'bank_transfer',
+  };
   final extras = <V3SpendPaymentFilterOption>[];
 
   for (final exp in expenses) {
@@ -3398,15 +3602,17 @@ List<V3SpendPaymentFilterOption> buildV3FilterPaymentOptions({
     final normKey = normalizeSpendPaymentMethodKey(exp.paymentMethod);
     final label = formatSpendPaymentMethodLabel(exp.paymentMethod);
     if (normKey == null || label == null) continue;
-    if (seenKeys.add(normKey)) {
+    if (seenMethodKeys.add(normKey)) {
       extras.add(V3SpendPaymentFilterOption(key: normKey, label: label));
     }
   }
 
-  return List<V3SpendPaymentFilterOption>.unmodifiable(<V3SpendPaymentFilterOption>[
-    ...canonical,
-    ...extras,
-  ]);
+  return List<V3SpendPaymentFilterOption>.unmodifiable(
+    <V3SpendPaymentFilterOption>[
+      ...baseOptions,
+      ...extras,
+    ],
+  );
 }
 
 /// `WHO` filter choice on `Filter spends` (`486:14221` node `486:14232`).
@@ -3477,6 +3683,7 @@ class V3SpendFilter {
   final V3SpendWhoFilter who;
   final String? category;
   final String? paymentMethod;
+  final String? accountId;
   final V3SpendMonthFilterMode monthMode;
   final String? specificMonth;
   final DateTime? startDate;
@@ -3488,6 +3695,7 @@ class V3SpendFilter {
     this.who = V3SpendWhoFilter.everyone,
     this.category,
     this.paymentMethod,
+    this.accountId,
     this.monthMode = V3SpendMonthFilterMode.viewedMonth,
     this.specificMonth,
     this.startDate,
@@ -3500,6 +3708,7 @@ class V3SpendFilter {
     V3SpendWhoFilter? who,
     Object? category = _kFilterUnsetSentinel,
     Object? paymentMethod = _kFilterUnsetSentinel,
+    Object? accountId = _kFilterUnsetSentinel,
     V3SpendMonthFilterMode? monthMode,
     Object? specificMonth = _kFilterUnsetSentinel,
     Object? startDate = _kFilterUnsetSentinel,
@@ -3515,6 +3724,9 @@ class V3SpendFilter {
       paymentMethod: identical(paymentMethod, _kFilterUnsetSentinel)
           ? this.paymentMethod
           : paymentMethod as String?,
+      accountId: identical(accountId, _kFilterUnsetSentinel)
+          ? this.accountId
+          : accountId as String?,
       monthMode: monthMode ?? this.monthMode,
       specificMonth: identical(specificMonth, _kFilterUnsetSentinel)
           ? this.specificMonth
@@ -3548,12 +3760,17 @@ class V3SpendFilter {
     }
   }
 
+  /// True when either `paymentMethod` or `accountId` is active.
+  bool get hasPaymentOrAccountFilter =>
+      (paymentMethod != null && paymentMethod!.trim().isNotEmpty) ||
+      (accountId != null && accountId!.trim().isNotEmpty);
+
   /// True when any non-month criterion (`who`, `category`, `paymentMethod`,
-  /// `dateRange`, or `amountRange`) is active.
+  /// `accountId`, `dateRange`, or `amountRange`) is active.
   bool get hasActiveNonMonthFilters =>
       who != V3SpendWhoFilter.everyone ||
       (category != null && category!.trim().isNotEmpty) ||
-      (paymentMethod != null && paymentMethod!.trim().isNotEmpty) ||
+      hasPaymentOrAccountFilter ||
       startDate != null ||
       endDate != null ||
       minAmount != null ||
@@ -3592,11 +3809,33 @@ class V3SpendFilter {
           ? resolveSpendCategoryLabel(category)
           : 'All categories';
 
-  /// Formats the `Paid with` dropdown chip label on `Search` (`486:14190`).
-  String get paymentChipLabel =>
-      (paymentMethod != null && paymentMethod!.trim().isNotEmpty)
-          ? (formatSpendPaymentMethodLabel(paymentMethod) ?? 'Any account')
-          : 'Any account';
+  /// Formats the `"Any account"` dropdown chip label on `Search` (`486:14190`
+  /// & `V3.5c` item 4), resolving a tracked card/account's `"Nickname ··last4"`
+  /// when [accountId] is active, or the plain payment method otherwise.
+  String resolvePaymentChipLabel({
+    Iterable<LocalAccount> accounts = const <LocalAccount>[],
+  }) {
+    final cleanAccId = accountId?.trim();
+    if (cleanAccId != null && cleanAccId.isNotEmpty) {
+      for (final acc in accounts) {
+        if (acc.id == cleanAccId) {
+          return formatAccountDisplayLabel(
+            nickname: acc.nickname,
+            last4: acc.last4,
+          );
+        }
+      }
+      return 'Any account';
+    }
+    if (paymentMethod != null && paymentMethod!.trim().isNotEmpty) {
+      return formatSpendPaymentMethodLabel(paymentMethod) ?? 'Any account';
+    }
+    return 'Any account';
+  }
+
+  /// Formats the `Paid with` dropdown chip label on `Search` (`486:14190`) when
+  /// no accounts list is required.
+  String get paymentChipLabel => resolvePaymentChipLabel();
 
   /// Formats the `Month` dropdown chip label on `Search` (`486:14195`).
   String monthChipLabel({
@@ -3611,11 +3850,12 @@ class V3SpendFilter {
   }
 
   /// Builds the ordered list of removable filter chips (`<Label> ×`) for the
-  /// Spends `All` tab (`V3.2j` item 2; Rule 1: no em/en dashes).
+  /// Spends `All` tab (`V3.2j` item 2 & `V3.5c` item 4; Rule 1: no em/en dashes).
   List<V3RemovableFilterChipSpec> buildRemovableChips({
     required String viewedMonth,
     required String partnerLabel,
     required DateTime now,
+    Iterable<LocalAccount> accounts = const <LocalAccount>[],
   }) {
     final chips = <V3RemovableFilterChipSpec>[];
     final cleanPartner =
@@ -3641,7 +3881,29 @@ class V3SpendFilter {
       );
     }
 
-    if (paymentMethod != null && paymentMethod!.trim().isNotEmpty) {
+    final cleanAccId = accountId?.trim();
+    if (cleanAccId != null && cleanAccId.isNotEmpty) {
+      LocalAccount? matchedAcc;
+      for (final acc in accounts) {
+        if (acc.id == cleanAccId) {
+          matchedAcc = acc;
+          break;
+        }
+      }
+      final accLabel = matchedAcc != null
+          ? formatAccountDisplayLabel(
+              nickname: matchedAcc.nickname,
+              last4: matchedAcc.last4,
+            )
+          : cleanAccId;
+      chips.add(
+        V3RemovableFilterChipSpec(
+          kind: V3RemovableFilterChipKind.paymentMethod,
+          label: accLabel,
+          clearedFilter: copyWith(accountId: null, paymentMethod: null),
+        ),
+      );
+    } else if (paymentMethod != null && paymentMethod!.trim().isNotEmpty) {
       final label = formatSpendPaymentMethodLabel(paymentMethod);
       if (label != null) {
         chips.add(
@@ -3733,6 +3995,7 @@ class V3SpendFilter {
           who == other.who &&
           category == other.category &&
           paymentMethod == other.paymentMethod &&
+          accountId == other.accountId &&
           monthMode == other.monthMode &&
           specificMonth == other.specificMonth &&
           startDate == other.startDate &&
@@ -3745,6 +4008,7 @@ class V3SpendFilter {
         who,
         category,
         paymentMethod,
+        accountId,
         monthMode,
         specificMonth,
         startDate,
@@ -3777,10 +4041,15 @@ String _normalizeSearchText(String input) {
       .trim();
 }
 
-/// Pure local matcher for Spends search (`V3.2j` item 1), checking **title**,
-/// **note**, **category**, and **amount** (Indian-grouped, plain digits, `₹`-prefixed,
-/// and paise forms) case- and apostrophe-insensitively.
-bool matchesSpendSearchQuery(LocalExpense expense, String query) {
+/// Pure local matcher for Spends search (`V3.2j` item 1 & `V3.5c` item 4),
+/// checking **title**, **note**, **category**, **linked account**, and
+/// **amount** (Indian-grouped, plain digits, `₹`-prefixed, and paise forms)
+/// case- and apostrophe-insensitively.
+bool matchesSpendSearchQuery(
+  LocalExpense expense,
+  String query, {
+  Map<String, LocalAccount>? accountsById,
+}) {
   final normQuery = _normalizeSearchText(query);
   if (normQuery.isEmpty) return true;
 
@@ -3791,6 +4060,17 @@ bool matchesSpendSearchQuery(LocalExpense expense, String query) {
       _normalizeSearchText(resolveSpendCategoryLabel(expense.category));
   final rawCategoryField =
       _normalizeSearchText(cleanExpenseCategoryName(expense.category));
+
+  String accountField = '';
+  final refId = expense.accountRef?.trim();
+  if (refId != null && refId.isNotEmpty && accountsById != null) {
+    final acc = accountsById[refId];
+    if (acc != null) {
+      accountField = _normalizeSearchText(
+        formatAccountDisplayLabel(nickname: acc.nickname, last4: acc.last4),
+      );
+    }
+  }
 
   final formattedAmt = formatCoveAmount(expense.amount).toLowerCase();
   final plainAmt = formattedAmt.replaceAll(',', '');
@@ -3805,6 +4085,7 @@ bool matchesSpendSearchQuery(LocalExpense expense, String query) {
     if (noteField.isNotEmpty) noteField,
     categoryLabelField,
     if (rawCategoryField != categoryLabelField) rawCategoryField,
+    if (accountField.isNotEmpty) accountField,
     formattedAmt,
     plainAmt,
     '₹$formattedAmt',
@@ -3856,6 +4137,12 @@ bool _matchesSpendFilterCriteria({
 
   if (filter.category != null && filter.category!.trim().isNotEmpty) {
     if (!matchesSpendCategory(expense.category, filter.category!)) {
+      return false;
+    }
+  }
+
+  if (filter.accountId != null && filter.accountId!.trim().isNotEmpty) {
+    if ((expense.accountRef?.trim() ?? '') != filter.accountId!.trim()) {
       return false;
     }
   }
@@ -3920,6 +4207,7 @@ List<LocalExpense> filterAndSearchSpends({
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
   bool ignoreMonthScope = false,
+  Map<String, LocalAccount>? accountsById,
 }) {
   final effectiveMonth = ignoreMonthScope
       ? null
@@ -3943,7 +4231,9 @@ List<LocalExpense> filterAndSearchSpends({
     )) {
       continue;
     }
-    if (!matchesSpendSearchQuery(exp, query)) continue;
+    if (!matchesSpendSearchQuery(exp, query, accountsById: accountsById)) {
+      continue;
+    }
     matched.add(exp);
   }
   return sortSpendsByDateDesc(matched);
@@ -4146,6 +4436,7 @@ SpendSearchResult computeSpendSearchResults({
   bool hasPartner = true,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
+  Map<String, LocalAccount>? accountsById,
 }) {
   final trimmedQuery = query.trim();
   final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
@@ -4163,6 +4454,7 @@ SpendSearchResult computeSpendSearchResults({
     viewerProfileName: viewerProfileName,
     timeZoneOffset: timeZoneOffset,
     deletedIds: deletedIds,
+    accountsById: accountsById,
   );
 
   final allMonthMatches = filterAndSearchSpends(
@@ -4176,6 +4468,7 @@ SpendSearchResult computeSpendSearchResults({
     timeZoneOffset: timeZoneOffset,
     deletedIds: deletedIds,
     ignoreMonthScope: true,
+    accountsById: accountsById,
   );
 
   var expandedToAllMonths = false;

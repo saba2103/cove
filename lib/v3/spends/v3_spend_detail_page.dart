@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
@@ -223,6 +224,7 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
               expenseDate: snapshot.expenseDate,
               category: Value(snapshot.category),
               paymentMethod: Value(snapshot.paymentMethod),
+              accountRef: Value(snapshot.accountRef),
               isTransfer: Value(snapshot.isTransfer),
               createdAt: snapshot.createdAt,
             ),
@@ -251,6 +253,9 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
         if (snapshot.paymentMethod != null &&
             snapshot.paymentMethod!.trim().isNotEmpty)
           'payment_method': snapshot.paymentMethod!.trim(),
+        if (snapshot.accountRef != null &&
+            snapshot.accountRef!.trim().isNotEmpty)
+          'account_ref': snapshot.accountRef!.trim(),
         'is_transfer': snapshot.isTransfer,
         'visibility': visibility.wireName,
         'created_by': userId,
@@ -351,33 +356,48 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
       );
     }
 
-    return V3Row(
-      key: rowKey,
-      title: label,
-      titleWidget: Text(
-        label,
-        style: V3Text.cardTitle.copyWith(
-          fontWeight: FontWeight.w500,
-          color: V3Colors.ink,
-        ),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: valueWidget),
-          const SizedBox(width: V3Space.sheetTopPadding),
-          const V3Icon(
-            icon: V3IconKey.chevronRight,
-            size: V3Size.addHeaderChevron,
-            color: V3Colors.midMark,
-            excludeFromSemantics: true,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final trailingRow = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: valueWidget),
+            const SizedBox(width: V3Space.sheetTopPadding),
+            const V3Icon(
+              icon: V3IconKey.chevronRight,
+              size: V3Size.addHeaderChevron,
+              color: V3Colors.midMark,
+              excludeFromSemantics: true,
+            ),
+          ],
+        );
+
+        final trailing = textScale <= 1.0 && constraints.maxWidth.isFinite
+            ? ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: math.max(0.0, constraints.maxWidth * 0.65),
+                ),
+                child: trailingRow,
+              )
+            : trailingRow;
+
+        return V3Row(
+          key: rowKey,
+          title: label,
+          titleWidget: Text(
+            label,
+            style: V3Text.cardTitle.copyWith(
+              fontWeight: FontWeight.w500,
+              color: V3Colors.ink,
+            ),
           ),
-        ],
-      ),
-      showSeparator: showSeparator,
-      semanticLabel: '$label, $displayValue',
-      excludeSemanticsWhenLabeled: true,
-      onTap: onTap,
+          trailing: trailing,
+          showSeparator: showSeparator,
+          semanticLabel: '$label, $displayValue',
+          excludeSemanticsWhenLabeled: true,
+          onTap: onTap,
+        );
+      },
     );
   }
 
@@ -454,6 +474,7 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
       final monthKey = formatBudgetMonthKey(zonedDate);
       final monthSpends = ref.watch(v3MonthSpendsProvider(monthKey));
       final monthBudget = ref.watch(v3BudgetForMonthProvider(monthKey));
+      final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
       final detail = computeSpendDetailViewData(
         expense: exp,
@@ -466,6 +487,7 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
         viewerProfileName: header.viewer.name,
         hasPartner: hasPartner,
         timeZoneOffset: tzOffset,
+        accountsById: accountsById,
       );
 
       final spentSemantic = detail.categoryOverBudgetLine == null

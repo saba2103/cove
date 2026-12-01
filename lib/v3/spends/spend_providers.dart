@@ -7,6 +7,8 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_label_format.dart';
+import '../accounts/account_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import 'budget_months.dart';
@@ -298,6 +300,105 @@ final v3RepeatableSpendsProvider = Provider<List<LocalExpense>>((ref) {
   return recentRepeatableSpends(expenses: allSpends);
 });
 
+/// Lookup map (`accountId -> LocalAccount`) across active and stopped accounts
+/// in the active home (`V3.5c` items 2 & 3).
+final v3AccountsByIdMapProvider = Provider<Map<String, LocalAccount>>((ref) {
+  final accounts = ref.watch(v3FilteredAccountsProvider);
+  if (accounts.isEmpty) return const <String, LocalAccount>{};
+  return Map<String, LocalAccount>.unmodifiable(<String, LocalAccount>{
+    for (final acc in accounts) acc.id: acc,
+  });
+});
+
+/// Active (`closedAt == null`) tracked cards in the active home, ordered by
+/// `(createdAt asc, id asc)` (`V3.5c` item 1).
+final v3ActiveCardAccountsProvider = Provider<List<LocalAccount>>((ref) {
+  final accounts = ref.watch(v3FilteredAccountsProvider);
+  if (accounts.isEmpty) return const <LocalAccount>[];
+  final cards = <LocalAccount>[
+    for (final acc in accounts)
+      if (acc.closedAt == null && acc.kind == AccountKind.card.wireValue) acc,
+  ]..sort((a, b) {
+      final cmp = a.createdAt.compareTo(b.createdAt);
+      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    });
+  return List<LocalAccount>.unmodifiable(cards);
+});
+
+/// Records the payment method and optional `accountRef` most recently saved by
+/// the user in this session (`V3.5c` item 1) so the next `Add a spend` step 2
+/// immediately reflects the last-used rule even before Drift's stream settles
+/// or when the user logged a spend for their partner on this device.
+class V3LastSavedSpendPaymentNotifier extends Notifier<
+    ({String paymentMethod, String? accountRef, DateTime savedAt})?> {
+  @override
+  ({String paymentMethod, String? accountRef, DateTime savedAt})? build() {
+    ref.watch(activeHomeIdProvider);
+    return null;
+  }
+
+  void recordSave({
+    required String paymentMethod,
+    required String? accountRef,
+    required DateTime savedAt,
+  }) {
+    final cleanRef = accountRef?.trim();
+    state = (
+      paymentMethod: paymentMethod.trim(),
+      accountRef: (cleanRef == null || cleanRef.isEmpty) ? null : cleanRef,
+      savedAt: savedAt,
+    );
+  }
+}
+
+final v3LastSavedSpendPaymentProvider = NotifierProvider<
+    V3LastSavedSpendPaymentNotifier,
+    ({String paymentMethod, String? accountRef, DateTime savedAt})?>(
+  V3LastSavedSpendPaymentNotifier.new,
+);
+
+/// Resolves the active tracked card ID to preselect on `Add a spend` step 2
+/// (`V3.5c` item 1): non-null **only** when the user's last spend used a card
+/// that is still active; `null` otherwise (`UPI` default, nothing else guessed).
+final v3PreselectedSpendCardIdProvider = Provider<String?>((ref) {
+  final activeCards = ref.watch(v3ActiveCardAccountsProvider);
+  if (activeCards.isEmpty) return null;
+
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final lastSaved = ref.watch(v3LastSavedSpendPaymentProvider);
+
+  if (lastSaved != null) {
+    var newerStoredViewerSpendExists = false;
+    for (final exp in allSpends) {
+      if (!exp.createdAt.isAfter(lastSaved.savedAt)) continue;
+      if (isSpendPaidByViewer(
+        exp,
+        currentUserId: header.currentUserId,
+        viewerName: header.viewer.name,
+      )) {
+        newerStoredViewerSpendExists = true;
+        break;
+      }
+    }
+    if (!newerStoredViewerSpendExists) {
+      if (normalizeSpendPaymentMethodKey(lastSaved.paymentMethod) != 'card') {
+        return null;
+      }
+      final refId = lastSaved.accountRef;
+      if (refId == null || refId.isEmpty) return null;
+      return activeCards.any((c) => c.id == refId) ? refId : null;
+    }
+  }
+
+  return resolveLastUsedCardIdForSpend(
+    expenses: allSpends,
+    accounts: activeCards,
+    currentUserId: header.currentUserId,
+    viewerProfileName: header.viewer.name,
+  );
+});
+
 /// Complete immutable [V3MonthSpendSnapshot] for a given `'YYYY-MM'` [month].
 final v3MonthSpendSnapshotProvider =
     Provider.family<V3MonthSpendSnapshot, String>((ref, month) {
@@ -437,12 +538,20 @@ final v3FilterCategoriesProvider =
   );
 });
 
-/// `PAID WITH` options for `Filter spends` (`486:14221`: `UPI`, `Cash`, `Card`,
-/// `Bank transfer`, plus any custom stored methods).
+/// `PAID WITH` options for `Filter spends` (`486:14221` & `V3.5c` item 4:
+/// `UPI`, `Cash`, tracked cards & accounts, `Bank transfer`, plus plain `Card`
+/// when no cards exist and any custom stored methods).
 final v3FilterPaymentOptionsProvider =
     Provider<List<V3SpendPaymentFilterOption>>((ref) {
   final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-  return buildV3FilterPaymentOptions(expenses: allSpends);
+  final accounts = ref.watch(v3FilteredAccountsProvider);
+  final filter = ref.watch(v3SpendsFilterProvider);
+  return buildV3FilterPaymentOptions(
+    expenses: allSpends,
+    accounts: accounts,
+    selectedAccountId: filter.accountId,
+    selectedPaymentMethod: filter.paymentMethod,
+  );
 });
 
 /// Shared [V3SpendFilter] state applied to `Search` (`486:14166`) and the
@@ -467,7 +576,11 @@ class V3SpendsFilterNotifier extends Notifier<V3SpendFilter> {
   }
 
   void setPaymentMethod(String? paymentMethod) {
-    state = state.copyWith(paymentMethod: paymentMethod);
+    state = state.copyWith(paymentMethod: paymentMethod, accountId: null);
+  }
+
+  void setAccountId(String? accountId) {
+    state = state.copyWith(accountId: accountId, paymentMethod: null);
   }
 
   void setMonthScope({
@@ -505,6 +618,7 @@ final v3AllTabRemovableChipsProvider =
     Provider<List<V3RemovableFilterChipSpec>>((ref) {
   final filter = ref.watch(v3SpendsFilterProvider);
   final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
+  final accounts = ref.watch(v3FilteredAccountsProvider);
   final header = ref.watch(v3HomeHeaderProvider);
   final now = ref.watch(homeClockNowProvider);
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
@@ -516,6 +630,7 @@ final v3AllTabRemovableChipsProvider =
     viewedMonth: viewedMonth,
     partnerLabel: partnerLabel,
     now: zonedNow,
+    accounts: accounts,
   );
 });
 
@@ -528,6 +643,7 @@ final v3FilteredAllTabSpendsProvider = Provider<List<LocalExpense>>((ref) {
     return sortSpendsByDateDesc(monthSpends);
   }
   final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  final accountsById = ref.watch(v3AccountsByIdMapProvider);
   final now = ref.watch(homeClockNowProvider);
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   final header = ref.watch(v3HomeHeaderProvider);
@@ -539,6 +655,7 @@ final v3FilteredAllTabSpendsProvider = Provider<List<LocalExpense>>((ref) {
     currentUserId: header.currentUserId,
     viewerProfileName: header.viewer.name,
     timeZoneOffset: tzOffset,
+    accountsById: accountsById,
   );
 });
 

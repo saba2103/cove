@@ -14,6 +14,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_providers.dart';
 import '../commitments/commitment_data.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
@@ -200,6 +201,12 @@ class V3SpendFixture {
       activeHomePayAllocationsProvider.overrideWithValue(
         const AsyncData<List<LocalPayAllocation>>(<LocalPayAllocation>[]),
       ),
+      activeHomeAccountsProvider.overrideWithValue(
+        const AsyncData<List<LocalAccount>>(<LocalAccount>[]),
+      ),
+      activeHomeStatementChecksProvider.overrideWithValue(
+        const AsyncData<List<LocalStatementCheck>>(<LocalStatementCheck>[]),
+      ),
       pendingDeleteIdsProvider(PendingDeleteKind.income)
           .overrideWithValue(const <String>{}),
       pendingDeleteIdsProvider(PendingDeleteKind.expense)
@@ -207,6 +214,8 @@ class V3SpendFixture {
       pendingDeleteIdsProvider(PendingDeleteKind.commitment)
           .overrideWithValue(const <String>{}),
       pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
+          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(PendingDeleteKind.account)
           .overrideWithValue(const <String>{}),
       if (selectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(

@@ -249,6 +249,7 @@ class _V3SpendCategoryDetailPageState
                 onToggle: () => _toggleGroup(group.id),
                 now: now,
                 timeZoneOffset: tzOffset,
+                accountsById: ref.watch(v3AccountsByIdMapProvider),
                 onTapSpend: (expense) => V3SpendDetailPage.push(
                   context,
                   expenseId: expense.id,
@@ -748,6 +749,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
   final VoidCallback onToggle;
   final DateTime now;
   final Duration? timeZoneOffset;
+  final Map<String, LocalAccount> accountsById;
   final ValueChanged<LocalExpense>? onTapSpend;
 
   const _V3PersonCategoryGroupSection({
@@ -756,6 +758,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
     required this.onToggle,
     required this.now,
     required this.timeZoneOffset,
+    required this.accountsById,
     this.onTapSpend,
   });
 
@@ -870,6 +873,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
                   now: now,
                   timeZoneOffset: timeZoneOffset,
                 ),
+                accountsById: accountsById,
                 onTap: onTapSpend == null ? null : () => onTapSpend!(exp),
               ),
         ],
@@ -881,12 +885,14 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
 class _V3CategorySpendItemRow extends StatelessWidget {
   final LocalExpense expense;
   final DateTime displayDate;
+  final Map<String, LocalAccount> accountsById;
   final VoidCallback? onTap;
 
   const _V3CategorySpendItemRow({
     super.key,
     required this.expense,
     required this.displayDate,
+    required this.accountsById,
     this.onTap,
   });
 
@@ -894,11 +900,18 @@ class _V3CategorySpendItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final dayLabel = formatSpendShortDayLabel(displayDate);
-    final methodLabel = formatSpendPaymentMethodLabel(expense.paymentMethod);
+    final methodLabel = resolveSpendPaidWithLabel(
+      expense,
+      accountsById: accountsById,
+    );
+    final methodSpeechLabel = resolveSpendPaidWithSpeechLabel(
+      expense,
+      accountsById: accountsById,
+    );
     final subLineText =
         methodLabel != null ? '$dayLabel · $methodLabel' : dayLabel;
     final amountStr = '₹${formatCoveAmount(expense.amount)}';
-    final methodSpeech = methodLabel != null ? ', $methodLabel' : '';
+    final methodSpeech = methodSpeechLabel != null ? ', $methodSpeechLabel' : '';
     final semanticSummary =
         '${expense.title}, $amountStr, $dayLabel$methodSpeech.';
 

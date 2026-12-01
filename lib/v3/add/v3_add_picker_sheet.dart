@@ -97,6 +97,7 @@ class V3AddPickerSheet extends ConsumerWidget {
         ? repeatable.sublist(0, kMaxPickerAddAgainSpends)
         : repeatable;
     final header = ref.watch(v3HomeHeaderProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final viewportWidth = MediaQuery.sizeOf(context).width;
@@ -182,6 +183,7 @@ class V3AddPickerSheet extends ConsumerWidget {
                 key: repeatRowKey(visibleRepeats[i].id),
                 expense: visibleRepeats[i],
                 header: header,
+                accountsById: accountsById,
                 showSeparator: i < visibleRepeats.length - 1,
                 onTap: () => onSelectRepeatSpend(visibleRepeats[i]),
               ),
@@ -260,6 +262,7 @@ class _V3AddPickerTile extends StatelessWidget {
 class _V3AddAgainPickerRow extends StatelessWidget {
   final LocalExpense expense;
   final V3HomeHeaderData header;
+  final Map<String, LocalAccount> accountsById;
   final bool showSeparator;
   final VoidCallback onTap;
 
@@ -267,6 +270,7 @@ class _V3AddAgainPickerRow extends StatelessWidget {
     super.key,
     required this.expense,
     required this.header,
+    required this.accountsById,
     required this.showSeparator,
     required this.onTap,
   });
@@ -274,7 +278,11 @@ class _V3AddAgainPickerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final meta = formatV3SpendRepeatMeta(expense, header: header);
+    final meta = formatV3SpendRepeatMeta(
+      expense,
+      header: header,
+      accountsById: accountsById,
+    );
     final lastFormatted = formatCoveAmount(expense.amount);
     final lastText = 'Last ₹$lastFormatted';
 
