@@ -1828,6 +1828,50 @@ class LoansOverviewSummary {
 
   bool get hasRunningLoans => runningLoans.isNotEmpty;
 
+  /// The same overview with a different sort and a different plan (the
+  /// strategy, the extra amount and the EMI rolled on from a closed loan).
+  /// Everything else is kept, so a tap on a sort chip or on "Pay a bit more"
+  /// does not work out every loan again (about 50 ms with 40 loans and five
+  /// years of history, on a desktop).
+  LoansOverviewSummary withSortAndPlan({
+    required LoanSortMode sortMode,
+    required LoanPlanStrategy planStrategy,
+    required double selectedExtra,
+    required double rolledClosedEmi,
+  }) {
+    return LoansOverviewSummary(
+      todayMonth: todayMonth,
+      runningLoans: runningLoans,
+      closedLoans: closedLoans,
+      activeLoanCount: activeLoanCount,
+      monthlyEmis: monthlyEmis,
+      leftToPay: leftToPay,
+      totalPayable: totalPayable,
+      paidSoFar: paidSoFar,
+      paidBackShare: paidBackShare,
+      paidBackPercent: paidBackPercent,
+      latestEndMonth: latestEndMonth,
+      loanFreeMonth: loanFreeMonth,
+      lastEndingLoan: lastEndingLoan,
+      maxEmisLeft: maxEmisLeft,
+      shareOfPay: shareOfPay,
+      payoffCurve: payoffCurve,
+      typeBreakdown: typeBreakdown,
+      byWhoGroups: byWhoGroups,
+      sortedLoans: sortLoanItems(runningLoans, sortMode),
+      plan: computeLoanPlanComparison(
+        runningLoans: runningLoans,
+        anchorMonth: todayMonth,
+        preferredStrategy: planStrategy,
+        selectedExtra: selectedExtra,
+        rolledClosedEmi: rolledClosedEmi,
+      ),
+      comingUpGroups: comingUpGroups,
+      oldestMissedLoan: oldestMissedLoan,
+      missedLoanCount: missedLoanCount,
+    );
+  }
+
   DateTime? get loanFreeDate =>
       loanFreeMonth == null ? null : commitmentMonthToDateTime(loanFreeMonth!);
 

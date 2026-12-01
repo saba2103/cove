@@ -101,25 +101,25 @@ class V3CommitmentFixture {
     required List<LocalIncome> incomes,
     required List<LocalIncomeAmount> incomeAmounts,
     List<LocalIncomeReceipt> incomeReceipts = const <LocalIncomeReceipt>[],
-  })  : budgetRows = List<LocalBudgetMonth>.unmodifiable(budgetRows),
-        expenses = List<LocalExpense>.unmodifiable(expenses),
-        subscriptions = List<LocalSubscription>.unmodifiable(subscriptions),
-        payments = List<LocalCommitmentPayment>.unmodifiable(payments),
-        incomes = List<LocalIncome>.unmodifiable(incomes),
-        incomeAmounts = List<LocalIncomeAmount>.unmodifiable(incomeAmounts),
-        incomeReceipts = List<LocalIncomeReceipt>.unmodifiable(incomeReceipts);
+  }) : budgetRows = List<LocalBudgetMonth>.unmodifiable(budgetRows),
+       expenses = List<LocalExpense>.unmodifiable(expenses),
+       subscriptions = List<LocalSubscription>.unmodifiable(subscriptions),
+       payments = List<LocalCommitmentPayment>.unmodifiable(payments),
+       incomes = List<LocalIncome>.unmodifiable(incomes),
+       incomeAmounts = List<LocalIncomeAmount>.unmodifiable(incomeAmounts),
+       incomeReceipts = List<LocalIncomeReceipt>.unmodifiable(incomeReceipts);
 
   V3CommitmentsBillsSource get billsSource => V3CommitmentsBillsSource(
-        subscriptions: subscriptions,
-        payments: payments,
-        homeCreatorId: home.createdBy,
-      );
+    subscriptions: subscriptions,
+    payments: payments,
+    homeCreatorId: home.createdBy,
+  );
 
   V3CommitmentsLoansSource get loansSource => V3CommitmentsLoansSource(
-        subscriptions: subscriptions,
-        payments: payments,
-        homeCreatorId: home.createdBy,
-      );
+    subscriptions: subscriptions,
+    payments: payments,
+    homeCreatorId: home.createdBy,
+  );
 
   BillsOverviewSummary billsOverview({
     String? month,
@@ -210,15 +210,18 @@ class V3CommitmentFixture {
     final filteredSubs = pendingDeleteCommitmentIds.isEmpty
         ? subscriptions
         : subscriptions
-            .where((s) => !pendingDeleteCommitmentIds.contains(s.id))
-            .toList(growable: false);
-    final effectiveSelectedMonth = selectedMonth ??
+              .where((s) => !pendingDeleteCommitmentIds.contains(s.id))
+              .toList(growable: false);
+    final effectiveSelectedMonth =
+        selectedMonth ??
         (activeMonth != formatBudgetMonthKey(now) ? activeMonth : null);
 
     return <Override>[
       homeClockNowProvider.overrideWithValue(now),
       homeTimeZoneOffsetProvider.overrideWithValue(null),
-      v3ShellProvider.overrideWith(() => _FixedCommitmentShellFlag(v3ShellEnabled)),
+      v3ShellProvider.overrideWith(
+        () => _FixedCommitmentShellFlag(v3ShellEnabled),
+      ),
       activeHomeIdProvider.overrideWith(() => _FixedCommitmentHomeId(home.id)),
       activeHomeProvider.overrideWithValue(AsyncData<LocalHome?>(home)),
       activeHomeHasPartnerProvider.overrideWith(
@@ -261,27 +264,27 @@ class V3CommitmentFixture {
       activeHomePayAllocationsProvider.overrideWithValue(
         const AsyncData<List<LocalPayAllocation>>(<LocalPayAllocation>[]),
       ),
-      pendingDeleteIdsProvider(PendingDeleteKind.income)
-          .overrideWithValue(const <String>{}),
-      pendingDeleteIdsProvider(PendingDeleteKind.expense)
-          .overrideWithValue(const <String>{}),
-      pendingDeleteIdsProvider(PendingDeleteKind.commitment)
-          .overrideWithValue(pendingDeleteCommitmentIds),
-      pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
-          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.income,
+      ).overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.expense,
+      ).overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.commitment,
+      ).overrideWithValue(pendingDeleteCommitmentIds),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.payAllocation,
+      ).overrideWithValue(const <String>{}),
       v3SavingsGoalsProvider.overrideWithValue(savingsGoals),
       if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
           () => _FixedCommitmentSelectedMonth(effectiveSelectedMonth),
         ),
       if (billsTab != null)
-        v3SelectedBillsTabProvider.overrideWith(
-          () => _FixedBillsTab(billsTab),
-        ),
+        v3SelectedBillsTabProvider.overrideWith(() => _FixedBillsTab(billsTab)),
       if (loanSort != null)
-        v3SelectedLoanSortProvider.overrideWith(
-          () => _FixedLoanSort(loanSort),
-        ),
+        v3SelectedLoanSortProvider.overrideWith(() => _FixedLoanSort(loanSort)),
       if (loanFoldedGroups != null)
         v3FoldedLoanGroupsProvider.overrideWith(
           () => _FixedLoanFoldedGroups(loanFoldedGroups),
@@ -479,12 +482,12 @@ abstract final class V3CommitmentFixtures {
 
   /// The five canonical household states required by rule 5.
   static List<V3CommitmentFixture> allFiveStates() => <V3CommitmentFixture>[
-        today(),
-        dayOne(),
-        missedPayment(),
-        overBudget(),
-        monthEnd(),
-      ];
+    today(),
+    dayOne(),
+    missedPayment(),
+    overBudget(),
+    monthEnd(),
+  ];
 
   /// All twelve fixtures required by `V3.4b` item 9.
   static List<V3CommitmentFixture> allFixtures() =>
@@ -1188,7 +1191,8 @@ abstract final class V3CommitmentFixtures {
   static ({
     List<LocalSubscription> subscriptions,
     List<LocalCommitmentPayment> payments,
-  }) _buildHouseholdV17Dataset({
+  })
+  _buildHouseholdV17Dataset({
     required DateTime now,
     required bool missedWeddingEmi,
     bool includeBills = true,
@@ -1205,41 +1209,286 @@ abstract final class V3CommitmentFixtures {
     final payments = <LocalCommitmentPayment>[];
 
     // (id, name, amount, dueDay, category, kind, markedHow, whoPays, lastCheckedAt, lastAmount)
-    final billSpecs = <(
-      String,
-      String,
-      double,
-      int,
-      String,
-      CommitmentKind,
-      CommitmentMarkedHow,
-      CommitmentWhoPays,
-      DateTime?,
-      double?,
-    )>[
-      ('u1', 'Rent', 85000, 2, 'Rent', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u2', 'Car parking', 2500, 2, 'Car', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-      ('u3', 'Lyla & Cabo’s food', 6800, 4, 'Lyla & Cabo', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-      ('u4', 'Home Wi-Fi', 1178, 5, 'Internet', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u5', 'Dog walker', 4000, 6, 'Lyla & Cabo', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u6', 'Milk', 2700, 6, 'Home', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u7', 'Newspaper', 450, 6, 'Home', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u8', 'House help', 9000, 7, 'Home', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u9', 'Cook', 7500, 7, 'Home', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u10', 'Mobile plans', 1198, 9, 'Phone', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-      ('u11', 'Cult gym', 2999, 9, 'Fitness', CommitmentKind.subscription, CommitmentMarkedHow.auto, CommitmentWhoPays.you, DateTime.utc(2026, 7, 15), null),
-      ('u12', 'Water cans', 600, 10, 'Home', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u13', 'Netflix', 649, 11, 'Streaming', CommitmentKind.subscription, CommitmentMarkedHow.auto, CommitmentWhoPays.both, DateTime.utc(2026, 9, 15), 499.0),
-      ('u14', 'Car wash', 900, 12, 'Car', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.both, null, null),
-      ('u15', 'iCloud', 219, 13, 'Cloud', CommitmentKind.subscription, CommitmentMarkedHow.auto, CommitmentWhoPays.you, DateTime.utc(2026, 9, 20), null),
-      ('u16', 'Electricity', 5736, 14, 'Home', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-      ('u17', 'Piped gas', 900, 14, 'Home', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-      ('u18', 'Spotify', 179, 16, 'Music', CommitmentKind.subscription, CommitmentMarkedHow.auto, CommitmentWhoPays.ancy, DateTime.utc(2026, 9, 25), null),
-      ('u19', 'YouTube Premium', 299, 19, 'Streaming', CommitmentKind.subscription, CommitmentMarkedHow.auto, CommitmentWhoPays.both, DateTime.utc(2026, 10, 1), null),
-      ('u20', 'Laundry', 1500, 20, 'Home', CommitmentKind.bill, CommitmentMarkedHow.manual, CommitmentWhoPays.you, null, null),
-      ('u21', 'Pet daycare', 8000, 20, 'Lyla & Cabo', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-      ('u22', 'Car insurance', 3600, 22, 'Insurance', CommitmentKind.bill, CommitmentMarkedHow.auto, CommitmentWhoPays.both, null, null),
-    ];
+    final billSpecs =
+        <
+          (
+            String,
+            String,
+            double,
+            int,
+            String,
+            CommitmentKind,
+            CommitmentMarkedHow,
+            CommitmentWhoPays,
+            DateTime?,
+            double?,
+          )
+        >[
+          (
+            'u1',
+            'Rent',
+            85000,
+            2,
+            'Rent',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u2',
+            'Car parking',
+            2500,
+            2,
+            'Car',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u3',
+            'Lyla & Cabo’s food',
+            6800,
+            4,
+            'Lyla & Cabo',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u4',
+            'Home Wi-Fi',
+            1178,
+            5,
+            'Internet',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u5',
+            'Dog walker',
+            4000,
+            6,
+            'Lyla & Cabo',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u6',
+            'Milk',
+            2700,
+            6,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u7',
+            'Newspaper',
+            450,
+            6,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u8',
+            'House help',
+            9000,
+            7,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u9',
+            'Cook',
+            7500,
+            7,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u10',
+            'Mobile plans',
+            1198,
+            9,
+            'Phone',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u11',
+            'Cult gym',
+            2999,
+            9,
+            'Fitness',
+            CommitmentKind.subscription,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.you,
+            DateTime.utc(2026, 7, 15),
+            null,
+          ),
+          (
+            'u12',
+            'Water cans',
+            600,
+            10,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u13',
+            'Netflix',
+            649,
+            11,
+            'Streaming',
+            CommitmentKind.subscription,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            DateTime.utc(2026, 9, 15),
+            499.0,
+          ),
+          (
+            'u14',
+            'Car wash',
+            900,
+            12,
+            'Car',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u15',
+            'iCloud',
+            219,
+            13,
+            'Cloud',
+            CommitmentKind.subscription,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.you,
+            DateTime.utc(2026, 9, 20),
+            null,
+          ),
+          (
+            'u16',
+            'Electricity',
+            5736,
+            14,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u17',
+            'Piped gas',
+            900,
+            14,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u18',
+            'Spotify',
+            179,
+            16,
+            'Music',
+            CommitmentKind.subscription,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.ancy,
+            DateTime.utc(2026, 9, 25),
+            null,
+          ),
+          (
+            'u19',
+            'YouTube Premium',
+            299,
+            19,
+            'Streaming',
+            CommitmentKind.subscription,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            DateTime.utc(2026, 10, 1),
+            null,
+          ),
+          (
+            'u20',
+            'Laundry',
+            1500,
+            20,
+            'Home',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.manual,
+            CommitmentWhoPays.you,
+            null,
+            null,
+          ),
+          (
+            'u21',
+            'Pet daycare',
+            8000,
+            20,
+            'Lyla & Cabo',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+          (
+            'u22',
+            'Car insurance',
+            3600,
+            22,
+            'Insurance',
+            CommitmentKind.bill,
+            CommitmentMarkedHow.auto,
+            CommitmentWhoPays.both,
+            null,
+            null,
+          ),
+        ];
 
     if (includeBills) {
       for (final (
@@ -1253,7 +1502,8 @@ abstract final class V3CommitmentFixtures {
             who,
             checkedAt,
             lastAmt,
-          ) in billSpecs) {
+          )
+          in billSpecs) {
         // Paid in Oct 2026 (`2026-10`), plus Paid in Nov if `today.month == 11 && dueDay <= today.day`.
         final paidInOct =
             today.isAfter(DateTime(2026, 10, 31)) ||
@@ -1281,8 +1531,8 @@ abstract final class V3CommitmentFixtures {
             paidBy: who == CommitmentWhoPays.ancy
                 ? V3CommitmentFixture.partnerUserId
                 : (who == CommitmentWhoPays.both
-                    ? 'split'
-                    : V3CommitmentFixture.viewerUserId),
+                      ? 'split'
+                      : V3CommitmentFixture.viewerUserId),
             kind: kind.wireValue,
             dueDay: dueDay,
             markedHow: how.wireValue,
@@ -1411,38 +1661,250 @@ abstract final class V3CommitmentFixtures {
     if (includeLoans) {
       // Exact 19 loans from `money.js:5-23` & `486:16944`:
       // (id, name, amount, lender, loanType, leftOnOct21, total, dueDay, whoPays, markedHow)
-      const loanSpecs = <(
-        String,
-        String,
-        double,
-        String,
-        CommitmentLoanType,
-        int,
-        int,
-        int,
-        CommitmentWhoPays,
-        CommitmentMarkedHow,
-      )>[
-        ('e1', 'Wedding loan', 25201, 'Cred', CommitmentLoanType.bank, 34, 48, 25, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e2', 'Moneyview', 13141, 'Moneyview app', CommitmentLoanType.bank, 5, 18, 3, CommitmentWhoPays.you, CommitmentMarkedHow.auto),
-        ('e3', 'Personal loan', 12350, 'HDFC', CommitmentLoanType.bank, 14, 36, 1, CommitmentWhoPays.you, CommitmentMarkedHow.auto),
-        ('e4', 'Gold loan', 12019, 'HDFC', CommitmentLoanType.bank, 15, 24, 7, CommitmentWhoPays.you, CommitmentMarkedHow.auto),
-        ('e5', 'Renovation loan', 12000, 'Bajaj Finance', CommitmentLoanType.bank, 22, 36, 2, CommitmentWhoPays.you, CommitmentMarkedHow.auto),
-        ('e6', 'Bike loan', 6870, 'Hero FinCorp', CommitmentLoanType.bank, 11, 24, 10, CommitmentWhoPays.you, CommitmentMarkedHow.auto),
-        ('e7', 'iPhone EMI', 5000, 'Amex card', CommitmentLoanType.cardEmi, 15, 24, 18, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e8', 'Fridge EMI', 4999, 'HDFC card', CommitmentLoanType.cardEmi, 6, 12, 12, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e9', 'Sofa EMI', 4000, 'Pepperfry', CommitmentLoanType.merchantEmi, 22, 24, 20, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e10', 'AC instalment', 3974, 'Bajaj Finserv', CommitmentLoanType.merchantEmi, 3, 12, 22, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e11', 'TV EMI', 3749, 'HDFC card', CommitmentLoanType.cardEmi, 6, 12, 12, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e12', 'Camera EMI', 3000, 'SBI card', CommitmentLoanType.cardEmi, 11, 12, 15, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e13', 'Watch EMI', 3000, 'Amex card', CommitmentLoanType.cardEmi, 15, 18, 18, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e14', 'Mattress EMI', 2250, 'Amazon Pay Later', CommitmentLoanType.merchantEmi, 6, 9, 15, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e15', 'Merchant loan', 1300, 'Paytm', CommitmentLoanType.merchantEmi, 4, 24, 22, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e16', 'Earbuds EMI', 1247, 'SBI card', CommitmentLoanType.cardEmi, 6, 9, 15, CommitmentWhoPays.you, CommitmentMarkedHow.manual),
-        ('e17', 'Education loan', 16511, 'SBI', CommitmentLoanType.bank, 20, 60, 7, CommitmentWhoPays.ancy, CommitmentMarkedHow.auto),
-        ('e18', 'Laptop EMI', 6200, 'ICICI card', CommitmentLoanType.cardEmi, 5, 12, 8, CommitmentWhoPays.ancy, CommitmentMarkedHow.manual),
-        ('e19', 'Phone EMI', 2499, 'HDFC card', CommitmentLoanType.cardEmi, 8, 12, 5, CommitmentWhoPays.ancy, CommitmentMarkedHow.manual),
-      ];
+      const loanSpecs =
+          <
+            (
+              String,
+              String,
+              double,
+              String,
+              CommitmentLoanType,
+              int,
+              int,
+              int,
+              CommitmentWhoPays,
+              CommitmentMarkedHow,
+            )
+          >[
+            (
+              'e1',
+              'Wedding loan',
+              25201,
+              'Cred',
+              CommitmentLoanType.bank,
+              34,
+              48,
+              25,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e2',
+              'Moneyview',
+              13141,
+              'Moneyview app',
+              CommitmentLoanType.bank,
+              5,
+              18,
+              3,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.auto,
+            ),
+            (
+              'e3',
+              'Personal loan',
+              12350,
+              'HDFC',
+              CommitmentLoanType.bank,
+              14,
+              36,
+              1,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.auto,
+            ),
+            (
+              'e4',
+              'Gold loan',
+              12019,
+              'HDFC',
+              CommitmentLoanType.bank,
+              15,
+              24,
+              7,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.auto,
+            ),
+            (
+              'e5',
+              'Renovation loan',
+              12000,
+              'Bajaj Finance',
+              CommitmentLoanType.bank,
+              22,
+              36,
+              2,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.auto,
+            ),
+            (
+              'e6',
+              'Bike loan',
+              6870,
+              'Hero FinCorp',
+              CommitmentLoanType.bank,
+              11,
+              24,
+              10,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.auto,
+            ),
+            (
+              'e7',
+              'iPhone EMI',
+              5000,
+              'Amex card',
+              CommitmentLoanType.cardEmi,
+              15,
+              24,
+              18,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e8',
+              'Fridge EMI',
+              4999,
+              'HDFC card',
+              CommitmentLoanType.cardEmi,
+              6,
+              12,
+              12,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e9',
+              'Sofa EMI',
+              4000,
+              'Pepperfry',
+              CommitmentLoanType.merchantEmi,
+              22,
+              24,
+              20,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e10',
+              'AC instalment',
+              3974,
+              'Bajaj Finserv',
+              CommitmentLoanType.merchantEmi,
+              3,
+              12,
+              22,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e11',
+              'TV EMI',
+              3749,
+              'HDFC card',
+              CommitmentLoanType.cardEmi,
+              6,
+              12,
+              12,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e12',
+              'Camera EMI',
+              3000,
+              'SBI card',
+              CommitmentLoanType.cardEmi,
+              11,
+              12,
+              15,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e13',
+              'Watch EMI',
+              3000,
+              'Amex card',
+              CommitmentLoanType.cardEmi,
+              15,
+              18,
+              18,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e14',
+              'Mattress EMI',
+              2250,
+              'Amazon Pay Later',
+              CommitmentLoanType.merchantEmi,
+              6,
+              9,
+              15,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e15',
+              'Merchant loan',
+              1300,
+              'Paytm',
+              CommitmentLoanType.merchantEmi,
+              4,
+              24,
+              22,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e16',
+              'Earbuds EMI',
+              1247,
+              'SBI card',
+              CommitmentLoanType.cardEmi,
+              6,
+              9,
+              15,
+              CommitmentWhoPays.you,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e17',
+              'Education loan',
+              16511,
+              'SBI',
+              CommitmentLoanType.bank,
+              20,
+              60,
+              7,
+              CommitmentWhoPays.ancy,
+              CommitmentMarkedHow.auto,
+            ),
+            (
+              'e18',
+              'Laptop EMI',
+              6200,
+              'ICICI card',
+              CommitmentLoanType.cardEmi,
+              5,
+              12,
+              8,
+              CommitmentWhoPays.ancy,
+              CommitmentMarkedHow.manual,
+            ),
+            (
+              'e19',
+              'Phone EMI',
+              2499,
+              'HDFC card',
+              CommitmentLoanType.cardEmi,
+              8,
+              12,
+              5,
+              CommitmentWhoPays.ancy,
+              CommitmentMarkedHow.manual,
+            ),
+          ];
 
       for (final (
             id,
@@ -1455,7 +1917,8 @@ abstract final class V3CommitmentFixtures {
             dueDay,
             who,
             how,
-          ) in loanSpecs) {
+          )
+          in loanSpecs) {
         if (onlyPartnerLoans && who != CommitmentWhoPays.ancy) {
           continue;
         }
@@ -1603,6 +2066,115 @@ abstract final class V3CommitmentFixtures {
     }
 
     return (subscriptions: subs, payments: payments);
+  }
+
+  /// A big household for the hardening and frame-time tests (`V3.4l`):
+  /// [loans] running loans (the 19 of Today, then copies of them, each with
+  /// [historyMonths] months of paid EMIs written as payment records) and
+  /// [bills] bills and subscriptions (the 22 of Today, then copies, each with
+  /// twelve months of paid records). Dated Wed 21 Oct 2026.
+  static V3CommitmentFixture heavyHousehold({
+    int loans = 40,
+    int bills = 60,
+    int historyMonths = 60,
+  }) {
+    final base = today();
+    final baseLoans = base.subscriptions
+        .where((s) => s.kind == CommitmentKind.loan.wireValue)
+        .toList(growable: false);
+    final baseBills = base.subscriptions
+        .where(
+          (s) =>
+              s.kind == CommitmentKind.bill.wireValue ||
+              s.kind == CommitmentKind.subscription.wireValue,
+        )
+        .toList(growable: false);
+    final others = base.subscriptions
+        .where((s) => s.kind == null)
+        .toList(growable: false);
+    final subs = <LocalSubscription>[...others];
+    final payments = <LocalCommitmentPayment>[];
+
+    LocalCommitmentPayment paid(String subId, String dueOn, double amount) =>
+        LocalCommitmentPayment(
+          id: 'heavy_${subId}_$dueOn',
+          subscriptionId: subId,
+          dueOn: dueOn,
+          state: CommitmentPaymentState.paid.wireValue,
+          paidOn: dueOn,
+          amount: amount,
+          source: CommitmentPaymentSource.exact.wireValue,
+          markedBy: V3CommitmentFixture.viewerUserId,
+          markedAt: DateTime.utc(2026, 10, 1),
+        );
+
+    // Loans: month 0 is `historyMonths` before September 2026.
+    final firstMonth = addCommitmentMonths('2026-10', -historyMonths);
+    for (var i = 0; i < loans; i++) {
+      final src = baseLoans[i % baseLoans.length];
+      final id = i < baseLoans.length ? src.id : 'heavy_loan_$i';
+      final name = i < baseLoans.length
+          ? src.name
+          : '${src.name} ${i ~/ baseLoans.length + 1}';
+      final dueDay = src.dueDay ?? 5;
+      final loan = src.copyWith(
+        id: id,
+        name: name,
+        totalInstallments: Value<int?>(historyMonths + 24),
+        paidInstallments: Value<int?>(historyMonths),
+        firstEmiMonth: Value<String?>(firstMonth),
+        nextBillingDate: DateTime(2026, 10, dueDay.clamp(1, 28)),
+      );
+      subs.add(loan);
+      for (var m = 0; m < historyMonths; m++) {
+        final month = addCommitmentMonths(firstMonth, m);
+        payments.add(
+          paid(
+            id,
+            resolveCommitmentDueDateKey(month: month, dueDay: dueDay),
+            loan.amount,
+          ),
+        );
+      }
+    }
+
+    // Bills: the paid history is the last twelve months before this October.
+    for (var i = 0; i < bills; i++) {
+      final src = baseBills[i % baseBills.length];
+      final id = i < baseBills.length ? src.id : 'heavy_bill_$i';
+      final name = i < baseBills.length
+          ? src.name
+          : '${src.name} ${i ~/ baseBills.length + 1}';
+      subs.add(src.copyWith(id: id, name: name));
+      final dueDay = src.dueDay ?? 5;
+      for (var m = 1; m <= 12; m++) {
+        final month = addCommitmentMonths('2026-10', -m);
+        payments.add(
+          paid(
+            id,
+            resolveCommitmentDueDateKey(month: month, dueDay: dueDay),
+            src.amount,
+          ),
+        );
+      }
+      // October: everything before the 21st is paid, like Today.
+      if (dueDay < 21) {
+        payments.add(
+          paid(
+            id,
+            resolveCommitmentDueDateKey(month: '2026-10', dueDay: dueDay),
+            src.amount,
+          ),
+        );
+      }
+    }
+
+    return _fromMoneyBase(
+      scenario: V3CommitmentScenario.today,
+      moneyBase: V3MoneyFixtures.today(),
+      subscriptions: subs,
+      payments: payments,
+    );
   }
 
   /// Helper adding explicit interest rates across every running loan on [base]

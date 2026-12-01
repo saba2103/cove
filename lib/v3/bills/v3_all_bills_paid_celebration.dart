@@ -371,6 +371,7 @@ class _V3AllBillsPaidCelebrationPageState
             container: true,
             button: true,
             label: 'Back',
+            onTap: _dismissPage,
             excludeSemantics: true,
             child: Material(
               color: Colors.transparent,

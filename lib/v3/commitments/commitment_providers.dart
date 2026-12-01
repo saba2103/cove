@@ -442,9 +442,11 @@ final v3LoanPlanRolledClosedEmiProvider =
   V3LoanPlanRolledClosedEmiNotifier.new,
 );
 
-/// Complete [LoansOverviewSummary] reading v17 commitments, payments, and
-/// regular pay from `V3.3b` ([v3CurrentMonthIncomeFiguresProvider]).
-final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
+/// Everything in [LoansOverviewSummary] that does not depend on the sort, the
+/// plan strategy, the extra chip or the EMI rolled on from a closed loan. It is
+/// the heavy part (every loan's schedule and what is due), so it is worked out
+/// again only when the records, the clock or the pay change.
+final v3LoansBaseOverviewProvider = Provider<LoansOverviewSummary>((ref) {
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
   final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
   final now = ref.watch(homeClockNowProvider);
@@ -452,10 +454,6 @@ final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
   final regularPay = ref.watch(
     v3CurrentMonthIncomeFiguresProvider.select((f) => f.regularPay),
   );
-  final sortMode = ref.watch(v3SelectedLoanSortProvider);
-  final planStrategy = ref.watch(v3SelectedLoanPlanStrategyProvider);
-  final extra = ref.watch(v3SelectedLoanExtraChipProvider);
-  final rolledClosedEmi = ref.watch(v3LoanPlanRolledClosedEmiProvider);
   final header = ref.watch(v3HomeHeaderProvider);
   final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
@@ -467,14 +465,28 @@ final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
     payments: payments,
     now: now,
     regularPay: regularPay,
-    sortMode: sortMode,
-    planStrategy: planStrategy,
-    selectedExtra: extra.toDouble(),
-    rolledClosedEmi: rolledClosedEmi,
     viewerLabel: 'You',
     partnerLabel: partnerLabel,
     timeZoneOffset: tzOffset,
     homeCreatorId: homeCreatorId,
+  );
+});
+
+/// Complete [LoansOverviewSummary] reading v17 commitments, payments, and
+/// regular pay from `V3.3b` ([v3CurrentMonthIncomeFiguresProvider]). The sort,
+/// the plan strategy, the extra chip and the rolled EMI are applied on top of
+/// the heavy base, so changing them is cheap.
+final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
+  final base = ref.watch(v3LoansBaseOverviewProvider);
+  final sortMode = ref.watch(v3SelectedLoanSortProvider);
+  final planStrategy = ref.watch(v3SelectedLoanPlanStrategyProvider);
+  final extra = ref.watch(v3SelectedLoanExtraChipProvider);
+  final rolledClosedEmi = ref.watch(v3LoanPlanRolledClosedEmiProvider);
+  return base.withSortAndPlan(
+    sortMode: sortMode,
+    planStrategy: planStrategy,
+    selectedExtra: extra.toDouble(),
+    rolledClosedEmi: rolledClosedEmi,
   );
 });
 

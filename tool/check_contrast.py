@@ -469,6 +469,43 @@ require(
     4.5,
 )
 
+# Phase 4 (V3.4l) Bills, Loans, All loans, loan pages, Close early and celebration
+# surface pairs (each pair is a text or mark the Phase 4 screens draw):
+# - Bills and Loans headings, amounts and captions: ink and graphite on bg and paper
+# - Missed card ("Missed ₹25,201 for Wedding loan") and "JUST ADDED" caps: burnt on paper and bg
+# - "ALL PAID", "Paid" and "Loan-free" green words: status.goodTextOnBg on bg and paper
+# - Bills teal caption (money.billsText) on paper rows
+# - Tick bars: status.good paid ticks on paper and bg (3:1 marks)
+# - Primary button labels: color.paper on color.burnt
+for text_name, group, token in (
+    ("ink", "color", "ink"),
+    ("graphite", "color", "graphite"),
+    ("burnt", "color", "burnt"),
+    ("goodTextOnBg", "status", "goodTextOnBg"),
+    ("money.billsText", "money", "billsText"),
+):
+    for sn in ("bg", "paper"):
+        require(
+            f"v3 phase4 text: {text_name} on color.{sn}",
+            v3_rgb(group, token),
+            v3_surfaces[sn],
+            4.5,
+        )
+for sn in ("bg", "paper"):
+    require(
+        f"v3 phase4 loan tick bar paid ticks: status.good on color.{sn}",
+        v3_rgb('status', 'good'),
+        v3_surfaces[sn],
+        3.0,
+    )
+require(
+    "v3 phase4 primary button label: color.paper on color.burnt",
+    v3_rgb('color', 'paper'),
+    v3_rgb('color', 'burnt'),
+    4.5,
+)
+
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

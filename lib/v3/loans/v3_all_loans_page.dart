@@ -319,6 +319,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
+    final baseOverview = ref.watch(v3LoansBaseOverviewProvider);
     final overview = ref.watch(v3LoansOverviewProvider);
     final sortMode = ref.watch(v3SelectedLoanSortProvider);
     final foldedGroups = ref.watch(v3FoldedLoanGroupsProvider);
@@ -386,7 +387,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
             child: RepaintBoundary(
               child: _V3AllLoansHeroAndSplitSection(
                 key: V3AllLoansPage.heroSectionKey,
-                overview: overview,
+                overview: baseOverview,
               ),
             ),
           ),
@@ -1388,6 +1389,7 @@ class _V3AllLoansRow extends StatelessWidget {
                     height: V3Size.linkArrow,
                     strokeWidth: V3Size.iconStroke,
                     expand: true,
+                    animateOnMount: false,
                   ),
                 ],
               ),

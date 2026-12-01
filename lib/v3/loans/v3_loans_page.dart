@@ -346,9 +346,8 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
-    final overview = ref.watch(v3LoansOverviewProvider);
+    final overview = ref.watch(v3LoansBaseOverviewProvider);
     final viewerDue = ref.watch(v3ViewerCommitmentsDueProvider);
-    final selectedExtra = ref.watch(v3SelectedLoanExtraChipProvider);
 
     // One nudge at a time (`04-states-and-reminders.md` & `V3.4e` item 8):
     // at most ONE missed-EMI card on top, showing the oldest missed by-you EMI
@@ -509,21 +508,29 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
             container: true,
             explicitChildNodes: true,
             child: RepaintBoundary(
-              child: _V3YourPlanSection(
-                key: V3LoansPage.yourPlanSectionKey,
-                plan: overview.plan,
-                selectedExtra: selectedExtra,
-                onSelectStrategy: (strategy) {
-                  unawaited(
-                    ref
-                        .read(v3SelectedLoanPlanStrategyProvider.notifier)
-                        .select(strategy),
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final plan = ref.watch(v3LoanPlanComparisonProvider);
+                  final selectedExtra = ref.watch(
+                    v3SelectedLoanExtraChipProvider,
                   );
-                },
-                onSelectExtra: (extraRupees) {
-                  ref
-                      .read(v3SelectedLoanExtraChipProvider.notifier)
-                      .select(extraRupees);
+                  return _V3YourPlanSection(
+                    key: V3LoansPage.yourPlanSectionKey,
+                    plan: plan,
+                    selectedExtra: selectedExtra,
+                    onSelectStrategy: (strategy) {
+                      unawaited(
+                        ref
+                            .read(v3SelectedLoanPlanStrategyProvider.notifier)
+                            .select(strategy),
+                      );
+                    },
+                    onSelectExtra: (extraRupees) {
+                      ref
+                          .read(v3SelectedLoanExtraChipProvider.notifier)
+                          .select(extraRupees);
+                    },
+                  );
                 },
               ),
             ),

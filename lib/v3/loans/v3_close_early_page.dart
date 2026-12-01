@@ -363,9 +363,11 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
+    // The summary and the picked ids are NOT watched here: a tick changes both
+    // on every tap, and the page (every sliver and every visible row) would be
+    // built again each time. The summary card, the Mark button and each row
+    // watch only what they show.
     final overview = ref.watch(v3LoansOverviewProvider);
-    final summary = ref.watch(v3CloseEarlySummaryProvider);
-    final pickedIds = ref.watch(v3CloseEarlyPickedIdsProvider);
     final sortMode = ref.watch(v3SelectedLoanSortProvider);
     final foldedGroups = ref.watch(v3FoldedLoanGroupsProvider);
     final currencySymbol = ref.watch(currencyPreferenceProvider).symbol;
@@ -442,10 +444,12 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
             container: true,
             explicitChildNodes: true,
             child: RepaintBoundary(
-              child: _V3CloseEarlySummaryCard(
-                key: V3CloseEarlyPage.summaryCardKey,
-                summary: summary,
-                currencySymbol: currencySymbol,
+              child: Consumer(
+                builder: (context, ref, _) => _V3CloseEarlySummaryCard(
+                  key: V3CloseEarlyPage.summaryCardKey,
+                  summary: ref.watch(v3CloseEarlySummaryProvider),
+                  currencySymbol: currencySymbol,
+                ),
               ),
             ),
           ),
@@ -524,7 +528,6 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
                   (itemContext, index) {
                     final loan = group.loans[index];
                     final id = loan.subscription.id;
-                    final isPicked = pickedIds.contains(id);
                     return Semantics(
                       sortKey: OrdinalSortKey(
                         groupBaseOrder + (index + 1) * 0.0001,
@@ -532,17 +535,23 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
                       container: true,
                       explicitChildNodes: true,
                       child: RepaintBoundary(
-                        child: _V3CloseEarlyLoanRow(
-                          key: V3CloseEarlyPage.loanRowKey(id),
-                          loan: loan,
-                          isPicked: isPicked,
-                          currencySymbol: currencySymbol,
-                          showDivider: index < group.loans.length - 1,
-                          onToggle: () {
-                            ref
-                                .read(v3CloseEarlyPickedIdsProvider.notifier)
-                                .toggle(id);
-                          },
+                        child: Consumer(
+                          builder: (context, ref, _) => _V3CloseEarlyLoanRow(
+                            key: V3CloseEarlyPage.loanRowKey(id),
+                            loan: loan,
+                            isPicked: ref.watch(
+                              v3CloseEarlyPickedIdsProvider.select(
+                                (ids) => ids.contains(id),
+                              ),
+                            ),
+                            currencySymbol: currencySymbol,
+                            showDivider: index < group.loans.length - 1,
+                            onToggle: () {
+                              ref
+                                  .read(v3CloseEarlyPickedIdsProvider.notifier)
+                                  .toggle(id);
+                            },
+                          ),
                         ),
                       ),
                     );
@@ -579,23 +588,28 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
               (itemContext, index) {
                 final loan = flatLoans[index];
                 final id = loan.subscription.id;
-                final isPicked = pickedIds.contains(id);
                 return Semantics(
                   sortKey: OrdinalSortKey(4.0 + index * 0.0001),
                   container: true,
                   explicitChildNodes: true,
                   child: RepaintBoundary(
-                    child: _V3CloseEarlyLoanRow(
-                      key: V3CloseEarlyPage.loanRowKey(id),
-                      loan: loan,
-                      isPicked: isPicked,
-                      currencySymbol: currencySymbol,
-                      showDivider: index < flatLoans.length - 1,
-                      onToggle: () {
-                        ref
-                            .read(v3CloseEarlyPickedIdsProvider.notifier)
-                            .toggle(id);
-                      },
+                    child: Consumer(
+                      builder: (context, ref, _) => _V3CloseEarlyLoanRow(
+                        key: V3CloseEarlyPage.loanRowKey(id),
+                        loan: loan,
+                        isPicked: ref.watch(
+                          v3CloseEarlyPickedIdsProvider.select(
+                            (ids) => ids.contains(id),
+                          ),
+                        ),
+                        currencySymbol: currencySymbol,
+                        showDivider: index < flatLoans.length - 1,
+                        onToggle: () {
+                          ref
+                              .read(v3CloseEarlyPickedIdsProvider.notifier)
+                              .toggle(id);
+                        },
+                      ),
                     ),
                   ),
                 );
@@ -620,17 +634,22 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  V3Button.primary(
-                    key: V3CloseEarlyPage.markClosedButtonKey,
-                    label: summary.markClosedButtonLabel,
-                    monoFigures: true,
-                    expand: true,
-                    onPressed: summary.pickedCount > 0
-                        ? () => _handleMarkClosed(
-                            hostContext,
-                            summary.pickedLoans,
-                          )
-                        : null,
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final summary = ref.watch(v3CloseEarlySummaryProvider);
+                      return V3Button.primary(
+                        key: V3CloseEarlyPage.markClosedButtonKey,
+                        label: summary.markClosedButtonLabel,
+                        monoFigures: true,
+                        expand: true,
+                        onPressed: summary.pickedCount > 0
+                            ? () => _handleMarkClosed(
+                                hostContext,
+                                summary.pickedLoans,
+                              )
+                            : null,
+                      );
+                    },
                   ),
                   const SizedBox(height: V3Space.sheetTopPadding),
                   Text(

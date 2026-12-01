@@ -453,6 +453,7 @@ class _V3LoanClosedCelebrationPageState
             container: true,
             button: true,
             label: 'Back',
+            onTap: _dismissKeepFree,
             excludeSemantics: true,
             child: Material(
               color: Colors.transparent,
@@ -849,6 +850,7 @@ class _V3LoanFreeCelebrationPageState
             container: true,
             button: true,
             label: 'Back',
+            onTap: _dismissPage,
             excludeSemantics: true,
             child: Material(
               color: Colors.transparent,

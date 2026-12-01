@@ -315,6 +315,7 @@ class _V3BudgetHeldCelebrationPageState
           container: true,
           button: true,
           label: 'Back',
+          onTap: _dismissPage,
           excludeSemantics: true,
           child: Material(
             color: Colors.transparent,

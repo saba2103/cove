@@ -52,6 +52,11 @@ class V3TickBar extends StatelessWidget {
   /// Optional explicit screen-reader summary. Defaults to a spoken figure summary.
   final String? semanticLabel;
 
+  /// Whether to animate from `0.0` to [filledShare] when first mounted.
+  /// Virtualised list rows (`V3AllLoansPage`) pass `false` so recycled cells
+  /// scrolling into view do not spawn concurrent animations during scroll.
+  final bool animateOnMount;
+
   const V3TickBar({
     super.key,
     required this.count,
@@ -66,6 +71,7 @@ class V3TickBar extends StatelessWidget {
     this.trackRadius = V3Space.sm,
     this.trackPadding = EdgeInsets.zero,
     this.semanticLabel,
+    this.animateOnMount = true,
   }) : assert(count >= 0, 'count must be non-negative');
 
   String _defaultSemanticLabel() {
@@ -84,6 +90,7 @@ class V3TickBar extends StatelessWidget {
       excludeSemantics: true,
       child: V3ChartTween(
         target: clampedTarget,
+        animateOnMount: animateOnMount,
         builder: (context, animatedShare) {
           Widget bar = LayoutBuilder(
             builder: (context, constraints) {

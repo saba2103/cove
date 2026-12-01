@@ -41,6 +41,7 @@ import 'package:cove/sync/sync_engine.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
+import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
@@ -407,6 +408,7 @@ List<Override> _buildShellOverrides({
     activeHomeExpensesProvider.overrideWith(
       (ref) => Stream.value(_kSampleExpenses),
     ),
+    homeClockNowProvider.overrideWithValue(DateTime(2026, 11, 15, 10, 30)),
     activeHomeMoneyDateMarksProvider.overrideWithValue(
       AsyncData<List<LocalMoneyDateMark>>(<LocalMoneyDateMark>[
         LocalMoneyDateMark(
