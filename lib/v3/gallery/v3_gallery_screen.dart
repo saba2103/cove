@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
+import '../../sync/db/app_database.dart';
+import '../accounts/v3_accounts.dart';
 import '../charts/v3_charts.dart';
 import '../income/v3_income_page.dart';
 import '../shell/v3_nav.dart';
@@ -40,6 +42,26 @@ abstract final class V3DebugGallery {
 class V3GalleryScreen extends StatefulWidget {
   static const ValueKey<String> openIncomePageButtonKey =
       ValueKey<String>('v3_gallery_open_income_page');
+  static const ValueKey<String> accountsSectionKey =
+      ValueKey<String>('v3_gallery_accounts_section');
+  static const ValueKey<String> chipsNoneKey =
+      ValueKey<String>('v3_gallery_account_chips_none');
+  static const ValueKey<String> chipsOneBankKey =
+      ValueKey<String>('v3_gallery_account_chips_one_bank');
+  static const ValueKey<String> chipsManyKey =
+      ValueKey<String>('v3_gallery_account_chips_many');
+  static const ValueKey<String> chipsLongNicknamesKey =
+      ValueKey<String>('v3_gallery_account_chips_long_nicknames');
+  static const ValueKey<String> chips200TextKey =
+      ValueKey<String>('v3_gallery_account_chips_200_text');
+  static const ValueKey<String> openAddBankButtonKey =
+      ValueKey<String>('v3_gallery_open_add_bank_account');
+  static const ValueKey<String> openAddCardButtonKey =
+      ValueKey<String>('v3_gallery_open_add_card');
+  static const ValueKey<String> openEditAccountButtonKey =
+      ValueKey<String>('v3_gallery_open_edit_account');
+  static const ValueKey<String> openEmiOfferButtonKey =
+      ValueKey<String>('v3_gallery_open_emi_offer');
 
   final bool isDebugOverride;
 
@@ -59,6 +81,142 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
   int _selectedCategoryChip = 0;
   int _selectedViewTab = 0;
   bool _habitDoneToday = false;
+  String? _selectedOneBankId = 'gal_bank_7781';
+  String? _selectedManyAccountId = 'gal_card_4521';
+  String? _selectedLongAccountId = 'gal_long_bank';
+  String? _selected200AccountId = 'gal_bank_7781';
+
+  static final DateTime _kGalleryAnchorUtc = DateTime.utc(2026, 6, 1, 9, 0);
+
+  static final LocalAccount _kGalleryBank7781 = LocalAccount(
+    id: 'gal_bank_7781',
+    homeId: 'home_1',
+    kind: AccountKind.bank.wireValue,
+    nickname: 'Bank',
+    last4: '7781',
+    ownerUserId: 'user_saba',
+    topUpDay: kDefaultBankTopUpDay,
+    createdAt: _kGalleryAnchorUtc,
+    createdBy: 'user_saba',
+    updatedAt: _kGalleryAnchorUtc,
+  );
+
+  static final LocalAccount _kGalleryBank2290 = LocalAccount(
+    id: 'gal_bank_2290',
+    homeId: 'home_1',
+    kind: AccountKind.bank.wireValue,
+    nickname: 'Bank',
+    last4: '2290',
+    ownerUserId: 'user_ancy',
+    topUpDay: kDefaultBankTopUpDay,
+    createdAt: _kGalleryAnchorUtc,
+    createdBy: 'user_ancy',
+    updatedAt: _kGalleryAnchorUtc,
+  );
+
+  static final LocalAccount _kGalleryCard4521 = LocalAccount(
+    id: 'gal_card_4521',
+    homeId: 'home_1',
+    kind: AccountKind.card.wireValue,
+    nickname: 'HDFC Regalia',
+    last4: '4521',
+    ownerUserId: 'user_saba',
+    statementDay: 12,
+    dueDay: 2,
+    topUpDay: kDefaultBankTopUpDay,
+    createdAt: _kGalleryAnchorUtc,
+    createdBy: 'user_saba',
+    updatedAt: _kGalleryAnchorUtc,
+  );
+
+  static final LocalAccount _kGalleryCard1009 = LocalAccount(
+    id: 'gal_card_1009',
+    homeId: 'home_1',
+    kind: AccountKind.card.wireValue,
+    nickname: 'Amex',
+    last4: '1009',
+    ownerUserId: 'user_saba',
+    statementDay: 18,
+    topUpDay: kDefaultBankTopUpDay,
+    createdAt: _kGalleryAnchorUtc,
+    createdBy: 'user_saba',
+    updatedAt: _kGalleryAnchorUtc,
+  );
+
+  static final LocalAccount _kGalleryLongBank = LocalAccount(
+    id: 'gal_long_bank',
+    homeId: 'home_1',
+    kind: AccountKind.bank.wireValue,
+    nickname: 'Joint Household Salary and Auto-Debit Bank Account',
+    last4: '7781',
+    ownerUserId: 'user_saba',
+    topUpDay: kDefaultBankTopUpDay,
+    createdAt: _kGalleryAnchorUtc,
+    createdBy: 'user_saba',
+    updatedAt: _kGalleryAnchorUtc,
+  );
+
+  static final LocalAccount _kGalleryLongCard = LocalAccount(
+    id: 'gal_long_card',
+    homeId: 'home_1',
+    kind: AccountKind.card.wireValue,
+    nickname: 'HDFC Diners Club Black Metal Edition',
+    last4: '4521',
+    ownerUserId: 'user_saba',
+    statementDay: 12,
+    topUpDay: kDefaultBankTopUpDay,
+    createdAt: _kGalleryAnchorUtc,
+    createdBy: 'user_saba',
+    updatedAt: _kGalleryAnchorUtc,
+  );
+
+  static final CardEmiLinkOffer _kGallerySampleEmiOffer = CardEmiLinkOffer(
+    card: _kGalleryCard1009,
+    matchingEmis: <LocalSubscription>[
+      LocalSubscription(
+        id: 'gal_emi_1',
+        homeId: 'home_1',
+        name: 'MacBook EMI',
+        amount: 5500,
+        currency: 'INR',
+        billingCycle: 'monthly',
+        nextBillingDate: DateTime.utc(2026, 11, 18),
+        isActive: true,
+        isPrivate: false,
+        kind: 'loan',
+        loanType: 'card_emi',
+        lender: 'Amex card',
+        dueDay: 18,
+        markedHow: 'manual',
+        whoPays: 'you',
+        totalInstallments: 12,
+        paidInstallments: 4,
+        createdAt: _kGalleryAnchorUtc,
+        createdBy: 'user_saba',
+      ),
+      LocalSubscription(
+        id: 'gal_emi_2',
+        homeId: 'home_1',
+        name: 'Camera lens EMI',
+        amount: 2500,
+        currency: 'INR',
+        billingCycle: 'monthly',
+        nextBillingDate: DateTime.utc(2026, 11, 18),
+        isActive: true,
+        isPrivate: false,
+        kind: 'loan',
+        loanType: 'card_emi',
+        lender: 'Amex card',
+        dueDay: 18,
+        markedHow: 'manual',
+        whoPays: 'you',
+        totalInstallments: 6,
+        paidInstallments: 2,
+        createdAt: _kGalleryAnchorUtc,
+        createdBy: 'user_saba',
+      ),
+    ],
+  );
 
   static const List<String> _kCategoryChips = <String>[
     'Groceries',
@@ -741,6 +899,183 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: V3Space.lg),
+
+            // --- 5. V3.5b Account Chips & Sheets ---
+            const V3Section(
+              key: V3GalleryScreen.accountsSectionKey,
+              label: 'Account chips and sheets',
+              readout: 'V3.5b',
+            ),
+            const SizedBox(height: V3Space.sm),
+            V3WidgetCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'NONE',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  V3AccountChips(
+                    key: V3GalleryScreen.chipsNoneKey,
+                    place: AccountChipPlace.spend,
+                    accountsOverride: const <LocalAccount>[],
+                    toastHost: _toastHostKey.currentState,
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    'ONE BANK',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  V3AccountChips(
+                    key: V3GalleryScreen.chipsOneBankKey,
+                    place: AccountChipPlace.income,
+                    accountsOverride: <LocalAccount>[_kGalleryBank7781],
+                    selectedAccountId: _selectedOneBankId,
+                    onSelected: (next) =>
+                        setState(() => _selectedOneBankId = next),
+                    toastHost: _toastHostKey.currentState,
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    'MANY + SELECTED',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  V3AccountChips(
+                    key: V3GalleryScreen.chipsManyKey,
+                    place: AccountChipPlace.spend,
+                    accountsOverride: <LocalAccount>[
+                      _kGalleryCard4521,
+                      _kGalleryCard1009,
+                      _kGalleryBank7781,
+                      _kGalleryBank2290,
+                    ],
+                    selectedAccountId: _selectedManyAccountId,
+                    onSelected: (next) =>
+                        setState(() => _selectedManyAccountId = next),
+                    toastHost: _toastHostKey.currentState,
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    'LONG NICKNAMES',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  V3AccountChips(
+                    key: V3GalleryScreen.chipsLongNicknamesKey,
+                    place: AccountChipPlace.spend,
+                    label: 'PAID FROM',
+                    accountsOverride: <LocalAccount>[
+                      _kGalleryLongBank,
+                      _kGalleryLongCard,
+                    ],
+                    selectedAccountId: _selectedLongAccountId,
+                    onSelected: (next) =>
+                        setState(() => _selectedLongAccountId = next),
+                    toastHost: _toastHostKey.currentState,
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    '200% TEXT SCALE',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Builder(
+                    builder: (innerContext) => MediaQuery(
+                      data: MediaQuery.of(innerContext).copyWith(
+                        textScaler: const TextScaler.linear(2.0),
+                      ),
+                      child: V3AccountChips(
+                        key: V3GalleryScreen.chips200TextKey,
+                        place: AccountChipPlace.spend,
+                        accountsOverride: <LocalAccount>[
+                          _kGalleryBank7781,
+                          _kGalleryCard4521,
+                        ],
+                        selectedAccountId: _selected200AccountId,
+                        onSelected: (next) =>
+                            setState(() => _selected200AccountId = next),
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: V3Space.gridGap),
+            Row(
+              children: [
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openAddBankButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Add bank',
+                    expand: true,
+                    onPressed: () => openAddAccount(
+                      context,
+                      kind: AccountKind.bank,
+                      toastHost: _toastHostKey.currentState,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openAddCardButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Add card',
+                    expand: true,
+                    onPressed: () => openAddAccount(
+                      context,
+                      kind: AccountKind.card,
+                      toastHost: _toastHostKey.currentState,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openEditAccountButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Edit account',
+                    expand: true,
+                    onPressed: () => V3AccountSheet.showEdit(
+                      context: context,
+                      account: _kGalleryCard4521,
+                      toastHost: _toastHostKey.currentState,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openEmiOfferButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'EMI link offer',
+                    expand: true,
+                    onPressed: () async {
+                      final linked = await V3EmiLinkOfferSheet.show(
+                        context: context,
+                        offer: _kGallerySampleEmiOffer,
+                      );
+                      if (linked) {
+                        _triggerToast(
+                          'Linked 2 EMIs to Amex',
+                          onUndo: () => _triggerToast('Unlinked EMIs'),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
             ),
           ],
         ),

@@ -2088,9 +2088,10 @@ List<V3AccountChipEntry> buildAccountChipsForPlace({
     }
   }
 
-  // Cards precede banks on spends (`486:15535`), banks precede cards on bills
-  // (`486:16384`: `Bank ··7781`, `Card ··4521`).
-  final orderedAccounts = place == AccountChipPlace.spend
+  // Cards precede banks on spends (`486:15535`) and manual ("I pay it") bills
+  // (`486:16384`: `Card ··4521`, `Bank ··7781`).
+  final orderedAccounts = (place == AccountChipPlace.spend ||
+          place == AccountChipPlace.manualBill)
       ? <LocalAccount>[...activeCards, ...activeBanks]
       : <LocalAccount>[...activeBanks, ...activeCards];
 
