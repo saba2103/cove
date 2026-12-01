@@ -1,0 +1,89 @@
+# Cove v3 Accounts & Cards Architecture (`Schema v18`)
+
+This document records the additive Drift schema v18 data model, four-digit privacy rule, pure paise-safe reading & matching rules, write/sync contracts, cross-version `v17 <-> v18` compatibility, and `.covebackup` behaviour introduced in Phase 5 (`V3.5a`).
+
+---
+
+## 1. Additive Drift Schema v18 (`app_database.dart`)
+
+Phase 5 bumps `AppDatabase.currentSchemaVersion` from `17` to `18` (`29` tables total, snapshot in [`drift_schemas/drift_schema_v18.json`](../drift_schemas/drift_schema_v18.json)):
+
+1. **`LocalAccounts` (`local_accounts`)**:
+   - `id` (`TEXT PRIMARY KEY`)
+   - `home_id` (`TEXT NOT NULL`, indexed via `idx_local_accounts_home`)
+   - `kind` (`TEXT NOT NULL` — `'bank' | 'card'`)
+   - `nickname` (`TEXT NOT NULL`)
+   - `last4` (`TEXT NOT NULL CHECK (last4 GLOB '[0-9][0-9][0-9][0-9]')` — strictly four ASCII digits `0000..9999`)
+   - `owner_user_id` (`TEXT NOT NULL`)
+   - `statement_day` (`INTEGER NULL` — cards: `1..31`, or `0` for `"Last day"`)
+   - `due_day` (`INTEGER NULL` — cards, optional: `1..31`, or `0` for `"Last day"`)
+   - `top_up_day` (`INTEGER NOT NULL DEFAULT 28` — banks: `1..31`, default `28`)
+   - `created_at` (`INTEGER NOT NULL`), `created_by` (`TEXT NOT NULL`), `updated_at` (`INTEGER NOT NULL`), `closed_at` (`INTEGER NULL` — set by `"Stop tracking"`)
+2. **`LocalStatementChecks` (`local_statement_checks`)**:
+   - `id` (`TEXT PRIMARY KEY`)
+   - `account_id` (`TEXT NOT NULL`, indexed via `idx_local_statement_checks_account`)
+   - `statement_on` (`TEXT NOT NULL` — `'YYYY-MM-DD'` closing date)
+   - `cycle_from` (`TEXT NOT NULL` — `'YYYY-MM-DD'`), `cycle_to` (`TEXT NOT NULL` — `'YYYY-MM-DD'`)
+   - `cove_total` (`REAL NOT NULL` — snapshot of Cove's cycle total shown at check time)
+   - `spend_count` (`INTEGER NOT NULL`), `emi_count` (`INTEGER NOT NULL`)
+   - `result` (`TEXT NOT NULL` — `'matches' | 'off'`)
+   - `checked_at` (`INTEGER NOT NULL`), `checked_by` (`TEXT NOT NULL`)
+   - `UNIQUE(account_id, statement_on)`
+3. **Account References on Household Records (Zero Back-Fill)**:
+   - Added nullable `account_ref` (`TEXT NULL`) to `LocalExpenses` while keeping `LocalExpenses.paymentMethod` untouched.
+   - Activated the reserved nullable `account_ref` columns already present on `LocalSubscriptions` (v17 — bills, subscriptions, bank/merchant loans, card EMIs) and `LocalIncomes` (v15 — monthly & one-time income).
+   - **Zero back-fill**: upgrading from `v16` or `v17` to `v18` leaves `account_ref == NULL` on every existing spend, commitment, and income row.
+
+### Four-Digit Privacy Rule (`Rule 7`)
+Cove never accepts, stores, or syncs full card numbers, full bank account numbers, IFSC codes, CVVs, or bank logins. `last4` is enforced as strictly four ASCII digits (`^\d{4}$`) at four layers:
+1. Pure validators (`isValidAccountLast4` / `validateAccountLast4` in [`account_maths.dart`](../lib/v3/accounts/account_maths.dart))
+2. Write controller (`AccountsController.addAccount` / `editAccount` in [`account_data.dart`](../lib/v3/accounts/account_data.dart))
+3. Inbound sync projection (`LocalStateStoreImpl` drops malformed `account_added` / `account_updated` / `account_stopped` events without mutating valid rows)
+4. SQLite table constraint (`CHECK (last4 GLOB '[0-9][0-9][0-9][0-9]')`)
+
+---
+
+## 2. Pure Reading & Matching Rules (`account_maths.dart`)
+
+All rupee arithmetic runs in integer paise (`moneyAmountInPaise` / `paiseToRupees`):
+
+- **Card Cycle Window (`computeCardCycleForDate`)**:
+  - `statementDay` in `1..31` clamps `29..31` to `daysInMonth` in shorter months (`31 -> 28` in Feb non-leap, `29` in Feb leap, `30` in 30-day months); `statementDay == 0` (`kCardStatementLastDay`) resolves to the last day of every month.
+  - On any calendar `date <= statementDate(year, month)`, the cycle runs inclusively from `prevMonthStatementDate + 1 day` through `thisMonthStatementDate` (e.g. `statementDay: 12` on `12 Oct` -> `13 Sep` to `12 Oct`; `statementDay: 31` or `0` in Feb 2026 -> `1 Feb` to `28 Feb`).
+  - On `date > statementDate(year, month)`, the cycle runs from `thisMonthStatementDate + 1 day` through `nextMonthStatementDate` (`21 Oct` -> `13 Oct` to `12 Nov`). Every calendar day belongs to strictly one cycle with zero gaps or overlaps.
+- **Next Statement & Pay-By Date (`computeCardNextStatement`, `computeCardPayByDate`)**:
+  - Computes `nextStatementDate`, `daysUntil`, and countdown copy (`"In 22 days."`, `"In 1 day."`, `"Today."`).
+  - **Explicit `dueDay`**: when `dueDay` (`1..31` or `0`) resolves after `statementDate.day` in the same month (e.g. `stmt 8 Nov, due 26 -> 26 Nov`), returns that date; otherwise resolves in `statementDate`'s next month (`stmt 12 Nov, due 2 -> 2 Dec`).
+  - **Inferred `dueDay == null` fallback (`Phase 5 Decision 2`, flagged for Saba)**: defaults to `statementDate + 20 calendar days` (`kInferredCardDueOffsetDays = 20`, matching frame `486:34073` where `12 Nov` pairs with `Pay by 2 Dec`) and sets `isDueDayInferred = true`.
+- **Statement `"In"` (`evaluateCardStatementIn`)**:
+  - `isIn == true` on active (`closedAt == null`) cards whose most recent statement closing date has strictly passed (`statementOn < today`), falls on or after the card's creation date (or already has linked activity in that cycle), and has no settled check for `(card.id, statementOn)`.
+  - When an `'off'` check was recorded and a newer linked spend is later logged inside that cycle (`spend.createdAt > check.checkedAt`), `isIn` re-opens with `reopenedAfterOffFix = true` so the user can re-confirm the fixed total (`V3.5f`).
+- **Card Cycle Total & Counts (`computeCardCycleSummary`)**:
+  - Sums non-transfer linked spends (`LocalExpenses.accountRef == card.id`) inside `[cycleFrom .. cycleTo]` plus active non-skipped linked card EMIs (`LocalSubscriptions.accountRef == card.id`, `kind == 'loan'`, `loanType == 'card_emi'`) whose due date falls in `[cycleFrom .. cycleTo]`.
+  - Produces `countsLabel` (`"11 spends and 2 EMIs."`, `"Nothing yet."`) and `isNothingYet`.
+- **Bank `"Keep in here"`, Dark Days & `"Covered"` (`computeBankAutoDebitsForMonth`)**:
+  - Sums active, non-skipped `'auto'` bills, `'auto'` subscriptions, and `'auto'` bank/merchant EMIs linked to `account.id` falling due in `month`.
+  - **Savings / SIP Exclusion (`Phase 5 Decision 5`)**: commitments with `resolveEffectiveCommitmentKind == null` (savings / SIP rows) are strictly excluded even if `accountRef` points to the bank.
+    - *Frame note*: Figma frames `486:33983` and `486:34200` depict `Bank ··7781` with `19` auto-debits = `₹1,14,459` (including `2` Phase 6 SIPs `₹15,000 + ₹10,000 = ₹25,000` on the `25th`). Under Phase 5's SIP-exclusion rule, the same `19` linked rows resolve to **`17` non-SIP auto-debits = `₹89,459`** across `14` dark days (`[1, 2, 3, 4, 7, 9, 10, 11, 13, 14, 16, 19, 20, 22]`, excluding day `25`) until Phase 6 savings lands.
+  - Orders auto-debits by `dueOn` ascending (same-day ties broken by `amountPaise` descending, then name/id), builds Monday-first `BankCalendarMonthData`, and sets `isCovered = true` when at least one active non-skipped income with `income.accountRef == account.id` lands on or before `firstAutoDebitDateKey`.
+- **Inferred `"Link N EMIs to <card>?"` Rule (`findMatchingCardEmisForOffer`, `Phase 5 Decision 3`, flagged for Saba)**:
+  - Normalises `card.nickname` and unlinked active `card_emi` `lender` / `financedThrough` strings into lowercase alphanumeric brand tokens stripping generic words (`card`, `cards`, `credit`, `bank`, `emi`, `emis`) and 4-digit suffixes, matching when `lenderTokens ⊆ cardTokens` or `cardTokens ⊆ lenderTokens` (e.g. `'Amex card'` -> `'Amex'`; `'HDFC card'` -> `'HDFC Regalia'`; `'ICICI card'` -> `'Amazon Pay ICICI'`).
+  - Filters non-shared (`whoPays != 'both'`) EMIs by household owner so adding your `HDFC Regalia` offers only your `2` `HDFC card` EMIs (`e8`, `e11`) and never Ancy's `HDFC card` EMI (`e19`).
+  - Purely advisory: `addAccount` returns `emiLinkOffer` without mutating any EMI; `acceptEmiLinkOffer` links them only on explicit confirmation.
+
+---
+
+## 3. Writing, Stop Tracking vs Delete, Sync & Backup (`account_data.dart`)
+
+- **Stop Tracking vs Delete (`V3.5a` item 3)**:
+  - `stopTrackingAccount` sets `closedAt` and emits `account_stopped`. Linked spends, bills, loans, and incomes keep their `accountRef`; `buildAccountChipsForPlace` hides stopped accounts on new unlinked records while surfacing a stopped account chip (`isStopped: true`) when editing an existing record linked to it.
+  - `deleteAccount` checks `getAccountLinkCounts(id)` across expenses, subscriptions (including private & savings rows), and incomes: if `totalCount > 0`, it writes **zero** SQLite/outbox changes and returns `AccountDeleteOutcome.offeredStopTracking` (with `.stopTrackingInstead()`). Only when `totalCount == 0` does it delete the account (and any statement checks), record `account:<id>` in `LocalDeletedTombstones`, and emit `account_deleted` (with `.undo()` restoring both account and checks).
+- **End-to-End Encrypted Sync & `v17 <-> v18` Compatibility**:
+  - Outbox event types: `account_added`, `account_updated`, `account_stopped`, `account_deleted`, `statement_checked`, and `statement_check_deleted` (all marked silent in `LocalStateStoreImpl`, `AppDatabase.getFirstRunCounts`, and `supabase/functions/notify-partner/index.ts`; unapplied relay index migration in [`supabase/migrations/20261202000000_v3_accounts_events.sql`](../supabase/migrations/20261202000000_v3_accounts_events.sql)).
+  - **v17 phone receiving v18 events**: `v17` ignores `account_*` and `statement_check*` events via `default: break;` without crashing and continues showing and marking its spends, bills, and loans.
+  - **Preserving `accountRef` across v17 partner edits**: `v17` clients emit `'account_ref': null` on `subscription_updated` / `income_updated` because accounts did not exist yet in Phase 4. `v18` emits `'account_ref_cleared': true` on explicit unlinks; when an incoming update has `account_ref == null` without `'account_ref_cleared': true`, `LocalStateStoreImpl` preserves the existing `accountRef` so a `v17` partner marking a bill or EMI paid never wipes a `v18` account link.
+  - **Upgrade catch-up**: [`SyncEngineImpl.reconcileUnprojectedV18AccountEvents`](../lib/sync/sync_engine_impl.dart) replays missed `v18AccountEventTypes` once a `v17` phone upgrades to `v18`, projecting `local_accounts`, `local_statement_checks`, and `local_expenses.account_ref`.
+- **`.covebackup` Snapshot Behaviour (`v18` on `v17`)**:
+  - [`BackupSnapshotService`](../lib/features/backup/backup_snapshot_service.dart) exports all `29` Drift tables generically (`schemaVersion: 18`), including `local_accounts`, `local_statement_checks`, and `account_ref` on `local_expenses`, `local_subscriptions`, and `local_incomes`.
+  - Older `v11..v17` `.covebackup` files restore cleanly onto `v18` (`account_ref` defaults to `NULL`, `local_accounts` and `local_statement_checks` start empty).
+  - **What a `v18` backup does on a `v17` build**: `BackupSnapshotService.restore()` checks `if (payloadSchema > db.schemaVersion)` (`18 > 17`) at the very top of `restore()` — before opening any SQLite transaction or touching `HomeKeyStore` — and throws `BackupFormatException('This backup was made by a newer version of Cove. Update the app to restore it.')`, leaving the `v17` build's existing local database and keys completely untouched.

@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/expenses/monthly_budget_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../features/profile/user_profile_controller.dart';
+import '../../v3/accounts/account_data.dart';
+import '../../v3/accounts/account_maths.dart';
 import '../../v3/commitments/commitment_backfill.dart';
 import '../../v3/commitments/commitment_data.dart';
 import '../../v3/income/income_data.dart';
@@ -108,6 +110,12 @@ class LocalStateStoreImpl implements LocalStateStore {
         'pay_allocation_deleted',
         'commitment_payment_updated',
         'commitment_payment_deleted',
+        'account_added',
+        'account_updated',
+        'account_stopped',
+        'account_deleted',
+        'statement_checked',
+        'statement_check_deleted',
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -557,9 +565,16 @@ class LocalStateStoreImpl implements LocalStateStore {
             final resolvedLastAmount = payload.containsKey('last_amount')
                 ? (payload['last_amount'] as num?)?.toDouble()
                 : existingSub?.lastAmount;
-            final resolvedAccountRef = payload.containsKey('account_ref')
-                ? payload['account_ref'] as String?
-                : existingSub?.accountRef;
+            final String? resolvedAccountRef;
+            final rawSubAccountRef = payload['account_ref'];
+            if (rawSubAccountRef is String &&
+                rawSubAccountRef.trim().isNotEmpty) {
+              resolvedAccountRef = rawSubAccountRef.trim();
+            } else if (payload['account_ref_cleared'] == true) {
+              resolvedAccountRef = null;
+            } else {
+              resolvedAccountRef = existingSub?.accountRef;
+            }
             final resolvedClosedAt = payload.containsKey('closed_at')
                 ? (payload['closed_at'] != null
                     ? DateTime.tryParse(payload['closed_at'].toString())
@@ -849,6 +864,18 @@ class LocalStateStoreImpl implements LocalStateStore {
             break;
           }
 
+          final existingExp = await db.getExpenseById(expenseId);
+          final String? resolvedExpAccountRef;
+          final rawExpAccountRef = payload['account_ref'];
+          if (rawExpAccountRef is String &&
+              rawExpAccountRef.trim().isNotEmpty) {
+            resolvedExpAccountRef = rawExpAccountRef.trim();
+          } else if (payload['account_ref_cleared'] == true) {
+            resolvedExpAccountRef = null;
+          } else {
+            resolvedExpAccountRef = existingExp?.accountRef;
+          }
+
           var currencyVal = (payload['currency'] as String?)?.trim();
           if (currencyVal == null || currencyVal.isEmpty || currencyVal == 'USD') {
             final home = await (db.select(db.localHomes)..where((t) => t.id.equals(homeId))).getSingleOrNull();
@@ -871,6 +898,7 @@ class LocalStateStoreImpl implements LocalStateStore {
                   expenseDate: expenseDate,
                   category: Value(categoryVal),
                   paymentMethod: Value(payload['payment_method'] as String?),
+                  accountRef: Value(resolvedExpAccountRef),
                   isTransfer: Value(isTransfer),
                   createdAt: timestamp,
                 ),
@@ -1593,9 +1621,16 @@ class LocalStateStoreImpl implements LocalStateStore {
                     ? rawNote.trim()
                     : null;
 
-            final rawAccountRef = payload.containsKey('account_ref')
-                ? payload['account_ref'] as String?
-                : existingInc?.accountRef;
+            final String? rawAccountRef;
+            final incomingIncAccountRef = payload['account_ref'];
+            if (incomingIncAccountRef is String &&
+                incomingIncAccountRef.trim().isNotEmpty) {
+              rawAccountRef = incomingIncAccountRef.trim();
+            } else if (payload['account_ref_cleared'] == true) {
+              rawAccountRef = null;
+            } else {
+              rawAccountRef = existingInc?.accountRef;
+            }
             final rawGoalRef = payload.containsKey('goal_ref')
                 ? payload['goal_ref'] as String?
                 : existingInc?.goalRef;
@@ -2390,6 +2425,263 @@ class LocalStateStoreImpl implements LocalStateStore {
           }
           break;
 
+        // --- ACCOUNTS, CARDS & STATEMENT CHECKS (schema v18, `V3.5a`) ---
+        case 'account_added':
+        case 'account_updated':
+        case 'account_stopped':
+          final accId = (payload['id'] as String?)?.trim();
+          final accHomeId = (payload['home_id'] as String?)?.trim().isNotEmpty ==
+                  true
+              ? (payload['home_id'] as String).trim()
+              : homeId;
+          if (accId == null || accId.isEmpty || accHomeId.isEmpty) {
+            break;
+          }
+
+          final rawUpdatedAt =
+              (payload['updated_at'] ?? payload['created_at']) as String?;
+          final updatedAt =
+              (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+          final updatedBy =
+              (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+                  ? (payload['updated_by'] as String).trim()
+                  : ((payload['created_by'] as String?)?.trim().isNotEmpty ==
+                          true
+                      ? (payload['created_by'] as String).trim()
+                      : authorId);
+
+          final accTombId = accountTombstoneId(accId);
+          final existingAccTomb = await db.getTombstone(accTombId);
+          if (existingAccTomb != null) {
+            final allowRestore = payload['restored_after_delete'] == true &&
+                !isAccountBlockedByTombstone(
+                  tombstoneDeletedAt: existingAccTomb.deletedAt,
+                  incomingUpdatedAt: updatedAt,
+                );
+            final strictlyNewer = !isAccountBlockedByTombstone(
+              tombstoneDeletedAt: existingAccTomb.deletedAt,
+              incomingUpdatedAt: updatedAt,
+            );
+            if (!allowRestore && !strictlyNewer) {
+              break;
+            }
+            await db.clearTombstone(accTombId);
+          }
+
+          final existingAcc = await db.getAccountById(accId);
+          final accountRowWins = existingAcc == null ||
+              shouldIncomingAccountWin(
+                existingUpdatedAt: existingAcc.updatedAt,
+                existingUpdatedBy: existingAcc.createdBy,
+                incomingUpdatedAt: updatedAt,
+                incomingUpdatedBy: updatedBy,
+              );
+
+          if (accountRowWins) {
+            final kindRaw =
+                (payload['kind'] as String?) ?? existingAcc?.kind;
+            final resolvedKind = AccountKind.tryFromWire(kindRaw);
+            if (resolvedKind == null) break;
+
+            final rawNickname =
+                (payload['nickname'] as String?) ?? existingAcc?.nickname ?? '';
+            final cleanNickname = rawNickname.trim();
+            if (cleanNickname.isEmpty) break;
+
+            final rawLast4 =
+                (payload['last4'] as String?) ?? existingAcc?.last4;
+            // Enforce the strict four-digit rule (`0000`..`9999`) at the sync
+            // projection boundary too (`V3.5a` item 1 & item 7).
+            if (!isValidAccountLast4(rawLast4)) {
+              break;
+            }
+            final cleanLast4 = rawLast4!.trim();
+
+            final rawCreatedAt = payload['created_at'] as String?;
+            final createdAt = existingAcc?.createdAt.toUtc() ??
+                ((rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null)
+                        ?.toUtc() ??
+                    updatedAt);
+            final createdBy = existingAcc?.createdBy ??
+                ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+                    ? (payload['created_by'] as String).trim()
+                    : authorId);
+            final ownerUserId =
+                (payload['owner_user_id'] as String?)?.trim().isNotEmpty == true
+                    ? (payload['owner_user_id'] as String).trim()
+                    : (existingAcc?.ownerUserId ?? createdBy);
+
+            int? resolvedStatementDay;
+            int? resolvedDueDay;
+            int resolvedTopUpDay = kDefaultBankTopUpDay;
+
+            if (resolvedKind == AccountKind.card) {
+              final rawStmtDay = payload.containsKey('statement_day')
+                  ? (payload['statement_day'] as num?)?.toInt()
+                  : existingAcc?.statementDay;
+              if (!isValidCardStatementDay(rawStmtDay)) break;
+              resolvedStatementDay = rawStmtDay;
+
+              final rawDueDay = payload.containsKey('due_day')
+                  ? (payload['due_day'] as num?)?.toInt()
+                  : existingAcc?.dueDay;
+              if (!isValidCardDueDay(rawDueDay)) break;
+              resolvedDueDay = rawDueDay;
+              resolvedTopUpDay = existingAcc?.topUpDay ?? kDefaultBankTopUpDay;
+            } else {
+              final rawTopUp = payload.containsKey('top_up_day')
+                  ? (payload['top_up_day'] as num?)?.toInt()
+                  : existingAcc?.topUpDay;
+              resolvedTopUpDay = isValidBankTopUpDay(rawTopUp)
+                  ? rawTopUp!
+                  : (existingAcc?.topUpDay ?? kDefaultBankTopUpDay);
+            }
+
+            DateTime? resolvedClosedAt = existingAcc?.closedAt;
+            if (eventType == AccountEventTypes.accountStopped) {
+              final rawClosed = payload['closed_at'] as String?;
+              resolvedClosedAt =
+                  (rawClosed != null ? DateTime.tryParse(rawClosed) : null)
+                          ?.toUtc() ??
+                      updatedAt;
+            } else if (payload.containsKey('closed_at')) {
+              final rawClosed = payload['closed_at'];
+              resolvedClosedAt = rawClosed is String
+                  ? DateTime.tryParse(rawClosed)?.toUtc()
+                  : null;
+            }
+
+            await db.into(db.localAccounts).insertOnConflictUpdate(
+                  LocalAccountsCompanion.insert(
+                    id: accId,
+                    homeId: accHomeId,
+                    kind: resolvedKind.wireValue,
+                    nickname: cleanNickname,
+                    last4: cleanLast4,
+                    ownerUserId: ownerUserId,
+                    statementDay: Value(resolvedStatementDay),
+                    dueDay: Value(resolvedDueDay),
+                    topUpDay: Value(resolvedTopUpDay),
+                    createdAt: createdAt,
+                    createdBy: createdBy,
+                    updatedAt: updatedAt,
+                    closedAt: Value(resolvedClosedAt),
+                  ),
+                );
+          }
+
+          final restoredChecks = payload['restored_checks'];
+          if (restoredChecks is List) {
+            for (final rawCheck in restoredChecks) {
+              if (rawCheck is! Map) continue;
+              await _applyStatementCheckUpsertPayload(
+                payload: Map<String, dynamic>.from(rawCheck),
+                fallbackAccountId: accId,
+                timestamp: timestamp,
+                authorId: authorId,
+              );
+            }
+          }
+          break;
+
+        case 'account_deleted':
+          final accId = (payload['id'] as String?)?.trim();
+          if (accId == null || accId.isEmpty) break;
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['updated_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingAcc = await db.getAccountById(accId);
+          if (!shouldAccountDeleteApply(
+            existingUpdatedAt: existingAcc?.updatedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final accTombId = accountTombstoneId(accId);
+          final existingTomb = await db.getTombstone(accTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            accTombId,
+            'account',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localStatementChecks)
+                ..where((t) => t.accountId.equals(accId)))
+              .go();
+          await (db.delete(db.localAccounts)
+                ..where((t) => t.id.equals(accId)))
+              .go();
+          break;
+
+        case 'statement_checked':
+          await _applyStatementCheckUpsertPayload(
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
+          break;
+
+        case 'statement_check_deleted':
+          final chkAccId = (payload['account_id'] as String?)?.trim();
+          final chkStatementOn = (payload['statement_on'] as String?)?.trim();
+          if (chkAccId == null ||
+              chkAccId.isEmpty ||
+              chkStatementOn == null ||
+              !isValidAccountDateKey(chkStatementOn)) {
+            break;
+          }
+
+          final rawDeletedAt =
+              (payload['deleted_at'] ?? payload['checked_at']) as String?;
+          final deletedAt =
+              (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                      ?.toUtc() ??
+                  timestamp.toUtc();
+
+          final existingCheck = await db.getStatementCheckByStatementOn(
+            chkAccId,
+            chkStatementOn,
+          );
+          if (!shouldStatementCheckDeleteApply(
+            existingCheckedAt: existingCheck?.checkedAt,
+            incomingDeletedAt: deletedAt,
+          )) {
+            break;
+          }
+
+          final chkTombId = statementCheckTombstoneId(chkAccId, chkStatementOn);
+          final existingTomb = await db.getTombstone(chkTombId);
+          final effectiveDeletedAt = (existingTomb != null &&
+                  existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+              ? existingTomb.deletedAt.toUtc()
+              : deletedAt;
+
+          await db.recordTombstone(
+            chkTombId,
+            'statement_check',
+            deletedAt: effectiveDeletedAt,
+          );
+          await (db.delete(db.localStatementChecks)
+                ..where(
+                  (t) =>
+                      t.accountId.equals(chkAccId) &
+                      t.statementOn.equals(chkStatementOn),
+                ))
+              .go();
+          break;
+
         default:
           // Unknown or custom event: silently accepted into event log
           break;
@@ -2532,9 +2824,111 @@ class LocalStateStoreImpl implements LocalStateStore {
         );
   }
 
+  Future<void> _applyStatementCheckUpsertPayload({
+    required Map<String, dynamic> payload,
+    String? fallbackAccountId,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final accountId =
+        ((payload['account_id'] as String?) ?? fallbackAccountId)?.trim();
+    final statementOn = (payload['statement_on'] as String?)?.trim();
+    final cycleFrom = (payload['cycle_from'] as String?)?.trim();
+    final cycleTo = (payload['cycle_to'] as String?)?.trim();
+    final resultObj =
+        StatementCheckResult.tryFromWire(payload['result'] as String?);
+
+    if (accountId == null ||
+        accountId.isEmpty ||
+        statementOn == null ||
+        !isValidAccountDateKey(statementOn) ||
+        cycleFrom == null ||
+        !isValidAccountDateKey(cycleFrom) ||
+        cycleTo == null ||
+        !isValidAccountDateKey(cycleTo) ||
+        resultObj == null) {
+      return;
+    }
+
+    final rawCheckedAt = payload['checked_at'] as String?;
+    final checkedAt =
+        (rawCheckedAt != null ? DateTime.tryParse(rawCheckedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+    final checkedBy =
+        (payload['checked_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['checked_by'] as String).trim()
+            : authorId;
+
+    final parentTomb = await db.getTombstone(accountTombstoneId(accountId));
+    if (parentTomb != null &&
+        isAccountBlockedByTombstone(
+          tombstoneDeletedAt: parentTomb.deletedAt,
+          incomingUpdatedAt: checkedAt,
+        )) {
+      return;
+    }
+
+    final chkTombId = statementCheckTombstoneId(accountId, statementOn);
+    final existingChkTomb = await db.getTombstone(chkTombId);
+    if (existingChkTomb != null) {
+      if (isStatementCheckBlockedByTombstone(
+        tombstoneDeletedAt: existingChkTomb.deletedAt,
+        incomingCheckedAt: checkedAt,
+      )) {
+        return;
+      }
+      await db.clearTombstone(chkTombId);
+    }
+
+    final existingRow = await db.getStatementCheckByStatementOn(
+      accountId,
+      statementOn,
+    );
+    if (existingRow != null &&
+        !shouldIncomingStatementCheckWin(
+          existingCheckedAt: existingRow.checkedAt,
+          existingCheckedBy: existingRow.checkedBy,
+          incomingCheckedAt: checkedAt,
+          incomingCheckedBy: checkedBy,
+        )) {
+      return;
+    }
+
+    final rawTotal = (payload['cove_total'] as num?)?.toDouble() ?? 0.0;
+    final cleanTotal = rawTotal.isFinite && rawTotal >= 0 ? rawTotal : 0.0;
+    final spendCount = ((payload['spend_count'] as num?)?.toInt() ?? 0)
+        .clamp(0, 1 << 30);
+    final emiCount =
+        ((payload['emi_count'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
+    final incomingId = (payload['id'] as String?)?.trim();
+    final effectiveId = existingRow?.id ??
+        ((incomingId != null && incomingId.isNotEmpty)
+            ? incomingId
+            : 'sc_${accountId}_$statementOn');
+
+    await db.into(db.localStatementChecks).insertOnConflictUpdate(
+          LocalStatementChecksCompanion.insert(
+            id: effectiveId,
+            accountId: accountId,
+            statementOn: statementOn,
+            cycleFrom: cycleFrom,
+            cycleTo: cycleTo,
+            coveTotal: cleanTotal,
+            spendCount: spendCount,
+            emiCount: emiCount,
+            result: resultObj.wireValue,
+            checkedAt: checkedAt,
+            checkedBy: checkedBy,
+          ),
+        );
+  }
+
   @override
   Future<void> clearAll() async {
     await db.transaction(() async {
+      await db.delete(db.localStatementChecks).go();
+      await db.delete(db.localAccounts).go();
       await db.delete(db.localCommitmentPayments).go();
       await db.delete(db.localMoneyDateMarks).go();
       await db.delete(db.localPayAllocations).go();

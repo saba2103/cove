@@ -1363,6 +1363,7 @@ class CommitmentsController {
         const <Map<String, dynamic>>[],
     List<String> deletedPaymentDueOns = const <String>[],
     bool restoredAfterDelete = false,
+    bool accountRefCleared = false,
   }) {
     return <String, dynamic>{
       'id': sub.id,
@@ -1382,7 +1383,7 @@ class CommitmentsController {
       'financed_through': sub.financedThrough,
       'total_installments': sub.totalInstallments,
       'paid_installments': sub.paidInstallments,
-      // Schema v17 nullable columns:
+      // Schema v17 nullable columns + schema v18 `account_ref`:
       'kind': sub.kind,
       'loan_type': sub.loanType,
       'lender': sub.lender,
@@ -1400,7 +1401,9 @@ class CommitmentsController {
       'order_number': sub.orderNumber,
       'last_checked_at': sub.lastCheckedAt?.toUtc().toIso8601String(),
       'last_amount': sub.lastAmount,
-      'account_ref': null, // Reserved for Phase 5; never populated in Phase 4.
+      'account_ref': sub.accountRef,
+      if (sub.accountRef == null && accountRefCleared)
+        'account_ref_cleared': true,
       'closed_at': sub.closedAt?.toUtc().toIso8601String(),
       'closed_how': sub.closedHow,
       'updated_at': updatedAtUtc.toUtc().toIso8601String(),
@@ -1569,6 +1572,7 @@ class CommitmentsController {
     int remindDaysBefore = 2,
     bool isPrivate = false,
     String? paidBy,
+    String? accountRef,
     // Loan-specific optional fields:
     CommitmentLoanType? loanType,
     String? lender,
@@ -1762,6 +1766,10 @@ class CommitmentsController {
         : null;
     final cleanSplitJson =
         whoPays == CommitmentWhoPays.both ? customSplit?.encode() : null;
+    final cleanAccountRef =
+        (accountRef != null && accountRef.trim().isNotEmpty)
+            ? accountRef.trim()
+            : null;
 
     final subRow = LocalSubscription(
       id: subId,
@@ -1799,7 +1807,7 @@ class CommitmentsController {
       lastCheckedAt: lastCheckedAt?.toUtc() ??
           (kind == CommitmentKind.subscription ? nowUtc : null),
       lastAmount: null,
-      accountRef: null,
+      accountRef: cleanAccountRef,
       closedAt: isLoanAlreadyPaidOff ? nowUtc : null,
       closedHow:
           isLoanAlreadyPaidOff ? CommitmentClosedHow.paidOff.wireValue : null,
@@ -1919,6 +1927,7 @@ class CommitmentsController {
     CommitmentCustomSplit? customSplit,
     int remindDaysBefore = 2,
     bool isPrivate = false,
+    String? accountRef,
     DateTime? nowOverride,
   }) =>
       addCommitment(
@@ -1938,6 +1947,7 @@ class CommitmentsController {
         customSplit: customSplit,
         remindDaysBefore: remindDaysBefore,
         isPrivate: isPrivate,
+        accountRef: accountRef,
         nowOverride: nowOverride,
       );
 
@@ -1958,6 +1968,7 @@ class CommitmentsController {
     CommitmentCustomSplit? customSplit,
     int remindDaysBefore = 2,
     bool isPrivate = false,
+    String? accountRef,
     DateTime? lastCheckedAt,
     DateTime? nowOverride,
   }) =>
@@ -1978,6 +1989,7 @@ class CommitmentsController {
         customSplit: customSplit,
         remindDaysBefore: remindDaysBefore,
         isPrivate: isPrivate,
+        accountRef: accountRef,
         lastCheckedAt: lastCheckedAt,
         nowOverride: nowOverride,
       );
@@ -2007,6 +2019,7 @@ class CommitmentsController {
     String? loanAccountLast4,
     String? orderNumber,
     bool isPrivate = false,
+    String? accountRef,
     DateTime? nowOverride,
   }) =>
       addCommitment(
@@ -2034,6 +2047,7 @@ class CommitmentsController {
         loanAccountLast4: loanAccountLast4,
         orderNumber: orderNumber,
         isPrivate: isPrivate,
+        accountRef: accountRef,
         nowOverride: nowOverride,
       );
 
@@ -2060,6 +2074,8 @@ class CommitmentsController {
     int? remindDaysBefore,
     bool? isPrivate,
     String? paidBy,
+    String? accountRef,
+    bool clearAccountRef = false,
     CommitmentLoanType? loanType,
     String? lender,
     bool clearLender = false,
@@ -2375,7 +2391,11 @@ class CommitmentsController {
               : existing.orderNumber),
       lastCheckedAt: lastCheckedAt?.toUtc() ?? existing.lastCheckedAt,
       lastAmount: nextLastAmount,
-      accountRef: existing.accountRef,
+      accountRef: clearAccountRef
+          ? null
+          : (accountRef != null
+              ? (accountRef.trim().isNotEmpty ? accountRef.trim() : null)
+              : existing.accountRef),
       closedAt: resolvedClosedAt,
       closedHow: resolvedClosedHow,
     );
@@ -2489,6 +2509,7 @@ class CommitmentsController {
       updatedBy: actorId,
       upsertedPayments: encodedPayments,
       deletedPaymentDueOns: deletedPaymentDueOns,
+      accountRefCleared: previous.accountRef != null && next.accountRef == null,
     );
     await _emitAndEnsureApplied(
       homeId: next.homeId,
@@ -2545,6 +2566,7 @@ class CommitmentsController {
             row.splitJson == next.splitJson &&
             row.interestKind == next.interestKind &&
             _sameCommitmentAmount(row.interestRate, next.interestRate) &&
+            row.accountRef == next.accountRef &&
             rowCheckedSec == nextCheckedSec &&
             _sameCommitmentAmount(row.lastAmount, next.lastAmount);
       },

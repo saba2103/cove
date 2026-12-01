@@ -13,6 +13,7 @@ import '../features/habits/habit_controller.dart';
 import '../features/lists/list_controller.dart';
 import '../features/routines/routine_controller.dart';
 import '../features/subscriptions/subscription_controller.dart';
+import '../v3/accounts/account_data.dart';
 import '../v3/income/income_data.dart';
 import '../v3/reports/report_data.dart';
 import 'db/app_database.dart';
@@ -28,7 +29,8 @@ enum PendingDeleteKind {
   commitment('commitment'),
   routineEvent('routine_event'),
   income('income'),
-  payAllocation('pay_allocation');
+  payAllocation('pay_allocation'),
+  account('account');
 
   final String wireValue;
   const PendingDeleteKind(this.wireValue);
@@ -624,6 +626,10 @@ class PendingDeleteService {
 
       case PendingDeleteKind.payAllocation:
         await ref.read(payAllocationsControllerProvider).deleteAllocation(id: id);
+        break;
+
+      case PendingDeleteKind.account:
+        await ref.read(accountsControllerProvider).deleteAccount(id: id);
         break;
     }
   }

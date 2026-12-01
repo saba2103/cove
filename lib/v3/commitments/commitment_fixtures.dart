@@ -205,6 +205,7 @@ class V3CommitmentFixture {
     Set<String>? closeEarlyPickedIds,
     V3JustClosedLoansBannerEntry? justClosedNotice,
     List<MoneyGoalSummary> savingsGoals = const <MoneyGoalSummary>[],
+    Set<String> pendingDeleteExpenseIds = const <String>{},
     Set<String> pendingDeleteCommitmentIds = const <String>{},
   }) {
     final filteredSubs = pendingDeleteCommitmentIds.isEmpty
@@ -269,7 +270,7 @@ class V3CommitmentFixture {
       ).overrideWithValue(const <String>{}),
       pendingDeleteIdsProvider(
         PendingDeleteKind.expense,
-      ).overrideWithValue(const <String>{}),
+      ).overrideWithValue(pendingDeleteExpenseIds),
       pendingDeleteIdsProvider(
         PendingDeleteKind.commitment,
       ).overrideWithValue(pendingDeleteCommitmentIds),

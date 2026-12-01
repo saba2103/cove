@@ -951,6 +951,7 @@ class _TestExpenseController extends ExpenseController {
     String? category,
     String? notes,
     String? paymentMethod,
+    String? accountRef,
     bool isTransfer = false,
     ExpenseVisibility visibility = ExpenseVisibility.shared,
   }) async {
@@ -963,6 +964,7 @@ class _TestExpenseController extends ExpenseController {
       category: category,
       notes: notes,
       paymentMethod: paymentMethod,
+      accountRef: accountRef,
       isTransfer: isTransfer,
       visibility: visibility,
     );

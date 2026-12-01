@@ -54,6 +54,7 @@ class _SpyExpenseController extends ExpenseController {
     String? category,
     String? notes,
     String? paymentMethod,
+    String? accountRef,
     bool isTransfer = false,
     ExpenseVisibility visibility = ExpenseVisibility.shared,
   }) async {

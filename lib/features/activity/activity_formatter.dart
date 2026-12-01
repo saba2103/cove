@@ -1118,6 +1118,45 @@ class ActivityFormatter {
           targetTitle: 'Commitments',
         );
 
+      case 'account_added':
+      case 'account_updated':
+      case 'account_stopped':
+      case 'account_deleted':
+      case 'statement_checked':
+      case 'statement_check_deleted':
+        final nickname = (payload['nickname'] as String?)?.trim();
+        final last4 = (payload['last4'] as String?)?.trim();
+        final label = (nickname != null && nickname.isNotEmpty)
+            ? (last4 != null && last4.isNotEmpty
+                ? '$nickname ··$last4'
+                : nickname)
+            : 'an account';
+        final String actionDesc = switch (rawEvent.eventType) {
+          'account_added' => 'added $label',
+          'account_updated' => 'updated $label',
+          'account_stopped' => 'stopped tracking $label',
+          'account_deleted' => 'removed $label',
+          'statement_checked' => 'checked statement',
+          _ => 'undid statement check',
+        };
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: actionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.expenses,
+          icon: Icons.credit_card_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Accounts and cards',
+        );
+
       default:
         return FormattedActivityItem(
           id: rawEvent.id,

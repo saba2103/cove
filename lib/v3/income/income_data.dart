@@ -1084,6 +1084,8 @@ class IncomeController {
     required String? receivedOn,
     required IncomeVisibility visibility,
     required String? note,
+    String? accountRef,
+    bool accountRefCleared = false,
     required DateTime createdAtUtc,
     required String createdBy,
     required DateTime updatedAtUtc,
@@ -1107,8 +1109,9 @@ class IncomeController {
       'received_on': receivedOn,
       'visibility': visibility.wireValue,
       'note': note,
-      // Reserved for Phase 5 & Phase 6 — kept null and unused in Phase 3:
-      'account_ref': null,
+      // Phase 5 (`V3.5a`) `account_ref` + reserved Phase 6 `goal_ref`:
+      'account_ref': accountRef,
+      if (accountRef == null && accountRefCleared) 'account_ref_cleared': true,
       'goal_ref': null,
       'created_at': createdAtUtc.toIso8601String(),
       'created_by': createdBy,
@@ -1134,6 +1137,7 @@ class IncomeController {
     required String startsOn,
     IncomeVisibility visibility = IncomeVisibility.amount,
     String? note,
+    String? accountRef,
     DateTime? nowOverride,
   }) async {
     if (!amount.isFinite || amount <= 0) {
@@ -1184,6 +1188,10 @@ class IncomeController {
         : actorId;
     final cleanNote =
         (note != null && note.trim().isNotEmpty) ? note.trim() : null;
+    final cleanAccountRef =
+        (accountRef != null && accountRef.trim().isNotEmpty)
+            ? accountRef.trim()
+            : null;
 
     final payload = _encodeIncomePayload(
       id: incomeId,
@@ -1200,6 +1208,7 @@ class IncomeController {
       receivedOn: null,
       visibility: visibility,
       note: cleanNote,
+      accountRef: cleanAccountRef,
       createdAtUtc: nowUtc,
       createdBy: actorId,
       updatedAtUtc: nowUtc,
@@ -1220,7 +1229,10 @@ class IncomeController {
       payload: payload,
       timestampUtc: nowUtc,
       actorId: actorId,
-      verifyApplied: () async => (await _db.getIncome(incomeId)) != null,
+      verifyApplied: () async {
+        final row = await _db.getIncome(incomeId);
+        return row != null && row.accountRef == cleanAccountRef;
+      },
     );
 
     return IncomeMutationResult(
@@ -1246,6 +1258,7 @@ class IncomeController {
     IncomeMarkedHow markedHow = IncomeMarkedHow.auto,
     IncomeVisibility visibility = IncomeVisibility.amount,
     String? note,
+    String? accountRef,
     DateTime? nowOverride,
   }) async {
     if (!amount.isFinite || amount <= 0) {
@@ -1289,6 +1302,10 @@ class IncomeController {
         : actorId;
     final cleanNote =
         (note != null && note.trim().isNotEmpty) ? note.trim() : null;
+    final cleanAccountRef =
+        (accountRef != null && accountRef.trim().isNotEmpty)
+            ? accountRef.trim()
+            : null;
 
     final payload = _encodeIncomePayload(
       id: incomeId,
@@ -1305,6 +1322,7 @@ class IncomeController {
       receivedOn: receivedOn,
       visibility: visibility,
       note: cleanNote,
+      accountRef: cleanAccountRef,
       createdAtUtc: nowUtc,
       createdBy: actorId,
       updatedAtUtc: nowUtc,
@@ -1326,7 +1344,10 @@ class IncomeController {
       payload: payload,
       timestampUtc: nowUtc,
       actorId: actorId,
-      verifyApplied: () async => (await _db.getIncome(incomeId)) != null,
+      verifyApplied: () async {
+        final row = await _db.getIncome(incomeId);
+        return row != null && row.accountRef == cleanAccountRef;
+      },
     );
 
     return IncomeMutationResult(
@@ -1356,6 +1377,8 @@ class IncomeController {
     IncomeVisibility? visibility,
     String? note,
     bool clearNote = false,
+    String? accountRef,
+    bool clearAccountRef = false,
     double? amount,
     String? newAmountFrom,
     DateTime? nowOverride,
@@ -1491,6 +1514,14 @@ class IncomeController {
         : (note != null
             ? (note.trim().isNotEmpty ? note.trim() : null)
             : existing.note);
+    final nextAccountRef = clearAccountRef
+        ? null
+        : (accountRef != null
+            ? (accountRef.trim().isNotEmpty ? accountRef.trim() : null)
+            : existing.accountRef);
+    final accountRefCleared = clearAccountRef ||
+        (accountRef != null && accountRef.trim().isEmpty) ||
+        (existing.accountRef != null && nextAccountRef == null);
 
     final payload = _encodeIncomePayload(
       id: existing.id,
@@ -1507,6 +1538,8 @@ class IncomeController {
       receivedOn: null,
       visibility: nextVisibility,
       note: nextNote,
+      accountRef: nextAccountRef,
+      accountRefCleared: accountRefCleared,
       createdAtUtc: existing.createdAt.toUtc(),
       createdBy: existing.createdBy,
       updatedAtUtc: nowUtc,
@@ -1526,6 +1559,7 @@ class IncomeController {
         if (row == null) return false;
         final rowSec = row.updatedAt.toUtc().millisecondsSinceEpoch ~/ 1000;
         if (rowSec < expectedSec) return false;
+        if (row.accountRef != nextAccountRef) return false;
         if (targetEffectiveFrom != null) {
           final amtRow = await _db.getIncomeAmount(id, targetEffectiveFrom);
           if (amtRow == null || !_sameIncomeAmount(amtRow.amount, amount)) {
@@ -1566,6 +1600,9 @@ class IncomeController {
           receivedOn: existing.receivedOn,
           visibility: IncomeVisibility.fromWire(existing.visibility),
           note: existing.note,
+          accountRef: existing.accountRef,
+          accountRefCleared:
+              nextAccountRef != null && existing.accountRef == null,
           createdAtUtc: existing.createdAt.toUtc(),
           createdBy: existing.createdBy,
           updatedAtUtc: undoNow,
@@ -1587,7 +1624,8 @@ class IncomeController {
                 row.dayOfMonth == existing.dayOfMonth &&
                 row.markedHow == existing.markedHow &&
                 row.visibility == existing.visibility &&
-                row.note == existing.note;
+                row.note == existing.note &&
+                row.accountRef == existing.accountRef;
           },
         );
 
@@ -1626,6 +1664,8 @@ class IncomeController {
     IncomeVisibility? visibility,
     String? note,
     bool clearNote = false,
+    String? accountRef,
+    bool clearAccountRef = false,
     double? amount,
     DateTime? nowOverride,
   }) async {
@@ -1684,6 +1724,14 @@ class IncomeController {
         : (note != null
             ? (note.trim().isNotEmpty ? note.trim() : null)
             : existing.note);
+    final nextAccountRef = clearAccountRef
+        ? null
+        : (accountRef != null
+            ? (accountRef.trim().isNotEmpty ? accountRef.trim() : null)
+            : existing.accountRef);
+    final accountRefCleared = clearAccountRef ||
+        (accountRef != null && accountRef.trim().isEmpty) ||
+        (existing.accountRef != null && nextAccountRef == null);
 
     final actorId = _resolveActorId();
     final nowUtc = _monotonicTimestampAfter(
@@ -1706,6 +1754,8 @@ class IncomeController {
       receivedOn: nextReceivedOn,
       visibility: nextVisibility,
       note: nextNote,
+      accountRef: nextAccountRef,
+      accountRefCleared: accountRefCleared,
       createdAtUtc: existing.createdAt.toUtc(),
       createdBy: existing.createdBy,
       updatedAtUtc: nowUtc,
@@ -1732,6 +1782,7 @@ class IncomeController {
         final amtRows = await _db.getIncomeAmounts(id);
         return row != null &&
             row.receivedOn == nextReceivedOn &&
+            row.accountRef == nextAccountRef &&
             amtRows.length == 1 &&
             _sameIncomeAmount(amtRows.single.amount, nextAmount);
       },
@@ -1758,6 +1809,9 @@ class IncomeController {
           receivedOn: prevDate,
           visibility: IncomeVisibility.fromWire(existing.visibility),
           note: existing.note,
+          accountRef: existing.accountRef,
+          accountRefCleared:
+              nextAccountRef != null && existing.accountRef == null,
           createdAtUtc: existing.createdAt.toUtc(),
           createdBy: existing.createdBy,
           updatedAtUtc: undoNow,
@@ -1779,10 +1833,111 @@ class IncomeController {
           timestampUtc: undoNow,
           actorId: undoActor,
           verifyApplied: () async {
+            final row = await _db.getIncome(id);
             final amtRows = await _db.getIncomeAmounts(id);
-            return amtRows.length == 1 &&
+            return row != null &&
+                row.accountRef == existing.accountRef &&
+                amtRows.length == 1 &&
                 _sameIncomeAmount(amtRows.single.amount, previousAmount);
           },
+        );
+      },
+    );
+  }
+
+  /// Links or unlinks a bank account (`accountRef`) on an existing monthly or
+  /// one-time income (`V3.5a` item 3) without altering [LocalIncomeAmounts].
+  Future<IncomeMutationResult> setIncomeAccount({
+    required String id,
+    required String? accountRef,
+    DateTime? nowOverride,
+  }) async {
+    final homeId = _requireHomeId();
+    final existing = await _db.getIncome(id);
+    if (existing == null || existing.homeId != homeId) {
+      throw StateError('Income $id not found in active home.');
+    }
+    final kind = IncomeKind.tryFromWire(existing.kind) ?? IncomeKind.monthly;
+    final cleanAccountRef =
+        (accountRef != null && accountRef.trim().isNotEmpty)
+            ? accountRef.trim()
+            : null;
+    final accountRefCleared = cleanAccountRef == null;
+
+    final actorId = _resolveActorId();
+    final nowUtc = _monotonicTimestampAfter(
+      existing.updatedAt,
+      nowOverride: nowOverride,
+    );
+
+    final payload = _encodeIncomePayload(
+      id: existing.id,
+      homeId: homeId,
+      name: existing.name,
+      kind: kind,
+      category: existing.category,
+      source: existing.source,
+      whoUserId: existing.whoUserId,
+      dayOfMonth: existing.dayOfMonth,
+      markedHow: IncomeMarkedHow.fromWire(existing.markedHow),
+      startsOn: existing.startsOn,
+      stoppedOn: existing.stoppedOn,
+      receivedOn: existing.receivedOn,
+      visibility: IncomeVisibility.fromWire(existing.visibility),
+      note: existing.note,
+      accountRef: cleanAccountRef,
+      accountRefCleared: accountRefCleared,
+      createdAtUtc: existing.createdAt.toUtc(),
+      createdBy: existing.createdBy,
+      updatedAtUtc: nowUtc,
+      updatedBy: actorId,
+    );
+
+    await _emitAndEnsureApplied(
+      homeId: homeId,
+      eventType: IncomeEventTypes.updated,
+      payload: payload,
+      timestampUtc: nowUtc,
+      actorId: actorId,
+      verifyApplied: () async =>
+          (await _db.getIncome(id))?.accountRef == cleanAccountRef,
+    );
+
+    return IncomeMutationResult(
+      incomeId: id,
+      onUndo: () async {
+        final undoNow = _monotonicTimestampAfter(nowUtc);
+        final undoActor = _resolveActorId();
+        final undoPayload = _encodeIncomePayload(
+          id: existing.id,
+          homeId: homeId,
+          name: existing.name,
+          kind: kind,
+          category: existing.category,
+          source: existing.source,
+          whoUserId: existing.whoUserId,
+          dayOfMonth: existing.dayOfMonth,
+          markedHow: IncomeMarkedHow.fromWire(existing.markedHow),
+          startsOn: existing.startsOn,
+          stoppedOn: existing.stoppedOn,
+          receivedOn: existing.receivedOn,
+          visibility: IncomeVisibility.fromWire(existing.visibility),
+          note: existing.note,
+          accountRef: existing.accountRef,
+          accountRefCleared: existing.accountRef == null,
+          createdAtUtc: existing.createdAt.toUtc(),
+          createdBy: existing.createdBy,
+          updatedAtUtc: undoNow,
+          updatedBy: undoActor,
+        );
+        await _emitAndEnsureApplied(
+          homeId: homeId,
+          eventType: IncomeEventTypes.updated,
+          payload: undoPayload,
+          timestampUtc: undoNow,
+          actorId: undoActor,
+          verifyApplied: () async =>
+              (await _db.getIncome(id))?.accountRef == existing.accountRef,
         );
       },
     );
@@ -1835,6 +1990,7 @@ class IncomeController {
       receivedOn: null,
       visibility: IncomeVisibility.fromWire(existing.visibility),
       note: existing.note,
+      accountRef: existing.accountRef,
       createdAtUtc: existing.createdAt.toUtc(),
       createdBy: existing.createdBy,
       updatedAtUtc: nowUtc,
@@ -1871,6 +2027,7 @@ class IncomeController {
           receivedOn: null,
           visibility: IncomeVisibility.fromWire(existing.visibility),
           note: existing.note,
+          accountRef: existing.accountRef,
           createdAtUtc: existing.createdAt.toUtc(),
           createdBy: existing.createdBy,
           updatedAtUtc: undoNow,
@@ -1972,6 +2129,7 @@ class IncomeController {
           receivedOn: existing.receivedOn,
           visibility: IncomeVisibility.fromWire(existing.visibility),
           note: existing.note,
+          accountRef: existing.accountRef,
           createdAtUtc: existing.createdAt.toUtc(),
           createdBy: existing.createdBy,
           updatedAtUtc: undoNow,

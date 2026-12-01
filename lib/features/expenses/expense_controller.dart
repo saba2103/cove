@@ -174,6 +174,7 @@ class ExpenseController {
     String? category,
     String? notes,
     String? paymentMethod,
+    String? accountRef,
     bool isTransfer = false,
     ExpenseVisibility visibility = ExpenseVisibility.shared,
   }) async {
@@ -188,6 +189,10 @@ class ExpenseController {
     final resolvedCurrency = (currency != null && currency.isNotEmpty)
         ? currency
         : ref.read(currencyPreferenceProvider).code;
+    final cleanAccountRef =
+        (accountRef != null && accountRef.trim().isNotEmpty)
+            ? accountRef.trim()
+            : null;
 
     // Combine category and notes if needed
     String? categoryVal = category?.trim();
@@ -213,6 +218,7 @@ class ExpenseController {
               expenseDate: date,
               category: Value(categoryVal),
               paymentMethod: Value(paymentMethod),
+              accountRef: Value(cleanAccountRef),
               isTransfer: Value(isTransfer),
               createdAt: now,
             ),
@@ -232,6 +238,7 @@ class ExpenseController {
             'paid_by': paidBy,
             'category': categoryVal,
             'payment_method': paymentMethod,
+            'account_ref': ?cleanAccountRef,
             'is_transfer': isTransfer,
             'is_private': true,
             'split_ratio': -1.0,
@@ -246,26 +253,37 @@ class ExpenseController {
       // Shared or partner_can_see write through Sync Engine
       final splitRatio = visibility == ExpenseVisibility.partnerCanSee ? 0.0 : 0.5;
       final emit = ref.read(coveEmitActionProvider);
+      final payload = <String, dynamic>{
+        'id': id,
+        'home_id': homeId,
+        'title': title.trim(),
+        'amount': amount,
+        'currency': resolvedCurrency,
+        'paid_by': paidBy,
+        'split_ratio': splitRatio,
+        'expense_date': date.toIso8601String(),
+        'category': category?.trim(),
+        'notes': notes?.trim(),
+        if (paymentMethod != null && paymentMethod.trim().isNotEmpty)
+          'payment_method': paymentMethod.trim(),
+        'account_ref': ?cleanAccountRef,
+        'is_transfer': isTransfer,
+        'visibility': visibility.wireName,
+        'created_by': userId,
+      };
       await emit(
         eventType: 'expense_logged',
-        payload: {
-          'id': id,
-          'home_id': homeId,
-          'title': title.trim(),
-          'amount': amount,
-          'currency': resolvedCurrency,
-          'paid_by': paidBy,
-          'split_ratio': splitRatio,
-          'expense_date': date.toIso8601String(),
-          'category': category?.trim(),
-          'notes': notes?.trim(),
-          if (paymentMethod != null && paymentMethod.trim().isNotEmpty)
-            'payment_method': paymentMethod.trim(),
-          'is_transfer': isTransfer,
-          'visibility': visibility.wireName,
-          'created_by': userId,
-        },
+        payload: payload,
       );
+      if ((await _db.getExpenseById(id)) == null) {
+        await ref.read(localStateStoreProvider).applyEvent(
+              homeId: homeId,
+              eventType: 'expense_logged',
+              payload: payload,
+              timestamp: now,
+              authorId: userId,
+            );
+      }
     }
 
     return id;
@@ -330,6 +348,7 @@ class ExpenseController {
       paidBy: expense.paidBy,
       category: expense.category,
       paymentMethod: expense.paymentMethod,
+      accountRef: expense.accountRef,
       isTransfer: expense.isTransfer,
       visibility: visibility,
     );
@@ -346,6 +365,8 @@ class ExpenseController {
     String? category,
     String? notes,
     String? paymentMethod,
+    String? accountRef,
+    bool clearAccountRef = false,
     bool? isTransfer,
     required ExpenseVisibility oldVisibility,
     ExpenseVisibility visibility = ExpenseVisibility.shared,
@@ -358,6 +379,14 @@ class ExpenseController {
         ? currency
         : (previous?.currency ?? ref.read(currencyPreferenceProvider).code);
     final resolvedIsTransfer = isTransfer ?? previous?.isTransfer ?? false;
+    final String? resolvedAccountRef = clearAccountRef
+        ? null
+        : (accountRef != null
+            ? (accountRef.trim().isNotEmpty ? accountRef.trim() : null)
+            : previous?.accountRef);
+    final bool accountRefCleared = clearAccountRef ||
+        (accountRef != null && accountRef.trim().isEmpty) ||
+        (previous?.accountRef != null && resolvedAccountRef == null);
 
     if (oldVisibility == ExpenseVisibility.privateToMe || visibility == ExpenseVisibility.privateToMe) {
       await deleteExpense(id, visibility: oldVisibility);
@@ -370,6 +399,7 @@ class ExpenseController {
         category: category,
         notes: notes,
         paymentMethod: paymentMethod,
+        accountRef: resolvedAccountRef,
         isTransfer: resolvedIsTransfer,
         visibility: visibility,
       );
@@ -378,42 +408,148 @@ class ExpenseController {
     final user = _currentUser;
     final userId = user?.id ?? 'local_user';
     final emit = ref.read(coveEmitActionProvider);
+    final payload = <String, dynamic>{
+      'id': id,
+      'home_id': homeId,
+      'title': title.trim(),
+      'amount': amount,
+      'currency': resolvedCurrency,
+      'expense_date': (expenseDate ?? clock.now()).toIso8601String(),
+      'paid_by': paidBy,
+      'created_by': userId,
+      'is_transfer': resolvedIsTransfer,
+      if (category != null && category.trim().isNotEmpty) 'category': category.trim(),
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      if (paymentMethod != null && paymentMethod.trim().isNotEmpty)
+        'payment_method': paymentMethod.trim(),
+      'account_ref': ?resolvedAccountRef,
+      if (resolvedAccountRef == null && accountRefCleared)
+        'account_ref_cleared': true,
+      'visibility': visibility == ExpenseVisibility.partnerCanSee
+          ? 'partner_can_see'
+          : 'shared',
+      if (previous != null)
+        'previous': {
+          'title': previous.title,
+          'amount': previous.amount,
+          'currency': previous.currency,
+          'expense_date': previous.expenseDate.toIso8601String(),
+          'paid_by': previous.paidBy,
+          'is_transfer': previous.isTransfer,
+          if (previous.category != null) 'category': previous.category,
+          if (previous.paymentMethod != null) 'payment_method': previous.paymentMethod,
+          if (previous.accountRef != null) 'account_ref': previous.accountRef,
+          'visibility': ExpenseVisibilityExtension.fromSplitRatio(previous.splitRatio).wireName,
+        },
+    };
 
     await emit(
       eventType: 'expense_updated',
-      payload: {
-        'id': id,
-        'home_id': homeId,
-        'title': title.trim(),
-        'amount': amount,
-        'currency': resolvedCurrency,
-        'expense_date': (expenseDate ?? clock.now()).toIso8601String(),
-        'paid_by': paidBy,
-        'created_by': userId,
-        'is_transfer': resolvedIsTransfer,
-        if (category != null && category.trim().isNotEmpty) 'category': category.trim(),
-        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-        if (paymentMethod != null && paymentMethod.trim().isNotEmpty)
-          'payment_method': paymentMethod.trim(),
-        'visibility': visibility == ExpenseVisibility.partnerCanSee
-            ? 'partner_can_see'
-            : 'shared',
-        if (previous != null)
-          'previous': {
-            'title': previous.title,
-            'amount': previous.amount,
-            'currency': previous.currency,
-            'expense_date': previous.expenseDate.toIso8601String(),
-            'paid_by': previous.paidBy,
-            'is_transfer': previous.isTransfer,
-            if (previous.category != null) 'category': previous.category,
-            if (previous.paymentMethod != null) 'payment_method': previous.paymentMethod,
-            'visibility': ExpenseVisibilityExtension.fromSplitRatio(previous.splitRatio).wireName,
-          },
-      },
+      payload: payload,
     );
 
+    if ((await _db.getExpenseById(id))?.accountRef != resolvedAccountRef) {
+      await ref.read(localStateStoreProvider).applyEvent(
+            homeId: homeId,
+            eventType: 'expense_updated',
+            payload: payload,
+            timestamp: clock.now().toUtc(),
+            authorId: userId,
+          );
+    }
+
     return id;
+  }
+
+  /// Links or unlinks an account (`accountRef`) on an existing spend without
+  /// minting a new ID (`V3.5a` item 3).
+  ///
+  /// Preserves the zero-outbox privacy invariant when the spend is
+  /// [ExpenseVisibility.privateToMe].
+  Future<void> setExpenseAccount({
+    required String id,
+    required String? accountRef,
+    DateTime? nowOverride,
+  }) async {
+    final existing = await _db.getExpenseById(id);
+    if (existing == null) {
+      throw StateError('Expense $id not found.');
+    }
+    final homeId = _activeHomeId ?? existing.homeId;
+    if (homeId.isEmpty) {
+      throw StateError('No active home selected.');
+    }
+
+    final cleanAccountRef =
+        (accountRef != null && accountRef.trim().isNotEmpty)
+            ? accountRef.trim()
+            : null;
+    final visibility =
+        ExpenseVisibilityExtension.fromSplitRatio(existing.splitRatio);
+
+    if (visibility == ExpenseVisibility.privateToMe) {
+      await (_db.update(_db.localExpenses)..where((t) => t.id.equals(id)))
+          .write(LocalExpensesCompanion(accountRef: Value(cleanAccountRef)));
+      return;
+    }
+
+    final userId = _currentUser?.id ?? 'local_user';
+    final nowUtc = (nowOverride ?? clock.now()).toUtc();
+    final cleanCat = existing.category == null
+        ? null
+        : cleanExpenseCategoryName(existing.category);
+    final note = extractExpenseNotes(existing.category);
+
+    final payload = <String, dynamic>{
+      'id': existing.id,
+      'home_id': homeId,
+      'title': existing.title,
+      'amount': existing.amount,
+      'currency': existing.currency,
+      'expense_date': existing.expenseDate.toIso8601String(),
+      'paid_by': existing.paidBy,
+      'split_ratio': existing.splitRatio,
+      'created_by': userId,
+      'is_transfer': existing.isTransfer,
+      if (cleanCat != null && cleanCat.isNotEmpty) 'category': cleanCat,
+      if (note != null && note.isNotEmpty) 'notes': note,
+      if (existing.paymentMethod != null &&
+          existing.paymentMethod!.trim().isNotEmpty)
+        'payment_method': existing.paymentMethod!.trim(),
+      'account_ref': cleanAccountRef,
+      if (cleanAccountRef == null) 'account_ref_cleared': true,
+      'visibility': visibility.wireName,
+      'previous': <String, dynamic>{
+        'title': existing.title,
+        'amount': existing.amount,
+        'currency': existing.currency,
+        'expense_date': existing.expenseDate.toIso8601String(),
+        'paid_by': existing.paidBy,
+        'is_transfer': existing.isTransfer,
+        if (existing.category != null) 'category': existing.category,
+        if (existing.paymentMethod != null)
+          'payment_method': existing.paymentMethod,
+        if (existing.accountRef != null) 'account_ref': existing.accountRef,
+        'visibility': visibility.wireName,
+      },
+    };
+
+    final emit = ref.read(coveEmitActionProvider);
+    await emit(
+      eventType: 'expense_updated',
+      targetHomeId: homeId,
+      payload: payload,
+    );
+
+    if ((await _db.getExpenseById(id))?.accountRef != cleanAccountRef) {
+      await ref.read(localStateStoreProvider).applyEvent(
+            homeId: homeId,
+            eventType: 'expense_updated',
+            payload: payload,
+            timestamp: nowUtc,
+            authorId: userId,
+          );
+    }
   }
 
   /// Renames a category across all expenses in the active home, updates custom categories,
@@ -472,6 +608,9 @@ class ExpenseController {
               'split_ratio': exp.splitRatio,
               'expense_date': exp.expenseDate.toIso8601String(),
               'category': newCatValue,
+              if (exp.paymentMethod != null)
+                'payment_method': exp.paymentMethod,
+              if (exp.accountRef != null) 'account_ref': exp.accountRef,
               'visibility': visibility,
             },
           );

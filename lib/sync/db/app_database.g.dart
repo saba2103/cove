@@ -3833,6 +3833,17 @@ class $LocalExpensesTable extends LocalExpenses
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _accountRefMeta = const VerificationMeta(
+    'accountRef',
+  );
+  @override
+  late final GeneratedColumn<String> accountRef = GeneratedColumn<String>(
+    'account_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3847,6 +3858,7 @@ class $LocalExpensesTable extends LocalExpenses
     paymentMethod,
     isTransfer,
     createdAt,
+    accountRef,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3949,6 +3961,12 @@ class $LocalExpensesTable extends LocalExpenses
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('account_ref')) {
+      context.handle(
+        _accountRefMeta,
+        accountRef.isAcceptableOrUnknown(data['account_ref']!, _accountRefMeta),
+      );
+    }
     return context;
   }
 
@@ -4006,6 +4024,10 @@ class $LocalExpensesTable extends LocalExpenses
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      accountRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_ref'],
+      ),
     );
   }
 
@@ -4028,6 +4050,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
   final String? paymentMethod;
   final bool isTransfer;
   final DateTime createdAt;
+  final String? accountRef;
   const LocalExpense({
     required this.id,
     required this.homeId,
@@ -4041,6 +4064,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     this.paymentMethod,
     required this.isTransfer,
     required this.createdAt,
+    this.accountRef,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4061,6 +4085,9 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     }
     map['is_transfer'] = Variable<bool>(isTransfer);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || accountRef != null) {
+      map['account_ref'] = Variable<String>(accountRef);
+    }
     return map;
   }
 
@@ -4082,6 +4109,9 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
           : Value(paymentMethod),
       isTransfer: Value(isTransfer),
       createdAt: Value(createdAt),
+      accountRef: accountRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountRef),
     );
   }
 
@@ -4103,6 +4133,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
       paymentMethod: serializer.fromJson<String?>(json['paymentMethod']),
       isTransfer: serializer.fromJson<bool>(json['isTransfer']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      accountRef: serializer.fromJson<String?>(json['accountRef']),
     );
   }
   @override
@@ -4121,6 +4152,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
       'paymentMethod': serializer.toJson<String?>(paymentMethod),
       'isTransfer': serializer.toJson<bool>(isTransfer),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'accountRef': serializer.toJson<String?>(accountRef),
     };
   }
 
@@ -4137,6 +4169,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     Value<String?> paymentMethod = const Value.absent(),
     bool? isTransfer,
     DateTime? createdAt,
+    Value<String?> accountRef = const Value.absent(),
   }) => LocalExpense(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -4152,6 +4185,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
         : this.paymentMethod,
     isTransfer: isTransfer ?? this.isTransfer,
     createdAt: createdAt ?? this.createdAt,
+    accountRef: accountRef.present ? accountRef.value : this.accountRef,
   );
   LocalExpense copyWithCompanion(LocalExpensesCompanion data) {
     return LocalExpense(
@@ -4175,6 +4209,9 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
           ? data.isTransfer.value
           : this.isTransfer,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      accountRef: data.accountRef.present
+          ? data.accountRef.value
+          : this.accountRef,
     );
   }
 
@@ -4192,7 +4229,8 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
           ..write('category: $category, ')
           ..write('paymentMethod: $paymentMethod, ')
           ..write('isTransfer: $isTransfer, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('accountRef: $accountRef')
           ..write(')'))
         .toString();
   }
@@ -4211,6 +4249,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     paymentMethod,
     isTransfer,
     createdAt,
+    accountRef,
   );
   @override
   bool operator ==(Object other) =>
@@ -4227,7 +4266,8 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
           other.category == this.category &&
           other.paymentMethod == this.paymentMethod &&
           other.isTransfer == this.isTransfer &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.accountRef == this.accountRef);
 }
 
 class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
@@ -4243,6 +4283,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
   final Value<String?> paymentMethod;
   final Value<bool> isTransfer;
   final Value<DateTime> createdAt;
+  final Value<String?> accountRef;
   final Value<int> rowid;
   const LocalExpensesCompanion({
     this.id = const Value.absent(),
@@ -4257,6 +4298,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     this.paymentMethod = const Value.absent(),
     this.isTransfer = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.accountRef = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalExpensesCompanion.insert({
@@ -4272,6 +4314,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     this.paymentMethod = const Value.absent(),
     this.isTransfer = const Value.absent(),
     required DateTime createdAt,
+    this.accountRef = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -4293,6 +4336,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     Expression<String>? paymentMethod,
     Expression<bool>? isTransfer,
     Expression<DateTime>? createdAt,
+    Expression<String>? accountRef,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4308,6 +4352,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
       if (paymentMethod != null) 'payment_method': paymentMethod,
       if (isTransfer != null) 'is_transfer': isTransfer,
       if (createdAt != null) 'created_at': createdAt,
+      if (accountRef != null) 'account_ref': accountRef,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4325,6 +4370,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     Value<String?>? paymentMethod,
     Value<bool>? isTransfer,
     Value<DateTime>? createdAt,
+    Value<String?>? accountRef,
     Value<int>? rowid,
   }) {
     return LocalExpensesCompanion(
@@ -4340,6 +4386,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
       paymentMethod: paymentMethod ?? this.paymentMethod,
       isTransfer: isTransfer ?? this.isTransfer,
       createdAt: createdAt ?? this.createdAt,
+      accountRef: accountRef ?? this.accountRef,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4383,6 +4430,9 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (accountRef.present) {
+      map['account_ref'] = Variable<String>(accountRef.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4404,6 +4454,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
           ..write('paymentMethod: $paymentMethod, ')
           ..write('isTransfer: $isTransfer, ')
           ..write('createdAt: $createdAt, ')
+          ..write('accountRef: $accountRef, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15172,6 +15223,1430 @@ class LocalCommitmentPaymentsCompanion
   }
 }
 
+class $LocalAccountsTable extends LocalAccounts
+    with TableInfo<$LocalAccountsTable, LocalAccount> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalAccountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nicknameMeta = const VerificationMeta(
+    'nickname',
+  );
+  @override
+  late final GeneratedColumn<String> nickname = GeneratedColumn<String>(
+    'nickname',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _last4Meta = const VerificationMeta('last4');
+  @override
+  late final GeneratedColumn<String> last4 = GeneratedColumn<String>(
+    'last4',
+    aliasedName,
+    false,
+    check: () =>
+        const CustomExpression<bool>("last4 GLOB '[0-9][0-9][0-9][0-9]'"),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerUserIdMeta = const VerificationMeta(
+    'ownerUserId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerUserId = GeneratedColumn<String>(
+    'owner_user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statementDayMeta = const VerificationMeta(
+    'statementDay',
+  );
+  @override
+  late final GeneratedColumn<int> statementDay = GeneratedColumn<int>(
+    'statement_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+    'due_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _topUpDayMeta = const VerificationMeta(
+    'topUpDay',
+  );
+  @override
+  late final GeneratedColumn<int> topUpDay = GeneratedColumn<int>(
+    'top_up_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(28),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _closedAtMeta = const VerificationMeta(
+    'closedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> closedAt = GeneratedColumn<DateTime>(
+    'closed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    kind,
+    nickname,
+    last4,
+    ownerUserId,
+    statementDay,
+    dueDay,
+    topUpDay,
+    createdAt,
+    createdBy,
+    updatedAt,
+    closedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_accounts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalAccount> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('nickname')) {
+      context.handle(
+        _nicknameMeta,
+        nickname.isAcceptableOrUnknown(data['nickname']!, _nicknameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nicknameMeta);
+    }
+    if (data.containsKey('last4')) {
+      context.handle(
+        _last4Meta,
+        last4.isAcceptableOrUnknown(data['last4']!, _last4Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_last4Meta);
+    }
+    if (data.containsKey('owner_user_id')) {
+      context.handle(
+        _ownerUserIdMeta,
+        ownerUserId.isAcceptableOrUnknown(
+          data['owner_user_id']!,
+          _ownerUserIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerUserIdMeta);
+    }
+    if (data.containsKey('statement_day')) {
+      context.handle(
+        _statementDayMeta,
+        statementDay.isAcceptableOrUnknown(
+          data['statement_day']!,
+          _statementDayMeta,
+        ),
+      );
+    }
+    if (data.containsKey('due_day')) {
+      context.handle(
+        _dueDayMeta,
+        dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta),
+      );
+    }
+    if (data.containsKey('top_up_day')) {
+      context.handle(
+        _topUpDayMeta,
+        topUpDay.isAcceptableOrUnknown(data['top_up_day']!, _topUpDayMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('closed_at')) {
+      context.handle(
+        _closedAtMeta,
+        closedAt.isAcceptableOrUnknown(data['closed_at']!, _closedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalAccount map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalAccount(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      nickname: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nickname'],
+      )!,
+      last4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last4'],
+      )!,
+      ownerUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_user_id'],
+      )!,
+      statementDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}statement_day'],
+      ),
+      dueDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due_day'],
+      ),
+      topUpDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}top_up_day'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      closedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}closed_at'],
+      ),
+    );
+  }
+
+  @override
+  $LocalAccountsTable createAlias(String alias) {
+    return $LocalAccountsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalAccount extends DataClass implements Insertable<LocalAccount> {
+  final String id;
+  final String homeId;
+  final String kind;
+  final String nickname;
+  final String last4;
+  final String ownerUserId;
+  final int? statementDay;
+  final int? dueDay;
+  final int topUpDay;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final DateTime? closedAt;
+  const LocalAccount({
+    required this.id,
+    required this.homeId,
+    required this.kind,
+    required this.nickname,
+    required this.last4,
+    required this.ownerUserId,
+    this.statementDay,
+    this.dueDay,
+    required this.topUpDay,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    this.closedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['kind'] = Variable<String>(kind);
+    map['nickname'] = Variable<String>(nickname);
+    map['last4'] = Variable<String>(last4);
+    map['owner_user_id'] = Variable<String>(ownerUserId);
+    if (!nullToAbsent || statementDay != null) {
+      map['statement_day'] = Variable<int>(statementDay);
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
+    }
+    map['top_up_day'] = Variable<int>(topUpDay);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || closedAt != null) {
+      map['closed_at'] = Variable<DateTime>(closedAt);
+    }
+    return map;
+  }
+
+  LocalAccountsCompanion toCompanion(bool nullToAbsent) {
+    return LocalAccountsCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      kind: Value(kind),
+      nickname: Value(nickname),
+      last4: Value(last4),
+      ownerUserId: Value(ownerUserId),
+      statementDay: statementDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statementDay),
+      dueDay: dueDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueDay),
+      topUpDay: Value(topUpDay),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      closedAt: closedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(closedAt),
+    );
+  }
+
+  factory LocalAccount.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalAccount(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      nickname: serializer.fromJson<String>(json['nickname']),
+      last4: serializer.fromJson<String>(json['last4']),
+      ownerUserId: serializer.fromJson<String>(json['ownerUserId']),
+      statementDay: serializer.fromJson<int?>(json['statementDay']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
+      topUpDay: serializer.fromJson<int>(json['topUpDay']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      closedAt: serializer.fromJson<DateTime?>(json['closedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'kind': serializer.toJson<String>(kind),
+      'nickname': serializer.toJson<String>(nickname),
+      'last4': serializer.toJson<String>(last4),
+      'ownerUserId': serializer.toJson<String>(ownerUserId),
+      'statementDay': serializer.toJson<int?>(statementDay),
+      'dueDay': serializer.toJson<int?>(dueDay),
+      'topUpDay': serializer.toJson<int>(topUpDay),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'closedAt': serializer.toJson<DateTime?>(closedAt),
+    };
+  }
+
+  LocalAccount copyWith({
+    String? id,
+    String? homeId,
+    String? kind,
+    String? nickname,
+    String? last4,
+    String? ownerUserId,
+    Value<int?> statementDay = const Value.absent(),
+    Value<int?> dueDay = const Value.absent(),
+    int? topUpDay,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    Value<DateTime?> closedAt = const Value.absent(),
+  }) => LocalAccount(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    kind: kind ?? this.kind,
+    nickname: nickname ?? this.nickname,
+    last4: last4 ?? this.last4,
+    ownerUserId: ownerUserId ?? this.ownerUserId,
+    statementDay: statementDay.present ? statementDay.value : this.statementDay,
+    dueDay: dueDay.present ? dueDay.value : this.dueDay,
+    topUpDay: topUpDay ?? this.topUpDay,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    closedAt: closedAt.present ? closedAt.value : this.closedAt,
+  );
+  LocalAccount copyWithCompanion(LocalAccountsCompanion data) {
+    return LocalAccount(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      nickname: data.nickname.present ? data.nickname.value : this.nickname,
+      last4: data.last4.present ? data.last4.value : this.last4,
+      ownerUserId: data.ownerUserId.present
+          ? data.ownerUserId.value
+          : this.ownerUserId,
+      statementDay: data.statementDay.present
+          ? data.statementDay.value
+          : this.statementDay,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      topUpDay: data.topUpDay.present ? data.topUpDay.value : this.topUpDay,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      closedAt: data.closedAt.present ? data.closedAt.value : this.closedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalAccount(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kind: $kind, ')
+          ..write('nickname: $nickname, ')
+          ..write('last4: $last4, ')
+          ..write('ownerUserId: $ownerUserId, ')
+          ..write('statementDay: $statementDay, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('topUpDay: $topUpDay, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('closedAt: $closedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    kind,
+    nickname,
+    last4,
+    ownerUserId,
+    statementDay,
+    dueDay,
+    topUpDay,
+    createdAt,
+    createdBy,
+    updatedAt,
+    closedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalAccount &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.kind == this.kind &&
+          other.nickname == this.nickname &&
+          other.last4 == this.last4 &&
+          other.ownerUserId == this.ownerUserId &&
+          other.statementDay == this.statementDay &&
+          other.dueDay == this.dueDay &&
+          other.topUpDay == this.topUpDay &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.closedAt == this.closedAt);
+}
+
+class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> kind;
+  final Value<String> nickname;
+  final Value<String> last4;
+  final Value<String> ownerUserId;
+  final Value<int?> statementDay;
+  final Value<int?> dueDay;
+  final Value<int> topUpDay;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> closedAt;
+  final Value<int> rowid;
+  const LocalAccountsCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.nickname = const Value.absent(),
+    this.last4 = const Value.absent(),
+    this.ownerUserId = const Value.absent(),
+    this.statementDay = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.topUpDay = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.closedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalAccountsCompanion.insert({
+    required String id,
+    required String homeId,
+    required String kind,
+    required String nickname,
+    required String last4,
+    required String ownerUserId,
+    this.statementDay = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.topUpDay = const Value.absent(),
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    this.closedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       kind = Value(kind),
+       nickname = Value(nickname),
+       last4 = Value(last4),
+       ownerUserId = Value(ownerUserId),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalAccount> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? kind,
+    Expression<String>? nickname,
+    Expression<String>? last4,
+    Expression<String>? ownerUserId,
+    Expression<int>? statementDay,
+    Expression<int>? dueDay,
+    Expression<int>? topUpDay,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? closedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (kind != null) 'kind': kind,
+      if (nickname != null) 'nickname': nickname,
+      if (last4 != null) 'last4': last4,
+      if (ownerUserId != null) 'owner_user_id': ownerUserId,
+      if (statementDay != null) 'statement_day': statementDay,
+      if (dueDay != null) 'due_day': dueDay,
+      if (topUpDay != null) 'top_up_day': topUpDay,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (closedAt != null) 'closed_at': closedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalAccountsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? kind,
+    Value<String>? nickname,
+    Value<String>? last4,
+    Value<String>? ownerUserId,
+    Value<int?>? statementDay,
+    Value<int?>? dueDay,
+    Value<int>? topUpDay,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? closedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalAccountsCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      kind: kind ?? this.kind,
+      nickname: nickname ?? this.nickname,
+      last4: last4 ?? this.last4,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
+      statementDay: statementDay ?? this.statementDay,
+      dueDay: dueDay ?? this.dueDay,
+      topUpDay: topUpDay ?? this.topUpDay,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      closedAt: closedAt ?? this.closedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (nickname.present) {
+      map['nickname'] = Variable<String>(nickname.value);
+    }
+    if (last4.present) {
+      map['last4'] = Variable<String>(last4.value);
+    }
+    if (ownerUserId.present) {
+      map['owner_user_id'] = Variable<String>(ownerUserId.value);
+    }
+    if (statementDay.present) {
+      map['statement_day'] = Variable<int>(statementDay.value);
+    }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
+    if (topUpDay.present) {
+      map['top_up_day'] = Variable<int>(topUpDay.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (closedAt.present) {
+      map['closed_at'] = Variable<DateTime>(closedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalAccountsCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kind: $kind, ')
+          ..write('nickname: $nickname, ')
+          ..write('last4: $last4, ')
+          ..write('ownerUserId: $ownerUserId, ')
+          ..write('statementDay: $statementDay, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('topUpDay: $topUpDay, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('closedAt: $closedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalStatementChecksTable extends LocalStatementChecks
+    with TableInfo<$LocalStatementChecksTable, LocalStatementCheck> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalStatementChecksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statementOnMeta = const VerificationMeta(
+    'statementOn',
+  );
+  @override
+  late final GeneratedColumn<String> statementOn = GeneratedColumn<String>(
+    'statement_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cycleFromMeta = const VerificationMeta(
+    'cycleFrom',
+  );
+  @override
+  late final GeneratedColumn<String> cycleFrom = GeneratedColumn<String>(
+    'cycle_from',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cycleToMeta = const VerificationMeta(
+    'cycleTo',
+  );
+  @override
+  late final GeneratedColumn<String> cycleTo = GeneratedColumn<String>(
+    'cycle_to',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _coveTotalMeta = const VerificationMeta(
+    'coveTotal',
+  );
+  @override
+  late final GeneratedColumn<double> coveTotal = GeneratedColumn<double>(
+    'cove_total',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _spendCountMeta = const VerificationMeta(
+    'spendCount',
+  );
+  @override
+  late final GeneratedColumn<int> spendCount = GeneratedColumn<int>(
+    'spend_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _emiCountMeta = const VerificationMeta(
+    'emiCount',
+  );
+  @override
+  late final GeneratedColumn<int> emiCount = GeneratedColumn<int>(
+    'emi_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _resultMeta = const VerificationMeta('result');
+  @override
+  late final GeneratedColumn<String> result = GeneratedColumn<String>(
+    'result',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _checkedAtMeta = const VerificationMeta(
+    'checkedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> checkedAt = GeneratedColumn<DateTime>(
+    'checked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _checkedByMeta = const VerificationMeta(
+    'checkedBy',
+  );
+  @override
+  late final GeneratedColumn<String> checkedBy = GeneratedColumn<String>(
+    'checked_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    accountId,
+    statementOn,
+    cycleFrom,
+    cycleTo,
+    coveTotal,
+    spendCount,
+    emiCount,
+    result,
+    checkedAt,
+    checkedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_statement_checks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalStatementCheck> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('statement_on')) {
+      context.handle(
+        _statementOnMeta,
+        statementOn.isAcceptableOrUnknown(
+          data['statement_on']!,
+          _statementOnMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_statementOnMeta);
+    }
+    if (data.containsKey('cycle_from')) {
+      context.handle(
+        _cycleFromMeta,
+        cycleFrom.isAcceptableOrUnknown(data['cycle_from']!, _cycleFromMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cycleFromMeta);
+    }
+    if (data.containsKey('cycle_to')) {
+      context.handle(
+        _cycleToMeta,
+        cycleTo.isAcceptableOrUnknown(data['cycle_to']!, _cycleToMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cycleToMeta);
+    }
+    if (data.containsKey('cove_total')) {
+      context.handle(
+        _coveTotalMeta,
+        coveTotal.isAcceptableOrUnknown(data['cove_total']!, _coveTotalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_coveTotalMeta);
+    }
+    if (data.containsKey('spend_count')) {
+      context.handle(
+        _spendCountMeta,
+        spendCount.isAcceptableOrUnknown(data['spend_count']!, _spendCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_spendCountMeta);
+    }
+    if (data.containsKey('emi_count')) {
+      context.handle(
+        _emiCountMeta,
+        emiCount.isAcceptableOrUnknown(data['emi_count']!, _emiCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_emiCountMeta);
+    }
+    if (data.containsKey('result')) {
+      context.handle(
+        _resultMeta,
+        result.isAcceptableOrUnknown(data['result']!, _resultMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_resultMeta);
+    }
+    if (data.containsKey('checked_at')) {
+      context.handle(
+        _checkedAtMeta,
+        checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_checkedAtMeta);
+    }
+    if (data.containsKey('checked_by')) {
+      context.handle(
+        _checkedByMeta,
+        checkedBy.isAcceptableOrUnknown(data['checked_by']!, _checkedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_checkedByMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {accountId, statementOn},
+  ];
+  @override
+  LocalStatementCheck map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalStatementCheck(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      statementOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}statement_on'],
+      )!,
+      cycleFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cycle_from'],
+      )!,
+      cycleTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cycle_to'],
+      )!,
+      coveTotal: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}cove_total'],
+      )!,
+      spendCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}spend_count'],
+      )!,
+      emiCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}emi_count'],
+      )!,
+      result: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result'],
+      )!,
+      checkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}checked_at'],
+      )!,
+      checkedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}checked_by'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalStatementChecksTable createAlias(String alias) {
+    return $LocalStatementChecksTable(attachedDatabase, alias);
+  }
+}
+
+class LocalStatementCheck extends DataClass
+    implements Insertable<LocalStatementCheck> {
+  final String id;
+  final String accountId;
+  final String statementOn;
+  final String cycleFrom;
+  final String cycleTo;
+  final double coveTotal;
+  final int spendCount;
+  final int emiCount;
+  final String result;
+  final DateTime checkedAt;
+  final String checkedBy;
+  const LocalStatementCheck({
+    required this.id,
+    required this.accountId,
+    required this.statementOn,
+    required this.cycleFrom,
+    required this.cycleTo,
+    required this.coveTotal,
+    required this.spendCount,
+    required this.emiCount,
+    required this.result,
+    required this.checkedAt,
+    required this.checkedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['account_id'] = Variable<String>(accountId);
+    map['statement_on'] = Variable<String>(statementOn);
+    map['cycle_from'] = Variable<String>(cycleFrom);
+    map['cycle_to'] = Variable<String>(cycleTo);
+    map['cove_total'] = Variable<double>(coveTotal);
+    map['spend_count'] = Variable<int>(spendCount);
+    map['emi_count'] = Variable<int>(emiCount);
+    map['result'] = Variable<String>(result);
+    map['checked_at'] = Variable<DateTime>(checkedAt);
+    map['checked_by'] = Variable<String>(checkedBy);
+    return map;
+  }
+
+  LocalStatementChecksCompanion toCompanion(bool nullToAbsent) {
+    return LocalStatementChecksCompanion(
+      id: Value(id),
+      accountId: Value(accountId),
+      statementOn: Value(statementOn),
+      cycleFrom: Value(cycleFrom),
+      cycleTo: Value(cycleTo),
+      coveTotal: Value(coveTotal),
+      spendCount: Value(spendCount),
+      emiCount: Value(emiCount),
+      result: Value(result),
+      checkedAt: Value(checkedAt),
+      checkedBy: Value(checkedBy),
+    );
+  }
+
+  factory LocalStatementCheck.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalStatementCheck(
+      id: serializer.fromJson<String>(json['id']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      statementOn: serializer.fromJson<String>(json['statementOn']),
+      cycleFrom: serializer.fromJson<String>(json['cycleFrom']),
+      cycleTo: serializer.fromJson<String>(json['cycleTo']),
+      coveTotal: serializer.fromJson<double>(json['coveTotal']),
+      spendCount: serializer.fromJson<int>(json['spendCount']),
+      emiCount: serializer.fromJson<int>(json['emiCount']),
+      result: serializer.fromJson<String>(json['result']),
+      checkedAt: serializer.fromJson<DateTime>(json['checkedAt']),
+      checkedBy: serializer.fromJson<String>(json['checkedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'accountId': serializer.toJson<String>(accountId),
+      'statementOn': serializer.toJson<String>(statementOn),
+      'cycleFrom': serializer.toJson<String>(cycleFrom),
+      'cycleTo': serializer.toJson<String>(cycleTo),
+      'coveTotal': serializer.toJson<double>(coveTotal),
+      'spendCount': serializer.toJson<int>(spendCount),
+      'emiCount': serializer.toJson<int>(emiCount),
+      'result': serializer.toJson<String>(result),
+      'checkedAt': serializer.toJson<DateTime>(checkedAt),
+      'checkedBy': serializer.toJson<String>(checkedBy),
+    };
+  }
+
+  LocalStatementCheck copyWith({
+    String? id,
+    String? accountId,
+    String? statementOn,
+    String? cycleFrom,
+    String? cycleTo,
+    double? coveTotal,
+    int? spendCount,
+    int? emiCount,
+    String? result,
+    DateTime? checkedAt,
+    String? checkedBy,
+  }) => LocalStatementCheck(
+    id: id ?? this.id,
+    accountId: accountId ?? this.accountId,
+    statementOn: statementOn ?? this.statementOn,
+    cycleFrom: cycleFrom ?? this.cycleFrom,
+    cycleTo: cycleTo ?? this.cycleTo,
+    coveTotal: coveTotal ?? this.coveTotal,
+    spendCount: spendCount ?? this.spendCount,
+    emiCount: emiCount ?? this.emiCount,
+    result: result ?? this.result,
+    checkedAt: checkedAt ?? this.checkedAt,
+    checkedBy: checkedBy ?? this.checkedBy,
+  );
+  LocalStatementCheck copyWithCompanion(LocalStatementChecksCompanion data) {
+    return LocalStatementCheck(
+      id: data.id.present ? data.id.value : this.id,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      statementOn: data.statementOn.present
+          ? data.statementOn.value
+          : this.statementOn,
+      cycleFrom: data.cycleFrom.present ? data.cycleFrom.value : this.cycleFrom,
+      cycleTo: data.cycleTo.present ? data.cycleTo.value : this.cycleTo,
+      coveTotal: data.coveTotal.present ? data.coveTotal.value : this.coveTotal,
+      spendCount: data.spendCount.present
+          ? data.spendCount.value
+          : this.spendCount,
+      emiCount: data.emiCount.present ? data.emiCount.value : this.emiCount,
+      result: data.result.present ? data.result.value : this.result,
+      checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
+      checkedBy: data.checkedBy.present ? data.checkedBy.value : this.checkedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalStatementCheck(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('statementOn: $statementOn, ')
+          ..write('cycleFrom: $cycleFrom, ')
+          ..write('cycleTo: $cycleTo, ')
+          ..write('coveTotal: $coveTotal, ')
+          ..write('spendCount: $spendCount, ')
+          ..write('emiCount: $emiCount, ')
+          ..write('result: $result, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('checkedBy: $checkedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    statementOn,
+    cycleFrom,
+    cycleTo,
+    coveTotal,
+    spendCount,
+    emiCount,
+    result,
+    checkedAt,
+    checkedBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalStatementCheck &&
+          other.id == this.id &&
+          other.accountId == this.accountId &&
+          other.statementOn == this.statementOn &&
+          other.cycleFrom == this.cycleFrom &&
+          other.cycleTo == this.cycleTo &&
+          other.coveTotal == this.coveTotal &&
+          other.spendCount == this.spendCount &&
+          other.emiCount == this.emiCount &&
+          other.result == this.result &&
+          other.checkedAt == this.checkedAt &&
+          other.checkedBy == this.checkedBy);
+}
+
+class LocalStatementChecksCompanion
+    extends UpdateCompanion<LocalStatementCheck> {
+  final Value<String> id;
+  final Value<String> accountId;
+  final Value<String> statementOn;
+  final Value<String> cycleFrom;
+  final Value<String> cycleTo;
+  final Value<double> coveTotal;
+  final Value<int> spendCount;
+  final Value<int> emiCount;
+  final Value<String> result;
+  final Value<DateTime> checkedAt;
+  final Value<String> checkedBy;
+  final Value<int> rowid;
+  const LocalStatementChecksCompanion({
+    this.id = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.statementOn = const Value.absent(),
+    this.cycleFrom = const Value.absent(),
+    this.cycleTo = const Value.absent(),
+    this.coveTotal = const Value.absent(),
+    this.spendCount = const Value.absent(),
+    this.emiCount = const Value.absent(),
+    this.result = const Value.absent(),
+    this.checkedAt = const Value.absent(),
+    this.checkedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalStatementChecksCompanion.insert({
+    required String id,
+    required String accountId,
+    required String statementOn,
+    required String cycleFrom,
+    required String cycleTo,
+    required double coveTotal,
+    required int spendCount,
+    required int emiCount,
+    required String result,
+    required DateTime checkedAt,
+    required String checkedBy,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       accountId = Value(accountId),
+       statementOn = Value(statementOn),
+       cycleFrom = Value(cycleFrom),
+       cycleTo = Value(cycleTo),
+       coveTotal = Value(coveTotal),
+       spendCount = Value(spendCount),
+       emiCount = Value(emiCount),
+       result = Value(result),
+       checkedAt = Value(checkedAt),
+       checkedBy = Value(checkedBy);
+  static Insertable<LocalStatementCheck> custom({
+    Expression<String>? id,
+    Expression<String>? accountId,
+    Expression<String>? statementOn,
+    Expression<String>? cycleFrom,
+    Expression<String>? cycleTo,
+    Expression<double>? coveTotal,
+    Expression<int>? spendCount,
+    Expression<int>? emiCount,
+    Expression<String>? result,
+    Expression<DateTime>? checkedAt,
+    Expression<String>? checkedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (accountId != null) 'account_id': accountId,
+      if (statementOn != null) 'statement_on': statementOn,
+      if (cycleFrom != null) 'cycle_from': cycleFrom,
+      if (cycleTo != null) 'cycle_to': cycleTo,
+      if (coveTotal != null) 'cove_total': coveTotal,
+      if (spendCount != null) 'spend_count': spendCount,
+      if (emiCount != null) 'emi_count': emiCount,
+      if (result != null) 'result': result,
+      if (checkedAt != null) 'checked_at': checkedAt,
+      if (checkedBy != null) 'checked_by': checkedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalStatementChecksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? accountId,
+    Value<String>? statementOn,
+    Value<String>? cycleFrom,
+    Value<String>? cycleTo,
+    Value<double>? coveTotal,
+    Value<int>? spendCount,
+    Value<int>? emiCount,
+    Value<String>? result,
+    Value<DateTime>? checkedAt,
+    Value<String>? checkedBy,
+    Value<int>? rowid,
+  }) {
+    return LocalStatementChecksCompanion(
+      id: id ?? this.id,
+      accountId: accountId ?? this.accountId,
+      statementOn: statementOn ?? this.statementOn,
+      cycleFrom: cycleFrom ?? this.cycleFrom,
+      cycleTo: cycleTo ?? this.cycleTo,
+      coveTotal: coveTotal ?? this.coveTotal,
+      spendCount: spendCount ?? this.spendCount,
+      emiCount: emiCount ?? this.emiCount,
+      result: result ?? this.result,
+      checkedAt: checkedAt ?? this.checkedAt,
+      checkedBy: checkedBy ?? this.checkedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (statementOn.present) {
+      map['statement_on'] = Variable<String>(statementOn.value);
+    }
+    if (cycleFrom.present) {
+      map['cycle_from'] = Variable<String>(cycleFrom.value);
+    }
+    if (cycleTo.present) {
+      map['cycle_to'] = Variable<String>(cycleTo.value);
+    }
+    if (coveTotal.present) {
+      map['cove_total'] = Variable<double>(coveTotal.value);
+    }
+    if (spendCount.present) {
+      map['spend_count'] = Variable<int>(spendCount.value);
+    }
+    if (emiCount.present) {
+      map['emi_count'] = Variable<int>(emiCount.value);
+    }
+    if (result.present) {
+      map['result'] = Variable<String>(result.value);
+    }
+    if (checkedAt.present) {
+      map['checked_at'] = Variable<DateTime>(checkedAt.value);
+    }
+    if (checkedBy.present) {
+      map['checked_by'] = Variable<String>(checkedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalStatementChecksCompanion(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('statementOn: $statementOn, ')
+          ..write('cycleFrom: $cycleFrom, ')
+          ..write('cycleTo: $cycleTo, ')
+          ..write('coveTotal: $coveTotal, ')
+          ..write('spendCount: $spendCount, ')
+          ..write('emiCount: $emiCount, ')
+          ..write('result: $result, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('checkedBy: $checkedBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15221,6 +16696,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalPayAllocationsTable(this);
   late final $LocalCommitmentPaymentsTable localCommitmentPayments =
       $LocalCommitmentPaymentsTable(this);
+  late final $LocalAccountsTable localAccounts = $LocalAccountsTable(this);
+  late final $LocalStatementChecksTable localStatementChecks =
+      $LocalStatementChecksTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -15236,6 +16714,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxLocalCommitmentPaymentsSub = Index(
     'idx_local_commitment_payments_sub',
     'CREATE INDEX idx_local_commitment_payments_sub ON local_commitment_payments (subscription_id)',
+  );
+  late final Index idxLocalAccountsHome = Index(
+    'idx_local_accounts_home',
+    'CREATE INDEX idx_local_accounts_home ON local_accounts (home_id)',
+  );
+  late final Index idxLocalStatementChecksAccount = Index(
+    'idx_local_statement_checks_account',
+    'CREATE INDEX idx_local_statement_checks_account ON local_statement_checks (account_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -15269,10 +16755,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localMoneyDateMarks,
     localPayAllocations,
     localCommitmentPayments,
+    localAccounts,
+    localStatementChecks,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
     idxLocalPayAllocationsHome,
     idxLocalCommitmentPaymentsSub,
+    idxLocalAccountsHome,
+    idxLocalStatementChecksAccount,
   ];
 }
 
@@ -17017,6 +18507,7 @@ typedef $$LocalExpensesTableCreateCompanionBuilder =
       Value<String?> paymentMethod,
       Value<bool> isTransfer,
       required DateTime createdAt,
+      Value<String?> accountRef,
       Value<int> rowid,
     });
 typedef $$LocalExpensesTableUpdateCompanionBuilder =
@@ -17033,6 +18524,7 @@ typedef $$LocalExpensesTableUpdateCompanionBuilder =
       Value<String?> paymentMethod,
       Value<bool> isTransfer,
       Value<DateTime> createdAt,
+      Value<String?> accountRef,
       Value<int> rowid,
     });
 
@@ -17102,6 +18594,11 @@ class $$LocalExpensesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17174,6 +18671,11 @@ class $$LocalExpensesTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalExpensesTableAnnotationComposer
@@ -17228,6 +18730,11 @@ class $$LocalExpensesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => column,
+  );
 }
 
 class $$LocalExpensesTableTableManager
@@ -17273,6 +18780,7 @@ class $$LocalExpensesTableTableManager
                 Value<String?> paymentMethod = const Value.absent(),
                 Value<bool> isTransfer = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalExpensesCompanion(
                 id: id,
@@ -17287,6 +18795,7 @@ class $$LocalExpensesTableTableManager
                 paymentMethod: paymentMethod,
                 isTransfer: isTransfer,
                 createdAt: createdAt,
+                accountRef: accountRef,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17303,6 +18812,7 @@ class $$LocalExpensesTableTableManager
                 Value<String?> paymentMethod = const Value.absent(),
                 Value<bool> isTransfer = const Value.absent(),
                 required DateTime createdAt,
+                Value<String?> accountRef = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalExpensesCompanion.insert(
                 id: id,
@@ -17317,6 +18827,7 @@ class $$LocalExpensesTableTableManager
                 paymentMethod: paymentMethod,
                 isTransfer: isTransfer,
                 createdAt: createdAt,
+                accountRef: accountRef,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -23339,6 +24850,716 @@ typedef $$LocalCommitmentPaymentsTableProcessedTableManager =
       LocalCommitmentPayment,
       PrefetchHooks Function()
     >;
+typedef $$LocalAccountsTableCreateCompanionBuilder =
+    LocalAccountsCompanion Function({
+      required String id,
+      required String homeId,
+      required String kind,
+      required String nickname,
+      required String last4,
+      required String ownerUserId,
+      Value<int?> statementDay,
+      Value<int?> dueDay,
+      Value<int> topUpDay,
+      required DateTime createdAt,
+      required String createdBy,
+      required DateTime updatedAt,
+      Value<DateTime?> closedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalAccountsTableUpdateCompanionBuilder =
+    LocalAccountsCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> kind,
+      Value<String> nickname,
+      Value<String> last4,
+      Value<String> ownerUserId,
+      Value<int?> statementDay,
+      Value<int?> dueDay,
+      Value<int> topUpDay,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> closedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalAccountsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalAccountsTable> {
+  $$LocalAccountsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nickname => $composableBuilder(
+    column: $table.nickname,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get last4 => $composableBuilder(
+    column: $table.last4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dueDay => $composableBuilder(
+    column: $table.dueDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get topUpDay => $composableBuilder(
+    column: $table.topUpDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get closedAt => $composableBuilder(
+    column: $table.closedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalAccountsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalAccountsTable> {
+  $$LocalAccountsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nickname => $composableBuilder(
+    column: $table.nickname,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get last4 => $composableBuilder(
+    column: $table.last4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+    column: $table.dueDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get topUpDay => $composableBuilder(
+    column: $table.topUpDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get closedAt => $composableBuilder(
+    column: $table.closedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalAccountsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalAccountsTable> {
+  $$LocalAccountsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get nickname =>
+      $composableBuilder(column: $table.nickname, builder: (column) => column);
+
+  GeneratedColumn<String> get last4 =>
+      $composableBuilder(column: $table.last4, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumn<int> get topUpDay =>
+      $composableBuilder(column: $table.topUpDay, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get closedAt =>
+      $composableBuilder(column: $table.closedAt, builder: (column) => column);
+}
+
+class $$LocalAccountsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalAccountsTable,
+          LocalAccount,
+          $$LocalAccountsTableFilterComposer,
+          $$LocalAccountsTableOrderingComposer,
+          $$LocalAccountsTableAnnotationComposer,
+          $$LocalAccountsTableCreateCompanionBuilder,
+          $$LocalAccountsTableUpdateCompanionBuilder,
+          (
+            LocalAccount,
+            BaseReferences<_$AppDatabase, $LocalAccountsTable, LocalAccount>,
+          ),
+          LocalAccount,
+          PrefetchHooks Function()
+        > {
+  $$LocalAccountsTableTableManager(_$AppDatabase db, $LocalAccountsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalAccountsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalAccountsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalAccountsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> nickname = const Value.absent(),
+                Value<String> last4 = const Value.absent(),
+                Value<String> ownerUserId = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
+                Value<int?> dueDay = const Value.absent(),
+                Value<int> topUpDay = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> closedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalAccountsCompanion(
+                id: id,
+                homeId: homeId,
+                kind: kind,
+                nickname: nickname,
+                last4: last4,
+                ownerUserId: ownerUserId,
+                statementDay: statementDay,
+                dueDay: dueDay,
+                topUpDay: topUpDay,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                closedAt: closedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String kind,
+                required String nickname,
+                required String last4,
+                required String ownerUserId,
+                Value<int?> statementDay = const Value.absent(),
+                Value<int?> dueDay = const Value.absent(),
+                Value<int> topUpDay = const Value.absent(),
+                required DateTime createdAt,
+                required String createdBy,
+                required DateTime updatedAt,
+                Value<DateTime?> closedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalAccountsCompanion.insert(
+                id: id,
+                homeId: homeId,
+                kind: kind,
+                nickname: nickname,
+                last4: last4,
+                ownerUserId: ownerUserId,
+                statementDay: statementDay,
+                dueDay: dueDay,
+                topUpDay: topUpDay,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                closedAt: closedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalAccountsTable, LocalAccount>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalAccountsTable,
+                    LocalAccount
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalAccountsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalAccountsTable,
+      LocalAccount,
+      $$LocalAccountsTableFilterComposer,
+      $$LocalAccountsTableOrderingComposer,
+      $$LocalAccountsTableAnnotationComposer,
+      $$LocalAccountsTableCreateCompanionBuilder,
+      $$LocalAccountsTableUpdateCompanionBuilder,
+      (
+        LocalAccount,
+        BaseReferences<_$AppDatabase, $LocalAccountsTable, LocalAccount>,
+      ),
+      LocalAccount,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalStatementChecksTableCreateCompanionBuilder =
+    LocalStatementChecksCompanion Function({
+      required String id,
+      required String accountId,
+      required String statementOn,
+      required String cycleFrom,
+      required String cycleTo,
+      required double coveTotal,
+      required int spendCount,
+      required int emiCount,
+      required String result,
+      required DateTime checkedAt,
+      required String checkedBy,
+      Value<int> rowid,
+    });
+typedef $$LocalStatementChecksTableUpdateCompanionBuilder =
+    LocalStatementChecksCompanion Function({
+      Value<String> id,
+      Value<String> accountId,
+      Value<String> statementOn,
+      Value<String> cycleFrom,
+      Value<String> cycleTo,
+      Value<double> coveTotal,
+      Value<int> spendCount,
+      Value<int> emiCount,
+      Value<String> result,
+      Value<DateTime> checkedAt,
+      Value<String> checkedBy,
+      Value<int> rowid,
+    });
+
+class $$LocalStatementChecksTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalStatementChecksTable> {
+  $$LocalStatementChecksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get statementOn => $composableBuilder(
+    column: $table.statementOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cycleFrom => $composableBuilder(
+    column: $table.cycleFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cycleTo => $composableBuilder(
+    column: $table.cycleTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get coveTotal => $composableBuilder(
+    column: $table.coveTotal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get spendCount => $composableBuilder(
+    column: $table.spendCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get emiCount => $composableBuilder(
+    column: $table.emiCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get checkedBy => $composableBuilder(
+    column: $table.checkedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalStatementChecksTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalStatementChecksTable> {
+  $$LocalStatementChecksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get statementOn => $composableBuilder(
+    column: $table.statementOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cycleFrom => $composableBuilder(
+    column: $table.cycleFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cycleTo => $composableBuilder(
+    column: $table.cycleTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get coveTotal => $composableBuilder(
+    column: $table.coveTotal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get spendCount => $composableBuilder(
+    column: $table.spendCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get emiCount => $composableBuilder(
+    column: $table.emiCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get checkedBy => $composableBuilder(
+    column: $table.checkedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalStatementChecksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalStatementChecksTable> {
+  $$LocalStatementChecksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get statementOn => $composableBuilder(
+    column: $table.statementOn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cycleFrom =>
+      $composableBuilder(column: $table.cycleFrom, builder: (column) => column);
+
+  GeneratedColumn<String> get cycleTo =>
+      $composableBuilder(column: $table.cycleTo, builder: (column) => column);
+
+  GeneratedColumn<double> get coveTotal =>
+      $composableBuilder(column: $table.coveTotal, builder: (column) => column);
+
+  GeneratedColumn<int> get spendCount => $composableBuilder(
+    column: $table.spendCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get emiCount =>
+      $composableBuilder(column: $table.emiCount, builder: (column) => column);
+
+  GeneratedColumn<String> get result =>
+      $composableBuilder(column: $table.result, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get checkedAt =>
+      $composableBuilder(column: $table.checkedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get checkedBy =>
+      $composableBuilder(column: $table.checkedBy, builder: (column) => column);
+}
+
+class $$LocalStatementChecksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalStatementChecksTable,
+          LocalStatementCheck,
+          $$LocalStatementChecksTableFilterComposer,
+          $$LocalStatementChecksTableOrderingComposer,
+          $$LocalStatementChecksTableAnnotationComposer,
+          $$LocalStatementChecksTableCreateCompanionBuilder,
+          $$LocalStatementChecksTableUpdateCompanionBuilder,
+          (
+            LocalStatementCheck,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalStatementChecksTable,
+              LocalStatementCheck
+            >,
+          ),
+          LocalStatementCheck,
+          PrefetchHooks Function()
+        > {
+  $$LocalStatementChecksTableTableManager(
+    _$AppDatabase db,
+    $LocalStatementChecksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalStatementChecksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalStatementChecksTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalStatementChecksTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String> statementOn = const Value.absent(),
+                Value<String> cycleFrom = const Value.absent(),
+                Value<String> cycleTo = const Value.absent(),
+                Value<double> coveTotal = const Value.absent(),
+                Value<int> spendCount = const Value.absent(),
+                Value<int> emiCount = const Value.absent(),
+                Value<String> result = const Value.absent(),
+                Value<DateTime> checkedAt = const Value.absent(),
+                Value<String> checkedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalStatementChecksCompanion(
+                id: id,
+                accountId: accountId,
+                statementOn: statementOn,
+                cycleFrom: cycleFrom,
+                cycleTo: cycleTo,
+                coveTotal: coveTotal,
+                spendCount: spendCount,
+                emiCount: emiCount,
+                result: result,
+                checkedAt: checkedAt,
+                checkedBy: checkedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String accountId,
+                required String statementOn,
+                required String cycleFrom,
+                required String cycleTo,
+                required double coveTotal,
+                required int spendCount,
+                required int emiCount,
+                required String result,
+                required DateTime checkedAt,
+                required String checkedBy,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalStatementChecksCompanion.insert(
+                id: id,
+                accountId: accountId,
+                statementOn: statementOn,
+                cycleFrom: cycleFrom,
+                cycleTo: cycleTo,
+                coveTotal: coveTotal,
+                spendCount: spendCount,
+                emiCount: emiCount,
+                result: result,
+                checkedAt: checkedAt,
+                checkedBy: checkedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalStatementChecksTable, LocalStatementCheck>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalStatementChecksTable,
+                    LocalStatementCheck
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalStatementChecksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalStatementChecksTable,
+      LocalStatementCheck,
+      $$LocalStatementChecksTableFilterComposer,
+      $$LocalStatementChecksTableOrderingComposer,
+      $$LocalStatementChecksTableAnnotationComposer,
+      $$LocalStatementChecksTableCreateCompanionBuilder,
+      $$LocalStatementChecksTableUpdateCompanionBuilder,
+      (
+        LocalStatementCheck,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalStatementChecksTable,
+          LocalStatementCheck
+        >,
+      ),
+      LocalStatementCheck,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -23407,4 +25628,8 @@ class $AppDatabaseManager {
         _db,
         _db.localCommitmentPayments,
       );
+  $$LocalAccountsTableTableManager get localAccounts =>
+      $$LocalAccountsTableTableManager(_db, _db.localAccounts);
+  $$LocalStatementChecksTableTableManager get localStatementChecks =>
+      $$LocalStatementChecksTableTableManager(_db, _db.localStatementChecks);
 }

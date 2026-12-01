@@ -4,6 +4,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [Unreleased] — Phase 5: Accounts & Cards
+
+### Added
+- **Phase 5 (`V3.5a`) — Accounts Data, Additive Schema v18, Pure Reading Maths, Sync & Backup (`Dec 2, 2026`)**:
+  - *Outcome*:
+    - Introduced the complete data, calculation, sync, backup, and fixture foundation for bank accounts, credit cards, statement cycles, statement reconciliation checks, and optional `accountRef` linking across spends, bills, subscriptions, loans, card EMIs, and incomes (`Drift schema v18`), with zero back-fill on existing household records (`accountRef` stays `null` everywhere until explicitly linked) and strict four-digit `last4` enforcement at every layer so full card or bank account numbers are never stored or synced.
+    - Added pure paise-safe reading & matching rules (`computeCardCycleForDate` across `1..31` and `0` `"Last day"` in `28/29/30/31`-day months, `computeCardNextStatement` `"In N days."`, `computeCardPayByDate` with `+20`-day inferred fallback when `dueDay` is unset, `evaluateCardStatementIn` including re-opening after an `'off'` check when a missing spend is added, `computeCardCycleSummary` `"11 spends and 2 EMIs."` / `"Nothing yet"`, `computeBankAutoDebitsForMonth` `"Keep in here"` excluding Phase 6 savings commitments + date-ordered auto-debits + Monday-first dark-day calendar + `"covered"` salary check, and `findMatchingCardEmisForOffer` `"Link N EMIs to <card>?"` without auto-linking), Riverpod read providers, and all `11` deterministic account scenarios in `lib/v3/accounts/`.
+  - *Under the Hood*:
+    - Bumped `AppDatabase.currentSchemaVersion` to `18` (`29` tables) in [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart) & [`drift_schemas/drift_schema_v18.json`](../drift_schemas/drift_schema_v18.json) (`LocalAccounts` with `CHECK (last4 GLOB '[0-9][0-9][0-9][0-9]')`, `LocalStatementChecks` with `UNIQUE(account_id, statement_on)`, and nullable `LocalExpenses.accountRef`), wired `accountRef` + explicit `account_ref_cleared` preservation across [`ExpenseController`](../lib/features/expenses/expense_controller.dart), [`CommitmentsController`](../lib/v3/commitments/commitment_data.dart), [`IncomeController`](../lib/v3/income/income_data.dart), and [`LocalStateStoreImpl`](../lib/sync/db/local_state_store_impl.dart), added [`AccountsController`](../lib/v3/accounts/account_data.dart) + `reconcileUnprojectedV18AccountEvents` in [`SyncEngineImpl`](../lib/sync/sync_engine_impl.dart) + `PendingDeleteKind.account` + unapplied [`supabase/migrations/20261202000000_v3_accounts_events.sql`](../supabase/migrations/20261202000000_v3_accounts_events.sql), documented architecture and frame arbitrations in [`product/ACCOUNTS_V3.md`](./ACCOUNTS_V3.md), and added migration, backup, maths, sync, and `v17 <-> v18` compatibility tests in [`test/migration_test.dart`](../test/migration_test.dart) and [`test/v3/v3_accounts_data_test.dart`](../test/v3/v3_accounts_data_test.dart).
+
+---
+
 ## [3.0.0-alpha.4] — 2026-12-01
 
 ### Release Summary — `v3-alpha.4` (`3.0.0-alpha.4+6`, Phase 4: Bills, Subscriptions & Loans)

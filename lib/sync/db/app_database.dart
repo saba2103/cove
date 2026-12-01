@@ -102,7 +102,7 @@ class LocalSubscriptions extends Table {
   DateTimeColumn get lastCheckedAt => dateTime().nullable()();
   RealColumn get lastAmount => real().nullable()();
   TextColumn get accountRef =>
-      text().nullable()(); // reserved for Phase 5 (unused)
+      text().nullable()(); // Phase 5 (`V3.5a`, schema v18): LocalAccounts.id
   DateTimeColumn get closedAt => dateTime().nullable()();
   TextColumn get closedHow => text().nullable()(); // 'paid_off' | 'early'
 
@@ -123,6 +123,8 @@ class LocalExpenses extends Table {
   TextColumn get paymentMethod => text().nullable()(); // 'card', 'upi', 'cash'
   BoolColumn get isTransfer => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
+  TextColumn get accountRef =>
+      text().nullable()(); // Phase 5 (`V3.5a`, schema v18): LocalAccounts.id
 
   @override
   Set<Column> get primaryKey => {id};
@@ -402,7 +404,7 @@ class LocalIncomes extends Table {
       text().withDefault(const Constant('amount'))(); // 'amount' | 'total'
   TextColumn get note => text().nullable()();
   TextColumn get accountRef =>
-      text().nullable()(); // reserved for Phase 5 (unused)
+      text().nullable()(); // Phase 5 (`V3.5a`, schema v18): LocalAccounts.id
   TextColumn get goalRef =>
       text().nullable()(); // reserved for Phase 6 (unused)
   DateTimeColumn get createdAt => dateTime()();
@@ -527,6 +529,76 @@ class LocalCommitmentPayments extends Table {
       ];
 }
 
+/// Household bank accounts and cards for Cove v3 (`V3.5a`, schema v18).
+///
+/// Stores nickname and strictly the last four digits (`last4` enforced at both
+/// SQLite `CHECK` and Dart data layers; never full card or account numbers).
+/// Synced across paired devices via [LocalOutboxEvents] (`account_*`) and
+/// included automatically in `.covebackup` snapshots via
+/// [AppDatabase.allTables].
+@TableIndex(
+  name: 'idx_local_accounts_home',
+  columns: {#homeId},
+)
+class LocalAccounts extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get kind => text()(); // 'bank' | 'card'
+  TextColumn get nickname => text()();
+  TextColumn get last4 => text().check(
+        const CustomExpression<bool>(
+          "last4 GLOB '[0-9][0-9][0-9][0-9]'",
+        ),
+      )();
+  TextColumn get ownerUserId => text()();
+  IntColumn get statementDay =>
+      integer().nullable()(); // cards: 1..31, 0 for last day
+  IntColumn get dueDay => integer().nullable()(); // cards: optional
+  IntColumn get topUpDay =>
+      integer().withDefault(const Constant(28))(); // banks: default 28
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get closedAt =>
+      dateTime().nullable()(); // nullable, for "stop tracking"
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Monthly card statement reconciliation snapshots for [LocalAccounts]
+/// (`V3.5a`, schema v18).
+///
+/// Unique on `(accountId, statementOn)` where `statementOn`, `cycleFrom`, and
+/// `cycleTo` are canonical `'YYYY-MM-DD'` calendar dates. Synced across paired
+/// devices via `statement_checked` / `statement_check_deleted` and included
+/// automatically in `.covebackup` snapshots via [AppDatabase.allTables].
+@TableIndex(
+  name: 'idx_local_statement_checks_account',
+  columns: {#accountId},
+)
+class LocalStatementChecks extends Table {
+  TextColumn get id => text()();
+  TextColumn get accountId => text()();
+  TextColumn get statementOn => text()(); // 'YYYY-MM-DD'
+  TextColumn get cycleFrom => text()(); // 'YYYY-MM-DD'
+  TextColumn get cycleTo => text()(); // 'YYYY-MM-DD'
+  RealColumn get coveTotal => real()(); // snapshot shown
+  IntColumn get spendCount => integer()();
+  IntColumn get emiCount => integer()();
+  TextColumn get result => text()(); // 'matches' | 'off'
+  DateTimeColumn get checkedAt => dateTime()();
+  TextColumn get checkedBy => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {accountId, statementOn},
+      ];
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -608,6 +680,8 @@ class FirstRunCounts {
   LocalMoneyDateMarks,
   LocalPayAllocations,
   LocalCommitmentPayments,
+  LocalAccounts,
+  LocalStatementChecks,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -689,7 +763,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 17;
+  static const int currentSchemaVersion = 18;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -925,6 +999,37 @@ class AppDatabase extends _$AppDatabase {
             );
             await _backfillCommitmentsV17();
           }
+          if (from < 18 && to >= 18) {
+            final expColsRows = await customSelect(
+              "PRAGMA table_info('local_expenses');",
+            ).get();
+            final existingExpCols = expColsRows
+                .map((r) => r.data['name']?.toString() ?? '')
+                .toSet();
+            if (!existingExpCols.contains(localExpenses.accountRef.$name)) {
+              await m.addColumn(localExpenses, localExpenses.accountRef);
+            }
+
+            final existingAccountsTable = await customSelect(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='local_accounts';",
+            ).get();
+            if (existingAccountsTable.isEmpty) {
+              await m.createTable(localAccounts);
+            }
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_accounts_home ON local_accounts (home_id);',
+            );
+
+            final existingChecksTable = await customSelect(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='local_statement_checks';",
+            ).get();
+            if (existingChecksTable.isEmpty) {
+              await m.createTable(localStatementChecks);
+            }
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_statement_checks_account ON local_statement_checks (account_id);',
+            );
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
@@ -1077,6 +1182,227 @@ class AppDatabase extends _$AppDatabase {
         );
       }
     }
+  }
+
+  // --- LOCAL ACCOUNTS & STATEMENT CHECKS (v3 Accounts & Cards, schema v18, synced) ---
+
+  Future<LocalExpense?> getExpenseById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalExpense?>.value(null);
+    }
+    return (select(localExpenses)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalAccount>> getAccounts(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalAccount>>.value(const <LocalAccount>[]);
+    }
+    return (select(localAccounts)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalAccount?> getAccountById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalAccount?>.value(null);
+    }
+    return (select(localAccounts)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalAccount>> watchAccounts(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalAccount>>.value(const <LocalAccount>[]);
+    }
+    return Stream<List<LocalAccount>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getAccounts(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localAccounts))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Stream<LocalAccount?> watchAccountById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Stream<LocalAccount?>.value(null);
+    }
+    return Stream<LocalAccount?>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final row = await getAccountById(id);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(row);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localAccounts))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Future<List<LocalStatementCheck>> getStatementChecks(String accountId) {
+    if (_isClosed || accountId.isEmpty) {
+      return Future<List<LocalStatementCheck>>.value(
+        const <LocalStatementCheck>[],
+      );
+    }
+    return (select(localStatementChecks)
+          ..where((t) => t.accountId.equals(accountId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.statementOn),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalStatementCheck?> getStatementCheckByStatementOn(
+    String accountId,
+    String statementOn,
+  ) {
+    if (_isClosed || accountId.isEmpty || statementOn.isEmpty) {
+      return Future<LocalStatementCheck?>.value(null);
+    }
+    return (select(localStatementChecks)
+          ..where(
+            (t) =>
+                t.accountId.equals(accountId) &
+                t.statementOn.equals(statementOn),
+          ))
+        .getSingleOrNull();
+  }
+
+  Future<LocalStatementCheck?> getStatementCheckById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalStatementCheck?>.value(null);
+    }
+    return (select(localStatementChecks)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalStatementCheck>> getStatementChecksForHome(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalStatementCheck>>.value(
+        const <LocalStatementCheck>[],
+      );
+    }
+    final query = select(localStatementChecks).join([
+      innerJoin(
+        localAccounts,
+        localAccounts.id.equalsExp(localStatementChecks.accountId),
+      ),
+    ])
+      ..where(localAccounts.homeId.equals(homeId))
+      ..orderBy([
+        OrderingTerm.asc(localStatementChecks.accountId),
+        OrderingTerm.desc(localStatementChecks.statementOn),
+      ]);
+    return query.get().then(
+          (rows) => rows
+              .map((r) => r.readTable(localStatementChecks))
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<LocalStatementCheck>> watchStatementChecks(String accountId) {
+    if (_isClosed || accountId.isEmpty) {
+      return Stream<List<LocalStatementCheck>>.value(
+        const <LocalStatementCheck>[],
+      );
+    }
+    return Stream<List<LocalStatementCheck>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getStatementChecks(accountId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localStatementChecks))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Stream<List<LocalStatementCheck>> watchStatementChecksForHome(
+    String homeId,
+  ) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalStatementCheck>>.value(
+        const <LocalStatementCheck>[],
+      );
+    }
+    return Stream<List<LocalStatementCheck>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getStatementChecksForHome(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onAllTables([localStatementChecks, localAccounts]),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    }, isBroadcast: true);
   }
 
   // --- LOCAL COMMITMENT PAYMENTS (v3 Bills & Loans, schema v17, synced/private) ---
@@ -2538,7 +2864,13 @@ class AppDatabase extends _$AppDatabase {
           'pay_allocation_updated',
           'pay_allocation_deleted',
           'commitment_payment_updated',
-          'commitment_payment_deleted'
+          'commitment_payment_deleted',
+          'account_added',
+          'account_updated',
+          'account_stopped',
+          'account_deleted',
+          'statement_checked',
+          'statement_check_deleted'
         )) AS activity_count,
         (
           SELECT CASE WHEN (

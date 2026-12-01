@@ -37,6 +37,7 @@ class _RecordingExpenseController extends Fake implements ExpenseController {
     String? category,
     String? notes,
     String? paymentMethod,
+    String? accountRef,
     bool isTransfer = false,
     ExpenseVisibility visibility = ExpenseVisibility.shared,
   }) async {
@@ -61,6 +62,7 @@ class _RecordingExpenseController extends Fake implements ExpenseController {
       expenseDate: expenseDate ?? clock.now(),
       category: combinedCategory,
       paymentMethod: paymentMethod,
+      accountRef: accountRef,
       isTransfer: isTransfer,
       createdAt: clock.now(),
     );

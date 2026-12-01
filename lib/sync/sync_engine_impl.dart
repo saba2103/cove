@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +9,7 @@ import '../features/notifications/notification_models.dart';
 import '../features/profile/partner_profile_controller.dart';
 import '../features/profile/user_profile_controller.dart';
 import 'crypto/sodium_crypto_service.dart';
+import 'db/app_database.dart';
 import 'db/local_state_store_impl.dart';
 import 'encryption_service.dart';
 import 'event_store.dart';
@@ -64,6 +66,12 @@ class SyncEngineImpl implements SyncEngine {
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemoteV17CommitmentEvents;
 
+  /// Optional override for fetching remote schema v18 account & statement-check
+  /// events in [reconcileUnprojectedV18AccountEvents] (used in unit tests
+  /// without a live Supabase client).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteV18AccountEvents;
+
   static const List<String> petEventTypes = <String>[
     'pet_created',
     'pet_renamed',
@@ -101,6 +109,17 @@ class SyncEngineImpl implements SyncEngine {
     'commitment_payment_deleted',
   ];
 
+  static const List<String> v18AccountEventTypes = <String>[
+    'account_added',
+    'account_updated',
+    'account_stopped',
+    'account_deleted',
+    'statement_checked',
+    'statement_check_deleted',
+    'expense_logged',
+    'expense_updated',
+  ];
+
   static String petReconciledPrefKey(String homeId) =>
       'cove_v12_pet_events_reconciled_$homeId';
 
@@ -115,6 +134,9 @@ class SyncEngineImpl implements SyncEngine {
 
   static String v17CommitmentReconciledPrefKey(String homeId) =>
       'cove_v17_commitment_events_reconciled_$homeId';
+
+  static String v18AccountReconciledPrefKey(String homeId) =>
+      'cove_v18_account_events_reconciled_$homeId';
 
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
@@ -143,6 +165,7 @@ class SyncEngineImpl implements SyncEngine {
     this.fetchRemoteIncomeEvents,
     this.fetchRemoteV16ReportEvents,
     this.fetchRemoteV17CommitmentEvents,
+    this.fetchRemoteV18AccountEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -197,6 +220,7 @@ class SyncEngineImpl implements SyncEngine {
     unawaited(reconcileUnprojectedIncomeEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV16ReportEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV17CommitmentEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedV18AccountEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -800,6 +824,7 @@ class SyncEngineImpl implements SyncEngine {
     }
   }
 
+
   /// First-launch v14 safety net (`V3.2a`):
   ///
   /// When a partner phone is still on schema v13 while a v14 phone emits
@@ -887,6 +912,7 @@ class SyncEngineImpl implements SyncEngine {
       return 0;
     }
   }
+
 
   /// First-launch v15 safety net (`V3.3a`):
   ///
@@ -976,6 +1002,7 @@ class SyncEngineImpl implements SyncEngine {
     }
   }
 
+
   /// First-launch v16 safety net (`V3.3f`):
   ///
   /// When a partner phone is still on schema v15 (or earlier) while a v16 phone
@@ -1063,6 +1090,7 @@ class SyncEngineImpl implements SyncEngine {
       return 0;
     }
   }
+
 
   /// First-launch v17 safety net (`V3.4a`):
   ///
@@ -1154,6 +1182,127 @@ class SyncEngineImpl implements SyncEngine {
       return 0;
     }
   }
+
+  /// First-launch v18 safety net (`V3.5a`):
+  ///
+  /// When a partner phone is still on schema v17 (or earlier) while a v18 phone
+  /// emits `account_*` / `statement_check*` events or `expense_*` events with
+  /// `account_ref`, the v17 phone ignores unknown `account_*` /
+  /// `statement_check*` events cleanly (`default: break;`) after recording
+  /// their IDs in `local_applied_events` and lacked `local_expenses.account_ref`.
+  /// Once that phone upgrades to v18, this one-time catch-up replays
+  /// `v18AccountEventTypes` in chronological order so `local_accounts`,
+  /// `local_statement_checks`, and `local_expenses.account_ref` converge
+  /// immediately without rewriting unrelated expense fields.
+  Future<int> reconcileUnprojectedV18AccountEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteV18AccountEvents == null && supabaseClient == null) {
+      return 0;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = v18AccountReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) {
+        return 0;
+      }
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteV18AccountEvents != null) {
+        rows = await fetchRemoteV18AccountEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', v18AccountEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final recordHomeId = record['home_id']?.toString() ?? targetHomeId;
+        final actorId = record['actor_id']?.toString() ?? 'partner';
+        final eventId = record['id']?.toString() ?? '';
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        final createdAt =
+            DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc();
+
+        if (!v18AccountEventTypes.contains(eventType) ||
+            rawCiphertext.isEmpty) {
+          continue;
+        }
+
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        if (eventType == 'expense_logged' || eventType == 'expense_updated') {
+          final expId = (payloadMap['id'] as String?)?.trim();
+          final rawRef = payloadMap['account_ref'];
+          final cleared = payloadMap['account_ref_cleared'] == true;
+          if (expId != null &&
+              expId.isNotEmpty &&
+              localStateStore is LocalStateStoreImpl) {
+            final db = (localStateStore as LocalStateStoreImpl).db;
+            if (await db.isTombstoned(expId)) continue;
+            if (rawRef is String && rawRef.trim().isNotEmpty) {
+              await (db.update(db.localExpenses)
+                    ..where((t) => t.id.equals(expId)))
+                  .write(
+                LocalExpensesCompanion(accountRef: Value(rawRef.trim())),
+              );
+              appliedCount++;
+            } else if (cleared) {
+              await (db.update(db.localExpenses)
+                    ..where((t) => t.id.equals(expId)))
+                  .write(const LocalExpensesCompanion(accountRef: Value(null)));
+              appliedCount++;
+            }
+          }
+          if (eventId.isNotEmpty) {
+            _processedEventIds.add(eventId);
+          }
+          continue;
+        }
+
+        await localStateStore.applyEvent(
+          eventId: eventId.isEmpty ? null : eventId,
+          homeId: recordHomeId,
+          eventType: eventType,
+          payload: payloadMap,
+          timestamp: createdAt,
+          authorId: actorId,
+        );
+        if (eventId.isNotEmpty) {
+          _processedEventIds.add(eventId);
+        }
+        appliedCount++;
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (e) {
+      debugPrint(
+        '[SyncEngine] Error reconciling unprojected v18 account events: $e',
+      );
+      return 0;
+    }
+  }
+
 
   /// Re-syncs a home after its local database was replaced by a backup restore.
   /// Clears the in-memory dedupe cache (which may reference events that are no

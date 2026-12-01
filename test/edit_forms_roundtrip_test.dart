@@ -134,6 +134,8 @@ class _SpyExpenseController extends Fake implements ExpenseController {
     String? category,
     String? notes,
     String? paymentMethod,
+    String? accountRef,
+    bool clearAccountRef = false,
     bool? isTransfer,
     required ExpenseVisibility oldVisibility,
     ExpenseVisibility visibility = ExpenseVisibility.shared,
