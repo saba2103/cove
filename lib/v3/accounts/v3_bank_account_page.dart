@@ -9,11 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
+import '../../features/auth/auth_controller.dart';
+import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../add/v3_add.dart';
 import '../bills/v3_bill_sheets.dart';
 import '../commitments/commitment_backfill.dart';
+import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
 import '../loans/v3_loan_page.dart';
@@ -305,7 +308,7 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
-    final entry = ref.watch(v3AccountByIdProvider(widget.accountId));
+    final rawAccount = ref.watch(v3RawAccountByIdProvider(widget.accountId));
     final summaryFromProvider =
         ref.watch(v3BankAutoDebitsProvider(widget.accountId));
     final rawIncomes =
@@ -318,8 +321,14 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
             .where((i) => !pendingIncomeDeletes.contains(i.id))
             .toList(growable: false);
     final now = ref.watch(homeClockNowProvider);
+    final partnerProfile = ref.watch(partnerProfileProvider);
+    final currentUserId = ref.watch(authProvider.select((a) => a.value?.id));
+    final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+    final partnerName = partnerProfile.displayName.trim().isNotEmpty
+        ? partnerProfile.displayName.trim()
+        : 'Partner';
 
-    LocalAccount? account = entry?.account;
+    LocalAccount? account = rawAccount;
     if (account != null) {
       _deletedInSession = false;
     } else if (!_deletedInSession) {
@@ -384,15 +393,13 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
     }
 
     final isStopped = account.closedAt != null;
-    final displayLabel = entry?.displayLabel ??
-        formatAccountDisplayLabel(
-          nickname: account.nickname,
-          last4: account.last4,
-        );
+    final displayLabel = formatAccountDisplayLabel(
+      nickname: account.nickname,
+      last4: account.last4,
+    );
 
     final fallbackMonth = formatAccountMonthKey(now);
     final resolvedSummary = summaryFromProvider ??
-        entry?.bankAutoDebits ??
         computeBankAutoDebitsForMonth(
           account: account,
           month: fallbackMonth,
@@ -400,17 +407,22 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
           today: now,
         );
 
-    final resolvedEntry = entry ??
-        V3AccountListEntry(
-          account: account,
-          kind: AccountKind.bank,
-          displayLabel: displayLabel,
-          isPartnerOwned: false,
-          ownerBadgeLabel: 'You',
-          linkCounts: AccountLinkCounts.zero,
-          bankPlanningMonth: resolvedSummary.month,
-          bankAutoDebits: resolvedSummary,
-        );
+    final partnerOwned = isPartnerOwnedAccount(
+      account: account,
+      currentUserId: currentUserId,
+      partnerUserId: partnerProfile.userId,
+      homeCreatorId: homeCreatorId,
+    );
+    final resolvedEntry = V3AccountListEntry(
+      account: account,
+      kind: AccountKind.bank,
+      displayLabel: displayLabel,
+      isPartnerOwned: partnerOwned,
+      ownerBadgeLabel: partnerOwned ? "$partnerName's" : 'You',
+      linkCounts: AccountLinkCounts.zero,
+      bankPlanningMonth: resolvedSummary.month,
+      bankAutoDebits: resolvedSummary,
+    );
 
     final subtitle = V3AccountPageHelpers.formatBankPageIncomeSubtitle(
       entry: resolvedEntry,
@@ -498,6 +510,7 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
           )
         else
           SliverList.builder(
+            addAutomaticKeepAlives: false,
             itemCount: autoDebits.length,
             itemBuilder: (itemContext, index) {
               final item = autoDebits[index];
@@ -787,9 +800,11 @@ class _V3BankKeepInHereAndCalendar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: V3Space.pickerGap),
-        _V3BankDayDotCalendar(
-          key: V3BankAccountPage.calendarKey,
-          summary: summary,
+        RepaintBoundary(
+          child: _V3BankDayDotCalendar(
+            key: V3BankAccountPage.calendarKey,
+            summary: summary,
+          ),
         ),
         const SizedBox(height: V3Space.sm),
         Text(

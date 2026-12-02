@@ -527,10 +527,13 @@ abstract final class V3AccountFixtures {
     );
   }
 
-  /// 15. **Heavy performance fixture** (`V3.5e` item 7): `15` accounts and
-  /// cards (`5` bank accounts + `10` cards), `400` spends inside `HDFC Regalia`'s
-  /// active `13 Oct .. 12 Nov` cycle, and `60` card EMIs linked to `HDFC Regalia`.
-  static V3AccountFixture heavyPerformance() {
+  /// 15. **Heavy performance fixture** (`V3.5e` item 7 & `V3.5g` items 5–6):
+  /// `15` accounts and cards (`5` bank accounts + `10` cards), `400` spends
+  /// inside `HDFC Regalia`'s active `13 Oct .. 12 Nov` cycle, `60` card EMIs
+  /// linked to `HDFC Regalia`, and configurable [bankAutoDebits] (`17` by
+  /// default; `25` or `40` for `V3.5g` responsive & benchmark suites) on
+  /// `Bank ··7781`.
+  static V3AccountFixture heavyPerformance({int bankAutoDebits = 17}) {
     final full = today();
     final createdUtc = DateTime.utc(2026, 6, 1, 9, 0);
 
@@ -645,6 +648,41 @@ abstract final class V3AccountFixtures {
       );
     }, growable: false);
 
+    final extraBankCount = (bankAutoDebits - 17).clamp(0, 200);
+    final extraBankSubs = List<LocalSubscription>.generate(
+      extraBankCount,
+      (index) {
+        final dueDay = (index % 28) + 1;
+        final isSub = index.isOdd;
+        return LocalSubscription(
+          id: 'perf_bank_debit_${index + 1}',
+          homeId: V3AccountFixture.homeId,
+          name: isSub
+              ? 'Auto subscription ${index + 1}'
+              : 'Auto utility ${index + 1}',
+          amount: 450.0 + (index % 15) * 125.0,
+          currency: 'INR',
+          billingCycle: 'monthly',
+          nextBillingDate: DateTime(2026, 11, dueDay),
+          category: isSub ? 'Software' : 'Home',
+          isActive: true,
+          isPrivate: false,
+          createdBy: V3AccountFixture.viewerUserId,
+          createdAt: createdUtc,
+          paidBy: V3AccountFixture.viewerUserId,
+          kind: isSub
+              ? CommitmentKind.subscription.wireValue
+              : CommitmentKind.bill.wireValue,
+          dueDay: dueDay,
+          markedHow: CommitmentMarkedHow.auto.wireValue,
+          whoPays: CommitmentWhoPays.both.wireValue,
+          remindDaysBefore: 2,
+          accountRef: V3AccountFixture.bank7781Id,
+        );
+      },
+      growable: false,
+    );
+
     final nonK1CycleExpenses = full.expenses
         .where((e) => e.accountRef != V3AccountFixture.cardRegaliaId)
         .toList(growable: false);
@@ -655,7 +693,76 @@ abstract final class V3AccountFixtures {
       accounts: accounts,
       statementChecks: full.statementChecks,
       expenses: <LocalExpense>[...nonK1CycleExpenses, ...extraSpends],
-      subscriptions: <LocalSubscription>[...nonK1EmiSubs, ...perfCardEmis],
+      subscriptions: <LocalSubscription>[
+        ...nonK1EmiSubs,
+        ...perfCardEmis,
+        ...extraBankSubs,
+      ],
+      payments: full.payments,
+      incomes: full.incomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+  }
+
+  /// 16. **Bank with [count] auto-debits** (`V3.5g` items 5 & 6: `25` for
+  /// responsive scroll verification, `40` for profile/desktop frame timing).
+  static V3AccountFixture bankWithAutoDebits(int count) {
+    final full = today();
+    final createdUtc = DateTime.utc(2026, 6, 1, 9, 0);
+    final extraCount = (count - 17).clamp(0, 200);
+    final extraSubs = List<LocalSubscription>.generate(
+      extraCount,
+      (index) {
+        final dueDay = (index % 28) + 1;
+        final isLoan = index % 3 == 0;
+        final isSub = index % 3 == 1;
+        return LocalSubscription(
+          id: 'extra_auto_debit_${index + 1}',
+          homeId: V3AccountFixture.homeId,
+          name: isLoan
+              ? 'Appliance loan ${index + 1}'
+              : (isSub
+                    ? 'Cloud backup ${index + 1}'
+                    : 'Utility bill ${index + 1}'),
+          amount: 600.0 + (index % 12) * 250.0,
+          currency: 'INR',
+          billingCycle: 'monthly',
+          nextBillingDate: DateTime(2026, 11, dueDay),
+          category: isLoan ? 'Loan' : (isSub ? 'Cloud' : 'Home'),
+          isActive: true,
+          isPrivate: false,
+          createdBy: V3AccountFixture.viewerUserId,
+          createdAt: createdUtc,
+          paidBy: V3AccountFixture.viewerUserId,
+          financedThrough: isLoan ? 'HDFC' : null,
+          totalInstallments: isLoan ? 24 : null,
+          paidInstallments: isLoan ? 6 : null,
+          kind: isLoan
+              ? CommitmentKind.loan.wireValue
+              : (isSub
+                    ? CommitmentKind.subscription.wireValue
+                    : CommitmentKind.bill.wireValue),
+          loanType: isLoan ? CommitmentLoanType.bank.wireValue : null,
+          lender: isLoan ? 'HDFC' : null,
+          dueDay: dueDay,
+          markedHow: CommitmentMarkedHow.auto.wireValue,
+          whoPays: CommitmentWhoPays.both.wireValue,
+          remindDaysBefore: 2,
+          firstEmiMonth: isLoan ? '2026-05' : null,
+          accountRef: V3AccountFixture.bank7781Id,
+        );
+      },
+      growable: false,
+    );
+
+    return V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: full.accounts,
+      statementChecks: full.statementChecks,
+      expenses: full.expenses,
+      subscriptions: <LocalSubscription>[...full.subscriptions, ...extraSubs],
       payments: full.payments,
       incomes: full.incomes,
       incomeAmounts: full.incomeAmounts,

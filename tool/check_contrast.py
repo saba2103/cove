@@ -505,6 +505,59 @@ require(
     4.5,
 )
 
+# Phase 5 (V3.5g) Accounts and cards, Card page, Bank account page, Statement
+# check, and Account chips surface pairs:
+# - Bank dark-day calendar circle: color.ink on color.bg (>= 3:1 mark) and
+#   color.paper day numeral on color.ink (>= 4.5:1 text)
+# - Selected account chip (`choice` on-state): color.ink text & 1.5dp border on color.paper
+# - Unselected account chip & dashed "+ Add account" border: color.midMark on color.bg & color.paper (>= 3:1)
+# - Stopped account rows & Day-one privacy footnote: color.midText on color.bg (>= 4.5:1)
+# - Statement check "Checked" line & tick icon: status.goodTextOnBg on color.bg (>= 4.5:1)
+# - Statement check "Check it" / "It matches" CTA: color.paper on color.burnt (>= 4.5:1)
+require(
+    "v3 phase5 bank dark-day circle: color.ink on color.bg",
+    v3_rgb('color', 'ink'),
+    v3_surfaces['bg'],
+    3.0,
+)
+require(
+    "v3 phase5 bank dark-day numeral: color.paper on color.ink",
+    v3_rgb('color', 'paper'),
+    v3_rgb('color', 'ink'),
+    4.5,
+)
+require(
+    "v3 phase5 selected account chip text: color.ink on color.paper",
+    v3_rgb('color', 'ink'),
+    v3_surfaces['paper'],
+    4.5,
+)
+for sn in ('bg', 'paper'):
+    require(
+        f"v3 phase5 account chip / +Add account border: color.midMark on color.{sn}",
+        v3_rgb('color', 'midMark'),
+        v3_surfaces[sn],
+        3.0,
+    )
+require(
+    "v3 phase5 stopped account row & footnote: color.midText on color.bg",
+    v3_rgb('color', 'midText'),
+    v3_surfaces['bg'],
+    4.5,
+)
+require(
+    "v3 phase5 statement checked line: status.goodTextOnBg on color.bg",
+    v3_rgb('status', 'goodTextOnBg'),
+    v3_surfaces['bg'],
+    4.5,
+)
+require(
+    "v3 phase5 statement check CTA: color.paper on color.burnt",
+    v3_rgb('color', 'paper'),
+    v3_rgb('color', 'burnt'),
+    4.5,
+)
+
 
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))

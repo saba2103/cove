@@ -559,6 +559,7 @@ class _V3AccountsAndCardsPageState
             ),
           ),
           SliverList.builder(
+            addAutomaticKeepAlives: false,
             itemCount: activeBanks.length,
             itemBuilder: (itemContext, index) {
               final entry = activeBanks[index];
@@ -625,6 +626,7 @@ class _V3AccountsAndCardsPageState
             ),
           ),
           SliverList.builder(
+            addAutomaticKeepAlives: false,
             itemCount: activeCards.length,
             itemBuilder: (itemContext, index) {
               final entry = activeCards[index];
@@ -727,6 +729,7 @@ class _V3AccountsAndCardsPageState
             ),
           ),
           SliverList.builder(
+            addAutomaticKeepAlives: false,
             itemCount: stoppedEntries.length,
             itemBuilder: (itemContext, index) {
               final entry = stoppedEntries[index];

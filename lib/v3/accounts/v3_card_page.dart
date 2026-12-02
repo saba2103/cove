@@ -317,7 +317,7 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
-    final entry = ref.watch(v3AccountByIdProvider(widget.accountId));
+    final rawCard = ref.watch(v3RawAccountByIdProvider(widget.accountId));
     final cycleDetails = ref.watch(v3CardCycleProvider(widget.accountId));
     final now = ref.watch(homeClockNowProvider);
     final header = ref.watch(v3HomeHeaderProvider);
@@ -331,7 +331,7 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
         ? headerPartner
         : (profilePartner.isNotEmpty ? profilePartner : 'Ancy');
 
-    LocalAccount? card = cycleDetails?.card ?? entry?.account;
+    LocalAccount? card = cycleDetails?.card ?? rawCard;
     if (card != null) {
       _deletedInSession = false;
     } else if (!_deletedInSession) {
@@ -396,10 +396,12 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
     }
 
     final isStopped = card.closedAt != null;
-    final isPartnerOwned = entry?.isPartnerOwned ??
-        (partnerProfile.userId != null &&
-            partnerProfile.userId!.isNotEmpty &&
-            card.ownerUserId == partnerProfile.userId);
+    final isPartnerOwned = isPartnerOwnedAccount(
+      account: card,
+      currentUserId: currentUserId,
+      partnerUserId: partnerProfile.userId,
+      homeCreatorId: homeCreatorId,
+    );
 
     final resolvedSchedule = cycleDetails?.schedule ??
         computeCardNextStatement(
@@ -560,6 +562,7 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
           )
         else
           SliverList.builder(
+            addAutomaticKeepAlives: false,
             itemCount: totalRows,
             itemBuilder: (itemContext, index) {
               final isLast = index == totalRows - 1;

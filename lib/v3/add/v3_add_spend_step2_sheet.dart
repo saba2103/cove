@@ -931,64 +931,70 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeading(context, categoryLabel),
-                const SizedBox(height: V3Space.md),
-                _buildWhoseSection(
-                  context: context,
-                  hasPartner: hasPartner,
-                  viewer: header.viewer,
-                  partner: partnerAvatar,
-                  partnerName: partnerName,
-                  selectedWhose: selectedWhose,
-                  now: now,
-                ),
-              ],
+            child: RepaintBoundary(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeading(context, categoryLabel),
+                  const SizedBox(height: V3Space.md),
+                  _buildWhoseSection(
+                    context: context,
+                    hasPartner: hasPartner,
+                    viewer: header.viewer,
+                    partner: partnerAvatar,
+                    partnerName: partnerName,
+                    selectedWhose: selectedWhose,
+                    now: now,
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: V3Space.pickerGap),
-          _buildPaidWithSection(
-            context: context,
-            hasPartner: hasPartner,
-            now: now,
-            activeCards: activeCards,
+          RepaintBoundary(
+            child: _buildPaidWithSection(
+              context: context,
+              hasPartner: hasPartner,
+              now: now,
+              activeCards: activeCards,
+            ),
           ),
           const SizedBox(height: V3Space.md),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildDetailRow(
-                  context: context,
-                  rowKey: V3AddSpendStep2Sheet.whenRowKey,
-                  label: 'When',
-                  valueWidget: whenValueWidget,
-                  semanticValue: whenText,
-                  topRuleColor: V3Colors.ink,
-                  onTap: () => _openWhenPicker(now, hasPartner),
-                ),
-                _buildDetailRow(
-                  context: context,
-                  rowKey: V3AddSpendStep2Sheet.noteRowKey,
-                  label: 'Note',
-                  valueWidget: noteValueWidget,
-                  semanticValue: hasNote ? trimmedNote : 'Add optional note',
-                  topRuleColor: V3Colors.line,
-                  onTap: () => _openNoteSheet(categoryLabel, now, hasPartner),
-                ),
-                const SizedBox(height: V3Space.pageMargin),
-                V3Button.primary(
-                  key: V3AddSpendStep2Sheet.saveButtonKey,
-                  label: 'Save spend',
-                  expand: true,
-                  onPressed: _saving ? null : _handleSavePressed,
-                ),
-              ],
+            child: RepaintBoundary(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildDetailRow(
+                    context: context,
+                    rowKey: V3AddSpendStep2Sheet.whenRowKey,
+                    label: 'When',
+                    valueWidget: whenValueWidget,
+                    semanticValue: whenText,
+                    topRuleColor: V3Colors.ink,
+                    onTap: () => _openWhenPicker(now, hasPartner),
+                  ),
+                  _buildDetailRow(
+                    context: context,
+                    rowKey: V3AddSpendStep2Sheet.noteRowKey,
+                    label: 'Note',
+                    valueWidget: noteValueWidget,
+                    semanticValue: hasNote ? trimmedNote : 'Add optional note',
+                    topRuleColor: V3Colors.line,
+                    onTap: () => _openNoteSheet(categoryLabel, now, hasPartner),
+                  ),
+                  const SizedBox(height: V3Space.pageMargin),
+                  V3Button.primary(
+                    key: V3AddSpendStep2Sheet.saveButtonKey,
+                    label: 'Save spend',
+                    expand: true,
+                    onPressed: _saving ? null : _handleSavePressed,
+                  ),
+                ],
+              ),
             ),
           ),
         ],

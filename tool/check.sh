@@ -24,6 +24,10 @@ echo "==> version strings agree"
 dart run tool/check_version.dart
 
 echo "==> tests (goldens included)"
-flutter test
+# shellcheck disable=SC2046
+flutter test $(find test -name '*_test.dart' ! -path 'test/performance/*' | sort)
+
+echo "==> performance benchmarks"
+flutter test --concurrency=1 test/performance
 
 echo "all green"

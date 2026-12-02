@@ -4854,4 +4854,538 @@ void main() {
       await v17AppDb.close();
     });
   });
+
+  group(
+      'V3.5g Phase 5 data safety on a realistic household (420 spends, 22 bills, 19 loans, 3 savings, 3 incomes; v15/v16/v17 -> v18 backups; v18 -> v17 boundary)',
+      () {
+    const homeId = 'home_cove_1';
+    final fixtureToday = V3CommitmentFixtures.today();
+
+    Future<double> seedRealisticV17(v17.DatabaseAtV17 db) async {
+      await db.into(db.localHomes).insert(
+            v17.LocalHomesCompanion.insert(
+              id: homeId,
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+
+      var spendSum = 0.0;
+      await db.batch((b) {
+        // 1. 420 spends across 12 months (upi, card, cash, bank_transfer):
+        for (var i = 0; i < 420; i++) {
+          final amount = 180.0 + (i % 23) * 97.5;
+          spendSum += amount;
+          final day =
+              DateTime.utc(2025, 11 + (i % 12), 1 + (i % 27), 9 + (i % 10));
+          b.insert(
+            db.localExpenses,
+            v17.LocalExpensesCompanion.insert(
+              id: 'exp_r17_$i',
+              homeId: homeId,
+              title: i % 10 == 0 ? 'Toit $i' : 'Spend $i',
+              amount: amount,
+              currency: const Value('INR'),
+              paidBy: i.isEven ? 'user_saba' : 'user_ancy',
+              splitRatio: Value(i % 7 == 0 ? -1.0 : 0.5),
+              expenseDate: _sec(day),
+              category: Value(
+                <String>['Groceries', 'Eating out', 'Fuel', 'Home', 'Pets'][i % 5],
+              ),
+              paymentMethod: Value(
+                <String>['upi', 'card', 'cash', 'bank_transfer'][i % 4],
+              ),
+              createdAt: _sec(day),
+            ),
+          );
+        }
+
+        // 2. 12 budget months:
+        for (var m = 0; m < 12; m++) {
+          final dt = DateTime.utc(2025, 11 + m, 1);
+          final ym =
+              '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+          b.insert(
+            db.localBudgetMonths,
+            v17.LocalBudgetMonthsCompanion.insert(
+              homeId: homeId,
+              month: ym,
+              total: const Value(50000.0),
+              categoryJson:
+                  const Value('{"eatingOut":4000.0,"groceries":12000.0}'),
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+        }
+
+        // 3. 44 commitments (22 bills & subscriptions + 19 loans + 3 savings) withaccountRef == null:
+        for (final s in fixtureToday.subscriptions) {
+          b.insert(
+            db.localSubscriptions,
+            v17.LocalSubscriptionsCompanion.insert(
+              id: s.id,
+              homeId: homeId,
+              name: s.name,
+              amount: s.amount,
+              currency: const Value('INR'),
+              billingCycle: Value(s.billingCycle),
+              nextBillingDate: _sec(s.nextBillingDate),
+              category: Value(s.category),
+              isActive: Value(s.isActive ? 1 : 0),
+              isPrivate: Value(s.isPrivate ? 1 : 0),
+              createdBy: Value(s.createdBy),
+              createdAt: _sec(_t1),
+              endDate:
+                  Value(s.endDate == null ? null : _sec(s.endDate!)),
+              paidBy: Value(s.paidBy),
+              financedThrough: Value(s.financedThrough),
+              totalInstallments: Value(s.totalInstallments),
+              paidInstallments: Value(s.paidInstallments),
+              kind: Value(s.kind),
+              loanType: Value(s.loanType),
+              lender: Value(s.lender),
+              dueDay: Value(s.dueDay),
+              markedHow: Value(s.markedHow),
+              whoPays: Value(s.whoPays),
+              remindDaysBefore: Value(s.remindDaysBefore),
+              firstEmiMonth: Value(s.firstEmiMonth),
+              accountRef: const Value(null),
+            ),
+          );
+        }
+
+        // 4. All commitment payment rows:
+        for (final p in fixtureToday.payments) {
+          b.insert(
+            db.localCommitmentPayments,
+            v17.LocalCommitmentPaymentsCompanion.insert(
+              id: p.id,
+              subscriptionId: p.subscriptionId,
+              dueOn: p.dueOn,
+              state: p.state,
+              paidOn: Value(p.paidOn),
+              amount: Value(p.amount),
+              source: p.source,
+              markedBy: Value(p.markedBy),
+              markedAt: _sec(p.markedAt),
+            ),
+          );
+        }
+
+        // 5. 3 incomes (2 monthly salaries + 1 one-time freelance) + amounts + receipts (accountRef == null):
+        for (final inc in fixtureToday.incomes) {
+          b.insert(
+            db.localIncomes,
+            v17.LocalIncomesCompanion.insert(
+              id: inc.id,
+              homeId: homeId,
+              name: inc.name,
+              kind: inc.kind,
+              category: inc.category,
+              source: Value(inc.source),
+              whoUserId: inc.whoUserId,
+              dayOfMonth: Value(inc.dayOfMonth),
+              markedHow: Value(inc.markedHow),
+              startsOn: Value(inc.startsOn),
+              stoppedOn: Value(inc.stoppedOn),
+              receivedOn: Value(inc.receivedOn),
+              visibility: Value(inc.visibility),
+              accountRef: const Value(null),
+              createdAt: _sec(_t1),
+              createdBy: inc.createdBy,
+              updatedAt: _sec(_t2),
+              updatedBy: inc.updatedBy,
+            ),
+          );
+        }
+        for (final amt in fixtureToday.incomeAmounts) {
+          b.insert(
+            db.localIncomeAmounts,
+            v17.LocalIncomeAmountsCompanion.insert(
+              incomeId: amt.incomeId,
+              effectiveFrom: amt.effectiveFrom,
+              amount: amt.amount,
+              updatedAt: Value(_sec(_t2)),
+              updatedBy: Value(amt.updatedBy),
+            ),
+          );
+        }
+        for (final rec in fixtureToday.incomeReceipts) {
+          b.insert(
+            db.localIncomeReceipts,
+            v17.LocalIncomeReceiptsCompanion.insert(
+              incomeId: rec.incomeId,
+              month: rec.month,
+              state: rec.state,
+              landedOn: Value(rec.landedOn),
+              amount: Value(rec.amount),
+              markedBy: Value(rec.markedBy),
+              updatedAt: Value(_sec(_t2)),
+            ),
+          );
+        }
+      });
+
+      return spendSum;
+    }
+
+    Future<void> seedRealisticV15OrV16(GeneratedDatabase db) async {
+      await db.customStatement(
+        'INSERT INTO local_homes (id, name, currency, monthly_budget, created_at, created_by) '
+        "VALUES ('$homeId', 'Bandra Sanctuary', 'INR', 50000.0, ${_sec(_t1)}, 'user_saba')",
+      );
+      await db.batch((b) {
+        for (var i = 0; i < 420; i++) {
+          final amount = 180.0 + (i % 23) * 97.5;
+          final day =
+              DateTime.utc(2025, 11 + (i % 12), 1 + (i % 27), 9 + (i % 10));
+          b.customStatement(
+            'INSERT INTO local_expenses (id, home_id, title, amount, currency, paid_by, split_ratio, expense_date, category, payment_method, is_transfer, created_at) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            <Object?>[
+              'exp_old_$i',
+              homeId,
+              'Spend $i',
+              amount,
+              'INR',
+              i.isEven ? 'user_saba' : 'user_ancy',
+              0.5,
+              _sec(day),
+              <String>['Groceries', 'Eating out', 'Fuel', 'Home', 'Pets'][i % 5],
+              <String>['upi', 'card', 'cash'][i % 3],
+              0,
+              _sec(day),
+            ],
+          );
+        }
+        for (final s in fixtureToday.subscriptions) {
+          b.customStatement(
+            'INSERT INTO local_subscriptions (id, home_id, name, amount, currency, billing_cycle, next_billing_date, category, is_active, is_private, created_by, created_at, end_date, paid_by, financed_through, total_installments, paid_installments) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            <Object?>[
+              s.id,
+              homeId,
+              s.name,
+              s.amount,
+              'INR',
+              s.billingCycle,
+              _sec(s.nextBillingDate),
+              s.category,
+              1,
+              0,
+              s.createdBy,
+              _sec(_t1),
+              s.endDate == null ? null : _sec(s.endDate!),
+              s.paidBy,
+              s.financedThrough,
+              s.totalInstallments,
+              s.paidInstallments,
+            ],
+          );
+        }
+        for (final inc in fixtureToday.incomes) {
+          b.customStatement(
+            'INSERT INTO local_incomes (id, home_id, name, kind, category, source, who_user_id, day_of_month, marked_how, starts_on, stopped_on, received_on, visibility, account_ref, created_at, created_by, updated_at, updated_by) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+            <Object?>[
+              inc.id,
+              homeId,
+              inc.name,
+              inc.kind,
+              inc.category,
+              inc.source,
+              inc.whoUserId,
+              inc.dayOfMonth,
+              inc.markedHow,
+              inc.startsOn,
+              inc.stoppedOn,
+              inc.receivedOn,
+              inc.visibility,
+              _sec(_t1),
+              inc.createdBy,
+              _sec(_t2),
+              inc.updatedBy,
+            ],
+          );
+        }
+      });
+    }
+
+    test(
+        'realistic v17 -> v18 migration: all 420 spends, 22 bills, 19 loans, 3 savings, and 3 incomes survive intact, ZERO old rows gain an account by themselves, and reopening changes nothing',
+        () async {
+      final schema17 = await verifier.schemaAt(17);
+      final oldV17 = v17.DatabaseAtV17(schema17.newConnection());
+      final spendTotal = await seedRealisticV17(oldV17);
+      final v17TableNames =
+          oldV17.allTables.map((t) => t.actualTableName).toList();
+      final before = await _dumpRawTables(oldV17, v17TableNames);
+      expect(before['local_expenses'], hasLength(420));
+      expect(before['local_subscriptions'], hasLength(44));
+      expect(before['local_incomes'], hasLength(3));
+      await oldV17.close();
+
+      final migrating = AppDatabase(schema17.newConnection());
+      await verifier.migrateAndValidate(
+        migrating,
+        18,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migrating.close();
+
+      final db = AppDatabase(schema17.newConnection());
+      addTearDown(db.close);
+      expect(db.schemaVersion, 18);
+      expect(db.allTables.length, 29);
+
+      final after = await _dumpRawTables(db, v17TableNames);
+      for (final tableName in v17TableNames) {
+        if (tableName == 'local_expenses') {
+          final afterExps = after[tableName]!;
+          expect(afterExps, hasLength(420));
+          for (var i = 0; i < 420; i++) {
+            final copy = Map<String, Object?>.from(afterExps[i]);
+            expect(copy.containsKey('account_ref'), isTrue);
+            expect(copy.remove('account_ref'), isNull);
+            expect(copy, equals(before[tableName]![i]));
+          }
+        } else {
+          expect(
+            after[tableName],
+            equals(before[tableName]),
+            reason: 'v17 table $tableName changed on v18 upgrade',
+          );
+        }
+      }
+
+      // Confirm zero old rows gained an account by themselves:
+      final exps = await db.select(db.localExpenses).get();
+      expect(exps, hasLength(420));
+      expect(exps.every((e) => e.accountRef == null), isTrue);
+      final sumRow = await db
+          .customSelect('SELECT SUM(amount) AS s FROM local_expenses')
+          .getSingle();
+      expect(sumRow.read<double>('s'), closeTo(spendTotal, 0.001));
+
+      final subs = await db.select(db.localSubscriptions).get();
+      expect(subs, hasLength(44));
+      expect(subs.every((s) => s.accountRef == null), isTrue);
+
+      final incs = await db.select(db.localIncomes).get();
+      expect(incs, hasLength(3));
+      expect(incs.every((i) => i.accountRef == null), isTrue);
+
+      expect(await db.getAccounts(homeId), isEmpty);
+      expect(await db.getStatementChecksForHome(homeId), isEmpty);
+
+      // Phase 4 readers see exact unchanged figures:
+      final payments = await db.getCommitmentPaymentsForHome(homeId);
+      final now = DateTime(2026, 10, 21, 18, 30);
+      final bills = computeBillsOverview(
+        subscriptions: subs,
+        payments: payments,
+        month: '2026-10',
+        now: now,
+        homeCreatorId: 'user_saba',
+      );
+      expect(bills.billsPerMonth, closeTo(145907, 0.01));
+      expect(bills.totalThisMonth, closeTo(145907, 0.01));
+      final loans = computeLoansOverview(
+        subscriptions: subs,
+        payments: payments,
+        now: now,
+        regularPay: 510000,
+        viewerLabel: 'You',
+        partnerLabel: 'Ancy',
+        homeCreatorId: 'user_saba',
+      );
+      expect(loans.activeLoanCount, 19);
+
+      // Second open is completely idempotent:
+      final reopened = AppDatabase(schema17.newConnection());
+      addTearDown(reopened.close);
+      expect(await _dumpRawTables(reopened, v17TableNames), equals(after));
+    });
+
+    test(
+        'encrypted v15, v16, and v17 realistic backups all restore cleanly on v18 with zero auto-linked rows, while an encrypted v18 backup is refused on a v17 build leaving v17 untouched',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'alpha five realistic backup';
+
+      Future<Map<String, dynamic>> sealAndDecrypt({
+        required int schema,
+        required AppDatabase exportingDb,
+        required String appVersion,
+      }) async {
+        final keys = HomeKeyStore();
+        await keys.saveKey(homeId, BackupCrypto.randomBytes(32));
+        final payload = await BackupSnapshotService(
+          db: exportingDb,
+          keyStore: keys,
+        ).export();
+        expect(payload['schemaVersion'], schema);
+        final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+        final sealed = BackupCrypto.seal(
+          payload: payload,
+          kek: kek,
+          kdf: fastKdf,
+          schemaVersion: schema,
+          appVersion: appVersion,
+          createdAt: _t2,
+        );
+        final opened = await BackupCrypto.open(
+          envelopeBytes: sealed,
+          passphrase: passphrase,
+        );
+        expect(opened.envelope.schemaVersion, schema);
+        return opened.payload;
+      }
+
+      Future<void> assertCleanRestoreOnV18(
+        Map<String, dynamic> payload,
+        String label,
+      ) async {
+        final targetV18 = AppDatabase(NativeDatabase.memory());
+        addTearDown(targetV18.close);
+        await BackupSnapshotService(
+          db: targetV18,
+          keyStore: HomeKeyStore(),
+        ).restore(payload);
+
+        expect(targetV18.schemaVersion, 18, reason: label);
+        final exps = await targetV18.select(targetV18.localExpenses).get();
+        final subs = await targetV18.select(targetV18.localSubscriptions).get();
+        final incs = await targetV18.select(targetV18.localIncomes).get();
+        expect(exps, hasLength(420), reason: label);
+        expect(subs, hasLength(44), reason: label);
+        expect(incs, hasLength(3), reason: label);
+        expect(exps.every((e) => e.accountRef == null), isTrue, reason: label);
+        expect(subs.every((s) => s.accountRef == null), isTrue, reason: label);
+        expect(incs.every((i) => i.accountRef == null), isTrue, reason: label);
+        expect(await targetV18.getAccounts(homeId), isEmpty, reason: label);
+        expect(
+          await targetV18.getStatementChecksForHome(homeId),
+          isEmpty,
+          reason: label,
+        );
+      }
+
+      // 1. v15 realistic backup -> restores on v18
+      final schema15 = await verifier.schemaAt(15);
+      final v15Seed = v15.DatabaseAtV15(schema15.newConnection());
+      await seedRealisticV15OrV16(v15Seed);
+      await v15Seed.close();
+      final v15ExportDb = _AppDatabaseAtV15(schema15.newConnection());
+      final v15Payload = await sealAndDecrypt(
+        schema: 15,
+        exportingDb: v15ExportDb,
+        appVersion: '3.0.0-alpha.2+4',
+      );
+      await v15ExportDb.close();
+      await assertCleanRestoreOnV18(v15Payload, 'v15 -> v18');
+
+      // 2. v16 realistic backup -> restores on v18
+      final schema16 = await verifier.schemaAt(16);
+      final v16Seed = v16.DatabaseAtV16(schema16.newConnection());
+      await seedRealisticV15OrV16(v16Seed);
+      await v16Seed.close();
+      final v16ExportDb = _AppDatabaseAtV16(schema16.newConnection());
+      final v16Payload = await sealAndDecrypt(
+        schema: 16,
+        exportingDb: v16ExportDb,
+        appVersion: '3.0.0-alpha.3+5',
+      );
+      await v16ExportDb.close();
+      await assertCleanRestoreOnV18(v16Payload, 'v16 -> v18');
+
+      // 3. v17 realistic backup -> restores on v18
+      final schema17 = await verifier.schemaAt(17);
+      final v17Seed = v17.DatabaseAtV17(schema17.newConnection());
+      await seedRealisticV17(v17Seed);
+      await v17Seed.close();
+      final v17ExportDb = _AppDatabaseAtV17(schema17.newConnection());
+      final v17Payload = await sealAndDecrypt(
+        schema: 17,
+        exportingDb: v17ExportDb,
+        appVersion: '3.0.0-alpha.4+6',
+      );
+      await assertCleanRestoreOnV18(v17Payload, 'v17 -> v18');
+
+      // 4. v18 backup (with accounts, statement check, and accountRef links)
+      //    refused cleanly on the v17 build (`18 > 17`), leaving all 420 spends,
+      //    44 commitments, 3 incomes, and keys on v17 completely untouched!
+      final v18Source = AppDatabase(NativeDatabase.memory());
+      addTearDown(v18Source.close);
+      await BackupSnapshotService(
+        db: v18Source,
+        keyStore: HomeKeyStore(),
+      ).restore(v17Payload);
+      await v18Source.into(v18Source.localAccounts).insert(
+            LocalAccountsCompanion.insert(
+              id: 'bank_7781',
+              homeId: homeId,
+              kind: 'bank',
+              nickname: 'Bank',
+              last4: '7781',
+              ownerUserId: 'user_saba',
+              createdAt: _t1,
+              createdBy: 'user_saba',
+              updatedAt: _t2,
+            ),
+          );
+      await (v18Source.update(v18Source.localSubscriptions)
+            ..where((t) => t.id.equals('u16')))
+          .write(const LocalSubscriptionsCompanion(accountRef: Value('bank_7781')));
+
+      final v18Payload = await sealAndDecrypt(
+        schema: 18,
+        exportingDb: v18Source,
+        appVersion: '3.0.0-alpha.5+7',
+      );
+      expect((v18Payload['tables'] as Map)['local_accounts'], hasLength(1));
+
+      final v17ExistingKeyStore = HomeKeyStore();
+      final preservedKey = BackupCrypto.randomBytes(32);
+      await v17ExistingKeyStore.saveKey(homeId, preservedKey);
+
+      await expectLater(
+        () => BackupSnapshotService(
+          db: v17ExportDb,
+          keyStore: v17ExistingKeyStore,
+        ).restore(v18Payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+
+      final v17SpendCount = await v17ExportDb
+          .customSelect('SELECT COUNT(*) AS c FROM local_expenses')
+          .getSingle();
+      final v17SubCount = await v17ExportDb
+          .customSelect('SELECT COUNT(*) AS c FROM local_subscriptions')
+          .getSingle();
+      final v17IncCount = await v17ExportDb
+          .customSelect('SELECT COUNT(*) AS c FROM local_incomes')
+          .getSingle();
+      expect(v17SpendCount.read<int>('c'), 420);
+      expect(v17SubCount.read<int>('c'), 44);
+      expect(v17IncCount.read<int>('c'), 3);
+      expect(await v17ExistingKeyStore.getKey(homeId), equals(preservedKey));
+      await v17ExportDb.close();
+    });
+  });
 }

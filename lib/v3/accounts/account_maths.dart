@@ -1032,6 +1032,10 @@ CardCycleSummary computeCardCycleSummary({
   final paymentList = payments is List<LocalCommitmentPayment>
       ? payments
       : payments.toList(growable: false);
+  final paymentsBySubId = <String, List<LocalCommitmentPayment>>{};
+  for (final p in paymentList) {
+    (paymentsBySubId[p.subscriptionId] ??= <LocalCommitmentPayment>[]).add(p);
+  }
 
   // 1. Linked spends inside `[cycle.cycleFrom .. cycle.cycleTo]`, newest first.
   final matchedSpends = <({CardCycleSpendItem item, DateTime zonedTimestamp})>[];
@@ -1097,9 +1101,11 @@ CardCycleSummary computeCardCycleSummary({
     final loanType = resolveEffectiveLoanType(sub);
     if (loanType != CommitmentLoanType.cardEmi) continue;
 
+    final subExplicitPayments =
+        paymentsBySubId[sub.id] ?? const <LocalCommitmentPayment>[];
     final effectiveSubPayments = effectivePaymentsForLoan(
       subscription: sub,
-      explicitPayments: paymentList,
+      explicitPayments: subExplicitPayments,
       now: today,
       timeZoneOffset: timeZoneOffset,
     );
@@ -1432,6 +1438,10 @@ BankMonthAutoDebitsSummary computeBankAutoDebitsForMonth({
   final paymentList = payments is List<LocalCommitmentPayment>
       ? payments
       : payments.toList(growable: false);
+  final paymentsBySubId = <String, List<LocalCommitmentPayment>>{};
+  for (final p in paymentList) {
+    (paymentsBySubId[p.subscriptionId] ??= <LocalCommitmentPayment>[]).add(p);
+  }
 
   final items = <BankAutoDebitItem>[];
   var keepSumPaise = 0;
@@ -1454,14 +1464,16 @@ BankMonthAutoDebitsSummary computeBankAutoDebitsForMonth({
       if (loanType == CommitmentLoanType.cardEmi) continue;
     }
 
+    final subExplicitPayments =
+        paymentsBySubId[sub.id] ?? const <LocalCommitmentPayment>[];
     final effectiveSubPayments = kind == CommitmentKind.loan
         ? effectivePaymentsForLoan(
             subscription: sub,
-            explicitPayments: paymentList,
+            explicitPayments: subExplicitPayments,
             now: today,
             timeZoneOffset: timeZoneOffset,
           )
-        : paymentList;
+        : subExplicitPayments;
 
     final res = resolveCommitmentPaymentForMonth(
       subscription: sub,

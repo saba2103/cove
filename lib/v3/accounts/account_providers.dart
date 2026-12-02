@@ -310,7 +310,7 @@ class V3CardCycleDetails {
 // 3. PUBLIC PROVIDERS FOR V3.5b–V3.5g (`V3.5a` item 6)
 // =============================================================================
 
-bool _isPartnerOwnedAccount({
+bool isPartnerOwnedAccount({
   required LocalAccount account,
   required String? currentUserId,
   required String? partnerUserId,
@@ -349,6 +349,34 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
       ? partnerProfile.displayName.trim()
       : 'Partner';
 
+  // Pre-group linked records once in O(N) so 15+ accounts never re-scan 400+
+  // household rows repeatedly.
+  final expensesByAccountId = <String, List<LocalExpense>>{};
+  for (final exp in expenses) {
+    final refId = exp.accountRef;
+    if (refId != null && refId.isNotEmpty) {
+      (expensesByAccountId[refId] ??= <LocalExpense>[]).add(exp);
+    }
+  }
+  final subsByAccountId = <String, List<LocalSubscription>>{};
+  for (final sub in subscriptions) {
+    final refId = sub.accountRef;
+    if (refId != null && refId.isNotEmpty) {
+      (subsByAccountId[refId] ??= <LocalSubscription>[]).add(sub);
+    }
+  }
+  final incomesByAccountId = <String, List<LocalIncome>>{};
+  for (final inc in incomes) {
+    final refId = inc.accountRef;
+    if (refId != null && refId.isNotEmpty) {
+      (incomesByAccountId[refId] ??= <LocalIncome>[]).add(inc);
+    }
+  }
+  final checksByAccountId = <String, List<LocalStatementCheck>>{};
+  for (final chk in checks) {
+    (checksByAccountId[chk.accountId] ??= <LocalStatementCheck>[]).add(chk);
+  }
+
   final allEntries = <V3AccountListEntry>[];
   final activeBanks = <V3AccountListEntry>[];
   final activeCards = <V3AccountListEntry>[];
@@ -359,7 +387,14 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
     final kind = AccountKind.tryFromWire(acc.kind);
     if (kind == null) continue;
 
-    final partnerOwned = _isPartnerOwnedAccount(
+    final accExpenses =
+        expensesByAccountId[acc.id] ?? const <LocalExpense>[];
+    final accSubs = subsByAccountId[acc.id] ?? const <LocalSubscription>[];
+    final accIncomes = incomesByAccountId[acc.id] ?? const <LocalIncome>[];
+    final accChecks =
+        checksByAccountId[acc.id] ?? const <LocalStatementCheck>[];
+
+    final partnerOwned = isPartnerOwnedAccount(
       account: acc,
       currentUserId: currentUserId,
       partnerUserId: partnerProfile.userId,
@@ -372,9 +407,9 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
     );
     final linkCounts = computeAccountLinkCounts(
       accountId: acc.id,
-      expenses: expenses,
-      subscriptions: subscriptions,
-      incomes: incomes,
+      expenses: accExpenses,
+      subscriptions: accSubs,
+      incomes: accIncomes,
       homeCreatorId: homeCreatorId,
     );
 
@@ -389,8 +424,8 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
       final currentSummary = computeCardCycleSummary(
         card: acc,
         cycle: schedule.currentCycle,
-        expenses: expenses,
-        subscriptions: subscriptions,
+        expenses: accExpenses,
+        subscriptions: accSubs,
         payments: payments,
         today: now,
         timeZoneOffset: tzOffset,
@@ -399,9 +434,9 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
       final stmtIn = evaluateCardStatementIn(
         card: acc,
         today: now,
-        checks: checks,
-        expenses: expenses,
-        subscriptions: subscriptions,
+        checks: accChecks,
+        expenses: accExpenses,
+        subscriptions: accSubs,
         payments: payments,
         timeZoneOffset: tzOffset,
       );
@@ -410,8 +445,8 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
           : computeCardCycleSummary(
               card: acc,
               cycle: stmtIn.statementCycle!,
-              expenses: expenses,
-              subscriptions: subscriptions,
+              expenses: accExpenses,
+              subscriptions: accSubs,
               payments: payments,
               today: now,
               timeZoneOffset: tzOffset,
@@ -435,7 +470,7 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
     } else {
       final planMonth = resolveBankPlanningMonth(
         account: acc,
-        subscriptions: subscriptions,
+        subscriptions: accSubs,
         payments: payments,
         today: now,
         timeZoneOffset: tzOffset,
@@ -444,9 +479,9 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
       final bankSummary = computeBankAutoDebitsForMonth(
         account: acc,
         month: planMonth,
-        subscriptions: subscriptions,
+        subscriptions: accSubs,
         payments: payments,
-        incomes: incomes,
+        incomes: accIncomes,
         incomeAmounts: incomeAmounts,
         incomeReceipts: incomeReceipts,
         today: now,
@@ -527,6 +562,14 @@ final v3CardCycleProvider =
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
 
+  final cardExpenses =
+      expenses.where((e) => e.accountRef == card.id).toList(growable: false);
+  final cardSubs = subscriptions
+      .where((s) => s.accountRef == card.id)
+      .toList(growable: false);
+  final cardChecks =
+      checks.where((c) => c.accountId == card.id).toList(growable: false);
+
   final stmtDay = (card.statementDay ?? 1).clamp(0, 31);
   final schedule = computeCardNextStatement(
     statementDay: stmtDay,
@@ -536,8 +579,8 @@ final v3CardCycleProvider =
   final currentCycle = computeCardCycleSummary(
     card: card,
     cycle: schedule.currentCycle,
-    expenses: expenses,
-    subscriptions: subscriptions,
+    expenses: cardExpenses,
+    subscriptions: cardSubs,
     payments: payments,
     today: now,
     timeZoneOffset: tzOffset,
@@ -550,8 +593,8 @@ final v3CardCycleProvider =
   final lastSummary = computeCardCycleSummary(
     card: card,
     cycle: lastWindow,
-    expenses: expenses,
-    subscriptions: subscriptions,
+    expenses: cardExpenses,
+    subscriptions: cardSubs,
     payments: payments,
     today: now,
     timeZoneOffset: tzOffset,
@@ -560,14 +603,12 @@ final v3CardCycleProvider =
   final stmtIn = evaluateCardStatementIn(
     card: card,
     today: now,
-    checks: checks,
-    expenses: expenses,
-    subscriptions: subscriptions,
+    checks: cardChecks,
+    expenses: cardExpenses,
+    subscriptions: cardSubs,
     payments: payments,
     timeZoneOffset: tzOffset,
   );
-  final cardChecks =
-      checks.where((c) => c.accountId == card.id).toList(growable: false);
 
   return V3CardCycleDetails(
     card: card,
@@ -594,6 +635,11 @@ final v3CardCycleForDateProvider = Provider.family<CardCycleSummary?,
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
 
+  final cardExpenses =
+      expenses.where((e) => e.accountRef == card.id).toList(growable: false);
+  final cardSubs = subscriptions
+      .where((s) => s.accountRef == card.id)
+      .toList(growable: false);
   final cycle = computeCardCycleForDate(
     statementDay: (card.statementDay ?? 1).clamp(0, 31),
     date: args.date,
@@ -601,8 +647,8 @@ final v3CardCycleForDateProvider = Provider.family<CardCycleSummary?,
   return computeCardCycleSummary(
     card: card,
     cycle: cycle,
-    expenses: expenses,
-    subscriptions: subscriptions,
+    expenses: cardExpenses,
+    subscriptions: cardSubs,
     payments: payments,
     today: now,
     timeZoneOffset: tzOffset,
@@ -614,9 +660,44 @@ final v3CardCycleForDateProvider = Provider.family<CardCycleSummary?,
 /// planning month (`V3.5a` item 6: *"a bank's auto-debits"*).
 final v3BankAutoDebitsProvider =
     Provider.family<BankMonthAutoDebitsSummary?, String>((ref, accountId) {
-  final entry = ref.watch(v3AccountByIdProvider(accountId));
-  if (entry == null || !entry.isBank) return null;
-  return entry.bankAutoDebits;
+  final bank = ref.watch(v3RawAccountByIdProvider(accountId));
+  if (bank == null || bank.kind != AccountKind.bank.wireValue) return null;
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final incomes = ref.watch(_v3AccountsFilteredIncomesProvider);
+  final incomeAmounts = ref.watch(activeHomeIncomeAmountsProvider).value ??
+      const <LocalIncomeAmount>[];
+  final incomeReceipts = ref.watch(activeHomeIncomeReceiptsProvider).value ??
+      const <LocalIncomeReceipt>[];
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+
+  final bankSubs = subscriptions
+      .where((s) => s.accountRef == bank.id)
+      .toList(growable: false);
+  final bankIncomes =
+      incomes.where((i) => i.accountRef == bank.id).toList(growable: false);
+  final planMonth = resolveBankPlanningMonth(
+    account: bank,
+    subscriptions: bankSubs,
+    payments: payments,
+    today: now,
+    timeZoneOffset: tzOffset,
+    homeCreatorId: homeCreatorId,
+  );
+  return computeBankAutoDebitsForMonth(
+    account: bank,
+    month: planMonth,
+    subscriptions: bankSubs,
+    payments: payments,
+    incomes: bankIncomes,
+    incomeAmounts: incomeAmounts,
+    incomeReceipts: incomeReceipts,
+    today: now,
+    timeZoneOffset: tzOffset,
+    homeCreatorId: homeCreatorId,
+  );
 });
 
 /// Computes a bank account's [BankMonthAutoDebitsSummary] for any explicit
