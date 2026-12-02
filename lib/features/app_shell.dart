@@ -14,6 +14,7 @@ import '../v3/accounts/v3_accounts_and_cards_page.dart';
 import '../v3/add/v3_add.dart';
 import '../v3/bills/v3_bills_page.dart';
 import '../v3/loans/v3_loans_page.dart';
+import '../v3/savings/v3_savings_page.dart';
 import '../v3/shell/v3_shell.dart';
 import '../v3/spends/v3_spends_page.dart';
 import '../v3/theme/v3_tokens.dart';
@@ -343,6 +344,7 @@ class _AppShellState extends ConsumerState<AppShell>
     var shouldPushV3Spends = false;
     var shouldPushV3Bills = false;
     var shouldPushV3Loans = false;
+    var shouldPushV3Savings = false;
     var shouldPushV3Accounts = false;
     var shouldPushLegacyLoans = false;
     setState(() {
@@ -394,6 +396,18 @@ class _AppShellState extends ConsumerState<AppShell>
             shouldPushV3Loans = true;
           } else {
             shouldPushLegacyLoans = true;
+          }
+          break;
+        case 'savings':
+          if (isV3Shell) {
+            _activeDestination = 'expenses';
+            _moneySeatId = 'expenses';
+            _currentIndex = 4;
+            _barState =
+                const CoveFloatingBarState.money(selectedId: 'expenses');
+            _v3Place = V3NavPlace.money;
+            _v3DeepLinkDestination = null;
+            shouldPushV3Savings = true;
           }
           break;
         case 'profile':
@@ -471,6 +485,15 @@ class _AppShellState extends ConsumerState<AppShell>
       Navigator.of(context).popUntil((route) => route.isFirst);
       unawaited(
         V3LoansPage.push(
+          context,
+          onSelectNavPlace: _handleV3PlaceSelect,
+        ),
+      );
+    }
+    if (shouldPushV3Savings && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(
+        V3SavingsPage.push(
           context,
           onSelectNavPlace: _handleV3PlaceSelect,
         ),
@@ -590,6 +613,9 @@ class _AppShellState extends ConsumerState<AppShell>
         NotificationDetailDispatcher.isAccountNotificationPayload(payload)) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       _handleSeatTap('more');
+    } else if (ref.read(v3ShellProvider) &&
+        NotificationDetailDispatcher.isSavingNotificationPayload(payload)) {
+      _handleSeatTap('savings');
     } else {
       _navigateToModule(payload.module);
     }

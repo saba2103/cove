@@ -128,3 +128,15 @@ Phase 6 bumps `AppDatabase.currentSchemaVersion` from `18` to `19` (`34` tables 
 4. **`+` Picker Integration (`486:11897` & `v3_add_picker_sheet.dart`)**:
    - `V3AddFlow` routes the `Saving` tile (`V3AddType.saving`) directly to `V3SavingSheet` (with `<` back-to-picker and `"Discard this?"` protection).
    - When the home has repeatable `'one_time'` saving entries (`v3RepeatableOneTimeSavingsProvider`), `V3AddPickerSheet`'s `"Add again"` section includes a repeatable saving row (`<Goal or Kind>`, `"Savings · both of you · Bank ··7781"`, `"Last ₹5,000"`, matching `486:11897`) that opens `V3SavingSheet` on `One-time` prefilled.
+
+## 6. The Savings Page (`v3_savings_page.dart`, `V3.6d`)
+
+1. **Two layouts, chosen by the top card.** With no missed saving, the page follows `486:24091` / `486:23678`: "Saved from pay", the white "Worth now" card with the growth chart, the Emergency fund block, the Goals / Portfolio tabs, Coming up, History. When a by-you SIP slipped this month, the missed-saving card sits on top and the page follows `486:25090`: "Saved together" (Now / Invested), "Who put it in", the tabs, Coming up, History, "All history". The two sets of frames disagree on the top of the page; Saba decides which is final (see `build/reports/V3.6d.md`).
+2. **Goal cards.** Photo slot ("Add a photo", or the device-local photo) in the usual layout; the 40-tick ring with the percent in the missed layout. Both as the frames show them.
+3. **Coming up.** Rows (date, goal, kind, "Auto" or a tick circle) while this month has open SIPs; once this month's SIPs are past, next month's SIPs as swipe cards with the month total ("Wed 25 Nov · ₹29,000"), driven by `V3ComingUpSummary.isNextMonthCardMode`.
+4. **One card on top.** `resolveV3TopCard` encodes the rule 5 order (missed payment, missed saving, month-end report, payday, statement check). The Savings page feeds it only Savings nudges: missed bills and EMIs show on Home and Loans (`04-states-and-reminders.md`).
+5. **Emergency fund buttons.** "Raise the goal to ₹X" writes only on tap, through `SavingsRepository.raiseEmergencyFundGoal`, with Undo. "Keep ₹X" writes nothing and shows the prototype's toast.
+6. **Whole rupees on the page.** Rate-based kinds compound to paise; the page rounds worth and growth figures to whole rupees for display. The maths keeps paise.
+7. **History on the page** shows the two newest months (as the frames do); "All history" opens the full list (a stub until a later prompt).
+8. **Entry points.** `V3SavingsPage.push` / `openV3SavingsPage`, the shell's `savings` destination (`AppShell.maybeNavigateTo(context, 'savings')`), and notification taps with a `saving_*` event type. Money and Home wire their taps in `V3.6i`.
+9. **Stubs until later prompts** (debug builds only, showing just the destination's title): goal page and kind page (`V3.6e`), Update values, Did you put it in, Skip this month (`V3.6f`), Bring in what you have (`V3.6g`), All history.

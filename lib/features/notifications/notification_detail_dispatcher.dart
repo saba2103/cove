@@ -51,6 +51,15 @@ class NotificationDetailDispatcher {
                 eventType.startsWith('account_')));
   }
 
+  /// `true` for Savings reminders and events (`saving_*`), which open the
+  /// v3 Savings page (`V3.6d` item 9).
+  static bool isSavingNotificationPayload(CoveNotificationPayload payload) {
+    final eventType = payload.eventType.isNotEmpty
+        ? payload.eventType
+        : (payload.payload?['event_type'] as String?);
+    return eventType != null && eventType.startsWith('saving_');
+  }
+
   static Future<void> openDetailForNotification(
     BuildContext context,
     WidgetRef ref,
