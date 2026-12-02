@@ -31,11 +31,13 @@ import '../reports/report_data.dart' show activeHomePayAllocationsProvider;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'saving_celebrations.dart';
 import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
+import 'v3_saving_celebration_page.dart' show V3SavingCelebrations;
 import 'v3_saving_pickers.dart';
 
 extension _FindSavingShellState on BuildContext {
@@ -126,7 +128,7 @@ Future<String?> openAddSaving(
   bool? showBringInLink,
   VoidCallback? onBack,
   V3ToastHostState? toastHost,
-}) {
+}) async {
   final effectiveDraft = (goalId != null && goalId.trim().isNotEmpty)
       ? V3AddSavingDraft(
           kindKey: initialDraft?.kindKey,
@@ -151,7 +153,7 @@ Future<String?> openAddSaving(
         )
       : initialDraft;
 
-  return V3SavingSheet.showAdd(
+  final id = await V3SavingSheet.showAdd(
     context: context,
     initialTab: tab,
     initialDraft: effectiveDraft,
@@ -160,6 +162,10 @@ Future<String?> openAddSaving(
     onBack: onBack,
     toastHost: toastHost,
   );
+  if (context.mounted) {
+    V3SavingCelebrations.presentPending(context, toastHost: toastHost);
+  }
+  return id;
 }
 
 /// Opens the Cove v3 **Edit SIP**, **Edit one-time saving**, or **Edit goal**
@@ -225,11 +231,15 @@ Future<bool> openEditSaving(
   }
   if (entry != null) {
     if (!context.mounted) return false;
-    return V3SavingSheet.showEditOneTime(
+    final saved = await V3SavingSheet.showEditOneTime(
       context: context,
       entry: entry,
       toastHost: resolvedHost,
     );
+    if (context.mounted) {
+      V3SavingCelebrations.presentPending(context, toastHost: resolvedHost);
+    }
+    return saved;
   }
 
   // 3. Check savings goals (`v3FilteredSavingGoalRowsProvider` + DB).
@@ -1038,6 +1048,32 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     setState(() => _note = res);
   }
 
+  /// Put in on [goalId] before and after this one-time write, in paise, for
+  /// the goal-reached trigger (`V3.6h` item 4); `null` without a goal.
+  (int, int)? _beforeAfterForGoal({
+    required String? goalId,
+    required DateTime today,
+    required double newAmount,
+    required String newOnDate,
+    LocalSavingEntry? oldEntry,
+  }) {
+    if (goalId == null) return null;
+    final goal = ref.read(v3GoalMathsByIdProvider(goalId));
+    if (goal == null) return null;
+    final todayKey = formatSavingDateKey(today);
+    final before = goal.putInPaise;
+    var after = before;
+    if (oldEntry != null &&
+        oldEntry.goalRef == goalId &&
+        oldEntry.onDate.compareTo(todayKey) <= 0) {
+      after -= savingAmountInPaise(oldEntry.amount);
+    }
+    if (newOnDate.compareTo(todayKey) <= 0) {
+      after += savingAmountInPaise(newAmount);
+    }
+    return (before, after);
+  }
+
   Future<void> _handleSave({
     required V3SavingFormValidation validation,
     required DateTime now,
@@ -1120,6 +1156,13 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
       if (widget.existingEntry != null) {
         final entry = widget.existingEntry!;
         final cleanOnDate = _effectiveOnDate(today);
+        final crossing = _beforeAfterForGoal(
+          goalId: _selectedGoalId,
+          today: today,
+          newAmount: cleanAmount,
+          newOnDate: cleanOnDate,
+          oldEntry: entry,
+        );
         final editRes = await repo.editOneTimeSaving(
           id: entry.id,
           kindKey: cleanKindKey,
@@ -1152,6 +1195,15 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           );
         }
 
+        final reached = crossing == null
+            ? null
+            : await recordSavingGoalCrossing(
+                ref: ref,
+                goalId: _selectedGoalId!,
+                beforePaise: crossing.$1,
+                afterPaise: crossing.$2,
+              );
+
         if (!mounted) return;
         _closeEdit(true);
         showV3SavingToast(
@@ -1162,6 +1214,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             isEdit: true,
           ),
           onUndo: () => unawaited(() async {
+            await reached?.undo();
             if (worthRes != null) {
               await worthRes.undo();
             }
@@ -1201,11 +1254,18 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           onUndo: () => unawaited(res.undo()),
         );
       } else {
+        final onDate = _effectiveOnDate(today);
+        final crossing = _beforeAfterForGoal(
+          goalId: _selectedGoalId,
+          today: today,
+          newAmount: cleanAmount,
+          newOnDate: onDate,
+        );
         final res = await repo.addOneTimeSaving(
           kindKey: cleanKindKey,
           heldWith: cleanHeldWith,
           amount: cleanAmount,
-          onDate: _effectiveOnDate(today),
+          onDate: onDate,
           accountRef: effectiveAccountRef,
           goalRef: _selectedGoalId,
           putInBy: who,
@@ -1214,6 +1274,14 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           worthNow: validation.parsedWorthNow,
           nowOverride: now,
         );
+        final reached = crossing == null
+            ? null
+            : await recordSavingGoalCrossing(
+                ref: ref,
+                goalId: _selectedGoalId!,
+                beforePaise: crossing.$1,
+                afterPaise: crossing.$2,
+              );
         if (!mounted) return;
         _closeAdd(res.id);
         showV3SavingToast(
@@ -1223,7 +1291,10 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             tab: V3SavingTab.oneTime,
             isEdit: false,
           ),
-          onUndo: () => unawaited(res.undo()),
+          onUndo: () => unawaited(() async {
+            await reached?.undo();
+            await res.undo();
+          }()),
         );
       }
     } finally {

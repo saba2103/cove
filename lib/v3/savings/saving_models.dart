@@ -213,6 +213,23 @@ int savingAmountInPaise(num amount) {
 /// Converts signed integer [paise] back to a clean rupee `double`.
 double paiseToSavingRupees(int paise) => paise / 100.0;
 
+/// The trigger rule (`V3.6h` item 4): a write crosses the line when put in
+/// was below the amount before it and is at or above the amount after it.
+/// A goal that already has its shown-on record ([alreadyShown], the synced
+/// `reachedOn`) or is closed never crosses again.
+bool savingGoalCrossesLine({
+  required int targetPaise,
+  required int beforePaise,
+  required int afterPaise,
+  bool alreadyShown = false,
+  bool isClosed = false,
+}) =>
+    !alreadyShown &&
+    !isClosed &&
+    targetPaise > 0 &&
+    beforePaise < targetPaise &&
+    afterPaise >= targetPaise;
+
 /// Strictly validates that [amount] is finite and strictly above zero (`>= 1`
 /// paisa), returning the rounded paise-clean rupee `double` (`V3.6a` item 2:
 /// *"Money is paise-safe like the rest of the app. Reject every amount that is

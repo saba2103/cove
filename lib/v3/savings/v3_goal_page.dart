@@ -25,6 +25,7 @@ import '../spends/spend_maths.dart' show fullSpendMonthName;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'saving_celebrations.dart';
 import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
@@ -33,13 +34,9 @@ import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
 import 'v3_did_you_put_it_in_sheet.dart';
+import 'v3_saving_celebration_page.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_savings_page_sections.dart';
-
-/// `true` for a goal whose name says it is a gift: only then does the page use
-/// the frame's gift wording ("Bought the gift?", "The gift is ready.").
-bool isV3GiftGoalName(String name) =>
-    RegExp(r'\bgift\b', caseSensitive: false).hasMatch(name);
 
 /// Green line under a reached goal (`486:24808`).
 String formatGoalReachedLine(String goalName) => isV3GiftGoalName(goalName)
@@ -121,9 +118,12 @@ class V3GoalPage extends ConsumerStatefulWidget {
   final bool? isDebugBuildOverride;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
+  /// Savings' toast host, passed when Savings opens the page.
+  final V3ToastHostState? returnToastHost;
+
   /// Test hooks. When `null`, Did you put it in and Skip use the V3.6f sheet
-  /// and writes; Mark it used, Keep it saved and All history open a debug-only
-  /// stub sheet until V3.6h.
+  /// and writes, Mark it used and Keep it saved the V3.6h writes; All history
+  /// opens a debug-only stub sheet.
   final ValueChanged<V3ComingUpSipItem>? onOpenDidYouPutItIn;
   final ValueChanged<V3ComingUpSipItem>? onSkipThisMonth;
   final ValueChanged<V3GoalMaths>? onMarkUsed;
@@ -137,6 +137,7 @@ class V3GoalPage extends ConsumerStatefulWidget {
     this.hasBottomNav = true,
     this.isDebugBuildOverride,
     this.onSelectNavPlace,
+    this.returnToastHost,
     this.onOpenDidYouPutItIn,
     this.onSkipThisMonth,
     this.onMarkUsed,
@@ -144,19 +145,23 @@ class V3GoalPage extends ConsumerStatefulWidget {
     this.onOpenAllHistory,
   });
 
+  static const String routeName = kV3GoalRouteName;
+
   static Future<void> push(
     BuildContext context, {
     required String goalId,
     bool hasBottomNav = true,
     ValueChanged<V3NavPlace>? onSelectNavPlace,
+    V3ToastHostState? returnToastHost,
   }) {
     return Navigator.of(context).push<void>(
       CupertinoPageRoute<void>(
-        settings: const RouteSettings(name: '/v3/savings/goal'),
+        settings: const RouteSettings(name: routeName),
         builder: (_) => V3GoalPage(
           goalId: goalId,
           hasBottomNav: hasBottomNav,
           onSelectNavPlace: onSelectNavPlace,
+          returnToastHost: returnToastHost,
         ),
       ),
     );
@@ -227,20 +232,40 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     );
   }
 
-  void _markUsed(BuildContext context, V3GoalMaths goal) {
+  /// Savings' toast host, so "Used. Goal closed · Undo" shows after the
+  /// goal page has gone.
+  V3ToastHostState? _returnHost(BuildContext context) =>
+      widget.returnToastHost ?? _toastHost(context);
+
+  void _markUsed(
+    BuildContext context,
+    V3GoalMaths goal,
+    V3SavingCelebrationData data,
+  ) {
     if (widget.onMarkUsed != null) {
       widget.onMarkUsed!(goal);
       return;
     }
-    unawaited(_openStub(context, 'Mark it used'));
+    unawaited(
+      markSavingGoalUsed(
+        ref: ref,
+        context: context,
+        data: data,
+        toastHost: _returnHost(context),
+      ),
+    );
   }
 
-  void _keepSaved(BuildContext context, V3GoalMaths goal) {
+  void _keepSaved(
+    BuildContext context,
+    V3GoalMaths goal,
+    V3SavingCelebrationData data,
+  ) {
     if (widget.onKeepSaved != null) {
       widget.onKeepSaved!(goal);
       return;
     }
-    unawaited(_openStub(context, 'Keep it saved'));
+    answerSavingCelebrationLater(ref: ref, context: context, data: data);
   }
 
   void _allHistory(BuildContext context) {
@@ -385,6 +410,10 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       next = open.firstOrNull;
     }
 
+    final celebration = isClosed
+        ? null
+        : ref.watch(v3SavingCelebrationCardForGoalProvider(goal.id));
+
     final body = <Widget>[];
     void add(double order, Widget w, {double gapBefore = 0}) {
       if (gapBefore > 0) body.add(SizedBox(height: gapBefore));
@@ -404,21 +433,26 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
           onSkip: () => _skip(hostContext, missed!),
         ),
       );
-    } else if (goal.isReached && !isClosed) {
+    } else if (celebration != null) {
       add(
         2,
-        V3SavingActionCard(
-          key: V3GoalPage.reachedCardKey,
-          title: formatGoalReachedCardTitle(goal.name),
-          line: 'Mark it used. Cove closes the goal and takes '
-              '${formatSavingFullAmount(goal.targetAmount)} out of Savings.',
-          primaryLabel: 'Mark it used',
-          secondaryLabel: 'Keep it saved',
-          primaryKey: V3GoalPage.markUsedKey,
-          secondaryKey: V3GoalPage.keepSavedKey,
-          onPrimary: () => _markUsed(hostContext, goal),
-          onSecondary: () => _keepSaved(hostContext, goal),
-        ),
+        celebration.isFundFull
+            ? V3SavingCelebrationCard(
+                key: V3GoalPage.reachedCardKey,
+                data: celebration,
+                toastHost: () => _returnHost(hostContext),
+              )
+            : V3SavingActionCard(
+                key: V3GoalPage.reachedCardKey,
+                title: formatGoalReachedCardTitle(goal.name),
+                line: celebration.cardBody!,
+                primaryLabel: 'Mark it used',
+                secondaryLabel: 'Keep it saved',
+                primaryKey: V3GoalPage.markUsedKey,
+                secondaryKey: V3GoalPage.keepSavedKey,
+                onPrimary: () => _markUsed(hostContext, goal, celebration),
+                onSecondary: () => _keepSaved(hostContext, goal, celebration),
+              ),
       );
     }
 

@@ -221,9 +221,13 @@ class _V3SpacedSection extends StatelessWidget {
 
 /// Dashed squircle outline for "Add a photo" and "+ New goal" (`486:24146`,
 /// `486:24414`).
-class _V3DashedOutlinePainter extends CustomPainter {
+class V3SavingDashedOutlinePainter extends CustomPainter {
   final double radius;
-  const _V3DashedOutlinePainter({required this.radius});
+  final Color color;
+  const V3SavingDashedOutlinePainter({
+    required this.radius,
+    this.color = V3Colors.midMark,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -233,7 +237,7 @@ class _V3DashedOutlinePainter extends CustomPainter {
     final path = CoveShape.border(radius, smoothing: V3Radius.smoothing)
         .getOuterPath(rect);
     final paint = Paint()
-      ..color = V3Colors.midMark
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
     const dash = V3Space.xs;
@@ -251,8 +255,8 @@ class _V3DashedOutlinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _V3DashedOutlinePainter old) =>
-      old.radius != radius;
+  bool shouldRepaint(covariant V3SavingDashedOutlinePainter old) =>
+      old.radius != radius || old.color != color;
 }
 
 /// Empty tick circle (`486:24426`, `24dp`, `1.5dp` ink) or the dashed burnt
@@ -661,12 +665,17 @@ class V3EmergencyFundSection extends StatelessWidget {
   final VoidCallback onRaise;
   final VoidCallback onKeep;
 
+  /// `false` while a celebration card on top carries the page's one burnt
+  /// button (rule 2).
+  final bool showActions;
+
   const V3EmergencyFundSection({
     super.key,
     required this.summary,
     required this.busy,
     required this.onRaise,
     required this.onKeep,
+    this.showActions = true,
   });
 
   @override
@@ -725,7 +734,7 @@ class V3EmergencyFundSection extends StatelessWidget {
           const SizedBox(height: V3Space.sheetTopPadding),
           _metaLine(explanation),
         ],
-        if (summary.shouldSuggestRaise) ...[
+        if (summary.shouldSuggestRaise && showActions) ...[
           const SizedBox(height: V3Space.sm),
           Wrap(
             spacing: V3Space.sm,
@@ -1166,7 +1175,7 @@ class _V3GoalPhotoCard extends StatelessWidget {
                     )
                   : CustomPaint(
                       painter:
-                          const _V3DashedOutlinePainter(radius: V3Radius.iconPlate),
+                          const V3SavingDashedOutlinePainter(radius: V3Radius.iconPlate),
                       child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -1366,7 +1375,7 @@ class _V3NewGoalTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: minHeight),
             child: CustomPaint(
-              painter: const _V3DashedOutlinePainter(radius: V3Radius.card),
+              painter: const V3SavingDashedOutlinePainter(radius: V3Radius.card),
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(V3Space.md),

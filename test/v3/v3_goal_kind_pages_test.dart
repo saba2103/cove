@@ -131,7 +131,10 @@ V3SavingsFixture _copy(
     );
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    V3SavingCelebrationActedNotifier.resetTestState();
+  });
 
   group('Goal page', () {
     testWidgets('on track (486:24469): numbers equal V3.6b', (tester) async {
@@ -256,10 +259,11 @@ void main() {
       expect(find.byKey(V3GoalPage.nextKey), findsNothing);
       expect(find.byKey(V3GoalPage.closeLinkKey), findsNothing);
 
-      await tester.tap(find.byKey(V3GoalPage.markUsedKey));
-      await _expectStub(tester, V3GoalPage.stubSheetKey, 'Mark it used');
+      // V3.6h: Keep it saved writes nothing and takes the card away.
       await tester.tap(find.byKey(V3GoalPage.keepSavedKey));
-      await _expectStub(tester, V3GoalPage.stubSheetKey, 'Keep it saved');
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3GoalPage.reachedCardKey), findsNothing);
+      expect(find.byKey(V3GoalPage.stubSheetKey), findsNothing);
     });
 
     test('reached wording: gift only for gift goals', () {

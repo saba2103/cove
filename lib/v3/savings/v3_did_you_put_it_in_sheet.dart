@@ -15,22 +15,19 @@ import '../income/v3_income_pickers.dart' show V3IncomeAmountField;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'saving_celebrations.dart';
 import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_put_in.dart';
 import 'saving_reminders.dart';
+import 'v3_saving_celebration_page.dart' show V3SavingCelebrations;
 import 'v3_saving_pickers.dart' show V3SavingQuietLink, showV3SavingToast;
 import 'v3_savings_page_sections.dart' show V3SavingTickCircle;
 
 /// How the Did you put it in sheet closed.
 enum V3PutInOutcome { putIn, notYet, skipped, dismissed }
-
-String _savingDateKeyToday(WidgetRef ref) {
-  final now = ref.read(homeClockNowProvider);
-  return formatSavingDateKey(DateTime(now.year, now.month, now.day));
-}
 
 /// Writes the instalment as put in by the person who tapped, with Undo
 /// (`V3.6f` item 1). When it takes the goal to its amount, the goal is marked
@@ -64,19 +61,14 @@ Future<void> putInSavingInstalment({
         );
   } catch (_) {}
 
-  SavingMutationResult? reached;
-  if (goal != null && !goal.isReached && goal.goal.reachedOn == null) {
-    final after = goal.putInPaise + savingAmountInPaise(paid);
-    if (goal.targetPaise > 0 && after >= goal.targetPaise) {
-      reached = await repo.closeGoal(
-        id: goal.id,
-        closeGoalNow: false,
-        reachedOn: _savingDateKeyToday(ref),
-        reachedPutInAmount: paiseToSavingRupees(after),
-        nowOverride: now,
-      );
-    }
-  }
+  final reached = goal == null
+      ? null
+      : await recordSavingGoalCrossing(
+          ref: ref,
+          goalId: goal.id,
+          beforePaise: goal.putInPaise,
+          afterPaise: goal.putInPaise + savingAmountInPaise(paid),
+        );
 
   if (!context.mounted && toastHost == null) return;
   showV3SavingToast(
@@ -147,6 +139,9 @@ Future<V3PutInOutcome> openDidYouPutItInSheet(
       onCompleted: (o) => Navigator.of(dialogContext).pop(o),
     ),
   );
+  if (context.mounted) {
+    V3SavingCelebrations.presentPending(context, toastHost: host);
+  }
   return result ?? V3PutInOutcome.dismissed;
 }
 

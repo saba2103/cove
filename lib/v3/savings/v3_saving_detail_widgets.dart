@@ -392,6 +392,9 @@ class V3SavingActionCard extends StatelessWidget {
   final Key? primaryKey;
   final Key? secondaryKey;
 
+  /// Draws the button labels' digits in Space Mono Cove ("Raise it to ₹8.92L").
+  final bool monoFigures;
+
   const V3SavingActionCard({
     super.key,
     required this.title,
@@ -402,6 +405,7 @@ class V3SavingActionCard extends StatelessWidget {
     required this.onSecondary,
     this.primaryKey,
     this.secondaryKey,
+    this.monoFigures = false,
   });
 
   @override
@@ -445,6 +449,7 @@ class V3SavingActionCard extends StatelessWidget {
                   key: primaryKey,
                   label: primaryLabel,
                   size: V3ButtonSize.small,
+                  monoFigures: monoFigures,
                   onPressed: onPrimary,
                 ),
                 V3Button.secondary(
@@ -452,6 +457,7 @@ class V3SavingActionCard extends StatelessWidget {
                   label: secondaryLabel,
                   size: V3ButtonSize.small,
                   outlined: true,
+                  monoFigures: monoFigures,
                   onPressed: onSecondary,
                 ),
               ],

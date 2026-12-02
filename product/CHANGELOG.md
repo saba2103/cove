@@ -7,6 +7,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 6: Savings]
 
 ### Added
+- **Phase 6 (`V3.6h`) — Savings Celebrations: Goal Reached and Fund Full (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - When a put in takes a goal to its amount, a quiet whole page opens once, from the page you were on:
+      - Goal reached (`486:26221`): your photo slot, `"GOAL REACHED · 25 JAN 2027"`, `"The gift is ready"`, `"Amma & Appa’s gift: ₹40,000 put in over 10 months."`, and `"Bought it?"` with `"Mark it used"` and `"Not yet"`.
+      - Emergency fund full (`486:26244`): `"Your emergency fund is full"`, `"₹3,00,000 put away. About a month of rent, bills, EMIs and groceries."`, and `"Go for three months?"` with `"Raise it to ₹8.92L"` and `"Keep ₹3L"`.
+    - `"Mark it used"` closes the goal, takes its money out of Savings and shows `"Used. Goal closed"` with Undo. `"Raise it to"` changes only the amount; the finish month moves.
+    - Until you answer, the same card sits on top of Savings and the goal page, after a missed saving. `"Not yet"` puts it away for good, unless the amount is raised and reached again.
+    - Never at app start and never twice: two phones offline each see it once, and nothing shows again after they sync. No sound, confetti or buzz; nothing moves with reduce motion on.
+  - *Under the Hood*:
+    - Added [`saving_celebrations.dart`](../lib/v3/savings/saving_celebrations.dart) (read model, acted-on store, `recordSavingGoalCrossing`) and [`v3_saving_celebration_page.dart`](../lib/v3/savings/v3_saving_celebration_page.dart) (presenter on `V3CelebrationQueue`, actions, top card, page).
+    - `savingGoalCrossesLine` in `saving_models.dart`. The shown-on record is the synced `reachedOn`.
+    - Wired into the Did you put it in sheet and the one-time add/edit sheet; `openAddSaving`, `openEditSaving` and `openDidYouPutItInSheet` present after the sheet closes.
+    - `resolveV3TopCard` gains `goalReached`; `V3EmergencyFundSection` gains `showActions`; `V3SavingActionCard` gains `monoFigures`; the dashed painter is public with a colour; `V3GoalPage` gains `returnToastHost` and `routeName`; the V3.6e Mark it used / Keep it saved stubs are gone.
+    - Documented in [`SAVINGS_V3.md`](./SAVINGS_V3.md) §10.
+    - Tests: [`test/v3/v3_saving_celebrations_test.dart`](../test/v3/v3_saving_celebrations_test.dart) and goldens for both celebrations and Savings with the card on top at 320/411/840. One V3.6e test updated on purpose (Keep it saved is live).
 - **Phase 6 (`V3.6g`) — Bring In What You Have (`Dec 3, 2026`)**:
   - *Outcome*:
     - A three-step sheet brings in what you already hold:

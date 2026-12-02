@@ -1,4 +1,5 @@
 export 'saving_bring_in.dart';
+export 'saving_celebrations.dart';
 export 'saving_data.dart';
 export 'saving_fixtures.dart';
 export 'saving_maths.dart';
@@ -10,6 +11,7 @@ export 'saving_sheet_helpers.dart';
 export 'v3_bring_in_sheet.dart';
 export 'v3_did_you_put_it_in_sheet.dart';
 export 'v3_goal_page.dart';
+export 'v3_saving_celebration_page.dart';
 export 'v3_saving_detail_widgets.dart';
 export 'v3_saving_kind_page.dart';
 export 'v3_saving_pickers.dart';

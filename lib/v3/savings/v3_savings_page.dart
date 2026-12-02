@@ -25,7 +25,9 @@ import 'v3_bring_in_sheet.dart' show openBringInFlow;
 import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_update_values_sheet.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
+import 'saving_celebrations.dart';
 import 'v3_goal_page.dart';
+import 'v3_saving_celebration_page.dart';
 import 'v3_saving_kind_page.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_savings_page_sections.dart';
@@ -35,6 +37,7 @@ import 'v3_savings_page_sections.dart';
 enum V3TopCardKind {
   missedPayment,
   missedSaving,
+  goalReached,
   monthEndReport,
   payday,
   statementCheck,
@@ -44,12 +47,14 @@ enum V3TopCardKind {
 V3TopCardKind? resolveV3TopCard({
   bool missedPayment = false,
   bool missedSaving = false,
+  bool goalReached = false,
   bool monthEndReport = false,
   bool payday = false,
   bool statementCheck = false,
 }) {
   if (missedPayment) return V3TopCardKind.missedPayment;
   if (missedSaving) return V3TopCardKind.missedSaving;
+  if (goalReached) return V3TopCardKind.goalReached;
   if (monthEndReport) return V3TopCardKind.monthEndReport;
   if (payday) return V3TopCardKind.payday;
   if (statementCheck) return V3TopCardKind.statementCheck;
@@ -84,6 +89,8 @@ class V3SavingsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_savings_missed_put_it_in');
   static const ValueKey<String> missedSkipKey =
       ValueKey<String>('v3_savings_missed_skip');
+  static const ValueKey<String> celebrationCardKey =
+      ValueKey<String>('v3_savings_celebration_card');
   static const ValueKey<String> savedFromPayKey =
       ValueKey<String>('v3_savings_saved_from_pay');
   static const ValueKey<String> savedFromPayBarKey =
@@ -361,6 +368,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       V3GoalPage.push(
         context,
         goalId: goalId,
+        returnToastHost: _toastHost(context),
         hasBottomNav: widget.hasBottomNav,
         onSelectNavPlace: widget.onSelectNavPlace,
       );
@@ -539,8 +547,13 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
     }
 
     final missedItem = ref.watch(v3MissedSavingItemsProvider).firstOrNull;
-    final topCard = resolveV3TopCard(missedSaving: missedItem != null);
+    final celebration = ref.watch(v3SavingCelebrationCardProvider);
+    final topCard = resolveV3TopCard(
+      missedSaving: missedItem != null,
+      goalReached: celebration != null,
+    );
     final missedLayout = topCard == V3TopCardKind.missedSaving;
+    final celebrationOnTop = topCard == V3TopCardKind.goalReached;
 
     final slivers = <Widget>[];
     void addBox(double order, Widget child, {double gapAfter = 0}) {
@@ -586,6 +599,17 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         );
       }
     } else {
+      if (celebrationOnTop) {
+        addBox(
+          1.5,
+          V3SavingCelebrationCard(
+            key: V3SavingsPage.celebrationCardKey,
+            data: celebration!,
+            toastHost: () => _toastHost(hostContext),
+          ),
+          gapAfter: V3Space.pickerSectionTop,
+        );
+      }
       addBox(
         2.0,
         V3SavedFromPaySection(
@@ -613,6 +637,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
             key: V3SavingsPage.emergencyFundKey,
             summary: ef,
             busy: _efBusy,
+            showActions: !celebrationOnTop,
             onRaise: () => _raiseEmergencyFund(hostContext, ef),
             onKeep: () => _keepEmergencyFund(hostContext, ef),
           ),
