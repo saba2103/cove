@@ -26,6 +26,7 @@
     "paper":      {"$type":"color","$value":"#ffffff","$description":"White card, floating bar surface, secondary button fill, and white text on ink (18.88:1) or burnt (5.64:1)."},
     "burnt":      {"$type":"color","$value":"#b3430f","$description":"Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1)."},
     "goodTint":   {"$type":"color","$value":"#eef4ea","$description":"Soft celebration green wash for good-tint widget cards (e.g. Bills all paid)."},
+    "burntTint":  {"$type":"color","$value":"#f3e7e1","$description":"Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1)."},
     "scrim":      {"$type":"color","$value":"#1111116B","$description":"42% ink dim backdrop behind bottom sheets and modal overlays."},
     "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."}
   },

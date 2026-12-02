@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/app_shell.dart';
 import '../../sync/providers/active_home_provider.dart';
@@ -20,6 +21,7 @@ import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
+import 'v3_bring_in_sheet.dart' show openBringInFlow;
 import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_update_values_sheet.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
@@ -109,6 +111,8 @@ class V3SavingsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_savings_tab_portfolio');
   static const ValueKey<String> newGoalTileKey =
       ValueKey<String>('v3_savings_new_goal');
+  static const ValueKey<String> bringInRowKey =
+      ValueKey<String>('v3_savings_bring_in_row');
   static const ValueKey<String> kindStripKey =
       ValueKey<String>('v3_savings_kind_strip');
   static const ValueKey<String> comingUpKey =
@@ -162,6 +166,10 @@ class V3SavingsPage extends ConsumerStatefulWidget {
   final ValueChanged<V3ComingUpSipItem>? onSkipThisMonth;
   final VoidCallback? onOpenAllHistory;
 
+  /// A toast to show once the page is up (Bring in's "Brought in" with Undo,
+  /// `V3.6g`, when Savings opens fresh on top of the sheet).
+  final CoveToastEntry? toastOnOpen;
+
   const V3SavingsPage({
     super.key,
     this.scrollController,
@@ -175,6 +183,7 @@ class V3SavingsPage extends ConsumerStatefulWidget {
     this.onOpenDidYouPutItIn,
     this.onSkipThisMonth,
     this.onOpenAllHistory,
+    this.toastOnOpen,
   });
 
   /// Pushes the Savings page with a swipe-back route (Money page "Savings"
@@ -184,6 +193,7 @@ class V3SavingsPage extends ConsumerStatefulWidget {
     bool hasBottomNav = true,
     V3SavingsTab initialTab = V3SavingsTab.goals,
     ValueChanged<V3NavPlace>? onSelectNavPlace,
+    CoveToastEntry? toastOnOpen,
   }) {
     return Navigator.of(context).push<void>(
       CupertinoPageRoute<void>(
@@ -192,6 +202,7 @@ class V3SavingsPage extends ConsumerStatefulWidget {
           hasBottomNav: hasBottomNav,
           initialTab: initialTab,
           onSelectNavPlace: onSelectNavPlace,
+          toastOnOpen: toastOnOpen,
         ),
       ),
     );
@@ -212,6 +223,19 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.scrollController ?? _fallbackScrollController;
 
   bool get _isDebugBuild => widget.isDebugBuildOverride ?? kDebugMode;
+
+  @override
+  void initState() {
+    super.initState();
+    final toast = widget.toastOnOpen;
+    if (toast != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        (_localToastHostKey.currentState ?? V3ToastHost.maybeOf(context))
+            ?.show(toast);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -307,7 +331,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       await launcher(context);
       return;
     }
-    await _openStub(context, 'Bring in what you have');
+    await openBringInFlow(context, toastHost: _toastHost(context));
   }
 
   void _openGoal(BuildContext context, V3GoalMaths goal) {
@@ -625,6 +649,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
           V3PortfolioSliver(
             holdings: portfolio.holdings,
             onOpenKind: (holding) => _openKind(hostContext, holding),
+            onBringIn: () => _openBringIn(hostContext),
           ),
         ),
       );

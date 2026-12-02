@@ -33,6 +33,8 @@ abstract final class V3Colors {
   static const Color burnt = Color(0xFFB3430F);
   /// Soft celebration green wash for good-tint widget cards (e.g. Bills all paid).
   static const Color goodTint = Color(0xFFEEF4EA);
+  /// Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1).
+  static const Color burntTint = Color(0xFFF3E7E1);
   /// 42% ink dim backdrop behind bottom sheets and modal overlays.
   static const Color scrim = Color(0x6B111111);
   /// Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink).

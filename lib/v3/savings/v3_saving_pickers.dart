@@ -108,6 +108,13 @@ class V3SavingSheetShell extends StatefulWidget {
   final VoidCallback onCloseConfirmed;
   final Widget child;
 
+  /// `false` hides the icon plate (`Bring in` steps 2 and 3 show only `<`).
+  final bool showIconPlate;
+
+  /// `false` makes `<` and system Back go one step back inside a multi-step
+  /// sheet without asking `"Discard this?"` (`V3.6g` Bring in).
+  final bool confirmDiscardOnBack;
+
   const V3SavingSheetShell({
     super.key,
     required this.iconKey,
@@ -116,6 +123,8 @@ class V3SavingSheetShell extends StatefulWidget {
     this.onBack,
     required this.onCloseConfirmed,
     required this.child,
+    this.showIconPlate = true,
+    this.confirmDiscardOnBack = true,
   });
 
   @override
@@ -144,9 +153,12 @@ class V3SavingSheetShellState extends State<V3SavingSheetShell> {
     }
   }
 
+  bool get _backSkipsPrompt =>
+      !widget.hasUnsavedInput || !widget.confirmDiscardOnBack;
+
   Future<void> _handleBackTap() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (!widget.hasUnsavedInput && widget.onBack != null) {
+    if (_backSkipsPrompt && widget.onBack != null) {
       widget.onBack!();
       return;
     }
@@ -215,7 +227,7 @@ class V3SavingSheetShellState extends State<V3SavingSheetShell> {
                   ),
                 ),
               ),
-              iconPlate,
+              if (widget.showIconPlate) iconPlate,
             ],
           );
 
@@ -255,7 +267,7 @@ class V3SavingSheetShellState extends State<V3SavingSheetShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (!widget.hasUnsavedInput && widget.onBack != null) {
+        if (_backSkipsPrompt && widget.onBack != null) {
           widget.onBack!();
           return;
         }
@@ -2586,46 +2598,6 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-/// Zero-copy dismissible stub sheet (`V3.6c` item 1) when `"Already investing?
-/// Bring it all in →"` is explicitly enabled in tests before `V3.6g` lands.
-class V3SavingEmptyStubSheet extends StatelessWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_saving_bring_in_stub_sheet');
-
-  final VoidCallback onDismiss;
-
-  const V3SavingEmptyStubSheet({
-    super.key,
-    required this.onDismiss,
-  });
-
-  static Future<void> show(BuildContext context) {
-    return V3Sheet.show<void>(
-      context: context,
-      barrierLabel: 'Dismiss stub sheet',
-      builder: (dialogContext) => V3SavingEmptyStubSheet(
-        onDismiss: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return V3Sheet(
-      key: sheetKey,
-      onDismiss: onDismiss,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onDismiss,
-        child: const SizedBox(
-          width: double.infinity,
-          height: V3Size.minTapTarget,
-        ),
       ),
     );
   }

@@ -429,7 +429,11 @@ void main() {
       }
       expect(find.byKey(V3SavingsPage.headerAddButtonKey), findsNothing);
       await tester.tap(find.byKey(V3SavingsPage.dayOneStepKey(1)));
-      await _expectStub(tester, 'Bring in what you have');
+      await tester.pumpAndSettle();
+      expect(find.byType(V3BringInSheet), findsOneWidget);
+      expect(find.text('What do you already have?'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(V3BringInSheet))).pop();
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3SavingsPage.dayOneStepKey(3)));
       await tester.pumpAndSettle();
       expect(find.byType(V3GoalSheet), findsOneWidget);

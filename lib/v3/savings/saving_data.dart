@@ -3406,6 +3406,9 @@ class SavingsRepository {
     final valuesToWrite = <LocalSavingValue>[];
     final kindsToWrite = <LocalSavingKind>[];
     final priorKindsByKey = <String, LocalSavingKind?>{};
+    // One value snapshot per kind (`V3.6g` item 3): several entries for the
+    // same kind ("Add funds one by one") share it, in first-seen order.
+    final worthPaiseByKind = <String, int>{};
 
     for (final item in items) {
       final cleanKindKey = _requireNonEmptyText(item.kindKey, 'kindKey');
@@ -3482,18 +3485,41 @@ class SavingsRepository {
       );
 
       if (cleanWorth != null) {
+        worthPaiseByKind[cleanKindKey] =
+            (worthPaiseByKind[cleanKindKey] ?? 0) +
+                savingAmountInPaise(cleanWorth);
+      }
+    }
+
+    if (worthPaiseByKind.isNotEmpty) {
+      // A kind that already has money keeps it (`V3.6g` item 4, "Add to
+      // what's there?"): the new snapshot is its worth on [onDate] plus what
+      // this run brings in, so nothing already there is replaced.
+      final existingHoldings = computeHoldingsByKind(
+        kindRows: existingKindRows,
+        entries: await db.getSavingEntries(resolvedHomeId),
+        values: await db.getSavingValues(resolvedHomeId),
+        sips: const <ResolvedSavingSip>[],
+        now: parseCommitmentDateKey(cleanOnDate),
+      );
+      final existingWorthByKind = <String, int>{
+        for (final h in existingHoldings) h.kindKey: h.worthNowPaise,
+      };
+      worthPaiseByKind.forEach((kindKey, paise) {
         valuesToWrite.add(
           LocalSavingValue(
             id: generateCoveUuid(),
             homeId: resolvedHomeId,
-            kindKey: cleanKindKey,
-            worth: cleanWorth,
+            kindKey: kindKey,
+            worth: paiseToSavingRupees(
+              paise + (existingWorthByKind[kindKey] ?? 0),
+            ),
             asOn: cleanOnDate,
             createdAt: nowUtc,
             createdBy: resolvedActor,
           ),
         );
-      }
+      });
     }
 
     final batchKey = 'saving_bring_in:$resolvedHomeId:$cleanOnDate';

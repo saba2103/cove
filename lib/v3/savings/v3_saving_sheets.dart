@@ -1448,8 +1448,6 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                   unawaited(widget.onOpenBringIn!(context));
                 } else if (bringInLauncher != null) {
                   unawaited(bringInLauncher(context));
-                } else {
-                  unawaited(V3SavingEmptyStubSheet.show(context));
                 }
               },
             ),

@@ -18,6 +18,7 @@ import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_put_in.dart';
+import 'v3_bring_in_sheet.dart' show openBringInFlow;
 
 // =============================================================================
 // 1. BASE STREAM & FILTERED TABLE PROVIDERS (`V3.6a` item 5)
@@ -658,15 +659,13 @@ final v3MoneyPageSavingsFiguresForMonthProvider =
   );
 });
 
-/// Optional launcher for `V3.6g`'s `"Bring in what you have"` 3-step flow
-/// (`"Already investing? Bring it all in →"` on `V3SavingSheet`).
-///
-/// Defaults to `null` (hidden stub in `V3.6c` per item 1) until `V3.6g` wires
-/// the real sheet.
+/// Launcher for `V3.6g`'s `"Bring in what you have"` 3-step flow (Savings
+/// day one card 01, the Portfolio tab's last row, and `"Already investing?
+/// Bring it all in →"` on `V3SavingSheet`). Tests override it.
 typedef V3BringInFlowLauncher = Future<void> Function(BuildContext context);
 
 final v3BringInFlowLauncherProvider = Provider<V3BringInFlowLauncher?>((ref) {
-  return null;
+  return (context) => openBringInFlow(context);
 });
 
 /// Deduplicated recent `'one_time'` saving entries (newest `onDate` first) for

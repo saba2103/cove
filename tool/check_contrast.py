@@ -558,6 +558,21 @@ require(
     4.5,
 )
 
+# Phase 6 (V3.6g) Bring in live growth chip: burnt on burntTint (down) and
+# goodText on goodTint (up), both small mono text (>= 4.5:1).
+require(
+    "v3 phase6 bring-in down chip: color.burnt on color.burntTint",
+    v3_rgb('color', 'burnt'),
+    v3_rgb('color', 'burntTint'),
+    4.5,
+)
+require(
+    "v3 phase6 bring-in up chip: status.goodText on color.goodTint",
+    v3_rgb('status', 'goodText'),
+    v3_rgb('color', 'goodTint'),
+    4.5,
+)
+
 
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))

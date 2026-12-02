@@ -445,7 +445,8 @@ void main() {
             find.text('Add it once. Cove counts every instalment.'),
             findsOneWidget,
           );
-          expect(find.byKey(V3SavingSheet.bringInLinkKey), findsNothing);
+          // V3.6g: the link is live.
+          expect(find.byKey(V3SavingSheet.bringInLinkKey), findsOneWidget);
 
           // Tap Save with empty amount -> inline validation error.
           await _scrollSheetTo(tester, find.byKey(V3SavingSheet.saveButtonKey));

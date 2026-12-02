@@ -67,6 +67,8 @@ class V3GalleryScreen extends StatefulWidget {
       ValueKey<String>('v3_gallery_savings_section');
   static const ValueKey<String> savingsPreviewCardKey =
       ValueKey<String>('v3_gallery_savings_preview_card');
+  static const ValueKey<String> bringInSectionKey =
+      ValueKey<String>('v3_gallery_bring_in_section');
   static const ValueKey<String> openSavingEmptyButtonKey =
       ValueKey<String>('v3_gallery_open_saving_empty');
   static const ValueKey<String> openSavingFilledButtonKey =
@@ -1635,9 +1637,157 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
                 textScale: 2.0,
               ),
             ),
+            const SizedBox(height: V3Space.lg),
+
+            // --- 7. V3.6g Bring in what you have ---
+            const V3Section(
+              key: V3GalleryScreen.bringInSectionKey,
+              label: 'Bring in what you have',
+              readout: 'V3.6g',
+            ),
+            const SizedBox(height: V3Space.sm),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: V3Space.sm,
+              children: [
+                for (final state in _bringInGalleryStates())
+                  V3Button.secondary(
+                    size: V3ButtonSize.compact,
+                    label: state.label,
+                    onPressed: () => _openGalleryCustomSheet(
+                      state.sheet,
+                      textScale: state.textScale,
+                    ),
+                  ),
+                V3Button.secondary(
+                  size: V3ButtonSize.compact,
+                  label: 'Add to what’s there?',
+                  onPressed: () => V3BringInAddToWhatsThereSheet.show(
+                    context,
+                    const V3BringInPick(
+                      kindKey: 'mutual_funds',
+                      name: 'Mutual funds',
+                      existingWorthPaise: 24250000,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+
+  /// Every Bring in state (`V3.6g` item 5); Done only shows the toast here.
+  List<({String label, Widget sheet, double textScale})>
+      _bringInGalleryStates() {
+    Future<void> commit(V3BringInSummary _) async =>
+        _triggerToast(kBringInToastMessage, onUndo: () {});
+    final drafts = V3BringInSamples.drafts(accountRef: 'gal_bank_7781');
+    V3BringInSheet one(String key, V3BringInEntryDraft d,
+            {V3BringInPick pick = V3BringInSamples.mutualFunds}) =>
+        V3BringInSheet(
+          key: ValueKey<String>('gal_bring_in_$key'),
+          initialStep: 2,
+          initialPicks: [pick],
+          initialDrafts: {pick.kindKey: [d]},
+          onCommitOverride: commit,
+        );
+    return [
+      (
+        label: 'Step 1 · none',
+        sheet: V3BringInSheet(onCommitOverride: commit),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 1 · four picked',
+        sheet: V3BringInSheet(
+          initialPicks: V3BringInSamples.picks,
+          onCommitOverride: commit,
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 2 · down, SIP',
+        sheet: V3BringInSheet(
+          initialStep: 2,
+          initialPicks: V3BringInSamples.picks,
+          initialDrafts: drafts,
+          onCommitOverride: commit,
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 2 · up',
+        sheet: one(
+          'up',
+          const V3BringInEntryDraft(
+            heldWith: 'Digital gold',
+            rawPutIn: '56,000',
+            rawWorth: '61,000',
+            stillPuttingIn: false,
+          ),
+          pick: V3BringInSamples.gold,
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 2 · level',
+        sheet: one(
+          'zero',
+          const V3BringInEntryDraft(
+            heldWith: 'Groww',
+            rawPutIn: '50,000',
+            rawWorth: '50,000',
+          ),
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 2 · PPF rate',
+        sheet: one(
+          'ppf',
+          const V3BringInEntryDraft(
+            heldWith: 'SBI',
+            rawPutIn: '70,000',
+            rawRate: '7.1',
+            maturesOn: '2035-04-01',
+          ),
+          pick: V3BringInSamples.ppf,
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 3 · down',
+        sheet: V3BringInSheet(
+          initialStep: 3,
+          initialPicks: V3BringInSamples.picks,
+          initialDrafts: drafts,
+          onCommitOverride: commit,
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 3 · up',
+        sheet: V3BringInSheet(
+          initialStep: 3,
+          initialPicks: const [V3BringInSamples.gold],
+          initialDrafts: {'gold': drafts['gold']!},
+          onCommitOverride: commit,
+        ),
+        textScale: 1.0,
+      ),
+      (
+        label: 'Step 3 · 200% text',
+        sheet: V3BringInSheet(
+          initialStep: 3,
+          initialPicks: V3BringInSamples.picks,
+          initialDrafts: drafts,
+          onCommitOverride: commit,
+        ),
+        textScale: 2.0,
+      ),
+    ];
   }
 }

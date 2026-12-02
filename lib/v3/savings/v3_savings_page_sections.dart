@@ -1431,18 +1431,44 @@ class V3PortfolioSliver extends StatelessWidget {
   final List<V3HoldingByKind> holdings;
   final ValueChanged<V3HoldingByKind> onOpenKind;
 
+  /// "Bring in what you have" row at the bottom (`V3.6g` item 4).
+  final VoidCallback? onBringIn;
+
   const V3PortfolioSliver({
     super.key,
     required this.holdings,
     required this.onOpenKind,
+    this.onBringIn,
   });
 
   @override
   Widget build(BuildContext context) {
     final shown = holdings.where((h) => h.hasMoney).toList(growable: false);
+    final rows = shown.isEmpty ? 0 : shown.length + 1;
     return SliverList.builder(
-      itemCount: shown.isEmpty ? 0 : shown.length + 1,
+      itemCount: rows + (onBringIn == null ? 0 : 1),
       itemBuilder: (context, i) {
+        if (i == rows) {
+          return V3Row(
+            key: V3SavingsPage.bringInRowKey,
+            title: 'Bring in what you have',
+            leadingIcon: V3Icons.of(
+              V3IconKey.folder,
+              size: V3Size.navIcon,
+              color: V3Colors.ink,
+              excludeFromSemantics: true,
+            ),
+            showTopSeparator: rows > 0,
+            showSeparator: false,
+            trailing: V3Icons.of(
+              V3IconKey.chevronRight,
+              size: V3Size.chevron,
+              color: V3Colors.midMark,
+              excludeFromSemantics: true,
+            ),
+            onTap: onBringIn,
+          );
+        }
         if (i == 0) {
           return Padding(
             padding: const EdgeInsets.only(bottom: V3Space.sm),

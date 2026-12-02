@@ -7,6 +7,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 6: Savings]
 
 ### Added
+- **Phase 6 (`V3.6g`) — Bring In What You Have (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - A three-step sheet brings in what you already hold:
+      - `"What do you already have?"` (`486:25903`): kind chips, `"+ New"`, and `"Next · 4 to add"` that follows the picks.
+      - One page per kind (`486:25949`): Held with, Put in so far, Worth today with the live `"−₹16,000 · −13%"` chip and the calm `"Down for now…"` line, `"Still putting in?"` with Every month, Due on, Pays from and Goal. PPF and fixed deposits ask for the rate and `"Matures on"` instead. `"Add funds one by one →"` adds another entry for the same kind.
+      - `"Here's where you stand"` (`486:26022`): what you put in, what it is worth now, the tick bar, the result, the calm line and one row per kind.
+    - Nothing is saved until `"Done · go to Savings"`. Done opens Savings with `"Brought in. Cove keeps count from today"`, and its Undo removes everything the run wrote.
+    - It opens from Savings day one, a new `"Bring in what you have"` row at the bottom of Portfolio, and `"Already investing? Bring it all in →"` on the SIP sheet.
+    - A kind that already has money asks `"Add to what's there?"` and adds to it; nothing is replaced.
+  - *Under the Hood*:
+    - `saving_bring_in.dart` (drafts, step 3 summary, `commitBringIn`) and `v3_bring_in_sheet.dart` (the sheet, the Pays from, Goal and Add-to sheets).
+    - `bringInHoldings` writes one value snapshot per kind (summing several entries) and adds the kind's existing worth.
+    - `V3SavingSheetShell` gains `showIconPlate` and `confirmDiscardOnBack`; `V3SavingsPage` gains `toastOnOpen`; `V3SavingEmptyStubSheet` is removed.
+    - New token `color.burntTint` (`#f3e7e1`) with two contrast pairs.
+    - Tests: `test/v3/v3_bring_in_test.dart` (14) and goldens for the three steps at 320/411/840. Two goldens updated on purpose: the SIP sheet now shows its link, and Portfolio has the new row.
 - **Phase 6 (`V3.6f`) — Did You Put It In, Missed Saving, Update Values & Savings Reminders (`Dec 2, 2026`)**:
   - *Outcome*:
     - The `"Did you put in ₹4,000?"` sheet (`486:25433`) has:
