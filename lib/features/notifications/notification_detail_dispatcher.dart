@@ -35,6 +35,22 @@ class NotificationDetailDispatcher {
     _lastDispatchedTime = null;
   }
 
+  static bool isAccountNotificationPayload(CoveNotificationPayload payload) {
+    final rawPayload = payload.payload;
+    final rawAccountId = rawPayload?['account_id'] as String?;
+    final eventType = payload.eventType.isNotEmpty
+        ? payload.eventType
+        : (rawPayload?['event_type'] as String?);
+    return (rawAccountId != null && rawAccountId.trim().isNotEmpty) ||
+        (eventType != null &&
+            (AccountEventTypes.all.contains(eventType) ||
+                eventType.startsWith('card_statement') ||
+                eventType.startsWith('card_bill_due') ||
+                eventType.startsWith('statement_') ||
+                eventType.startsWith('bank_top_up') ||
+                eventType.startsWith('account_')));
+  }
+
   static Future<void> openDetailForNotification(
     BuildContext context,
     WidgetRef ref,
@@ -94,6 +110,7 @@ class NotificationDetailDispatcher {
             (eventType != null &&
                 (AccountEventTypes.all.contains(eventType) ||
                     eventType.startsWith('card_statement') ||
+                    eventType.startsWith('card_bill_due') ||
                     eventType.startsWith('statement_') ||
                     eventType.startsWith('bank_top_up') ||
                     eventType.startsWith('account_')));

@@ -235,6 +235,94 @@ NotificationCopy? composeNotification(
       dueOn: dueOn,
     );
   }
+  if (event.eventType == 'card_statement_in_reminder') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    final ownerId = _extractString(p, const ['owner_user_id']);
+    if (ownerId != null &&
+        ctx.viewerUserId.isNotEmpty &&
+        ownerId != ctx.viewerUserId) {
+      return null;
+    }
+    if ((p['is_checked'] as bool?) == true) return null;
+    final cardName =
+        _extractString(p, const ['card_name', 'nickname', 'name']) ?? '';
+    if (cardName.isEmpty) return null;
+    final amount = (p['amount'] as num?)?.toDouble() ??
+        (p['cove_total'] as num?)?.toDouble() ??
+        0.0;
+    final accountId =
+        _extractString(p, const ['account_id', 'id']) ?? event.id;
+    final statementOn = _extractString(p, const ['statement_on']) ?? '';
+    return composeCardStatementInReminder(
+      cardName: cardName,
+      amount: amount,
+      currencySymbol: ctx.currencySymbol,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      accountId: accountId,
+      statementOn: statementOn,
+    );
+  }
+  if (event.eventType == 'card_bill_due_reminder') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    final ownerId = _extractString(p, const ['owner_user_id']);
+    if (ownerId != null &&
+        ctx.viewerUserId.isNotEmpty &&
+        ownerId != ctx.viewerUserId) {
+      return null;
+    }
+    final cardName =
+        _extractString(p, const ['card_name', 'nickname', 'name']) ?? '';
+    if (cardName.isEmpty) return null;
+    final amount = (p['amount'] as num?)?.toDouble() ??
+        (p['cove_total'] as num?)?.toDouble() ??
+        0.0;
+    final accountId =
+        _extractString(p, const ['account_id', 'id']) ?? event.id;
+    final payByOn = _extractString(p, const ['pay_by_on', 'due_on']) ?? '';
+    return composeCardBillDueReminder(
+      cardName: cardName,
+      amount: amount,
+      currencySymbol: ctx.currencySymbol,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      accountId: accountId,
+      payByOn: payByOn,
+    );
+  }
+  if (event.eventType == 'bank_top_up_reminder') {
+    if (_isPrivatePayload(p, ctx)) return null;
+    final ownerId = _extractString(p, const ['owner_user_id']);
+    if (ownerId != null &&
+        ctx.viewerUserId.isNotEmpty &&
+        ownerId != ctx.viewerUserId) {
+      return null;
+    }
+    final accountLabel =
+        _extractString(p, const ['account_label', 'display_label', 'name']) ??
+            '';
+    final monthName =
+        _extractString(p, const ['month_name', 'month_label', 'month']) ?? '';
+    if (accountLabel.isEmpty || monthName.isEmpty) return null;
+    final autoDebitCount = (p['auto_debit_count'] as num?)?.toInt() ?? 0;
+    final amount = (p['amount'] as num?)?.toDouble() ??
+        (p['keep_in_here'] as num?)?.toDouble() ??
+        0.0;
+    final accountId =
+        _extractString(p, const ['account_id', 'id']) ?? event.id;
+    final monthKey = _extractString(p, const ['month_key', 'month']) ?? '';
+    return composeBankTopUpReminder(
+      accountLabel: accountLabel,
+      monthName: monthName,
+      autoDebitCount: autoDebitCount,
+      amount: amount,
+      currencySymbol: ctx.currencySymbol,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      accountId: accountId,
+      monthKey: monthKey,
+    );
+  }
 
   // §3: Anything the user did themselves on another device -> never sent.
   if (ctx.createdByViewer) return null;
@@ -972,6 +1060,127 @@ NotificationCopy? composePaydayGiveItAJobNotification({
     eventId: monthKey,
     homeId: homeId,
     eventType: 'payday_give_it_a_job',
+  );
+}
+
+/// Local 24-hour clock hour (`9` = `9:00 AM`) at which card statement-in,
+/// card bill-due, and bank top-up reminders fire (`V3.5f` item 4).
+const int kAccountReminderHour = 9;
+
+/// Composes the calm reminder on the day after a card's statement closing day
+/// (`V3.5f` item 4 & `04-states-and-reminders.md` line 45 — Ancy confirms
+/// wording):
+/// - `"<Card>'s statement is in. Does Cove's ₹26,872 match?"`
+///
+/// Sent only to the card's owner. Returns `null` when [amount] is zero or
+/// negative (`"none when the amount is zero"`).
+NotificationCopy? composeCardStatementInReminder({
+  required String cardName,
+  required double amount,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String accountId = '',
+  String statementOn = '',
+}) {
+  if (!amount.isFinite || (amount * 100.0).round() <= 0) return null;
+  final cleanCard = cardName.trim().isNotEmpty ? cardName.trim() : 'Card';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
+  final eventKey =
+      statementOn.isNotEmpty ? '${accountId}_$statementOn' : accountId;
+  return NotificationCopy(
+    title: cleanHome,
+    body: "$cleanCard's statement is in. Does Cove's $amountText match?",
+    batchKey: null,
+    groupKey: NotificationModule.subscriptions,
+    batchLine: null,
+    canStartCard: true,
+    eventId: eventKey,
+    homeId: homeId,
+    eventType: 'card_statement_in_reminder',
+  );
+}
+
+/// Composes the calm reminder on the day before a card's pay-by date (`V3.5f`
+/// item 4 — Ancy confirms wording):
+/// - `"<Card>'s bill is due tomorrow · ₹26,872"`
+///
+/// Sent only to the card's owner. Calm voice (`05-copy.md`): no `"overdue"`,
+/// no `"late"`, no long dashes, and Indian grouping via [formatCoveAmount].
+/// Returns `null` when [amount] is zero or negative.
+NotificationCopy? composeCardBillDueReminder({
+  required String cardName,
+  required double amount,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String accountId = '',
+  String payByOn = '',
+}) {
+  if (!amount.isFinite || (amount * 100.0).round() <= 0) return null;
+  final cleanCard = cardName.trim().isNotEmpty ? cardName.trim() : 'Card';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
+  final eventKey = payByOn.isNotEmpty ? '${accountId}_$payByOn' : accountId;
+  return NotificationCopy(
+    title: cleanHome,
+    body: "$cleanCard's bill is due tomorrow · $amountText",
+    batchKey: null,
+    groupKey: NotificationModule.subscriptions,
+    batchLine: null,
+    canStartCard: true,
+    eventId: eventKey,
+    homeId: homeId,
+    eventType: 'card_bill_due_reminder',
+  );
+}
+
+/// Composes the calm bank top-up reminder on a bank account's `topUpDay`
+/// (`V3.5f` item 4 & `486:34200` — Ancy confirms wording):
+/// - `"Top up Bank ··7781 for November's 19 auto-debits · ₹1,14,459"`
+/// - Singular: `"Top up Bank ··2290 for November's 1 auto-debit · ₹16,511"`
+///
+/// Sent only to the bank account's owner using `V3.5a`'s `"Keep in here"`
+/// amount (SIPs excluded). Returns `null` when [autoDebitCount] is `<= 0` or
+/// [amount] is zero (`"none when the amount is zero"`).
+NotificationCopy? composeBankTopUpReminder({
+  required String accountLabel,
+  required String monthName,
+  required int autoDebitCount,
+  required double amount,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String accountId = '',
+  String monthKey = '',
+}) {
+  if (autoDebitCount <= 0 ||
+      !amount.isFinite ||
+      (amount * 100.0).round() <= 0) {
+    return null;
+  }
+  final cleanAccount =
+      accountLabel.trim().isNotEmpty ? accountLabel.trim() : 'Account';
+  final cleanMonth =
+      monthName.trim().isNotEmpty ? monthName.trim() : 'this month';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
+  final countWord = autoDebitCount == 1 ? 'auto-debit' : 'auto-debits';
+  final eventKey = monthKey.isNotEmpty ? '${accountId}_$monthKey' : accountId;
+  return NotificationCopy(
+    title: cleanHome,
+    body: "Top up $cleanAccount for $cleanMonth's $autoDebitCount $countWord · $amountText",
+    batchKey: null,
+    groupKey: NotificationModule.subscriptions,
+    batchLine: null,
+    canStartCard: true,
+    eventId: eventKey,
+    homeId: homeId,
+    eventType: 'bank_top_up_reminder',
   );
 }
 

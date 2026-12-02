@@ -289,4 +289,82 @@ abstract final class V3AccountPageHelpers {
     return 'Cove can’t see the balance. '
         'It reminds you to top up on the ${formatAccountDayOrdinal(clamped)}.';
   }
+
+  // ---------------------------------------------------------------------------
+  // STATEMENT CHECK CARD, SHEET & CHECKED LINE (`V3.5f` items 1–3; `486:34087`,
+  // `486:34128`)
+  // ---------------------------------------------------------------------------
+
+  /// Confirmation toast message after `"It matches"` (`V3.5f` item 2:
+  /// `"Saved. Checked · Undo"`).
+  static const String kStatementCheckedToastMessage = 'Saved. Checked';
+
+  /// Formats the headline on the card-page Statement Check card (`486:34089`:
+  /// `"The 12 Oct statement is in."`).
+  static String formatStatementCheckCardTitle(CardCycleWindow cycle) =>
+      'The ${cycle.statementDateLabel} statement is in.';
+
+  /// Formats the body line on the card-page Statement Check card (`486:34090`:
+  /// `"Cove has ₹26,872 for it. Does it match?"`).
+  static String formatStatementCheckCardBody({
+    required double total,
+    String currencySymbol = '₹',
+  }) {
+    final formatted = formatAccountRupees(
+      total,
+      symbol: currencySymbol,
+      compact: false,
+    );
+    return 'Cove has $formatted for it. Does it match?';
+  }
+
+  /// Formats the heading on the Statement Check sheet (`486:34189`:
+  /// `"HDFC Regalia, 12 Oct"`).
+  static String formatStatementCheckSheetTitle({
+    required LocalAccount card,
+    required CardCycleWindow cycle,
+  }) {
+    final nick = card.nickname.trim();
+    final name = nick.isNotEmpty
+        ? nick
+        : formatAccountDisplayLabel(
+            nickname: card.nickname,
+            last4: card.last4,
+          );
+    return '$name, ${cycle.statementDateLabel}';
+  }
+
+  /// Formats the small green `"Checked"` line replacing the Statement Check
+  /// card once a check is settled (`V3.5f` item 3):
+  /// - Matched directly: `"12 Oct statement checked · matched"`
+  /// - Fixed after `'off'`: `"12 Oct statement checked · something was off, fixed"`
+  static String formatStatementCheckedLine({
+    required String statementDateLabel,
+    required bool wasOffFixed,
+  }) {
+    final suffix = wasOffFixed ? 'something was off, fixed' : 'matched';
+    return '$statementDateLabel statement checked · $suffix';
+  }
+
+  /// Resolves the small `"Checked"` line for [details] when its most recent
+  /// past statement cycle is settled with `result == 'matches'`, or `null` when
+  /// no settled check applies (`V3.5f` items 1 & 3).
+  static String? resolveCardStatementCheckedLine(V3CardCycleDetails details) {
+    if (details.card.closedAt != null || details.isStatementIn) {
+      return null;
+    }
+    final status = details.statementInStatus;
+    final check = status.existingCheck;
+    final cycle = status.statementCycle;
+    if (check == null || cycle == null) {
+      return null;
+    }
+    if (check.result != StatementCheckResult.matches.wireValue) {
+      return null;
+    }
+    return formatStatementCheckedLine(
+      statementDateLabel: cycle.statementDateLabel,
+      wasOffFixed: isStatementCheckOffFixed(check),
+    );
+  }
 }

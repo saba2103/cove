@@ -29,6 +29,7 @@ import 'account_providers.dart';
 import 'account_sheet_helpers.dart';
 import 'v3_account_pickers.dart';
 import 'v3_account_sheets.dart';
+import 'v3_statement_check_sheet.dart';
 
 /// Builder signature for the Statement Check card slot on [V3CardPage]
 /// (`486:34087`; hidden slot in `V3.5e`, wired in `V3.5f`).
@@ -442,12 +443,22 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
     final spends = resolvedCycle.spends;
     final totalRows = emis.length + spends.length;
 
-    final Widget? statementSlotWidget =
-        (!isStopped &&
-                resolvedDetails.isStatementIn &&
-                widget.statementCheckSlotBuilder != null)
+    final checkedLine = isStopped
+        ? null
+        : V3AccountPageHelpers.resolveCardStatementCheckedLine(resolvedDetails);
+
+    Widget? statementSlotWidget;
+    var statementSlotTopPadding = V3Space.pageMargin;
+    if (!isStopped) {
+      if (resolvedDetails.isStatementIn) {
+        statementSlotWidget = widget.statementCheckSlotBuilder != null
             ? widget.statementCheckSlotBuilder!(hostContext, resolvedDetails)
-            : null;
+            : V3StatementCheckCard(details: resolvedDetails);
+      } else if (checkedLine != null) {
+        statementSlotTopPadding = V3Space.cardPadding;
+        statementSlotWidget = V3StatementCheckedLine(text: checkedLine);
+      }
+    }
 
     return V3Scaffold.slivers(
       key: V3CardPage.pageKey,
@@ -487,14 +498,14 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
           ),
         ),
 
-        // 2. Hidden Statement Check slot (`486:34087` & `V3.5e` item 2; wired in `V3.5f`)
+        // 2. Statement Check card (`486:34087`) OR small `"Checked"` line (`V3.5f` items 1 & 3)
         SliverToBoxAdapter(
           child: KeyedSubtree(
             key: V3CardPage.statementCheckSlotKey,
             child: statementSlotWidget == null
                 ? const SizedBox.shrink()
                 : Padding(
-                    padding: const EdgeInsets.only(top: V3Space.pageMargin),
+                    padding: EdgeInsets.only(top: statementSlotTopPadding),
                     child: Semantics(
                       sortKey: const OrdinalSortKey(3.0),
                       container: true,

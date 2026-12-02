@@ -382,6 +382,7 @@ class AccountsController {
   static Map<String, dynamic> encodeStatementCheckPayload({
     required LocalStatementCheck check,
     required String homeId,
+    bool restoreExactId = false,
   }) {
     return <String, dynamic>{
       'id': check.id,
@@ -396,6 +397,8 @@ class AccountsController {
       'result': check.result,
       'checked_at': check.checkedAt.toUtc().toIso8601String(),
       'checked_by': check.checkedBy,
+      if (isStatementCheckOffFixed(check)) 'was_off_fixed': true,
+      if (restoreExactId) 'restore_exact_id': true,
     };
   }
 
@@ -1434,8 +1437,25 @@ class AccountsController {
       accountId,
       targetCycle.statementOnKey,
     );
-    final checkId = existingCheck?.id ??
-        ((id != null && id.trim().isNotEmpty) ? id.trim() : generateCoveUuid());
+    final String checkId;
+    if (existingCheck != null) {
+      final priorWasOff =
+          existingCheck.result == StatementCheckResult.off.wireValue ||
+              isStatementCheckOffFixedId(existingCheck.id);
+      if (result == StatementCheckResult.matches &&
+          priorWasOff &&
+          !isStatementCheckOffFixedId(existingCheck.id)) {
+        checkId = '$kStatementCheckOffFixedIdPrefix${existingCheck.id}';
+      } else {
+        checkId = existingCheck.id;
+      }
+    } else if (id != null && id.trim().isNotEmpty) {
+      checkId = id.trim();
+    } else if (result == StatementCheckResult.off) {
+      checkId = '$kStatementCheckOffFixedIdPrefix${generateCoveUuid()}';
+    } else {
+      checkId = generateCoveUuid();
+    }
     final entityKey =
         'statement_check:${accountId}_${targetCycle.statementOnKey}';
     final actorId = _resolveActorId();
@@ -1497,6 +1517,7 @@ class AccountsController {
             payload: encodeStatementCheckPayload(
               check: restored,
               homeId: homeId,
+              restoreExactId: true,
             ),
             timestampUtc: undoNow,
             actorId: undoActor,

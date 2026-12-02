@@ -13,6 +13,7 @@ import '../../core/theme/cove_tokens.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../sync/sync_engine.dart';
+import '../../v3/accounts/account_reminders.dart';
 import '../../v3/commitments/commitment_backfill.dart';
 import '../../v3/commitments/commitment_reminders.dart';
 import '../profile/preferences_controller.dart';
@@ -633,11 +634,15 @@ class NotificationService {
 
   final Set<String> _scheduledTonightKeys = <String>{};
   final Map<String, DateTime> _scheduledCommitmentReminders = <String, DateTime>{};
+  final Map<String, ({DateTime scheduledAt, String body})>
+      _scheduledAccountReminders =
+      <String, ({DateTime scheduledAt, String body})>{};
 
   @visibleForTesting
   void clearScheduledReminderTracking() {
     _scheduledTonightKeys.clear();
     _scheduledCommitmentReminders.clear();
+    _scheduledAccountReminders.clear();
   }
 
   /// Schedules one calm local reminder at [kMissedPaymentTonightReminderHour]
@@ -847,6 +852,130 @@ class NotificationService {
       } catch (e) {
         debugPrint(
           '[NotificationService] Error scheduling commitment reminder (${plan.tag}): $e',
+        );
+      }
+    }
+    return scheduled;
+  }
+
+  /// Cancels any scheduled statement-in reminder for `(accountId, statementOn)`
+  /// once the card's statement is checked (`V3.5f` item 4).
+  Future<void> cancelCardStatementInReminder({
+    required String accountId,
+    required String statementOn,
+  }) async {
+    final tag = cardStatementInReminderTag(accountId, statementOn);
+    _scheduledAccountReminders.remove(tag);
+    if (kIsWeb ||
+        (notificationSink == null && !_localNotificationsInitialized)) {
+      return;
+    }
+    try {
+      await _sink.cancel(
+        id: accountReminderNotificationId(tag),
+        tag: tag,
+      );
+    } catch (e) {
+      debugPrint(
+        '[NotificationService] Error cancelling card statement reminder ($tag): $e',
+      );
+    }
+  }
+
+  /// Synchronizes calm card statement-in (`statementDate + 1 day` @ 9 AM),
+  /// card bill-due (`payByDate - 1 day` @ 9 AM), and bank top-up (`topUpDay` @
+  /// 9 AM) local reminders for [viewerUserId] (`V3.5f` item 4).
+  ///
+  /// Cancels previously scheduled reminders when muted in Notification settings,
+  /// turned off in Reminders settings (`LocalCheckinReminders` or individual
+  /// [AccountReminderPreferences]), stopped, zero-amount, or already checked.
+  Future<List<RenderedNotification>> syncAccountReminders({
+    required Iterable<LocalAccount> accounts,
+    Iterable<LocalStatementCheck> checks = const <LocalStatementCheck>[],
+    Iterable<LocalExpense> expenses = const <LocalExpense>[],
+    Iterable<LocalSubscription> subscriptions = const <LocalSubscription>[],
+    Iterable<LocalCommitmentPayment> payments =
+        const <LocalCommitmentPayment>[],
+    required String viewerUserId,
+    String? partnerUserId,
+    String? homeCreatorId,
+    required DateTime now,
+    Duration? timeZoneOffset,
+    String? homeId,
+    String homeName = 'Home',
+    String? currencySymbol,
+    AccountReminderPreferences? preferencesOverride,
+    bool allowInferredDueDay = true,
+  }) async {
+    if (kIsWeb) return const <RenderedNotification>[];
+
+    final gate = await _commitmentReminderGate(homeId: homeId);
+    final acctPrefs = preferencesOverride ??
+        await AccountReminderPreferences.load(pipeline.sharedPreferences);
+    final resolvedSymbol =
+        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+
+    final plans = evaluateAccountRemindersForViewer(
+      accounts: accounts,
+      checks: checks,
+      expenses: expenses,
+      subscriptions: subscriptions,
+      payments: payments,
+      now: now,
+      viewerUserId: viewerUserId,
+      partnerUserId: partnerUserId,
+      homeCreatorId: homeCreatorId,
+      remindersEnabled: gate.remindersEnabled,
+      commitmentsNotificationsMuted: gate.muted,
+      preferences: acctPrefs,
+      allowInferredDueDay: allowInferredDueDay,
+      onlyFutureFromNow: true,
+      homeName: homeName,
+      currencySymbol: resolvedSymbol,
+      timeZoneOffset: timeZoneOffset,
+    );
+
+    final desiredTags = <String>{for (final p in plans) p.tag};
+    final staleTags = _scheduledAccountReminders.keys
+        .where((t) => !desiredTags.contains(t))
+        .toList(growable: false);
+    for (final tag in staleTags) {
+      _scheduledAccountReminders.remove(tag);
+      try {
+        await _sink.cancel(
+          id: accountReminderNotificationId(tag),
+          tag: tag,
+        );
+      } catch (_) {}
+    }
+
+    final scheduled = <RenderedNotification>[];
+    for (final plan in plans) {
+      final prev = _scheduledAccountReminders[plan.tag];
+      if (prev != null &&
+          prev.scheduledAt == plan.scheduledAt &&
+          prev.body == plan.copy.body) {
+        continue;
+      }
+      try {
+        final rendered = await pipeline.scheduleLocalReminder(
+          copy: plan.copy,
+          scheduledAt: plan.scheduledAt,
+          idOverride: plan.notificationId,
+          tag: plan.tag,
+          color: CoveTokens.light.accentFill,
+          payload: plan.toPayloadMap(),
+        );
+        if (rendered != null) {
+          _scheduledAccountReminders[plan.tag] = (
+            scheduledAt: plan.scheduledAt,
+            body: plan.copy.body,
+          );
+          scheduled.add(rendered);
+        }
+      } catch (e) {
+        debugPrint(
+          '[NotificationService] Error scheduling account reminder (${plan.tag}): $e',
         );
       }
     }

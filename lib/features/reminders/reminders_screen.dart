@@ -7,11 +7,22 @@ import '../../core/widgets/cove_empty_state.dart';
 import '../../core/widgets/cove_grouped_list.dart';
 import '../../core/widgets/cove_pill_button.dart';
 import '../../core/widgets/cove_pill_input.dart';
+import '../../core/widgets/cove_row.dart';
 import '../../core/widgets/cove_toggle_switch.dart';
+import '../../v3/accounts/account_providers.dart';
+import '../../v3/accounts/account_reminders.dart';
+import '../../v3/shell/v3_shell_flag.dart';
 import 'reminder_controller.dart';
 import 'reminder_models.dart';
 
 class RemindersScreen extends ConsumerWidget {
+  static const ValueKey<String> cardStatementReminderRowKey =
+      ValueKey<String>('v3_reminder_row_card_statement_in');
+  static const ValueKey<String> cardBillDueReminderRowKey =
+      ValueKey<String>('v3_reminder_row_card_bill_due');
+  static const ValueKey<String> bankTopUpReminderRowKey =
+      ValueKey<String>('v3_reminder_row_bank_top_up');
+
   const RemindersScreen({super.key});
 
   static const double _kRowHorizontalPadding =
@@ -25,6 +36,8 @@ class RemindersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cv = context.cv;
     final reminders = ref.watch(checkinRemindersProvider);
+    final isV3Shell = ref.watch(v3ShellProvider);
+    final accountReminderPrefs = ref.watch(accountReminderPreferencesProvider);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final isScaled = textScale > 1.0;
 
@@ -253,6 +266,115 @@ class RemindersScreen extends ConsumerWidget {
                 label: '+ Add Another Reminder',
                 variant: CoveButtonVariant.secondary,
                 onPressed: () => _showAddReminderSheet(context, ref),
+              ),
+            ],
+            if (isV3Shell) ...[
+              const SizedBox(height: CoveSpace.section),
+              Text(
+                'ACCOUNTS AND CARDS',
+                style: CoveType.capsPage.copyWith(color: cv.textSecondary),
+              ),
+              const SizedBox(height: CoveSpace.sm),
+              CoveGroupedCard(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: CoveSpace.md,
+                    ),
+                    child: CoveRow(
+                      key: cardStatementReminderRowKey,
+                      title: 'Card statements',
+                      subtitle: 'Day after a card’s statement day',
+                      trailing: CoveToggleSwitch(
+                        value: accountReminderPrefs.cardStatementInEnabled,
+                        onChanged: (val) async {
+                          await ref
+                              .read(accountReminderPreferencesProvider.notifier)
+                              .setKindEnabled(
+                                AccountReminderKind.cardStatementIn,
+                                val,
+                              );
+                          if (ref.context.mounted) {
+                            await syncActiveHomeAccountReminders(ref);
+                          }
+                        },
+                      ),
+                      onTap: () async {
+                        await ref
+                            .read(accountReminderPreferencesProvider.notifier)
+                            .toggleKind(AccountReminderKind.cardStatementIn);
+                        if (ref.context.mounted) {
+                          await syncActiveHomeAccountReminders(ref);
+                        }
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: CoveSpace.md,
+                    ),
+                    child: CoveRow(
+                      key: cardBillDueReminderRowKey,
+                      title: 'Card bills due',
+                      subtitle: 'Day before a card’s pay-by date',
+                      trailing: CoveToggleSwitch(
+                        value: accountReminderPrefs.cardBillDueEnabled,
+                        onChanged: (val) async {
+                          await ref
+                              .read(accountReminderPreferencesProvider.notifier)
+                              .setKindEnabled(
+                                AccountReminderKind.cardBillDue,
+                                val,
+                              );
+                          if (ref.context.mounted) {
+                            await syncActiveHomeAccountReminders(ref);
+                          }
+                        },
+                      ),
+                      onTap: () async {
+                        await ref
+                            .read(accountReminderPreferencesProvider.notifier)
+                            .toggleKind(AccountReminderKind.cardBillDue);
+                        if (ref.context.mounted) {
+                          await syncActiveHomeAccountReminders(ref);
+                        }
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: CoveSpace.md,
+                    ),
+                    child: CoveRow(
+                      key: bankTopUpReminderRowKey,
+                      title: 'Bank top-ups',
+                      subtitle: 'On each bank account’s top-up day',
+                      isLast: true,
+                      trailing: CoveToggleSwitch(
+                        value: accountReminderPrefs.bankTopUpEnabled,
+                        onChanged: (val) async {
+                          await ref
+                              .read(accountReminderPreferencesProvider.notifier)
+                              .setKindEnabled(
+                                AccountReminderKind.bankTopUp,
+                                val,
+                              );
+                          if (ref.context.mounted) {
+                            await syncActiveHomeAccountReminders(ref);
+                          }
+                        },
+                      ),
+                      onTap: () async {
+                        await ref
+                            .read(accountReminderPreferencesProvider.notifier)
+                            .toggleKind(AccountReminderKind.bankTopUp);
+                        if (ref.context.mounted) {
+                          await syncActiveHomeAccountReminders(ref);
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: CoveSpace.section),

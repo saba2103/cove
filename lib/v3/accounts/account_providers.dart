@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/auth_controller.dart';
+import '../../features/notifications/notification_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
+import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
@@ -12,6 +14,7 @@ import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import 'account_maths.dart';
+import 'account_reminders.dart';
 
 // =============================================================================
 // 1. BASE STREAM & FILTERED LIST PROVIDERS (`V3.5a` item 6)
@@ -664,3 +667,41 @@ final v3AccountChipsProvider = Provider.family<List<V3AccountChipEntry>,
     selectedAccountId: args.selectedAccountId,
   );
 });
+
+/// Synchronizes scheduled local account & card reminders for the active viewer
+/// (`V3.5f` item 4). Safe no-op in isolated tests without a live DB/service.
+Future<void> syncActiveHomeAccountReminders(WidgetRef ref) async {
+  try {
+    final homeId = ref.read(activeHomeIdProvider);
+    if (homeId == null || homeId.isEmpty) return;
+    final header = ref.read(v3HomeHeaderProvider);
+    final authUserId = ref.read(authProvider).value?.id;
+    final creatorId = ref.read(v3SafeActiveHomeCreatorIdProvider);
+    final viewerUserId = header.currentUserId ?? authUserId ?? creatorId ?? '';
+    if (viewerUserId.isEmpty) return;
+    final partnerUserId =
+        header.partnerUserId ?? ref.read(partnerProfileProvider).userId;
+    final homeName = ref.read(activeHomeProvider).value?.name ?? 'Home';
+    final symbol = ref.read(currencyPreferenceProvider).symbol;
+    final now = ref.read(homeClockNowProvider);
+    final tzOffset = ref.read(homeTimeZoneOffsetProvider);
+    final prefs = ref.read(accountReminderPreferencesProvider);
+
+    await ref.read(notificationServiceProvider).syncAccountReminders(
+          accounts: ref.read(v3FilteredAccountsProvider),
+          checks: ref.read(v3FilteredStatementChecksProvider),
+          expenses: ref.read(_v3AccountsFilteredExpensesProvider),
+          subscriptions: ref.read(v3FilteredSubscriptionsProvider),
+          payments: ref.read(v3FilteredCommitmentPaymentsProvider),
+          viewerUserId: viewerUserId,
+          partnerUserId: partnerUserId,
+          homeCreatorId: creatorId,
+          now: now,
+          timeZoneOffset: tzOffset,
+          homeId: homeId,
+          homeName: homeName,
+          currencySymbol: symbol,
+          preferencesOverride: prefs,
+        );
+  } catch (_) {}
+}

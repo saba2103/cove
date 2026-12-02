@@ -79,6 +79,29 @@ enum StatementCheckResult {
   }
 }
 
+/// Prefix carried on `LocalStatementChecks.id` whenever a statement check went
+/// through `'off'` before being fixed and confirmed as `'matches'` (`V3.5f`
+/// items 2 & 3: `"12 Oct statement checked · something was off, fixed"`),
+/// preserving the flag across SQLite, two-device sync, `.covebackup`, and
+/// fixtures without altering schema v18.
+const String kStatementCheckOffFixedIdPrefix = 'off_';
+
+/// Returns `true` when [checkId] carries [kStatementCheckOffFixedIdPrefix].
+bool isStatementCheckOffFixedId(String? checkId) =>
+    checkId != null && checkId.startsWith(kStatementCheckOffFixedIdPrefix);
+
+/// Strips [kStatementCheckOffFixedIdPrefix] from [checkId] if present.
+String stripStatementCheckOffFixedIdPrefix(String checkId) =>
+    checkId.startsWith(kStatementCheckOffFixedIdPrefix)
+        ? checkId.substring(kStatementCheckOffFixedIdPrefix.length)
+        : checkId;
+
+/// Returns `true` when [check] is a `'matches'` record that replaced a prior
+/// `'off'` check after the user added missing spend(s) (`V3.5f` items 2 & 3).
+bool isStatementCheckOffFixed(LocalStatementCheck check) =>
+    check.result == StatementCheckResult.matches.wireValue &&
+    isStatementCheckOffFixedId(check.id);
+
 /// UI chip context determining which account kinds are eligible (`V3.5a` item 6
 /// & `V3.5b`–`V3.5d`).
 enum AccountChipPlace {
@@ -771,17 +794,23 @@ CardStatementInStatus evaluateCardStatementIn({
   if (matchingCheck.result == StatementCheckResult.off.wireValue &&
       expenses != null) {
     final checkedUtc = matchingCheck.checkedAt.toUtc();
-    final hasNewerSpend = expenses.any((exp) {
-      if (exp.isTransfer || exp.accountRef != card.id) return false;
+    var cycleSpendCount = 0;
+    var hasNewerSpend = false;
+    for (final exp in expenses) {
+      if (exp.isTransfer || exp.accountRef != card.id) continue;
+      if (moneyAmountInPaise(exp.amount) <= 0) continue;
       final alignedExp = alignCommitmentDateZone(
         exp.expenseDate,
         now: today,
         timeZoneOffset: timeZoneOffset,
       );
-      return lastCycle.containsDate(alignedExp) &&
-          exp.createdAt.toUtc().isAfter(checkedUtc);
-    });
-    if (hasNewerSpend) {
+      if (!lastCycle.containsDate(alignedExp)) continue;
+      cycleSpendCount++;
+      if (exp.createdAt.toUtc().isAfter(checkedUtc)) {
+        hasNewerSpend = true;
+      }
+    }
+    if (hasNewerSpend || cycleSpendCount != matchingCheck.spendCount) {
       return CardStatementInStatus(
         isIn: true,
         statementCycle: lastCycle,

@@ -203,7 +203,10 @@ class CoveNotificationPayload {
     if (eventType.startsWith('subscription_') ||
         eventType == 'commitment_advance_reminder' ||
         eventType == 'commitment_due_today_reminder' ||
-        eventType == 'missed_payment_tonight_reminder') {
+        eventType == 'missed_payment_tonight_reminder' ||
+        eventType == 'card_statement_in_reminder' ||
+        eventType == 'card_bill_due_reminder' ||
+        eventType == 'bank_top_up_reminder') {
       return NotificationModule.subscriptions;
     }
     if (eventType.startsWith('habit_')) return NotificationModule.habits;

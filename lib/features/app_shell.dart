@@ -586,7 +586,13 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   void _navigateToPayload(CoveNotificationPayload payload) {
-    _navigateToModule(payload.module);
+    if (ref.read(v3ShellProvider) &&
+        NotificationDetailDispatcher.isAccountNotificationPayload(payload)) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _handleSeatTap('more');
+    } else {
+      _navigateToModule(payload.module);
+    }
     NotificationDetailDispatcher.openDetailForNotification(
       context,
       ref,

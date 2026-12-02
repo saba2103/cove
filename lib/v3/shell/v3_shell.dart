@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../accounts/account_providers.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/v3_home.dart';
 import '../money/v3_money_page.dart';
@@ -96,6 +97,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
           ref: ref,
         );
       }
+      syncActiveHomeAccountReminders(ref);
     }
   }
 

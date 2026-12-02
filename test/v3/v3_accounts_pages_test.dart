@@ -650,14 +650,14 @@ void main() {
     });
 
     testWidgets(
-        '2. Card page renders statement schedule, hidden Statement Check slot + stub, cycle EMIs & spends newest-first, Edit sheet, and Spend/Loan navigation',
+        '2. Card page renders statement schedule, Statement Check slot, cycle EMIs & spends newest-first, Edit sheet, and Spend/Loan navigation',
         (tester) async {
       final fixture = V3AccountFixtures.today();
       await withClock(Clock.fixed(fixture.now), () async {
         await _pumpFixtureApp(
           tester,
           fixture: fixture,
-          size: const Size(393, 1200),
+          size: const Size(393, 1400),
           home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
         );
 
@@ -673,13 +673,14 @@ void main() {
         expect(find.text('12 Nov'), findsOneWidget);
         expect(find.text('In 22 days.', findRichText: true), findsOneWidget);
 
-        // Statement Check slot is hidden (`0` height) in V3.5e by default:
+        // Statement Check slot renders `V3StatementCheckCard` in V3.5f when `isStatementIn`:
         final slotFinder = find.byKey(
           V3CardPage.statementCheckSlotKey,
           skipOffstage: false,
         );
         expect(slotFinder, findsOneWidget);
-        expect(tester.getSize(slotFinder).height, 0.0);
+        expect(tester.getSize(slotFinder).height, greaterThan(0.0));
+        expect(find.byKey(V3StatementCheckCard.cardKey), findsOneWidget);
 
         // Cycle total equals V3.5a's `computeCardCycleSummary`:
         final regalia = fixture.accountById(V3AccountFixture.cardRegaliaId)!;

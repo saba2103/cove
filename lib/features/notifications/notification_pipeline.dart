@@ -18,6 +18,7 @@ import '../../sync/crypto/sodium_crypto_service.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/encryption_service.dart';
 import '../../sync/key_management/home_key_store.dart';
+import '../../v3/accounts/account_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_batcher.dart';
 import 'notification_copy.dart';
@@ -592,6 +593,13 @@ class NotificationPipeline {
     if (copy.groupKey == NotificationModule.subscriptions &&
         await _areHomeRemindersDisabled(copy.homeId)) {
       return null;
+    }
+    if (AccountReminderKind.tryFromEventType(copy.eventType) != null) {
+      final acctPrefs =
+          await AccountReminderPreferences.load(sharedPreferences);
+      if (!acctPrefs.isEventTypeEnabled(copy.eventType)) {
+        return null;
+      }
     }
 
     final notificationId = idOverride ??

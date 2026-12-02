@@ -498,6 +498,7 @@ class V3AddFlow extends StatefulWidget {
   final DateTime? anchor;
   final V3AddType? initialType;
   final LocalExpense? initialRepeatExpense;
+  final V3SpendStep2Draft? initialSpendStep2Draft;
   final V3ToastHostState? toastHost;
   final VoidCallback? onNavigateToSpends;
 
@@ -506,6 +507,7 @@ class V3AddFlow extends StatefulWidget {
     this.anchor,
     this.initialType,
     this.initialRepeatExpense,
+    this.initialSpendStep2Draft,
     this.toastHost,
     this.onNavigateToSpends,
   });
@@ -516,6 +518,7 @@ class V3AddFlow extends StatefulWidget {
     DateTime? anchor,
     V3AddType? initialType,
     LocalExpense? initialRepeatExpense,
+    V3SpendStep2Draft? initialSpendStep2Draft,
     VoidCallback? onNavigateToSpends,
   }) {
     final capturedToastHost = V3ToastHost.maybeOf(context);
@@ -534,6 +537,7 @@ class V3AddFlow extends StatefulWidget {
         anchor: anchor,
         initialType: initialType,
         initialRepeatExpense: initialRepeatExpense,
+        initialSpendStep2Draft: initialSpendStep2Draft,
         toastHost: capturedToastHost,
         onNavigateToSpends: resolvedNavigateToSpends,
       ),
@@ -554,6 +558,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
   @override
   void initState() {
     super.initState();
+    _spendStep2Draft = widget.initialSpendStep2Draft;
     if (widget.initialRepeatExpense != null) {
       _page = _V3AddRoutePage.addAgainSpend;
       _repeatExpense = widget.initialRepeatExpense;

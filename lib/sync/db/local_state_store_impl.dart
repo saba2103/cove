@@ -2902,10 +2902,57 @@ class LocalStateStoreImpl implements LocalStateStore {
     final emiCount =
         ((payload['emi_count'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
     final incomingId = (payload['id'] as String?)?.trim();
-    final effectiveId = existingRow?.id ??
-        ((incomingId != null && incomingId.isNotEmpty)
-            ? incomingId
-            : 'sc_${accountId}_$statementOn');
+    final restoreExactId = payload['restore_exact_id'] == true;
+    final payloadWasOffFixed = payload['was_off_fixed'] == true ||
+        (incomingId != null && isStatementCheckOffFixedId(incomingId));
+
+    if (existingRow != null) {
+      final String nextId;
+      if (restoreExactId && incomingId != null && incomingId.isNotEmpty) {
+        nextId = incomingId;
+      } else {
+        final priorWasOff =
+            existingRow.result == StatementCheckResult.off.wireValue ||
+                isStatementCheckOffFixedId(existingRow.id);
+        final markFixed = resultObj == StatementCheckResult.matches &&
+            (priorWasOff || payloadWasOffFixed);
+        if (markFixed && !isStatementCheckOffFixedId(existingRow.id)) {
+          nextId = '$kStatementCheckOffFixedIdPrefix${existingRow.id}';
+        } else {
+          nextId = existingRow.id;
+        }
+      }
+
+      await (db.update(db.localStatementChecks)
+            ..where(
+              (t) =>
+                  t.accountId.equals(accountId) &
+                  t.statementOn.equals(statementOn),
+            ))
+          .write(
+            LocalStatementChecksCompanion(
+              id: Value(nextId),
+              cycleFrom: Value(cycleFrom),
+              cycleTo: Value(cycleTo),
+              coveTotal: Value(cleanTotal),
+              spendCount: Value(spendCount),
+              emiCount: Value(emiCount),
+              result: Value(resultObj.wireValue),
+              checkedAt: Value(checkedAt),
+              checkedBy: Value(checkedBy),
+            ),
+          );
+      return;
+    }
+
+    var effectiveId = (incomingId != null && incomingId.isNotEmpty)
+        ? incomingId
+        : 'sc_${accountId}_$statementOn';
+    if (resultObj == StatementCheckResult.matches &&
+        payloadWasOffFixed &&
+        !isStatementCheckOffFixedId(effectiveId)) {
+      effectiveId = '$kStatementCheckOffFixedIdPrefix$effectiveId';
+    }
 
     await db.into(db.localStatementChecks).insertOnConflictUpdate(
           LocalStatementChecksCompanion.insert(
