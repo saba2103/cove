@@ -20,6 +20,8 @@ import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
+import 'v3_did_you_put_it_in_sheet.dart';
+import 'v3_update_values_sheet.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
 import 'v3_goal_page.dart';
 import 'v3_saving_kind_page.dart';
@@ -150,9 +152,9 @@ class V3SavingsPage extends ConsumerStatefulWidget {
   final V3SavingsTab initialTab;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  /// Hooks for later prompts (V3.6f sheets). `onOpenGoal` / `onOpenKind`
-  /// default to pushing the V3.6e goal and kind pages; the rest open a
-  /// debug-only stub sheet when `null`.
+  /// Test hooks. When `null`: goal and kind push the V3.6e pages, Update
+  /// values, Did you put it in and Skip use the V3.6f sheets and writes, and
+  /// All history opens a debug-only stub sheet.
   final ValueChanged<String>? onOpenGoal;
   final ValueChanged<String>? onOpenKind;
   final VoidCallback? onOpenUpdateValues;
@@ -344,7 +346,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenUpdateValues!();
       return;
     }
-    unawaited(_openStub(context, 'Update values'));
+    unawaited(openUpdateValuesSheet(context, toastHost: _toastHost(context)));
   }
 
   void _openDidYouPutItIn(BuildContext context, V3ComingUpSipItem item) {
@@ -352,7 +354,9 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenDidYouPutItIn!(item);
       return;
     }
-    unawaited(_openStub(context, 'Did you put it in'));
+    unawaited(
+      openDidYouPutItInSheet(context, item: item, toastHost: _toastHost(context)),
+    );
   }
 
   void _skipThisMonth(BuildContext context, V3ComingUpSipItem item) {
@@ -360,7 +364,14 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onSkipThisMonth!(item);
       return;
     }
-    unawaited(_openStub(context, 'Skip this month'));
+    unawaited(
+      skipSavingInstalment(
+        ref: ref,
+        context: context,
+        item: item,
+        toastHost: _toastHost(context),
+      ),
+    );
   }
 
   void _openAllHistory(BuildContext context) {
@@ -503,7 +514,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       );
     }
 
-    final missedItem = comingUp.missedThisMonthItems.firstOrNull;
+    final missedItem = ref.watch(v3MissedSavingItemsProvider).firstOrNull;
     final topCard = resolveV3TopCard(missedSaving: missedItem != null);
     final missedLayout = topCard == V3TopCardKind.missedSaving;
 

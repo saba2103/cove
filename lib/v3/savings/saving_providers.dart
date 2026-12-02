@@ -6,6 +6,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -16,6 +17,7 @@ import '../spends/spend_providers.dart';
 import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
+import 'saving_put_in.dart';
 
 // =============================================================================
 // 1. BASE STREAM & FILTERED TABLE PROVIDERS (`V3.6a` item 5)
@@ -688,3 +690,51 @@ final v3RepeatableOneTimeSavingsProvider =
   }
   return List<LocalSavingEntry>.unmodifiable(repeatable);
 });
+
+/// Every missed by-you SIP instalment, oldest first (`V3.6f` item 2). The
+/// missed-saving card shows the first; the next takes its place once acted on.
+final v3MissedSavingItemsProvider = Provider<List<V3ComingUpSipItem>>((ref) {
+  return computeMissedSavingItems(
+    sips: ref.watch(v3SavingSipsProvider),
+    payments: ref.watch(v3FilteredCommitmentPaymentsProvider),
+    entries: ref.watch(v3FilteredSavingEntriesProvider),
+    goals: ref.watch(v3FilteredSavingGoalRowsProvider),
+    now: ref.watch(homeClockNowProvider),
+  );
+});
+
+/// The instalment of SIP [subscriptionId] due on [dueOn] as of now, for a
+/// notification tap (`V3.6f` item 4), or `null` when the SIP is gone.
+V3ComingUpSipItem? findSavingSipItem(
+  WidgetRef ref, {
+  required String subscriptionId,
+  required String dueOn,
+}) {
+  if (!isValidCommitmentDateKey(dueOn)) return null;
+  final sip = ref
+      .read(v3SavingSipsProvider)
+      .where((s) => s.subscriptionId == subscriptionId)
+      .firstOrNull;
+  if (sip == null) return null;
+  final now = ref.read(homeClockNowProvider);
+  final today = DateTime(now.year, now.month, now.day);
+  final thisMonth = formatSavingMonthKey(today);
+  final goals = ref.read(v3FilteredSavingGoalRowsProvider);
+  return buildSavingSipItemForMonth(
+    sip: sip,
+    month: dueOn.substring(0, 7),
+    todayKey: formatSavingDateKey(today),
+    thisMonth: thisMonth,
+    nextMonth: addCommitmentMonths(thisMonth, 1),
+    paymentByKey: <String, LocalCommitmentPayment>{
+      for (final p in ref.read(v3FilteredCommitmentPaymentsProvider))
+        '${p.subscriptionId}|${p.dueOn}': p,
+    },
+    sipEntryByKey: <String, LocalSavingEntry>{
+      for (final e in ref.read(v3FilteredSavingEntriesProvider))
+        if (e.subscriptionRef != null && e.dueOn != null)
+          '${e.subscriptionRef}|${e.dueOn}': e,
+    },
+    goalNameById: <String, String>{for (final g in goals) g.id: g.name},
+  );
+}

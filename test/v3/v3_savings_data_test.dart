@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/backup/backup_crypto.dart';
 import 'package:cove/features/backup/backup_snapshot_service.dart';
+import 'package:cove/features/notifications/notification_copy.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
 import 'package:cove/sync/crypto/sodium_crypto_service.dart';
 import 'package:cove/sync/db/app_database.dart';
@@ -2066,6 +2067,259 @@ void main() {
         overrideContainer.read(v3SavingsGoalsProvider).single.id,
         'custom_g',
       );
+    });
+  });
+
+  group('V3.6f: a put in and a skip travel to the partner', () {
+    test('two devices: Saba puts in October and skips September; Ancy sees the same months, no missed card, and the goal-reached notice says who', () async {
+      final dbSaba = AppDatabase(NativeDatabase.memory());
+      final dbAncy = AppDatabase(NativeDatabase.memory());
+      addTearDown(dbSaba.close);
+      addTearDown(dbAncy.close);
+      await _seedHome(dbSaba);
+      await _seedHome(dbAncy);
+      final crypto = SodiumCryptoService();
+      final key = crypto.generateHomeKey();
+      final keysSaba = HomeKeyStore();
+      await keysSaba.saveKey('home_1', key);
+      final c = _buildContainer(db: dbSaba, keyStore: keysSaba, crypto: crypto);
+      addTearDown(c.dispose);
+      final repo = c.read(savingsRepositoryProvider);
+
+      await repo.addGoal(
+        id: 'goal_gift',
+        name: 'Amma & Appa’s gift',
+        targetAmount: 8000,
+        startedOn: '2026-08-01',
+        nowOverride: DateTime.utc(2026, 8, 1, 9),
+      );
+      await repo.addSip(
+        subscriptionId: 'sip_gift',
+        name: 'Gold SIP',
+        kindKey: 'gold',
+        heldWith: '',
+        amount: 4000,
+        dueDay: 25,
+        howItGoesIn: SavingHowItGoesIn.byYou,
+        whoPutsIn: SavingPutInBy.both,
+        startsOn: '2026-08-25',
+        goalRef: 'goal_gift',
+        nowOverride: DateTime.utc(2026, 8, 1, 9, 5),
+      );
+      await repo.recordSipInstalmentPutIn(
+        subscriptionId: 'sip_gift',
+        dueOn: '2026-08-25',
+        putInBy: SavingPutInBy.you,
+        nowOverride: DateTime.utc(2026, 8, 25, 9),
+      );
+      await repo.recordSipInstalmentSkipped(
+        subscriptionId: 'sip_gift',
+        dueOn: '2026-09-25',
+        nowOverride: DateTime.utc(2026, 9, 26, 9),
+      );
+      await repo.recordSipInstalmentPutIn(
+        subscriptionId: 'sip_gift',
+        dueOn: '2026-10-25',
+        putInBy: SavingPutInBy.you,
+        nowOverride: DateTime.utc(2026, 10, 25, 9),
+      );
+      await repo.closeGoal(
+        id: 'goal_gift',
+        closeGoalNow: false,
+        reachedOn: '2026-10-25',
+        reachedPutInAmount: 8000,
+        nowOverride: DateTime.utc(2026, 10, 25, 9, 1),
+      );
+
+      await _relayEncryptedOutbox(
+        fromDb: dbSaba,
+        toStore: LocalStateStoreImpl(dbAncy),
+        crypto: crypto,
+        homeKey: key,
+      );
+
+      for (final db in [dbSaba, dbAncy]) {
+        final aug = await db.getCommitmentPaymentByDueOn('sip_gift', '2026-08-25');
+        final sep = await db.getCommitmentPaymentByDueOn('sip_gift', '2026-09-25');
+        final oct = await db.getCommitmentPaymentByDueOn('sip_gift', '2026-10-25');
+        expect(aug?.state, 'paid');
+        expect(sep?.state, 'skipped');
+        expect(oct?.state, 'paid');
+        expect(await db.getSavingEntryBySipDueOn('sip_gift', '2026-09-25'), isNull);
+        expect(
+          (await db.getSavingEntryBySipDueOn('sip_gift', '2026-10-25'))?.putInBy,
+          'you',
+        );
+        expect((await db.getSavingGoalById('goal_gift'))?.reachedOn, '2026-10-25');
+      }
+
+      // Ancy's phone: no missed card for the skipped month.
+      final subs = await dbAncy.getSubscriptions('home_1');
+      final plans = await dbAncy.getSavingPlansForHome('home_1');
+      final sips = resolveAllSavingSips(subscriptions: subs, plans: plans);
+      final missed = computeMissedSavingItems(
+        sips: sips,
+        payments: await dbAncy.getCommitmentPaymentsForHome('home_1'),
+        entries: await dbAncy.getSavingEntries('home_1'),
+        goals: await dbAncy.getSavingGoals('home_1'),
+        now: DateTime(2026, 10, 26, 10),
+      );
+      expect(missed, isEmpty);
+
+      // The goal-reached event carries the amount; Ancy's copy says who.
+      final reachedRow = (await (dbSaba.select(dbSaba.localOutboxEvents)
+                ..where((t) => t.eventType.equals('saving_goal_reached')))
+              .get())
+          .single;
+      final plain = jsonDecode(
+        await crypto.decrypt(
+          payload: crypto.deserializeFromTransportString(reachedRow.encryptedPayload),
+          homeKey: key,
+        ),
+      ) as Map<String, dynamic>;
+      expect(plain['put_in_amount'], 8000);
+      final ctxAncy = NotificationContext(
+        partnerName: 'Saba',
+        homeName: 'Our Cove',
+        currencySymbol: '₹',
+        today: DateTime(2026, 10, 25),
+        viewerUserId: 'user_ancy',
+      );
+      final copy = composeNotification(
+        DecryptedEvent(
+          id: reachedRow.id,
+          homeId: 'home_1',
+          eventType: 'saving_goal_reached',
+          actorId: 'user_saba',
+          payload: plain,
+        ),
+        ctxAncy,
+      );
+      expect(copy?.body, 'Amma & Appa’s gift is ready. Saba put in the last of the ₹8,000.');
+      // Saba's own event never notifies Saba's other phone.
+      expect(
+        composeNotification(
+          DecryptedEvent(
+            eventType: 'saving_goal_reached',
+            actorId: 'user_saba',
+            payload: plain,
+          ),
+          NotificationContext(
+            partnerName: 'Ancy',
+            homeName: 'Our Cove',
+            currencySymbol: '₹',
+            today: DateTime(2026, 10, 25),
+            viewerUserId: 'user_saba',
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('a v18 phone receiving a put in, a skip and a goal reached keeps its SIP months and ignores the rest', () async {
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final schema18 = await verifier.schemaAt(18);
+      final db18 = v18.DatabaseAtV18(schema18.newConnection());
+      final t1 = DateTime.utc(2026, 9, 1).millisecondsSinceEpoch ~/ 1000;
+      await db18.into(db18.localHomes).insert(
+            v18.LocalHomesCompanion.insert(
+              id: 'home_1',
+              name: 'Our Cove',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: t1,
+              createdBy: 'user_saba',
+            ),
+          );
+      await db18.into(db18.localSubscriptions).insert(
+            v18.LocalSubscriptionsCompanion.insert(
+              id: 'sav_1',
+              homeId: 'home_1',
+              name: 'Gold SIP',
+              amount: 4000.0,
+              nextBillingDate:
+                  DateTime.utc(2026, 10, 25).millisecondsSinceEpoch ~/ 1000,
+              category: const Value('SIP'),
+              createdAt: t1,
+            ),
+          );
+
+      final dbSaba = AppDatabase(NativeDatabase.memory());
+      addTearDown(dbSaba.close);
+      await _seedHome(dbSaba);
+      await dbSaba.into(dbSaba.localSubscriptions).insert(
+            LocalSubscriptionsCompanion.insert(
+              id: 'sav_1',
+              homeId: 'home_1',
+              name: 'Gold SIP',
+              amount: 4000.0,
+              nextBillingDate: DateTime.utc(2026, 10, 25),
+              category: const Value('SIP'),
+              createdAt: DateTime.utc(2026, 9, 1),
+            ),
+          );
+      final crypto = SodiumCryptoService();
+      final key = crypto.generateHomeKey();
+      final keys = HomeKeyStore();
+      await keys.saveKey('home_1', key);
+      final c = _buildContainer(db: dbSaba, keyStore: keys, crypto: crypto);
+      addTearDown(c.dispose);
+      final repo = c.read(savingsRepositoryProvider);
+      await repo.addGoal(
+        id: 'goal_gift',
+        name: 'Gift',
+        targetAmount: 4000,
+        nowOverride: DateTime.utc(2026, 9, 2),
+      );
+      await repo.recordSipInstalmentSkipped(
+        subscriptionId: 'sav_1',
+        dueOn: '2026-09-25',
+        nowOverride: DateTime.utc(2026, 9, 26),
+      );
+      await repo.recordSipInstalmentPutIn(
+        subscriptionId: 'sav_1',
+        dueOn: '2026-10-25',
+        nowOverride: DateTime.utc(2026, 10, 25, 9),
+      );
+      await repo.closeGoal(
+        id: 'goal_gift',
+        closeGoalNow: false,
+        reachedOn: '2026-10-25',
+        reachedPutInAmount: 4000,
+        nowOverride: DateTime.utc(2026, 10, 25, 9, 1),
+      );
+
+      final outbox = await (dbSaba.select(dbSaba.localOutboxEvents)
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          .get();
+      for (final row in outbox) {
+        final plain = jsonDecode(
+          await crypto.decrypt(
+            payload: crypto.deserializeFromTransportString(row.encryptedPayload),
+            homeKey: key,
+          ),
+        ) as Map<String, dynamic>;
+        await _applyEventAsSimulatedV18Store(
+          db18: db18,
+          eventId: row.id,
+          homeId: row.homeId,
+          eventType: row.eventType,
+          payload: plain,
+          timestamp: row.createdAt,
+          authorId: row.actorId,
+        );
+      }
+      await db18.close();
+
+      final appV18 = _SimulatedAppDatabaseAtV18(schema18.newConnection());
+      addTearDown(appV18.close);
+      final pays = await appV18.getCommitmentPaymentsForHome('home_1');
+      expect(
+        pays.firstWhere((p) => p.dueOn == '2026-09-25').state,
+        'skipped',
+      );
+      expect(pays.firstWhere((p) => p.dueOn == '2026-10-25').state, 'paid');
+      expect(await appV18.select(appV18.localSubscriptions).get(), hasLength(1));
     });
   });
 }

@@ -19,6 +19,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/encryption_service.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../v3/accounts/account_reminders.dart';
+import '../../v3/savings/saving_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_batcher.dart';
 import 'notification_copy.dart';
@@ -598,6 +599,13 @@ class NotificationPipeline {
       final acctPrefs =
           await AccountReminderPreferences.load(sharedPreferences);
       if (!acctPrefs.isEventTypeEnabled(copy.eventType)) {
+        return null;
+      }
+    }
+    if (SavingReminderKind.tryFromEventType(copy.eventType) != null) {
+      final savingPrefs =
+          await SavingReminderPreferences.load(sharedPreferences);
+      if (!savingPrefs.isEventTypeEnabled(copy.eventType)) {
         return null;
       }
     }

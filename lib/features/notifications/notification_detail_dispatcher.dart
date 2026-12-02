@@ -9,6 +9,12 @@ import '../../v3/accounts/account_label_format.dart';
 import '../../v3/accounts/v3_accounts_and_cards_page.dart';
 import '../../v3/commitments/v3_did_you_pay_sheet.dart';
 import '../../v3/home/v3_home_actions.dart';
+import '../../v3/savings/saving_providers.dart' show findSavingSipItem;
+import '../../v3/savings/saving_reminders.dart';
+import '../../v3/savings/v3_did_you_put_it_in_sheet.dart';
+import '../../v3/savings/v3_goal_page.dart';
+import '../../v3/savings/v3_saving_kind_page.dart';
+import '../../v3/savings/v3_update_values_sheet.dart';
 import '../../v3/shell/v3_shell.dart';
 import '../app_shell.dart';
 import '../auth/auth_controller.dart';
@@ -108,6 +114,12 @@ class NotificationDetailDispatcher {
       if (isBatch) {
         return;
       }
+    }
+
+    if (ref.read(v3ShellProvider) && isSavingNotificationPayload(payload)) {
+      if (!context.mounted) return;
+      await _openSavingTarget(context, ref, payload, rawPayload, delay: delay);
+      return;
     }
 
     final rawAccountId = rawPayload?['account_id'] as String?;
@@ -345,6 +357,69 @@ class NotificationDetailDispatcher {
 
         case NotificationModule.activity:
         case NotificationModule.home:
+          break;
+      }
+    } finally {
+      _isOpening = false;
+    }
+  }
+
+  /// Savings taps (`V3.6f` item 4). The shell has already pushed the Savings
+  /// page; this opens the sheet or page on top of it:
+  /// - SIP day and "Not yet": the Did you put it in sheet for that instalment.
+  /// - Auto-debit "1 day before": the goal page (or the kind page).
+  /// - Update values: the Update values sheet.
+  /// - Goal reached: the goal page.
+  static Future<void> _openSavingTarget(
+    BuildContext context,
+    WidgetRef ref,
+    CoveNotificationPayload payload,
+    Map<String, dynamic>? rawPayload, {
+    required Duration delay,
+  }) async {
+    final eventType = payload.eventType.isNotEmpty
+        ? payload.eventType
+        : (rawPayload?['event_type'] as String? ?? '');
+    final subId = rawPayload?['subscription_id'] as String?;
+    final dueOn = rawPayload?['due_on'] as String?;
+    final goalId = (rawPayload?['goal_id'] as String?) ??
+        (eventType == SavingReminderKind.goalReached.eventType
+            ? (rawPayload?['id'] as String?)
+            : null);
+    final kindKey = rawPayload?['kind_key'] as String?;
+    final dedupeKey = 'saving:$eventType:${subId ?? goalId ?? ''}:${dueOn ?? ''}';
+    final now = clock.now();
+    if (_isOpening && _lastDispatchedEntityId == dedupeKey) return;
+    if (_lastDispatchedEntityId == dedupeKey &&
+        _lastDispatchedTime != null &&
+        now.difference(_lastDispatchedTime!) <
+            const Duration(milliseconds: 1500)) {
+      return;
+    }
+    _isOpening = true;
+    _lastDispatchedEntityId = dedupeKey;
+    _lastDispatchedTime = now;
+    try {
+      if (delay > Duration.zero) await Future.delayed(delay);
+      if (!context.mounted) return;
+      final kind = SavingReminderKind.tryFromEventType(eventType);
+      switch (kind) {
+        case SavingReminderKind.sipDue:
+        case SavingReminderKind.sipNotYet:
+          if (subId == null || dueOn == null) return;
+          final item = findSavingSipItem(ref, subscriptionId: subId, dueOn: dueOn);
+          if (item == null || item.isPutIn || item.isSkipped) return;
+          await openDidYouPutItInSheet(context, item: item);
+        case SavingReminderKind.updateValues:
+          await openUpdateValuesSheet(context);
+        case SavingReminderKind.sipAdvance:
+        case SavingReminderKind.goalReached:
+          if (goalId != null) {
+            await V3GoalPage.push(context, goalId: goalId);
+          } else if (kindKey != null) {
+            await V3SavingKindPage.push(context, kindKey: kindKey);
+          }
+        case null:
           break;
       }
     } finally {

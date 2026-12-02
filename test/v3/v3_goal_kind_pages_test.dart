@@ -43,6 +43,7 @@ class _RecordingRepo extends Fake implements SavingsRepository {
     String? usedOn,
     DateTime? closedAt,
     bool closeGoalNow = true,
+    num? reachedPutInAmount,
     DateTime? nowOverride,
   }) async {
     closed.add(id);
@@ -92,6 +93,13 @@ Widget _kind(String key) =>
     V3SavingKindPage(kindKey: key, isDebugBuildOverride: true);
 
 String _full(num v) => formatSavingFullAmount(v.toDouble());
+
+Future<void> _expectSheet(WidgetTester tester, Key sheetKey) async {
+  await tester.pumpAndSettle();
+  expect(find.byKey(sheetKey), findsOneWidget);
+  Navigator.of(tester.element(find.byKey(sheetKey))).pop();
+  await tester.pumpAndSettle();
+}
 
 Future<void> _expectStub(WidgetTester tester, Key stubKey, String title) async {
   await tester.pumpAndSettle();
@@ -173,9 +181,9 @@ void main() {
       expect(find.text('On the day, 9 AM'), findsOneWidget);
       expect(find.text('Used the money? Close the goal →'), findsOneWidget);
 
-      // The tick link opens Did you put it in (stub until V3.6f).
+      // The tick link opens Did you put it in (V3.6f).
       await tester.tap(find.byKey(V3GoalPage.tickLinkKey));
-      await _expectStub(tester, V3GoalPage.stubSheetKey, 'Did you put it in');
+      await _expectSheet(tester, V3DidYouPutItInSheet.sheetKey);
       await tester.tap(find.byKey(V3GoalPage.allHistoryKey));
       await _expectStub(tester, V3GoalPage.stubSheetKey, 'History');
     });
@@ -217,9 +225,7 @@ void main() {
       handle.dispose();
 
       await tester.tap(find.byKey(V3SavingsPage.missedPutItInKey));
-      await _expectStub(tester, V3GoalPage.stubSheetKey, 'Did you put it in');
-      await tester.tap(find.byKey(V3SavingsPage.missedSkipKey));
-      await _expectStub(tester, V3GoalPage.stubSheetKey, 'Skip this month');
+      await _expectSheet(tester, V3DidYouPutItInSheet.sheetKey);
     });
 
     testWidgets('reached (486:24808)', (tester) async {
@@ -481,7 +487,7 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(find.byKey(V3SavingKindPage.updateKey));
-      await _expectStub(tester, V3SavingKindPage.stubSheetKey, 'Update values');
+      await _expectSheet(tester, V3UpdateValuesSheet.sheetKey);
     });
 
     testWidgets('rate kind, PPF: worked out from the rate', (tester) async {

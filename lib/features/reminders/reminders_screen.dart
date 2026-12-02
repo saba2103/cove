@@ -11,6 +11,8 @@ import '../../core/widgets/cove_row.dart';
 import '../../core/widgets/cove_toggle_switch.dart';
 import '../../v3/accounts/account_providers.dart';
 import '../../v3/accounts/account_reminders.dart';
+import '../../v3/savings/saving_reminder_sync.dart';
+import '../../v3/savings/saving_reminders.dart';
 import '../../v3/shell/v3_shell_flag.dart';
 import 'reminder_controller.dart';
 import 'reminder_models.dart';
@@ -22,6 +24,12 @@ class RemindersScreen extends ConsumerWidget {
       ValueKey<String>('v3_reminder_row_card_bill_due');
   static const ValueKey<String> bankTopUpReminderRowKey =
       ValueKey<String>('v3_reminder_row_bank_top_up');
+  static const ValueKey<String> savingSipReminderRowKey =
+      ValueKey<String>('v3_reminder_row_saving_sip');
+  static const ValueKey<String> savingValuesReminderRowKey =
+      ValueKey<String>('v3_reminder_row_saving_values');
+  static const ValueKey<String> savingGoalReachedReminderRowKey =
+      ValueKey<String>('v3_reminder_row_saving_goal_reached');
 
   const RemindersScreen({super.key});
 
@@ -38,6 +46,7 @@ class RemindersScreen extends ConsumerWidget {
     final reminders = ref.watch(checkinRemindersProvider);
     final isV3Shell = ref.watch(v3ShellProvider);
     final accountReminderPrefs = ref.watch(accountReminderPreferencesProvider);
+    final savingReminderPrefs = ref.watch(savingReminderPreferencesProvider);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final isScaled = textScale > 1.0;
 
@@ -377,9 +386,74 @@ class RemindersScreen extends ConsumerWidget {
                 ],
               ),
             ],
+            if (isV3Shell) ...[
+              const SizedBox(height: CoveSpace.section),
+              Text(
+                'SAVINGS',
+                style: CoveType.capsPage.copyWith(color: cv.textSecondary),
+              ),
+              const SizedBox(height: CoveSpace.sm),
+              CoveGroupedCard(
+                children: [
+                  _savingRow(
+                    ref,
+                    key: savingSipReminderRowKey,
+                    title: 'SIP days',
+                    subtitle: 'On the day a by-you SIP is due',
+                    value: savingReminderPrefs.sipEnabled,
+                    set: (n, v) => n.setSipEnabled(v),
+                  ),
+                  _savingRow(
+                    ref,
+                    key: savingValuesReminderRowKey,
+                    title: 'Update values',
+                    subtitle: 'Once a month, on the day you chose',
+                    value: savingReminderPrefs.valuesEnabled,
+                    set: (n, v) => n.setValuesEnabled(v),
+                  ),
+                  _savingRow(
+                    ref,
+                    key: savingGoalReachedReminderRowKey,
+                    title: 'Goals reached',
+                    subtitle: 'When a goal has all its money',
+                    value: savingReminderPrefs.goalReachedEnabled,
+                    set: (n, v) => n.setGoalReachedEnabled(v),
+                    isLast: true,
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: CoveSpace.section),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _savingRow(
+    WidgetRef ref, {
+    required Key key,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required Future<void> Function(SavingReminderPreferencesNotifier n, bool v)
+        set,
+    bool isLast = false,
+  }) {
+    Future<void> apply(bool v) async {
+      await set(ref.read(savingReminderPreferencesProvider.notifier), v);
+      if (ref.context.mounted) await syncActiveHomeSavingReminders(ref);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: CoveSpace.md),
+      child: CoveRow(
+        key: key,
+        title: title,
+        subtitle: subtitle,
+        isLast: isLast,
+        trailing: CoveToggleSwitch(value: value, onChanged: apply),
+        onTap: () => apply(!value),
       ),
     );
   }

@@ -32,6 +32,7 @@ import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
+import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_savings_page_sections.dart';
 
@@ -120,8 +121,9 @@ class V3GoalPage extends ConsumerStatefulWidget {
   final bool? isDebugBuildOverride;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  /// Hooks for V3.6f (Did you put it in, skip) and V3.6h (mark it used). When
-  /// `null`, a debug-only stub sheet opens instead.
+  /// Test hooks. When `null`, Did you put it in and Skip use the V3.6f sheet
+  /// and writes; Mark it used, Keep it saved and All history open a debug-only
+  /// stub sheet until V3.6h.
   final ValueChanged<V3ComingUpSipItem>? onOpenDidYouPutItIn;
   final ValueChanged<V3ComingUpSipItem>? onSkipThisMonth;
   final ValueChanged<V3GoalMaths>? onMarkUsed;
@@ -205,7 +207,9 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       widget.onOpenDidYouPutItIn!(item);
       return;
     }
-    unawaited(_openStub(context, 'Did you put it in'));
+    unawaited(
+      openDidYouPutItInSheet(context, item: item, toastHost: _toastHost(context)),
+    );
   }
 
   void _skip(BuildContext context, V3ComingUpSipItem item) {
@@ -213,7 +217,14 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       widget.onSkipThisMonth!(item);
       return;
     }
-    unawaited(_openStub(context, 'Skip this month'));
+    unawaited(
+      skipSavingInstalment(
+        ref: ref,
+        context: context,
+        item: item,
+        toastHost: _toastHost(context),
+      ),
+    );
   }
 
   void _markUsed(BuildContext context, V3GoalMaths goal) {
@@ -358,7 +369,8 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     V3ComingUpSipItem? missed;
     V3ComingUpSipItem? next;
     if (!isClosed && !goal.isReached) {
-      missed = comingUp.missedThisMonthItems
+      missed = ref
+          .watch(v3MissedSavingItemsProvider)
           .where((i) => i.goalId == goal.id)
           .firstOrNull;
       final open = [...comingUp.thisMonthItems, ...comingUp.nextMonthItems]

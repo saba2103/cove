@@ -7,6 +7,45 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 6: Savings]
 
 ### Added
+- **Phase 6 (`V3.6f`) — Did You Put It In, Missed Saving, Update Values & Savings Reminders (`Dec 2, 2026`)**:
+  - *Outcome*:
+    - The `"Did you put in ₹4,000?"` sheet (`486:25433`) has:
+      - The `"THIS GOAL SO FAR"` month circles.
+      - `"5 of 5 so far. Done by Jan 2027 if you keep going."`
+      - `"Yes, I put it in"` (with Undo), `"Not yet"` (reminds you tomorrow) and `"Skip this month"` (`"Skipped October. Goal moves to Feb 2027"`).
+      - `"Put in a different amount →"`.
+      It opens from Coming up ticks, the goal page, the reminder and the missed card. A put in that fills a goal marks it reached.
+    - The missed-saving card is live on Savings and on the goal page. It shows for by-you SIPs only, one at a time, oldest first.
+    - `"What's it worth today?"` (`486:25491`) has:
+      - Typed rows with `"was ₹2,42,500"` and the live `"+₹31,000 · +14%"`.
+      - The PPF line and `"Remind me"`.
+      - `"Save values"` with Undo; blank rows are left alone.
+    - Savings reminders (calm copy, 9 AM):
+      - The SIP day for whoever puts it in.
+      - The next day after `"Not yet"`.
+      - `"1 day before"` for auto-debit.
+      - The monthly `"Update values"`.
+      - `"<goal> is ready. ₹X put in."`, plus a partner copy that says who.
+      Each has its own switch under Reminders → Savings.
+  - *Under the Hood*:
+    - Added:
+      - [`saving_put_in.dart`](../lib/v3/savings/saving_put_in.dart): missed items, sheet lines and toasts.
+      - [`saving_reminders.dart`](../lib/v3/savings/saving_reminders.dart): preferences, tags and `evaluateSavingRemindersForViewer`.
+      - [`saving_reminder_sync.dart`](../lib/v3/savings/saving_reminder_sync.dart).
+      - [`v3_did_you_put_it_in_sheet.dart`](../lib/v3/savings/v3_did_you_put_it_in_sheet.dart) and [`v3_update_values_sheet.dart`](../lib/v3/savings/v3_update_values_sheet.dart).
+    - `buildSavingSipItemForMonth` is now public in `saving_maths.dart`.
+    - `closeGoal(reachedPutInAmount:)` adds `put_in_amount` to `saving_goal_reached`.
+    - The saving reminder composers and the partner `saving_goal_reached` copy are in `notification_copy.dart`.
+    - `NotificationService` gained `syncSavingReminders`, `scheduleSavingNotYetReminder` and `cancelSavingRemindersForCycle`.
+    - The pipeline now applies the Savings switches.
+    - Savings reminder taps are routed in the detail dispatcher.
+    - Reminders resync on app resume.
+    - Documented in [`SAVINGS_V3.md`](./SAVINGS_V3.md) §8.
+    - Tests:
+      - New tests in [`test/v3/v3_put_in_and_values_test.dart`](../test/v3/v3_put_in_and_values_test.dart).
+      - Two-device and v18-receiver tests in `v3_savings_data_test.dart`.
+      - `12` light goldens in [`test/golden/v3_put_in_values_golden_test.dart`](../test/golden/v3_put_in_values_golden_test.dart).
+    - `notify-partner` needs a redeploy for the partner's goal-reached notice.
 - **Phase 6 (`V3.6e`) — A Goal Up Close and One Kind Up Close (`Dec 2, 2026`)**:
   - *Outcome*:
     - Built [`V3GoalPage`](../lib/v3/savings/v3_goal_page.dart) (`486:24469` on track, `486:24632` missed a month, `486:24808` reached): back, `"Edit"` (opens the V3.6c edit goal sheet), name and SIP sub line, `"PUT IN SO FAR"` with `"69% THERE"`, the big mono amount, `"Of ₹40,000."` (`"1 behind · Done by Feb 2027."` in burnt when behind), the 40-tick bar with start and end months, `"LEFT TO PUT IN"` / `"EVERY MONTH"` (or `"YOU PUT IN"` / `"ANCY PUT IN"` once reached), `"Next"` with the countdown, reminder line and `"Put it in already? Tick it →"`, `"Month by month"` circles (put in, missed, now, ahead; read aloud as `"May, put in"`), the catch-up / finish-sooner / `"Every month in."` line, one-time entries with `"All history →"`, and `"Details"` (`Goal`, `Category`, `Held with`, `Paid from`, `Who puts in`, `Remind me`, each opening its V3.6c sheet) with `"Used the money? Close the goal →"` (confirm, close, Undo; the money stays in Savings).

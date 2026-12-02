@@ -346,6 +346,25 @@ NotificationCopy? composeNotification(
 
   final partner = ctx.partnerName.trim();
 
+  // A shared goal reached by the partner's put in (`V3.6f` item 4). The person
+  // who put it in sees it in the app; this copy says who.
+  if (event.eventType == 'saving_goal_reached') {
+    if (p['closed_at'] != null) return null;
+    final goalName = _extractString(p, const ['name', 'goal_name']) ?? '';
+    final putIn = (p['put_in_amount'] as num?)?.toDouble() ??
+        (p['target_amount'] as num?)?.toDouble() ??
+        0.0;
+    return composeSavingGoalReachedNotification(
+      goalName: goalName,
+      putInAmount: putIn,
+      byName: partner.isNotEmpty ? partner : null,
+      currencySymbol: ctx.currencySymbol,
+      homeName: ctx.homeName,
+      homeId: event.homeId,
+      goalId: _extractString(p, const ['id', 'goal_id']) ?? event.id,
+    );
+  }
+
   switch (event.eventType) {
     // -------------------------------------------------------------------------
     // SHARED LISTS (§2 & §3)
@@ -1181,6 +1200,148 @@ NotificationCopy? composeBankTopUpReminder({
     eventId: eventKey,
     homeId: homeId,
     eventType: 'bank_top_up_reminder',
+  );
+}
+
+/// Local 24-hour clock hour (`9` = `9:00 AM`) for Savings reminders: the
+/// goal page says "Reminder that morning" (`486:24632`, `V3.6f` item 4).
+const int kSavingReminderHour = 9;
+
+NotificationCopy _savingReminderCopy({
+  required String body,
+  required String eventType,
+  required String eventId,
+  String homeName = 'Home',
+  String homeId = '',
+}) {
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  return NotificationCopy(
+    title: cleanHome,
+    body: body,
+    groupKey: NotificationModule.subscriptions,
+    canStartCard: true,
+    eventId: eventId,
+    homeId: homeId,
+    eventType: eventType,
+  );
+}
+
+/// SIP day for a by-you saving (`04-states-and-reminders.md`, "SIP day for a
+/// by-you saving"): `"₹5,000 for Goa today"`, named for the goal, else the
+/// SIP or its kind. Returns `null` when [amount] is not above zero.
+NotificationCopy? composeSavingSipDueReminder({
+  required double amount,
+  required String targetName,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String subscriptionId = '',
+  String dueOn = '',
+}) {
+  if (!amount.isFinite || (amount * 100.0).round() <= 0) return null;
+  final symbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  return _savingReminderCopy(
+    body: '$symbol${formatCoveAmount(amount)} for ${targetName.trim()} today',
+    eventType: 'saving_sip_due_reminder',
+    eventId: '${subscriptionId}_$dueOn',
+    homeName: homeName,
+    homeId: homeId,
+  );
+}
+
+/// The day after "Not yet" on Did you put it in (`V3.6f` item 4; new wording,
+/// Ancy confirms): `"Did you put in ₹4,000 for Amma & Appa’s gift?"`.
+NotificationCopy? composeSavingSipNotYetReminder({
+  required double amount,
+  required String targetName,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String subscriptionId = '',
+  String dueOn = '',
+}) {
+  if (!amount.isFinite || (amount * 100.0).round() <= 0) return null;
+  final symbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  return _savingReminderCopy(
+    body: 'Did you put in $symbol${formatCoveAmount(amount)} '
+        'for ${targetName.trim()}?',
+    eventType: 'saving_sip_not_yet_reminder',
+    eventId: '${subscriptionId}_$dueOn',
+    homeName: homeName,
+    homeId: homeId,
+  );
+}
+
+/// The optional "1 day before" an auto-debit SIP (`V3.6c` SIP sheet, `V3.6f`
+/// item 4; new wording, Ancy confirms):
+/// `"₹15,000 for Emergency fund goes in tomorrow"` (`"in 3 days"` for 2..7).
+NotificationCopy? composeSavingSipAdvanceReminder({
+  required double amount,
+  required String targetName,
+  required int daysBefore,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String subscriptionId = '',
+  String dueOn = '',
+}) {
+  if (daysBefore <= 0) return null;
+  if (!amount.isFinite || (amount * 100.0).round() <= 0) return null;
+  final symbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final when = daysBefore == 1 ? 'tomorrow' : 'in $daysBefore days';
+  return _savingReminderCopy(
+    body: '$symbol${formatCoveAmount(amount)} for ${targetName.trim()} '
+        'goes in $when',
+    eventType: 'saving_sip_advance_reminder',
+    eventId: '${subscriptionId}_$dueOn',
+    homeName: homeName,
+    homeId: homeId,
+  );
+}
+
+/// Monthly Update values reminder (`V3.6f` item 4).
+NotificationCopy composeSavingValuesReminder({
+  String homeName = 'Home',
+  String homeId = '',
+  String dateKey = '',
+}) =>
+    _savingReminderCopy(
+      body: 'What are your savings worth today? '
+          'Update values when you have a minute.',
+      eventType: 'saving_values_reminder',
+      eventId: dateKey,
+      homeName: homeName,
+      homeId: homeId,
+    );
+
+/// A goal is reached (`V3.6f` item 4): `"Amma & Appa’s gift is ready. ₹40,000
+/// put in."`. The partner's copy says who put in the last of it (new wording,
+/// Ancy confirms): `"Amma & Appa’s gift is ready. Saba put in the last of the
+/// ₹40,000."`.
+NotificationCopy? composeSavingGoalReachedNotification({
+  required String goalName,
+  required double putInAmount,
+  String? byName,
+  String currencySymbol = '₹',
+  String homeName = 'Home',
+  String homeId = '',
+  String goalId = '',
+}) {
+  final cleanGoal = goalName.trim();
+  if (cleanGoal.isEmpty) return null;
+  if (!putInAmount.isFinite || (putInAmount * 100.0).round() <= 0) return null;
+  final symbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
+  final amountText = '$symbol${formatCoveAmount(putInAmount)}';
+  final who = byName?.trim() ?? '';
+  final body = who.isEmpty
+      ? '$cleanGoal is ready. $amountText put in.'
+      : '$cleanGoal is ready. $who put in the last of the $amountText.';
+  return _savingReminderCopy(
+    body: body,
+    eventType: 'saving_goal_reached',
+    eventId: goalId,
+    homeName: homeName,
+    homeId: homeId,
   );
 }
 

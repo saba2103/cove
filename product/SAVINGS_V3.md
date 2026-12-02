@@ -151,3 +151,20 @@ Phase 6 bumps `AppDatabase.currentSchemaVersion` from `18` to `19` (`34` tables 
 - **Performance.** The month strip lays out in one row when every circle fits (circles shrink to 24dp), else it is a lazy horizontal list opening on the `now` month. The kind page shows at most 3 history months and 12 rows; the rest sit behind `"All history →"`.
 - **Out of scope.** `"Open it again"` on a closed goal, the All history page, and the Did you put it in / Skip / Mark it used / Keep it saved / Update actions (stubs until V3.6f and V3.6h).
 
+
+## 8. Did You Put It In, Missed Saving, Update Values & Savings Reminders (`V3.6f`)
+- **Did you put it in** (`v3_did_you_put_it_in_sheet.dart`, `486:25433`). Opens from Coming up ticks, the goal page's `"Put it in already? Tick it"`, the SIP reminder and the missed card. `"Yes, I put it in"` writes the instalment as put in by the person who tapped (`savingPutInByForViewer`), with Undo. `"Not yet"` writes nothing and schedules a reminder for 9 AM tomorrow; it shows no toast. `"Skip this month"` writes a skipped record. `"Put in a different amount →"` opens an amount field; Yes then saves that amount. All writes go through the V3.6a repository.
+- **Finish months.** For an instalment due today or later, "keep going" keeps the goal's `Done by`, and skipping moves it one month later. For a missed instalment the shown `Done by` already counts the miss, so skipping keeps it and keeping going brings it back one month.
+- **Reached.** If a put in takes a goal to its amount, the goal is marked reached (`closeGoal(closeGoalNow: false)`, with `put_in_amount` in the payload). That event tells the partner. Undo removes both writes.
+- **Missed card** (`computeMissedSavingItems`). Shows for an active by-you SIP whose due date has passed with no put in, no skip and no tick. It looks back up to 12 months and shows the oldest first, one card at a time. Auto-debit SIPs never produce it, and neither do SIPs linked to a closed goal. It appears on the Savings page and on the goal page (only that goal's SIPs). Home is V3.6i.
+- **Update values** (`v3_update_values_sheet.dart`, `486:25491`). One row per kind that has money and is not rate-based. `"was ₹X"` shows only once a row is typed (as in Figma). Blank rows are left alone. Save writes one value snapshot per typed kind, dated today, with Undo. The PPF line shows when any rate kind exists. `"Remind me"` sets the monthly day (31 means the last day).
+- **Reminders** (`saving_reminders.dart`). All at 9 AM, through `NotificationPipeline.scheduleLocalReminder`, so the mute and Reminders gates apply.
+  - SIP day: `"₹5,000 for Goa today"`, sent only to whoever puts that SIP in.
+  - `"Not yet"`: the next day.
+  - Auto-debit: only the optional `"1 day before"`.
+  - Update values: the 1st, or the chosen day, sent only when typed kinds hold money.
+  - Goal reached: by a tick, it goes to the partner through `notify-partner`, and the partner's copy says who. By an auto-debit crossing, it is scheduled locally on both phones.
+  - The Reminders screen has three new Savings switches.
+  - Phones resync on resume, after each write and when a switch changes; not on a cold launch, same as the account reminders.
+  - Tapping a reminder opens the sheet, the goal page or the kind page.
+- **Wording to confirm (Ancy).** These lines are new and need Ancy to confirm the wording: `"Did you put in ₹X for <goal>?"` (Not yet), `"₹X for <goal> goes in tomorrow"`, `"<goal> is ready. <who> put in the last of the ₹X."`, the three Reminders rows, and `"Values saved"`.

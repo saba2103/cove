@@ -3090,6 +3090,69 @@ int _compareComingUpItems(V3ComingUpSipItem a, V3ComingUpSipItem b) {
   return a.sip.subscriptionId.compareTo(b.sip.subscriptionId);
 }
 
+/// Builds the [V3ComingUpSipItem] for [sip]'s due date in `'YYYY-MM'` [month]
+/// (put in, skipped, missed or open as of [todayKey]), or `null` when the SIP
+/// is not scheduled that month. Shared by Coming up and the missed-saving card.
+V3ComingUpSipItem? buildSavingSipItemForMonth({
+  required ResolvedSavingSip sip,
+  required String month,
+  required String todayKey,
+  required String thisMonth,
+  required String nextMonth,
+  required Map<String, LocalCommitmentPayment> paymentByKey,
+  required Map<String, LocalSavingEntry> sipEntryByKey,
+  required Map<String, String> goalNameById,
+}) {
+  if (!sip.isScheduledInMonth(month)) return null;
+  final dueOn = resolveCommitmentDueDateKey(month: month, dueDay: sip.dueDay);
+  final key = '${sip.subscriptionId}|$dueOn';
+  final payment = paymentByKey[key];
+  final entry = sipEntryByKey[key];
+
+  final isSkipped =
+      payment?.state == CommitmentPaymentState.skipped.wireValue;
+  final explicitPaid =
+      payment?.state == CommitmentPaymentState.paid.wireValue ||
+          (entry != null && savingAmountInPaise(entry.amount) > 0);
+  final autoPaid = !isSkipped &&
+      sip.isAutoDebit &&
+      dueOn.compareTo(todayKey) <= 0 &&
+      payment?.state != CommitmentPaymentState.missed.wireValue;
+  final isPutIn = explicitPaid || autoPaid;
+  final explicitMissed =
+      payment?.state == CommitmentPaymentState.missed.wireValue;
+  final isMissed = !isPutIn &&
+      !isSkipped &&
+      (explicitMissed || (!sip.isAutoDebit && dueOn.compareTo(todayKey) < 0));
+
+  final amtPaise = entry != null
+      ? savingAmountInPaise(entry.amount)
+      : (payment?.amount != null
+          ? savingAmountInPaise(payment!.amount!)
+          : sip.amountPaise);
+
+  return V3ComingUpSipItem(
+    sip: sip,
+    dueOn: dueOn,
+    monthKey: month,
+    formattedDate: formatSavingWeekdayDayMonth(dueOn),
+    amountPaise: amtPaise,
+    goalId: sip.goalRef,
+    goalName: sip.goalRef != null ? goalNameById[sip.goalRef!] : null,
+    kindKey: sip.kindKey,
+    kindLabel: sip.kindDisplayLabel,
+    action: sip.isAutoDebit
+        ? SavingComingUpAction.auto
+        : SavingComingUpAction.tick,
+    isFirstInstalment: dueOn == sip.startsOn,
+    isThisMonth: month == thisMonth,
+    isNextMonth: month == nextMonth,
+    isPutIn: isPutIn,
+    isSkipped: isSkipped,
+    isMissed: isMissed,
+  );
+}
+
 /// Computes [V3ComingUpSummary] for this month and next (`V3.6b` item 8).
 V3ComingUpSummary computeComingUpSummary({
   required Iterable<ResolvedSavingSip> sips,
@@ -3117,56 +3180,17 @@ V3ComingUpSummary computeComingUpSummary({
         '${e.subscriptionRef}|${e.dueOn}': e,
   };
 
-  V3ComingUpSipItem? buildForMonth(ResolvedSavingSip sip, String month) {
-    if (!sip.isScheduledInMonth(month)) return null;
-    final dueOn = resolveCommitmentDueDateKey(month: month, dueDay: sip.dueDay);
-    final key = '${sip.subscriptionId}|$dueOn';
-    final payment = paymentByKey[key];
-    final entry = sipEntryByKey[key];
-
-    final isSkipped =
-        payment?.state == CommitmentPaymentState.skipped.wireValue;
-    final explicitPaid =
-        payment?.state == CommitmentPaymentState.paid.wireValue ||
-            (entry != null && savingAmountInPaise(entry.amount) > 0);
-    final autoPaid = !isSkipped &&
-        sip.isAutoDebit &&
-        dueOn.compareTo(todayKey) <= 0 &&
-        payment?.state != CommitmentPaymentState.missed.wireValue;
-    final isPutIn = explicitPaid || autoPaid;
-    final explicitMissed =
-        payment?.state == CommitmentPaymentState.missed.wireValue;
-    final isMissed = !isPutIn &&
-        !isSkipped &&
-        (explicitMissed || (!sip.isAutoDebit && dueOn.compareTo(todayKey) < 0));
-
-    final amtPaise = entry != null
-        ? savingAmountInPaise(entry.amount)
-        : (payment?.amount != null
-            ? savingAmountInPaise(payment!.amount!)
-            : sip.amountPaise);
-
-    return V3ComingUpSipItem(
-      sip: sip,
-      dueOn: dueOn,
-      monthKey: month,
-      formattedDate: formatSavingWeekdayDayMonth(dueOn),
-      amountPaise: amtPaise,
-      goalId: sip.goalRef,
-      goalName: sip.goalRef != null ? goalNameById[sip.goalRef!] : null,
-      kindKey: sip.kindKey,
-      kindLabel: sip.kindDisplayLabel,
-      action: sip.isAutoDebit
-          ? SavingComingUpAction.auto
-          : SavingComingUpAction.tick,
-      isFirstInstalment: dueOn == sip.startsOn,
-      isThisMonth: month == thisMonth,
-      isNextMonth: month == nextMonth,
-      isPutIn: isPutIn,
-      isSkipped: isSkipped,
-      isMissed: isMissed,
-    );
-  }
+  V3ComingUpSipItem? buildForMonth(ResolvedSavingSip sip, String month) =>
+      buildSavingSipItemForMonth(
+        sip: sip,
+        month: month,
+        todayKey: todayKey,
+        thisMonth: thisMonth,
+        nextMonth: nextMonth,
+        paymentByKey: paymentByKey,
+        sipEntryByKey: sipEntryByKey,
+        goalNameById: goalNameById,
+      );
 
   final thisMonthOpen = <V3ComingUpSipItem>[];
   final thisMonthMissed = <V3ComingUpSipItem>[];

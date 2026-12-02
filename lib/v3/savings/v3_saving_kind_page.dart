@@ -20,6 +20,7 @@ import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_sheets.dart';
+import 'v3_update_values_sheet.dart';
 import 'v3_savings_page_sections.dart' show V3SectionMeta;
 
 /// "7.1" / "7" for a rate line, one decimal at most.
@@ -72,8 +73,8 @@ class V3SavingKindPage extends ConsumerStatefulWidget {
   final bool? isDebugBuildOverride;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  /// Hooks for V3.6f (Update values) and the history page. When `null`, a
-  /// debug-only stub sheet opens instead.
+  /// Test hooks. When `null`, Update values opens the V3.6f sheet and All
+  /// history a debug-only stub sheet.
   final VoidCallback? onOpenUpdateValues;
   final VoidCallback? onOpenAllHistory;
 
@@ -147,7 +148,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
       widget.onOpenUpdateValues!();
       return;
     }
-    unawaited(_openStub(context, 'Update values'));
+    unawaited(openUpdateValuesSheet(context));
   }
 
   void _allHistory(BuildContext context) {

@@ -1214,6 +1214,7 @@ class SavingsRepository {
     String? usedOn,
     DateTime? closedAt,
     bool closeGoalNow = true,
+    num? reachedPutInAmount,
     DateTime? nowOverride,
   }) async {
     final existing = await db.getSavingGoalById(id);
@@ -1253,10 +1254,16 @@ class SavingsRepository {
     await _emitSharedAndEnsureApplied(
       homeId: resolvedHomeId,
       eventType: eventType,
-      payload: SavingPayloadCodec.encodeGoal(
-        goal: closedRow,
-        updatedBy: resolvedActor,
-      ),
+      payload: <String, dynamic>{
+        ...SavingPayloadCodec.encodeGoal(
+          goal: closedRow,
+          updatedBy: resolvedActor,
+        ),
+        // The partner's "<goal> is ready. ₹40,000 put in." notice (`V3.6f`
+        // item 4) reads this; older builds ignore the extra field.
+        if (!closeGoalNow && reachedPutInAmount != null)
+          'put_in_amount': reachedPutInAmount,
+      },
       timestampUtc: nowUtc,
       actorId: resolvedActor,
       entityKey: entityKey,

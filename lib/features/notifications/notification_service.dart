@@ -16,6 +16,10 @@ import '../../sync/sync_engine.dart';
 import '../../v3/accounts/account_reminders.dart';
 import '../../v3/commitments/commitment_backfill.dart';
 import '../../v3/commitments/commitment_reminders.dart';
+import '../../v3/savings/saving_maths.dart';
+import '../../v3/savings/saving_models.dart';
+import '../../v3/savings/saving_put_in.dart';
+import '../../v3/savings/saving_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_copy.dart';
 import 'notification_models.dart';
@@ -638,8 +642,13 @@ class NotificationService {
       _scheduledAccountReminders =
       <String, ({DateTime scheduledAt, String body})>{};
 
+  final Map<String, ({DateTime scheduledAt, String body})>
+      _scheduledSavingReminders =
+      <String, ({DateTime scheduledAt, String body})>{};
+
   @visibleForTesting
   void clearScheduledReminderTracking() {
+    _scheduledSavingReminders.clear();
     _scheduledTonightKeys.clear();
     _scheduledCommitmentReminders.clear();
     _scheduledAccountReminders.clear();
@@ -980,6 +989,166 @@ class NotificationService {
       }
     }
     return scheduled;
+  }
+
+  /// Synchronizes the calm Savings reminders for this phone (`V3.6f` item 4):
+  /// SIP day for by-you SIPs, the auto-debit "1 day before", Update values on
+  /// the chosen day and a goal reached on an auto-debit day. Cancels ones that
+  /// no longer apply (put in, skipped, switched off, muted).
+  Future<List<RenderedNotification>> syncSavingReminders({
+    required Iterable<ResolvedSavingSip> sips,
+    required Iterable<LocalCommitmentPayment> payments,
+    required Iterable<LocalSavingEntry> entries,
+    required Iterable<LocalSavingGoal> goals,
+    Iterable<V3GoalMaths> goalMaths = const <V3GoalMaths>[],
+    bool hasTypedKindsWithMoney = false,
+    required CommitmentWhoPays viewerRole,
+    required DateTime now,
+    String? homeId,
+    String homeName = 'Home',
+    String? currencySymbol,
+    SavingReminderPreferences? preferencesOverride,
+  }) async {
+    if (kIsWeb) return const <RenderedNotification>[];
+    final gate = await _commitmentReminderGate(homeId: homeId);
+    final prefs = preferencesOverride ??
+        await SavingReminderPreferences.load(pipeline.sharedPreferences);
+    final plans = evaluateSavingRemindersForViewer(
+      sips: sips,
+      payments: payments,
+      entries: entries,
+      goals: goals,
+      goalMaths: goalMaths,
+      hasTypedKindsWithMoney: hasTypedKindsWithMoney,
+      now: now,
+      viewerRole: viewerRole,
+      preferences: prefs,
+      remindersEnabled: gate.remindersEnabled,
+      notificationsMuted: gate.muted,
+      onlyFutureFromNow: true,
+      homeName: homeName,
+      homeId: homeId ?? '',
+      currencySymbol: currencySymbol ?? getCurrencySymbol?.call() ?? '₹',
+    );
+
+    final desired = <String>{for (final p in plans) p.tag};
+    final stale = _scheduledSavingReminders.keys
+        .where((t) => !desired.contains(t) && !t.startsWith('cove_saving_sip_not_yet_'))
+        .toList(growable: false);
+    for (final tag in stale) {
+      _scheduledSavingReminders.remove(tag);
+      try {
+        await _sink.cancel(id: savingReminderNotificationId(tag), tag: tag);
+      } catch (_) {}
+    }
+
+    final scheduled = <RenderedNotification>[];
+    for (final plan in plans) {
+      final prev = _scheduledSavingReminders[plan.tag];
+      if (prev != null &&
+          prev.scheduledAt == plan.scheduledAt &&
+          prev.body == plan.copy.body) {
+        continue;
+      }
+      try {
+        final rendered = await pipeline.scheduleLocalReminder(
+          copy: plan.copy,
+          scheduledAt: plan.scheduledAt,
+          idOverride: plan.notificationId,
+          tag: plan.tag,
+          color: CoveTokens.light.accentFill,
+          payload: plan.toPayloadMap(),
+        );
+        if (rendered != null) {
+          _scheduledSavingReminders[plan.tag] =
+              (scheduledAt: plan.scheduledAt, body: plan.copy.body);
+          scheduled.add(rendered);
+        }
+      } catch (e) {
+        debugPrint(
+          '[NotificationService] Error scheduling saving reminder (${plan.tag}): $e',
+        );
+      }
+    }
+    return scheduled;
+  }
+
+  /// "Not yet" on Did you put it in (`V3.6f` item 1): one reminder at 9 AM the
+  /// next day. Writes nothing. Respects the Savings switch and mute settings.
+  Future<RenderedNotification?> scheduleSavingNotYetReminder({
+    required V3ComingUpSipItem item,
+    String? homeId,
+    String homeName = 'Home',
+    String? currencySymbol,
+    DateTime? now,
+  }) async {
+    if (kIsWeb) return null;
+    final effectiveNow = now ?? clock.now();
+    final gate = await _commitmentReminderGate(homeId: homeId);
+    if (gate.muted || !gate.remindersEnabled) return null;
+    final copy = composeSavingSipNotYetReminder(
+      amount: item.amount,
+      targetName: savingItemTargetName(item),
+      currencySymbol: currencySymbol ?? getCurrencySymbol?.call() ?? '₹',
+      homeName: homeName,
+      homeId: homeId ?? '',
+      subscriptionId: item.sip.subscriptionId,
+      dueOn: item.dueOn,
+    );
+    if (copy == null) return null;
+    final tomorrow = DateTime(
+      effectiveNow.year,
+      effectiveNow.month,
+      effectiveNow.day + 1,
+      kSavingReminderHour,
+    );
+    final tag = savingSipNotYetReminderTag(item.sip.subscriptionId, item.dueOn);
+    try {
+      final rendered = await pipeline.scheduleLocalReminder(
+        copy: copy,
+        scheduledAt: tomorrow,
+        idOverride: savingReminderNotificationId(tag),
+        tag: tag,
+        color: CoveTokens.light.accentFill,
+        payload: <String, dynamic>{
+          'event_type': SavingReminderKind.sipNotYet.eventType,
+          'subscription_id': item.sip.subscriptionId,
+          'due_on': item.dueOn,
+          if (item.goalId != null) 'goal_id': item.goalId,
+        },
+      );
+      if (rendered != null) {
+        _scheduledSavingReminders[tag] =
+            (scheduledAt: tomorrow, body: copy.body);
+      }
+      return rendered;
+    } catch (e) {
+      debugPrint('[NotificationService] Error scheduling not-yet reminder: $e');
+      return null;
+    }
+  }
+
+  /// Cancels the SIP-day, "Not yet" and "1 day before" reminders for one
+  /// instalment once it is put in or skipped.
+  Future<void> cancelSavingRemindersForCycle({
+    required String subscriptionId,
+    required String dueOn,
+  }) async {
+    final tags = <String>[
+      savingSipDueReminderTag(subscriptionId, dueOn),
+      savingSipNotYetReminderTag(subscriptionId, dueOn),
+      savingSipAdvanceReminderTag(subscriptionId, dueOn),
+    ];
+    for (final tag in tags) {
+      _scheduledSavingReminders.remove(tag);
+      if (kIsWeb ||
+          (notificationSink == null && !_localNotificationsInitialized)) {
+        continue;
+      }
+      try {
+        await _sink.cancel(id: savingReminderNotificationId(tag), tag: tag);
+      } catch (_) {}
+    }
   }
 
   /// Schedules the calm 1st-of-the-month household report notification

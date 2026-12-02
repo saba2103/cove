@@ -95,6 +95,13 @@ Future<void> _expectStub(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _expectSheet(WidgetTester tester, Key sheetKey) async {
+  await tester.pumpAndSettle();
+  expect(find.byKey(sheetKey), findsOneWidget);
+  Navigator.of(tester.element(find.byKey(sheetKey))).pop();
+  await tester.pumpAndSettle();
+}
+
 String _full(double v) => '₹${formatCoveAmount(v, compact: false)}';
 
 List<String> _traversalLabels(SemanticsNode root) {
@@ -239,9 +246,9 @@ void main() {
       expect(chartLabel, contains(projection.endFigureAsciiLabel));
       expect(chartLabel.split('. ').length, lessThanOrEqualTo(2));
 
-      // Values from -> Update values stub.
+      // Values from -> Update values (V3.6f).
       await tester.tap(find.byKey(V3SavingsPage.valuesFromLinkKey));
-      await _expectStub(tester, 'Update values');
+      await _expectSheet(tester, V3UpdateValuesSheet.sheetKey);
 
       // Emergency fund.
       final ef = c.read(v3EmergencyFundSummaryProvider)!;
@@ -281,7 +288,7 @@ void main() {
       await _scrollTo(tester, tick);
       expect(find.text('Auto'), findsWidgets);
       await tester.tap(tick);
-      await _expectStub(tester, 'Did you put it in');
+      await _expectSheet(tester, V3DidYouPutItInSheet.sheetKey);
 
       // History newest first with month totals from the maths.
       final history = c.read(v3SavingHistoryGroupsProvider);
@@ -374,9 +381,8 @@ void main() {
       expect(find.byKey(V3SavingsPage.allHistoryKey), findsOneWidget);
 
       await tester.tap(find.byKey(V3SavingsPage.missedPutItInKey));
-      await _expectStub(tester, 'Did you put it in');
-      await tester.tap(find.byKey(V3SavingsPage.missedSkipKey));
-      await _expectStub(tester, 'Skip this month');
+      await _expectSheet(tester, V3DidYouPutItInSheet.sheetKey);
+      // "Skip this month" writes (covered in v3_put_in_and_values_test.dart).
     });
   });
 
