@@ -11,6 +11,7 @@ import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
+import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
@@ -27,6 +28,7 @@ import 'drift/generated/schema_v14.dart' as v14;
 import 'drift/generated/schema_v15.dart' as v15;
 import 'drift/generated/schema_v16.dart' as v16;
 import 'drift/generated/schema_v17.dart' as v17;
+import 'drift/generated/schema_v18.dart' as v18;
 
 class _FakeNotificationSink implements LocalNotificationSink {
   final List<RenderedNotification> shown = <RenderedNotification>[];
@@ -72,6 +74,11 @@ class _AppDatabaseAtV11 extends AppDatabase {
     'local_commitment_payments',
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -105,6 +112,11 @@ class _AppDatabaseAtV12 extends AppDatabase {
     'local_commitment_payments',
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -137,6 +149,11 @@ class _AppDatabaseAtV13 extends AppDatabase {
     'local_commitment_payments',
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -168,6 +185,11 @@ class _AppDatabaseAtV14 extends AppDatabase {
     'local_commitment_payments',
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -196,6 +218,11 @@ class _AppDatabaseAtV15 extends AppDatabase {
     'local_commitment_payments',
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -222,6 +249,11 @@ class _AppDatabaseAtV16 extends AppDatabase {
     'local_commitment_payments',
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -247,6 +279,11 @@ class _AppDatabaseAtV17 extends AppDatabase {
   static const Set<String> _postV17Tables = <String>{
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -255,6 +292,34 @@ class _AppDatabaseAtV17 extends AppDatabase {
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       super.allTables.where((t) => !_postV17Tables.contains(t.actualTableName));
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {},
+        onUpgrade: (m, from, to) async {},
+      );
+}
+
+/// Simulates a v18 `AppDatabase` instance (`schemaVersion == 18`, only the 29
+/// v18 tables) so `BackupSnapshotService.export()` and `.restore()` can be
+/// verified across the `v18 <-> v19` boundary.
+class _AppDatabaseAtV18 extends AppDatabase {
+  _AppDatabaseAtV18(super.executor);
+
+  static const Set<String> _postV18Tables = <String>{
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
+  };
+
+  @override
+  int get schemaVersion => 18;
+
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      super.allTables.where((t) => !_postV18Tables.contains(t.actualTableName));
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -836,6 +901,9 @@ Future<Map<String, List<Map<String, Object?>>>> _dumpRawTables(
       case 'local_statement_checks':
         orderBy = '"account_id" ASC, "statement_on" ASC';
         break;
+      case 'local_saving_plans':
+        orderBy = '"subscription_id" ASC';
+        break;
       default:
         orderBy = '"id" ASC';
     }
@@ -1001,7 +1069,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 18);
+      expect(db.schemaVersion, 19);
       expect(
         db.schemaVersion,
         lessThanOrEqualTo(newestSnapshot),
@@ -1017,7 +1085,7 @@ void main() {
       );
     });
 
-    test('SchemaVerifier validates v11 -> v18 migration and v18 snapshot',
+    test('SchemaVerifier validates v11 -> v19 migration and v19 snapshot',
         () async {
       final connection = await verifier.startAt(11);
       final db = AppDatabase(connection);
@@ -1025,13 +1093,13 @@ void main() {
 
       await verifier.migrateAndValidate(
         db,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
     });
 
     test(
-        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v18 -> identical rows, defaults set, outbox untouched, user_version = 18',
+        'v11 database populated with every table filled (multiple rows, private records, EMIs, check-ins, pending outbox) -> migrate to v19 -> identical rows, defaults set, outbox untouched, user_version = 19',
         () async {
       final schema = await verifier.schemaAt(11);
 
@@ -1041,24 +1109,24 @@ void main() {
       final beforeV11 = await _dumpRawTables(oldDb, _v11TableNames);
       await oldDb.close();
 
-      // 2. Run migration from v11 to v18 and validate schema.
+      // 2. Run migration from v11 to v19 and validate schema.
       final migratedDb = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
 
-      // 3. Re-open with AppDatabase and verify user_version = 18, all 17 v11 tables,
+      // 3. Re-open with AppDatabase and verify user_version = 19, all 17 v11 tables,
       //    the new defaults, the untouched outbox, and the post-v11 tables.
       final db = AppDatabase(schema.newConnection());
       addTearDown(db.close);
 
       final userVersionRow =
           await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(userVersionRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(userVersionRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       final afterV12 = await _dumpRawTables(db, _v11TableNames);
       _assertV11ToV12RowsAndDefaults(
@@ -1114,11 +1182,11 @@ void main() {
       final beforeV11 = await _dumpRawTables(v11OnDisk, _v11TableNames);
       await v11OnDisk.close();
 
-      // 2. First open with AppDatabase -> migrates 11 -> 18.
+      // 2. First open with AppDatabase -> migrates 11 -> 19.
       final firstOpenDb = AppDatabase(NativeDatabase(dbFile));
       final verAfterFirst =
           await firstOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterFirst.read<int>('user_version'), 18);
+      expect(verAfterFirst.read<int>('user_version'), 19);
 
       // Also insert a pet and a custom owner on one event after first migration
       // to prove a second open doesn't overwrite or reset anything.
@@ -1138,7 +1206,7 @@ void main() {
 
       final verAfterSecond =
           await secondOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterSecond.read<int>('user_version'), 18);
+      expect(verAfterSecond.read<int>('user_version'), 19);
 
       final snapshotAfterSecondOpen =
           await _dumpRawTables(secondOpenDb, allTableNames);
@@ -1250,14 +1318,14 @@ void main() {
         keyStore: keyStore,
       );
       final v13Payload = await v13Exporter.export();
-      expect(v13Payload['schemaVersion'], 18);
+      expect(v13Payload['schemaVersion'], 19);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealedV13Bytes = BackupCrypto.seal(
         payload: v13Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t2,
       );
@@ -1266,7 +1334,7 @@ void main() {
         envelopeBytes: sealedV13Bytes,
         passphrase: passphrase,
       );
-      expect(openedV13.envelope.schemaVersion, 18);
+      expect(openedV13.envelope.schemaVersion, 19);
 
       // 2. Attempt to restore the v13 backup into a v11 app -> refused.
       final schema11 = await verifier.schemaAt(11);
@@ -1396,7 +1464,7 @@ void main() {
 
         final verAfterMigrate =
             await appDb.customSelect('PRAGMA user_version;').getSingle();
-        expect(verAfterMigrate.read<int>('user_version'), 18);
+        expect(verAfterMigrate.read<int>('user_version'), 19);
 
         final mainTickService = CoveWidgetTickService(
           appDatabase: appDb,
@@ -1630,11 +1698,11 @@ void main() {
       final beforeV12 = await _dumpRawTables(oldV12, v12TableNames);
       await oldV12.close();
 
-      // Migrate v12 -> v18 and validate schema.
+      // Migrate v12 -> v19 and validate schema.
       final migratedDb = AppDatabase(schema12.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -1643,8 +1711,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       final afterV14 = await _dumpRawTables(db, v12TableNames);
       expect(afterV14, equals(beforeV12));
@@ -1772,7 +1840,7 @@ void main() {
         db: v14TargetFromV12,
         keyStore: v12KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 18);
+      expect(v14Payload['schemaVersion'], 19);
       expect(
         (v14Payload['tables'] as Map)['local_home_layouts'],
         hasLength(2),
@@ -1783,7 +1851,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -1898,11 +1966,11 @@ void main() {
       final beforeV13 = await _dumpRawTables(oldV13, v13TableNames);
       await oldV13.close();
 
-      // Migrate v13 -> v18 and validate against drift_schema_v18.json.
+      // Migrate v13 -> v19 and validate against drift_schema_v19.json.
       final migratedDb = AppDatabase(schema13.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -1911,8 +1979,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       final afterV14 = await _dumpRawTables(db, v13TableNames);
       expect(afterV14, equals(beforeV13));
@@ -2054,7 +2122,7 @@ void main() {
         db: v14FromV13,
         keyStore: v13KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 18);
+      expect(v14Payload['schemaVersion'], 19);
       expect(
         (v14Payload['tables'] as Map)['local_budget_months'],
         hasLength(2),
@@ -2065,7 +2133,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -2073,7 +2141,7 @@ void main() {
         envelopeBytes: sealedV14,
         passphrase: passphrase,
       );
-      expect(openedV14.envelope.schemaVersion, 18);
+      expect(openedV14.envelope.schemaVersion, 19);
 
       final freshV14 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV14.close);
@@ -2195,7 +2263,7 @@ void main() {
       final migratedDb = AppDatabase(schema14.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -2204,8 +2272,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       final afterV15 = await _dumpRawTables(db, v14TableNames);
       expect(afterV15, equals(beforeV14));
@@ -2410,7 +2478,7 @@ void main() {
         db: v15FromV14,
         keyStore: v14KeyStore,
       ).export();
-      expect(v15Payload['schemaVersion'], 18);
+      expect(v15Payload['schemaVersion'], 19);
       expect((v15Payload['tables'] as Map)['local_incomes'], hasLength(1));
       expect(
         (v15Payload['tables'] as Map)['local_income_amounts'],
@@ -2426,7 +2494,7 @@ void main() {
         payload: v15Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -2434,7 +2502,7 @@ void main() {
         envelopeBytes: sealedV15,
         passphrase: passphrase,
       );
-      expect(openedV15.envelope.schemaVersion, 18);
+      expect(openedV15.envelope.schemaVersion, 19);
 
       final freshV15 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV15.close);
@@ -2542,14 +2610,14 @@ void main() {
       final migratedDb = AppDatabase(schema14.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
 
       final db = AppDatabase(schema14.newConnection());
       addTearDown(db.close);
-      expect(db.allTables.length, 29);
+      expect(db.allTables.length, 34);
       expect(await _dumpRawTables(db, v14TableNames), equals(beforeV14));
       expect(await db.getIncomes('home_cove_1'), isEmpty);
       expect(await db.getMoneyDateMarks('home_cove_1'), isEmpty);
@@ -2644,7 +2712,7 @@ void main() {
       final migratedDb = AppDatabase(schema15.newConnection());
       await verifier.migrateAndValidate(
         migratedDb,
-        18,
+        19,
         options: const ValidationOptions(validateDropped: true),
       );
       await migratedDb.close();
@@ -2653,8 +2721,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       final afterV16 = await _dumpRawTables(db, v15TableNames);
       expect(afterV16, equals(beforeV15));
@@ -2828,7 +2896,7 @@ void main() {
         db: v16FromV15,
         keyStore: v15KeyStore,
       ).export();
-      expect(v16Payload['schemaVersion'], 18);
+      expect(v16Payload['schemaVersion'], 19);
       expect(
         (v16Payload['tables'] as Map)['local_money_date_marks'],
         hasLength(1),
@@ -2843,7 +2911,7 @@ void main() {
         payload: v16Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -2851,7 +2919,7 @@ void main() {
         envelopeBytes: sealedV16,
         passphrase: passphrase,
       );
-      expect(openedV16.envelope.schemaVersion, 18);
+      expect(openedV16.envelope.schemaVersion, 19);
 
       final freshV16 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV16.close);
@@ -2965,7 +3033,7 @@ void main() {
         keyStore: v16FromV13Keys,
       ).restore(openedV13.payload);
 
-      expect(v16FromV13.schemaVersion, 18);
+      expect(v16FromV13.schemaVersion, 19);
       final restoredAlpha1Home = await (v16FromV13.select(v16FromV13.localHomes)
             ..where((t) => t.id.equals('home_alpha1')))
           .getSingle();
@@ -3038,7 +3106,7 @@ void main() {
         keyStore: v16FromV14Keys,
       ).restore(openedV14.payload);
 
-      expect(v16FromV14.schemaVersion, 18);
+      expect(v16FromV14.schemaVersion, 19);
       final restoredBudgets = await v16FromV14.getBudgetMonths('home_alpha2');
       expect(restoredBudgets, hasLength(1));
       expect(restoredBudgets.single.total, 50000.0);
@@ -3091,13 +3159,13 @@ void main() {
         db: v16FromV14,
         keyStore: v16FromV14Keys,
       ).export();
-      expect(v16Payload['schemaVersion'], 18);
+      expect(v16Payload['schemaVersion'], 19);
 
       final sealedV16 = BackupCrypto.seal(
         payload: v16Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.3+5',
         createdAt: _t3,
       );
@@ -3105,7 +3173,7 @@ void main() {
         envelopeBytes: sealedV16,
         passphrase: passphrase,
       );
-      expect(openedV16.envelope.schemaVersion, 18);
+      expect(openedV16.envelope.schemaVersion, 19);
 
       final schema15 = await verifier.schemaAt(15);
       final v15Seed = v15.DatabaseAtV15(schema15.newConnection());
@@ -3401,7 +3469,7 @@ void main() {
 
       final db = AppDatabase(schema15.newConnection());
       addTearDown(db.close);
-      expect(db.allTables.length, 29);
+      expect(db.allTables.length, 34);
 
       final afterSubs =
           await _dumpRawTables(db, const <String>['local_subscriptions']);
@@ -3468,8 +3536,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       // Verify idx_local_commitment_payments_sub and UNIQUE(subscription_id, due_on).
       final idxRows = await db
@@ -3721,7 +3789,7 @@ void main() {
         db: v17FromV16,
         keyStore: v16KeyStore,
       ).export();
-      expect(v17Payload['schemaVersion'], 18);
+      expect(v17Payload['schemaVersion'], 19);
       expect(
         (v17Payload['tables'] as Map)['local_commitment_payments'],
         hasLength(2),
@@ -3732,7 +3800,7 @@ void main() {
         payload: v17Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.3+5',
         createdAt: _t3,
       );
@@ -3740,7 +3808,7 @@ void main() {
         envelopeBytes: sealedV17,
         passphrase: passphrase,
       );
-      expect(openedV17.envelope.schemaVersion, 18);
+      expect(openedV17.envelope.schemaVersion, 19);
 
       final freshV17 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV17.close);
@@ -4181,7 +4249,7 @@ void main() {
         db: v17Source,
         keyStore: v17Keys,
       ).export();
-      expect(v17Payload['schemaVersion'], 18);
+      expect(v17Payload['schemaVersion'], 19);
 
       final v16Payload2 = Map<String, dynamic>.from(v16Payload);
       final guardDb = _AppDatabaseAtV16(schema16.newConnection());
@@ -4379,8 +4447,8 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 18);
-      expect(db.allTables.length, 29);
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
 
       // Every pre-existing table is byte-for-byte identical, and ZERO rows in
       // local_expenses, local_subscriptions, or local_incomes were back-filled!
@@ -4593,8 +4661,8 @@ void main() {
       final db = AppDatabase(schema16.newConnection());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 18);
-      expect(db.allTables.length, 29);
+      expect(db.schemaVersion, 19);
+      expect(db.allTables.length, 34);
 
       final exp = await db.getExpenseById('exp_v16_1');
       expect(exp, isNotNull);
@@ -4774,7 +4842,7 @@ void main() {
         db: v18FromV17,
         keyStore: v17KeyStore,
       ).export();
-      expect(v18Payload['schemaVersion'], 18);
+      expect(v18Payload['schemaVersion'], 19);
       expect((v18Payload['tables'] as Map)['local_accounts'], hasLength(2));
       expect(
         (v18Payload['tables'] as Map)['local_statement_checks'],
@@ -4786,7 +4854,7 @@ void main() {
         payload: v18Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: 19,
         appVersion: '3.0.0-alpha.4+6',
         createdAt: _t3,
       );
@@ -4794,7 +4862,7 @@ void main() {
         envelopeBytes: sealedV18,
         passphrase: passphrase,
       );
-      expect(openedV18.envelope.schemaVersion, 18);
+      expect(openedV18.envelope.schemaVersion, 19);
 
       final freshV18 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV18.close);
@@ -5139,8 +5207,8 @@ void main() {
 
       final db = AppDatabase(schema17.newConnection());
       addTearDown(db.close);
-      expect(db.schemaVersion, 18);
-      expect(db.allTables.length, 29);
+      expect(db.schemaVersion, 19);
+      expect(db.allTables.length, 34);
 
       final after = await _dumpRawTables(db, v17TableNames);
       for (final tableName in v17TableNames) {
@@ -5262,7 +5330,7 @@ void main() {
           keyStore: HomeKeyStore(),
         ).restore(payload);
 
-        expect(targetV18.schemaVersion, 18, reason: label);
+        expect(targetV18.schemaVersion, 19, reason: label);
         final exps = await targetV18.select(targetV18.localExpenses).get();
         final subs = await targetV18.select(targetV18.localSubscriptions).get();
         final incs = await targetV18.select(targetV18.localIncomes).get();
@@ -5348,7 +5416,7 @@ void main() {
           .write(const LocalSubscriptionsCompanion(accountRef: Value('bank_7781')));
 
       final v18Payload = await sealAndDecrypt(
-        schema: 18,
+        schema: 19,
         exportingDb: v18Source,
         appVersion: '3.0.0-alpha.5+7',
       );
@@ -5386,6 +5454,722 @@ void main() {
       expect(v17IncCount.read<int>('c'), 3);
       expect(await v17ExistingKeyStore.getKey(homeId), equals(preservedKey));
       await v17ExportDb.close();
+    });
+  });
+
+  group(
+      'V3.6a Drift schema v19 & Savings migration safety (v18 -> v19, v17 -> v19, zero back-fill, SQLite CHECK/UNIQUE, and v19 <-> v18 .covebackup boundary)',
+      () {
+    test('SchemaVerifier validates v18 -> v19 migration and v19 snapshot',
+        () async {
+      final connection = await verifier.startAt(18);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        19,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test('SchemaVerifier validates v17 -> v19 migration and v19 snapshot',
+        () async {
+      final connection = await verifier.startAt(17);
+      final db = AppDatabase(connection);
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(
+        db,
+        19,
+        options: const ValidationOptions(validateDropped: true),
+      );
+    });
+
+    test(
+        'populated v18 database (accounts, statement checks, spends, bills, loans, 3 legacy SIP commitments, incomes with goalRef, pay allocations with goalRef, outbox) -> migrate v18 -> v19 -> zero back-fill, legacy SIP reading rule, SQLite CHECK on folio, and UNIQUE constraints',
+        () async {
+      final schema18 = await verifier.schemaAt(18);
+      final oldV18 = v18.DatabaseAtV18(schema18.newConnection());
+
+      await oldV18.into(oldV18.localHomes).insert(
+            v18.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV18.into(oldV18.localAccounts).insert(
+            v18.LocalAccountsCompanion.insert(
+              id: 'bank_7781',
+              homeId: 'home_cove_1',
+              kind: 'bank',
+              nickname: 'Bank',
+              last4: '7781',
+              ownerUserId: 'user_saba',
+              topUpDay: const Value(28),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+              updatedAt: _sec(_t2),
+            ),
+          );
+      await oldV18.into(oldV18.localStatementChecks).insert(
+            v18.LocalStatementChecksCompanion.insert(
+              id: 'sc_oct_v18',
+              accountId: 'bank_7781',
+              statementOn: '2026-10-12',
+              cycleFrom: '2026-09-13',
+              cycleTo: '2026-10-12',
+              coveTotal: 26872.0,
+              spendCount: 11,
+              emiCount: 2,
+              result: 'matches',
+              checkedAt: _sec(_t2),
+              checkedBy: 'user_saba',
+            ),
+          );
+      await oldV18.into(oldV18.localExpenses).insert(
+            v18.LocalExpensesCompanion.insert(
+              id: 'exp_v18_1',
+              homeId: 'home_cove_1',
+              title: 'Toit',
+              amount: 620.0,
+              currency: const Value('INR'),
+              paidBy: 'user_saba',
+              expenseDate: _sec(_t2),
+              paymentMethod: const Value('card'),
+              accountRef: const Value('bank_7781'),
+              createdAt: _sec(_t2),
+            ),
+          );
+      // Seed 1 bill, 1 loan, and the 3 legacy savings commitments (sav_1, sav_2, sav_3)
+      await oldV18.into(oldV18.localSubscriptions).insert(
+            v18.LocalSubscriptionsCompanion.insert(
+              id: 'u16',
+              homeId: 'home_cove_1',
+              name: 'Electricity',
+              amount: 5736.0,
+              nextBillingDate: _sec(DateTime(2026, 11, 14)),
+              category: const Value('Home'),
+              createdAt: _sec(_t1),
+              kind: const Value('bill'),
+              dueDay: const Value(14),
+              markedHow: const Value('auto'),
+              accountRef: const Value('bank_7781'),
+            ),
+          );
+      await oldV18.into(oldV18.localSubscriptions).insert(
+            v18.LocalSubscriptionsCompanion.insert(
+              id: 'sav_1',
+              homeId: 'home_cove_1',
+              name: 'Nifty 50 SIP',
+              amount: 10000.0,
+              nextBillingDate: _sec(DateTime(2026, 11, 5)),
+              category: const Value('SIP'),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_saba'),
+            ),
+          );
+      await oldV18.into(oldV18.localSubscriptions).insert(
+            v18.LocalSubscriptionsCompanion.insert(
+              id: 'sav_2',
+              homeId: 'home_cove_1',
+              name: 'Emergency fund transfer',
+              amount: 15000.0,
+              nextBillingDate: _sec(DateTime(2026, 10, 25)),
+              category: const Value('SIP'),
+              createdBy: const Value('user_saba'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('split'),
+            ),
+          );
+      await oldV18.into(oldV18.localSubscriptions).insert(
+            v18.LocalSubscriptionsCompanion.insert(
+              id: 'sav_3',
+              homeId: 'home_cove_1',
+              name: 'Gold SIP',
+              amount: 4000.0,
+              nextBillingDate: _sec(DateTime(2026, 11, 12)),
+              category: const Value('Savings'),
+              createdBy: const Value('user_ancy'),
+              createdAt: _sec(_t1),
+              paidBy: const Value('user_ancy'),
+            ),
+          );
+      await oldV18.into(oldV18.localIncomes).insert(
+            v18.LocalIncomesCompanion.insert(
+              id: 'inc_bonus_v18',
+              homeId: 'home_cove_1',
+              name: 'Annual bonus',
+              kind: 'one_off',
+              category: 'Bonus',
+              whoUserId: 'user_saba',
+              receivedOn: const Value('2026-10-10'),
+              goalRef: const Value('goal_goa'),
+              accountRef: const Value('bank_7781'),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+      await oldV18.into(oldV18.localPayAllocations).insert(
+            v18.LocalPayAllocationsCompanion.insert(
+              id: 'alloc_goal_v18',
+              homeId: 'home_cove_1',
+              month: '2026-10',
+              goalRef: const Value('goal_emergency'),
+              label: 'Emergency fund',
+              amountPerMonth: 15000.0,
+              createdAt: _sec(_t2),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV18.into(oldV18.localOutboxEvents).insert(
+            v18.LocalOutboxEventsCompanion.insert(
+              id: 'outbox_v18_pending',
+              homeId: 'home_cove_1',
+              actorId: 'user_saba',
+              eventType: 'account_updated',
+              payloadJson: '{"id":"bank_7781"}',
+              encryptedPayload: 'nonce_v18:cipher_v18',
+              createdAt: _sec(_t2),
+              syncStatus: const Value('savedLocally'),
+            ),
+          );
+
+      final v18TableNames =
+          oldV18.allTables.map((t) => t.actualTableName).toList();
+      expect(v18TableNames, hasLength(29));
+      final beforeV18 = await _dumpRawTables(oldV18, v18TableNames);
+      await oldV18.close();
+
+      // Migrate v18 -> v19 and validate against drift_schema_v19.json.
+      final migratedDb = AppDatabase(schema18.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        19,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema18.newConnection());
+      addTearDown(db.close);
+
+      final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
+      expect(verRow.read<int>('user_version'), 19);
+      expect(db.allTables.length, 34);
+
+      // Every pre-existing v18 table is 100% byte-for-byte identical, and
+      // ZERO rows were back-filled into any of the 5 new v19 savings tables!
+      final afterV19 = await _dumpRawTables(db, v18TableNames);
+      expect(afterV19, equals(beforeV18));
+      expect(await db.getSavingKinds('home_cove_1'), isEmpty);
+      expect(await db.getSavingGoals('home_cove_1'), isEmpty);
+      expect(await db.getSavingPlansForHome('home_cove_1'), isEmpty);
+      expect(await db.getSavingEntries('home_cove_1'), isEmpty);
+      expect(await db.getSavingValues('home_cove_1'), isEmpty);
+
+      // Existing LocalIncomes.goalRef & LocalPayAllocations.goalRef survive intact:
+      expect((await db.getIncome('inc_bonus_v18'))?.goalRef, 'goal_goa');
+      expect(
+        (await db.getPayAllocations('home_cove_1')).single.goalRef,
+        'goal_emergency',
+      );
+
+      // Legacy SIP reading rule: the 3 unconfigured savings commitments read
+      // as "SIP, kind not set" and still count in "Saved from pay" & "Coming up".
+      final subs = await db.select(db.localSubscriptions).get();
+      final sips = resolveAllSavingSips(
+        subscriptions: subs,
+        plans: const <LocalSavingPlan>[],
+        kindRows: const <LocalSavingKind>[],
+        homeCreatorId: 'user_saba',
+      );
+      expect(sips, hasLength(3));
+      for (final sip in sips) {
+        expect(sip.isKindUnset, isTrue);
+        expect(sip.kindDisplayLabel, kUnsetSipKindLabel);
+      }
+      final savedOctPaise = computeSavedFromPayMonthPaise(
+        month: '2026-10',
+        sips: sips,
+        payments: const <LocalCommitmentPayment>[],
+        entries: const <LocalSavingEntry>[],
+      );
+      // 10,000 + 15,000 + 4,000 = ₹29,000 (29,00,000 paise)
+      expect(savedOctPaise, 2900000);
+      final upcoming = computeUpcomingSipItems(
+        sips: sips,
+        payments: const <LocalCommitmentPayment>[],
+        entries: const <LocalSavingEntry>[],
+        goals: const <LocalSavingGoal>[],
+        now: DateTime(2026, 10, 21),
+      );
+      expect(upcoming, hasLength(3));
+      expect(
+        upcoming.where((u) => !u.isMissed).single.sip.subscriptionId,
+        'sav_2',
+      );
+      expect(
+        upcoming.where((u) => !u.isMissed).single.dueOn,
+        '2026-10-25',
+      );
+
+      // SQLite CHECK constraint on local_saving_plans.folio: only NULL or exact 4 ASCII digits.
+      for (final invalidFolio in <String>['', '123', '12345', 'abcd', '••12']) {
+        await expectLater(
+          () => db.customStatement(
+            'INSERT INTO local_saving_plans '
+            '(subscription_id, kind_key, held_with, how_it_goes_in, starts_on, fund_name, folio, who_puts_in) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            <Object?>[
+              'sav_1',
+              'mutual_funds',
+              'Zerodha Coin',
+              'auto',
+              '2026-01-05',
+              'UTI Nifty 50',
+              invalidFolio,
+              'you',
+            ],
+          ),
+          throwsA(anything),
+          reason: 'SQLite CHECK must reject invalid folio "$invalidFolio"',
+        );
+      }
+      await db.into(db.localSavingPlans).insert(
+            LocalSavingPlansCompanion.insert(
+              subscriptionId: 'sav_1',
+              kindKey: 'mutual_funds',
+              heldWith: const Value('Zerodha Coin'),
+              howItGoesIn: const Value('auto'),
+              startsOn: '2026-01-05',
+              fundName: const Value('UTI Nifty 50'),
+              folio: const Value('4829'),
+              whoPutsIn: const Value('you'),
+            ),
+          );
+      expect((await db.getSavingPlanBySubscriptionId('sav_1'))?.folio, '4829');
+
+      // SQLite UNIQUE(subscription_ref, due_on) on local_saving_entries rejects
+      // duplicate SIP instalments while permitting multiple NULL one-time rows.
+      await db.into(db.localSavingEntries).insert(
+            LocalSavingEntriesCompanion.insert(
+              id: 'se_sip_oct',
+              homeId: 'home_cove_1',
+              kindKey: 'mutual_funds',
+              amount: 10000.0,
+              onDate: '2026-10-05',
+              source: 'sip',
+              subscriptionRef: const Value('sav_1'),
+              dueOn: const Value('2026-10-05'),
+              putInBy: const Value('you'),
+              createdAt: _t2,
+              createdBy: 'user_saba',
+            ),
+          );
+      await expectLater(
+        () => db.into(db.localSavingEntries).insert(
+              LocalSavingEntriesCompanion.insert(
+                id: 'se_sip_oct_dup',
+                homeId: 'home_cove_1',
+                kindKey: 'mutual_funds',
+                amount: 10000.0,
+                onDate: '2026-10-05',
+                source: 'sip',
+                subscriptionRef: const Value('sav_1'),
+                dueOn: const Value('2026-10-05'),
+                putInBy: const Value('you'),
+                createdAt: _t2,
+                createdBy: 'user_saba',
+              ),
+            ),
+        throwsA(anything),
+      );
+      await db.into(db.localSavingEntries).insert(
+            LocalSavingEntriesCompanion.insert(
+              id: 'se_onetime_1',
+              homeId: 'home_cove_1',
+              kindKey: 'gold',
+              amount: 12000.0,
+              onDate: '2026-10-10',
+              source: 'one_time',
+              createdAt: _t2,
+              createdBy: 'user_saba',
+            ),
+          );
+      await db.into(db.localSavingEntries).insert(
+            LocalSavingEntriesCompanion.insert(
+              id: 'se_onetime_2',
+              homeId: 'home_cove_1',
+              kindKey: 'gold',
+              amount: 8000.0,
+              onDate: '2026-10-10',
+              source: 'one_time',
+              createdAt: _t2,
+              createdBy: 'user_ancy',
+            ),
+          );
+      expect(await db.getSavingEntries('home_cove_1'), hasLength(3));
+
+      // SQLite UNIQUE(home_id, key) on local_saving_kinds:
+      await db.into(db.localSavingKinds).insert(
+            LocalSavingKindsCompanion.insert(
+              id: 'kind_ppf_1',
+              homeId: 'home_cove_1',
+              key: 'ppf',
+              name: 'PPF',
+              ratePct: const Value(7.1),
+              createdAt: _t1,
+              createdBy: 'user_saba',
+            ),
+          );
+      await expectLater(
+        () => db.into(db.localSavingKinds).insert(
+              LocalSavingKindsCompanion.insert(
+                id: 'kind_ppf_dup',
+                homeId: 'home_cove_1',
+                key: 'ppf',
+                name: 'PPF duplicate',
+                createdAt: _t2,
+                createdBy: 'user_ancy',
+              ),
+            ),
+        throwsA(anything),
+      );
+    });
+
+    test(
+        'populated v17 database -> migrate directly v17 -> v19 -> creates v18 account tables + all 5 v19 savings tables, preserves all rows with zero back-fill, and reopens idempotently',
+        () async {
+      final schema17 = await verifier.schemaAt(17);
+      final oldV17 = v17.DatabaseAtV17(schema17.newConnection());
+
+      await oldV17.into(oldV17.localHomes).insert(
+            v17.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await oldV17.into(oldV17.localExpenses).insert(
+            v17.LocalExpensesCompanion.insert(
+              id: 'exp_v17_direct',
+              homeId: 'home_cove_1',
+              title: 'Blue Tokai',
+              amount: 450.0,
+              paidBy: 'user_saba',
+              expenseDate: _sec(_t2),
+              paymentMethod: const Value('upi'),
+              createdAt: _sec(_t2),
+            ),
+          );
+      await oldV17.into(oldV17.localSubscriptions).insert(
+            v17.LocalSubscriptionsCompanion.insert(
+              id: 'sav_v17_direct',
+              homeId: 'home_cove_1',
+              name: 'Nifty 50 SIP',
+              amount: 10000.0,
+              nextBillingDate: _sec(DateTime(2026, 11, 5)),
+              category: const Value('SIP'),
+              createdAt: _sec(_t1),
+            ),
+          );
+      final v17TableNames =
+          oldV17.allTables.map((t) => t.actualTableName).toList();
+      final beforeV17 = await _dumpRawTables(oldV17, v17TableNames);
+      await oldV17.close();
+
+      final migratedDb = AppDatabase(schema17.newConnection());
+      await verifier.migrateAndValidate(
+        migratedDb,
+        19,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migratedDb.close();
+
+      final db = AppDatabase(schema17.newConnection());
+      addTearDown(db.close);
+      expect(db.schemaVersion, 19);
+      expect(db.allTables.length, 34);
+
+      final afterV19 = await _dumpRawTables(db, v17TableNames);
+      for (final tableName in v17TableNames) {
+        if (tableName == 'local_expenses') {
+          final copy =
+              Map<String, Object?>.from(afterV19['local_expenses']!.single);
+          expect(copy.remove('account_ref'), isNull);
+          expect(copy, equals(beforeV17['local_expenses']!.single));
+        } else {
+          expect(afterV19[tableName], equals(beforeV17[tableName]));
+        }
+      }
+      expect(await db.getAccounts('home_cove_1'), isEmpty);
+      expect(await db.getStatementChecksForHome('home_cove_1'), isEmpty);
+      expect(await db.getSavingKinds('home_cove_1'), isEmpty);
+      expect(await db.getSavingGoals('home_cove_1'), isEmpty);
+      expect(await db.getSavingPlansForHome('home_cove_1'), isEmpty);
+      expect(await db.getSavingEntries('home_cove_1'), isEmpty);
+      expect(await db.getSavingValues('home_cove_1'), isEmpty);
+
+      final all34Names = db.allTables.map((t) => t.actualTableName).toList();
+      final snapshotAfterFirst = await _dumpRawTables(db, all34Names);
+      final reopened = AppDatabase(schema17.newConnection());
+      addTearDown(reopened.close);
+      expect(await _dumpRawTables(reopened, all34Names), equals(snapshotAfterFirst));
+    });
+
+    test(
+        'v18 backup restores cleanly onto v19; v19 backup with all 5 savings tables round-trips on v19 and is refused cleanly on a v18 build leaving v18 SQLite tables and HomeKeyStore untouched',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'savings goals and holdings safe';
+
+      // 1. Seed a real v18 database and export a v18 backup.
+      final schema18 = await verifier.schemaAt(18);
+      final v18Seed = v18.DatabaseAtV18(schema18.newConnection());
+      await v18Seed.into(v18Seed.localHomes).insert(
+            v18.LocalHomesCompanion.insert(
+              id: 'home_cove_1',
+              name: 'Our Cove',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      await v18Seed.into(v18Seed.localAccounts).insert(
+            v18.LocalAccountsCompanion.insert(
+              id: 'bank_7781',
+              homeId: 'home_cove_1',
+              kind: 'bank',
+              nickname: 'Bank',
+              last4: '7781',
+              ownerUserId: 'user_saba',
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+              updatedAt: _sec(_t2),
+            ),
+          );
+      await v18Seed.into(v18Seed.localSubscriptions).insert(
+            v18.LocalSubscriptionsCompanion.insert(
+              id: 'sav_1',
+              homeId: 'home_cove_1',
+              name: 'Nifty 50 SIP',
+              amount: 10000.0,
+              nextBillingDate: _sec(DateTime(2026, 11, 5)),
+              category: const Value('SIP'),
+              createdAt: _sec(_t1),
+              accountRef: const Value('bank_7781'),
+            ),
+          );
+      await v18Seed.close();
+
+      final v18KeyStore = HomeKeyStore();
+      final homeKey = BackupCrypto.randomBytes(32);
+      await v18KeyStore.saveKey('home_cove_1', homeKey);
+
+      final v18AppDb = _AppDatabaseAtV18(schema18.newConnection());
+      final v18Payload = await BackupSnapshotService(
+        db: v18AppDb,
+        keyStore: v18KeyStore,
+      ).export();
+      expect(v18Payload['schemaVersion'], 18);
+      for (final table in <String>[
+        'local_saving_kinds',
+        'local_saving_goals',
+        'local_saving_plans',
+        'local_saving_entries',
+        'local_saving_values',
+      ]) {
+        expect((v18Payload['tables'] as Map).containsKey(table), isFalse);
+      }
+
+      // 2. Restore v18 backup onto v19 -> succeeds with empty savings tables.
+      final v19FromV18 = AppDatabase(NativeDatabase.memory());
+      addTearDown(v19FromV18.close);
+      await BackupSnapshotService(
+        db: v19FromV18,
+        keyStore: HomeKeyStore(),
+      ).restore(v18Payload);
+      expect(await v19FromV18.getAccounts('home_cove_1'), hasLength(1));
+      expect(await v19FromV18.getSavingKinds('home_cove_1'), isEmpty);
+      expect(await v19FromV18.getSavingGoals('home_cove_1'), isEmpty);
+      expect(await v19FromV18.getSavingPlansForHome('home_cove_1'), isEmpty);
+      expect(await v19FromV18.getSavingEntries('home_cove_1'), isEmpty);
+      expect(await v19FromV18.getSavingValues('home_cove_1'), isEmpty);
+
+      // 3. Populate all 5 new v19 tables, seal encrypted .covebackup, and
+      //    verify v19 -> v19 restore preserves every column & row.
+      await v19FromV18.into(v19FromV18.localSavingKinds).insert(
+            LocalSavingKindsCompanion.insert(
+              id: 'kind_reit',
+              homeId: 'home_cove_1',
+              key: 'custom_reit',
+              name: 'REITs',
+              ratePct: const Value(null),
+              createdAt: _t1,
+              createdBy: 'user_saba',
+            ),
+          );
+      await v19FromV18.into(v19FromV18.localSavingGoals).insert(
+            LocalSavingGoalsCompanion.insert(
+              id: 'goal_goa',
+              homeId: 'home_cove_1',
+              name: 'Goa trip',
+              targetAmount: 40000.0,
+              targetMonth: const Value('2026-12'),
+              putInBy: const Value('both'),
+              isEmergencyFund: const Value(false),
+              startedOn: '2026-06-01',
+              note: const Value('Monsoon break'),
+              createdAt: _t1,
+              createdBy: 'user_saba',
+              updatedAt: _t2,
+            ),
+          );
+      await v19FromV18.into(v19FromV18.localSavingPlans).insert(
+            LocalSavingPlansCompanion.insert(
+              subscriptionId: 'sav_1',
+              kindKey: 'mutual_funds',
+              heldWith: const Value('Zerodha Coin'),
+              goalRef: const Value('goal_goa'),
+              howItGoesIn: const Value('auto'),
+              startsOn: '2026-01-05',
+              fundName: const Value('UTI Nifty 50 Index'),
+              folio: const Value('4829'),
+              whoPutsIn: const Value('you'),
+            ),
+          );
+      await v19FromV18.into(v19FromV18.localSavingEntries).insert(
+            LocalSavingEntriesCompanion.insert(
+              id: 'entry_oct_sip',
+              homeId: 'home_cove_1',
+              kindKey: 'mutual_funds',
+              heldWith: const Value('Zerodha Coin'),
+              amount: 10000.0,
+              onDate: '2026-10-05',
+              source: 'sip',
+              subscriptionRef: const Value('sav_1'),
+              dueOn: const Value('2026-10-05'),
+              accountRef: const Value('bank_7781'),
+              goalRef: const Value('goal_goa'),
+              putInBy: const Value('you'),
+              note: const Value('October SIP'),
+              createdAt: _t2,
+              createdBy: 'user_saba',
+            ),
+          );
+      await v19FromV18.into(v19FromV18.localSavingValues).insert(
+            LocalSavingValuesCompanion.insert(
+              id: 'val_oct_mf',
+              homeId: 'home_cove_1',
+              kindKey: 'mutual_funds',
+              worth: 196200.0,
+              asOn: '2026-10-01',
+              createdAt: _t2,
+              createdBy: 'user_saba',
+            ),
+          );
+
+      final v19Payload = await BackupSnapshotService(
+        db: v19FromV18,
+        keyStore: v18KeyStore,
+      ).export();
+      expect(v19Payload['schemaVersion'], 19);
+      for (final table in <String>[
+        'local_saving_kinds',
+        'local_saving_goals',
+        'local_saving_plans',
+        'local_saving_entries',
+        'local_saving_values',
+      ]) {
+        expect((v19Payload['tables'] as Map)[table], hasLength(1));
+      }
+
+      final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+      final sealedV19 = BackupCrypto.seal(
+        payload: v19Payload,
+        kek: kek,
+        kdf: fastKdf,
+        schemaVersion: 19,
+        appVersion: '3.0.0-alpha.5+7',
+        createdAt: _t3,
+      );
+      final openedV19 = await BackupCrypto.open(
+        envelopeBytes: sealedV19,
+        passphrase: passphrase,
+      );
+      expect(openedV19.envelope.schemaVersion, 19);
+
+      final freshV19 = AppDatabase(NativeDatabase.memory());
+      addTearDown(freshV19.close);
+      final freshV19Keys = HomeKeyStore();
+      await BackupSnapshotService(
+        db: freshV19,
+        keyStore: freshV19Keys,
+      ).restore(openedV19.payload);
+
+      expect(await freshV19.getSavingKinds('home_cove_1'), hasLength(1));
+      expect((await freshV19.getSavingGoalById('goal_goa'))?.name, 'Goa trip');
+      expect(
+        (await freshV19.getSavingPlanBySubscriptionId('sav_1'))?.folio,
+        '4829',
+      );
+      expect(
+        (await freshV19.getSavingEntryById('entry_oct_sip'))?.amount,
+        10000.0,
+      );
+      expect((await freshV19.getSavingValues('home_cove_1')).single.worth, 196200.0);
+      expect(await freshV19Keys.getKey('home_cove_1'), equals(homeKey));
+
+      // 4. Attempting to restore a v19 backup onto a v18 build throws
+      //    BackupFormatException BEFORE opening any SQLite transaction or
+      //    modifying HomeKeyStore!
+      final v18PreservedKeys = HomeKeyStore();
+      final preservedV18Key = BackupCrypto.randomBytes(32);
+      await v18PreservedKeys.saveKey('home_cove_1', preservedV18Key);
+
+      await expectLater(
+        () => BackupSnapshotService(
+          db: v18AppDb,
+          keyStore: v18PreservedKeys,
+        ).restore(openedV19.payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+
+      final v18AccountsStillIntact = await v18AppDb
+          .customSelect('SELECT COUNT(*) AS c FROM local_accounts;')
+          .getSingle();
+      final v18SubsStillIntact = await v18AppDb
+          .customSelect('SELECT COUNT(*) AS c FROM local_subscriptions;')
+          .getSingle();
+      expect(v18AccountsStillIntact.read<int>('c'), 1);
+      expect(v18SubsStillIntact.read<int>('c'), 1);
+      expect(
+        await v18PreservedKeys.getKey('home_cove_1'),
+        equals(preservedV18Key),
+      );
+      await v18AppDb.close();
     });
   });
 }

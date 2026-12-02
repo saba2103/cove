@@ -811,6 +811,9 @@ class AccountsController {
     final incomes = await (_db.select(_db.localIncomes)
           ..where((t) => t.homeId.equals(homeId)))
         .get();
+    final savingEntries = await (_db.select(_db.localSavingEntries)
+          ..where((t) => t.homeId.equals(homeId)))
+        .get();
     final homeRow = await (_db.select(_db.localHomes)
           ..where((t) => t.id.equals(homeId)))
         .getSingleOrNull();
@@ -820,6 +823,7 @@ class AccountsController {
       expenses: expenses,
       subscriptions: subscriptions,
       incomes: incomes,
+      savingEntries: savingEntries,
       homeCreatorId: homeRow?.createdBy,
     );
   }

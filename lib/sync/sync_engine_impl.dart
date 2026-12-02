@@ -72,6 +72,12 @@ class SyncEngineImpl implements SyncEngine {
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemoteV18AccountEvents;
 
+  /// Optional override for fetching remote schema v19 savings events in
+  /// [reconcileUnprojectedV19SavingsEvents] (used in unit tests without a live
+  /// Supabase client).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteV19SavingsEvents;
+
   static const List<String> petEventTypes = <String>[
     'pet_created',
     'pet_renamed',
@@ -120,6 +126,23 @@ class SyncEngineImpl implements SyncEngine {
     'expense_updated',
   ];
 
+  static const List<String> v19SavingsEventTypes = <String>[
+    'saving_kind_upserted',
+    'saving_kind_archived',
+    'saving_goal_added',
+    'saving_goal_updated',
+    'saving_goal_closed',
+    'saving_goal_deleted',
+    'saving_goal_reached',
+    'saving_plan_upserted',
+    'saving_plan_deleted',
+    'saving_entry_upserted',
+    'saving_entry_deleted',
+    'saving_values_updated',
+    'saving_value_deleted',
+    'saving_bring_in_recorded',
+  ];
+
   static String petReconciledPrefKey(String homeId) =>
       'cove_v12_pet_events_reconciled_$homeId';
 
@@ -137,6 +160,9 @@ class SyncEngineImpl implements SyncEngine {
 
   static String v18AccountReconciledPrefKey(String homeId) =>
       'cove_v18_account_events_reconciled_$homeId';
+
+  static String v19SavingsReconciledPrefKey(String homeId) =>
+      'cove_v19_savings_events_reconciled_$homeId';
 
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
@@ -166,6 +192,7 @@ class SyncEngineImpl implements SyncEngine {
     this.fetchRemoteV16ReportEvents,
     this.fetchRemoteV17CommitmentEvents,
     this.fetchRemoteV18AccountEvents,
+    this.fetchRemoteV19SavingsEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -221,6 +248,7 @@ class SyncEngineImpl implements SyncEngine {
     unawaited(reconcileUnprojectedV16ReportEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV17CommitmentEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV18AccountEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedV19SavingsEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -1298,6 +1326,94 @@ class SyncEngineImpl implements SyncEngine {
     } catch (e) {
       debugPrint(
         '[SyncEngine] Error reconciling unprojected v18 account events: $e',
+      );
+      return 0;
+    }
+  }
+
+  /// First-launch v19 safety net (`V3.6a`):
+  ///
+  /// When a partner phone is still on schema v18 (or earlier) while a v19 phone
+  /// emits `saving_*` events, the v18 phone ignores unknown `saving_*` events
+  /// cleanly (`default: break;`) after recording their IDs in
+  /// `local_applied_events`. Once that phone upgrades to v19, this one-time
+  /// catch-up replays `v19SavingsEventTypes` in chronological order so all five
+  /// savings tables converge immediately.
+  Future<int> reconcileUnprojectedV19SavingsEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteV19SavingsEvents == null && supabaseClient == null) {
+      return 0;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = v19SavingsReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) {
+        return 0;
+      }
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteV19SavingsEvents != null) {
+        rows = await fetchRemoteV19SavingsEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', v19SavingsEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final recordHomeId = record['home_id']?.toString() ?? targetHomeId;
+        final actorId = record['actor_id']?.toString() ?? 'partner';
+        final eventId = record['id']?.toString() ?? '';
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        final createdAt =
+            DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc();
+
+        if (!v19SavingsEventTypes.contains(eventType) ||
+            rawCiphertext.isEmpty) {
+          continue;
+        }
+
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        await localStateStore.applyEvent(
+          eventId: eventId.isEmpty ? null : eventId,
+          homeId: recordHomeId,
+          eventType: eventType,
+          payload: payloadMap,
+          timestamp: createdAt,
+          authorId: actorId,
+        );
+        if (eventId.isNotEmpty) {
+          _processedEventIds.add(eventId);
+        }
+        appliedCount++;
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (e) {
+      debugPrint(
+        '[SyncEngine] Error reconciling unprojected v19 savings events: $e',
       );
       return 0;
     }

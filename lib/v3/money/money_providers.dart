@@ -9,6 +9,8 @@ import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
+import '../savings/saving_models.dart';
+import '../savings/saving_providers.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
 import 'money_maths.dart';
@@ -47,19 +49,36 @@ final v3MoneyLoansSourceProvider = Provider<MoneyLoansSource>((ref) {
   );
 });
 
-/// Pluggable [MoneySavingsSource] provider (`ZeroMoneySavingsSource` returning
-/// `0` and `"no data"` today; Phase 6 replaces this provider with real SIPs,
-/// goals, and holdings).
+/// Pluggable [MoneySavingsSource] provider: reads schema-v19 SIP commitments,
+/// goals, entries, kinds, and typed worth snapshots via [V3SavingsMoneySource]
+/// (`V3.6a` item 5), returning [MoneySavingsSnapshot.noData] when the home has
+/// zero savings records. Tests may still override this provider with
+/// [ZeroMoneySavingsSource] or a custom [MoneySavingsSource].
 final v3MoneySavingsSourceProvider = Provider<MoneySavingsSource>((ref) {
-  return const ZeroMoneySavingsSource();
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final values = ref.watch(v3FilteredSavingValuesProvider);
+  return V3SavingsMoneySource(
+    sips: sips,
+    payments: payments,
+    goals: goals,
+    kindRows: kindRows,
+    entries: entries,
+    values: values,
+  );
 });
 
-/// Pluggable list of household savings goals (`V3.3d` item 4 & `V3.3h`).
-///
-/// Stub returning empty (`const <MoneyGoalSummary>[]`) until Phase 6 wires real
-/// Savings goals; tests override this provider to verify both gated states.
+/// Pluggable list of active household savings goals (`V3.6a` item 5): reads
+/// open `LocalSavingGoals` + `LocalSavingEntries` + SIP plans via
+/// [v3ActiveSavingGoalReadModelsProvider]. Tests may still override this
+/// provider directly.
 final v3SavingsGoalsProvider = Provider<List<MoneyGoalSummary>>((ref) {
-  return const <MoneyGoalSummary>[];
+  final goals = ref.watch(v3ActiveSavingGoalReadModelsProvider);
+  if (goals.isEmpty) return const <MoneyGoalSummary>[];
+  return goals.map((g) => g.toMoneyGoalSummary()).toList(growable: false);
 });
 
 /// `true` when at least one household savings goal exists (`V3.3d` item 4:

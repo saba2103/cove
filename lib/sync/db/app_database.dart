@@ -599,6 +599,171 @@ class LocalStatementChecks extends Table {
       ];
 }
 
+/// Saving kinds for Cove v3 Savings (`V3.6a`, schema v19).
+///
+/// The nine built-in kinds (`'mutual_funds'`, `'indian_stocks'`,
+/// `'international_stocks'`, `'gold'`, `'silver'`, `'crypto'`,
+/// `'fixed_deposit'`, `'ppf'`, `'nps'`) use fixed keys and only write a row
+/// here when a household customises `ratePct`; custom kinds added via `"+ New"`
+/// get their own `id` and `key`. Synced via `saving_kind_*` events and included
+/// automatically in `.covebackup` snapshots via [AppDatabase.allTables].
+@TableIndex(
+  name: 'idx_local_saving_kinds_home',
+  columns: {#homeId},
+)
+class LocalSavingKinds extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get key => text()();
+  TextColumn get name => text()();
+  RealColumn get ratePct => real().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+  DateTimeColumn get archivedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {homeId, key},
+      ];
+}
+
+/// Household savings goals for Cove v3 Savings (`V3.6a`, schema v19).
+///
+/// Goal photos are strictly device-local paths in the local photo store and
+/// never appear here or traverse the sync relay. Synced via `saving_goal_*`
+/// events and included automatically in `.covebackup` snapshots via
+/// [AppDatabase.allTables].
+@TableIndex(
+  name: 'idx_local_saving_goals_home',
+  columns: {#homeId},
+)
+class LocalSavingGoals extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get name => text()();
+  RealColumn get targetAmount => real()();
+  TextColumn get targetMonth => text().nullable()(); // 'YYYY-MM'
+  TextColumn get putInBy =>
+      text().withDefault(const Constant('both'))(); // 'both' | 'you' | 'ancy'
+  BoolColumn get isEmergencyFund =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get startedOn => text()(); // 'YYYY-MM-DD'
+  TextColumn get note => text().nullable()();
+  TextColumn get reachedOn => text().nullable()(); // 'YYYY-MM-DD'
+  TextColumn get usedOn => text().nullable()(); // 'YYYY-MM-DD'
+  DateTimeColumn get closedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Per-SIP detail row keyed 1:1 to a [LocalSubscriptions] row that satisfies
+/// `isSavingsCommitment` (`V3.6a`, schema v19).
+///
+/// Pre-existing savings commitments gain a row only when opened and edited;
+/// until then they read as `"SIP, kind not set"`. `folio` stores strictly the
+/// last four digits (`0000`..`9999`) or `NULL`, enforced in SQLite and Dart.
+/// Shared SIPs sync via `saving_plan_*`; private SIP commitments stay strictly
+/// local and never touch [LocalOutboxEvents].
+@TableIndex(
+  name: 'idx_local_saving_plans_goal',
+  columns: {#goalRef},
+)
+class LocalSavingPlans extends Table {
+  TextColumn get subscriptionId => text()();
+  TextColumn get kindKey => text()();
+  TextColumn get heldWith => text().withDefault(const Constant(''))();
+  TextColumn get goalRef => text().nullable()();
+  TextColumn get howItGoesIn =>
+      text().withDefault(const Constant('auto'))(); // 'auto' | 'by_you'
+  TextColumn get startsOn => text()(); // 'YYYY-MM-DD'
+  TextColumn get fundName => text().withDefault(const Constant(''))();
+  TextColumn get folio => text().nullable().check(
+        const CustomExpression<bool>(
+          "folio IS NULL OR folio GLOB '[0-9][0-9][0-9][0-9]'",
+        ),
+      )();
+  TextColumn get whoPutsIn =>
+      text().withDefault(const Constant('both'))(); // 'both' | 'you' | 'ancy'
+
+  @override
+  Set<Column> get primaryKey => {subscriptionId};
+}
+
+/// Saving ledger entries (`'sip' | 'one_time' | 'bring_in' | 'used'`) for Cove
+/// v3 Savings (`V3.6a`, schema v19).
+///
+/// `amount` is positive for put-in entries and negative when a reached goal is
+/// marked `'used'`. SIP instalments populate `(subscriptionRef, dueOn)` which
+/// are unique together. Shared entries sync via `saving_entry_*`; entries tied
+/// to a private SIP commitment stay strictly local.
+@TableIndex(
+  name: 'idx_local_saving_entries_home_date',
+  columns: {#homeId, #onDate},
+)
+@TableIndex(
+  name: 'idx_local_saving_entries_goal',
+  columns: {#goalRef},
+)
+class LocalSavingEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get kindKey => text()();
+  TextColumn get heldWith => text().withDefault(const Constant(''))();
+  RealColumn get amount => real()();
+  TextColumn get onDate => text()(); // 'YYYY-MM-DD'
+  TextColumn get source =>
+      text()(); // 'sip' | 'one_time' | 'bring_in' | 'used'
+  TextColumn get subscriptionRef => text().nullable()();
+  TextColumn get dueOn => text().nullable()(); // 'YYYY-MM-DD'
+  TextColumn get accountRef => text().nullable()();
+  TextColumn get goalRef => text().nullable()();
+  TextColumn get putInBy =>
+      text().withDefault(const Constant('both'))(); // 'you' | 'ancy' | 'both'
+  TextColumn get maturesOn => text().nullable()(); // 'YYYY-MM-DD'
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {subscriptionRef, dueOn},
+      ];
+}
+
+/// Dated typed-worth snapshots per saving kind for Cove v3 Savings (`V3.6a`,
+/// schema v19).
+///
+/// Rate-based kinds (`'ppf'`, `'fixed_deposit'`) compound from their `ratePct`
+/// and do not require snapshots here. Synced via `saving_values_*` /
+/// `saving_value_*` events and included automatically in `.covebackup`
+/// snapshots via [AppDatabase.allTables].
+@TableIndex(
+  name: 'idx_local_saving_values_home_kind',
+  columns: {#homeId, #kindKey, #asOn},
+)
+class LocalSavingValues extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get kindKey => text()();
+  RealColumn get worth => real()();
+  TextColumn get asOn => text()(); // 'YYYY-MM-DD'
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get createdBy => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -682,6 +847,11 @@ class FirstRunCounts {
   LocalCommitmentPayments,
   LocalAccounts,
   LocalStatementChecks,
+  LocalSavingKinds,
+  LocalSavingGoals,
+  LocalSavingPlans,
+  LocalSavingEntries,
+  LocalSavingValues,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -763,7 +933,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 18;
+  static const int currentSchemaVersion = 19;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -1030,6 +1200,50 @@ class AppDatabase extends _$AppDatabase {
               'CREATE INDEX IF NOT EXISTS idx_local_statement_checks_account ON local_statement_checks (account_id);',
             );
           }
+          if (from < 19 && to >= 19) {
+            Future<void> createTableIfMissing(
+              String actualName,
+              TableInfo<Table, Object?> table,
+            ) async {
+              final existing = await customSelect(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=?1;",
+                variables: [Variable.withString(actualName)],
+              ).get();
+              if (existing.isEmpty) {
+                await m.createTable(table);
+              }
+            }
+
+            await createTableIfMissing('local_saving_kinds', localSavingKinds);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_saving_kinds_home ON local_saving_kinds (home_id);',
+            );
+            await createTableIfMissing('local_saving_goals', localSavingGoals);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_saving_goals_home ON local_saving_goals (home_id);',
+            );
+            await createTableIfMissing('local_saving_plans', localSavingPlans);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_saving_plans_goal ON local_saving_plans (goal_ref);',
+            );
+            await createTableIfMissing(
+              'local_saving_entries',
+              localSavingEntries,
+            );
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_saving_entries_home_date ON local_saving_entries (home_id, on_date);',
+            );
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_saving_entries_goal ON local_saving_entries (goal_ref);',
+            );
+            await createTableIfMissing(
+              'local_saving_values',
+              localSavingValues,
+            );
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_local_saving_values_home_kind ON local_saving_values (home_id, kind_key, as_on);',
+            );
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
@@ -1182,6 +1396,390 @@ class AppDatabase extends _$AppDatabase {
         );
       }
     }
+  }
+
+  // --- LOCAL SAVINGS (v3 Savings, schema v19, synced/private) ---
+
+  Future<List<LocalSavingKind>> getSavingKinds(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalSavingKind>>.value(const <LocalSavingKind>[]);
+    }
+    return (select(localSavingKinds)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalSavingKind?> getSavingKindById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalSavingKind?>.value(null);
+    }
+    return (select(localSavingKinds)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<LocalSavingKind?> getSavingKindByKey(String homeId, String key) {
+    if (_isClosed || homeId.isEmpty || key.isEmpty) {
+      return Future<LocalSavingKind?>.value(null);
+    }
+    return (select(localSavingKinds)
+          ..where((t) => t.homeId.equals(homeId) & t.key.equals(key)))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalSavingKind>> watchSavingKinds(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalSavingKind>>.value(const <LocalSavingKind>[]);
+    }
+    return Stream<List<LocalSavingKind>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getSavingKinds(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localSavingKinds))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    });
+  }
+
+  Future<List<LocalSavingGoal>> getSavingGoals(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalSavingGoal>>.value(const <LocalSavingGoal>[]);
+    }
+    return (select(localSavingGoals)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalSavingGoal?> getSavingGoalById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalSavingGoal?>.value(null);
+    }
+    return (select(localSavingGoals)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Stream<List<LocalSavingGoal>> watchSavingGoals(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalSavingGoal>>.value(const <LocalSavingGoal>[]);
+    }
+    return Stream<List<LocalSavingGoal>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getSavingGoals(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localSavingGoals))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    });
+  }
+
+  Stream<LocalSavingGoal?> watchSavingGoalById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Stream<LocalSavingGoal?>.value(null);
+    }
+    return Stream<LocalSavingGoal?>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final row = await getSavingGoalById(id);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(row);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localSavingGoals))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    });
+  }
+
+  Future<LocalSavingPlan?> getSavingPlanBySubscriptionId(
+    String subscriptionId,
+  ) {
+    if (_isClosed || subscriptionId.isEmpty) {
+      return Future<LocalSavingPlan?>.value(null);
+    }
+    return (select(localSavingPlans)
+          ..where((t) => t.subscriptionId.equals(subscriptionId)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalSavingPlan>> getSavingPlansForHome(
+    String homeId, {
+    String? currentUserId,
+  }) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalSavingPlan>>.value(const <LocalSavingPlan>[]);
+    }
+    final visibilityPredicate = currentUserId != null
+        ? (localSubscriptions.isPrivate.equals(false) |
+            localSubscriptions.createdBy.equals(currentUserId))
+        : localSubscriptions.isPrivate.equals(false);
+    final query = select(localSavingPlans).join([
+      innerJoin(
+        localSubscriptions,
+        localSubscriptions.id.equalsExp(localSavingPlans.subscriptionId),
+      ),
+    ])
+      ..where(localSubscriptions.homeId.equals(homeId) & visibilityPredicate)
+      ..orderBy([
+        OrderingTerm.asc(localSavingPlans.startsOn),
+        OrderingTerm.asc(localSavingPlans.subscriptionId),
+      ]);
+    return query.get().then(
+          (rows) => rows
+              .map((r) => r.readTable(localSavingPlans))
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<LocalSavingPlan>> watchSavingPlansForHome(
+    String homeId, {
+    String? currentUserId,
+  }) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalSavingPlan>>.value(const <LocalSavingPlan>[]);
+    }
+    return Stream<List<LocalSavingPlan>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getSavingPlansForHome(
+            homeId,
+            currentUserId: currentUserId,
+          );
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onAllTables([localSavingPlans, localSubscriptions]),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    });
+  }
+
+  Future<LocalSavingEntry?> getSavingEntryById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalSavingEntry?>.value(null);
+    }
+    return (select(localSavingEntries)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<LocalSavingEntry?> getSavingEntryBySipDueOn(
+    String subscriptionRef,
+    String dueOn,
+  ) {
+    if (_isClosed || subscriptionRef.isEmpty || dueOn.isEmpty) {
+      return Future<LocalSavingEntry?>.value(null);
+    }
+    return (select(localSavingEntries)
+          ..where(
+            (t) =>
+                t.subscriptionRef.equals(subscriptionRef) &
+                t.dueOn.equals(dueOn),
+          ))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalSavingEntry>> getSavingEntries(
+    String homeId, {
+    String? currentUserId,
+  }) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalSavingEntry>>.value(const <LocalSavingEntry>[]);
+    }
+    final visibilityPredicate = currentUserId != null
+        ? (localSavingEntries.subscriptionRef.isNull() |
+            localSubscriptions.id.isNull() |
+            localSubscriptions.isPrivate.equals(false) |
+            localSubscriptions.createdBy.equals(currentUserId))
+        : (localSavingEntries.subscriptionRef.isNull() |
+            localSubscriptions.id.isNull() |
+            localSubscriptions.isPrivate.equals(false));
+    final query = select(localSavingEntries).join([
+      leftOuterJoin(
+        localSubscriptions,
+        localSubscriptions.id.equalsExp(localSavingEntries.subscriptionRef),
+      ),
+    ])
+      ..where(localSavingEntries.homeId.equals(homeId) & visibilityPredicate)
+      ..orderBy([
+        OrderingTerm.desc(localSavingEntries.onDate),
+        OrderingTerm.desc(localSavingEntries.createdAt),
+        OrderingTerm.asc(localSavingEntries.id),
+      ]);
+    return query.get().then(
+          (rows) => rows
+              .map((r) => r.readTable(localSavingEntries))
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<LocalSavingEntry>> watchSavingEntries(
+    String homeId, {
+    String? currentUserId,
+  }) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalSavingEntry>>.value(const <LocalSavingEntry>[]);
+    }
+    return Stream<List<LocalSavingEntry>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getSavingEntries(
+            homeId,
+            currentUserId: currentUserId,
+          );
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(
+        TableUpdateQuery.onAllTables([localSavingEntries, localSubscriptions]),
+      ).listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    });
+  }
+
+  Future<LocalSavingValue?> getSavingValueById(String id) {
+    if (_isClosed || id.isEmpty) {
+      return Future<LocalSavingValue?>.value(null);
+    }
+    return (select(localSavingValues)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalSavingValue>> getSavingValues(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalSavingValue>>.value(const <LocalSavingValue>[]);
+    }
+    return (select(localSavingValues)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.asOn),
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<List<LocalSavingValue>> getSavingValuesForKind(
+    String homeId,
+    String kindKey,
+  ) {
+    if (_isClosed || homeId.isEmpty || kindKey.isEmpty) {
+      return Future<List<LocalSavingValue>>.value(const <LocalSavingValue>[]);
+    }
+    return (select(localSavingValues)
+          ..where((t) => t.homeId.equals(homeId) & t.kindKey.equals(kindKey))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.asOn),
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Stream<List<LocalSavingValue>> watchSavingValues(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Stream<List<LocalSavingValue>>.value(const <LocalSavingValue>[]);
+    }
+    return Stream<List<LocalSavingValue>>.multi((controller) {
+      var active = true;
+      Future<void> emit() async {
+        if (!active || _isClosed || controller.isClosed) return;
+        try {
+          final rows = await getSavingValues(homeId);
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.add(rows);
+          }
+        } catch (e, st) {
+          if (active && !_isClosed && !controller.isClosed) {
+            controller.addError(e, st);
+          }
+        }
+      }
+
+      unawaited(emit());
+      final sub = tableUpdates(TableUpdateQuery.onTable(localSavingValues))
+          .listen((_) => unawaited(emit()));
+      controller.onCancel = () {
+        active = false;
+        return sub.cancel();
+      };
+    });
   }
 
   // --- LOCAL ACCOUNTS & STATEMENT CHECKS (v3 Accounts & Cards, schema v18, synced) ---
@@ -2870,7 +3468,21 @@ class AppDatabase extends _$AppDatabase {
           'account_stopped',
           'account_deleted',
           'statement_checked',
-          'statement_check_deleted'
+          'statement_check_deleted',
+          'saving_kind_upserted',
+          'saving_kind_archived',
+          'saving_goal_added',
+          'saving_goal_updated',
+          'saving_goal_closed',
+          'saving_goal_deleted',
+          'saving_goal_reached',
+          'saving_plan_upserted',
+          'saving_plan_deleted',
+          'saving_entry_upserted',
+          'saving_entry_deleted',
+          'saving_values_updated',
+          'saving_value_deleted',
+          'saving_bring_in_recorded'
         )) AS activity_count,
         (
           SELECT CASE WHEN (

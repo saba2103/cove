@@ -18,7 +18,10 @@ import '../accounts/account_providers.dart';
 import '../commitments/commitment_data.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
+import '../money/money_providers.dart';
+import '../money/money_sources.dart';
 import '../reports/report_data.dart';
+import '../savings/saving_providers.dart';
 import '../shell/v3_shell_flag.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'budget_months.dart';
@@ -207,6 +210,28 @@ class V3SpendFixture {
       activeHomeStatementChecksProvider.overrideWithValue(
         const AsyncData<List<LocalStatementCheck>>(<LocalStatementCheck>[]),
       ),
+      activeHomeSavingKindsProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingKind>>(<LocalSavingKind>[]),
+      ),
+      activeHomeSavingGoalsProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingGoal>>(<LocalSavingGoal>[]),
+      ),
+      activeHomeSavingPlansProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingPlan>>(<LocalSavingPlan>[]),
+      ),
+      activeHomeSavingEntriesProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingEntry>>(<LocalSavingEntry>[]),
+      ),
+      activeHomeSavingValuesProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingValue>>(<LocalSavingValue>[]),
+      ),
+      v3GoalLocalPhotoPathsProvider.overrideWithValue(
+        const AsyncData<Map<String, String>>(<String, String>{}),
+      ),
+      v3MoneySavingsSourceProvider.overrideWithValue(
+        const ZeroMoneySavingsSource(),
+      ),
+      v3SavingsGoalsProvider.overrideWithValue(const <MoneyGoalSummary>[]),
       pendingDeleteIdsProvider(PendingDeleteKind.income)
           .overrideWithValue(const <String>{}),
       pendingDeleteIdsProvider(PendingDeleteKind.expense)
@@ -216,6 +241,10 @@ class V3SpendFixture {
       pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
           .overrideWithValue(const <String>{}),
       pendingDeleteIdsProvider(PendingDeleteKind.account)
+          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(PendingDeleteKind.savingGoal)
+          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(PendingDeleteKind.savingEntry)
           .overrideWithValue(const <String>{}),
       if (selectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(

@@ -12,6 +12,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_headline.dart';
 import 'package:cove/v3/income/income_data.dart';
 import 'package:cove/v3/reports/report_data.dart';
+import 'package:cove/v3/savings/saving_providers.dart';
 import 'package:cove/v3/spends/budget_months.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/theme/v3_type.dart';
@@ -550,6 +551,24 @@ void main() {
                   const AsyncData<List<LocalPayAllocation>>(
                     <LocalPayAllocation>[],
                   ),
+                ),
+                activeHomeSavingKindsProvider.overrideWithValue(
+                  const AsyncData<List<LocalSavingKind>>(<LocalSavingKind>[]),
+                ),
+                activeHomeSavingGoalsProvider.overrideWithValue(
+                  const AsyncData<List<LocalSavingGoal>>(<LocalSavingGoal>[]),
+                ),
+                activeHomeSavingPlansProvider.overrideWithValue(
+                  const AsyncData<List<LocalSavingPlan>>(<LocalSavingPlan>[]),
+                ),
+                activeHomeSavingEntriesProvider.overrideWithValue(
+                  const AsyncData<List<LocalSavingEntry>>(<LocalSavingEntry>[]),
+                ),
+                activeHomeSavingValuesProvider.overrideWithValue(
+                  const AsyncData<List<LocalSavingValue>>(<LocalSavingValue>[]),
+                ),
+                v3GoalLocalPhotoPathsProvider.overrideWithValue(
+                  const AsyncData<Map<String, String>>(<String, String>{}),
                 ),
               ],
               child: Consumer(

@@ -61,6 +61,11 @@ class _SimulatedAppDatabaseAtV17 extends AppDatabase {
   static const Set<String> _postV17Tables = <String>{
     'local_accounts',
     'local_statement_checks',
+    'local_saving_kinds',
+    'local_saving_goals',
+    'local_saving_plans',
+    'local_saving_entries',
+    'local_saving_values',
   };
 
   @override
@@ -1709,7 +1714,7 @@ void main() {
 
       final srcService = BackupSnapshotService(db: srcDb, keyStore: srcKeys);
       final payload = await srcService.export();
-      expect(payload['schemaVersion'], 18);
+      expect(payload['schemaVersion'], AppDatabase.currentSchemaVersion);
 
       final fastKdf = BackupKdfParams(
         salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
@@ -1723,16 +1728,16 @@ void main() {
         payload: payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 18,
+        schemaVersion: AppDatabase.currentSchemaVersion,
         appVersion: '3.0.0-alpha.4+6',
       );
 
-      // 1. Restore onto a fresh v18 database:
+      // 1. Restore onto a fresh database:
       final opened = await BackupCrypto.open(
         envelopeBytes: sealedBytes,
         passphrase: passphrase,
       );
-      expect(opened.envelope.schemaVersion, 18);
+      expect(opened.envelope.schemaVersion, AppDatabase.currentSchemaVersion);
 
       FlutterSecureStorage.setMockInitialValues(<String, String>{});
       final dstDb = AppDatabase(NativeDatabase.memory());

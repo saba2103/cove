@@ -1808,7 +1808,7 @@ void main() {
           await db17.close();
           final upgradedDb = AppDatabase(schema17.newConnection());
           addTearDown(upgradedDb.close);
-          expect(upgradedDb.schemaVersion, 18);
+          expect(upgradedDb.schemaVersion, AppDatabase.currentSchemaVersion);
 
           final upKeys = _MemoryKeyStore();
           await upKeys.saveKey(_kHomeId, homeKey);

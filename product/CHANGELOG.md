@@ -4,6 +4,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [Unreleased — Phase 6: Savings]
+
+### Added
+- **Phase 6 (`V3.6a`) — Savings Data, Additive Schema v19, Pure Reading & Writing Rules, Sync & Backup (`Dec 2, 2026`)**:
+  - *Outcome*:
+    - Introduced the complete data, calculation, repository, encrypted sync, `.covebackup`, provider, and fixture foundation for Cove v3 Savings (`Drift schema v19`): five additive tables (`LocalSavingKinds`, `LocalSavingGoals`, `LocalSavingPlans`, `LocalSavingEntries`, `LocalSavingValues`) reusing existing `LocalIncomes.goalRef` and `LocalPayAllocations.goalRef`, with **zero back-fill** on upgrade from `v18` or `v17`. Pre-existing savings commitments (`sav_1`, `sav_2`, `sav_3`) read as `"SIP, kind not set"`, stay excluded from Bills & Loans, continue counting in `"Saved from pay"` and `"Coming up"`, and gain a `LocalSavingPlans` row only when opened or edited.
+    - Enforced strict four-digit `folio` privacy (`^\d{4}$` or `null`, never full folio numbers), device-local goal cover photos (`SavingGoalPhotoStore`, never synced), strictly local private SIP commitments (`isPrivate == true` emits zero outbox events), paise-safe positive-amount validation across every write (`markGoalUsed` writes the sole negative `'used'` entry while closing the goal), stop-vs-delete history guards on SIPs and goals, multi-kind typed worth snapshots (`recordTypedValues`), and `"Bring in what you have"` (`bringInHoldings`), plus real table-backed replacements for `ZeroMoneySavingsSource` and `v3SavingsGoalsProvider` and all `12` deterministic `V3SavingsFixtures` scenarios.
+  - *Under the Hood*:
+    - Bumped `AppDatabase.currentSchemaVersion` to `19` (`34` tables) in [`lib/sync/db/app_database.dart`](../lib/sync/db/app_database.dart) & [`drift_schemas/drift_schema_v19.json`](../drift_schemas/drift_schema_v19.json); added [`lib/v3/savings/saving_models.dart`](../lib/v3/savings/saving_models.dart), [`lib/v3/savings/saving_data.dart`](../lib/v3/savings/saving_data.dart), [`lib/v3/savings/saving_providers.dart`](../lib/v3/savings/saving_providers.dart), [`lib/v3/savings/saving_fixtures.dart`](../lib/v3/savings/saving_fixtures.dart), and [`lib/v3/savings/v3_savings.dart`](../lib/v3/savings/v3_savings.dart); wired encrypted `saving_*` projections, LWW, tombstones, and `reconcileUnprojectedV19SavingsEvents` in [`lib/sync/db/local_state_store_impl.dart`](../lib/sync/db/local_state_store_impl.dart) and [`lib/sync/sync_engine_impl.dart`](../lib/sync/sync_engine_impl.dart); updated [`lib/v3/money/money_providers.dart`](../lib/v3/money/money_providers.dart), [`lib/v3/accounts/account_maths.dart`](../lib/v3/accounts/account_maths.dart), [`lib/v3/accounts/account_data.dart`](../lib/v3/accounts/account_data.dart), [`lib/sync/pending_delete_service.dart`](../lib/sync/pending_delete_service.dart), [`lib/features/activity/activity_formatter.dart`](../lib/features/activity/activity_formatter.dart), unapplied [`supabase/migrations/20261203000000_v3_savings_events.sql`](../supabase/migrations/20261203000000_v3_savings_events.sql), and [`supabase/functions/notify-partner/index.ts`](../supabase/functions/notify-partner/index.ts); documented architecture in [`product/SAVINGS_V3.md`](./SAVINGS_V3.md); and added schema/migration/sync/backup/provider tests in [`test/migration_test.dart`](../test/migration_test.dart) and [`test/v3/v3_savings_data_test.dart`](../test/v3/v3_savings_data_test.dart).
+
+---
+
 ## [3.0.0-alpha.5] — 2026-12-02
 
 ### Release Summary — `v3-alpha.5` (`3.0.0-alpha.5+7`, Phase 5: Accounts & Cards)

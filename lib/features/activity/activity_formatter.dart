@@ -1157,6 +1157,61 @@ class ActivityFormatter {
           targetTitle: 'Accounts and cards',
         );
 
+      case 'saving_kind_upserted':
+      case 'saving_kind_archived':
+      case 'saving_goal_added':
+      case 'saving_goal_updated':
+      case 'saving_goal_closed':
+      case 'saving_goal_deleted':
+      case 'saving_goal_reached':
+      case 'saving_plan_upserted':
+      case 'saving_plan_deleted':
+      case 'saving_entry_upserted':
+      case 'saving_entry_deleted':
+      case 'saving_values_updated':
+      case 'saving_value_deleted':
+      case 'saving_bring_in_recorded':
+        final goalOrKindName = (payload['name'] as String?)?.trim() ??
+            (payload['fund_name'] as String?)?.trim() ??
+            'savings';
+        final rawSavAmt = (payload['amount'] as num?)?.toDouble();
+        final savSym = getCurrencySymbol(
+          payload['currency'] as String?,
+          fallbackSymbol: preferredCurrencySymbol,
+        );
+        final String savActionDesc = switch (rawEvent.eventType) {
+          'saving_goal_added' => 'added goal $goalOrKindName',
+          'saving_goal_updated' => 'updated goal $goalOrKindName',
+          'saving_goal_closed' => 'closed goal $goalOrKindName',
+          'saving_goal_deleted' => 'removed a savings goal',
+          'saving_goal_reached' => 'reached goal $goalOrKindName',
+          'saving_entry_upserted' =>
+            (rawSavAmt != null && rawSavAmt != 0)
+                ? 'recorded saving ($savSym${formatCoveAmount(rawSavAmt.abs())})'
+                : 'recorded a saving',
+          'saving_entry_deleted' => 'removed a saving entry',
+          'saving_values_updated' => 'updated savings values',
+          'saving_bring_in_recorded' => 'brought in existing savings',
+          _ => 'updated savings',
+        };
+        return FormattedActivityItem(
+          id: rawEvent.id,
+          homeId: rawEvent.homeId,
+          actorId: rawEvent.actorId,
+          actorName: actorName,
+          actionText: savActionDesc,
+          eventType: rawEvent.eventType,
+          module: ActivityModule.subscriptions,
+          icon: Icons.savings_outlined,
+          timestamp: rawEvent.createdAt,
+          timeAgo: timeAgo,
+          syncStatus: syncStatus,
+          isPrivate: rawEvent.isPrivate,
+          isLocalActor: isLocalActor,
+          rawPayload: payload,
+          targetTitle: 'Savings',
+        );
+
       default:
         return FormattedActivityItem(
           id: rawEvent.id,

@@ -1,0 +1,383 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/auth/auth_controller.dart';
+import '../../sync/db/app_database.dart';
+import '../../sync/pending_delete_service.dart';
+import '../../sync/providers/active_home_provider.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import '../commitments/commitment_providers.dart';
+import '../home/home_headline.dart';
+import '../home/v3_home_data.dart';
+import 'saving_data.dart';
+import 'saving_models.dart';
+
+// =============================================================================
+// 1. BASE STREAM & FILTERED TABLE PROVIDERS (`V3.6a` item 5)
+// =============================================================================
+
+/// Streams all [LocalSavingKind] rows in the active home.
+final activeHomeSavingKindsProvider =
+    StreamProvider<List<LocalSavingKind>>((ref) {
+  final activeId = ref.watch(activeHomeIdProvider);
+  if (activeId == null || activeId.isEmpty) {
+    return Stream<List<LocalSavingKind>>.value(const <LocalSavingKind>[]);
+  }
+  final db = ref.watch(appDatabaseProvider);
+  try {
+    return db.watchSavingKinds(activeId);
+  } on UnimplementedError {
+    return Stream<List<LocalSavingKind>>.value(const <LocalSavingKind>[]);
+  }
+});
+
+/// Streams all [LocalSavingGoal] rows in the active home, excluding goals in
+/// the `3.2 s` deferred undo window (`PendingDeleteKind.savingGoal`).
+final activeHomeSavingGoalsProvider =
+    StreamProvider<List<LocalSavingGoal>>((ref) {
+  final activeId = ref.watch(activeHomeIdProvider);
+  if (activeId == null || activeId.isEmpty) {
+    return Stream<List<LocalSavingGoal>>.value(const <LocalSavingGoal>[]);
+  }
+  final db = ref.watch(appDatabaseProvider);
+  try {
+    return watchWithoutPendingDeletes<LocalSavingGoal>(
+      ref: ref,
+      kind: PendingDeleteKind.savingGoal,
+      source: db.watchSavingGoals(activeId),
+      idOf: (g) => g.id,
+    );
+  } on UnimplementedError {
+    return Stream<List<LocalSavingGoal>>.value(const <LocalSavingGoal>[]);
+  }
+});
+
+/// Streams all [LocalSavingPlan] rows visible to the current user in the active
+/// home (respecting `LocalSubscriptions.isPrivate`).
+final activeHomeSavingPlansProvider =
+    StreamProvider<List<LocalSavingPlan>>((ref) {
+  final activeId = ref.watch(activeHomeIdProvider);
+  if (activeId == null || activeId.isEmpty) {
+    return Stream<List<LocalSavingPlan>>.value(const <LocalSavingPlan>[]);
+  }
+  final currentUserId = ref.watch(authProvider).value?.id;
+  final db = ref.watch(appDatabaseProvider);
+  try {
+    return db.watchSavingPlansForHome(activeId, currentUserId: currentUserId);
+  } on UnimplementedError {
+    return Stream<List<LocalSavingPlan>>.value(const <LocalSavingPlan>[]);
+  }
+});
+
+/// Streams all [LocalSavingEntry] rows visible to the current user in the
+/// active home (excluding entries tied to another member's private SIP or held
+/// in `PendingDeleteKind.savingEntry`).
+final activeHomeSavingEntriesProvider =
+    StreamProvider<List<LocalSavingEntry>>((ref) {
+  final activeId = ref.watch(activeHomeIdProvider);
+  if (activeId == null || activeId.isEmpty) {
+    return Stream<List<LocalSavingEntry>>.value(const <LocalSavingEntry>[]);
+  }
+  final currentUserId = ref.watch(authProvider).value?.id;
+  final db = ref.watch(appDatabaseProvider);
+  try {
+    return watchWithoutPendingDeletes<LocalSavingEntry>(
+      ref: ref,
+      kind: PendingDeleteKind.savingEntry,
+      source: db.watchSavingEntries(activeId, currentUserId: currentUserId),
+      idOf: (e) => e.id,
+    );
+  } on UnimplementedError {
+    return Stream<List<LocalSavingEntry>>.value(const <LocalSavingEntry>[]);
+  }
+});
+
+/// Streams all [LocalSavingValue] worth snapshots in the active home.
+final activeHomeSavingValuesProvider =
+    StreamProvider<List<LocalSavingValue>>((ref) {
+  final activeId = ref.watch(activeHomeIdProvider);
+  if (activeId == null || activeId.isEmpty) {
+    return Stream<List<LocalSavingValue>>.value(const <LocalSavingValue>[]);
+  }
+  final db = ref.watch(appDatabaseProvider);
+  try {
+    return db.watchSavingValues(activeId);
+  } on UnimplementedError {
+    return Stream<List<LocalSavingValue>>.value(const <LocalSavingValue>[]);
+  }
+});
+
+/// Synchronous list of [LocalSavingKind] rows in the active home.
+final v3FilteredSavingKindRowsProvider = Provider<List<LocalSavingKind>>((ref) {
+  return ref.watch(activeHomeSavingKindsProvider).value ??
+      const <LocalSavingKind>[];
+});
+
+/// Synchronous list of [LocalSavingGoal] rows in the active home excluding
+/// pending deletes.
+final v3FilteredSavingGoalRowsProvider = Provider<List<LocalSavingGoal>>((ref) {
+  final rows = ref.watch(activeHomeSavingGoalsProvider).value ??
+      const <LocalSavingGoal>[];
+  final pendingIds =
+      ref.watch(pendingDeleteIdsProvider(PendingDeleteKind.savingGoal));
+  if (pendingIds.isEmpty || rows.isEmpty) return rows;
+  return rows
+      .where((g) => !pendingIds.contains(g.id))
+      .toList(growable: false);
+});
+
+/// Synchronous list of [LocalSavingPlan] rows in the active home excluding
+/// plans belonging to pending-deleted commitments.
+final v3FilteredSavingPlansProvider = Provider<List<LocalSavingPlan>>((ref) {
+  final rows = ref.watch(activeHomeSavingPlansProvider).value ??
+      const <LocalSavingPlan>[];
+  final pendingSubIds =
+      ref.watch(pendingDeleteIdsProvider(PendingDeleteKind.commitment));
+  if (pendingSubIds.isEmpty || rows.isEmpty) return rows;
+  return rows
+      .where((p) => !pendingSubIds.contains(p.subscriptionId))
+      .toList(growable: false);
+});
+
+/// Synchronous list of [LocalSavingEntry] rows in the active home excluding
+/// pending-deleted entries.
+final v3FilteredSavingEntriesProvider = Provider<List<LocalSavingEntry>>((ref) {
+  final rows = ref.watch(activeHomeSavingEntriesProvider).value ??
+      const <LocalSavingEntry>[];
+  final pendingIds =
+      ref.watch(pendingDeleteIdsProvider(PendingDeleteKind.savingEntry));
+  if (pendingIds.isEmpty || rows.isEmpty) return rows;
+  return rows
+      .where((e) => !pendingIds.contains(e.id))
+      .toList(growable: false);
+});
+
+/// Synchronous list of [LocalSavingValue] rows in the active home.
+final v3FilteredSavingValuesProvider = Provider<List<LocalSavingValue>>((ref) {
+  return ref.watch(activeHomeSavingValuesProvider).value ??
+      const <LocalSavingValue>[];
+});
+
+/// Device-local-only goal photo paths (`goalId -> localPath`, never synced).
+final v3GoalLocalPhotoPathsProvider =
+    FutureProvider<Map<String, String>>((ref) async {
+  final homeId = ref.watch(activeHomeIdProvider);
+  if (homeId == null || homeId.isEmpty) {
+    return const <String, String>{};
+  }
+  return SavingGoalPhotoStore.getAllPhotoPathsForHome(homeId: homeId);
+});
+
+// =============================================================================
+// 2. KINDS, SIPs, GOALS, ONE GOAL, ENTRIES, VALUES, HOLDINGS & WHO PUT IN
+//    (`V3.6a` item 5)
+// =============================================================================
+
+/// Resolved saving kinds (the nine built-ins in canonical order + custom kinds).
+final v3SavingKindsProvider = Provider<List<ResolvedSavingKind>>((ref) {
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  return resolveSavingKinds(kindRows);
+});
+
+/// Single resolved saving kind by `key`.
+final v3SavingKindByKeyProvider =
+    Provider.family<ResolvedSavingKind, String>((ref, kindKey) {
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  return resolveSavingKindForKey(kindKey, kindRows);
+});
+
+/// All SIP commitments in the active home (`ResolvedSavingSip`, including
+/// pre-existing commitments without a `LocalSavingPlans` row which read as
+/// `"SIP, kind not set"`).
+final v3SavingSipsProvider = Provider<List<ResolvedSavingSip>>((ref) {
+  final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
+  final plans = ref.watch(v3FilteredSavingPlansProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+  return resolveAllSavingSips(
+    subscriptions: subscriptions,
+    plans: plans,
+    kindRows: kindRows,
+    homeCreatorId: homeCreatorId,
+  );
+});
+
+/// Single SIP by `subscriptionId` (`null` if not found or not a SIP).
+final v3SavingSipByIdProvider =
+    Provider.family<ResolvedSavingSip?, String>((ref, subscriptionId) {
+  final sips = ref.watch(v3SavingSipsProvider);
+  for (final s in sips) {
+    if (s.subscriptionId == subscriptionId) return s;
+  }
+  return null;
+});
+
+/// Upcoming / due SIP instalments for `"Coming up"` (`V3.6a` items 1 & 5).
+final v3UpcomingSavingSipsProvider =
+    Provider<List<SavingUpcomingSipItem>>((ref) {
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computeUpcomingSipItems(
+    sips: sips,
+    payments: payments,
+    entries: entries,
+    goals: goals,
+    now: now,
+  );
+});
+
+/// All visible saving entries in the active home, ordered newest `onDate` first.
+final v3SavingEntriesProvider = Provider<List<LocalSavingEntry>>((ref) {
+  return ref.watch(v3FilteredSavingEntriesProvider);
+});
+
+/// Saving entries filtered to a single `kindKey`.
+final v3SavingEntriesForKindProvider =
+    Provider.family<List<LocalSavingEntry>, String>((ref, kindKey) {
+  final entries = ref.watch(v3SavingEntriesProvider);
+  return entries
+      .where((e) => e.kindKey == kindKey)
+      .toList(growable: false);
+});
+
+/// Saving entries filtered to a single `goalId`.
+final v3SavingEntriesForGoalProvider =
+    Provider.family<List<LocalSavingEntry>, String>((ref, goalId) {
+  final entries = ref.watch(v3SavingEntriesProvider);
+  return entries
+      .where((e) => e.goalRef == goalId)
+      .toList(growable: false);
+});
+
+/// All typed-worth snapshots in the active home, ordered newest `asOn` first.
+final v3SavingValuesProvider = Provider<List<LocalSavingValue>>((ref) {
+  return ref.watch(v3FilteredSavingValuesProvider);
+});
+
+/// Latest typed-worth snapshot per `kindKey` as of `homeClockNowProvider`.
+final v3LatestSavingValuesByKindProvider =
+    Provider<Map<String, LocalSavingValue>>((ref) {
+  final values = ref.watch(v3SavingValuesProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final todayKey = formatSavingDateKey(DateTime(now.year, now.month, now.day));
+  final latest = <String, LocalSavingValue>{};
+  for (final v in values) {
+    if (v.asOn.compareTo(todayKey) > 0) continue;
+    final prev = latest[v.kindKey];
+    if (prev == null ||
+        v.asOn.compareTo(prev.asOn) > 0 ||
+        (v.asOn == prev.asOn && v.createdAt.isAfter(prev.createdAt))) {
+      latest[v.kindKey] = v;
+    }
+  }
+  return Map<String, LocalSavingValue>.unmodifiable(latest);
+});
+
+/// All goals (open and closed) enriched with put-in totals, linked SIPs,
+/// entries, `Who put in`, and device-local photo paths (`V3.6a` item 5).
+final v3SavingGoalReadModelsProvider = Provider<List<V3GoalReadModel>>((ref) {
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final photos =
+      ref.watch(v3GoalLocalPhotoPathsProvider).value ?? const <String, String>{};
+  return computeGoalReadModels(
+    goals: goals,
+    entries: entries,
+    sips: sips,
+    localPhotoPathsByGoalId: photos,
+    now: now,
+    includeClosed: true,
+  );
+});
+
+/// Open (`closedAt == null`) savings goals (`Goals` tab & `"Give it a job"`).
+final v3ActiveSavingGoalReadModelsProvider =
+    Provider<List<V3GoalReadModel>>((ref) {
+  return ref
+      .watch(v3SavingGoalReadModelsProvider)
+      .where((g) => !g.isClosed)
+      .toList(growable: false);
+});
+
+/// Single goal read model by `goalId` (`One goal` page, `V3.6a` item 5).
+final v3SavingGoalByIdProvider =
+    Provider.family<V3GoalReadModel?, String>((ref, goalId) {
+  final goals = ref.watch(v3SavingGoalReadModelsProvider);
+  for (final g in goals) {
+    if (g.id == goalId) return g;
+  }
+  return null;
+});
+
+/// Holdings per saving kind (`Portfolio` tab, sorted by worth descending,
+/// `V3.6a` item 5).
+final v3HoldingsByKindProvider = Provider<List<V3HoldingByKind>>((ref) {
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final values = ref.watch(v3FilteredSavingValuesProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computeHoldingsByKind(
+    kindRows: kindRows,
+    entries: entries,
+    values: values,
+    sips: sips,
+    now: now,
+  );
+});
+
+/// Single holding read model by `kindKey` (`One kind up close` page, `V3.6a`
+/// item 5 — returns an empty `V3HoldingByKind` when the kind exists with ₹0).
+final v3HoldingForKindProvider =
+    Provider.family<V3HoldingByKind, String>((ref, kindKey) {
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final values = ref.watch(v3FilteredSavingValuesProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final all = computeHoldingsByKind(
+    kindRows: kindRows,
+    entries: entries,
+    values: values,
+    sips: sips,
+    now: now,
+    includeEmptyKinds: true,
+  );
+  for (final h in all) {
+    if (h.kindKey == kindKey) return h;
+  }
+  final resolved = resolveSavingKindForKey(kindKey, kindRows);
+  return V3HoldingByKind(
+    kind: resolved,
+    grossPutInPaise: 0,
+    usedPaise: 0,
+    netPutInPaise: 0,
+    worthNowPaise: 0,
+    grownPaise: 0,
+    grownPct: 0.0,
+    latestTypedValue: null,
+    worthFallsBackToPutIn: false,
+    heldWithSummary: '',
+    entries: const <LocalSavingEntry>[],
+    activeSips: const <ResolvedSavingSip>[],
+  );
+});
+
+/// Household `Who put it in` split (`You` vs `Ancy`) across all visible saving
+/// entries (`V3.6a` item 5).
+final v3SavingWhoPutInProvider = Provider<V3WhoPutInBreakdown>((ref) {
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computeWhoPutInBreakdown(entries: entries, now: now);
+});
+
+/// Per-goal `Who put it in` split (`You` vs `Ancy`).
+final v3GoalWhoPutInProvider =
+    Provider.family<V3WhoPutInBreakdown, String>((ref, goalId) {
+  final goalModel = ref.watch(v3SavingGoalByIdProvider(goalId));
+  return goalModel?.whoPutIn ?? V3WhoPutInBreakdown.zero;
+});

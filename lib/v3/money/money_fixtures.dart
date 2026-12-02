@@ -19,6 +19,7 @@ import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart';
 import '../commitments/commitment_sources.dart';
+import '../savings/saving_providers.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_fixtures.dart';
@@ -322,6 +323,24 @@ class V3MoneyFixture {
       activeHomeStatementChecksProvider.overrideWithValue(
         const AsyncData<List<LocalStatementCheck>>(<LocalStatementCheck>[]),
       ),
+      activeHomeSavingKindsProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingKind>>(<LocalSavingKind>[]),
+      ),
+      activeHomeSavingGoalsProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingGoal>>(<LocalSavingGoal>[]),
+      ),
+      activeHomeSavingPlansProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingPlan>>(<LocalSavingPlan>[]),
+      ),
+      activeHomeSavingEntriesProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingEntry>>(<LocalSavingEntry>[]),
+      ),
+      activeHomeSavingValuesProvider.overrideWithValue(
+        const AsyncData<List<LocalSavingValue>>(<LocalSavingValue>[]),
+      ),
+      v3GoalLocalPhotoPathsProvider.overrideWithValue(
+        const AsyncData<Map<String, String>>(<String, String>{}),
+      ),
       pendingDeleteIdsProvider(PendingDeleteKind.income)
           .overrideWithValue(pendingDeleteIncomeIds),
       pendingDeleteIdsProvider(PendingDeleteKind.expense)
@@ -331,6 +350,10 @@ class V3MoneyFixture {
       pendingDeleteIdsProvider(PendingDeleteKind.payAllocation)
           .overrideWithValue(pendingDeleteAllocationIds),
       pendingDeleteIdsProvider(PendingDeleteKind.account)
+          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(PendingDeleteKind.savingGoal)
+          .overrideWithValue(const <String>{}),
+      pendingDeleteIdsProvider(PendingDeleteKind.savingEntry)
           .overrideWithValue(const <String>{}),
       if (dismissedReportLaterMonths != null)
         v3ReportDismissedLaterMonthsProvider.overrideWith(

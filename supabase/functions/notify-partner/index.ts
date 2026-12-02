@@ -82,6 +82,21 @@ export const SILENT_SYNC_EVENTS = new Set([
   "statement_checked",
   "statement_check_deleted",
 
+  // §3 Savings (v19): silent state sync (`saving_goal_reached` intentionally omitted so partner receives push)
+  "saving_kind_upserted",
+  "saving_kind_archived",
+  "saving_goal_added",
+  "saving_goal_updated",
+  "saving_goal_closed",
+  "saving_goal_deleted",
+  "saving_plan_upserted",
+  "saving_plan_deleted",
+  "saving_entry_upserted",
+  "saving_entry_deleted",
+  "saving_values_updated",
+  "saving_value_deleted",
+  "saving_bring_in_recorded",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",
@@ -149,7 +164,8 @@ export function isSilentEventType(eventType: string): boolean {
     eventType.startsWith("income_") ||
     eventType.startsWith("commitment_payment_") ||
     eventType.startsWith("account_") ||
-    eventType.startsWith("statement_check")
+    eventType.startsWith("statement_check") ||
+    (eventType.startsWith("saving_") && eventType !== "saving_goal_reached")
   ) {
     return true;
   }
@@ -217,6 +233,10 @@ export function resolveNotificationContent(
       return { module: "home", title: "Cove • Home", body: `${actorName} joined ${homeName || "your Home"}!` };
     case "home_created":
       return { module: "home", title: "Cove • Home", body: `${actorName} created ${homeName || "a new Home"}` };
+
+    // Savings
+    case "saving_goal_reached":
+      return { module: "savings", title: `${actorName} • Savings`, body: `A shared savings goal is ready${homeContext}` };
 
     default:
       return { module: "activity", title: `${actorName} • Activity`, body: `${actorName} updated household activity${homeContext}` };

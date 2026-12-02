@@ -1919,6 +1919,7 @@ AccountLinkCounts computeAccountLinkCounts({
   required Iterable<LocalExpense> expenses,
   required Iterable<LocalSubscription> subscriptions,
   required Iterable<LocalIncome> incomes,
+  Iterable<LocalSavingEntry> savingEntries = const <LocalSavingEntry>[],
   String? homeCreatorId,
 }) {
   if (accountId.isEmpty) return AccountLinkCounts.zero;
@@ -1942,6 +1943,10 @@ AccountLinkCounts computeAccountLinkCounts({
     } else {
       bills++;
     }
+  }
+  for (final entry in savingEntries) {
+    if (entry.subscriptionRef != null) continue;
+    if (entry.accountRef == accountId) savings++;
   }
   var incCount = 0;
   for (final i in incomes) {

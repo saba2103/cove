@@ -18,6 +18,7 @@ import '../money/money_fixtures.dart';
 import '../money/money_providers.dart';
 import '../money/money_sources.dart';
 import '../reports/report_data.dart';
+import '../savings/saving_providers.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
@@ -206,11 +207,23 @@ class V3CommitmentFixture {
     Set<String>? closeEarlyPickedIds,
     V3JustClosedLoansBannerEntry? justClosedNotice,
     List<MoneyGoalSummary> savingsGoals = const <MoneyGoalSummary>[],
+    MoneySavingsSource savingsSource = const ZeroMoneySavingsSource(),
+    bool overrideSavingsProviders = true,
+    MoneySavingsSource? savingsSourceOverride,
+    List<MoneyGoalSummary>? savingsGoalsOverride,
     List<LocalAccount> accounts = const <LocalAccount>[],
     List<LocalStatementCheck> statementChecks = const <LocalStatementCheck>[],
+    List<LocalSavingKind> savingKinds = const <LocalSavingKind>[],
+    List<LocalSavingGoal> savingGoalRows = const <LocalSavingGoal>[],
+    List<LocalSavingPlan> savingPlans = const <LocalSavingPlan>[],
+    List<LocalSavingEntry> savingEntries = const <LocalSavingEntry>[],
+    List<LocalSavingValue> savingValues = const <LocalSavingValue>[],
+    Map<String, String> localGoalPhotoPaths = const <String, String>{},
     Set<String> pendingDeleteExpenseIds = const <String>{},
     Set<String> pendingDeleteCommitmentIds = const <String>{},
     Set<String> pendingDeleteAccountIds = const <String>{},
+    Set<String> pendingDeleteSavingGoalIds = const <String>{},
+    Set<String> pendingDeleteSavingEntryIds = const <String>{},
   }) {
     final filteredSubs = pendingDeleteCommitmentIds.isEmpty
         ? subscriptions
@@ -280,6 +293,24 @@ class V3CommitmentFixture {
       activeHomeStatementChecksProvider.overrideWithValue(
         AsyncData<List<LocalStatementCheck>>(statementChecks),
       ),
+      activeHomeSavingKindsProvider.overrideWithValue(
+        AsyncData<List<LocalSavingKind>>(savingKinds),
+      ),
+      activeHomeSavingGoalsProvider.overrideWithValue(
+        AsyncData<List<LocalSavingGoal>>(savingGoalRows),
+      ),
+      activeHomeSavingPlansProvider.overrideWithValue(
+        AsyncData<List<LocalSavingPlan>>(savingPlans),
+      ),
+      activeHomeSavingEntriesProvider.overrideWithValue(
+        AsyncData<List<LocalSavingEntry>>(savingEntries),
+      ),
+      activeHomeSavingValuesProvider.overrideWithValue(
+        AsyncData<List<LocalSavingValue>>(savingValues),
+      ),
+      v3GoalLocalPhotoPathsProvider.overrideWithValue(
+        AsyncData<Map<String, String>>(localGoalPhotoPaths),
+      ),
       pendingDeleteIdsProvider(
         PendingDeleteKind.income,
       ).overrideWithValue(const <String>{}),
@@ -295,7 +326,21 @@ class V3CommitmentFixture {
       pendingDeleteIdsProvider(
         PendingDeleteKind.account,
       ).overrideWithValue(pendingDeleteAccountIds),
-      v3SavingsGoalsProvider.overrideWithValue(savingsGoals),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.savingGoal,
+      ).overrideWithValue(pendingDeleteSavingGoalIds),
+      pendingDeleteIdsProvider(
+        PendingDeleteKind.savingEntry,
+      ).overrideWithValue(pendingDeleteSavingEntryIds),
+      if (overrideSavingsProviders) ...<Override>[
+        v3MoneySavingsSourceProvider.overrideWithValue(savingsSource),
+        v3SavingsGoalsProvider.overrideWithValue(savingsGoals),
+      ] else ...<Override>[
+        if (savingsSourceOverride != null)
+          v3MoneySavingsSourceProvider.overrideWithValue(savingsSourceOverride),
+        if (savingsGoalsOverride != null)
+          v3SavingsGoalsProvider.overrideWithValue(savingsGoalsOverride),
+      ],
       if (effectiveSelectedMonth != null)
         v3SelectedSpendMonthProvider.overrideWith(
           () => _FixedCommitmentSelectedMonth(effectiveSelectedMonth),

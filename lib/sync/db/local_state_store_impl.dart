@@ -12,6 +12,8 @@ import '../../v3/commitments/commitment_backfill.dart';
 import '../../v3/commitments/commitment_data.dart';
 import '../../v3/income/income_data.dart';
 import '../../v3/reports/report_data.dart';
+import '../../v3/savings/saving_data.dart';
+import '../../v3/savings/saving_models.dart';
 import '../../v3/spends/budget_months.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
@@ -116,6 +118,20 @@ class LocalStateStoreImpl implements LocalStateStore {
         'account_deleted',
         'statement_checked',
         'statement_check_deleted',
+        'saving_kind_upserted',
+        'saving_kind_archived',
+        'saving_goal_added',
+        'saving_goal_updated',
+        'saving_goal_closed',
+        'saving_goal_deleted',
+        'saving_goal_reached',
+        'saving_plan_upserted',
+        'saving_plan_deleted',
+        'saving_entry_upserted',
+        'saving_entry_deleted',
+        'saving_values_updated',
+        'saving_value_deleted',
+        'saving_bring_in_recorded',
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -760,6 +776,14 @@ class LocalStateStoreImpl implements LocalStateStore {
             deletedAt: subDelAt,
           );
           await db.deletePetTagsForRecord('commitment', deleteId);
+          await db.recordTombstone(
+            savingPlanTombstoneId(deleteId),
+            'saving_plan',
+            deletedAt: subDelAt,
+          );
+          await (db.delete(db.localSavingPlans)
+                ..where((t) => t.subscriptionId.equals(deleteId)))
+              .go();
           await (db.delete(db.localCommitmentPayments)
                 ..where((t) => t.subscriptionId.equals(deleteId)))
               .go();
@@ -2682,6 +2706,137 @@ class LocalStateStoreImpl implements LocalStateStore {
               .go();
           break;
 
+        // --- V3 SAVINGS (schema v19, `V3.6a`) ---
+        case 'saving_kind_upserted':
+        case 'saving_kind_archived':
+          await _applySavingKindPayload(
+            homeId: homeId,
+            eventType: eventType,
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
+          break;
+
+        case 'saving_goal_added':
+        case 'saving_goal_updated':
+        case 'saving_goal_closed':
+        case 'saving_goal_reached':
+          await _applySavingGoalUpsertPayload(
+            homeId: homeId,
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
+          break;
+
+        case 'saving_goal_deleted':
+          await _applySavingGoalDeletedPayload(
+            payload: payload,
+            timestamp: timestamp,
+          );
+          break;
+
+        case 'saving_plan_upserted':
+          await _applySavingPlanUpsertPayload(
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
+          break;
+
+        case 'saving_plan_deleted':
+          await _applySavingPlanDeletedPayload(
+            payload: payload,
+            timestamp: timestamp,
+          );
+          break;
+
+        case 'saving_entry_upserted':
+          await _applySavingEntryUpsertPayload(
+            homeId: homeId,
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
+          break;
+
+        case 'saving_entry_deleted':
+          await _applySavingEntryDeletedPayload(
+            payload: payload,
+            timestamp: timestamp,
+          );
+          break;
+
+        case 'saving_values_updated':
+          final rawList = payload['values'];
+          if (rawList is List) {
+            for (final rawItem in rawList) {
+              if (rawItem is! Map) continue;
+              await _applySavingValueUpsertPayload(
+                homeId: homeId,
+                payload: Map<String, dynamic>.from(rawItem),
+                timestamp: timestamp,
+                authorId: authorId,
+              );
+            }
+          } else {
+            await _applySavingValueUpsertPayload(
+              homeId: homeId,
+              payload: payload,
+              timestamp: timestamp,
+              authorId: authorId,
+            );
+          }
+          break;
+
+        case 'saving_value_deleted':
+          await _applySavingValueDeletedPayload(
+            payload: payload,
+            timestamp: timestamp,
+          );
+          break;
+
+        case 'saving_bring_in_recorded':
+          final rawKinds = payload['kinds'];
+          if (rawKinds is List) {
+            for (final rawKind in rawKinds) {
+              if (rawKind is! Map) continue;
+              await _applySavingKindPayload(
+                homeId: homeId,
+                eventType: SavingEventTypes.kindUpserted,
+                payload: Map<String, dynamic>.from(rawKind),
+                timestamp: timestamp,
+                authorId: authorId,
+              );
+            }
+          }
+          final rawEntries = payload['entries'];
+          if (rawEntries is List) {
+            for (final rawEntry in rawEntries) {
+              if (rawEntry is! Map) continue;
+              await _applySavingEntryUpsertPayload(
+                homeId: homeId,
+                payload: Map<String, dynamic>.from(rawEntry),
+                timestamp: timestamp,
+                authorId: authorId,
+              );
+            }
+          }
+          final rawVals = payload['values'];
+          if (rawVals is List) {
+            for (final rawVal in rawVals) {
+              if (rawVal is! Map) continue;
+              await _applySavingValueUpsertPayload(
+                homeId: homeId,
+                payload: Map<String, dynamic>.from(rawVal),
+                timestamp: timestamp,
+                authorId: authorId,
+              );
+            }
+          }
+          break;
+
         default:
           // Unknown or custom event: silently accepted into event log
           break;
@@ -2954,26 +3109,916 @@ class LocalStateStoreImpl implements LocalStateStore {
       effectiveId = '$kStatementCheckOffFixedIdPrefix$effectiveId';
     }
 
-    await db.into(db.localStatementChecks).insertOnConflictUpdate(
-          LocalStatementChecksCompanion.insert(
-            id: effectiveId,
-            accountId: accountId,
-            statementOn: statementOn,
-            cycleFrom: cycleFrom,
-            cycleTo: cycleTo,
-            coveTotal: cleanTotal,
-            spendCount: spendCount,
-            emiCount: emiCount,
-            result: resultObj.wireValue,
-            checkedAt: checkedAt,
-            checkedBy: checkedBy,
+      await db.into(db.localStatementChecks).insertOnConflictUpdate(
+            LocalStatementChecksCompanion.insert(
+              id: effectiveId,
+              accountId: accountId,
+              statementOn: statementOn,
+              cycleFrom: cycleFrom,
+              cycleTo: cycleTo,
+              coveTotal: cleanTotal,
+              spendCount: spendCount,
+              emiCount: emiCount,
+              result: resultObj.wireValue,
+              checkedAt: checkedAt,
+              checkedBy: checkedBy,
+            ),
+          );
+    }
+
+  Future<({DateTime updatedAt, String updatedBy})?> _readSavingLwwMeta(
+    String namespace,
+    String id,
+  ) async {
+    final tomb = await db.getTombstone(savingLwwMetaKey(namespace, id));
+    if (tomb == null) return null;
+    final actor = tomb.entityType.startsWith(kSavingLwwEntityTypePrefix)
+        ? tomb.entityType.substring(kSavingLwwEntityTypePrefix.length)
+        : '';
+    return (updatedAt: tomb.deletedAt.toUtc(), updatedBy: actor);
+  }
+
+  Future<void> _writeSavingLwwMeta(
+    String namespace,
+    String id, {
+    required DateTime updatedAtUtc,
+    required String updatedBy,
+  }) async {
+    await db.recordTombstone(
+      savingLwwMetaKey(namespace, id),
+      '$kSavingLwwEntityTypePrefix$updatedBy',
+      deletedAt: updatedAtUtc.toUtc(),
+    );
+  }
+
+  Future<void> _applySavingKindPayload({
+    required String homeId,
+    required String eventType,
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final kHomeId =
+        (payload['home_id'] as String?)?.trim().isNotEmpty == true
+            ? (payload['home_id'] as String).trim()
+            : homeId;
+    final key = (payload['key'] as String?)?.trim();
+    if (kHomeId.isEmpty || key == null || key.isEmpty) return;
+
+    final rawUpdatedAt =
+        (payload['updated_at'] ?? payload['archived_at'] ?? payload['created_at'])
+            as String?;
+    final updatedAt =
+        (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+    final updatedBy =
+        (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['updated_by'] as String).trim()
+            : ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+                ? (payload['created_by'] as String).trim()
+                : authorId);
+
+    final existing = await db.getSavingKindByKey(kHomeId, key);
+    final lwwId = '$kHomeId:$key';
+    final lwwMeta = await _readSavingLwwMeta('kind', lwwId);
+    final existingAt =
+        lwwMeta?.updatedAt ?? existing?.archivedAt ?? existing?.createdAt;
+    final existingBy = lwwMeta?.updatedBy ?? existing?.createdBy;
+
+    if (existing != null &&
+        !shouldIncomingSavingWin(
+          existingUpdatedAt: existingAt,
+          existingUpdatedBy: existingBy,
+          incomingUpdatedAt: updatedAt,
+          incomingUpdatedBy: updatedBy,
+        )) {
+      return;
+    }
+
+    final builtIn = BuiltInSavingKind.tryFromKey(key);
+    final rawName =
+        (payload['name'] as String?)?.trim() ?? existing?.name ?? '';
+    final resolvedName = rawName.isNotEmpty
+        ? rawName
+        : (builtIn?.defaultName ?? key);
+
+    double? resolvedRate = existing?.ratePct;
+    if (payload.containsKey('rate_pct')) {
+      final rawRate = (payload['rate_pct'] as num?)?.toDouble();
+      if (rawRate == null) {
+        resolvedRate = null;
+      } else if (rawRate.isFinite && rawRate > 0 && rawRate <= 100) {
+        resolvedRate = (rawRate * 10000.0).round() / 10000.0;
+      } else {
+        return;
+      }
+    }
+
+    DateTime? resolvedArchivedAt = existing?.archivedAt;
+    if (eventType == SavingEventTypes.kindArchived) {
+      final rawArch = payload['archived_at'] as String?;
+      resolvedArchivedAt =
+          (rawArch != null ? DateTime.tryParse(rawArch) : null)?.toUtc() ??
+              updatedAt;
+    } else if (payload.containsKey('archived_at')) {
+      final rawArch = payload['archived_at'] as String?;
+      resolvedArchivedAt =
+          rawArch != null ? DateTime.tryParse(rawArch)?.toUtc() : null;
+    }
+
+    final rawCreatedAt = payload['created_at'] as String?;
+    final createdAt = existing?.createdAt.toUtc() ??
+        ((rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null)
+                ?.toUtc() ??
+            updatedAt);
+    final createdBy = existing?.createdBy ??
+        ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['created_by'] as String).trim()
+            : authorId);
+    final resolvedId = existing?.id ??
+        ((payload['id'] as String?)?.trim().isNotEmpty == true
+            ? (payload['id'] as String).trim()
+            : (builtIn != null
+                ? builtInSavingKindRowId(kHomeId, key)
+                : key));
+
+    await db.into(db.localSavingKinds).insertOnConflictUpdate(
+          LocalSavingKindsCompanion.insert(
+            id: resolvedId,
+            homeId: kHomeId,
+            key: key,
+            name: resolvedName,
+            ratePct: Value(resolvedRate),
+            createdAt: createdAt,
+            createdBy: createdBy,
+            archivedAt: Value(resolvedArchivedAt),
           ),
         );
+    await _writeSavingLwwMeta(
+      'kind',
+      lwwId,
+      updatedAtUtc: updatedAt,
+      updatedBy: updatedBy,
+    );
+  }
+
+  Future<void> _applySavingGoalUpsertPayload({
+    required String homeId,
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final goalId = (payload['id'] as String?)?.trim();
+    final gHomeId =
+        (payload['home_id'] as String?)?.trim().isNotEmpty == true
+            ? (payload['home_id'] as String).trim()
+            : homeId;
+    if (goalId == null || goalId.isEmpty || gHomeId.isEmpty) return;
+
+    final rawUpdatedAt =
+        (payload['updated_at'] ?? payload['created_at']) as String?;
+    final updatedAt =
+        (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+    final updatedBy =
+        (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['updated_by'] as String).trim()
+            : ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+                ? (payload['created_by'] as String).trim()
+                : authorId);
+
+    final tombId = savingGoalTombstoneId(goalId);
+    final existingTomb = await db.getTombstone(tombId);
+    if (existingTomb != null) {
+      final strictlyNewer = !isSavingBlockedByTombstone(
+        tombstoneDeletedAt: existingTomb.deletedAt,
+        incomingUpdatedAt: updatedAt,
+      );
+      if (!strictlyNewer) return;
+      await db.clearTombstone(tombId);
+    }
+
+    final existing = await db.getSavingGoalById(goalId);
+    final lwwMeta = await _readSavingLwwMeta('goal', goalId);
+    if (existing != null &&
+        !shouldIncomingSavingWin(
+          existingUpdatedAt: existing.updatedAt,
+          existingUpdatedBy: lwwMeta?.updatedBy ?? existing.createdBy,
+          incomingUpdatedAt: updatedAt,
+          incomingUpdatedBy: updatedBy,
+        )) {
+      return;
+    }
+
+    final rawName =
+        (payload['name'] as String?)?.trim() ?? existing?.name ?? '';
+    if (rawName.isEmpty) return;
+
+    final rawTarget =
+        (payload['target_amount'] as num?)?.toDouble() ?? existing?.targetAmount;
+    if (rawTarget == null ||
+        !rawTarget.isFinite ||
+        savingAmountInPaise(rawTarget) <= 0) {
+      return;
+    }
+    final cleanTarget = paiseToSavingRupees(savingAmountInPaise(rawTarget));
+
+    String? resolvedTargetMonth = existing?.targetMonth;
+    if (payload.containsKey('target_month')) {
+      final rawTm = (payload['target_month'] as String?)?.trim();
+      if (rawTm == null || rawTm.isEmpty) {
+        resolvedTargetMonth = null;
+      } else if (isValidSavingMonthKey(rawTm)) {
+        resolvedTargetMonth = rawTm;
+      } else {
+        return;
+      }
+    }
+
+    final resolvedPutInBy = SavingPutInBy.fromWire(
+      (payload['put_in_by'] as String?) ?? existing?.putInBy,
+    );
+    final resolvedIsEf = (payload['is_emergency_fund'] as bool?) ??
+        existing?.isEmergencyFund ??
+        false;
+
+    final rawStartedOn =
+        (payload['started_on'] as String?)?.trim() ?? existing?.startedOn;
+    if (rawStartedOn == null || !isValidSavingDateKey(rawStartedOn)) return;
+
+    final resolvedNote = payload.containsKey('note')
+        ? ((payload['note'] as String?)?.trim().isNotEmpty == true
+            ? (payload['note'] as String).trim()
+            : null)
+        : existing?.note;
+
+    String? resolvedReachedOn = existing?.reachedOn;
+    if (payload.containsKey('reached_on')) {
+      final rawR = (payload['reached_on'] as String?)?.trim();
+      resolvedReachedOn =
+          (rawR != null && isValidSavingDateKey(rawR)) ? rawR : null;
+    }
+
+    String? resolvedUsedOn = existing?.usedOn;
+    if (payload.containsKey('used_on')) {
+      final rawU = (payload['used_on'] as String?)?.trim();
+      resolvedUsedOn =
+          (rawU != null && isValidSavingDateKey(rawU)) ? rawU : null;
+    }
+
+    DateTime? resolvedClosedAt = existing?.closedAt;
+    if (payload.containsKey('closed_at')) {
+      final rawC = payload['closed_at'] as String?;
+      resolvedClosedAt = rawC != null ? DateTime.tryParse(rawC)?.toUtc() : null;
+    }
+
+    final rawCreatedAt = payload['created_at'] as String?;
+    final createdAt = existing?.createdAt.toUtc() ??
+        ((rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null)
+                ?.toUtc() ??
+            updatedAt);
+    final createdBy = existing?.createdBy ??
+        ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['created_by'] as String).trim()
+            : authorId);
+
+    await db.into(db.localSavingGoals).insertOnConflictUpdate(
+          LocalSavingGoalsCompanion.insert(
+            id: goalId,
+            homeId: gHomeId,
+            name: rawName,
+            targetAmount: cleanTarget,
+            targetMonth: Value(resolvedTargetMonth),
+            putInBy: Value(resolvedPutInBy.wireValue),
+            isEmergencyFund: Value(resolvedIsEf),
+            startedOn: rawStartedOn,
+            note: Value(resolvedNote),
+            reachedOn: Value(resolvedReachedOn),
+            usedOn: Value(resolvedUsedOn),
+            closedAt: Value(resolvedClosedAt),
+            createdAt: createdAt,
+            createdBy: createdBy,
+            updatedAt: updatedAt,
+          ),
+        );
+    await _writeSavingLwwMeta(
+      'goal',
+      goalId,
+      updatedAtUtc: updatedAt,
+      updatedBy: updatedBy,
+    );
+  }
+
+  Future<void> _applySavingGoalDeletedPayload({
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+  }) async {
+    final goalId = (payload['id'] as String?)?.trim();
+    if (goalId == null || goalId.isEmpty) return;
+
+    final rawDeletedAt =
+        (payload['deleted_at'] ?? payload['updated_at']) as String?;
+    final deletedAt =
+        (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+
+    final existing = await db.getSavingGoalById(goalId);
+    if (!shouldSavingDeleteApply(
+      existingUpdatedAt: existing?.updatedAt,
+      incomingDeletedAt: deletedAt,
+    )) {
+      return;
+    }
+
+    final tombId = savingGoalTombstoneId(goalId);
+    final existingTomb = await db.getTombstone(tombId);
+    final effectiveDeletedAt = (existingTomb != null &&
+            existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+        ? existingTomb.deletedAt.toUtc()
+        : deletedAt;
+
+    await db.recordTombstone(tombId, 'saving_goal', deletedAt: effectiveDeletedAt);
+    await (db.delete(db.localSavingGoals)..where((t) => t.id.equals(goalId)))
+        .go();
+  }
+
+  Future<void> _applySavingPlanUpsertPayload({
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final subId = (payload['subscription_id'] as String?)?.trim();
+    if (subId == null || subId.isEmpty) return;
+
+    final rawUpdatedAt = payload['updated_at'] as String?;
+    final updatedAt =
+        (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+    final updatedBy =
+        (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['updated_by'] as String).trim()
+            : authorId;
+
+    // Never resurrect a plan for a deleted parent subscription.
+    final parentSubTomb = await db.getTombstone(subId);
+    if (parentSubTomb != null &&
+        isSavingBlockedByTombstone(
+          tombstoneDeletedAt: parentSubTomb.deletedAt,
+          incomingUpdatedAt: updatedAt,
+        )) {
+      return;
+    }
+
+    final planTombId = savingPlanTombstoneId(subId);
+    final existingPlanTomb = await db.getTombstone(planTombId);
+    if (existingPlanTomb != null) {
+      if (isSavingBlockedByTombstone(
+        tombstoneDeletedAt: existingPlanTomb.deletedAt,
+        incomingUpdatedAt: updatedAt,
+      )) {
+        return;
+      }
+      await db.clearTombstone(planTombId);
+    }
+
+    final existing = await db.getSavingPlanBySubscriptionId(subId);
+    final lwwMeta = await _readSavingLwwMeta('plan', subId);
+    if (existing != null &&
+        lwwMeta != null &&
+        !shouldIncomingSavingWin(
+          existingUpdatedAt: lwwMeta.updatedAt,
+          existingUpdatedBy: lwwMeta.updatedBy,
+          incomingUpdatedAt: updatedAt,
+          incomingUpdatedBy: updatedBy,
+        )) {
+      return;
+    }
+
+    final kindKey =
+        (payload['kind_key'] as String?)?.trim() ?? existing?.kindKey ?? '';
+    if (kindKey.isEmpty) return;
+
+    final startsOn =
+        (payload['starts_on'] as String?)?.trim() ?? existing?.startsOn;
+    if (startsOn == null || !isValidSavingDateKey(startsOn)) return;
+
+    // Enforce the strict four-digit folio rule (`^\d{4}$` or `null`) at the
+    // sync projection boundary (`V3.6a` items 1 & 6).
+    String? resolvedFolio = existing?.folio;
+    if (payload.containsKey('folio')) {
+      final rawFolio = (payload['folio'] as String?)?.trim();
+      if (rawFolio == null || rawFolio.isEmpty) {
+        resolvedFolio = null;
+      } else if (isValidSavingFolioLast4(rawFolio)) {
+        resolvedFolio = rawFolio;
+      } else {
+        return;
+      }
+    }
+
+    final resolvedHeldWith = payload.containsKey('held_with')
+        ? ((payload['held_with'] as String?)?.trim() ?? '')
+        : (existing?.heldWith ?? '');
+    final resolvedGoalRef = payload.containsKey('goal_ref')
+        ? ((payload['goal_ref'] as String?)?.trim().isNotEmpty == true
+            ? (payload['goal_ref'] as String).trim()
+            : null)
+        : existing?.goalRef;
+    final resolvedHow = SavingHowItGoesIn.fromWire(
+      (payload['how_it_goes_in'] as String?) ?? existing?.howItGoesIn,
+    );
+    final resolvedFundName = payload.containsKey('fund_name')
+        ? ((payload['fund_name'] as String?)?.trim() ?? '')
+        : (existing?.fundName ?? '');
+    final resolvedWho = SavingPutInBy.fromWire(
+      (payload['who_puts_in'] as String?) ?? existing?.whoPutsIn,
+    );
+
+    await db.into(db.localSavingPlans).insertOnConflictUpdate(
+          LocalSavingPlansCompanion.insert(
+            subscriptionId: subId,
+            kindKey: kindKey,
+            heldWith: Value(resolvedHeldWith),
+            goalRef: Value(resolvedGoalRef),
+            howItGoesIn: Value(resolvedHow.wireValue),
+            startsOn: startsOn,
+            fundName: Value(resolvedFundName),
+            folio: Value(resolvedFolio),
+            whoPutsIn: Value(resolvedWho.wireValue),
+          ),
+        );
+    await _writeSavingLwwMeta(
+      'plan',
+      subId,
+      updatedAtUtc: updatedAt,
+      updatedBy: updatedBy,
+    );
+  }
+
+  Future<void> _applySavingPlanDeletedPayload({
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+  }) async {
+    final subId = (payload['subscription_id'] as String?)?.trim();
+    if (subId == null || subId.isEmpty) return;
+
+    final rawDeletedAt =
+        (payload['deleted_at'] ?? payload['updated_at']) as String?;
+    final deletedAt =
+        (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+
+    final lwwMeta = await _readSavingLwwMeta('plan', subId);
+    if (!shouldSavingDeleteApply(
+      existingUpdatedAt: lwwMeta?.updatedAt,
+      incomingDeletedAt: deletedAt,
+    )) {
+      return;
+    }
+
+    final tombId = savingPlanTombstoneId(subId);
+    final existingTomb = await db.getTombstone(tombId);
+    final effectiveDeletedAt = (existingTomb != null &&
+            existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+        ? existingTomb.deletedAt.toUtc()
+        : deletedAt;
+
+    await db.recordTombstone(tombId, 'saving_plan', deletedAt: effectiveDeletedAt);
+    await (db.delete(db.localSavingPlans)
+          ..where((t) => t.subscriptionId.equals(subId)))
+        .go();
+  }
+
+  Future<void> _applySavingEntryUpsertPayload({
+    required String homeId,
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final incomingId = (payload['id'] as String?)?.trim();
+    final eHomeId =
+        (payload['home_id'] as String?)?.trim().isNotEmpty == true
+            ? (payload['home_id'] as String).trim()
+            : homeId;
+    final sourceObj =
+        SavingEntrySource.tryFromWire(payload['source'] as String?);
+    if (incomingId == null ||
+        incomingId.isEmpty ||
+        eHomeId.isEmpty ||
+        sourceObj == null) {
+      return;
+    }
+
+    final rawUpdatedAt =
+        (payload['updated_at'] ?? payload['created_at']) as String?;
+    final updatedAt =
+        (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+    final updatedBy =
+        (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['updated_by'] as String).trim()
+            : ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+                ? (payload['created_by'] as String).trim()
+                : authorId);
+
+    String? cleanSubRef = (payload['subscription_ref'] as String?)?.trim();
+    if (cleanSubRef != null && cleanSubRef.isEmpty) cleanSubRef = null;
+    String? cleanDueOn = (payload['due_on'] as String?)?.trim();
+    if (cleanDueOn != null && cleanDueOn.isEmpty) cleanDueOn = null;
+
+    if (sourceObj == SavingEntrySource.sip) {
+      if (cleanSubRef == null ||
+          cleanDueOn == null ||
+          !isValidSavingDateKey(cleanDueOn)) {
+        return;
+      }
+      if (await db.isTombstoned(cleanSubRef)) return;
+    } else {
+      cleanSubRef = null;
+      cleanDueOn = null;
+    }
+
+    final entryTomb = await db.getTombstone(savingEntryTombstoneId(incomingId));
+    if (entryTomb != null) {
+      if (isSavingBlockedByTombstone(
+        tombstoneDeletedAt: entryTomb.deletedAt,
+        incomingUpdatedAt: updatedAt,
+      )) {
+        return;
+      }
+      await db.clearTombstone(entryTomb.id);
+    }
+
+    if (cleanSubRef != null && cleanDueOn != null) {
+      final sipTomb = await db.getTombstone(
+        savingSipInstalmentEntryTombstoneId(cleanSubRef, cleanDueOn),
+      );
+      if (sipTomb != null) {
+        if (isSavingBlockedByTombstone(
+          tombstoneDeletedAt: sipTomb.deletedAt,
+          incomingUpdatedAt: updatedAt,
+        )) {
+          return;
+        }
+        await db.clearTombstone(sipTomb.id);
+      }
+    }
+
+    final existingById = await db.getSavingEntryById(incomingId);
+    final existingBySip = (cleanSubRef != null && cleanDueOn != null)
+        ? await db.getSavingEntryBySipDueOn(cleanSubRef, cleanDueOn)
+        : null;
+    final existing = existingBySip ?? existingById;
+
+    if (existing != null) {
+      final lwwMeta = await _readSavingLwwMeta('entry', existing.id);
+      if (!shouldIncomingSavingWin(
+        existingUpdatedAt: lwwMeta?.updatedAt ?? existing.createdAt,
+        existingUpdatedBy: lwwMeta?.updatedBy ?? existing.createdBy,
+        incomingUpdatedAt: updatedAt,
+        incomingUpdatedBy: updatedBy,
+      )) {
+        return;
+      }
+    }
+
+    final kindKey =
+        (payload['kind_key'] as String?)?.trim() ?? existing?.kindKey ?? '';
+    if (kindKey.isEmpty) return;
+
+    final rawAmount =
+        (payload['amount'] as num?)?.toDouble() ?? existing?.amount;
+    if (rawAmount == null || !rawAmount.isFinite) return;
+    final amtPaise = savingAmountInPaise(rawAmount);
+    if (sourceObj == SavingEntrySource.used) {
+      if (amtPaise >= 0) return;
+    } else {
+      if (amtPaise <= 0) return;
+    }
+    final cleanAmount = paiseToSavingRupees(amtPaise);
+
+    final onDate =
+        (payload['on_date'] as String?)?.trim() ?? existing?.onDate;
+    if (onDate == null || !isValidSavingDateKey(onDate)) return;
+
+    String? cleanMaturesOn = existing?.maturesOn;
+    if (payload.containsKey('matures_on')) {
+      final rawMat = (payload['matures_on'] as String?)?.trim();
+      if (rawMat == null || rawMat.isEmpty) {
+        cleanMaturesOn = null;
+      } else if (isValidSavingDateKey(rawMat)) {
+        cleanMaturesOn = rawMat;
+      } else {
+        return;
+      }
+    }
+
+    final resolvedHeldWith = payload.containsKey('held_with')
+        ? ((payload['held_with'] as String?)?.trim() ?? '')
+        : (existing?.heldWith ?? '');
+    final resolvedAccountRef = payload.containsKey('account_ref')
+        ? ((payload['account_ref'] as String?)?.trim().isNotEmpty == true
+            ? (payload['account_ref'] as String).trim()
+            : null)
+        : existing?.accountRef;
+    final resolvedGoalRef = payload.containsKey('goal_ref')
+        ? ((payload['goal_ref'] as String?)?.trim().isNotEmpty == true
+            ? (payload['goal_ref'] as String).trim()
+            : null)
+        : existing?.goalRef;
+    final resolvedPutInBy = SavingPutInBy.fromWire(
+      (payload['put_in_by'] as String?) ?? existing?.putInBy,
+    );
+    final resolvedNote = payload.containsKey('note')
+        ? ((payload['note'] as String?)?.trim().isNotEmpty == true
+            ? (payload['note'] as String).trim()
+            : null)
+        : existing?.note;
+
+    final rawCreatedAt = payload['created_at'] as String?;
+    final createdAt = existing?.createdAt.toUtc() ??
+        ((rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null)
+                ?.toUtc() ??
+            updatedAt);
+    final createdBy = existing?.createdBy ??
+        ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['created_by'] as String).trim()
+            : authorId);
+
+    // Preserve the existing primary key when merging two concurrent SIP put-in
+    // ticks on `(subscription_ref, due_on)`.
+    final effectiveId = existing?.id ?? incomingId;
+    if (existingById != null &&
+        existingBySip != null &&
+        existingById.id != existingBySip.id) {
+      await (db.delete(db.localSavingEntries)
+            ..where((t) => t.id.equals(existingById.id)))
+          .go();
+    }
+
+    await db.into(db.localSavingEntries).insertOnConflictUpdate(
+          LocalSavingEntriesCompanion.insert(
+            id: effectiveId,
+            homeId: eHomeId,
+            kindKey: kindKey,
+            heldWith: Value(resolvedHeldWith),
+            amount: cleanAmount,
+            onDate: onDate,
+            source: sourceObj.wireValue,
+            subscriptionRef: Value(cleanSubRef),
+            dueOn: Value(cleanDueOn),
+            accountRef: Value(resolvedAccountRef),
+            goalRef: Value(resolvedGoalRef),
+            putInBy: Value(resolvedPutInBy.wireValue),
+            maturesOn: Value(cleanMaturesOn),
+            note: Value(resolvedNote),
+            createdAt: createdAt,
+            createdBy: createdBy,
+          ),
+        );
+    await _writeSavingLwwMeta(
+      'entry',
+      effectiveId,
+      updatedAtUtc: updatedAt,
+      updatedBy: updatedBy,
+    );
+  }
+
+  Future<void> _applySavingEntryDeletedPayload({
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+  }) async {
+    final entryId = (payload['id'] as String?)?.trim();
+    final subRef = (payload['subscription_ref'] as String?)?.trim();
+    final dueOn = (payload['due_on'] as String?)?.trim();
+
+    final rawDeletedAt =
+        (payload['deleted_at'] ?? payload['updated_at']) as String?;
+    final deletedAt =
+        (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+
+    LocalSavingEntry? existing;
+    if (entryId != null && entryId.isNotEmpty) {
+      existing = await db.getSavingEntryById(entryId);
+    }
+    if (existing == null &&
+        subRef != null &&
+        subRef.isNotEmpty &&
+        dueOn != null &&
+        dueOn.isNotEmpty) {
+      existing = await db.getSavingEntryBySipDueOn(subRef, dueOn);
+    }
+
+    if (existing != null) {
+      final lwwMeta = await _readSavingLwwMeta('entry', existing.id);
+      if (!shouldSavingDeleteApply(
+        existingUpdatedAt: lwwMeta?.updatedAt ?? existing.createdAt,
+        incomingDeletedAt: deletedAt,
+      )) {
+        return;
+      }
+    }
+
+    final targetId = existing?.id ?? entryId;
+    if (targetId != null && targetId.isNotEmpty) {
+      final tombId = savingEntryTombstoneId(targetId);
+      final existingTomb = await db.getTombstone(tombId);
+      final effectiveDeletedAt = (existingTomb != null &&
+              existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+          ? existingTomb.deletedAt.toUtc()
+          : deletedAt;
+      await db.recordTombstone(
+        tombId,
+        'saving_entry',
+        deletedAt: effectiveDeletedAt,
+      );
+      await (db.delete(db.localSavingEntries)
+            ..where((t) => t.id.equals(targetId)))
+          .go();
+    }
+
+    final effectiveSubRef = existing?.subscriptionRef ?? subRef;
+    final effectiveDueOn = existing?.dueOn ?? dueOn;
+    if (effectiveSubRef != null &&
+        effectiveSubRef.isNotEmpty &&
+        effectiveDueOn != null &&
+        isValidSavingDateKey(effectiveDueOn)) {
+      final sipTombId = savingSipInstalmentEntryTombstoneId(
+        effectiveSubRef,
+        effectiveDueOn,
+      );
+      final existingTomb = await db.getTombstone(sipTombId);
+      final effectiveDeletedAt = (existingTomb != null &&
+              existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+          ? existingTomb.deletedAt.toUtc()
+          : deletedAt;
+      await db.recordTombstone(
+        sipTombId,
+        'saving_entry_sip',
+        deletedAt: effectiveDeletedAt,
+      );
+      await (db.delete(db.localSavingEntries)
+            ..where(
+              (t) =>
+                  t.subscriptionRef.equals(effectiveSubRef) &
+                  t.dueOn.equals(effectiveDueOn),
+            ))
+          .go();
+    }
+  }
+
+  Future<void> _applySavingValueUpsertPayload({
+    required String homeId,
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+    required String authorId,
+  }) async {
+    final valId = (payload['id'] as String?)?.trim();
+    final vHomeId =
+        (payload['home_id'] as String?)?.trim().isNotEmpty == true
+            ? (payload['home_id'] as String).trim()
+            : homeId;
+    final kindKey = (payload['kind_key'] as String?)?.trim();
+    final asOn = (payload['as_on'] as String?)?.trim();
+    if (valId == null ||
+        valId.isEmpty ||
+        vHomeId.isEmpty ||
+        kindKey == null ||
+        kindKey.isEmpty ||
+        asOn == null ||
+        !isValidSavingDateKey(asOn)) {
+      return;
+    }
+
+    final rawWorth = (payload['worth'] as num?)?.toDouble();
+    if (rawWorth == null ||
+        !rawWorth.isFinite ||
+        savingAmountInPaise(rawWorth) <= 0) {
+      return;
+    }
+    final cleanWorth = paiseToSavingRupees(savingAmountInPaise(rawWorth));
+
+    final rawUpdatedAt =
+        (payload['updated_at'] ?? payload['created_at']) as String?;
+    final updatedAt =
+        (rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+    final updatedBy =
+        (payload['updated_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['updated_by'] as String).trim()
+            : ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+                ? (payload['created_by'] as String).trim()
+                : authorId);
+
+    final tombId = savingValueTombstoneId(valId);
+    final existingTomb = await db.getTombstone(tombId);
+    if (existingTomb != null) {
+      if (isSavingBlockedByTombstone(
+        tombstoneDeletedAt: existingTomb.deletedAt,
+        incomingUpdatedAt: updatedAt,
+      )) {
+        return;
+      }
+      await db.clearTombstone(tombId);
+    }
+
+    final existing = await db.getSavingValueById(valId);
+    final lwwMeta = await _readSavingLwwMeta('value', valId);
+    if (existing != null &&
+        !shouldIncomingSavingWin(
+          existingUpdatedAt: lwwMeta?.updatedAt ?? existing.createdAt,
+          existingUpdatedBy: lwwMeta?.updatedBy ?? existing.createdBy,
+          incomingUpdatedAt: updatedAt,
+          incomingUpdatedBy: updatedBy,
+        )) {
+      return;
+    }
+
+    final rawCreatedAt = payload['created_at'] as String?;
+    final createdAt = existing?.createdAt.toUtc() ??
+        ((rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null)
+                ?.toUtc() ??
+            updatedAt);
+    final createdBy = existing?.createdBy ??
+        ((payload['created_by'] as String?)?.trim().isNotEmpty == true
+            ? (payload['created_by'] as String).trim()
+            : authorId);
+
+    await db.into(db.localSavingValues).insertOnConflictUpdate(
+          LocalSavingValuesCompanion.insert(
+            id: valId,
+            homeId: vHomeId,
+            kindKey: kindKey,
+            worth: cleanWorth,
+            asOn: asOn,
+            createdAt: createdAt,
+            createdBy: createdBy,
+          ),
+        );
+    await _writeSavingLwwMeta(
+      'value',
+      valId,
+      updatedAtUtc: updatedAt,
+      updatedBy: updatedBy,
+    );
+  }
+
+  Future<void> _applySavingValueDeletedPayload({
+    required Map<String, dynamic> payload,
+    required DateTime timestamp,
+  }) async {
+    final valId = (payload['id'] as String?)?.trim();
+    if (valId == null || valId.isEmpty) return;
+
+    final rawDeletedAt =
+        (payload['deleted_at'] ?? payload['updated_at']) as String?;
+    final deletedAt =
+        (rawDeletedAt != null ? DateTime.tryParse(rawDeletedAt) : null)
+                ?.toUtc() ??
+            timestamp.toUtc();
+
+    final existing = await db.getSavingValueById(valId);
+    final lwwMeta = await _readSavingLwwMeta('value', valId);
+    if (!shouldSavingDeleteApply(
+      existingUpdatedAt: lwwMeta?.updatedAt ?? existing?.createdAt,
+      incomingDeletedAt: deletedAt,
+    )) {
+      return;
+    }
+
+    final tombId = savingValueTombstoneId(valId);
+    final existingTomb = await db.getTombstone(tombId);
+    final effectiveDeletedAt = (existingTomb != null &&
+            existingTomb.deletedAt.toUtc().isAfter(deletedAt))
+        ? existingTomb.deletedAt.toUtc()
+        : deletedAt;
+
+    await db.recordTombstone(
+      tombId,
+      'saving_value',
+      deletedAt: effectiveDeletedAt,
+    );
+    await (db.delete(db.localSavingValues)..where((t) => t.id.equals(valId)))
+        .go();
   }
 
   @override
   Future<void> clearAll() async {
     await db.transaction(() async {
+      await db.delete(db.localSavingValues).go();
+      await db.delete(db.localSavingEntries).go();
+      await db.delete(db.localSavingPlans).go();
+      await db.delete(db.localSavingGoals).go();
+      await db.delete(db.localSavingKinds).go();
       await db.delete(db.localStatementChecks).go();
       await db.delete(db.localAccounts).go();
       await db.delete(db.localCommitmentPayments).go();

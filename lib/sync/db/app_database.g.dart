@@ -16647,6 +16647,3297 @@ class LocalStatementChecksCompanion
   }
 }
 
+class $LocalSavingKindsTable extends LocalSavingKinds
+    with TableInfo<$LocalSavingKindsTable, LocalSavingKind> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSavingKindsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ratePctMeta = const VerificationMeta(
+    'ratePct',
+  );
+  @override
+  late final GeneratedColumn<double> ratePct = GeneratedColumn<double>(
+    'rate_pct',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    key,
+    name,
+    ratePct,
+    createdAt,
+    createdBy,
+    archivedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_saving_kinds';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalSavingKind> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('rate_pct')) {
+      context.handle(
+        _ratePctMeta,
+        ratePct.isAcceptableOrUnknown(data['rate_pct']!, _ratePctMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {homeId, key},
+  ];
+  @override
+  LocalSavingKind map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalSavingKind(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      ratePct: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rate_pct'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}archived_at'],
+      ),
+    );
+  }
+
+  @override
+  $LocalSavingKindsTable createAlias(String alias) {
+    return $LocalSavingKindsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalSavingKind extends DataClass implements Insertable<LocalSavingKind> {
+  final String id;
+  final String homeId;
+  final String key;
+  final String name;
+  final double? ratePct;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime? archivedAt;
+  const LocalSavingKind({
+    required this.id,
+    required this.homeId,
+    required this.key,
+    required this.name,
+    this.ratePct,
+    required this.createdAt,
+    required this.createdBy,
+    this.archivedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['key'] = Variable<String>(key);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || ratePct != null) {
+      map['rate_pct'] = Variable<double>(ratePct);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
+    }
+    return map;
+  }
+
+  LocalSavingKindsCompanion toCompanion(bool nullToAbsent) {
+    return LocalSavingKindsCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      key: Value(key),
+      name: Value(name),
+      ratePct: ratePct == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ratePct),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
+    );
+  }
+
+  factory LocalSavingKind.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalSavingKind(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      key: serializer.fromJson<String>(json['key']),
+      name: serializer.fromJson<String>(json['name']),
+      ratePct: serializer.fromJson<double?>(json['ratePct']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'key': serializer.toJson<String>(key),
+      'name': serializer.toJson<String>(name),
+      'ratePct': serializer.toJson<double?>(ratePct),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
+    };
+  }
+
+  LocalSavingKind copyWith({
+    String? id,
+    String? homeId,
+    String? key,
+    String? name,
+    Value<double?> ratePct = const Value.absent(),
+    DateTime? createdAt,
+    String? createdBy,
+    Value<DateTime?> archivedAt = const Value.absent(),
+  }) => LocalSavingKind(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    key: key ?? this.key,
+    name: name ?? this.name,
+    ratePct: ratePct.present ? ratePct.value : this.ratePct,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+  );
+  LocalSavingKind copyWithCompanion(LocalSavingKindsCompanion data) {
+    return LocalSavingKind(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      key: data.key.present ? data.key.value : this.key,
+      name: data.name.present ? data.name.value : this.name,
+      ratePct: data.ratePct.present ? data.ratePct.value : this.ratePct,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingKind(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('key: $key, ')
+          ..write('name: $name, ')
+          ..write('ratePct: $ratePct, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('archivedAt: $archivedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    key,
+    name,
+    ratePct,
+    createdAt,
+    createdBy,
+    archivedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalSavingKind &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.key == this.key &&
+          other.name == this.name &&
+          other.ratePct == this.ratePct &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.archivedAt == this.archivedAt);
+}
+
+class LocalSavingKindsCompanion extends UpdateCompanion<LocalSavingKind> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> key;
+  final Value<String> name;
+  final Value<double?> ratePct;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime?> archivedAt;
+  final Value<int> rowid;
+  const LocalSavingKindsCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.key = const Value.absent(),
+    this.name = const Value.absent(),
+    this.ratePct = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSavingKindsCompanion.insert({
+    required String id,
+    required String homeId,
+    required String key,
+    required String name,
+    this.ratePct = const Value.absent(),
+    required DateTime createdAt,
+    required String createdBy,
+    this.archivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       key = Value(key),
+       name = Value(name),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy);
+  static Insertable<LocalSavingKind> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? key,
+    Expression<String>? name,
+    Expression<double>? ratePct,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? archivedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (key != null) 'key': key,
+      if (name != null) 'name': name,
+      if (ratePct != null) 'rate_pct': ratePct,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (archivedAt != null) 'archived_at': archivedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSavingKindsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? key,
+    Value<String>? name,
+    Value<double?>? ratePct,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime?>? archivedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalSavingKindsCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      key: key ?? this.key,
+      name: name ?? this.name,
+      ratePct: ratePct ?? this.ratePct,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      archivedAt: archivedAt ?? this.archivedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (ratePct.present) {
+      map['rate_pct'] = Variable<double>(ratePct.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingKindsCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('key: $key, ')
+          ..write('name: $name, ')
+          ..write('ratePct: $ratePct, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalSavingGoalsTable extends LocalSavingGoals
+    with TableInfo<$LocalSavingGoalsTable, LocalSavingGoal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSavingGoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetAmountMeta = const VerificationMeta(
+    'targetAmount',
+  );
+  @override
+  late final GeneratedColumn<double> targetAmount = GeneratedColumn<double>(
+    'target_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetMonthMeta = const VerificationMeta(
+    'targetMonth',
+  );
+  @override
+  late final GeneratedColumn<String> targetMonth = GeneratedColumn<String>(
+    'target_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _putInByMeta = const VerificationMeta(
+    'putInBy',
+  );
+  @override
+  late final GeneratedColumn<String> putInBy = GeneratedColumn<String>(
+    'put_in_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('both'),
+  );
+  static const VerificationMeta _isEmergencyFundMeta = const VerificationMeta(
+    'isEmergencyFund',
+  );
+  @override
+  late final GeneratedColumn<bool> isEmergencyFund = GeneratedColumn<bool>(
+    'is_emergency_fund',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_emergency_fund" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _startedOnMeta = const VerificationMeta(
+    'startedOn',
+  );
+  @override
+  late final GeneratedColumn<String> startedOn = GeneratedColumn<String>(
+    'started_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reachedOnMeta = const VerificationMeta(
+    'reachedOn',
+  );
+  @override
+  late final GeneratedColumn<String> reachedOn = GeneratedColumn<String>(
+    'reached_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _usedOnMeta = const VerificationMeta('usedOn');
+  @override
+  late final GeneratedColumn<String> usedOn = GeneratedColumn<String>(
+    'used_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _closedAtMeta = const VerificationMeta(
+    'closedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> closedAt = GeneratedColumn<DateTime>(
+    'closed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    name,
+    targetAmount,
+    targetMonth,
+    putInBy,
+    isEmergencyFund,
+    startedOn,
+    note,
+    reachedOn,
+    usedOn,
+    closedAt,
+    createdAt,
+    createdBy,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_saving_goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalSavingGoal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('target_amount')) {
+      context.handle(
+        _targetAmountMeta,
+        targetAmount.isAcceptableOrUnknown(
+          data['target_amount']!,
+          _targetAmountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_targetAmountMeta);
+    }
+    if (data.containsKey('target_month')) {
+      context.handle(
+        _targetMonthMeta,
+        targetMonth.isAcceptableOrUnknown(
+          data['target_month']!,
+          _targetMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('put_in_by')) {
+      context.handle(
+        _putInByMeta,
+        putInBy.isAcceptableOrUnknown(data['put_in_by']!, _putInByMeta),
+      );
+    }
+    if (data.containsKey('is_emergency_fund')) {
+      context.handle(
+        _isEmergencyFundMeta,
+        isEmergencyFund.isAcceptableOrUnknown(
+          data['is_emergency_fund']!,
+          _isEmergencyFundMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_on')) {
+      context.handle(
+        _startedOnMeta,
+        startedOn.isAcceptableOrUnknown(data['started_on']!, _startedOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedOnMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('reached_on')) {
+      context.handle(
+        _reachedOnMeta,
+        reachedOn.isAcceptableOrUnknown(data['reached_on']!, _reachedOnMeta),
+      );
+    }
+    if (data.containsKey('used_on')) {
+      context.handle(
+        _usedOnMeta,
+        usedOn.isAcceptableOrUnknown(data['used_on']!, _usedOnMeta),
+      );
+    }
+    if (data.containsKey('closed_at')) {
+      context.handle(
+        _closedAtMeta,
+        closedAt.isAcceptableOrUnknown(data['closed_at']!, _closedAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalSavingGoal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalSavingGoal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      targetAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}target_amount'],
+      )!,
+      targetMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_month'],
+      ),
+      putInBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}put_in_by'],
+      )!,
+      isEmergencyFund: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_emergency_fund'],
+      )!,
+      startedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}started_on'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      reachedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reached_on'],
+      ),
+      usedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}used_on'],
+      ),
+      closedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}closed_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalSavingGoalsTable createAlias(String alias) {
+    return $LocalSavingGoalsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalSavingGoal extends DataClass implements Insertable<LocalSavingGoal> {
+  final String id;
+  final String homeId;
+  final String name;
+  final double targetAmount;
+  final String? targetMonth;
+  final String putInBy;
+  final bool isEmergencyFund;
+  final String startedOn;
+  final String? note;
+  final String? reachedOn;
+  final String? usedOn;
+  final DateTime? closedAt;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  const LocalSavingGoal({
+    required this.id,
+    required this.homeId,
+    required this.name,
+    required this.targetAmount,
+    this.targetMonth,
+    required this.putInBy,
+    required this.isEmergencyFund,
+    required this.startedOn,
+    this.note,
+    this.reachedOn,
+    this.usedOn,
+    this.closedAt,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['name'] = Variable<String>(name);
+    map['target_amount'] = Variable<double>(targetAmount);
+    if (!nullToAbsent || targetMonth != null) {
+      map['target_month'] = Variable<String>(targetMonth);
+    }
+    map['put_in_by'] = Variable<String>(putInBy);
+    map['is_emergency_fund'] = Variable<bool>(isEmergencyFund);
+    map['started_on'] = Variable<String>(startedOn);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || reachedOn != null) {
+      map['reached_on'] = Variable<String>(reachedOn);
+    }
+    if (!nullToAbsent || usedOn != null) {
+      map['used_on'] = Variable<String>(usedOn);
+    }
+    if (!nullToAbsent || closedAt != null) {
+      map['closed_at'] = Variable<DateTime>(closedAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalSavingGoalsCompanion toCompanion(bool nullToAbsent) {
+    return LocalSavingGoalsCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      name: Value(name),
+      targetAmount: Value(targetAmount),
+      targetMonth: targetMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetMonth),
+      putInBy: Value(putInBy),
+      isEmergencyFund: Value(isEmergencyFund),
+      startedOn: Value(startedOn),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      reachedOn: reachedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reachedOn),
+      usedOn: usedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(usedOn),
+      closedAt: closedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(closedAt),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalSavingGoal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalSavingGoal(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      name: serializer.fromJson<String>(json['name']),
+      targetAmount: serializer.fromJson<double>(json['targetAmount']),
+      targetMonth: serializer.fromJson<String?>(json['targetMonth']),
+      putInBy: serializer.fromJson<String>(json['putInBy']),
+      isEmergencyFund: serializer.fromJson<bool>(json['isEmergencyFund']),
+      startedOn: serializer.fromJson<String>(json['startedOn']),
+      note: serializer.fromJson<String?>(json['note']),
+      reachedOn: serializer.fromJson<String?>(json['reachedOn']),
+      usedOn: serializer.fromJson<String?>(json['usedOn']),
+      closedAt: serializer.fromJson<DateTime?>(json['closedAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'name': serializer.toJson<String>(name),
+      'targetAmount': serializer.toJson<double>(targetAmount),
+      'targetMonth': serializer.toJson<String?>(targetMonth),
+      'putInBy': serializer.toJson<String>(putInBy),
+      'isEmergencyFund': serializer.toJson<bool>(isEmergencyFund),
+      'startedOn': serializer.toJson<String>(startedOn),
+      'note': serializer.toJson<String?>(note),
+      'reachedOn': serializer.toJson<String?>(reachedOn),
+      'usedOn': serializer.toJson<String?>(usedOn),
+      'closedAt': serializer.toJson<DateTime?>(closedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalSavingGoal copyWith({
+    String? id,
+    String? homeId,
+    String? name,
+    double? targetAmount,
+    Value<String?> targetMonth = const Value.absent(),
+    String? putInBy,
+    bool? isEmergencyFund,
+    String? startedOn,
+    Value<String?> note = const Value.absent(),
+    Value<String?> reachedOn = const Value.absent(),
+    Value<String?> usedOn = const Value.absent(),
+    Value<DateTime?> closedAt = const Value.absent(),
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+  }) => LocalSavingGoal(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    name: name ?? this.name,
+    targetAmount: targetAmount ?? this.targetAmount,
+    targetMonth: targetMonth.present ? targetMonth.value : this.targetMonth,
+    putInBy: putInBy ?? this.putInBy,
+    isEmergencyFund: isEmergencyFund ?? this.isEmergencyFund,
+    startedOn: startedOn ?? this.startedOn,
+    note: note.present ? note.value : this.note,
+    reachedOn: reachedOn.present ? reachedOn.value : this.reachedOn,
+    usedOn: usedOn.present ? usedOn.value : this.usedOn,
+    closedAt: closedAt.present ? closedAt.value : this.closedAt,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalSavingGoal copyWithCompanion(LocalSavingGoalsCompanion data) {
+    return LocalSavingGoal(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      name: data.name.present ? data.name.value : this.name,
+      targetAmount: data.targetAmount.present
+          ? data.targetAmount.value
+          : this.targetAmount,
+      targetMonth: data.targetMonth.present
+          ? data.targetMonth.value
+          : this.targetMonth,
+      putInBy: data.putInBy.present ? data.putInBy.value : this.putInBy,
+      isEmergencyFund: data.isEmergencyFund.present
+          ? data.isEmergencyFund.value
+          : this.isEmergencyFund,
+      startedOn: data.startedOn.present ? data.startedOn.value : this.startedOn,
+      note: data.note.present ? data.note.value : this.note,
+      reachedOn: data.reachedOn.present ? data.reachedOn.value : this.reachedOn,
+      usedOn: data.usedOn.present ? data.usedOn.value : this.usedOn,
+      closedAt: data.closedAt.present ? data.closedAt.value : this.closedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingGoal(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('name: $name, ')
+          ..write('targetAmount: $targetAmount, ')
+          ..write('targetMonth: $targetMonth, ')
+          ..write('putInBy: $putInBy, ')
+          ..write('isEmergencyFund: $isEmergencyFund, ')
+          ..write('startedOn: $startedOn, ')
+          ..write('note: $note, ')
+          ..write('reachedOn: $reachedOn, ')
+          ..write('usedOn: $usedOn, ')
+          ..write('closedAt: $closedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    name,
+    targetAmount,
+    targetMonth,
+    putInBy,
+    isEmergencyFund,
+    startedOn,
+    note,
+    reachedOn,
+    usedOn,
+    closedAt,
+    createdAt,
+    createdBy,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalSavingGoal &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.name == this.name &&
+          other.targetAmount == this.targetAmount &&
+          other.targetMonth == this.targetMonth &&
+          other.putInBy == this.putInBy &&
+          other.isEmergencyFund == this.isEmergencyFund &&
+          other.startedOn == this.startedOn &&
+          other.note == this.note &&
+          other.reachedOn == this.reachedOn &&
+          other.usedOn == this.usedOn &&
+          other.closedAt == this.closedAt &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalSavingGoalsCompanion extends UpdateCompanion<LocalSavingGoal> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> name;
+  final Value<double> targetAmount;
+  final Value<String?> targetMonth;
+  final Value<String> putInBy;
+  final Value<bool> isEmergencyFund;
+  final Value<String> startedOn;
+  final Value<String?> note;
+  final Value<String?> reachedOn;
+  final Value<String?> usedOn;
+  final Value<DateTime?> closedAt;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LocalSavingGoalsCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.targetAmount = const Value.absent(),
+    this.targetMonth = const Value.absent(),
+    this.putInBy = const Value.absent(),
+    this.isEmergencyFund = const Value.absent(),
+    this.startedOn = const Value.absent(),
+    this.note = const Value.absent(),
+    this.reachedOn = const Value.absent(),
+    this.usedOn = const Value.absent(),
+    this.closedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSavingGoalsCompanion.insert({
+    required String id,
+    required String homeId,
+    required String name,
+    required double targetAmount,
+    this.targetMonth = const Value.absent(),
+    this.putInBy = const Value.absent(),
+    this.isEmergencyFund = const Value.absent(),
+    required String startedOn,
+    this.note = const Value.absent(),
+    this.reachedOn = const Value.absent(),
+    this.usedOn = const Value.absent(),
+    this.closedAt = const Value.absent(),
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       name = Value(name),
+       targetAmount = Value(targetAmount),
+       startedOn = Value(startedOn),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalSavingGoal> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? name,
+    Expression<double>? targetAmount,
+    Expression<String>? targetMonth,
+    Expression<String>? putInBy,
+    Expression<bool>? isEmergencyFund,
+    Expression<String>? startedOn,
+    Expression<String>? note,
+    Expression<String>? reachedOn,
+    Expression<String>? usedOn,
+    Expression<DateTime>? closedAt,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (name != null) 'name': name,
+      if (targetAmount != null) 'target_amount': targetAmount,
+      if (targetMonth != null) 'target_month': targetMonth,
+      if (putInBy != null) 'put_in_by': putInBy,
+      if (isEmergencyFund != null) 'is_emergency_fund': isEmergencyFund,
+      if (startedOn != null) 'started_on': startedOn,
+      if (note != null) 'note': note,
+      if (reachedOn != null) 'reached_on': reachedOn,
+      if (usedOn != null) 'used_on': usedOn,
+      if (closedAt != null) 'closed_at': closedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSavingGoalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? name,
+    Value<double>? targetAmount,
+    Value<String?>? targetMonth,
+    Value<String>? putInBy,
+    Value<bool>? isEmergencyFund,
+    Value<String>? startedOn,
+    Value<String?>? note,
+    Value<String?>? reachedOn,
+    Value<String?>? usedOn,
+    Value<DateTime?>? closedAt,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalSavingGoalsCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      name: name ?? this.name,
+      targetAmount: targetAmount ?? this.targetAmount,
+      targetMonth: targetMonth ?? this.targetMonth,
+      putInBy: putInBy ?? this.putInBy,
+      isEmergencyFund: isEmergencyFund ?? this.isEmergencyFund,
+      startedOn: startedOn ?? this.startedOn,
+      note: note ?? this.note,
+      reachedOn: reachedOn ?? this.reachedOn,
+      usedOn: usedOn ?? this.usedOn,
+      closedAt: closedAt ?? this.closedAt,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (targetAmount.present) {
+      map['target_amount'] = Variable<double>(targetAmount.value);
+    }
+    if (targetMonth.present) {
+      map['target_month'] = Variable<String>(targetMonth.value);
+    }
+    if (putInBy.present) {
+      map['put_in_by'] = Variable<String>(putInBy.value);
+    }
+    if (isEmergencyFund.present) {
+      map['is_emergency_fund'] = Variable<bool>(isEmergencyFund.value);
+    }
+    if (startedOn.present) {
+      map['started_on'] = Variable<String>(startedOn.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (reachedOn.present) {
+      map['reached_on'] = Variable<String>(reachedOn.value);
+    }
+    if (usedOn.present) {
+      map['used_on'] = Variable<String>(usedOn.value);
+    }
+    if (closedAt.present) {
+      map['closed_at'] = Variable<DateTime>(closedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingGoalsCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('name: $name, ')
+          ..write('targetAmount: $targetAmount, ')
+          ..write('targetMonth: $targetMonth, ')
+          ..write('putInBy: $putInBy, ')
+          ..write('isEmergencyFund: $isEmergencyFund, ')
+          ..write('startedOn: $startedOn, ')
+          ..write('note: $note, ')
+          ..write('reachedOn: $reachedOn, ')
+          ..write('usedOn: $usedOn, ')
+          ..write('closedAt: $closedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalSavingPlansTable extends LocalSavingPlans
+    with TableInfo<$LocalSavingPlansTable, LocalSavingPlan> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSavingPlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _subscriptionIdMeta = const VerificationMeta(
+    'subscriptionId',
+  );
+  @override
+  late final GeneratedColumn<String> subscriptionId = GeneratedColumn<String>(
+    'subscription_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindKeyMeta = const VerificationMeta(
+    'kindKey',
+  );
+  @override
+  late final GeneratedColumn<String> kindKey = GeneratedColumn<String>(
+    'kind_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _heldWithMeta = const VerificationMeta(
+    'heldWith',
+  );
+  @override
+  late final GeneratedColumn<String> heldWith = GeneratedColumn<String>(
+    'held_with',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _goalRefMeta = const VerificationMeta(
+    'goalRef',
+  );
+  @override
+  late final GeneratedColumn<String> goalRef = GeneratedColumn<String>(
+    'goal_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _howItGoesInMeta = const VerificationMeta(
+    'howItGoesIn',
+  );
+  @override
+  late final GeneratedColumn<String> howItGoesIn = GeneratedColumn<String>(
+    'how_it_goes_in',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('auto'),
+  );
+  static const VerificationMeta _startsOnMeta = const VerificationMeta(
+    'startsOn',
+  );
+  @override
+  late final GeneratedColumn<String> startsOn = GeneratedColumn<String>(
+    'starts_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fundNameMeta = const VerificationMeta(
+    'fundName',
+  );
+  @override
+  late final GeneratedColumn<String> fundName = GeneratedColumn<String>(
+    'fund_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _folioMeta = const VerificationMeta('folio');
+  @override
+  late final GeneratedColumn<String> folio = GeneratedColumn<String>(
+    'folio',
+    aliasedName,
+    true,
+    check: () => const CustomExpression<bool>(
+      "folio IS NULL OR folio GLOB '[0-9][0-9][0-9][0-9]'",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _whoPutsInMeta = const VerificationMeta(
+    'whoPutsIn',
+  );
+  @override
+  late final GeneratedColumn<String> whoPutsIn = GeneratedColumn<String>(
+    'who_puts_in',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('both'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    subscriptionId,
+    kindKey,
+    heldWith,
+    goalRef,
+    howItGoesIn,
+    startsOn,
+    fundName,
+    folio,
+    whoPutsIn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_saving_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalSavingPlan> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('subscription_id')) {
+      context.handle(
+        _subscriptionIdMeta,
+        subscriptionId.isAcceptableOrUnknown(
+          data['subscription_id']!,
+          _subscriptionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_subscriptionIdMeta);
+    }
+    if (data.containsKey('kind_key')) {
+      context.handle(
+        _kindKeyMeta,
+        kindKey.isAcceptableOrUnknown(data['kind_key']!, _kindKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindKeyMeta);
+    }
+    if (data.containsKey('held_with')) {
+      context.handle(
+        _heldWithMeta,
+        heldWith.isAcceptableOrUnknown(data['held_with']!, _heldWithMeta),
+      );
+    }
+    if (data.containsKey('goal_ref')) {
+      context.handle(
+        _goalRefMeta,
+        goalRef.isAcceptableOrUnknown(data['goal_ref']!, _goalRefMeta),
+      );
+    }
+    if (data.containsKey('how_it_goes_in')) {
+      context.handle(
+        _howItGoesInMeta,
+        howItGoesIn.isAcceptableOrUnknown(
+          data['how_it_goes_in']!,
+          _howItGoesInMeta,
+        ),
+      );
+    }
+    if (data.containsKey('starts_on')) {
+      context.handle(
+        _startsOnMeta,
+        startsOn.isAcceptableOrUnknown(data['starts_on']!, _startsOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startsOnMeta);
+    }
+    if (data.containsKey('fund_name')) {
+      context.handle(
+        _fundNameMeta,
+        fundName.isAcceptableOrUnknown(data['fund_name']!, _fundNameMeta),
+      );
+    }
+    if (data.containsKey('folio')) {
+      context.handle(
+        _folioMeta,
+        folio.isAcceptableOrUnknown(data['folio']!, _folioMeta),
+      );
+    }
+    if (data.containsKey('who_puts_in')) {
+      context.handle(
+        _whoPutsInMeta,
+        whoPutsIn.isAcceptableOrUnknown(data['who_puts_in']!, _whoPutsInMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {subscriptionId};
+  @override
+  LocalSavingPlan map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalSavingPlan(
+      subscriptionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subscription_id'],
+      )!,
+      kindKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind_key'],
+      )!,
+      heldWith: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}held_with'],
+      )!,
+      goalRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_ref'],
+      ),
+      howItGoesIn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}how_it_goes_in'],
+      )!,
+      startsOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}starts_on'],
+      )!,
+      fundName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fund_name'],
+      )!,
+      folio: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folio'],
+      ),
+      whoPutsIn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}who_puts_in'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalSavingPlansTable createAlias(String alias) {
+    return $LocalSavingPlansTable(attachedDatabase, alias);
+  }
+}
+
+class LocalSavingPlan extends DataClass implements Insertable<LocalSavingPlan> {
+  final String subscriptionId;
+  final String kindKey;
+  final String heldWith;
+  final String? goalRef;
+  final String howItGoesIn;
+  final String startsOn;
+  final String fundName;
+  final String? folio;
+  final String whoPutsIn;
+  const LocalSavingPlan({
+    required this.subscriptionId,
+    required this.kindKey,
+    required this.heldWith,
+    this.goalRef,
+    required this.howItGoesIn,
+    required this.startsOn,
+    required this.fundName,
+    this.folio,
+    required this.whoPutsIn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['subscription_id'] = Variable<String>(subscriptionId);
+    map['kind_key'] = Variable<String>(kindKey);
+    map['held_with'] = Variable<String>(heldWith);
+    if (!nullToAbsent || goalRef != null) {
+      map['goal_ref'] = Variable<String>(goalRef);
+    }
+    map['how_it_goes_in'] = Variable<String>(howItGoesIn);
+    map['starts_on'] = Variable<String>(startsOn);
+    map['fund_name'] = Variable<String>(fundName);
+    if (!nullToAbsent || folio != null) {
+      map['folio'] = Variable<String>(folio);
+    }
+    map['who_puts_in'] = Variable<String>(whoPutsIn);
+    return map;
+  }
+
+  LocalSavingPlansCompanion toCompanion(bool nullToAbsent) {
+    return LocalSavingPlansCompanion(
+      subscriptionId: Value(subscriptionId),
+      kindKey: Value(kindKey),
+      heldWith: Value(heldWith),
+      goalRef: goalRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalRef),
+      howItGoesIn: Value(howItGoesIn),
+      startsOn: Value(startsOn),
+      fundName: Value(fundName),
+      folio: folio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(folio),
+      whoPutsIn: Value(whoPutsIn),
+    );
+  }
+
+  factory LocalSavingPlan.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalSavingPlan(
+      subscriptionId: serializer.fromJson<String>(json['subscriptionId']),
+      kindKey: serializer.fromJson<String>(json['kindKey']),
+      heldWith: serializer.fromJson<String>(json['heldWith']),
+      goalRef: serializer.fromJson<String?>(json['goalRef']),
+      howItGoesIn: serializer.fromJson<String>(json['howItGoesIn']),
+      startsOn: serializer.fromJson<String>(json['startsOn']),
+      fundName: serializer.fromJson<String>(json['fundName']),
+      folio: serializer.fromJson<String?>(json['folio']),
+      whoPutsIn: serializer.fromJson<String>(json['whoPutsIn']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'subscriptionId': serializer.toJson<String>(subscriptionId),
+      'kindKey': serializer.toJson<String>(kindKey),
+      'heldWith': serializer.toJson<String>(heldWith),
+      'goalRef': serializer.toJson<String?>(goalRef),
+      'howItGoesIn': serializer.toJson<String>(howItGoesIn),
+      'startsOn': serializer.toJson<String>(startsOn),
+      'fundName': serializer.toJson<String>(fundName),
+      'folio': serializer.toJson<String?>(folio),
+      'whoPutsIn': serializer.toJson<String>(whoPutsIn),
+    };
+  }
+
+  LocalSavingPlan copyWith({
+    String? subscriptionId,
+    String? kindKey,
+    String? heldWith,
+    Value<String?> goalRef = const Value.absent(),
+    String? howItGoesIn,
+    String? startsOn,
+    String? fundName,
+    Value<String?> folio = const Value.absent(),
+    String? whoPutsIn,
+  }) => LocalSavingPlan(
+    subscriptionId: subscriptionId ?? this.subscriptionId,
+    kindKey: kindKey ?? this.kindKey,
+    heldWith: heldWith ?? this.heldWith,
+    goalRef: goalRef.present ? goalRef.value : this.goalRef,
+    howItGoesIn: howItGoesIn ?? this.howItGoesIn,
+    startsOn: startsOn ?? this.startsOn,
+    fundName: fundName ?? this.fundName,
+    folio: folio.present ? folio.value : this.folio,
+    whoPutsIn: whoPutsIn ?? this.whoPutsIn,
+  );
+  LocalSavingPlan copyWithCompanion(LocalSavingPlansCompanion data) {
+    return LocalSavingPlan(
+      subscriptionId: data.subscriptionId.present
+          ? data.subscriptionId.value
+          : this.subscriptionId,
+      kindKey: data.kindKey.present ? data.kindKey.value : this.kindKey,
+      heldWith: data.heldWith.present ? data.heldWith.value : this.heldWith,
+      goalRef: data.goalRef.present ? data.goalRef.value : this.goalRef,
+      howItGoesIn: data.howItGoesIn.present
+          ? data.howItGoesIn.value
+          : this.howItGoesIn,
+      startsOn: data.startsOn.present ? data.startsOn.value : this.startsOn,
+      fundName: data.fundName.present ? data.fundName.value : this.fundName,
+      folio: data.folio.present ? data.folio.value : this.folio,
+      whoPutsIn: data.whoPutsIn.present ? data.whoPutsIn.value : this.whoPutsIn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingPlan(')
+          ..write('subscriptionId: $subscriptionId, ')
+          ..write('kindKey: $kindKey, ')
+          ..write('heldWith: $heldWith, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('howItGoesIn: $howItGoesIn, ')
+          ..write('startsOn: $startsOn, ')
+          ..write('fundName: $fundName, ')
+          ..write('folio: $folio, ')
+          ..write('whoPutsIn: $whoPutsIn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    subscriptionId,
+    kindKey,
+    heldWith,
+    goalRef,
+    howItGoesIn,
+    startsOn,
+    fundName,
+    folio,
+    whoPutsIn,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalSavingPlan &&
+          other.subscriptionId == this.subscriptionId &&
+          other.kindKey == this.kindKey &&
+          other.heldWith == this.heldWith &&
+          other.goalRef == this.goalRef &&
+          other.howItGoesIn == this.howItGoesIn &&
+          other.startsOn == this.startsOn &&
+          other.fundName == this.fundName &&
+          other.folio == this.folio &&
+          other.whoPutsIn == this.whoPutsIn);
+}
+
+class LocalSavingPlansCompanion extends UpdateCompanion<LocalSavingPlan> {
+  final Value<String> subscriptionId;
+  final Value<String> kindKey;
+  final Value<String> heldWith;
+  final Value<String?> goalRef;
+  final Value<String> howItGoesIn;
+  final Value<String> startsOn;
+  final Value<String> fundName;
+  final Value<String?> folio;
+  final Value<String> whoPutsIn;
+  final Value<int> rowid;
+  const LocalSavingPlansCompanion({
+    this.subscriptionId = const Value.absent(),
+    this.kindKey = const Value.absent(),
+    this.heldWith = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    this.howItGoesIn = const Value.absent(),
+    this.startsOn = const Value.absent(),
+    this.fundName = const Value.absent(),
+    this.folio = const Value.absent(),
+    this.whoPutsIn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSavingPlansCompanion.insert({
+    required String subscriptionId,
+    required String kindKey,
+    this.heldWith = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    this.howItGoesIn = const Value.absent(),
+    required String startsOn,
+    this.fundName = const Value.absent(),
+    this.folio = const Value.absent(),
+    this.whoPutsIn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : subscriptionId = Value(subscriptionId),
+       kindKey = Value(kindKey),
+       startsOn = Value(startsOn);
+  static Insertable<LocalSavingPlan> custom({
+    Expression<String>? subscriptionId,
+    Expression<String>? kindKey,
+    Expression<String>? heldWith,
+    Expression<String>? goalRef,
+    Expression<String>? howItGoesIn,
+    Expression<String>? startsOn,
+    Expression<String>? fundName,
+    Expression<String>? folio,
+    Expression<String>? whoPutsIn,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (subscriptionId != null) 'subscription_id': subscriptionId,
+      if (kindKey != null) 'kind_key': kindKey,
+      if (heldWith != null) 'held_with': heldWith,
+      if (goalRef != null) 'goal_ref': goalRef,
+      if (howItGoesIn != null) 'how_it_goes_in': howItGoesIn,
+      if (startsOn != null) 'starts_on': startsOn,
+      if (fundName != null) 'fund_name': fundName,
+      if (folio != null) 'folio': folio,
+      if (whoPutsIn != null) 'who_puts_in': whoPutsIn,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSavingPlansCompanion copyWith({
+    Value<String>? subscriptionId,
+    Value<String>? kindKey,
+    Value<String>? heldWith,
+    Value<String?>? goalRef,
+    Value<String>? howItGoesIn,
+    Value<String>? startsOn,
+    Value<String>? fundName,
+    Value<String?>? folio,
+    Value<String>? whoPutsIn,
+    Value<int>? rowid,
+  }) {
+    return LocalSavingPlansCompanion(
+      subscriptionId: subscriptionId ?? this.subscriptionId,
+      kindKey: kindKey ?? this.kindKey,
+      heldWith: heldWith ?? this.heldWith,
+      goalRef: goalRef ?? this.goalRef,
+      howItGoesIn: howItGoesIn ?? this.howItGoesIn,
+      startsOn: startsOn ?? this.startsOn,
+      fundName: fundName ?? this.fundName,
+      folio: folio ?? this.folio,
+      whoPutsIn: whoPutsIn ?? this.whoPutsIn,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (subscriptionId.present) {
+      map['subscription_id'] = Variable<String>(subscriptionId.value);
+    }
+    if (kindKey.present) {
+      map['kind_key'] = Variable<String>(kindKey.value);
+    }
+    if (heldWith.present) {
+      map['held_with'] = Variable<String>(heldWith.value);
+    }
+    if (goalRef.present) {
+      map['goal_ref'] = Variable<String>(goalRef.value);
+    }
+    if (howItGoesIn.present) {
+      map['how_it_goes_in'] = Variable<String>(howItGoesIn.value);
+    }
+    if (startsOn.present) {
+      map['starts_on'] = Variable<String>(startsOn.value);
+    }
+    if (fundName.present) {
+      map['fund_name'] = Variable<String>(fundName.value);
+    }
+    if (folio.present) {
+      map['folio'] = Variable<String>(folio.value);
+    }
+    if (whoPutsIn.present) {
+      map['who_puts_in'] = Variable<String>(whoPutsIn.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingPlansCompanion(')
+          ..write('subscriptionId: $subscriptionId, ')
+          ..write('kindKey: $kindKey, ')
+          ..write('heldWith: $heldWith, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('howItGoesIn: $howItGoesIn, ')
+          ..write('startsOn: $startsOn, ')
+          ..write('fundName: $fundName, ')
+          ..write('folio: $folio, ')
+          ..write('whoPutsIn: $whoPutsIn, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalSavingEntriesTable extends LocalSavingEntries
+    with TableInfo<$LocalSavingEntriesTable, LocalSavingEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSavingEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindKeyMeta = const VerificationMeta(
+    'kindKey',
+  );
+  @override
+  late final GeneratedColumn<String> kindKey = GeneratedColumn<String>(
+    'kind_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _heldWithMeta = const VerificationMeta(
+    'heldWith',
+  );
+  @override
+  late final GeneratedColumn<String> heldWith = GeneratedColumn<String>(
+    'held_with',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _onDateMeta = const VerificationMeta('onDate');
+  @override
+  late final GeneratedColumn<String> onDate = GeneratedColumn<String>(
+    'on_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subscriptionRefMeta = const VerificationMeta(
+    'subscriptionRef',
+  );
+  @override
+  late final GeneratedColumn<String> subscriptionRef = GeneratedColumn<String>(
+    'subscription_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dueOnMeta = const VerificationMeta('dueOn');
+  @override
+  late final GeneratedColumn<String> dueOn = GeneratedColumn<String>(
+    'due_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountRefMeta = const VerificationMeta(
+    'accountRef',
+  );
+  @override
+  late final GeneratedColumn<String> accountRef = GeneratedColumn<String>(
+    'account_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _goalRefMeta = const VerificationMeta(
+    'goalRef',
+  );
+  @override
+  late final GeneratedColumn<String> goalRef = GeneratedColumn<String>(
+    'goal_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _putInByMeta = const VerificationMeta(
+    'putInBy',
+  );
+  @override
+  late final GeneratedColumn<String> putInBy = GeneratedColumn<String>(
+    'put_in_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('both'),
+  );
+  static const VerificationMeta _maturesOnMeta = const VerificationMeta(
+    'maturesOn',
+  );
+  @override
+  late final GeneratedColumn<String> maturesOn = GeneratedColumn<String>(
+    'matures_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    kindKey,
+    heldWith,
+    amount,
+    onDate,
+    source,
+    subscriptionRef,
+    dueOn,
+    accountRef,
+    goalRef,
+    putInBy,
+    maturesOn,
+    note,
+    createdAt,
+    createdBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_saving_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalSavingEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('kind_key')) {
+      context.handle(
+        _kindKeyMeta,
+        kindKey.isAcceptableOrUnknown(data['kind_key']!, _kindKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindKeyMeta);
+    }
+    if (data.containsKey('held_with')) {
+      context.handle(
+        _heldWithMeta,
+        heldWith.isAcceptableOrUnknown(data['held_with']!, _heldWithMeta),
+      );
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('on_date')) {
+      context.handle(
+        _onDateMeta,
+        onDate.isAcceptableOrUnknown(data['on_date']!, _onDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_onDateMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('subscription_ref')) {
+      context.handle(
+        _subscriptionRefMeta,
+        subscriptionRef.isAcceptableOrUnknown(
+          data['subscription_ref']!,
+          _subscriptionRefMeta,
+        ),
+      );
+    }
+    if (data.containsKey('due_on')) {
+      context.handle(
+        _dueOnMeta,
+        dueOn.isAcceptableOrUnknown(data['due_on']!, _dueOnMeta),
+      );
+    }
+    if (data.containsKey('account_ref')) {
+      context.handle(
+        _accountRefMeta,
+        accountRef.isAcceptableOrUnknown(data['account_ref']!, _accountRefMeta),
+      );
+    }
+    if (data.containsKey('goal_ref')) {
+      context.handle(
+        _goalRefMeta,
+        goalRef.isAcceptableOrUnknown(data['goal_ref']!, _goalRefMeta),
+      );
+    }
+    if (data.containsKey('put_in_by')) {
+      context.handle(
+        _putInByMeta,
+        putInBy.isAcceptableOrUnknown(data['put_in_by']!, _putInByMeta),
+      );
+    }
+    if (data.containsKey('matures_on')) {
+      context.handle(
+        _maturesOnMeta,
+        maturesOn.isAcceptableOrUnknown(data['matures_on']!, _maturesOnMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {subscriptionRef, dueOn},
+  ];
+  @override
+  LocalSavingEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalSavingEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      kindKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind_key'],
+      )!,
+      heldWith: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}held_with'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+      onDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}on_date'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      subscriptionRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subscription_ref'],
+      ),
+      dueOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}due_on'],
+      ),
+      accountRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_ref'],
+      ),
+      goalRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_ref'],
+      ),
+      putInBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}put_in_by'],
+      )!,
+      maturesOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}matures_on'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalSavingEntriesTable createAlias(String alias) {
+    return $LocalSavingEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalSavingEntry extends DataClass
+    implements Insertable<LocalSavingEntry> {
+  final String id;
+  final String homeId;
+  final String kindKey;
+  final String heldWith;
+  final double amount;
+  final String onDate;
+  final String source;
+  final String? subscriptionRef;
+  final String? dueOn;
+  final String? accountRef;
+  final String? goalRef;
+  final String putInBy;
+  final String? maturesOn;
+  final String? note;
+  final DateTime createdAt;
+  final String createdBy;
+  const LocalSavingEntry({
+    required this.id,
+    required this.homeId,
+    required this.kindKey,
+    required this.heldWith,
+    required this.amount,
+    required this.onDate,
+    required this.source,
+    this.subscriptionRef,
+    this.dueOn,
+    this.accountRef,
+    this.goalRef,
+    required this.putInBy,
+    this.maturesOn,
+    this.note,
+    required this.createdAt,
+    required this.createdBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['kind_key'] = Variable<String>(kindKey);
+    map['held_with'] = Variable<String>(heldWith);
+    map['amount'] = Variable<double>(amount);
+    map['on_date'] = Variable<String>(onDate);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || subscriptionRef != null) {
+      map['subscription_ref'] = Variable<String>(subscriptionRef);
+    }
+    if (!nullToAbsent || dueOn != null) {
+      map['due_on'] = Variable<String>(dueOn);
+    }
+    if (!nullToAbsent || accountRef != null) {
+      map['account_ref'] = Variable<String>(accountRef);
+    }
+    if (!nullToAbsent || goalRef != null) {
+      map['goal_ref'] = Variable<String>(goalRef);
+    }
+    map['put_in_by'] = Variable<String>(putInBy);
+    if (!nullToAbsent || maturesOn != null) {
+      map['matures_on'] = Variable<String>(maturesOn);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    return map;
+  }
+
+  LocalSavingEntriesCompanion toCompanion(bool nullToAbsent) {
+    return LocalSavingEntriesCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      kindKey: Value(kindKey),
+      heldWith: Value(heldWith),
+      amount: Value(amount),
+      onDate: Value(onDate),
+      source: Value(source),
+      subscriptionRef: subscriptionRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subscriptionRef),
+      dueOn: dueOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueOn),
+      accountRef: accountRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountRef),
+      goalRef: goalRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalRef),
+      putInBy: Value(putInBy),
+      maturesOn: maturesOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maturesOn),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+    );
+  }
+
+  factory LocalSavingEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalSavingEntry(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      kindKey: serializer.fromJson<String>(json['kindKey']),
+      heldWith: serializer.fromJson<String>(json['heldWith']),
+      amount: serializer.fromJson<double>(json['amount']),
+      onDate: serializer.fromJson<String>(json['onDate']),
+      source: serializer.fromJson<String>(json['source']),
+      subscriptionRef: serializer.fromJson<String?>(json['subscriptionRef']),
+      dueOn: serializer.fromJson<String?>(json['dueOn']),
+      accountRef: serializer.fromJson<String?>(json['accountRef']),
+      goalRef: serializer.fromJson<String?>(json['goalRef']),
+      putInBy: serializer.fromJson<String>(json['putInBy']),
+      maturesOn: serializer.fromJson<String?>(json['maturesOn']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'kindKey': serializer.toJson<String>(kindKey),
+      'heldWith': serializer.toJson<String>(heldWith),
+      'amount': serializer.toJson<double>(amount),
+      'onDate': serializer.toJson<String>(onDate),
+      'source': serializer.toJson<String>(source),
+      'subscriptionRef': serializer.toJson<String?>(subscriptionRef),
+      'dueOn': serializer.toJson<String?>(dueOn),
+      'accountRef': serializer.toJson<String?>(accountRef),
+      'goalRef': serializer.toJson<String?>(goalRef),
+      'putInBy': serializer.toJson<String>(putInBy),
+      'maturesOn': serializer.toJson<String?>(maturesOn),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+    };
+  }
+
+  LocalSavingEntry copyWith({
+    String? id,
+    String? homeId,
+    String? kindKey,
+    String? heldWith,
+    double? amount,
+    String? onDate,
+    String? source,
+    Value<String?> subscriptionRef = const Value.absent(),
+    Value<String?> dueOn = const Value.absent(),
+    Value<String?> accountRef = const Value.absent(),
+    Value<String?> goalRef = const Value.absent(),
+    String? putInBy,
+    Value<String?> maturesOn = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    DateTime? createdAt,
+    String? createdBy,
+  }) => LocalSavingEntry(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    kindKey: kindKey ?? this.kindKey,
+    heldWith: heldWith ?? this.heldWith,
+    amount: amount ?? this.amount,
+    onDate: onDate ?? this.onDate,
+    source: source ?? this.source,
+    subscriptionRef: subscriptionRef.present
+        ? subscriptionRef.value
+        : this.subscriptionRef,
+    dueOn: dueOn.present ? dueOn.value : this.dueOn,
+    accountRef: accountRef.present ? accountRef.value : this.accountRef,
+    goalRef: goalRef.present ? goalRef.value : this.goalRef,
+    putInBy: putInBy ?? this.putInBy,
+    maturesOn: maturesOn.present ? maturesOn.value : this.maturesOn,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+  );
+  LocalSavingEntry copyWithCompanion(LocalSavingEntriesCompanion data) {
+    return LocalSavingEntry(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      kindKey: data.kindKey.present ? data.kindKey.value : this.kindKey,
+      heldWith: data.heldWith.present ? data.heldWith.value : this.heldWith,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      onDate: data.onDate.present ? data.onDate.value : this.onDate,
+      source: data.source.present ? data.source.value : this.source,
+      subscriptionRef: data.subscriptionRef.present
+          ? data.subscriptionRef.value
+          : this.subscriptionRef,
+      dueOn: data.dueOn.present ? data.dueOn.value : this.dueOn,
+      accountRef: data.accountRef.present
+          ? data.accountRef.value
+          : this.accountRef,
+      goalRef: data.goalRef.present ? data.goalRef.value : this.goalRef,
+      putInBy: data.putInBy.present ? data.putInBy.value : this.putInBy,
+      maturesOn: data.maturesOn.present ? data.maturesOn.value : this.maturesOn,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingEntry(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kindKey: $kindKey, ')
+          ..write('heldWith: $heldWith, ')
+          ..write('amount: $amount, ')
+          ..write('onDate: $onDate, ')
+          ..write('source: $source, ')
+          ..write('subscriptionRef: $subscriptionRef, ')
+          ..write('dueOn: $dueOn, ')
+          ..write('accountRef: $accountRef, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('putInBy: $putInBy, ')
+          ..write('maturesOn: $maturesOn, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    kindKey,
+    heldWith,
+    amount,
+    onDate,
+    source,
+    subscriptionRef,
+    dueOn,
+    accountRef,
+    goalRef,
+    putInBy,
+    maturesOn,
+    note,
+    createdAt,
+    createdBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalSavingEntry &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.kindKey == this.kindKey &&
+          other.heldWith == this.heldWith &&
+          other.amount == this.amount &&
+          other.onDate == this.onDate &&
+          other.source == this.source &&
+          other.subscriptionRef == this.subscriptionRef &&
+          other.dueOn == this.dueOn &&
+          other.accountRef == this.accountRef &&
+          other.goalRef == this.goalRef &&
+          other.putInBy == this.putInBy &&
+          other.maturesOn == this.maturesOn &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy);
+}
+
+class LocalSavingEntriesCompanion extends UpdateCompanion<LocalSavingEntry> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> kindKey;
+  final Value<String> heldWith;
+  final Value<double> amount;
+  final Value<String> onDate;
+  final Value<String> source;
+  final Value<String?> subscriptionRef;
+  final Value<String?> dueOn;
+  final Value<String?> accountRef;
+  final Value<String?> goalRef;
+  final Value<String> putInBy;
+  final Value<String?> maturesOn;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<int> rowid;
+  const LocalSavingEntriesCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.kindKey = const Value.absent(),
+    this.heldWith = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.onDate = const Value.absent(),
+    this.source = const Value.absent(),
+    this.subscriptionRef = const Value.absent(),
+    this.dueOn = const Value.absent(),
+    this.accountRef = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    this.putInBy = const Value.absent(),
+    this.maturesOn = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSavingEntriesCompanion.insert({
+    required String id,
+    required String homeId,
+    required String kindKey,
+    this.heldWith = const Value.absent(),
+    required double amount,
+    required String onDate,
+    required String source,
+    this.subscriptionRef = const Value.absent(),
+    this.dueOn = const Value.absent(),
+    this.accountRef = const Value.absent(),
+    this.goalRef = const Value.absent(),
+    this.putInBy = const Value.absent(),
+    this.maturesOn = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime createdAt,
+    required String createdBy,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       kindKey = Value(kindKey),
+       amount = Value(amount),
+       onDate = Value(onDate),
+       source = Value(source),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy);
+  static Insertable<LocalSavingEntry> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? kindKey,
+    Expression<String>? heldWith,
+    Expression<double>? amount,
+    Expression<String>? onDate,
+    Expression<String>? source,
+    Expression<String>? subscriptionRef,
+    Expression<String>? dueOn,
+    Expression<String>? accountRef,
+    Expression<String>? goalRef,
+    Expression<String>? putInBy,
+    Expression<String>? maturesOn,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (kindKey != null) 'kind_key': kindKey,
+      if (heldWith != null) 'held_with': heldWith,
+      if (amount != null) 'amount': amount,
+      if (onDate != null) 'on_date': onDate,
+      if (source != null) 'source': source,
+      if (subscriptionRef != null) 'subscription_ref': subscriptionRef,
+      if (dueOn != null) 'due_on': dueOn,
+      if (accountRef != null) 'account_ref': accountRef,
+      if (goalRef != null) 'goal_ref': goalRef,
+      if (putInBy != null) 'put_in_by': putInBy,
+      if (maturesOn != null) 'matures_on': maturesOn,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSavingEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? kindKey,
+    Value<String>? heldWith,
+    Value<double>? amount,
+    Value<String>? onDate,
+    Value<String>? source,
+    Value<String?>? subscriptionRef,
+    Value<String?>? dueOn,
+    Value<String?>? accountRef,
+    Value<String?>? goalRef,
+    Value<String>? putInBy,
+    Value<String?>? maturesOn,
+    Value<String?>? note,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<int>? rowid,
+  }) {
+    return LocalSavingEntriesCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      kindKey: kindKey ?? this.kindKey,
+      heldWith: heldWith ?? this.heldWith,
+      amount: amount ?? this.amount,
+      onDate: onDate ?? this.onDate,
+      source: source ?? this.source,
+      subscriptionRef: subscriptionRef ?? this.subscriptionRef,
+      dueOn: dueOn ?? this.dueOn,
+      accountRef: accountRef ?? this.accountRef,
+      goalRef: goalRef ?? this.goalRef,
+      putInBy: putInBy ?? this.putInBy,
+      maturesOn: maturesOn ?? this.maturesOn,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (kindKey.present) {
+      map['kind_key'] = Variable<String>(kindKey.value);
+    }
+    if (heldWith.present) {
+      map['held_with'] = Variable<String>(heldWith.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (onDate.present) {
+      map['on_date'] = Variable<String>(onDate.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (subscriptionRef.present) {
+      map['subscription_ref'] = Variable<String>(subscriptionRef.value);
+    }
+    if (dueOn.present) {
+      map['due_on'] = Variable<String>(dueOn.value);
+    }
+    if (accountRef.present) {
+      map['account_ref'] = Variable<String>(accountRef.value);
+    }
+    if (goalRef.present) {
+      map['goal_ref'] = Variable<String>(goalRef.value);
+    }
+    if (putInBy.present) {
+      map['put_in_by'] = Variable<String>(putInBy.value);
+    }
+    if (maturesOn.present) {
+      map['matures_on'] = Variable<String>(maturesOn.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kindKey: $kindKey, ')
+          ..write('heldWith: $heldWith, ')
+          ..write('amount: $amount, ')
+          ..write('onDate: $onDate, ')
+          ..write('source: $source, ')
+          ..write('subscriptionRef: $subscriptionRef, ')
+          ..write('dueOn: $dueOn, ')
+          ..write('accountRef: $accountRef, ')
+          ..write('goalRef: $goalRef, ')
+          ..write('putInBy: $putInBy, ')
+          ..write('maturesOn: $maturesOn, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalSavingValuesTable extends LocalSavingValues
+    with TableInfo<$LocalSavingValuesTable, LocalSavingValue> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSavingValuesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindKeyMeta = const VerificationMeta(
+    'kindKey',
+  );
+  @override
+  late final GeneratedColumn<String> kindKey = GeneratedColumn<String>(
+    'kind_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _worthMeta = const VerificationMeta('worth');
+  @override
+  late final GeneratedColumn<double> worth = GeneratedColumn<double>(
+    'worth',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _asOnMeta = const VerificationMeta('asOn');
+  @override
+  late final GeneratedColumn<String> asOn = GeneratedColumn<String>(
+    'as_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    kindKey,
+    worth,
+    asOn,
+    createdAt,
+    createdBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_saving_values';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalSavingValue> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('kind_key')) {
+      context.handle(
+        _kindKeyMeta,
+        kindKey.isAcceptableOrUnknown(data['kind_key']!, _kindKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindKeyMeta);
+    }
+    if (data.containsKey('worth')) {
+      context.handle(
+        _worthMeta,
+        worth.isAcceptableOrUnknown(data['worth']!, _worthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_worthMeta);
+    }
+    if (data.containsKey('as_on')) {
+      context.handle(
+        _asOnMeta,
+        asOn.isAcceptableOrUnknown(data['as_on']!, _asOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_asOnMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalSavingValue map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalSavingValue(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      kindKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind_key'],
+      )!,
+      worth: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}worth'],
+      )!,
+      asOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}as_on'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalSavingValuesTable createAlias(String alias) {
+    return $LocalSavingValuesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalSavingValue extends DataClass
+    implements Insertable<LocalSavingValue> {
+  final String id;
+  final String homeId;
+  final String kindKey;
+  final double worth;
+  final String asOn;
+  final DateTime createdAt;
+  final String createdBy;
+  const LocalSavingValue({
+    required this.id,
+    required this.homeId,
+    required this.kindKey,
+    required this.worth,
+    required this.asOn,
+    required this.createdAt,
+    required this.createdBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['kind_key'] = Variable<String>(kindKey);
+    map['worth'] = Variable<double>(worth);
+    map['as_on'] = Variable<String>(asOn);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    return map;
+  }
+
+  LocalSavingValuesCompanion toCompanion(bool nullToAbsent) {
+    return LocalSavingValuesCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      kindKey: Value(kindKey),
+      worth: Value(worth),
+      asOn: Value(asOn),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+    );
+  }
+
+  factory LocalSavingValue.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalSavingValue(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      kindKey: serializer.fromJson<String>(json['kindKey']),
+      worth: serializer.fromJson<double>(json['worth']),
+      asOn: serializer.fromJson<String>(json['asOn']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'kindKey': serializer.toJson<String>(kindKey),
+      'worth': serializer.toJson<double>(worth),
+      'asOn': serializer.toJson<String>(asOn),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+    };
+  }
+
+  LocalSavingValue copyWith({
+    String? id,
+    String? homeId,
+    String? kindKey,
+    double? worth,
+    String? asOn,
+    DateTime? createdAt,
+    String? createdBy,
+  }) => LocalSavingValue(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    kindKey: kindKey ?? this.kindKey,
+    worth: worth ?? this.worth,
+    asOn: asOn ?? this.asOn,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+  );
+  LocalSavingValue copyWithCompanion(LocalSavingValuesCompanion data) {
+    return LocalSavingValue(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      kindKey: data.kindKey.present ? data.kindKey.value : this.kindKey,
+      worth: data.worth.present ? data.worth.value : this.worth,
+      asOn: data.asOn.present ? data.asOn.value : this.asOn,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingValue(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kindKey: $kindKey, ')
+          ..write('worth: $worth, ')
+          ..write('asOn: $asOn, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, homeId, kindKey, worth, asOn, createdAt, createdBy);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalSavingValue &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.kindKey == this.kindKey &&
+          other.worth == this.worth &&
+          other.asOn == this.asOn &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy);
+}
+
+class LocalSavingValuesCompanion extends UpdateCompanion<LocalSavingValue> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> kindKey;
+  final Value<double> worth;
+  final Value<String> asOn;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<int> rowid;
+  const LocalSavingValuesCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.kindKey = const Value.absent(),
+    this.worth = const Value.absent(),
+    this.asOn = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSavingValuesCompanion.insert({
+    required String id,
+    required String homeId,
+    required String kindKey,
+    required double worth,
+    required String asOn,
+    required DateTime createdAt,
+    required String createdBy,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       kindKey = Value(kindKey),
+       worth = Value(worth),
+       asOn = Value(asOn),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy);
+  static Insertable<LocalSavingValue> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? kindKey,
+    Expression<double>? worth,
+    Expression<String>? asOn,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (kindKey != null) 'kind_key': kindKey,
+      if (worth != null) 'worth': worth,
+      if (asOn != null) 'as_on': asOn,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSavingValuesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? kindKey,
+    Value<double>? worth,
+    Value<String>? asOn,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<int>? rowid,
+  }) {
+    return LocalSavingValuesCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      kindKey: kindKey ?? this.kindKey,
+      worth: worth ?? this.worth,
+      asOn: asOn ?? this.asOn,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (kindKey.present) {
+      map['kind_key'] = Variable<String>(kindKey.value);
+    }
+    if (worth.present) {
+      map['worth'] = Variable<double>(worth.value);
+    }
+    if (asOn.present) {
+      map['as_on'] = Variable<String>(asOn.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSavingValuesCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kindKey: $kindKey, ')
+          ..write('worth: $worth, ')
+          ..write('asOn: $asOn, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -16699,6 +19990,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalAccountsTable localAccounts = $LocalAccountsTable(this);
   late final $LocalStatementChecksTable localStatementChecks =
       $LocalStatementChecksTable(this);
+  late final $LocalSavingKindsTable localSavingKinds = $LocalSavingKindsTable(
+    this,
+  );
+  late final $LocalSavingGoalsTable localSavingGoals = $LocalSavingGoalsTable(
+    this,
+  );
+  late final $LocalSavingPlansTable localSavingPlans = $LocalSavingPlansTable(
+    this,
+  );
+  late final $LocalSavingEntriesTable localSavingEntries =
+      $LocalSavingEntriesTable(this);
+  late final $LocalSavingValuesTable localSavingValues =
+      $LocalSavingValuesTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -16722,6 +20026,30 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxLocalStatementChecksAccount = Index(
     'idx_local_statement_checks_account',
     'CREATE INDEX idx_local_statement_checks_account ON local_statement_checks (account_id)',
+  );
+  late final Index idxLocalSavingKindsHome = Index(
+    'idx_local_saving_kinds_home',
+    'CREATE INDEX idx_local_saving_kinds_home ON local_saving_kinds (home_id)',
+  );
+  late final Index idxLocalSavingGoalsHome = Index(
+    'idx_local_saving_goals_home',
+    'CREATE INDEX idx_local_saving_goals_home ON local_saving_goals (home_id)',
+  );
+  late final Index idxLocalSavingPlansGoal = Index(
+    'idx_local_saving_plans_goal',
+    'CREATE INDEX idx_local_saving_plans_goal ON local_saving_plans (goal_ref)',
+  );
+  late final Index idxLocalSavingEntriesHomeDate = Index(
+    'idx_local_saving_entries_home_date',
+    'CREATE INDEX idx_local_saving_entries_home_date ON local_saving_entries (home_id, on_date)',
+  );
+  late final Index idxLocalSavingEntriesGoal = Index(
+    'idx_local_saving_entries_goal',
+    'CREATE INDEX idx_local_saving_entries_goal ON local_saving_entries (goal_ref)',
+  );
+  late final Index idxLocalSavingValuesHomeKind = Index(
+    'idx_local_saving_values_home_kind',
+    'CREATE INDEX idx_local_saving_values_home_kind ON local_saving_values (home_id, kind_key, as_on)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -16757,12 +20085,23 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localCommitmentPayments,
     localAccounts,
     localStatementChecks,
+    localSavingKinds,
+    localSavingGoals,
+    localSavingPlans,
+    localSavingEntries,
+    localSavingValues,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
     idxLocalPayAllocationsHome,
     idxLocalCommitmentPaymentsSub,
     idxLocalAccountsHome,
     idxLocalStatementChecksAccount,
+    idxLocalSavingKindsHome,
+    idxLocalSavingGoalsHome,
+    idxLocalSavingPlansGoal,
+    idxLocalSavingEntriesHomeDate,
+    idxLocalSavingEntriesGoal,
+    idxLocalSavingValuesHomeKind,
   ];
 }
 
@@ -25560,6 +28899,1683 @@ typedef $$LocalStatementChecksTableProcessedTableManager =
       LocalStatementCheck,
       PrefetchHooks Function()
     >;
+typedef $$LocalSavingKindsTableCreateCompanionBuilder =
+    LocalSavingKindsCompanion Function({
+      required String id,
+      required String homeId,
+      required String key,
+      required String name,
+      Value<double?> ratePct,
+      required DateTime createdAt,
+      required String createdBy,
+      Value<DateTime?> archivedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalSavingKindsTableUpdateCompanionBuilder =
+    LocalSavingKindsCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> key,
+      Value<String> name,
+      Value<double?> ratePct,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<DateTime?> archivedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalSavingKindsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSavingKindsTable> {
+  $$LocalSavingKindsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get ratePct => $composableBuilder(
+    column: $table.ratePct,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSavingKindsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSavingKindsTable> {
+  $$LocalSavingKindsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get ratePct => $composableBuilder(
+    column: $table.ratePct,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSavingKindsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSavingKindsTable> {
+  $$LocalSavingKindsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get ratePct =>
+      $composableBuilder(column: $table.ratePct, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalSavingKindsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSavingKindsTable,
+          LocalSavingKind,
+          $$LocalSavingKindsTableFilterComposer,
+          $$LocalSavingKindsTableOrderingComposer,
+          $$LocalSavingKindsTableAnnotationComposer,
+          $$LocalSavingKindsTableCreateCompanionBuilder,
+          $$LocalSavingKindsTableUpdateCompanionBuilder,
+          (
+            LocalSavingKind,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalSavingKindsTable,
+              LocalSavingKind
+            >,
+          ),
+          LocalSavingKind,
+          PrefetchHooks Function()
+        > {
+  $$LocalSavingKindsTableTableManager(
+    _$AppDatabase db,
+    $LocalSavingKindsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSavingKindsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSavingKindsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSavingKindsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double?> ratePct = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingKindsCompanion(
+                id: id,
+                homeId: homeId,
+                key: key,
+                name: name,
+                ratePct: ratePct,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                archivedAt: archivedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String key,
+                required String name,
+                Value<double?> ratePct = const Value.absent(),
+                required DateTime createdAt,
+                required String createdBy,
+                Value<DateTime?> archivedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingKindsCompanion.insert(
+                id: id,
+                homeId: homeId,
+                key: key,
+                name: name,
+                ratePct: ratePct,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                archivedAt: archivedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSavingKindsTable, LocalSavingKind>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalSavingKindsTable,
+                    LocalSavingKind
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSavingKindsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSavingKindsTable,
+      LocalSavingKind,
+      $$LocalSavingKindsTableFilterComposer,
+      $$LocalSavingKindsTableOrderingComposer,
+      $$LocalSavingKindsTableAnnotationComposer,
+      $$LocalSavingKindsTableCreateCompanionBuilder,
+      $$LocalSavingKindsTableUpdateCompanionBuilder,
+      (
+        LocalSavingKind,
+        BaseReferences<_$AppDatabase, $LocalSavingKindsTable, LocalSavingKind>,
+      ),
+      LocalSavingKind,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalSavingGoalsTableCreateCompanionBuilder =
+    LocalSavingGoalsCompanion Function({
+      required String id,
+      required String homeId,
+      required String name,
+      required double targetAmount,
+      Value<String?> targetMonth,
+      Value<String> putInBy,
+      Value<bool> isEmergencyFund,
+      required String startedOn,
+      Value<String?> note,
+      Value<String?> reachedOn,
+      Value<String?> usedOn,
+      Value<DateTime?> closedAt,
+      required DateTime createdAt,
+      required String createdBy,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalSavingGoalsTableUpdateCompanionBuilder =
+    LocalSavingGoalsCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> name,
+      Value<double> targetAmount,
+      Value<String?> targetMonth,
+      Value<String> putInBy,
+      Value<bool> isEmergencyFund,
+      Value<String> startedOn,
+      Value<String?> note,
+      Value<String?> reachedOn,
+      Value<String?> usedOn,
+      Value<DateTime?> closedAt,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalSavingGoalsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSavingGoalsTable> {
+  $$LocalSavingGoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetMonth => $composableBuilder(
+    column: $table.targetMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get putInBy => $composableBuilder(
+    column: $table.putInBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isEmergencyFund => $composableBuilder(
+    column: $table.isEmergencyFund,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startedOn => $composableBuilder(
+    column: $table.startedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reachedOn => $composableBuilder(
+    column: $table.reachedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get usedOn => $composableBuilder(
+    column: $table.usedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get closedAt => $composableBuilder(
+    column: $table.closedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSavingGoalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSavingGoalsTable> {
+  $$LocalSavingGoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetMonth => $composableBuilder(
+    column: $table.targetMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get putInBy => $composableBuilder(
+    column: $table.putInBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isEmergencyFund => $composableBuilder(
+    column: $table.isEmergencyFund,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startedOn => $composableBuilder(
+    column: $table.startedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reachedOn => $composableBuilder(
+    column: $table.reachedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get usedOn => $composableBuilder(
+    column: $table.usedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get closedAt => $composableBuilder(
+    column: $table.closedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSavingGoalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSavingGoalsTable> {
+  $$LocalSavingGoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetMonth => $composableBuilder(
+    column: $table.targetMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get putInBy =>
+      $composableBuilder(column: $table.putInBy, builder: (column) => column);
+
+  GeneratedColumn<bool> get isEmergencyFund => $composableBuilder(
+    column: $table.isEmergencyFund,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get startedOn =>
+      $composableBuilder(column: $table.startedOn, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get reachedOn =>
+      $composableBuilder(column: $table.reachedOn, builder: (column) => column);
+
+  GeneratedColumn<String> get usedOn =>
+      $composableBuilder(column: $table.usedOn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get closedAt =>
+      $composableBuilder(column: $table.closedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalSavingGoalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSavingGoalsTable,
+          LocalSavingGoal,
+          $$LocalSavingGoalsTableFilterComposer,
+          $$LocalSavingGoalsTableOrderingComposer,
+          $$LocalSavingGoalsTableAnnotationComposer,
+          $$LocalSavingGoalsTableCreateCompanionBuilder,
+          $$LocalSavingGoalsTableUpdateCompanionBuilder,
+          (
+            LocalSavingGoal,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalSavingGoalsTable,
+              LocalSavingGoal
+            >,
+          ),
+          LocalSavingGoal,
+          PrefetchHooks Function()
+        > {
+  $$LocalSavingGoalsTableTableManager(
+    _$AppDatabase db,
+    $LocalSavingGoalsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSavingGoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSavingGoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSavingGoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> targetAmount = const Value.absent(),
+                Value<String?> targetMonth = const Value.absent(),
+                Value<String> putInBy = const Value.absent(),
+                Value<bool> isEmergencyFund = const Value.absent(),
+                Value<String> startedOn = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String?> reachedOn = const Value.absent(),
+                Value<String?> usedOn = const Value.absent(),
+                Value<DateTime?> closedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingGoalsCompanion(
+                id: id,
+                homeId: homeId,
+                name: name,
+                targetAmount: targetAmount,
+                targetMonth: targetMonth,
+                putInBy: putInBy,
+                isEmergencyFund: isEmergencyFund,
+                startedOn: startedOn,
+                note: note,
+                reachedOn: reachedOn,
+                usedOn: usedOn,
+                closedAt: closedAt,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String name,
+                required double targetAmount,
+                Value<String?> targetMonth = const Value.absent(),
+                Value<String> putInBy = const Value.absent(),
+                Value<bool> isEmergencyFund = const Value.absent(),
+                required String startedOn,
+                Value<String?> note = const Value.absent(),
+                Value<String?> reachedOn = const Value.absent(),
+                Value<String?> usedOn = const Value.absent(),
+                Value<DateTime?> closedAt = const Value.absent(),
+                required DateTime createdAt,
+                required String createdBy,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingGoalsCompanion.insert(
+                id: id,
+                homeId: homeId,
+                name: name,
+                targetAmount: targetAmount,
+                targetMonth: targetMonth,
+                putInBy: putInBy,
+                isEmergencyFund: isEmergencyFund,
+                startedOn: startedOn,
+                note: note,
+                reachedOn: reachedOn,
+                usedOn: usedOn,
+                closedAt: closedAt,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSavingGoalsTable, LocalSavingGoal>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalSavingGoalsTable,
+                    LocalSavingGoal
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSavingGoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSavingGoalsTable,
+      LocalSavingGoal,
+      $$LocalSavingGoalsTableFilterComposer,
+      $$LocalSavingGoalsTableOrderingComposer,
+      $$LocalSavingGoalsTableAnnotationComposer,
+      $$LocalSavingGoalsTableCreateCompanionBuilder,
+      $$LocalSavingGoalsTableUpdateCompanionBuilder,
+      (
+        LocalSavingGoal,
+        BaseReferences<_$AppDatabase, $LocalSavingGoalsTable, LocalSavingGoal>,
+      ),
+      LocalSavingGoal,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalSavingPlansTableCreateCompanionBuilder =
+    LocalSavingPlansCompanion Function({
+      required String subscriptionId,
+      required String kindKey,
+      Value<String> heldWith,
+      Value<String?> goalRef,
+      Value<String> howItGoesIn,
+      required String startsOn,
+      Value<String> fundName,
+      Value<String?> folio,
+      Value<String> whoPutsIn,
+      Value<int> rowid,
+    });
+typedef $$LocalSavingPlansTableUpdateCompanionBuilder =
+    LocalSavingPlansCompanion Function({
+      Value<String> subscriptionId,
+      Value<String> kindKey,
+      Value<String> heldWith,
+      Value<String?> goalRef,
+      Value<String> howItGoesIn,
+      Value<String> startsOn,
+      Value<String> fundName,
+      Value<String?> folio,
+      Value<String> whoPutsIn,
+      Value<int> rowid,
+    });
+
+class $$LocalSavingPlansTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSavingPlansTable> {
+  $$LocalSavingPlansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get subscriptionId => $composableBuilder(
+    column: $table.subscriptionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kindKey => $composableBuilder(
+    column: $table.kindKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get heldWith => $composableBuilder(
+    column: $table.heldWith,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get howItGoesIn => $composableBuilder(
+    column: $table.howItGoesIn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startsOn => $composableBuilder(
+    column: $table.startsOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fundName => $composableBuilder(
+    column: $table.fundName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folio => $composableBuilder(
+    column: $table.folio,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whoPutsIn => $composableBuilder(
+    column: $table.whoPutsIn,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSavingPlansTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSavingPlansTable> {
+  $$LocalSavingPlansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get subscriptionId => $composableBuilder(
+    column: $table.subscriptionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kindKey => $composableBuilder(
+    column: $table.kindKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get heldWith => $composableBuilder(
+    column: $table.heldWith,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get howItGoesIn => $composableBuilder(
+    column: $table.howItGoesIn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startsOn => $composableBuilder(
+    column: $table.startsOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fundName => $composableBuilder(
+    column: $table.fundName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folio => $composableBuilder(
+    column: $table.folio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get whoPutsIn => $composableBuilder(
+    column: $table.whoPutsIn,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSavingPlansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSavingPlansTable> {
+  $$LocalSavingPlansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get subscriptionId => $composableBuilder(
+    column: $table.subscriptionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kindKey =>
+      $composableBuilder(column: $table.kindKey, builder: (column) => column);
+
+  GeneratedColumn<String> get heldWith =>
+      $composableBuilder(column: $table.heldWith, builder: (column) => column);
+
+  GeneratedColumn<String> get goalRef =>
+      $composableBuilder(column: $table.goalRef, builder: (column) => column);
+
+  GeneratedColumn<String> get howItGoesIn => $composableBuilder(
+    column: $table.howItGoesIn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get startsOn =>
+      $composableBuilder(column: $table.startsOn, builder: (column) => column);
+
+  GeneratedColumn<String> get fundName =>
+      $composableBuilder(column: $table.fundName, builder: (column) => column);
+
+  GeneratedColumn<String> get folio =>
+      $composableBuilder(column: $table.folio, builder: (column) => column);
+
+  GeneratedColumn<String> get whoPutsIn =>
+      $composableBuilder(column: $table.whoPutsIn, builder: (column) => column);
+}
+
+class $$LocalSavingPlansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSavingPlansTable,
+          LocalSavingPlan,
+          $$LocalSavingPlansTableFilterComposer,
+          $$LocalSavingPlansTableOrderingComposer,
+          $$LocalSavingPlansTableAnnotationComposer,
+          $$LocalSavingPlansTableCreateCompanionBuilder,
+          $$LocalSavingPlansTableUpdateCompanionBuilder,
+          (
+            LocalSavingPlan,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalSavingPlansTable,
+              LocalSavingPlan
+            >,
+          ),
+          LocalSavingPlan,
+          PrefetchHooks Function()
+        > {
+  $$LocalSavingPlansTableTableManager(
+    _$AppDatabase db,
+    $LocalSavingPlansTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSavingPlansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSavingPlansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSavingPlansTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> subscriptionId = const Value.absent(),
+                Value<String> kindKey = const Value.absent(),
+                Value<String> heldWith = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                Value<String> howItGoesIn = const Value.absent(),
+                Value<String> startsOn = const Value.absent(),
+                Value<String> fundName = const Value.absent(),
+                Value<String?> folio = const Value.absent(),
+                Value<String> whoPutsIn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingPlansCompanion(
+                subscriptionId: subscriptionId,
+                kindKey: kindKey,
+                heldWith: heldWith,
+                goalRef: goalRef,
+                howItGoesIn: howItGoesIn,
+                startsOn: startsOn,
+                fundName: fundName,
+                folio: folio,
+                whoPutsIn: whoPutsIn,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String subscriptionId,
+                required String kindKey,
+                Value<String> heldWith = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                Value<String> howItGoesIn = const Value.absent(),
+                required String startsOn,
+                Value<String> fundName = const Value.absent(),
+                Value<String?> folio = const Value.absent(),
+                Value<String> whoPutsIn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingPlansCompanion.insert(
+                subscriptionId: subscriptionId,
+                kindKey: kindKey,
+                heldWith: heldWith,
+                goalRef: goalRef,
+                howItGoesIn: howItGoesIn,
+                startsOn: startsOn,
+                fundName: fundName,
+                folio: folio,
+                whoPutsIn: whoPutsIn,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSavingPlansTable, LocalSavingPlan>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalSavingPlansTable,
+                    LocalSavingPlan
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSavingPlansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSavingPlansTable,
+      LocalSavingPlan,
+      $$LocalSavingPlansTableFilterComposer,
+      $$LocalSavingPlansTableOrderingComposer,
+      $$LocalSavingPlansTableAnnotationComposer,
+      $$LocalSavingPlansTableCreateCompanionBuilder,
+      $$LocalSavingPlansTableUpdateCompanionBuilder,
+      (
+        LocalSavingPlan,
+        BaseReferences<_$AppDatabase, $LocalSavingPlansTable, LocalSavingPlan>,
+      ),
+      LocalSavingPlan,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalSavingEntriesTableCreateCompanionBuilder =
+    LocalSavingEntriesCompanion Function({
+      required String id,
+      required String homeId,
+      required String kindKey,
+      Value<String> heldWith,
+      required double amount,
+      required String onDate,
+      required String source,
+      Value<String?> subscriptionRef,
+      Value<String?> dueOn,
+      Value<String?> accountRef,
+      Value<String?> goalRef,
+      Value<String> putInBy,
+      Value<String?> maturesOn,
+      Value<String?> note,
+      required DateTime createdAt,
+      required String createdBy,
+      Value<int> rowid,
+    });
+typedef $$LocalSavingEntriesTableUpdateCompanionBuilder =
+    LocalSavingEntriesCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> kindKey,
+      Value<String> heldWith,
+      Value<double> amount,
+      Value<String> onDate,
+      Value<String> source,
+      Value<String?> subscriptionRef,
+      Value<String?> dueOn,
+      Value<String?> accountRef,
+      Value<String?> goalRef,
+      Value<String> putInBy,
+      Value<String?> maturesOn,
+      Value<String?> note,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<int> rowid,
+    });
+
+class $$LocalSavingEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSavingEntriesTable> {
+  $$LocalSavingEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kindKey => $composableBuilder(
+    column: $table.kindKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get heldWith => $composableBuilder(
+    column: $table.heldWith,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onDate => $composableBuilder(
+    column: $table.onDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subscriptionRef => $composableBuilder(
+    column: $table.subscriptionRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get putInBy => $composableBuilder(
+    column: $table.putInBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get maturesOn => $composableBuilder(
+    column: $table.maturesOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSavingEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSavingEntriesTable> {
+  $$LocalSavingEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kindKey => $composableBuilder(
+    column: $table.kindKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get heldWith => $composableBuilder(
+    column: $table.heldWith,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onDate => $composableBuilder(
+    column: $table.onDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subscriptionRef => $composableBuilder(
+    column: $table.subscriptionRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goalRef => $composableBuilder(
+    column: $table.goalRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get putInBy => $composableBuilder(
+    column: $table.putInBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get maturesOn => $composableBuilder(
+    column: $table.maturesOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSavingEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSavingEntriesTable> {
+  $$LocalSavingEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get kindKey =>
+      $composableBuilder(column: $table.kindKey, builder: (column) => column);
+
+  GeneratedColumn<String> get heldWith =>
+      $composableBuilder(column: $table.heldWith, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get onDate =>
+      $composableBuilder(column: $table.onDate, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get subscriptionRef => $composableBuilder(
+    column: $table.subscriptionRef,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dueOn =>
+      $composableBuilder(column: $table.dueOn, builder: (column) => column);
+
+  GeneratedColumn<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get goalRef =>
+      $composableBuilder(column: $table.goalRef, builder: (column) => column);
+
+  GeneratedColumn<String> get putInBy =>
+      $composableBuilder(column: $table.putInBy, builder: (column) => column);
+
+  GeneratedColumn<String> get maturesOn =>
+      $composableBuilder(column: $table.maturesOn, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+}
+
+class $$LocalSavingEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSavingEntriesTable,
+          LocalSavingEntry,
+          $$LocalSavingEntriesTableFilterComposer,
+          $$LocalSavingEntriesTableOrderingComposer,
+          $$LocalSavingEntriesTableAnnotationComposer,
+          $$LocalSavingEntriesTableCreateCompanionBuilder,
+          $$LocalSavingEntriesTableUpdateCompanionBuilder,
+          (
+            LocalSavingEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalSavingEntriesTable,
+              LocalSavingEntry
+            >,
+          ),
+          LocalSavingEntry,
+          PrefetchHooks Function()
+        > {
+  $$LocalSavingEntriesTableTableManager(
+    _$AppDatabase db,
+    $LocalSavingEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSavingEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSavingEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSavingEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> kindKey = const Value.absent(),
+                Value<String> heldWith = const Value.absent(),
+                Value<double> amount = const Value.absent(),
+                Value<String> onDate = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> subscriptionRef = const Value.absent(),
+                Value<String?> dueOn = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                Value<String> putInBy = const Value.absent(),
+                Value<String?> maturesOn = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingEntriesCompanion(
+                id: id,
+                homeId: homeId,
+                kindKey: kindKey,
+                heldWith: heldWith,
+                amount: amount,
+                onDate: onDate,
+                source: source,
+                subscriptionRef: subscriptionRef,
+                dueOn: dueOn,
+                accountRef: accountRef,
+                goalRef: goalRef,
+                putInBy: putInBy,
+                maturesOn: maturesOn,
+                note: note,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String kindKey,
+                Value<String> heldWith = const Value.absent(),
+                required double amount,
+                required String onDate,
+                required String source,
+                Value<String?> subscriptionRef = const Value.absent(),
+                Value<String?> dueOn = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
+                Value<String?> goalRef = const Value.absent(),
+                Value<String> putInBy = const Value.absent(),
+                Value<String?> maturesOn = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                required DateTime createdAt,
+                required String createdBy,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingEntriesCompanion.insert(
+                id: id,
+                homeId: homeId,
+                kindKey: kindKey,
+                heldWith: heldWith,
+                amount: amount,
+                onDate: onDate,
+                source: source,
+                subscriptionRef: subscriptionRef,
+                dueOn: dueOn,
+                accountRef: accountRef,
+                goalRef: goalRef,
+                putInBy: putInBy,
+                maturesOn: maturesOn,
+                note: note,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSavingEntriesTable, LocalSavingEntry>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalSavingEntriesTable,
+                    LocalSavingEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSavingEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSavingEntriesTable,
+      LocalSavingEntry,
+      $$LocalSavingEntriesTableFilterComposer,
+      $$LocalSavingEntriesTableOrderingComposer,
+      $$LocalSavingEntriesTableAnnotationComposer,
+      $$LocalSavingEntriesTableCreateCompanionBuilder,
+      $$LocalSavingEntriesTableUpdateCompanionBuilder,
+      (
+        LocalSavingEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalSavingEntriesTable,
+          LocalSavingEntry
+        >,
+      ),
+      LocalSavingEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalSavingValuesTableCreateCompanionBuilder =
+    LocalSavingValuesCompanion Function({
+      required String id,
+      required String homeId,
+      required String kindKey,
+      required double worth,
+      required String asOn,
+      required DateTime createdAt,
+      required String createdBy,
+      Value<int> rowid,
+    });
+typedef $$LocalSavingValuesTableUpdateCompanionBuilder =
+    LocalSavingValuesCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> kindKey,
+      Value<double> worth,
+      Value<String> asOn,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<int> rowid,
+    });
+
+class $$LocalSavingValuesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSavingValuesTable> {
+  $$LocalSavingValuesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kindKey => $composableBuilder(
+    column: $table.kindKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get worth => $composableBuilder(
+    column: $table.worth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get asOn => $composableBuilder(
+    column: $table.asOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSavingValuesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSavingValuesTable> {
+  $$LocalSavingValuesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kindKey => $composableBuilder(
+    column: $table.kindKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get worth => $composableBuilder(
+    column: $table.worth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get asOn => $composableBuilder(
+    column: $table.asOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSavingValuesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSavingValuesTable> {
+  $$LocalSavingValuesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get kindKey =>
+      $composableBuilder(column: $table.kindKey, builder: (column) => column);
+
+  GeneratedColumn<double> get worth =>
+      $composableBuilder(column: $table.worth, builder: (column) => column);
+
+  GeneratedColumn<String> get asOn =>
+      $composableBuilder(column: $table.asOn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+}
+
+class $$LocalSavingValuesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSavingValuesTable,
+          LocalSavingValue,
+          $$LocalSavingValuesTableFilterComposer,
+          $$LocalSavingValuesTableOrderingComposer,
+          $$LocalSavingValuesTableAnnotationComposer,
+          $$LocalSavingValuesTableCreateCompanionBuilder,
+          $$LocalSavingValuesTableUpdateCompanionBuilder,
+          (
+            LocalSavingValue,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalSavingValuesTable,
+              LocalSavingValue
+            >,
+          ),
+          LocalSavingValue,
+          PrefetchHooks Function()
+        > {
+  $$LocalSavingValuesTableTableManager(
+    _$AppDatabase db,
+    $LocalSavingValuesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSavingValuesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSavingValuesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSavingValuesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> kindKey = const Value.absent(),
+                Value<double> worth = const Value.absent(),
+                Value<String> asOn = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingValuesCompanion(
+                id: id,
+                homeId: homeId,
+                kindKey: kindKey,
+                worth: worth,
+                asOn: asOn,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String kindKey,
+                required double worth,
+                required String asOn,
+                required DateTime createdAt,
+                required String createdBy,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSavingValuesCompanion.insert(
+                id: id,
+                homeId: homeId,
+                kindKey: kindKey,
+                worth: worth,
+                asOn: asOn,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSavingValuesTable, LocalSavingValue>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalSavingValuesTable,
+                    LocalSavingValue
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSavingValuesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSavingValuesTable,
+      LocalSavingValue,
+      $$LocalSavingValuesTableFilterComposer,
+      $$LocalSavingValuesTableOrderingComposer,
+      $$LocalSavingValuesTableAnnotationComposer,
+      $$LocalSavingValuesTableCreateCompanionBuilder,
+      $$LocalSavingValuesTableUpdateCompanionBuilder,
+      (
+        LocalSavingValue,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalSavingValuesTable,
+          LocalSavingValue
+        >,
+      ),
+      LocalSavingValue,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -25632,4 +30648,14 @@ class $AppDatabaseManager {
       $$LocalAccountsTableTableManager(_db, _db.localAccounts);
   $$LocalStatementChecksTableTableManager get localStatementChecks =>
       $$LocalStatementChecksTableTableManager(_db, _db.localStatementChecks);
+  $$LocalSavingKindsTableTableManager get localSavingKinds =>
+      $$LocalSavingKindsTableTableManager(_db, _db.localSavingKinds);
+  $$LocalSavingGoalsTableTableManager get localSavingGoals =>
+      $$LocalSavingGoalsTableTableManager(_db, _db.localSavingGoals);
+  $$LocalSavingPlansTableTableManager get localSavingPlans =>
+      $$LocalSavingPlansTableTableManager(_db, _db.localSavingPlans);
+  $$LocalSavingEntriesTableTableManager get localSavingEntries =>
+      $$LocalSavingEntriesTableTableManager(_db, _db.localSavingEntries);
+  $$LocalSavingValuesTableTableManager get localSavingValues =>
+      $$LocalSavingValuesTableTableManager(_db, _db.localSavingValues);
 }
