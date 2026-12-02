@@ -321,14 +321,20 @@ class V3MissedSavingCard extends StatelessWidget {
   final VoidCallback onPutItIn;
   final VoidCallback onSkip;
 
+  /// Names the month instead of the goal on the goal page ("Missed ₹4,000 for
+  /// October", `486:24632`).
+  final String? targetOverride;
+
   const V3MissedSavingCard({
     super.key,
     required this.item,
     required this.onPutItIn,
     required this.onSkip,
+    this.targetOverride,
   });
 
   String get _target {
+    if (targetOverride != null) return targetOverride!;
     final goal = item.goalName?.trim();
     if (goal != null && goal.isNotEmpty) return goal;
     final name = item.sip.name.trim();

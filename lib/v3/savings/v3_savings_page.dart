@@ -21,6 +21,8 @@ import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
+import 'v3_goal_page.dart';
+import 'v3_saving_kind_page.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_savings_page_sections.dart';
 
@@ -148,8 +150,9 @@ class V3SavingsPage extends ConsumerStatefulWidget {
   final V3SavingsTab initialTab;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  /// Hooks for later prompts (V3.6e goal and kind pages, V3.6f sheets). When
-  /// `null`, a debug-only stub sheet opens instead.
+  /// Hooks for later prompts (V3.6f sheets). `onOpenGoal` / `onOpenKind`
+  /// default to pushing the V3.6e goal and kind pages; the rest open a
+  /// debug-only stub sheet when `null`.
   final ValueChanged<String>? onOpenGoal;
   final ValueChanged<String>? onOpenKind;
   final VoidCallback? onOpenUpdateValues;
@@ -310,7 +313,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenGoal!(goal.id);
       return;
     }
-    unawaited(_openStub(context, goal.name));
+    unawaited(_pushGoal(context, goal.id));
   }
 
   void _openKind(BuildContext context, V3HoldingByKind holding) {
@@ -318,8 +321,23 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenKind!(holding.kindKey);
       return;
     }
-    unawaited(_openStub(context, holding.name));
+    unawaited(
+      V3SavingKindPage.push(
+        context,
+        kindKey: holding.kindKey,
+        hasBottomNav: widget.hasBottomNav,
+        onSelectNavPlace: widget.onSelectNavPlace,
+      ),
+    );
   }
+
+  Future<void> _pushGoal(BuildContext context, String goalId) =>
+      V3GoalPage.push(
+        context,
+        goalId: goalId,
+        hasBottomNav: widget.hasBottomNav,
+        onSelectNavPlace: widget.onSelectNavPlace,
+      );
 
   void _openUpdateValues(BuildContext context) {
     if (widget.onOpenUpdateValues != null) {
@@ -363,11 +381,22 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         widget.onOpenGoal!(item.goalId!);
         return;
       }
-      unawaited(_openStub(context, item.goalName ?? item.kindLabel));
+      unawaited(_pushGoal(context, item.goalId!));
       return;
     }
-    if (widget.onOpenKind != null && item.kindKey != null) {
-      widget.onOpenKind!(item.kindKey!);
+    if (item.kindKey != null) {
+      if (widget.onOpenKind != null) {
+        widget.onOpenKind!(item.kindKey!);
+        return;
+      }
+      unawaited(
+        V3SavingKindPage.push(
+          context,
+          kindKey: item.kindKey!,
+          hasBottomNav: widget.hasBottomNav,
+          onSelectNavPlace: widget.onSelectNavPlace,
+        ),
+      );
       return;
     }
     unawaited(_openStub(context, item.kindLabel));

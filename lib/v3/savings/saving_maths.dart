@@ -372,6 +372,18 @@ bool _isTypedValueOlderThanOneMonth({
   return asOn.isBefore(oneMonthAgo);
 }
 
+/// `true` when a typed worth dated [asOnDateKey] is older than one calendar
+/// month before [now] (`V3.6e` item 5: the kind page's "Values from" card).
+bool isSavingTypedValueStale({
+  required String asOnDateKey,
+  required DateTime now,
+}) =>
+    isValidSavingDateKey(asOnDateKey) &&
+    _isTypedValueOlderThanOneMonth(
+      asOnDateKey: asOnDateKey,
+      todayLocal: DateTime(now.year, now.month, now.day),
+    );
+
 /// Computes [V3PortfolioSummary] per kind and in total (`V3.6b` item 1):
 /// - **Put in** = positive entries minus `'used'` entries (`putInPaise`).
 /// - **Worth now** = latest typed value + entries strictly after `asOn`; if no
@@ -3372,6 +3384,17 @@ String _sourceDisplayLabel(String rawSource) {
     null => 'One-time',
   };
 }
+
+/// Short source label for a saving entry (`"SIP"`, `"One-time"`, `"Brought in"`).
+String formatSavingEntrySourceLabel(String rawSource) =>
+    _sourceDisplayLabel(rawSource);
+
+/// Short "who put it in" label (`"Both"`, `"You"`, partner name).
+String formatSavingWhoShortLabel(
+  SavingPutInBy who, {
+  String partnerName = 'Ancy',
+}) =>
+    _whoDisplayLabel(who, partnerName: partnerName);
 
 /// Groups saving history entries by `'YYYY-MM'` month, newest month first and
 /// newest entry first within each month (`V3.6b` item 8).

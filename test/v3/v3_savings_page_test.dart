@@ -264,9 +264,12 @@ void main() {
       final gift = goals.firstWhere((g) => g.id == V3SavingsFixture.giftGoalId);
       expect(find.text(gift.cardStatusLabel), findsOneWidget);
 
-      // Goal tap -> goal page stub.
+      // Goal tap -> the goal page (V3.6e).
       await tester.tap(find.byKey(V3SavingsPage.goalCardKey(gift.id)));
-      await _expectStub(tester, gift.name);
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3GoalPage.pageKey), findsOneWidget);
+      Navigator.of(tester.element(find.byKey(V3GoalPage.pageKey))).pop();
+      await tester.pumpAndSettle();
 
       // Coming up rows: a tick opens Did you put it in.
       final comingUp = c.read(v3ComingUpSummaryProvider);
@@ -320,7 +323,10 @@ void main() {
       expect(find.text('Add a photo'), findsNothing);
 
       await tester.tap(find.byKey(V3SavingsPage.kindRowKey('mutual_funds')));
-      await _expectStub(tester, 'Mutual funds');
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3SavingKindPage.pageKey), findsOneWidget);
+      Navigator.of(tester.element(find.byKey(V3SavingKindPage.pageKey))).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(V3SavingsPage.goalsTabKey));
       await tester.pumpAndSettle();
