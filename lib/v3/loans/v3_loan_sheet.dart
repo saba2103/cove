@@ -12,6 +12,9 @@ import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/account_providers.dart';
+import '../accounts/v3_account_chips.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../bills/v3_bill_pickers.dart' show V3BillRemindMeSheet;
@@ -51,6 +54,7 @@ class V3AddLoanDraft {
   final int dueDay;
   final bool lastDay;
   final CommitmentMarkedHow? markedHow;
+  final String? accountRef;
   final CommitmentWhoPays? whoPays;
   final CommitmentCustomSplit? customSplit;
   final int remindDaysBefore;
@@ -75,6 +79,7 @@ class V3AddLoanDraft {
     this.dueDay = 5,
     this.lastDay = false,
     this.markedHow,
+    this.accountRef,
     this.whoPays,
     this.customSplit,
     this.remindDaysBefore = 2,
@@ -290,8 +295,9 @@ Future<bool> openEditLoan(
 /// last-4 digits for bank/merchant; `Bought for`, `Interest rate` / `No-cost`,
 /// `Order number` for Card EMIs).
 ///
-/// Phase 5 fields (`"PAID FROM"`, `"+ Add account"`, and
-/// `"Keep ₹18,465 in Bank ··7781 by the 10th"`) are intentionally omitted.
+/// Includes [V3AccountChips] (`V3.5d` item 2: `"PAID FROM"` with bank accounts
+/// for bank/merchant loans — auto-debit or optional bank when paid by you — and
+/// `"CARD"` with cards only for Card EMIs, written to `accountRef`).
 class V3LoanSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_loan_sheet');
   static const ValueKey<String> titleKey = ValueKey<String>('v3_loan_title');
@@ -311,6 +317,8 @@ class V3LoanSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loan_how_manual');
   static const ValueKey<String> cardEmiHowNoteKey =
       ValueKey<String>('v3_loan_card_emi_how_note');
+  static const ValueKey<String> accountChipsKey =
+      ValueKey<String>('v3_loan_account_chips');
   static const ValueKey<String> remindMeRowKey =
       ValueKey<String>('v3_loan_remind_me_row');
   static const ValueKey<String> tenureOtherChipKey =
@@ -467,6 +475,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
   late int _dueDay;
   late bool _lastDay;
   late CommitmentMarkedHow _markedHow;
+  String? _accountRef;
   late CommitmentWhoPays _whoPays;
   bool _whoPaysAutoInitialized = false;
   CommitmentCustomSplit? _customSplit;
@@ -496,6 +505,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
   late final int _initialDueDay;
   late final bool _initialLastDay;
   late final CommitmentMarkedHow _initialMarkedHow;
+  late final String? _initialAccountRef;
   late CommitmentWhoPays _initialWhoPays;
   late final int _initialRemindDays;
   late final int _initialTenure;
@@ -542,6 +552,8 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
       _markedHow = _loanType == CommitmentLoanType.cardEmi
           ? CommitmentMarkedHow.manual
           : resolveEffectiveMarkedHow(existing);
+      final rawAcc = existing.accountRef?.trim();
+      _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
       _whoPays = resolveEffectiveWhoPays(existing);
       _whoPaysAutoInitialized = true;
       _customSplit = CommitmentCustomSplit.tryDecode(existing.splitJson);
@@ -611,6 +623,8 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
       _markedHow = _loanType == CommitmentLoanType.cardEmi
           ? CommitmentMarkedHow.manual
           : (draft?.markedHow ?? CommitmentMarkedHow.manual);
+      final draftAcc = draft?.accountRef?.trim();
+      _accountRef = (draftAcc != null && draftAcc.isNotEmpty) ? draftAcc : null;
       _whoPays = draft?.whoPays ?? CommitmentWhoPays.both;
       _whoPaysAutoInitialized = draft?.whoPays != null;
       _customSplit = draft?.customSplit;
@@ -675,6 +689,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
     _initialDueDay = _dueDay;
     _initialLastDay = _lastDay;
     _initialMarkedHow = _markedHow;
+    _initialAccountRef = _accountRef;
     _initialWhoPays = _whoPays;
     _initialRemindDays = _remindDaysBefore;
     _initialTenure = _presetTenure;
@@ -773,6 +788,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
         _dueDay != _initialDueDay ||
         _lastDay != _initialLastDay ||
         _markedHow != _initialMarkedHow ||
+        _accountRef != _initialAccountRef ||
         _whoPays != _initialWhoPays ||
         _remindDaysBefore != _initialRemindDays ||
         _presetTenure != _initialTenure ||
@@ -804,6 +820,16 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
       _loanType = nextType;
       if (nextType == CommitmentLoanType.cardEmi) {
         _markedHow = CommitmentMarkedHow.manual;
+      }
+      if (_accountRef != null) {
+        final nextPlace = nextType == CommitmentLoanType.cardEmi
+            ? AccountChipPlace.cardEmi
+            : AccountChipPlace.bankLoan;
+        final acc = ref.read(v3RawAccountByIdProvider(_accountRef!));
+        final accKind = acc == null ? null : AccountKind.tryFromWire(acc.kind);
+        if (accKind != null && !nextPlace.acceptsKind(accKind)) {
+          _accountRef = null;
+        }
       }
     });
   }
@@ -936,6 +962,17 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           ? CommitmentMarkedHow.manual
           : _markedHow;
       final isCard = _loanType == CommitmentLoanType.cardEmi;
+      String? effectiveAccountRef = _accountRef;
+      if (effectiveAccountRef != null) {
+        final activePlace =
+            isCard ? AccountChipPlace.cardEmi : AccountChipPlace.bankLoan;
+        final rawAcc = ref.read(v3RawAccountByIdProvider(effectiveAccountRef));
+        final accKind =
+            rawAcc == null ? null : AccountKind.tryFromWire(rawAcc.kind);
+        if (accKind != null && !activePlace.acceptsKind(accKind)) {
+          effectiveAccountRef = null;
+        }
+      }
 
       if (widget.isEdit) {
         final existing = widget.existingSubscription!;
@@ -953,6 +990,9 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           dueDay: validation.parsedDueDay!,
           lastDay: _lastDay,
           markedHow: effectiveMarked,
+          accountRef: effectiveAccountRef,
+          clearAccountRef:
+              effectiveAccountRef == null && existing.accountRef != null,
           whoPays: effectiveWho,
           customSplit: clearCustomSplit ? null : _customSplit,
           clearCustomSplit: clearCustomSplit,
@@ -1001,6 +1041,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           dueDay: validation.parsedDueDay!,
           lastDay: _lastDay,
           markedHow: effectiveMarked,
+          accountRef: effectiveAccountRef,
           whoPays: effectiveWho,
           customSplit: effectiveWho == CommitmentWhoPays.both
               ? _customSplit
@@ -1615,12 +1656,16 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
     );
 
     final isCardEmi = _loanType == CommitmentLoanType.cardEmi;
+    final selectedAccount = _accountRef == null
+        ? null
+        : ref.watch(v3RawAccountByIdProvider(_accountRef!));
     final cardEmiStyleLine = isCardEmi
         ? formatLoanHeroStyleLine(
             style: V3LoanPaymentStyle.cardEmi,
             dueDay: _dueDay,
             lastDay: _lastDay,
             lender: _lenderController.text,
+            linkedCard: selectedAccount,
           )
         : null;
 
@@ -1783,6 +1828,20 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
               ),
             ),
           ],
+          const SizedBox(height: V3Space.cardPadding),
+
+          // 6b. PAID FROM (banks for bank/merchant loans) or CARD (cards for Card EMI)
+          V3AccountChips(
+            key: V3LoanSheet.accountChipsKey,
+            place: isCardEmi
+                ? AccountChipPlace.cardEmi
+                : AccountChipPlace.bankLoan,
+            selectedAccountId: _accountRef,
+            toastHost: widget.toastHost,
+            onSelected: (nextAccountId) {
+              setState(() => _accountRef = nextAccountId);
+            },
+          ),
           const SizedBox(height: V3Space.cardPadding),
 
           // 7. WHO PAYS (`You` / `Ancy` / `Both`; `You` when solo)

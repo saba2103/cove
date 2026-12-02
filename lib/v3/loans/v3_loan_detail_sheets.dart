@@ -10,6 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/app_shell.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/account_providers.dart';
+import '../accounts/v3_account_chips.dart';
 import '../add/v3_add.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../commitments/commitment_backfill.dart';
@@ -58,6 +61,8 @@ class V3LoanInterestSelection {
 class V3LoanTextFieldSheet extends StatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_loan_text_field_sheet');
+  static const ValueKey<String> cardAccountChipsKey =
+      ValueKey<String>('v3_loan_text_field_card_chips');
   static const ValueKey<String> inputKey =
       ValueKey<String>('v3_loan_text_field_input');
   static const ValueKey<String> errorKey =
@@ -74,7 +79,12 @@ class V3LoanTextFieldSheet extends StatefulWidget {
   final String? helperNote;
   final bool last4DigitsOnly;
   final bool monoInput;
+  final bool showCardAccountChips;
+  final String? initialAccountRef;
+  final V3ToastHostState? toastHost;
   final ValueChanged<V3LoanSheetEditResult<String?>> onSaved;
+  final ValueChanged<V3LoanSheetEditResult<({String? text, String? accountRef})>>?
+      onSavedCard;
   final VoidCallback onCancel;
 
   const V3LoanTextFieldSheet({
@@ -86,7 +96,11 @@ class V3LoanTextFieldSheet extends StatefulWidget {
     this.helperNote,
     this.last4DigitsOnly = false,
     this.monoInput = false,
+    this.showCardAccountChips = false,
+    this.initialAccountRef,
+    this.toastHost,
     required this.onSaved,
+    this.onSavedCard,
     required this.onCancel,
   });
 
@@ -117,12 +131,41 @@ class V3LoanTextFieldSheet extends StatefulWidget {
     );
   }
 
+  static Future<V3LoanSheetEditResult<({String? text, String? accountRef})>?>
+      showCardPicker({
+    required BuildContext context,
+    required String? initialLender,
+    required String? initialAccountRef,
+    V3ToastHostState? toastHost,
+  }) {
+    final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
+    return V3Sheet.show<
+        V3LoanSheetEditResult<({String? text, String? accountRef})>>(
+      context: context,
+      barrierLabel: 'Dismiss Card sheet',
+      builder: (dialogContext) => V3LoanTextFieldSheet(
+        title: 'Card',
+        capsLabel: 'LENDER',
+        initialValue: initialLender,
+        hintText: 'Amex card',
+        showCardAccountChips: true,
+        initialAccountRef: initialAccountRef,
+        toastHost: resolvedHost,
+        onSaved: (_) {},
+        onSavedCard: (res) => Navigator.of(dialogContext).pop(res),
+        onCancel: () => Navigator.of(dialogContext).pop(),
+      ),
+    );
+  }
+
   @override
   State<V3LoanTextFieldSheet> createState() => _V3LoanTextFieldSheetState();
 }
 
 class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
   late final String _initialTrimmed;
+  late final String? _initialAccountRef;
+  String? _selectedAccountRef;
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   bool _promptOpen = false;
@@ -131,6 +174,10 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
   void initState() {
     super.initState();
     _initialTrimmed = widget.initialValue?.trim() ?? '';
+    final cleanAcc = widget.initialAccountRef?.trim();
+    _initialAccountRef =
+        (cleanAcc != null && cleanAcc.isNotEmpty) ? cleanAcc : null;
+    _selectedAccountRef = _initialAccountRef;
     _controller = TextEditingController(text: _initialTrimmed);
     _focusNode = FocusNode()..addListener(_onFocusChanged);
   }
@@ -148,7 +195,9 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
     super.dispose();
   }
 
-  bool get _hasUnsavedChanges => _controller.text.trim() != _initialTrimmed;
+  bool get _hasUnsavedChanges =>
+      _controller.text.trim() != _initialTrimmed ||
+      _selectedAccountRef != _initialAccountRef;
 
   String? _validateLast4(String raw) {
     final trimmed = raw.trim();
@@ -206,6 +255,18 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
             Text(
               widget.helperNote!,
               style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.md),
+          ],
+          if (widget.showCardAccountChips) ...[
+            V3AccountChips(
+              key: V3LoanTextFieldSheet.cardAccountChipsKey,
+              place: AccountChipPlace.cardEmi,
+              selectedAccountId: _selectedAccountRef,
+              toastHost: widget.toastHost,
+              onSelected: (nextAccountId) {
+                setState(() => _selectedAccountRef = nextAccountId);
+              },
             ),
             const SizedBox(height: V3Space.md),
           ],
@@ -287,15 +348,26 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
               ),
             ),
           ],
-          if (_initialTrimmed.isNotEmpty) ...[
+          if (_initialTrimmed.isNotEmpty ||
+              (widget.showCardAccountChips && _initialAccountRef != null)) ...[
             const SizedBox(height: V3Space.sm),
             Align(
               alignment: Alignment.centerRight,
               child: V3Button.quiet(
                 key: V3LoanTextFieldSheet.clearButtonKey,
                 label: 'Clear',
-                onPressed: () =>
-                    widget.onSaved(const V3LoanSheetEditResult<String?>(null)),
+                onPressed: () {
+                  if (widget.onSavedCard != null) {
+                    widget.onSavedCard!(
+                      const V3LoanSheetEditResult<
+                          ({String? text, String? accountRef})>(
+                        (text: null, accountRef: null),
+                      ),
+                    );
+                  } else {
+                    widget.onSaved(const V3LoanSheetEditResult<String?>(null));
+                  }
+                },
               ),
             ),
           ],
@@ -307,11 +379,20 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
             onPressed: canSave
                 ? () {
                     final cleaned = _controller.text.trim();
-                    widget.onSaved(
-                      V3LoanSheetEditResult<String?>(
-                        cleaned.isEmpty ? null : cleaned,
-                      ),
-                    );
+                    final textOrNull = cleaned.isEmpty ? null : cleaned;
+                    if (widget.onSavedCard != null) {
+                      widget.onSavedCard!(
+                        V3LoanSheetEditResult<
+                            ({String? text, String? accountRef})>((
+                          text: textOrNull,
+                          accountRef: _selectedAccountRef,
+                        )),
+                      );
+                    } else {
+                      widget.onSaved(
+                        V3LoanSheetEditResult<String?>(textOrNull),
+                      );
+                    }
                   }
                 : null,
           ),
@@ -771,32 +852,42 @@ class _V3LoanInterestSheetState extends State<V3LoanInterestSheet> {
   }
 }
 
-/// `"How it’s paid"` picker sheet opened from `"Pays from"` (`V3.4g` item 4;
-/// chips `Auto-debit` / `I pay it` from `486:21484`).
-class V3LoanHowPaidSheet extends StatefulWidget {
+/// `"How it’s paid"` + `"PAID FROM"` picker sheet opened from `"Pays from"`
+/// (`V3.4g` item 4 & `V3.5d` item 2; chips `Auto-debit` / `I pay it` +
+/// [V3AccountChips]).
+class V3LoanHowPaidSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_loan_how_paid_sheet');
   static const ValueKey<String> autoDebitChipKey =
       ValueKey<String>('v3_loan_how_paid_auto');
   static const ValueKey<String> manualChipKey =
       ValueKey<String>('v3_loan_how_paid_manual');
+  static const ValueKey<String> accountChipsKey =
+      ValueKey<String>('v3_loan_how_paid_account_chips');
   static const ValueKey<String> doneButtonKey =
       ValueKey<String>('v3_loan_how_paid_done');
 
   final CommitmentLoanType loanType;
   final CommitmentMarkedHow initialMarkedHow;
+  final String? initialAccountRef;
   final int dueDay;
   final String? lender;
+  final V3ToastHostState? toastHost;
   final ValueChanged<CommitmentMarkedHow> onDone;
+  final ValueChanged<({CommitmentMarkedHow markedHow, String? accountRef})>?
+      onDoneWithAccount;
   final VoidCallback onCancel;
 
   const V3LoanHowPaidSheet({
     super.key,
     required this.loanType,
     required this.initialMarkedHow,
+    this.initialAccountRef,
     required this.dueDay,
     required this.lender,
+    this.toastHost,
     required this.onDone,
+    this.onDoneWithAccount,
     required this.onCancel,
   });
 
@@ -821,12 +912,41 @@ class V3LoanHowPaidSheet extends StatefulWidget {
     );
   }
 
+  static Future<({CommitmentMarkedHow markedHow, String? accountRef})?>
+      showWithAccount({
+    required BuildContext context,
+    required CommitmentLoanType loanType,
+    required CommitmentMarkedHow initialMarkedHow,
+    required String? initialAccountRef,
+    required int dueDay,
+    required String? lender,
+    V3ToastHostState? toastHost,
+  }) {
+    final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
+    return V3Sheet.show<({CommitmentMarkedHow markedHow, String? accountRef})>(
+      context: context,
+      barrierLabel: 'Dismiss how paid picker',
+      builder: (dialogContext) => V3LoanHowPaidSheet(
+        loanType: loanType,
+        initialMarkedHow: initialMarkedHow,
+        initialAccountRef: initialAccountRef,
+        dueDay: dueDay,
+        lender: lender,
+        toastHost: resolvedHost,
+        onDone: (_) {},
+        onDoneWithAccount: (picked) => Navigator.of(dialogContext).pop(picked),
+        onCancel: () => Navigator.of(dialogContext).pop(),
+      ),
+    );
+  }
+
   @override
-  State<V3LoanHowPaidSheet> createState() => _V3LoanHowPaidSheetState();
+  ConsumerState<V3LoanHowPaidSheet> createState() => _V3LoanHowPaidSheetState();
 }
 
-class _V3LoanHowPaidSheetState extends State<V3LoanHowPaidSheet> {
+class _V3LoanHowPaidSheetState extends ConsumerState<V3LoanHowPaidSheet> {
   late CommitmentMarkedHow _selected;
+  String? _selectedAccountRef;
 
   bool get _isCardEmi => widget.loanType == CommitmentLoanType.cardEmi;
 
@@ -835,6 +955,9 @@ class _V3LoanHowPaidSheetState extends State<V3LoanHowPaidSheet> {
     super.initState();
     _selected =
         _isCardEmi ? CommitmentMarkedHow.manual : widget.initialMarkedHow;
+    final cleanAcc = widget.initialAccountRef?.trim();
+    _selectedAccountRef =
+        (cleanAcc != null && cleanAcc.isNotEmpty) ? cleanAcc : null;
   }
 
   @override
@@ -843,10 +966,14 @@ class _V3LoanHowPaidSheetState extends State<V3LoanHowPaidSheet> {
       loanType: widget.loanType,
       markedHow: _selected,
     );
+    final linkedCard = (_isCardEmi && _selectedAccountRef != null)
+        ? ref.watch(v3RawAccountByIdProvider(_selectedAccountRef!))
+        : null;
     final helperLine = formatLoanHeroStyleLine(
       style: style,
       dueDay: widget.dueDay,
       lender: widget.lender,
+      linkedCard: linkedCard,
     );
 
     return V3Sheet(
@@ -878,6 +1005,18 @@ class _V3LoanHowPaidSheetState extends State<V3LoanHowPaidSheet> {
               ),
             ],
           ),
+          if (!_isCardEmi && widget.onDoneWithAccount != null) ...[
+            const SizedBox(height: V3Space.md),
+            V3AccountChips(
+              key: V3LoanHowPaidSheet.accountChipsKey,
+              place: AccountChipPlace.bankLoan,
+              selectedAccountId: _selectedAccountRef,
+              toastHost: widget.toastHost,
+              onSelected: (nextAccountId) {
+                setState(() => _selectedAccountRef = nextAccountId);
+              },
+            ),
+          ],
           const SizedBox(height: V3Space.cardPadding),
           V3InlineMonoText(
             text: helperLine,
@@ -894,7 +1033,16 @@ class _V3LoanHowPaidSheetState extends State<V3LoanHowPaidSheet> {
             key: V3LoanHowPaidSheet.doneButtonKey,
             label: 'Done',
             expand: true,
-            onPressed: () => widget.onDone(_selected),
+            onPressed: () {
+              if (widget.onDoneWithAccount != null) {
+                widget.onDoneWithAccount!((
+                  markedHow: _selected,
+                  accountRef: _selectedAccountRef,
+                ));
+              } else {
+                widget.onDone(_selected);
+              }
+            },
           ),
         ],
       ),
@@ -1003,6 +1151,7 @@ class _V3LoanAllEmisPageState extends ConsumerState<V3LoanAllEmisPage> {
   Widget build(BuildContext context) {
     final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
     final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+    final accounts = ref.watch(v3FilteredAccountsProvider);
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final viewerRole = ref.watch(v3ViewerCommitmentRoleProvider);
@@ -1099,6 +1248,7 @@ class _V3LoanAllEmisPageState extends ConsumerState<V3LoanAllEmisPage> {
     final data = computeLoanPageViewData(
       subscription: sub,
       payments: payments,
+      accounts: accounts,
       now: now,
       viewerRole: viewerRole,
       partnerName: partnerName,

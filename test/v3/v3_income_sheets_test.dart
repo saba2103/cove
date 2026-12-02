@@ -869,7 +869,7 @@ void main() {
 
   group('V3.3c — Phase-gated sections absent, validation, Discard guard & + picker', () {
     testWidgets(
-        'Phase 5 ("Goes into" / "+ Add account") and Phase 6 ("Put some aside? Optional" / goal chips / raise SIP card) are absent everywhere, and + picker stays at 4 types',
+        'Phase 5 ("GOES INTO" / "+ Add account") is enabled while Phase 6 ("Put some aside? Optional" / goal chips / raise SIP card) stays absent everywhere, and + picker stays at 4 types',
         (tester) async {
       await loadV3GoldenAssets(tester);
       final fixture = V3MoneyFixtures.today();
@@ -881,9 +881,9 @@ void main() {
       );
 
       void assertDeferredSectionsAbsent() {
-        expect(find.text('GOES INTO'), findsNothing);
+        expect(find.text('GOES INTO'), findsOneWidget);
         expect(find.text('Goes into'), findsNothing);
-        expect(find.text('+ Add account'), findsNothing);
+        expect(find.text('+ Add account'), findsOneWidget);
         expect(find.textContaining('7781'), findsNothing);
         expect(find.text('PUT SOME ASIDE? · OPTIONAL'), findsNothing);
         expect(find.textContaining('Put some aside'), findsNothing);

@@ -11,6 +11,9 @@ import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/account_providers.dart';
+import '../accounts/v3_account_chips.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../commitments/bills_celebration_maths.dart';
 import '../commitments/bills_maths.dart';
@@ -49,6 +52,7 @@ class V3AddBillDraft {
   final bool lastDay;
   final int annualMonth;
   final CommitmentMarkedHow markedHow;
+  final String? accountRef;
   final CommitmentWhoPays? whoPays;
   final CommitmentCustomSplit? customSplit;
   final int remindDaysBefore;
@@ -63,6 +67,7 @@ class V3AddBillDraft {
     this.lastDay = false,
     this.annualMonth = 3,
     this.markedHow = CommitmentMarkedHow.manual,
+    this.accountRef,
     this.whoPays,
     this.customSplit,
     this.remindDaysBefore = 2,
@@ -253,9 +258,13 @@ Future<bool> openEditBill(
 ///   via [V3HowOftenSheet]), `Due on`, `HOW IT’S PAID`, `Who pays`, `Remind me`,
 ///   live helper (including yearly monthly set-aside `"Renews Mon 15 Mar 2027.
 ///   Put aside ₹125 a month and it’s ready."`), `"Save subscription"`.
-/// - **Phase 5 omission (`V3.4d` item 3)**: `"PAID WITH"` chips and
-///   `"+ Add account"` are intentionally absent.
-/// - **Edit (`V3.4d` item 4)**: prefilled fields with `"Save changes"`,
+/// - **`"PAID WITH"` (`V3.5d` item 1)**: [V3AccountChips] writing to
+///   `LocalSubscriptions.accountRef` (`AccountChipPlace.autoBill` showing bank
+///   accounts only when `Autopay` is selected; `AccountChipPlace.manualBill`
+///   showing cards and bank accounts when `I pay it` is selected, plus trailing
+///   `"+ Add account"`).
+/// - **Edit (`V3.4d` item 4 & `V3.5d` item 1)**: prefilled fields (including
+///   `accountRef`, editable and clearable) with `"Save changes"`,
 ///   `"Mark it paid"` (`CommitmentsController.markCommitmentPaid` + `"Saved.
 ///   ₹X left this month · Undo"`), `"Stop this bill"` or `"Cancel subscription"`
 ///   (Rule 6 confirmation + Undo toast), and a `Price` readout when
@@ -277,6 +286,8 @@ class V3BillSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_bill_how_autopay');
   static const ValueKey<String> manualPayChipKey =
       ValueKey<String>('v3_bill_how_manual');
+  static const ValueKey<String> accountChipsKey =
+      ValueKey<String>('v3_bill_account_chips');
   static const ValueKey<String> whoPaysRowKey =
       ValueKey<String>('v3_bill_who_pays_row');
   static const ValueKey<String> remindMeRowKey =
@@ -378,6 +389,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
   late bool _lastDay;
   late int _annualMonth;
   late CommitmentMarkedHow _markedHow;
+  String? _accountRef;
   CommitmentWhoPays? _whoPays;
   CommitmentCustomSplit? _customSplit;
   late int _remindDaysBefore;
@@ -400,6 +412,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
   late bool _initialLastDaySnap;
   late int _initialAnnualMonthSnap;
   late CommitmentMarkedHow _initialMarkedHowSnap;
+  String? _initialAccountRefSnap;
   CommitmentWhoPays? _initialWhoPaysSnap;
   CommitmentCustomSplit? _initialCustomSplitSnap;
   late int _initialRemindSnap;
@@ -458,6 +471,8 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       _lastDay = false;
       _annualMonth = nextLocal.month.clamp(1, 12);
       _markedHow = resolveEffectiveMarkedHow(existing);
+      final rawAcc = existing.accountRef?.trim();
+      _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
       _whoPays = resolveEffectiveWhoPays(
         existing,
         homeCreatorId: homeCreatorId,
@@ -485,6 +500,8 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       _lastDay = draft?.lastDay ?? false;
       _annualMonth = (draft?.annualMonth ?? 3).clamp(1, 12);
       _markedHow = draft?.markedHow ?? CommitmentMarkedHow.manual;
+      final draftAcc = draft?.accountRef?.trim();
+      _accountRef = (draftAcc != null && draftAcc.isNotEmpty) ? draftAcc : null;
       _whoPays = draft?.whoPays;
       _customSplit = draft?.customSplit;
       _remindDaysBefore = (draft?.remindDaysBefore ?? 2).clamp(0, 7);
@@ -506,6 +523,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     _initialLastDaySnap = _lastDay;
     _initialAnnualMonthSnap = _annualMonth;
     _initialMarkedHowSnap = _markedHow;
+    _initialAccountRefSnap = _accountRef;
     _initialWhoPaysSnap = _whoPays;
     _initialCustomSplitSnap = _customSplit;
     _initialRemindSnap = _remindDaysBefore;
@@ -567,6 +585,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       return true;
     }
     if (_markedHow != _initialMarkedHowSnap) return true;
+    if (_accountRef != _initialAccountRefSnap) return true;
     final initWho = hasPartner
         ? (_initialWhoPaysSnap ?? CommitmentWhoPays.both)
         : CommitmentWhoPays.you;
@@ -752,6 +771,16 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     final effCycle = _effectiveCycle;
     final dueDay = _lastDay ? kCommitmentLastDayOfMonth : validation.clampedDueDay;
 
+    String? effectiveAccountRef = _accountRef;
+    if (effectiveAccountRef != null &&
+        _markedHow == CommitmentMarkedHow.auto) {
+      final rawAcc = ref.read(v3RawAccountByIdProvider(effectiveAccountRef));
+      if (rawAcc != null &&
+          AccountKind.tryFromWire(rawAcc.kind) == AccountKind.card) {
+        effectiveAccountRef = null;
+      }
+    }
+
     setState(() => _busy = true);
     try {
       final ctrl = ref.read(commitmentsControllerProvider);
@@ -786,6 +815,9 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           nextBillingDate: nextBillingOverride,
           category: _activeCategory,
           markedHow: _markedHow,
+          accountRef: effectiveAccountRef,
+          clearAccountRef:
+              effectiveAccountRef == null && existing.accountRef != null,
           whoPays: whoPays,
           customSplit: validation.validCustomSplit,
           clearCustomSplit:
@@ -824,6 +856,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           annualRenewalMonth: effCycle.isAnnual ? _annualMonth : null,
           category: _activeCategory,
           markedHow: _markedHow,
+          accountRef: effectiveAccountRef,
           whoPays: whoPays,
           customSplit: validation.validCustomSplit,
           remindDaysBefore: validation.clampedRemindDays,
@@ -1254,8 +1287,17 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
                 key: V3BillSheet.autopayChipKey,
                 label: 'Autopay',
                 selected: _markedHow == CommitmentMarkedHow.auto,
-                onSelected: (_) =>
-                    setState(() => _markedHow = CommitmentMarkedHow.auto),
+                onSelected: (_) => setState(() {
+                  _markedHow = CommitmentMarkedHow.auto;
+                  if (_accountRef != null) {
+                    final acc =
+                        ref.read(v3RawAccountByIdProvider(_accountRef!));
+                    if (acc != null &&
+                        AccountKind.tryFromWire(acc.kind) == AccountKind.card) {
+                      _accountRef = null;
+                    }
+                  }
+                }),
               ),
               V3Chip(
                 key: V3BillSheet.manualPayChipKey,
@@ -1266,10 +1308,19 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
               ),
             ],
           ),
-          // Note (`V3.4d` item 3): `"PAID WITH"` chips (`UPI`, `Card ••4521`,
-          // `Bank ••7781`) and `"+ Add account"` belong to Phase 5 (`Accounts
-          // and cards`) and are intentionally omitted here.
           const SizedBox(height: V3Space.md),
+          V3AccountChips(
+            key: V3BillSheet.accountChipsKey,
+            place: _markedHow == CommitmentMarkedHow.auto
+                ? AccountChipPlace.autoBill
+                : AccountChipPlace.manualBill,
+            selectedAccountId: _accountRef,
+            toastHost: widget.toastHost,
+            onSelected: (nextAccountId) {
+              setState(() => _accountRef = nextAccountId);
+            },
+          ),
+          const SizedBox(height: V3Space.gridGap),
           V3IncomeActionRow(
             rowKey: V3BillSheet.whoPaysRowKey,
             label: 'Who pays',

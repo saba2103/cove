@@ -8,6 +8,8 @@ import '../../features/auth/auth_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/v3_account_chips.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -38,6 +40,7 @@ class V3AddIncomeDraft {
   final String rawAmount;
   final int? dayOfMonth;
   final IncomeMarkedHow markedHow;
+  final String? accountRef;
   final V3IncomeWhose whose;
   final DateTime? startsOn;
   final DateTime? receivedOn;
@@ -51,6 +54,7 @@ class V3AddIncomeDraft {
     this.rawAmount = '',
     this.dayOfMonth,
     this.markedHow = IncomeMarkedHow.auto,
+    this.accountRef,
     this.whose = V3IncomeWhose.you,
     this.startsOn,
     this.receivedOn,
@@ -245,7 +249,8 @@ Future<bool> openEditIncome(
 ///   `Whose` (`You` / `<Partner>`, default `You`), `Starts` (monthly only),
 ///   `<Partner> sees` (`The amount` / `Only the total`, monthly only) + helper
 ///   line, `OPTIONAL` / `Note: Add`, and `"Save income"`.
-/// - Intentionally omits `"Goes into"` / `"+ Add account"` (Phase 5) and
+/// - Includes `"GOES INTO"` ([V3AccountChips] with bank accounts and
+///   `"+ Add account"`, written to `accountRef`, `V3.5d` item 5) while omitting
 ///   `"Put some aside? Optional"` / goal chips (Phase 6).
 class V3AddIncomeSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
@@ -266,6 +271,8 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_add_income_marked_auto');
   static const ValueKey<String> markedManualChipKey =
       ValueKey<String>('v3_add_income_marked_manual');
+  static const ValueKey<String> accountChipsKey =
+      ValueKey<String>('v3_add_income_account_chips');
   static const ValueKey<String> whoseRowKey =
       ValueKey<String>('v3_add_income_whose_row');
   static const ValueKey<String> startsRowKey =
@@ -345,6 +352,8 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 
   late int _dayOfMonth;
   late IncomeMarkedHow _markedHow;
+  String? _accountRef;
+  String? _initialAccountRef;
   late V3IncomeWhose _whose;
   DateTime? _customStartsOn;
   DateTime? _customReceivedOn;
@@ -377,6 +386,9 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 
     _dayOfMonth = draft?.dayOfMonth ?? 1;
     _markedHow = draft?.markedHow ?? IncomeMarkedHow.auto;
+    final draftAcc = draft?.accountRef?.trim();
+    _accountRef = (draftAcc != null && draftAcc.isNotEmpty) ? draftAcc : null;
+    _initialAccountRef = _accountRef;
     _whose = draft?.whose ?? V3IncomeWhose.you;
     _customStartsOn = draft?.startsOn;
     _customReceivedOn = draft?.receivedOn;
@@ -420,6 +432,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
       return true;
     }
     if (_noteDraft.trim() != (draft?.note.trim() ?? '')) return true;
+    if (_accountRef != _initialAccountRef) return true;
     if (_customCategoryTyping.trim().isNotEmpty) return true;
     if (_localCustomCategories.isNotEmpty) return true;
     return false;
@@ -598,6 +611,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
           markedHow: _markedHow,
           startsOn: formatIncomeDateKey(_effectiveStartsOn(today)),
           visibility: _visibility,
+          accountRef: _accountRef,
           note: cleanNote.isNotEmpty ? cleanNote : null,
           nowOverride: today,
         );
@@ -610,6 +624,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
           amount: amt,
           receivedOn: formatIncomeDateKey(_effectiveReceivedOn(today)),
           visibility: _visibility,
+          accountRef: _accountRef,
           note: cleanNote.isNotEmpty ? cleanNote : null,
           nowOverride: today,
         );
@@ -755,7 +770,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: V3Space.gridGap),
+            const SizedBox(height: V3Space.md),
           ] else ...[
             V3IncomeActionRow(
               rowKey: V3AddIncomeSheet.comesInOnRowKey,
@@ -769,10 +784,18 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
               ),
               onTap: () => _openReceivedOnPicker(today),
             ),
-            const SizedBox(height: V3Space.gridGap),
+            const SizedBox(height: V3Space.md),
           ],
-          // Note (`V3.3c` item 2): "Goes into" / "+ Add account" (Phase 5) is
-          // intentionally omitted here.
+          V3AccountChips(
+            key: V3AddIncomeSheet.accountChipsKey,
+            place: AccountChipPlace.income,
+            selectedAccountId: _accountRef,
+            toastHost: widget.toastHost,
+            onSelected: (nextAccountId) {
+              setState(() => _accountRef = nextAccountId);
+            },
+          ),
+          const SizedBox(height: V3Space.gridGap),
           V3IncomeActionRow(
             rowKey: V3AddIncomeSheet.whoseRowKey,
             label: 'Whose',
@@ -922,10 +945,11 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 ///   `"Sun 1 Nov · next payday"`).
 /// - Helper line built from real previous month & scheduled amount:
 ///   `"October stays ₹3.2L. Past months keep their income."`
-/// - Omits `"Goes into"` / `"+ Add account"` (Phase 5) and omits the SIP raise
-///   offer card (`"Your pay goes up ₹20K ... Put half, ₹10K, into a SIP"`,
-///   Phase 6), while saving raises as a new dated [LocalIncomeAmounts] row so
-///   past months stay untouched.
+/// - Includes `"GOES INTO"` ([V3AccountChips] with bank accounts and
+///   `"+ Add account"`, written to `accountRef`, `V3.5d` item 5), while omitting
+///   the SIP raise offer card (`"Your pay goes up ₹20K ... Put half, ₹10K, into
+///   a SIP"`, Phase 6), and saving raises as a new dated [LocalIncomeAmounts]
+///   row so past months stay untouched.
 /// - Primary `"Save changes"` button + `"Stop this salary"` burnt text button
 ///   with `"Stop this salary?"` confirmation and `3.2 s` `Undo` toast.
 class V3EditSalarySheet extends ConsumerStatefulWidget {
@@ -945,6 +969,8 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_edit_salary_marked_auto');
   static const ValueKey<String> markedManualChipKey =
       ValueKey<String>('v3_edit_salary_marked_manual');
+  static const ValueKey<String> accountChipsKey =
+      ValueKey<String>('v3_edit_salary_account_chips');
   static const ValueKey<String> whoseRowKey =
       ValueKey<String>('v3_edit_salary_whose_row');
   static const ValueKey<String> newAmountFromRowKey =
@@ -1031,6 +1057,8 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
   late int _dayOfMonth;
   late IncomeMarkedHow _markedHow;
+  String? _accountRef;
+  String? _initialAccountRef;
   V3IncomeWhose? _whoseOverride;
   DateTime? _customNewAmountFrom;
   late IncomeVisibility _visibility;
@@ -1071,6 +1099,9 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
     _dayOfMonth = widget.income.dayOfMonth ?? 1;
     _markedHow = IncomeMarkedHow.fromWire(widget.income.markedHow);
+    final rawAcc = widget.income.accountRef?.trim();
+    _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
+    _initialAccountRef = _accountRef;
     _visibility = IncomeVisibility.fromWire(widget.income.visibility);
     _noteDraft = widget.income.note ?? '';
   }
@@ -1145,6 +1176,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     if (_markedHow != IncomeMarkedHow.fromWire(widget.income.markedHow)) {
       return true;
     }
+    if (_accountRef != _initialAccountRef) return true;
     if ((_whoseOverride ?? initialWhose) != initialWhose) return true;
     if (_customNewAmountFrom != null &&
         incomeCalendarDateUtc(_customNewAmountFrom!) !=
@@ -1277,6 +1309,9 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
                 dayOfMonth: _dayOfMonth,
                 markedHow: _markedHow,
                 visibility: _visibility,
+                accountRef: _accountRef,
+                clearAccountRef:
+                    _accountRef == null && _initialAccountRef != null,
                 note: cleanNote.isNotEmpty ? cleanNote : null,
                 clearNote: cleanNote.isEmpty && widget.income.note != null,
                 amount: amt,
@@ -1473,9 +1508,17 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
               ),
             ],
           ),
+          const SizedBox(height: V3Space.md),
+          V3AccountChips(
+            key: V3EditSalarySheet.accountChipsKey,
+            place: AccountChipPlace.income,
+            selectedAccountId: _accountRef,
+            toastHost: widget.toastHost,
+            onSelected: (nextAccountId) {
+              setState(() => _accountRef = nextAccountId);
+            },
+          ),
           const SizedBox(height: V3Space.gridGap),
-          // Note (`V3.3c` item 2): "Goes into" / "+ Add account" (Phase 5) is
-          // intentionally omitted here.
           V3IncomeActionRow(
             rowKey: V3EditSalarySheet.whoseRowKey,
             label: 'Whose',
@@ -1622,8 +1665,8 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 /// - Title: real `income.name` (`"Logo for Ria’s café"`).
 /// - Subtitle: `"Freelance from Ria’s café. Change it, or delete it if it didn’t come in."`
 ///   built from real `category` + `source`.
-/// - Fields: `AMOUNT` and `Came in on` (omitting `GOES INTO` / `+ Add account`
-///   until Phase 5).
+/// - Fields: `AMOUNT`, `Came in on`, and `"GOES INTO"` ([V3AccountChips] with
+///   bank accounts and `"+ Add account"`, written to `accountRef`, `V3.5d` item 5).
 /// - Buttons: `"Save changes"` (`V3Button.primary`) and `"Delete this income"`
 ///   (writes `LocalDeletedTombstones` via `IncomeController.deleteOneTimeIncome`
 ///   with `3.2 s` `Undo` toast).
@@ -1640,6 +1683,8 @@ class V3EditOneTimeIncomeSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_edit_one_time_amount_input');
   static const ValueKey<String> cameInOnRowKey =
       ValueKey<String>('v3_edit_one_time_came_in_on_row');
+  static const ValueKey<String> accountChipsKey =
+      ValueKey<String>('v3_edit_one_time_account_chips');
   static const ValueKey<String> saveButtonKey =
       ValueKey<String>('v3_edit_one_time_save_button');
   static const ValueKey<String> deleteButtonKey =
@@ -1695,6 +1740,8 @@ class _V3EditOneTimeIncomeSheetState
     extends ConsumerState<V3EditOneTimeIncomeSheet> {
   late final double _initialAmount;
   late final DateTime _initialDate;
+  String? _accountRef;
+  String? _initialAccountRef;
   late final TextEditingController _amountController;
   late final FocusNode _amountFocusNode;
   late DateTime _selectedDate;
@@ -1710,6 +1757,9 @@ class _V3EditOneTimeIncomeSheetState
         ? parseIncomeDateKey(rawReceived)
         : incomeCalendarDateUtc(now);
     _selectedDate = _initialDate;
+    final rawAcc = widget.income.accountRef?.trim();
+    _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
+    _initialAccountRef = _accountRef;
 
     _amountController = TextEditingController(
       text: formatV3IncomeInitialAmount(_initialAmount),
@@ -1739,6 +1789,7 @@ class _V3EditOneTimeIncomeSheetState
         incomeCalendarDateUtc(_initialDate)) {
       return true;
     }
+    if (_accountRef != _initialAccountRef) return true;
     return false;
   }
 
@@ -1787,6 +1838,9 @@ class _V3EditOneTimeIncomeSheetState
                 id: widget.income.id,
                 amount: amt,
                 receivedOn: dateKey,
+                accountRef: _accountRef,
+                clearAccountRef:
+                    _accountRef == null && _initialAccountRef != null,
                 nowOverride: today,
               );
       if (!mounted) return;
@@ -1899,8 +1953,16 @@ class _V3EditOneTimeIncomeSheetState
             monoOnlyValue: true,
             onTap: () => _openCameInOnPicker(today),
           ),
-          // Note (`V3.3c` item 2): "Goes into" / "+ Add account" (Phase 5) is
-          // intentionally omitted here.
+          const SizedBox(height: V3Space.md),
+          V3AccountChips(
+            key: V3EditOneTimeIncomeSheet.accountChipsKey,
+            place: AccountChipPlace.income,
+            selectedAccountId: _accountRef,
+            toastHost: widget.toastHost,
+            onSelected: (nextAccountId) {
+              setState(() => _accountRef = nextAccountId);
+            },
+          ),
           const SizedBox(height: V3Space.xl),
           V3Button.primary(
             key: V3EditOneTimeIncomeSheet.saveButtonKey,

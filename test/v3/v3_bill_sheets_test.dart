@@ -494,9 +494,9 @@ void main() {
         // Placeholder "Lyla & Cabo" must NOT be seeded (`V3.4d` item 1):
         expect(find.text('Lyla & Cabo'), findsNothing);
 
-        // Phase 5 section (`PAID WITH` & `+ Add account`) MUST be absent (`V3.4d` item 3):
-        expect(find.text('PAID WITH'), findsNothing);
-        expect(find.text('+ Add account'), findsNothing);
+        // Phase 5 (`V3.5d`) `PAID WITH` & `+ Add account` are enabled while unstored `UPI` stays absent:
+        expect(find.text('PAID WITH'), findsOneWidget);
+        expect(find.text('+ Add account'), findsOneWidget);
         expect(find.text('UPI'), findsNothing);
         expect(find.textContaining('Card ••'), findsNothing);
         expect(find.textContaining('Bank ••'), findsNothing);
@@ -624,8 +624,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('New subscription'), findsOneWidget);
-        expect(find.text('PAID WITH'), findsNothing);
-        expect(find.text('+ Add account'), findsNothing);
+        expect(find.text('PAID WITH'), findsOneWidget);
+        expect(find.text('+ Add account'), findsOneWidget);
 
         await tester.enterText(
           find.byKey(V3BillSheet.nameInputKey),
@@ -776,8 +776,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Edit subscription'), findsOneWidget);
-        expect(find.text('PAID WITH'), findsNothing);
-        expect(find.text('+ Add account'), findsNothing);
+        expect(find.text('PAID WITH'), findsOneWidget);
+        expect(find.text('+ Add account'), findsOneWidget);
 
         await tester.enterText(
           find.byKey(V3BillSheet.amountInputKey),

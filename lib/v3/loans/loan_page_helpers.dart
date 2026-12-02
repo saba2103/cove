@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show immutable, listEquals;
 
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../sync/db/app_database.dart';
+import '../accounts/account_maths.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
@@ -49,30 +50,69 @@ V3LoanPaymentStyle resolveLoanPaymentStyle({
       : V3LoanPaymentStyle.paidByYou;
 }
 
-/// Extracts the clean card brand from a card-EMI [lender] string
-/// (`'Amex card' -> 'Amex'`, `'HDFC card' -> 'HDFC'`, `null -> 'card'`),
+/// Extracts the clean card brand from a card-EMI [lender] or card nickname
+/// (`'Amex card' -> 'Amex'`, `'HDFC card' -> 'HDFC'`,
+/// `'HDFC Regalia' -> 'HDFC Regalia'`, `null -> 'card'`),
 /// used in `"On your Amex bill, every 18th. You pay it, then tick it."`
 /// (`486:19162`) and `"Pay your Amex bill by then."` (`486:19212`).
 String extractLoanCardBrand(String? lender) {
   final trimmed = lender?.trim() ?? '';
   if (trimmed.isEmpty) return 'card';
-  final stripped = trimmed.replaceFirst(
-    RegExp(r'\s+cards?$', caseSensitive: false),
-    '',
-  ).trim();
+  final withoutMask = trimmed
+      .replaceFirst(RegExp(r'\s*(?:··|••)\s*\d{4}$'), '')
+      .trim();
+  final stripped = withoutMask
+      .replaceFirst(
+        RegExp(r'\s+cards?$', caseSensitive: false),
+        '',
+      )
+      .trim();
   return stripped.isNotEmpty ? stripped : 'card';
+}
+
+bool _lenderMatchesLinkedCardBrand(String lender, LocalAccount card) {
+  final lenderBrand = extractLoanCardBrand(lender).toLowerCase();
+  final cardBrand = extractLoanCardBrand(card.nickname).toLowerCase();
+  if (lenderBrand.isEmpty || cardBrand.isEmpty) return false;
+  return cardBrand.contains(lenderBrand) || lenderBrand.contains(cardBrand);
 }
 
 /// Formats the header subtitle under the loan name (`486:19281` `"SBI · Car"`,
 /// `486:19004` `"Cred · Wedding"`, `486:19154` `"Amex card · Card EMI"`,
 /// `money.js:218` `"HDFC · Bank loan"`).
-String formatLoanHeaderSubtitle(LoanSummaryItem loan) {
+///
+/// For Card EMIs linked to a [LocalAccount] card (`V3.5d` item 2), keeps
+/// `loan.lender` when it already names the linked card brand (`"Amex card · Card EMI"`),
+/// and uses the linked card's clean nickname when `lender` is empty or belonged
+/// to a previously unlinked brand (`"HDFC Regalia · Card EMI"`).
+String formatLoanHeaderSubtitle(
+  LoanSummaryItem loan, {
+  LocalAccount? linkedAccount,
+}) {
   final rawCat = loan.subscription.category?.trim();
   final hasSpecificKind = rawCat != null &&
       rawCat.isNotEmpty &&
       rawCat.toLowerCase() != 'loan';
   final kindLabel = hasSpecificKind ? rawCat : loan.loanTypeLabel;
   final cleanLender = loan.lender?.trim();
+
+  if (loan.loanType == CommitmentLoanType.cardEmi &&
+      linkedAccount != null &&
+      AccountKind.tryFromWire(linkedAccount.kind) == AccountKind.card) {
+    if (cleanLender != null &&
+        cleanLender.isNotEmpty &&
+        _lenderMatchesLinkedCardBrand(cleanLender, linkedAccount)) {
+      return '$cleanLender · $kindLabel';
+    }
+    final cleanNick = linkedAccount.nickname
+        .trim()
+        .replaceFirst(RegExp(r'\s*(?:··|••)\s*\d{4}$'), '')
+        .trim();
+    if (cleanNick.isNotEmpty) {
+      return '$cleanNick · $kindLabel';
+    }
+  }
+
   if (cleanLender != null && cleanLender.isNotEmpty) {
     return '$cleanLender · $kindLabel';
   }
@@ -80,18 +120,22 @@ String formatLoanHeaderSubtitle(LoanSummaryItem loan) {
 }
 
 /// Formats the active payment style line beneath the hero EMI figure
-/// (`V3.4g` item 1; Figma `486:19289`, `486:19012`, `486:19162`, `money.js:214`):
+/// (`V3.4g` item 1 & `V3.5d` item 2; Figma `486:19289`, `486:19012`,
+/// `486:19162`, `money.js:214`):
 /// - [V3LoanPaymentStyle.bankAutoDebit]:
 ///   `"On the 10th. Cove marks it paid that day."`
 /// - [V3LoanPaymentStyle.paidByYou]:
 ///   `"On the 25th. You pay it, then tick it."`
 /// - [V3LoanPaymentStyle.cardEmi]:
-///   `"On your Amex bill, every 18th. You pay it, then tick it."`
+///   `"On your Amex bill, every 18th. You pay it, then tick it."` (naming the
+///   linked card's nickname and real `statementDay` when [linkedCard] is set,
+///   and falling back to [lender] + [dueDay] when unlinked).
 String formatLoanHeroStyleLine({
   required V3LoanPaymentStyle style,
   required int dueDay,
   bool lastDay = false,
   String? lender,
+  LocalAccount? linkedCard,
 }) {
   final ord = formatBillOrdinal(dueDay, lastDay: lastDay);
   switch (style) {
@@ -102,6 +146,20 @@ String formatLoanHeroStyleLine({
       final dayPhrase = lastDay ? 'the last day' : 'the $ord';
       return 'On $dayPhrase. You pay it, then tick it.';
     case V3LoanPaymentStyle.cardEmi:
+      if (linkedCard != null &&
+          AccountKind.tryFromWire(linkedCard.kind) == AccountKind.card) {
+        final brand = extractLoanCardBrand(linkedCard.nickname);
+        final stmtDay = linkedCard.statementDay;
+        final String everyPhrase;
+        if (stmtDay != null) {
+          everyPhrase = stmtDay == kCardStatementLastDay
+              ? 'every last day'
+              : 'every ${formatBillOrdinal(stmtDay.clamp(1, 31))}';
+        } else {
+          everyPhrase = lastDay ? 'every last day' : 'every $ord';
+        }
+        return 'On your $brand bill, $everyPhrase. You pay it, then tick it.';
+      }
       final brand = extractLoanCardBrand(lender);
       final everyPhrase = lastDay ? 'every last day' : 'every $ord';
       return 'On your $brand bill, $everyPhrase. You pay it, then tick it.';
@@ -125,12 +183,27 @@ String formatNextEmiCountdown(int daysFromToday) {
   return 'In $daysFromToday days';
 }
 
-/// Formats the `"Pays from"` detail row value (`V3.4g` item 4 & Phase 4
-/// decision 5: account names/numbers wait for Phase 5; show only the style text).
-String formatLoanPaysFromValue(V3LoanPaymentStyle style) {
+/// Formats the `"Pays from"` detail row value (`V3.4g` item 4 & `V3.5d` item 2:
+/// shows `"Bank ··7781, auto-debit"` / `"Bank ··7781, by you"` when a bank
+/// account is set, and the style text `"Auto-debit"` / `"By you"` /
+/// `"Card bill, by you"` when not).
+String formatLoanPaysFromValue(
+  V3LoanPaymentStyle style, {
+  LocalAccount? linkedAccount,
+}) {
+  final hasBank = linkedAccount != null &&
+      AccountKind.tryFromWire(linkedAccount.kind) == AccountKind.bank;
+  final bankLabel = hasBank
+      ? formatAccountDisplayLabel(
+          nickname: linkedAccount.nickname,
+          last4: linkedAccount.last4,
+        )
+      : null;
   return switch (style) {
-    V3LoanPaymentStyle.bankAutoDebit => 'Auto-debit',
-    V3LoanPaymentStyle.paidByYou => 'By you',
+    V3LoanPaymentStyle.bankAutoDebit =>
+      bankLabel != null ? '$bankLabel, auto-debit' : 'Auto-debit',
+    V3LoanPaymentStyle.paidByYou =>
+      bankLabel != null ? '$bankLabel, by you' : 'By you',
     V3LoanPaymentStyle.cardEmi => 'Card bill, by you',
   };
 }
@@ -232,9 +305,13 @@ class V3LoanNextEmiData {
   /// `"Reminder on Sun 8 Nov"` (`dueDate - remindDaysBefore`).
   final String reminderLabel;
 
-  /// Card EMI reminder line (`"Pay your Amex bill by then."`, `486:19212`);
-  /// `null` for bank and merchant loans (`"Keep it in Bank ··7781 by then"`
-  /// waits for Phase 5 per `V3.4g` item 2).
+  /// Payment reminder line (`V3.5d` item 3):
+  /// - Auto-debit bank/merchant loan with a linked bank account (`486:19272`):
+  ///   `"Keep it in Bank ··7781 by then."` (`null` when unlinked).
+  /// - Card EMI (`486:19212`):
+  ///   `"Pay your Amex bill by then."` (using the linked card's nickname when
+  ///   linked, or `lender` when unlinked).
+  /// - Bank/merchant loan paid by you (`486:18995`): `null`.
   final String? styleLine;
 
   const V3LoanNextEmiData({
@@ -335,6 +412,7 @@ class V3LoanHistoryRow {
 @immutable
 class V3LoanPageViewData {
   final LoanSummaryItem loan;
+  final LocalAccount? linkedAccount;
   final V3LoanPaymentStyle paymentStyle;
   final DateTime today;
   final String currencySymbol;
@@ -377,6 +455,7 @@ class V3LoanPageViewData {
 
   V3LoanPageViewData({
     required this.loan,
+    this.linkedAccount,
     required this.paymentStyle,
     required this.today,
     required this.currencySymbol,
@@ -409,6 +488,7 @@ class V3LoanPageViewData {
       identical(this, other) ||
       other is V3LoanPageViewData &&
           loan == other.loan &&
+          linkedAccount == other.linkedAccount &&
           paymentStyle == other.paymentStyle &&
           today == other.today &&
           currencySymbol == other.currencySymbol &&
@@ -429,6 +509,7 @@ class V3LoanPageViewData {
   @override
   int get hashCode => Object.hash(
         loan,
+        linkedAccount,
         paymentStyle,
         today,
         currencySymbol,
@@ -448,11 +529,12 @@ class V3LoanPageViewData {
       );
 }
 
-/// Computes the complete [V3LoanPageViewData] for [subscription] (`V3.4g`),
-/// returning `null` if [subscription] is not a loan.
+/// Computes the complete [V3LoanPageViewData] for [subscription] (`V3.4g` &
+/// `V3.5d` items 2–3), returning `null` if [subscription] is not a loan.
 V3LoanPageViewData? computeLoanPageViewData({
   required LocalSubscription subscription,
   Iterable<LocalCommitmentPayment> payments = const <LocalCommitmentPayment>[],
+  Iterable<LocalAccount> accounts = const <LocalAccount>[],
   required DateTime now,
   CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
   String partnerName = 'Ancy',
@@ -475,7 +557,26 @@ V3LoanPageViewData? computeLoanPageViewData({
     loanType: loan.loanType,
     markedHow: loan.markedHow,
   );
-  final headerSubtitle = formatLoanHeaderSubtitle(loan);
+
+  LocalAccount? linkedAccount;
+  final rawAccRef = subscription.accountRef?.trim();
+  if (rawAccRef != null && rawAccRef.isNotEmpty) {
+    final expectedKind = style == V3LoanPaymentStyle.cardEmi
+        ? AccountKind.card
+        : AccountKind.bank;
+    for (final acc in accounts) {
+      if (acc.id == rawAccRef &&
+          AccountKind.tryFromWire(acc.kind) == expectedKind) {
+        linkedAccount = acc;
+        break;
+      }
+    }
+  }
+
+  final headerSubtitle = formatLoanHeaderSubtitle(
+    loan,
+    linkedAccount: linkedAccount,
+  );
 
   final heroSubline = loan.isClosed
       ? formatClosedLoanStatusLine(loan.closedHow)
@@ -483,6 +584,8 @@ V3LoanPageViewData? computeLoanPageViewData({
           style: style,
           dueDay: loan.dueDay,
           lender: loan.lender,
+          linkedCard:
+              style == V3LoanPaymentStyle.cardEmi ? linkedAccount : null,
         );
 
   final startMonthCaps = formatLoanMonthFullYear(loan.firstEmiMonth).toUpperCase();
@@ -563,9 +666,20 @@ V3LoanPageViewData? computeLoanPageViewData({
         candidateDate.month,
         candidateDate.day - remindDays,
       );
-      final cardStyleLine = style == V3LoanPaymentStyle.cardEmi
-          ? 'Pay your ${extractLoanCardBrand(loan.lender)} bill by then.'
-          : null;
+      final String? nextStyleLine;
+      switch (style) {
+        case V3LoanPaymentStyle.bankAutoDebit:
+          nextStyleLine = linkedAccount != null
+              ? 'Keep it in ${formatAccountDisplayLabel(nickname: linkedAccount.nickname, last4: linkedAccount.last4)} by then.'
+              : null;
+        case V3LoanPaymentStyle.paidByYou:
+          nextStyleLine = null;
+        case V3LoanPaymentStyle.cardEmi:
+          final cardName = linkedAccount != null
+              ? extractLoanCardBrand(linkedAccount.nickname)
+              : extractLoanCardBrand(loan.lender);
+          nextStyleLine = 'Pay your $cardName bill by then.';
+      }
 
       nextEmi = V3LoanNextEmiData(
         dueOn: candidateDueOn,
@@ -575,7 +689,7 @@ V3LoanPageViewData? computeLoanPageViewData({
         dateLabel: formatBillShortWeekdayDate(candidateDate),
         reminderLabel:
             'Reminder on ${formatBillShortWeekdayDate(reminderDate)}',
-        styleLine: cardStyleLine,
+        styleLine: nextStyleLine,
       );
     }
   }
@@ -691,7 +805,10 @@ V3LoanPageViewData? computeLoanPageViewData({
   final remindLabel = formatBillRemindMeLabel(
     subscription.remindDaysBefore ?? 2,
   );
-  final paysFromLabel = formatLoanPaysFromValue(style);
+  final paysFromLabel = formatLoanPaysFromValue(
+    style,
+    linkedAccount: linkedAccount,
+  );
   final interestVal = formatLoanInterestValue(
     isNoCost: loan.isNoCost,
     interestRate: subscription.interestRate,
@@ -712,13 +829,20 @@ V3LoanPageViewData? computeLoanPageViewData({
     final cleanOrder = subscription.orderNumber?.trim();
     final orderVal =
         (cleanOrder != null && cleanOrder.isNotEmpty) ? cleanOrder : null;
+    final cardRowValue = linkedAccount != null
+        ? formatAccountDisplayLabel(
+            nickname: linkedAccount.nickname,
+            last4: linkedAccount.last4,
+          )
+        : loan.lender;
 
     candidateRows.addAll(<V3LoanDetailRowSpec>[
       V3LoanDetailRowSpec(
         id: V3LoanDetailRowId.card,
         label: 'Card',
-        value: loan.lender,
-        useInlineMono: false,
+        value: cardRowValue,
+        useInlineMono: linkedAccount != null ||
+            (loan.lender != null && RegExp(r'\d').hasMatch(loan.lender!)),
         isReadOnly: isReadOnly,
       ),
       V3LoanDetailRowSpec(
@@ -793,7 +917,7 @@ V3LoanPageViewData? computeLoanPageViewData({
         id: V3LoanDetailRowId.paysFrom,
         label: 'Pays from',
         value: paysFromLabel,
-        useInlineMono: false,
+        useInlineMono: linkedAccount != null,
         isReadOnly: isReadOnly,
       ),
       V3LoanDetailRowSpec(
@@ -851,6 +975,7 @@ V3LoanPageViewData? computeLoanPageViewData({
 
   return V3LoanPageViewData(
     loan: loan,
+    linkedAccount: linkedAccount,
     paymentStyle: style,
     today: today,
     currencySymbol: currencySymbol,

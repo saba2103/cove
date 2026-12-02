@@ -12,6 +12,7 @@ import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../accounts/account_providers.dart';
 import '../add/v3_add.dart';
 import '../bills/v3_bill_pickers.dart'
     show V3BillRemindMeSheet, V3BillWhoPaysSheet;
@@ -53,19 +54,20 @@ import 'v3_loan_sheet.dart';
 ///    EMI tick-bar (`AUG 2025` .. `JUL 2030`, with `good` paid, `burnt` missed,
 ///    `ghost` remaining), and `"LEFT TO PAY"` + `"Paid so far"` stats.
 /// 2. **`"Next EMI"`**: `"In 20 days"`, due date (`"Tue 10 Nov"`),
-///    `"Reminder on Sun 8 Nov"`, Card EMI style line (`"Pay your Amex bill by then."`;
-///    `"Keep it in Bank ··7781 by then."` omitted until Phase 5), and quiet
-///    `"Paid already? Mark it paid →"` (`V3.4i` sheet callback, or direct
-///    `V3.4a` mark-paid + `3.2 s` `Undo` toast until `V3.4i` lands).
+///    `"Reminder on Sun 8 Nov"`, style reminder line (`"Keep it in Bank ··7781 by then."`
+///    for linked auto-debit loans; `"Pay your Amex bill by then."` for Card EMIs),
+///    and quiet `"Paid already? Mark it paid →"` (`V3.4i` sheet callback, or
+///    direct `V3.4a` mark-paid + `3.2 s` `Undo` toast).
 /// 3. **`"Paid"` (`Newest first`)**: up to 3 rows (`"10 Oct"` + green `"Paid"`
 ///    or burnt `"Missed"`), and `"All 15 EMIs →"` opening [V3LoanAllEmisPage].
 /// 4. **`"Details"` (`Edit anytime`)**:
-///    - Bank / Merchant: `Lender`, `Pays from` (`"Auto-debit"` / `"By you"`),
-///      `Who pays`, `Remind me`, `Loan account` (`••3391` / `Add`),
+///    - Bank / Merchant: `Lender`, `Pays from` (`"Bank ··7781, auto-debit"` /
+///      `"Bank ··7781, by you"` when linked; `"Auto-debit"` / `"By you"` when
+///      unlinked), `Who pays`, `Remind me`, `Loan account` (`••3391` / `Add`),
 ///      `Loan amount` (`Add`), `Interest rate` (`Add`).
-///    - Card EMI: `Card` (`"Amex card"` without Phase 5 account last-4),
-///      `Pays from` (`"Card bill, by you"`), `Who pays`, `Remind me`,
-///      `Bought for`, `Interest` (`"No-cost"`), `Order number`.
+///    - Card EMI: `Card` (`"HDFC Regalia ··4521"` when linked; `"Amex card"`
+///      when unlinked), `Pays from` (`"Card bill, by you"`), `Who pays`,
+///      `Remind me`, `Bought for`, `Interest` (`"No-cost"`), `Order number`.
 ///    Each row opens a picker or text sheet and writes through
 ///    [CommitmentsController.editCommitment] with sync + `Undo`; `"Close it early →"`
 ///    at the foot pre-selects this loan in [v3CloseEarlyPickedIdsProvider] and
@@ -443,14 +445,12 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
 
     switch (row.id) {
       case V3LoanDetailRowId.lender:
-      case V3LoanDetailRowId.card:
-        final isCard = row.id == V3LoanDetailRowId.card;
         final res = await V3LoanTextFieldSheet.show(
           context: context,
-          title: isCard ? 'Card' : 'Lender',
-          capsLabel: isCard ? 'CARD' : 'LENDER',
+          title: 'Lender',
+          capsLabel: 'LENDER',
           initialValue: data.loan.lender,
-          hintText: isCard ? 'Amex card' : 'SBI',
+          hintText: 'SBI',
         );
         if (res == null || !context.mounted) return;
         final nextVal = res.value?.trim();
@@ -464,22 +464,63 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
         if (!context.mounted) return;
         _showToast(context, message: 'Changes saved', onUndo: mut.undo);
 
+      case V3LoanDetailRowId.card:
+        final toastHost =
+            V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+        final res = await V3LoanTextFieldSheet.showCardPicker(
+          context: context,
+          initialLender: data.loan.lender,
+          initialAccountRef: sub.accountRef,
+          toastHost: toastHost,
+        );
+        if (res == null || !context.mounted) return;
+        final nextLender = res.value.text?.trim();
+        final nextAccRef = res.value.accountRef?.trim();
+        final curAccRef = sub.accountRef?.trim();
+        final lenderSame = (nextLender ?? '') == (data.loan.lender ?? '');
+        final accSame = (nextAccRef ?? '') == (curAccRef ?? '');
+        if (lenderSame && accSame) return;
+        final mut = await controller.editCommitment(
+          id: sub.id,
+          lender: nextLender,
+          clearLender: nextLender == null || nextLender.isEmpty,
+          accountRef: nextAccRef,
+          clearAccountRef:
+              (nextAccRef == null || nextAccRef.isEmpty) &&
+              curAccRef != null &&
+              curAccRef.isNotEmpty,
+          nowOverride: now,
+        );
+        if (!context.mounted) return;
+        _showToast(context, message: 'Changes saved', onUndo: mut.undo);
+
       case V3LoanDetailRowId.paysFrom:
-        final pickedHow = await V3LoanHowPaidSheet.show(
+        final toastHost =
+            V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+        final picked = await V3LoanHowPaidSheet.showWithAccount(
           context: context,
           loanType: data.loan.loanType,
           initialMarkedHow: data.loan.markedHow,
+          initialAccountRef: sub.accountRef,
           dueDay: data.loan.dueDay,
           lender: data.loan.lender,
+          toastHost: toastHost,
         );
-        if (pickedHow == null ||
-            pickedHow == data.loan.markedHow ||
-            !context.mounted) {
+        if (picked == null || !context.mounted) return;
+        final nextAccRef = picked.accountRef?.trim();
+        final curAccRef = sub.accountRef?.trim();
+        if (picked.markedHow == data.loan.markedHow &&
+            (nextAccRef ?? '') == (curAccRef ?? '')) {
           return;
         }
         final mut = await controller.editCommitment(
           id: sub.id,
-          markedHow: pickedHow,
+          markedHow: picked.markedHow,
+          accountRef: nextAccRef,
+          clearAccountRef:
+              (nextAccRef == null || nextAccRef.isEmpty) &&
+              curAccRef != null &&
+              curAccRef.isNotEmpty,
           nowOverride: now,
         );
         if (!context.mounted) return;
@@ -775,6 +816,7 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
   Widget _buildScaffold(BuildContext hostContext) {
     final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
     final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+    final accounts = ref.watch(v3FilteredAccountsProvider);
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final viewerRole = ref.watch(v3ViewerCommitmentRoleProvider);
@@ -859,6 +901,7 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
     final data = computeLoanPageViewData(
       subscription: resolvedSub,
       payments: payments,
+      accounts: accounts,
       now: now,
       viewerRole: viewerRole,
       partnerName: partnerName,
@@ -1800,10 +1843,16 @@ class _V3LoanNextEmiSection extends StatelessWidget {
           ),
         ),
         if (nextEmi.styleLine != null) ...[
-          Text(
-            nextEmi.styleLine!,
+          V3InlineMonoText(
             key: V3LoanPage.nextEmiStyleLineKey,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            text: nextEmi.styleLine!,
+            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.secondary.copyWith(
+              fontFamily: V3Text.monoFamily,
+              fontWeight: FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: V3Colors.graphite,
+            ),
           ),
         ],
         Align(

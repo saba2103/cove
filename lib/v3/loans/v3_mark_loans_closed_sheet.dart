@@ -9,6 +9,9 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/notifications/notification_controller.dart';
 import '../../features/profile/preferences_controller.dart';
+import '../../sync/db/app_database.dart';
+import '../accounts/account_maths.dart';
+import '../accounts/account_providers.dart';
 import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
@@ -164,8 +167,9 @@ extension _FindMarkLoansClosedState on BuildContext {
 ///   loan row opens inline numeric editing for each loan's real payoff figure,
 ///   updating the top total live.
 /// - `"Closed on"` row (`"Today, 21 Oct"` + `>`), opening the v3 date picker.
-/// - **Phase 5 omission (`486:19693`)**: `"Paid from · Bank ••7781"` is left out
-///   until Phase 5 (`Accounts and cards`).
+/// - **`"Paid from · Bank ··7781"` (`V3.5d` item 4)**: shown per loan when that
+///   loan has a linked account (`loan.subscription.accountRef`), and omitted
+///   when unlinked. The sheet controls and closing logic do not change.
 /// - Side-by-side `"Mark closed"` (burnt) and `"Not yet"` (white), plus
 ///   `"From November, ₹12,000 more stays with you every month."`
 class V3MarkLoansClosedSheet extends ConsumerStatefulWidget {
@@ -208,6 +212,9 @@ class V3MarkLoansClosedSheet extends ConsumerStatefulWidget {
 
   static ValueKey<String> loanRowKey(String subscriptionId) =>
       ValueKey<String>('v3_mark_loans_closed_row_$subscriptionId');
+
+  static ValueKey<String> loanPaidFromKey(String subscriptionId) =>
+      ValueKey<String>('v3_mark_loans_closed_paid_from_$subscriptionId');
 
   static ValueKey<String> loanAmountInputKey(String subscriptionId) =>
       ValueKey<String>('v3_mark_loans_closed_input_$subscriptionId');
@@ -500,6 +507,7 @@ class _V3MarkLoansClosedSheetState
   Widget _buildLoanPayoffRow({
     required BuildContext context,
     required LoanSummaryItem loan,
+    required LocalAccount? linkedAccount,
     required bool isFirst,
     required String currencySymbol,
   }) {
@@ -509,6 +517,9 @@ class _V3MarkLoansClosedSheetState
     final rowTitle = (cleanLender != null && cleanLender.isNotEmpty)
         ? '${loan.subscription.name} · $cleanLender'
         : loan.subscription.name;
+    final paidFromText = linkedAccount == null
+        ? null
+        : 'Paid from · ${formatAccountDisplayLabel(nickname: linkedAccount.nickname, last4: linkedAccount.last4)}';
 
     final parsedAmt = _parsePayoffFor(id) ?? 0.0;
     final focusNode = _focusNodes[id]!;
@@ -523,6 +534,26 @@ class _V3MarkLoansClosedSheetState
       ),
       monoStyle: V3Text.monoAmount.copyWith(color: V3Colors.ink),
     );
+
+    final Widget bodyWidget = paidFromText == null
+        ? titleWidget
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              titleWidget,
+              const SizedBox(height: V3Space.xxs),
+              V3InlineMonoText(
+                key: V3MarkLoansClosedSheet.loanPaidFromKey(id),
+                text: paidFromText,
+                proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                monoStyle: V3Text.monoSmall.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
+              ),
+            ],
+          );
 
     final Widget trailingWidget;
     if (_editingPayoffs) {
@@ -601,13 +632,13 @@ class _V3MarkLoansClosedSheetState
             allowStack: true,
             trailingGap: V3Space.sheetTopPadding,
             stackGap: V3Space.xs,
-            body: titleWidget,
+            body: bodyWidget,
             trailing: trailingWidget,
           )
         : Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(child: titleWidget),
+              Expanded(child: bodyWidget),
               const SizedBox(width: V3Space.sheetTopPadding),
               trailingWidget,
             ],
@@ -618,6 +649,7 @@ class _V3MarkLoansClosedSheetState
       currencySymbol,
       compact: false,
     );
+    final spokenPaidFrom = paidFromText == null ? '' : ', $paidFromText';
 
     final innerContent = Column(
       mainAxisSize: MainAxisSize.min,
@@ -652,7 +684,8 @@ class _V3MarkLoansClosedSheetState
       button: true,
       enabled: !_busy,
       onTap: () => _openInlinePayoffEditor(focusLoanId: id),
-      label: '$rowTitle, $formattedSpoken. Tap to change amount paid.',
+      label:
+          '$rowTitle$spokenPaidFrom, $formattedSpoken. Tap to change amount paid.',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -667,6 +700,10 @@ class _V3MarkLoansClosedSheetState
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final currencySymbol = ref.watch(currencyPreferenceProvider).symbol;
+    final accounts = ref.watch(v3FilteredAccountsProvider);
+    final accountsById = <String, LocalAccount>{
+      for (final acc in accounts) acc.id: acc,
+    };
     final today = _resolveToday();
 
     final count = widget.pickedLoans.length;
@@ -774,14 +811,23 @@ class _V3MarkLoansClosedSheetState
             ],
             const SizedBox(height: V3Space.pageMargin),
             for (var i = 0; i < widget.pickedLoans.length; i++)
-              _buildLoanPayoffRow(
-                context: context,
-                loan: widget.pickedLoans[i],
-                isFirst: i == 0,
-                currencySymbol: currencySymbol,
+              Builder(
+                builder: (context) {
+                  final loan = widget.pickedLoans[i];
+                  final rawRef = loan.subscription.accountRef?.trim();
+                  final linked = (rawRef != null && rawRef.isNotEmpty)
+                      ? accountsById[rawRef]
+                      : null;
+                  return _buildLoanPayoffRow(
+                    context: context,
+                    loan: loan,
+                    linkedAccount: linked,
+                    isFirst: i == 0,
+                    currencySymbol: currencySymbol,
+                  );
+                },
               ),
-            // `Closed on` row (`486:19689`; `"Paid from · Bank ••7781"` `486:19693`
-            // is intentionally omitted until Phase 5).
+            // `Closed on` row (`486:19689`).
             Semantics(
               key: V3MarkLoansClosedSheet.closedOnRowKey,
               container: true,

@@ -1549,7 +1549,8 @@ class CommitmentsController {
   /// - Validates `amount > 0`, `dueDay` in `1..31`, `remindDaysBefore` in `0..7`,
   ///   loan tenure `1..360`, `paidInstallments <= totalInstallments`, and
   ///   `loanAccountLast4` (`<= 4` digits).
-  /// - Leaves `accountRef` `null` until Phase 5.
+  /// - Writes optional `accountRef` (`LocalAccounts.id`, schema v18) when linked,
+  ///   or `null` when unlinked.
   /// - For loans with `paidInstallments > 0`, writes `N` inferred
   ///   [LocalCommitmentPayments] rows (`source = 'inferred'`).
   /// - Emits strictly **one** `subscription_added` outbox event when shared, or

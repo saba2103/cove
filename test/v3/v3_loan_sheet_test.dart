@@ -366,9 +366,9 @@ void main() {
           findsOneWidget,
         );
 
-        // Phase 5 omissions (`PAID FROM`, `+ Add account`, `Keep ₹... in Bank`):
-        expect(find.text('PAID FROM'), findsNothing);
-        expect(find.text('+ Add account'), findsNothing);
+        // Phase 5 (`V3.5d`) `PAID FROM` & `+ Add account` are enabled while `Keep ₹... in Bank` stays off the sheet:
+        expect(find.text('PAID FROM'), findsOneWidget);
+        expect(find.text('+ Add account'), findsOneWidget);
         expect(find.textContaining('Keep ₹', findRichText: true), findsNothing);
 
         // Enter Car loan, ₹18,465, SBI:
