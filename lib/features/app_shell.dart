@@ -10,6 +10,7 @@ import '../core/widgets/cove_web_sidebar.dart';
 import '../sync/pending_delete_service.dart';
 import '../sync/providers/active_home_provider.dart';
 import '../sync/providers/cove_sync_providers.dart';
+import '../v3/accounts/v3_accounts_and_cards_page.dart';
 import '../v3/add/v3_add.dart';
 import '../v3/bills/v3_bills_page.dart';
 import '../v3/loans/v3_loans_page.dart';
@@ -342,6 +343,7 @@ class _AppShellState extends ConsumerState<AppShell>
     var shouldPushV3Spends = false;
     var shouldPushV3Bills = false;
     var shouldPushV3Loans = false;
+    var shouldPushV3Accounts = false;
     var shouldPushLegacyLoans = false;
     setState(() {
       _lastBackPressed = null;
@@ -397,6 +399,13 @@ class _AppShellState extends ConsumerState<AppShell>
         case 'profile':
           _v3Place = V3NavPlace.more;
           _v3DeepLinkDestination = null;
+          break;
+        case 'accounts':
+          if (isV3Shell) {
+            _v3Place = V3NavPlace.more;
+            _v3DeepLinkDestination = null;
+            shouldPushV3Accounts = true;
+          }
           break;
         case 'more':
           if (isV3Shell) {
@@ -462,6 +471,15 @@ class _AppShellState extends ConsumerState<AppShell>
       Navigator.of(context).popUntil((route) => route.isFirst);
       unawaited(
         V3LoansPage.push(
+          context,
+          onSelectNavPlace: _handleV3PlaceSelect,
+        ),
+      );
+    }
+    if (shouldPushV3Accounts && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(
+        V3AccountsAndCardsPage.push(
           context,
           onSelectNavPlace: _handleV3PlaceSelect,
         ),

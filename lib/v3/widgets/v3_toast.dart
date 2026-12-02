@@ -21,9 +21,13 @@ export '../../core/widgets/cove_toast.dart' show CoveToastEntry;
 ///   WCAG 2.2.1 extension + focus pause), with v3's `3.2s` ([V3Motion.toast])
 ///   default timeout.
 class V3Toast extends StatefulWidget {
+  static const ValueKey<String> messageTapKey =
+      ValueKey<String>('v3_toast_message_tap');
+
   final String message;
   final String undoLabel;
   final VoidCallback? onUndo;
+  final VoidCallback? onMessageTap;
   final ValueChanged<bool>? onFocusChanged;
 
   const V3Toast({
@@ -31,6 +35,7 @@ class V3Toast extends StatefulWidget {
     required this.message,
     this.undoLabel = 'Undo',
     this.onUndo,
+    this.onMessageTap,
     this.onFocusChanged,
   });
 
@@ -60,14 +65,33 @@ class _V3ToastState extends State<V3Toast> {
   Widget build(BuildContext context) {
     final hasUndo = widget.onUndo != null;
     final isScaled = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
-    final insetPillVertically = hasUndo && !isScaled;
+    final insetPillVertically =
+        (hasUndo || widget.onMessageTap != null) && !isScaled;
     const hitVerticalOverhang =
         (V3Size.minTapTarget - V3Size.toastHeight) / 2.0;
 
-    final messageText = Text(
+    final rawMessageText = Text(
       widget.message,
       style: V3Text.secondary.copyWith(color: V3Colors.paper),
     );
+    final Widget messageText = widget.onMessageTap == null
+        ? rawMessageText
+        : GestureDetector(
+            key: V3Toast.messageTapKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onMessageTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: V3Size.minTapTarget,
+                minHeight: V3Size.minTapTarget,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: 1.0,
+                child: rawMessageText,
+              ),
+            ),
+          );
 
     Widget foreground;
     if (isScaled && hasUndo) {
@@ -334,6 +358,13 @@ class V3ToastHostState extends State<V3ToastHost> {
                         ? null
                         : () {
                             final cb = entry.onUndo!;
+                            dismiss();
+                            cb();
+                          },
+                    onMessageTap: entry.onMessageTap == null
+                        ? null
+                        : () {
+                            final cb = entry.onMessageTap!;
                             dismiss();
                             cb();
                           },

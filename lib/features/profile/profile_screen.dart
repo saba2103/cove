@@ -17,7 +17,9 @@ import '../../core/widgets/cove_toggle_switch.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/pairing_qr_view.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../v3/accounts/v3_accounts_and_cards_page.dart';
 import '../../v3/shell/v3_shell_flag.dart';
+import '../../v3/widgets/v3_icons.dart';
 import '../auth/auth_controller.dart';
 import '../backup/drive_backup_controller.dart';
 import '../backup/drive_backup_section.dart';
@@ -50,6 +52,9 @@ import 'user_profile_controller.dart';
 /// 3. Six sections as [CoveRow] lists:
 ///    Preferences · Notifications · Backup & restore · Household · About Cove · Account.
 class ProfileScreen extends ConsumerWidget {
+  static const ValueKey<String> accountsAndCardsRowKey =
+      ValueKey<String>('v3_more_accounts_and_cards_row');
+
   final UserProfileState? initialProfile;
   final LocalHome? initialHome;
   final List<LocalHome>? initialHomes;
@@ -156,6 +161,49 @@ class ProfileScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (isV3Shell) ...[
+                        _buildSectionCard(
+                          cv: cv,
+                          children: [
+                            CoveRow(
+                              key: accountsAndCardsRowKey,
+                              leading: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: cv.surfaceRow,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: cv.lineHairline,
+                                    width: _kBorderWidth,
+                                  ),
+                                ),
+                                child: SizedBox(
+                                  width: CoveSize.avatarRow,
+                                  height: CoveSize.avatarRow,
+                                  child: Center(
+                                    child: V3Icons.of(
+                                      V3IconKey.card,
+                                      size: _kIconSize,
+                                      color: cv.accentText,
+                                      excludeFromSemantics: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              title: 'Accounts and cards',
+                              subtitle:
+                                  'Which card statements are due, and what should stay in each account?',
+                              isLast: true,
+                              trailing: Icon(
+                                Icons.chevron_right_rounded,
+                                size: _kIconSize,
+                                color: cv.textSecondary,
+                              ),
+                              onTap: () => openAccountsAndCardsPage(context),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: CoveSpace.section),
+                      ],
                       // 2. The user alone in the first card — their own avatar, not `both`
                       _buildUserCard(
                         context: context,

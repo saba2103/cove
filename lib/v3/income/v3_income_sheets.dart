@@ -9,7 +9,9 @@ import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../accounts/account_maths.dart';
+import '../accounts/account_providers.dart';
 import '../accounts/v3_account_chips.dart';
+import '../accounts/v3_accounts_and_cards_page.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
@@ -971,6 +973,8 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_edit_salary_marked_manual');
   static const ValueKey<String> accountChipsKey =
       ValueKey<String>('v3_edit_salary_account_chips');
+  static const ValueKey<String> openLinkedAccountRowKey =
+      ValueKey<String>('v3_edit_salary_open_linked_account_row');
   static const ValueKey<String> whoseRowKey =
       ValueKey<String>('v3_edit_salary_whose_row');
   static const ValueKey<String> newAmountFromRowKey =
@@ -1518,6 +1522,46 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
               setState(() => _accountRef = nextAccountId);
             },
           ),
+          if (_accountRef != null && widget.initialRawAmountOverride == null)
+            Builder(
+              builder: (rowContext) {
+                final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
+                if (acc == null) return const SizedBox.shrink();
+                final accLabel = formatAccountDisplayLabel(
+                  nickname: acc.nickname,
+                  last4: acc.last4,
+                );
+                return Padding(
+                  padding: const EdgeInsets.only(top: V3Space.gridGap),
+                  child: V3IncomeActionRow(
+                    rowKey: V3EditSalarySheet.openLinkedAccountRowKey,
+                    label: 'Goes into',
+                    valueText: accLabel,
+                    showTopBorder: true,
+                    onTap: () {
+                      final rootContext =
+                          widget.hostContext ?? Navigator.of(rowContext).context;
+                      final targetId = acc.id;
+                      if (widget.onClose != null) {
+                        widget.onClose!(false);
+                      } else if (Navigator.of(rowContext).canPop()) {
+                        Navigator.of(rowContext).pop(false);
+                      }
+                      if (rootContext.mounted) {
+                        unawaited(
+                          openAccountPage(
+                            rootContext,
+                            targetId,
+                            fallbackKind: AccountKind.bank,
+                            fallbackAccount: acc,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                );
+              },
+            ),
           const SizedBox(height: V3Space.gridGap),
           V3IncomeActionRow(
             rowKey: V3EditSalarySheet.whoseRowKey,
@@ -1685,6 +1729,8 @@ class V3EditOneTimeIncomeSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_edit_one_time_came_in_on_row');
   static const ValueKey<String> accountChipsKey =
       ValueKey<String>('v3_edit_one_time_account_chips');
+  static const ValueKey<String> openLinkedAccountRowKey =
+      ValueKey<String>('v3_edit_one_time_open_linked_account_row');
   static const ValueKey<String> saveButtonKey =
       ValueKey<String>('v3_edit_one_time_save_button');
   static const ValueKey<String> deleteButtonKey =
@@ -1963,6 +2009,46 @@ class _V3EditOneTimeIncomeSheetState
               setState(() => _accountRef = nextAccountId);
             },
           ),
+          if (_accountRef != null)
+            Builder(
+              builder: (rowContext) {
+                final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
+                if (acc == null) return const SizedBox.shrink();
+                final accLabel = formatAccountDisplayLabel(
+                  nickname: acc.nickname,
+                  last4: acc.last4,
+                );
+                return Padding(
+                  padding: const EdgeInsets.only(top: V3Space.gridGap),
+                  child: V3IncomeActionRow(
+                    rowKey: V3EditOneTimeIncomeSheet.openLinkedAccountRowKey,
+                    label: 'Goes into',
+                    valueText: accLabel,
+                    showTopBorder: true,
+                    onTap: () {
+                      final rootContext =
+                          widget.hostContext ?? Navigator.of(rowContext).context;
+                      final targetId = acc.id;
+                      if (widget.onClose != null) {
+                        widget.onClose!(false);
+                      } else if (Navigator.of(rowContext).canPop()) {
+                        Navigator.of(rowContext).pop(false);
+                      }
+                      if (rootContext.mounted) {
+                        unawaited(
+                          openAccountPage(
+                            rootContext,
+                            targetId,
+                            fallbackKind: AccountKind.bank,
+                            fallbackAccount: acc,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                );
+              },
+            ),
           const SizedBox(height: V3Space.xl),
           V3Button.primary(
             key: V3EditOneTimeIncomeSheet.saveButtonKey,

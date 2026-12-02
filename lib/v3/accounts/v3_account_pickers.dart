@@ -18,11 +18,13 @@ void showV3AccountToast({
   V3ToastHostState? toastHost,
   required String message,
   VoidCallback? onUndo,
+  VoidCallback? onMessageTap,
 }) {
   final entry = CoveToastEntry(
     message: message,
     undoLabel: 'Undo',
     onUndo: onUndo,
+    onMessageTap: onMessageTap,
   );
   final resolvedV3 = toastHost ??
       ((context != null && context.mounted)

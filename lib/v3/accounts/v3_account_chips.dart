@@ -14,6 +14,7 @@ import 'account_maths.dart';
 import 'account_providers.dart';
 import 'account_sheet_helpers.dart';
 import 'v3_account_sheets.dart';
+import 'v3_accounts_and_cards_page.dart';
 
 /// Paints a `1dp` dashed squircle border (`V3Radius.chip`) in [V3Colors.midMark]
 /// (`>= 3:1` WCAG 1.4.11 non-text contrast) for the trailing `"+ Add account"`
@@ -241,6 +242,14 @@ class V3AccountChips extends ConsumerWidget {
   /// (e.g. `Cash`, `Bank transfer`).
   final List<Widget> beforeAddAccountChips;
 
+  /// Whether saving a new account from `"+ Add account"` pushes that account's
+  /// detail page immediately (`V3.5e` item 5).
+  ///
+  /// Defaults to `onSelected == null` so standalone `"+ Add account"` chips open
+  /// the newly saved account page directly while form pickers (`onSelected != null`)
+  /// select the newly added chip inside the open form.
+  final bool? openAccountPageOnSave;
+
   final V3ToastHostState? toastHost;
 
   const V3AccountChips({
@@ -255,6 +264,7 @@ class V3AccountChips extends ConsumerWidget {
     this.onAddAccountOverride,
     this.leadingChips = const <Widget>[],
     this.beforeAddAccountChips = const <Widget>[],
+    this.openAccountPageOnSave,
     this.toastHost,
   });
 
@@ -299,6 +309,15 @@ class V3AccountChips extends ConsumerWidget {
     final addedKind = await _resolveAddedAccountKind(context, createdId);
     if (addedKind == null || place.acceptsKind(addedKind)) {
       onSelected?.call(createdId);
+    }
+
+    final shouldOpenPage = openAccountPageOnSave ?? (onSelected == null);
+    if (shouldOpenPage && context.mounted) {
+      await openAccountPage(
+        context,
+        createdId,
+        fallbackKind: addedKind ?? defaultKind,
+      );
     }
   }
 

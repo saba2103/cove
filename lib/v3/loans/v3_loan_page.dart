@@ -12,7 +12,9 @@ import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../accounts/account_maths.dart';
 import '../accounts/account_providers.dart';
+import '../accounts/v3_accounts_and_cards_page.dart';
 import '../add/v3_add.dart';
 import '../bills/v3_bill_pickers.dart'
     show V3BillRemindMeSheet, V3BillWhoPaysSheet;
@@ -780,6 +782,41 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
     );
 
     if (spec.isReadOnly) {
+      final canOpenLinkedAccountOnClosed = data.isClosed &&
+          data.linkedAccount != null &&
+          (spec.id == V3LoanDetailRowId.paysFrom ||
+              spec.id == V3LoanDetailRowId.card);
+      if (canOpenLinkedAccountOnClosed) {
+        final linked = data.linkedAccount!;
+        void openLinked() {
+          unawaited(
+            openAccountPage(
+              context,
+              linked.id,
+              fallbackKind: AccountKind.tryFromWire(linked.kind),
+              fallbackAccount: linked,
+              hasBottomNav: widget.hasBottomNav,
+              onSelectNavPlace: widget.onSelectNavPlace,
+            ),
+          );
+        }
+
+        return Semantics(
+          key: V3LoanPage.detailRowKey(spec.id),
+          container: true,
+          button: true,
+          enabled: true,
+          onTap: openLinked,
+          label: '${spec.label}, $displayValue',
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: openLinked,
+            child: rowContent,
+          ),
+        );
+      }
+
       return Semantics(
         key: V3LoanPage.detailRowKey(spec.id),
         container: true,

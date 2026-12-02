@@ -446,6 +446,223 @@ abstract final class V3AccountFixtures {
     );
   }
 
+  /// 12. **Stopped accounts** (`V3.5e` item 6): household with active banks and
+  /// cards plus a stopped bank (`Bank ··2290`) and a stopped card (`SBI card ··7342`).
+  static V3AccountFixture stoppedAccounts() {
+    final full = today();
+    final closedUtc = DateTime.utc(2026, 10, 20, 12, 0);
+    final updatedAccounts = full.accounts.map((acc) {
+      if (acc.id == V3AccountFixture.bank2290Id ||
+          acc.id == V3AccountFixture.cardSbiId) {
+        return acc.copyWith(
+          closedAt: Value<DateTime?>(closedUtc),
+          updatedAt: closedUtc,
+        );
+      }
+      return acc;
+    }).toList(growable: false);
+
+    return V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: updatedAccounts,
+      statementChecks: full.statementChecks,
+      expenses: full.expenses,
+      subscriptions: full.subscriptions,
+      payments: full.payments,
+      incomes: full.incomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+  }
+
+  /// 13. **Bank without income** (`V3.5e` items 1 & 3): `Bank ··7781` has its
+  /// `17` non-SIP auto-debits (`₹89,459`) and zero linked incomes (`isCovered == false`),
+  /// exercising the neutral hero subline on `Accounts and cards` and omitting
+  /// the salary subtitle on `Bank ··7781`.
+  static V3AccountFixture bankWithoutIncome() {
+    final full = today();
+    final unlinkedIncomes = full.incomes
+        .map((i) => i.copyWith(accountRef: const Value<String?>(null)))
+        .toList(growable: false);
+
+    return V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: full.accounts,
+      statementChecks: full.statementChecks,
+      expenses: full.expenses,
+      subscriptions: full.subscriptions,
+      payments: full.payments,
+      incomes: unlinkedIncomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+  }
+
+  /// 14. **Bank without auto-debits** (`V3.5e` item 1): active bank accounts
+  /// with zero linked auto-debits, omitting the `"KEEP IN <BANK>"` hero block
+  /// on `Accounts and cards`.
+  static V3AccountFixture bankWithoutAutoDebits() {
+    final full = today();
+    final updatedSubs = full.subscriptions.map((sub) {
+      if (sub.accountRef == V3AccountFixture.bank7781Id ||
+          sub.accountRef == V3AccountFixture.bank2290Id) {
+        return sub.copyWith(accountRef: const Value<String?>(null));
+      }
+      return sub;
+    }).toList(growable: false);
+
+    return V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: full.accounts,
+      statementChecks: full.statementChecks,
+      expenses: full.expenses,
+      subscriptions: updatedSubs,
+      payments: full.payments,
+      incomes: full.incomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+  }
+
+  /// 15. **Heavy performance fixture** (`V3.5e` item 7): `15` accounts and
+  /// cards (`5` bank accounts + `10` cards), `400` spends inside `HDFC Regalia`'s
+  /// active `13 Oct .. 12 Nov` cycle, and `60` card EMIs linked to `HDFC Regalia`.
+  static V3AccountFixture heavyPerformance() {
+    final full = today();
+    final createdUtc = DateTime.utc(2026, 6, 1, 9, 0);
+
+    final accounts = <LocalAccount>[
+      ...full.accounts,
+      // Add 3 more banks (total 5 banks) and 4 more cards (total 10 cards) = 15 total:
+      for (var i = 3; i <= 5; i++)
+        LocalAccount(
+          id: 'perf_bank_$i',
+          homeId: V3AccountFixture.homeId,
+          kind: AccountKind.bank.wireValue,
+          nickname: 'Bank $i',
+          last4: (7000 + i).toString(),
+          ownerUserId: i.isEven
+              ? V3AccountFixture.partnerUserId
+              : V3AccountFixture.viewerUserId,
+          statementDay: null,
+          dueDay: null,
+          topUpDay: kDefaultBankTopUpDay,
+          createdAt: createdUtc,
+          createdBy: V3AccountFixture.viewerUserId,
+          updatedAt: createdUtc,
+          closedAt: null,
+        ),
+      for (var i = 7; i <= 10; i++)
+        LocalAccount(
+          id: 'perf_card_$i',
+          homeId: V3AccountFixture.homeId,
+          kind: AccountKind.card.wireValue,
+          nickname: 'Card $i',
+          last4: (4000 + i).toString(),
+          ownerUserId: i.isEven
+              ? V3AccountFixture.partnerUserId
+              : V3AccountFixture.viewerUserId,
+          statementDay: (i + 5).clamp(1, 28),
+          dueDay: ((i + 25) % 28) + 1,
+          topUpDay: kDefaultBankTopUpDay,
+          createdAt: createdUtc,
+          createdBy: V3AccountFixture.viewerUserId,
+          updatedAt: createdUtc,
+          closedAt: null,
+        ),
+    ];
+
+    const categories = <String>[
+      'Eating out',
+      'Groceries',
+      'Home',
+      'Fuel',
+      'Health',
+      'Gifts',
+    ];
+    final extraSpends = List<LocalExpense>.generate(400, (index) {
+      final day = 13 + (index % 9); // 13..21 Oct inside `13 Oct .. 12 Nov` cycle
+      final hour = 8 + (index % 12);
+      final minute = index % 60;
+      final dt = DateTime(2026, 10, day, hour, minute);
+      return LocalExpense(
+        id: 'perf_spend_${index + 1}',
+        homeId: V3AccountFixture.homeId,
+        title: 'Perf spend ${index + 1}',
+        amount: 150.0 + (index % 50) * 10.0,
+        currency: 'INR',
+        paidBy: index.isEven
+            ? V3AccountFixture.viewerUserId
+            : V3AccountFixture.partnerUserId,
+        splitRatio: 0.5,
+        expenseDate: dt,
+        category: categories[index % categories.length],
+        paymentMethod: 'card',
+        accountRef: V3AccountFixture.cardRegaliaId,
+        isTransfer: false,
+        createdAt: dt,
+      );
+    }, growable: false);
+
+    // Replace existing k1 card EMIs with 60 deterministic card EMIs on k1:
+    final nonK1EmiSubs = full.subscriptions
+        .where(
+          (s) => !(s.accountRef == V3AccountFixture.cardRegaliaId &&
+              s.kind == CommitmentKind.loan.wireValue),
+        )
+        .toList(growable: false);
+
+    final perfCardEmis = List<LocalSubscription>.generate(60, (index) {
+      return LocalSubscription(
+        id: 'perf_card_emi_${index + 1}',
+        homeId: V3AccountFixture.homeId,
+        name: 'Appliance EMI ${index + 1}',
+        amount: 999.0 + (index % 20) * 100.0,
+        currency: 'INR',
+        billingCycle: 'monthly',
+        nextBillingDate: DateTime(2026, 11, 12),
+        category: 'Loan',
+        isActive: true,
+        isPrivate: false,
+        createdBy: V3AccountFixture.viewerUserId,
+        createdAt: DateTime.utc(2026, 5, 1),
+        paidBy: V3AccountFixture.viewerUserId,
+        financedThrough: 'HDFC Regalia',
+        totalInstallments: 12,
+        paidInstallments: 5,
+        kind: CommitmentKind.loan.wireValue,
+        loanType: CommitmentLoanType.cardEmi.wireValue,
+        lender: 'HDFC Regalia',
+        dueDay: 12,
+        markedHow: CommitmentMarkedHow.manual.wireValue,
+        whoPays: CommitmentWhoPays.you.wireValue,
+        remindDaysBefore: 2,
+        firstEmiMonth: '2026-06',
+        accountRef: V3AccountFixture.cardRegaliaId,
+      );
+    }, growable: false);
+
+    final nonK1CycleExpenses = full.expenses
+        .where((e) => e.accountRef != V3AccountFixture.cardRegaliaId)
+        .toList(growable: false);
+
+    return V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: accounts,
+      statementChecks: full.statementChecks,
+      expenses: <LocalExpense>[...nonK1CycleExpenses, ...extraSpends],
+      subscriptions: <LocalSubscription>[...nonK1EmiSubs, ...perfCardEmis],
+      payments: full.payments,
+      incomes: full.incomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // INTERNAL HOUSEHOLD BUILDER
   // ---------------------------------------------------------------------------

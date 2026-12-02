@@ -11,11 +11,13 @@ class CoveToastEntry {
   final String message;
   final String undoLabel;
   final VoidCallback? onUndo;
+  final VoidCallback? onMessageTap;
 
   const CoveToastEntry({
     required this.message,
     this.undoLabel = 'Undo',
     this.onUndo,
+    this.onMessageTap,
   });
 }
 

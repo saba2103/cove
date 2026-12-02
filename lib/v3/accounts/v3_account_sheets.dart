@@ -26,6 +26,7 @@ import 'account_maths.dart';
 import 'account_providers.dart';
 import 'account_sheet_helpers.dart';
 import 'v3_account_pickers.dart';
+import 'v3_accounts_and_cards_page.dart';
 
 extension _FindAccountShellState on BuildContext {
   V3AccountSheetShellState? findAccountShellState() {
@@ -147,6 +148,7 @@ Future<String?> openAddAccount(
   AccountKind? kind,
   V3AddAccountDraft? initialDraft,
   V3ToastHostState? toastHost,
+  bool openPageOnSave = false,
 }) async {
   final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -171,6 +173,17 @@ Future<String?> openAddAccount(
     return null;
   }
 
+  void openCreatedAccountPage() {
+    if (!context.mounted) return;
+    unawaited(
+      openAccountPage(
+        context,
+        completion.accountId,
+        fallbackKind: completion.kind,
+      ),
+    );
+  }
+
   final offer = completion.mutation.emiLinkOffer;
   if (offer != null && offer.count > 0 && context.mounted) {
     final shouldLink = await V3EmiLinkOfferSheet.show(
@@ -192,7 +205,15 @@ Future<String?> openAddAccount(
           cardNickname: completion.nickname,
         ),
         onUndo: () => unawaited(batch.undo()),
+        onMessageTap: openPageOnSave ? null : openCreatedAccountPage,
       );
+      if (openPageOnSave && context.mounted) {
+        await openAccountPage(
+          context,
+          completion.accountId,
+          fallbackKind: completion.kind,
+        );
+      }
       return completion.accountId;
     }
   }
@@ -205,7 +226,16 @@ Future<String?> openAddAccount(
       last4: completion.last4,
     ),
     onUndo: () => unawaited(completion.mutation.undo()),
+    onMessageTap: openPageOnSave ? null : openCreatedAccountPage,
   );
+
+  if (openPageOnSave && context.mounted) {
+    await openAccountPage(
+      context,
+      completion.accountId,
+      fallbackKind: completion.kind,
+    );
+  }
 
   return completion.accountId;
 }

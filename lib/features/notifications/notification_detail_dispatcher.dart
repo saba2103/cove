@@ -4,9 +4,13 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../../v3/accounts/account_data.dart';
+import '../../v3/accounts/account_label_format.dart';
+import '../../v3/accounts/v3_accounts_and_cards_page.dart';
 import '../../v3/commitments/v3_did_you_pay_sheet.dart';
 import '../../v3/home/v3_home_actions.dart';
 import '../../v3/shell/v3_shell.dart';
+import '../app_shell.dart';
 import '../auth/auth_controller.dart';
 import '../calendar/calendar_event_form_sheet.dart';
 import '../expenses/expense_detail_sheet.dart';
@@ -79,6 +83,54 @@ class NotificationDetailDispatcher {
       if (isBatch) {
         return;
       }
+    }
+
+    final rawAccountId = rawPayload?['account_id'] as String?;
+    final eventType = payload.eventType.isNotEmpty
+        ? payload.eventType
+        : (rawPayload?['event_type'] as String?);
+    final isAccountNotification =
+        (rawAccountId != null && rawAccountId.trim().isNotEmpty) ||
+            (eventType != null &&
+                (AccountEventTypes.all.contains(eventType) ||
+                    eventType.startsWith('card_statement') ||
+                    eventType.startsWith('statement_') ||
+                    eventType.startsWith('bank_top_up') ||
+                    eventType.startsWith('account_')));
+
+    if (isAccountNotification && ref.read(v3ShellProvider)) {
+      final targetAccountId = (rawAccountId ?? rawPayload?['id'] as String?)?.trim();
+      final dedupeKey = 'account:${targetAccountId ?? 'overview'}';
+      final now = clock.now();
+      if (_isOpening && _lastDispatchedEntityId == dedupeKey) return;
+      if (_lastDispatchedEntityId == dedupeKey &&
+          _lastDispatchedTime != null &&
+          now.difference(_lastDispatchedTime!) <
+              const Duration(milliseconds: 1500)) {
+        return;
+      }
+      _isOpening = true;
+      _lastDispatchedEntityId = dedupeKey;
+      _lastDispatchedTime = now;
+      try {
+        if (delay > Duration.zero) {
+          await Future.delayed(delay);
+        }
+        if (!context.mounted) return;
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        AppShell.maybeNavigateTo(context, 'more');
+        final rawKind = rawPayload?['kind'] as String?;
+        unawaited(
+          openAccountsFromNotification(
+            context,
+            accountId: targetAccountId,
+            fallbackKind: AccountKind.tryFromWire(rawKind),
+          ),
+        );
+      } finally {
+        _isOpening = false;
+      }
+      return;
     }
 
     final entityId = rawPayload?['id'] as String? ??

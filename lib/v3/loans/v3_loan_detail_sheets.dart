@@ -13,13 +13,15 @@ import '../../features/app_shell.dart';
 import '../accounts/account_maths.dart';
 import '../accounts/account_providers.dart';
 import '../accounts/v3_account_chips.dart';
+import '../accounts/v3_accounts_and_cards_page.dart';
 import '../add/v3_add.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
-import '../income/v3_income_pickers.dart' show V3IncomeAmountField;
+import '../income/v3_income_pickers.dart'
+    show V3IncomeActionRow, V3IncomeAmountField;
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
@@ -63,6 +65,8 @@ class V3LoanTextFieldSheet extends StatefulWidget {
       ValueKey<String>('v3_loan_text_field_sheet');
   static const ValueKey<String> cardAccountChipsKey =
       ValueKey<String>('v3_loan_text_field_card_chips');
+  static const ValueKey<String> openAccountRowKey =
+      ValueKey<String>('v3_loan_card_open_account_row');
   static const ValueKey<String> inputKey =
       ValueKey<String>('v3_loan_text_field_input');
   static const ValueKey<String> errorKey =
@@ -268,6 +272,38 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
                 setState(() => _selectedAccountRef = nextAccountId);
               },
             ),
+            if (_selectedAccountRef != null)
+              Consumer(
+                builder: (rowContext, ref, _) {
+                  final acc =
+                      ref.watch(v3RawAccountByIdProvider(_selectedAccountRef!));
+                  if (acc == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: V3Space.gridGap),
+                    child: V3IncomeActionRow(
+                      rowKey: V3LoanTextFieldSheet.openAccountRowKey,
+                      label: 'Card page',
+                      valueText: 'Open',
+                      showTopBorder: true,
+                      onTap: () {
+                        final rootContext = Navigator.of(rowContext).context;
+                        final targetId = acc.id;
+                        widget.onCancel();
+                        if (rootContext.mounted) {
+                          unawaited(
+                            openAccountPage(
+                              rootContext,
+                              targetId,
+                              fallbackKind: AccountKind.card,
+                              fallbackAccount: acc,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  );
+                },
+              ),
             const SizedBox(height: V3Space.md),
           ],
           Text(
@@ -864,6 +900,8 @@ class V3LoanHowPaidSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loan_how_paid_manual');
   static const ValueKey<String> accountChipsKey =
       ValueKey<String>('v3_loan_how_paid_account_chips');
+  static const ValueKey<String> openAccountRowKey =
+      ValueKey<String>('v3_loan_how_paid_open_account_row');
   static const ValueKey<String> doneButtonKey =
       ValueKey<String>('v3_loan_how_paid_done');
 
@@ -1016,6 +1054,38 @@ class _V3LoanHowPaidSheetState extends ConsumerState<V3LoanHowPaidSheet> {
                 setState(() => _selectedAccountRef = nextAccountId);
               },
             ),
+            if (_selectedAccountRef != null)
+              Consumer(
+                builder: (rowContext, ref, _) {
+                  final acc =
+                      ref.watch(v3RawAccountByIdProvider(_selectedAccountRef!));
+                  if (acc == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: V3Space.gridGap),
+                    child: V3IncomeActionRow(
+                      rowKey: V3LoanHowPaidSheet.openAccountRowKey,
+                      label: 'Account page',
+                      valueText: 'Open',
+                      showTopBorder: true,
+                      onTap: () {
+                        final rootContext = Navigator.of(rowContext).context;
+                        final targetId = acc.id;
+                        widget.onCancel();
+                        if (rootContext.mounted) {
+                          unawaited(
+                            openAccountPage(
+                              rootContext,
+                              targetId,
+                              fallbackKind: AccountKind.bank,
+                              fallbackAccount: acc,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  );
+                },
+              ),
           ],
           const SizedBox(height: V3Space.cardPadding),
           V3InlineMonoText(

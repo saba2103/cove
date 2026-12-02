@@ -14,6 +14,7 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../accounts/account_maths.dart';
 import '../accounts/account_providers.dart';
 import '../accounts/v3_account_chips.dart';
+import '../accounts/v3_accounts_and_cards_page.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../commitments/bills_celebration_maths.dart';
 import '../commitments/bills_maths.dart';
@@ -288,6 +289,8 @@ class V3BillSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_bill_how_manual');
   static const ValueKey<String> accountChipsKey =
       ValueKey<String>('v3_bill_account_chips');
+  static const ValueKey<String> openLinkedAccountRowKey =
+      ValueKey<String>('v3_bill_open_linked_account_row');
   static const ValueKey<String> whoPaysRowKey =
       ValueKey<String>('v3_bill_who_pays_row');
   static const ValueKey<String> remindMeRowKey =
@@ -1320,6 +1323,48 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
               setState(() => _accountRef = nextAccountId);
             },
           ),
+          if (widget.existingSubscription != null && _accountRef != null)
+            Builder(
+              builder: (rowContext) {
+                final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
+                if (acc == null) return const SizedBox.shrink();
+                final accLabel = formatAccountDisplayLabel(
+                  nickname: acc.nickname,
+                  last4: acc.last4,
+                );
+                return Padding(
+                  padding: const EdgeInsets.only(top: V3Space.gridGap),
+                  child: V3IncomeActionRow(
+                    rowKey: V3BillSheet.openLinkedAccountRowKey,
+                    label: _markedHow == CommitmentMarkedHow.auto
+                        ? 'Pays from'
+                        : 'Paid with',
+                    valueText: accLabel,
+                    showTopBorder: true,
+                    onTap: () {
+                      final rootContext = Navigator.of(rowContext).context;
+                      final targetId = acc.id;
+                      final targetKind = AccountKind.tryFromWire(acc.kind);
+                      if (widget.onEditCompleted != null) {
+                        widget.onEditCompleted!(false);
+                      } else if (Navigator.of(rowContext).canPop()) {
+                        Navigator.of(rowContext).pop(false);
+                      }
+                      if (rootContext.mounted) {
+                        unawaited(
+                          openAccountPage(
+                            rootContext,
+                            targetId,
+                            fallbackKind: targetKind,
+                            fallbackAccount: acc,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                );
+              },
+            ),
           const SizedBox(height: V3Space.gridGap),
           V3IncomeActionRow(
             rowKey: V3BillSheet.whoPaysRowKey,
