@@ -1178,6 +1178,31 @@ class SavingsRepository {
     );
   }
 
+  /// Raises an emergency fund goal's `targetAmount` to [newTargetAmount]
+  /// (`V3.6b` item 6: *"'Raise the goal to' changes the goal amount only when
+  /// tapped (writes through V3.6a)"*), leaving every other field unchanged so
+  /// `computeGoalMaths` automatically moves its finish month at the current SIP
+  /// pace, with full single-step `undo()`.
+  Future<SavingMutationResult> raiseEmergencyFundGoal({
+    required String goalId,
+    required num newTargetAmount,
+    String? homeId,
+    String? actorId,
+    DateTime? nowOverride,
+  }) {
+    final validatedTarget = requirePositiveSavingAmount(
+      newTargetAmount,
+      fieldName: 'newTargetAmount',
+    );
+    return editGoal(
+      id: goalId,
+      homeId: homeId,
+      actorId: actorId,
+      targetAmount: validatedTarget,
+      nowOverride: nowOverride,
+    );
+  }
+
   /// Closes or marks reached on a goal (`reachedOn`, `usedOn`, `closedAt`,
   /// `V3.6a` item 2). Closing without using (`usedOn == null`, `closedAt != null`)
   /// leaves money in Savings unassigned.

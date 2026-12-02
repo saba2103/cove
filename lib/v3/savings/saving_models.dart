@@ -935,13 +935,16 @@ int computeSavedFromPayMonthPaise({
 
 /// Computes the rate-compounded worth (in paise) of a rate-based saving kind
 /// (`'ppf'`, `'fixed_deposit'`, or a custom rate kind) as of [asOfDateKey]
-/// (`'YYYY-MM-DD'`), compounding monthly at `r = (ratePct / 100) / 12` from
-/// each entry's `onDate` when no newer typed value overrides it.
+/// (`'YYYY-MM-DD'`), compounding monthly from each entry's `onDate` when no
+/// newer typed value overrides it (`V3.6b` item 1).
 ///
-/// Formula (matching `03-rules-and-maths.md` & `PROMPTS-V3-PHASE6.md`):
-/// For each entry of amount `A` on `(y0, m0)` evaluated at `(y1, m1)`:
-/// `months = max(0, (y1 - y0) * 12 + (m1 - m0))`,
-/// `compounded = A * (1 + (ratePct / 100) / 12) ^ months`.
+/// Monthly compounding formula:
+/// ```
+/// r = (ratePct / 100) / 12
+/// anniversaryDay(i) = min(d_i, daysInMonth(y_now, m_now))
+/// months(i) = max(0, (y_now - y_i) * 12 + (m_now - m_i) - (d_now < anniversaryDay(i) ? 1 : 0))
+/// worth = max(0, round(Σ A_i * (1 + r) ^ months(i)))
+/// ```
 int computeRateCompoundedWorthPaise({
   required Iterable<LocalSavingEntry> entries,
   required double ratePct,
@@ -957,19 +960,23 @@ int computeRateCompoundedWorthPaise({
     return math.max(0, net);
   }
 
-  final targetMonth = asOfDateKey.substring(0, 7);
+  final asOfDt = parseCommitmentDateKey(asOfDateKey);
+  final daysInTargetMonth = DateTime(asOfDt.year, asOfDt.month + 1, 0).day;
   final monthlyRate = (ratePct / 100.0) / 12.0;
   var totalPaise = 0.0;
 
   for (final e in entries) {
     if (e.onDate.compareTo(asOfDateKey) > 0) continue;
-    final entryMonth = e.onDate.substring(0, 7);
-    final months = math.max(
+    final entryDt = parseCommitmentDateKey(e.onDate);
+    final rawMonthDiff =
+        (asOfDt.year - entryDt.year) * 12 + (asOfDt.month - entryDt.month);
+    final anniversaryDay = math.min(entryDt.day, daysInTargetMonth);
+    final completedMonths = math.max(
       0,
-      commitmentMonthDifference(entryMonth, targetMonth),
+      rawMonthDiff - (asOfDt.day < anniversaryDay ? 1 : 0),
     );
     final paise = savingAmountInPaise(e.amount);
-    totalPaise += paise * math.pow(1.0 + monthlyRate, months);
+    totalPaise += paise * math.pow(1.0 + monthlyRate, completedMonths);
   }
 
   final rounded = (totalPaise + 0.5).floor();
@@ -1014,8 +1021,7 @@ class V3HoldingByKind {
   double get putIn => paiseToSavingRupees(netPutInPaise);
   double get worthNow => paiseToSavingRupees(worthNowPaise);
   double get grown => paiseToSavingRupees(grownPaise);
-  bool get hasMoney =>
-      netPutInPaise > 0 || worthNowPaise > 0 || entries.isNotEmpty;
+  bool get hasMoney => netPutInPaise > 0 || worthNowPaise > 0;
 
   @override
   bool operator ==(Object other) =>
@@ -1160,11 +1166,7 @@ List<V3HoldingByKind> computeHoldingsByKind({
       fallsBack = kindEntries.isNotEmpty;
     }
 
-    if (!includeEmptyKinds &&
-        netPutPaise == 0 &&
-        worthNowPaise == 0 &&
-        kindEntries.isEmpty &&
-        latestVal == null) {
+    if (!includeEmptyKinds && netPutPaise == 0 && worthNowPaise == 0) {
       continue;
     }
 
@@ -1254,7 +1256,10 @@ class V3WhoPutInBreakdown {
 
 /// Computes [V3WhoPutInBreakdown] across [entries] (filtering to [goalId] when
 /// provided). `'both'` splits evenly (`half = paise ~/ 2`, remainder paisa to
-/// `you` so `youPaise + ancyPaise == totalPaise`).
+/// `you` so `youPaise + ancyPaise == totalPaise`). When a negative `'used'`
+/// entry references a goal, its withdrawal deducts proportionally from the
+/// members who contributed to that goal so household `youPaise + ancyPaise`
+/// always equals net put-in (`V3.6b` item 7).
 V3WhoPutInBreakdown computeWhoPutInBreakdown({
   required Iterable<LocalSavingEntry> entries,
   String? goalId,
@@ -1264,30 +1269,89 @@ V3WhoPutInBreakdown computeWhoPutInBreakdown({
       ? formatSavingDateKey(DateTime(now.year, now.month, now.day))
       : null;
 
-  var youPaise = 0;
-  var ancyPaise = 0;
+  final relevant = <LocalSavingEntry>[];
+  final posGoalSplit = <String, (int, int)>{};
 
   for (final e in entries) {
     if (goalId != null && e.goalRef != goalId) continue;
     if (todayKey != null && e.onDate.compareTo(todayKey) > 0) continue;
     final p = savingAmountInPaise(e.amount);
     if (p == 0) continue;
-    final who = SavingPutInBy.fromWire(e.putInBy);
-    switch (who) {
-      case SavingPutInBy.you:
-        youPaise += p;
-      case SavingPutInBy.ancy:
-        ancyPaise += p;
-      case SavingPutInBy.both:
-        final half = p ~/ 2;
-        final rem = p - half * 2;
-        youPaise += half + rem;
-        ancyPaise += half;
+    relevant.add(e);
+    if (p > 0 && e.goalRef != null && e.goalRef!.isNotEmpty) {
+      final prev = posGoalSplit[e.goalRef!] ?? (0, 0);
+      final who = SavingPutInBy.fromWire(e.putInBy);
+      switch (who) {
+        case SavingPutInBy.you:
+          posGoalSplit[e.goalRef!] = (prev.$1 + p, prev.$2);
+        case SavingPutInBy.ancy:
+          posGoalSplit[e.goalRef!] = (prev.$1, prev.$2 + p);
+        case SavingPutInBy.both:
+          final half = p ~/ 2;
+          final rem = p - half * 2;
+          posGoalSplit[e.goalRef!] = (prev.$1 + half + rem, prev.$2 + half);
+      }
     }
   }
 
-  final clampedYou = math.max(0, youPaise);
-  final clampedAncy = math.max(0, ancyPaise);
+  var youPaise = 0;
+  var ancyPaise = 0;
+
+  for (final e in relevant) {
+    final p = savingAmountInPaise(e.amount);
+    if (p > 0) {
+      final who = SavingPutInBy.fromWire(e.putInBy);
+      switch (who) {
+        case SavingPutInBy.you:
+          youPaise += p;
+        case SavingPutInBy.ancy:
+          ancyPaise += p;
+        case SavingPutInBy.both:
+          final half = p ~/ 2;
+          final rem = p - half * 2;
+          youPaise += half + rem;
+          ancyPaise += half;
+      }
+    } else if (p < 0) {
+      final usedMag = -p;
+      final gRef = e.goalRef;
+      final gSplit =
+          (gRef != null && gRef.isNotEmpty) ? posGoalSplit[gRef] : null;
+      final gTotal = gSplit != null ? gSplit.$1 + gSplit.$2 : 0;
+      if (gSplit != null && gTotal > 0) {
+        final deductYou = (usedMag * gSplit.$1) ~/ gTotal;
+        final deductAncy = usedMag - deductYou;
+        youPaise -= deductYou;
+        ancyPaise -= deductAncy;
+      } else {
+        final who = SavingPutInBy.fromWire(e.putInBy);
+        switch (who) {
+          case SavingPutInBy.you:
+            youPaise -= usedMag;
+          case SavingPutInBy.ancy:
+            ancyPaise -= usedMag;
+          case SavingPutInBy.both:
+            final half = usedMag ~/ 2;
+            final rem = usedMag - half * 2;
+            youPaise -= half + rem;
+            ancyPaise -= half;
+        }
+      }
+    }
+  }
+
+  final netSum = youPaise + ancyPaise;
+  if (netSum <= 0) return V3WhoPutInBreakdown.zero;
+
+  int clampedYou = youPaise;
+  int clampedAncy = ancyPaise;
+  if (clampedYou < 0) {
+    clampedAncy = math.max(0, clampedAncy + clampedYou);
+    clampedYou = 0;
+  } else if (clampedAncy < 0) {
+    clampedYou = math.max(0, clampedYou + clampedAncy);
+    clampedAncy = 0;
+  }
   final total = clampedYou + clampedAncy;
   if (total <= 0) return V3WhoPutInBreakdown.zero;
 
@@ -1523,29 +1587,35 @@ class V3SavingsMoneySource implements MoneySavingsSource {
       entries: entries,
     );
 
-    final holdings = computeHoldingsByKind(
-      kindRows: kindRows,
-      entries: entries,
-      values: values,
-      sips: sips,
-      now: now,
-    );
-    var totalWorthPaise = 0;
-    for (final h in holdings) {
-      totalWorthPaise += h.worthNowPaise;
+    final todayLocal = DateTime(now.year, now.month, now.day);
+    final todayMonth = formatSavingMonthKey(todayLocal);
+    final String cutoffKey;
+    if (month.compareTo(todayMonth) < 0) {
+      final parsed = parseCommitmentMonthKey(month);
+      final lastDay = DateTime(parsed.year, parsed.month + 1, 0).day;
+      cutoffKey = '$month-${lastDay.toString().padLeft(2, '0')}';
+    } else {
+      cutoffKey = formatSavingDateKey(todayLocal);
     }
-    // Include any net put-in on unconfigured legacy SIPs (`kUnsetSavingKindKey`)
-    // that have entries before a kind was picked.
+
+    // `V3.6b` item 9: `"Saved so far" (put in)` — cumulative net put-in
+    // (positive put-in entries minus `'used'` withdrawals) up to `cutoffKey`.
+    var grossPutPaise = 0;
+    var usedPaise = 0;
     for (final e in entries) {
-      if (e.kindKey == kUnsetSavingKindKey) {
-        totalWorthPaise += savingAmountInPaise(e.amount);
+      if (e.onDate.compareTo(cutoffKey) > 0) continue;
+      final p = savingAmountInPaise(e.amount);
+      if (p >= 0) {
+        grossPutPaise += p;
+      } else {
+        usedPaise += -p;
       }
     }
-    totalWorthPaise = math.max(0, totalWorthPaise);
+    final netPutInPaise = math.max(0, grossPutPaise - usedPaise);
 
     return MoneySavingsSnapshot(
       savedThisMonth: paiseToSavingRupees(savedMonthPaise),
-      savedSoFar: paiseToSavingRupees(totalWorthPaise),
+      savedSoFar: paiseToSavingRupees(netPutInPaise),
       hasData: true,
     );
   }

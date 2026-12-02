@@ -8,7 +8,12 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
+import '../money/money_providers.dart';
+import '../reports/report_data.dart';
+import '../spends/budget_months.dart';
+import '../spends/spend_providers.dart';
 import 'saving_data.dart';
+import 'saving_maths.dart';
 import 'saving_models.dart';
 
 // =============================================================================
@@ -380,4 +385,272 @@ final v3GoalWhoPutInProvider =
     Provider.family<V3WhoPutInBreakdown, String>((ref, goalId) {
   final goalModel = ref.watch(v3SavingGoalByIdProvider(goalId));
   return goalModel?.whoPutIn ?? V3WhoPutInBreakdown.zero;
+});
+
+// =============================================================================
+// 3. V3.6b SAVINGS MATHS PROVIDERS (`Portfolio`, `Saved from pay`, `Projection`,
+//    `Goals`, `Emergency fund`, `Coming up`, `History`, `Money figures`)
+// =============================================================================
+
+/// Complete [V3PortfolioSummary] (put in, used, worth now, grown, active kind
+/// count, `"Values from ..."`).
+final v3PortfolioSummaryProvider = Provider<V3PortfolioSummary>((ref) {
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final values = ref.watch(v3FilteredSavingValuesProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computePortfolioSummary(
+    kindRows: kindRows,
+    entries: entries,
+    values: values,
+    sips: sips,
+    now: now,
+  );
+});
+
+/// Monthly [V3SavedFromPaySummary] (`"4% of pay. 10% would be ₹51K a month."` /
+/// `"no pay set"`) for a `'YYYY-MM'` [month].
+final v3SavedFromPayForMonthProvider =
+    Provider.family<V3SavedFromPaySummary, String>((ref, month) {
+  final income = ref.watch(v3IncomeFiguresForMonthProvider(month));
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final extra = ref.watch(v3ExtraAllocatedForMonthProvider(month));
+  return computeSavedFromPay(
+    month: month,
+    regularPay: income.regularPay,
+    sips: sips,
+    payments: payments,
+    entries: entries,
+    extraAllocatedPerMonth: extra,
+  );
+});
+
+/// Current calendar month's [V3SavedFromPaySummary].
+final v3CurrentMonthSavedFromPayProvider = Provider<V3SavedFromPaySummary>((ref) {
+  final month = formatSavingMonthKey(ref.watch(homeClockNowProvider));
+  return ref.watch(v3SavedFromPayForMonthProvider(month));
+});
+
+/// Long-horizon 8% monthly compounding [V3SavingsProjection] to the December
+/// four years on (`"₹20.3L by Dec ’30"`).
+final v3SavingsProjectionProvider = Provider<V3SavingsProjection>((ref) {
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final values = ref.watch(v3FilteredSavingValuesProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computeSavingsProjection(
+    kindRows: kindRows,
+    entries: entries,
+    values: values,
+    sips: sips,
+    now: now,
+  );
+});
+
+/// Complete worked-out [V3GoalMaths] across all goals (open and closed).
+final v3GoalsMathsProvider = Provider<List<V3GoalMaths>>((ref) {
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final photos =
+      ref.watch(v3GoalLocalPhotoPathsProvider).value ?? const <String, String>{};
+  return computeAllGoalsMaths(
+    goals: goals,
+    entries: entries,
+    sips: sips,
+    payments: payments,
+    now: now,
+    localPhotoPathsByGoalId: photos,
+    includeClosed: true,
+  );
+});
+
+/// Open (`closedAt == null`) [V3GoalMaths] items for the `Goals` tab.
+final v3ActiveGoalsMathsProvider = Provider<List<V3GoalMaths>>((ref) {
+  return ref
+      .watch(v3GoalsMathsProvider)
+      .where((g) => !g.isClosed)
+      .toList(growable: false);
+});
+
+/// Single [V3GoalMaths] by `goalId`.
+final v3GoalMathsByIdProvider =
+    Provider.family<V3GoalMaths?, String>((ref, goalId) {
+  final all = ref.watch(v3GoalsMathsProvider);
+  for (final g in all) {
+    if (g.id == goalId) return g;
+  }
+  return null;
+});
+
+/// Household [V3MonthlyEssentials] (`bills + EMIs + Groceries budget / 3-month avg`).
+final v3MonthlyEssentialsProvider = Provider<V3MonthlyEssentials>((ref) {
+  final now = ref.watch(homeClockNowProvider);
+  final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+  final currentMonth = formatSavingMonthKey(now);
+  final bills = ref.watch(v3MoneyBillsForMonthProvider(currentMonth));
+  final loans = ref.watch(v3MoneyLoansForMonthProvider(currentMonth));
+  final monthBudget = ref.watch(v3BudgetForMonthProvider(currentMonth));
+  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  return computeMonthlyEssentials(
+    billsPerMonth: bills.total,
+    emisPerMonth: loans.emisPerMonth,
+    monthBudget: monthBudget,
+    allDayToDaySpends: allSpends,
+    now: now,
+    timeZoneOffset: tzOffset,
+  );
+});
+
+/// Worked-out [V3EmergencyFundSummary] (`null` when no open emergency fund goal exists).
+final v3EmergencyFundSummaryProvider = Provider<V3EmergencyFundSummary?>((ref) {
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final essentials = ref.watch(v3MonthlyEssentialsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+  return computeEmergencyFundSummary(
+    goals: goals,
+    entries: entries,
+    essentials: essentials,
+    now: now,
+    hasPartner: hasPartner,
+  );
+});
+
+/// Enriched [V3ComingUpSummary] for this month and next (`"Wed 25 Nov · ₹29,000"`).
+final v3ComingUpSummaryProvider = Provider<V3ComingUpSummary>((ref) {
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computeComingUpSummary(
+    sips: sips,
+    payments: payments,
+    entries: entries,
+    goals: goals,
+    kindRows: kindRows,
+    now: now,
+  );
+});
+
+/// Enriched [V3ComingUpSummary] scoped to a single saving `kindKey`.
+final v3ComingUpForKindProvider =
+    Provider.family<V3ComingUpSummary, String>((ref, kindKey) {
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return computeComingUpSummary(
+    sips: sips,
+    payments: payments,
+    entries: entries,
+    goals: goals,
+    kindRows: kindRows,
+    now: now,
+    kindKeyFilter: kindKey,
+  );
+});
+
+/// One-time / brought-in savings maturing inside `'YYYY-MM'` [month].
+final v3MaturingSavingsForMonthProvider =
+    Provider.family<List<V3MaturingSavingItem>, String>((ref, month) {
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  return computeMaturingSavingsInMonth(
+    month: month,
+    entries: entries,
+    kindRows: kindRows,
+    goals: goals,
+  );
+});
+
+/// Newest-first monthly [V3SavingHistoryMonthGroup] list across all of Savings.
+final v3SavingHistoryGroupsProvider =
+    Provider<List<V3SavingHistoryMonthGroup>>((ref) {
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerName = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Ancy';
+  return computeSavingHistoryByMonth(
+    entries: entries,
+    goals: goals,
+    kindRows: kindRows,
+    sips: sips,
+    now: now,
+    partnerName: partnerName,
+  );
+});
+
+/// Newest-first monthly [V3SavingHistoryMonthGroup] list filtered to a single `kindKey`.
+final v3SavingHistoryGroupsForKindProvider =
+    Provider.family<List<V3SavingHistoryMonthGroup>, String>((ref, kindKey) {
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerName = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Ancy';
+  return computeSavingHistoryByMonth(
+    entries: entries,
+    goals: goals,
+    kindRows: kindRows,
+    sips: sips,
+    now: now,
+    kindKeyFilter: kindKey,
+    partnerName: partnerName,
+  );
+});
+
+/// Complete [V3MoneyPageSavingsFigures] (`Saved`, `Where the pay goes`,
+/// `Saved so far`) for `'YYYY-MM'` [month] (`V3.6b` item 9).
+final v3MoneyPageSavingsFiguresForMonthProvider =
+    Provider.family<V3MoneyPageSavingsFigures, String>((ref, month) {
+  final now = ref.watch(homeClockNowProvider);
+  final sips = ref.watch(v3SavingSipsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  final values = ref.watch(v3FilteredSavingValuesProvider);
+  final income = ref.watch(v3IncomeFiguresForMonthProvider(month));
+  final bills = ref.watch(v3MoneyBillsForMonthProvider(month));
+  final loans = ref.watch(v3MoneyLoansForMonthProvider(month));
+  final budget = ref.watch(v3BudgetForMonthProvider(month));
+  final extra = ref.watch(v3ExtraAllocatedForMonthProvider(month));
+
+  return computeMoneyPageSavingsFigures(
+    month: month,
+    now: now,
+    sips: sips,
+    payments: payments,
+    goals: goals,
+    kindRows: kindRows,
+    entries: entries,
+    values: values,
+    regularPay: income.regularPay,
+    bills: bills.total,
+    loans: loans.emisPerMonth,
+    spendBudget: budget.effectiveTotal,
+    extraAllocatedPerMonth: extra,
+  );
 });
