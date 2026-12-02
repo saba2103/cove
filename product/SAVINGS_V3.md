@@ -104,3 +104,27 @@ Phase 6 bumps `AppDatabase.currentSchemaVersion` from `18` to `19` (`34` tables 
 6. **Who Put It In, Coming Up, Maturing Savings, History & Money Snapshot**:
    - `computeWhoPutInForGoal` / `computeWhoPutInForSavings` split `'both'` evenly in paise and deduct `'used'` withdrawals proportionally to each member's contributions to that goal so `you + ancy == netPutIn` holds across all of Savings.
    - `computeComingUpSummary` (this month & next, `"Auto"` vs `"tick"`, `"first one"`, and next-month card mode `"Wed 25 Nov · ₹29,000"`), `computeMaturingSavingsInMonth`, `computeSavingHistoryByMonth` (newest month and newest entry first, exact month totals), and `computeMoneyPageSavingsFigures` / `V3SavingsMoneySource` (`"Saved"` = monthly SIP total, `"Where the pay goes"` Savings slice, `"Saved so far"` = cumulative net put-in, and `MoneySavingsSnapshot.noData()` on an empty home).
+
+---
+
+## 5. Savings, Goal & Custom-Kind Sheets (`v3_saving_sheets.dart`, `V3.6c`)
+
+1. **`V3SavingSheet` (`Add · SIP`, `Add · One-time`, `Edit SIP`, `Edit saving`)**:
+   - Single sheet with a top-right `"SIP / One-time"` segmented switch in Add mode (replaced by `'SIP'`, `'SIP · STOPPED'`, or `'ONE-TIME'` caps in Edit mode).
+   - `"Already investing? Bring it all in →"` (`486:25593`) is gated by `v3BringInFlowLauncherProvider` (default `null`, hidden until `V3.6g` wires the 3-step Bring-in flow).
+   - `AccountChipPlace.saving` orders active bank accounts before cards (`Bank ··7781`, `Card ··4521`, `+ Add account`, matching `486:25574` & `486:25715`), with a leading `UPI` chip on `One-time` (`accountRef = null` when paid via UPI).
+   - `Folio number` (`V3SavingFolioSheet` + `evaluateSavingFolioField`) accepts only blank or strictly 4 ASCII digits (`0000`..`9999`), rejecting longer or non-numeric strings immediately without truncating and redacting invalid folio strings in `sanitizeSavingFolioLast4`'s `ArgumentError`.
+   - `"Stop this SIP"` confirms via `V3StopSipConfirmSheet`, stops the commitment while preserving historical `LocalSavingEntries` & `LocalCommitmentPayments`, and shows a `3.2 s` Undo toast. `"Delete"` is surfaced exclusively when nothing depends on the SIP (`zero` entries and `zero` paid commitment payments), standalone one-time saving (goal not closed/used), or goal (`zero` entries, SIP plans, incomes, or pay allocations).
+2. **`V3GoalSheet` (`Add · New goal` `486:25831` & `Edit goal`) & `V3NewSavingKindSheet` (`+ New`)**:
+   - Live `"PUT IN EVERY MONTH"` & `"EACH"` card powered by `computeNewGoalHelper` (updating as `HOW MUCH`, `By when`, `Who puts in`, or `Already saved for it` changes).
+   - `"Already saved for it"` writes a `'bring_in'` entry against the new goal via `SavingsRepository.addGoal`.
+   - `"Save and set up a SIP for it →"` saves the goal, shows the `3.2 s` Undo toast, and immediately opens `openAddSaving(context, tab: V3SavingTab.sip, goalId: createdId)`.
+   - `V3NewSavingKindSheet` adds a plain or rate-based (`"Grows at a rate a year"`) `LocalSavingKinds` row, selects it immediately as a chip on `CATEGORY`, and surfaces it in `Portfolio` (`v3HoldingsByKindProvider`) once funded.
+3. **Line Icons Instead of Phase 9 Illustrations (`V3.6c` item 6)**:
+   - `Add / Edit SIP` (`486:25574` envelope): `V3IconKey.repeat` (`assets/v3/icons/repeat.svg`) inside a `40×40dp` `r12` `V3Colors.paper` icon plate.
+   - `Add / Edit One-time` (`486:25715` piggy bank): `V3IconKey.savings` (`assets/v3/icons/savings.svg`) inside a `40×40dp` `r12` `V3Colors.paper` icon plate.
+   - `New / Edit goal` (`486:25831` target): `V3IconKey.flag` (`assets/v3/icons/flag.svg`, `color: V3Colors.ink`) inside a `40×40dp` `r12` `V3Colors.paper` icon plate.
+   - `+ New` kind sheet: `V3IconKey.tag` (`assets/v3/icons/tag.svg`, `color: V3Colors.ink`) inside a `40×40dp` `r12` `V3Colors.paper` icon plate.
+4. **`+` Picker Integration (`486:11897` & `v3_add_picker_sheet.dart`)**:
+   - `V3AddFlow` routes the `Saving` tile (`V3AddType.saving`) directly to `V3SavingSheet` (with `<` back-to-picker and `"Discard this?"` protection).
+   - When the home has repeatable `'one_time'` saving entries (`v3RepeatableOneTimeSavingsProvider`), `V3AddPickerSheet`'s `"Add again"` section includes a repeatable saving row (`<Goal or Kind>`, `"Savings · both of you · Bank ··7781"`, `"Last ₹5,000"`, matching `486:11897`) that opens `V3SavingSheet` on `One-time` prefilled.

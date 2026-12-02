@@ -9,6 +9,10 @@ import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../home/v3_home_data.dart';
+import '../savings/saving_models.dart';
+import '../savings/saving_providers.dart';
+import '../savings/saving_sheet_helpers.dart';
+import '../savings/v3_saving_sheets.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -78,26 +82,60 @@ class V3AddPickerSheet extends ConsumerWidget {
 
   final ValueChanged<V3AddType> onSelectType;
   final ValueChanged<LocalExpense> onSelectRepeatSpend;
+  final ValueChanged<LocalSavingEntry>? onSelectRepeatSaving;
   final VoidCallback? onDismiss;
 
   const V3AddPickerSheet({
     super.key,
     required this.onSelectType,
     required this.onSelectRepeatSpend,
+    this.onSelectRepeatSaving,
     this.onDismiss,
   });
 
   static ValueKey<String> repeatRowKey(String expenseId) =>
       ValueKey<String>('v3_add_again_row_$expenseId');
 
+  static ValueKey<String> repeatSavingRowKey(String entryId) =>
+      ValueKey<String>('v3_add_again_saving_row_$entryId');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repeatable = ref.watch(v3RepeatableSpendsProvider);
-    final visibleRepeats = repeatable.length > kMaxPickerAddAgainSpends
-        ? repeatable.sublist(0, kMaxPickerAddAgainSpends)
-        : repeatable;
+    final repeatableSavings = ref.watch(v3RepeatableOneTimeSavingsProvider);
+    final List<LocalExpense> visibleRepeats;
+    final List<LocalSavingEntry> visibleSavingRepeats;
+    if (repeatableSavings.isEmpty) {
+      visibleRepeats = repeatable.length > kMaxPickerAddAgainSpends
+          ? repeatable.sublist(0, kMaxPickerAddAgainSpends)
+          : repeatable;
+      visibleSavingRepeats = const <LocalSavingEntry>[];
+    } else if (repeatable.isEmpty) {
+      visibleRepeats = const <LocalExpense>[];
+      visibleSavingRepeats = repeatableSavings.length > kMaxPickerAddAgainSpends
+          ? repeatableSavings.sublist(0, kMaxPickerAddAgainSpends)
+          : repeatableSavings;
+    } else {
+      visibleSavingRepeats = <LocalSavingEntry>[repeatableSavings.first];
+      const maxSpends = kMaxPickerAddAgainSpends - 1;
+      visibleRepeats = repeatable.length > maxSpends
+          ? repeatable.sublist(0, maxSpends)
+          : repeatable;
+    }
+    final totalRepeatCount =
+        visibleRepeats.length + visibleSavingRepeats.length;
+
     final header = ref.watch(v3HomeHeaderProvider);
     final accountsById = ref.watch(v3AccountsByIdMapProvider);
+    final goalRows = visibleSavingRepeats.isEmpty
+        ? const <LocalSavingGoal>[]
+        : ref.watch(v3FilteredSavingGoalRowsProvider);
+    final kindRows = visibleSavingRepeats.isEmpty
+        ? const <LocalSavingKind>[]
+        : ref.watch(v3FilteredSavingKindRowsProvider);
+    final goalNamesById = <String, String>{
+      for (final g in goalRows) g.id: g.name,
+    };
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final viewportWidth = MediaQuery.sizeOf(context).width;
@@ -172,11 +210,11 @@ class V3AddPickerSheet extends ConsumerWidget {
                 ],
               ],
             ),
-          if (visibleRepeats.isNotEmpty) ...[
+          if (totalRepeatCount > 0) ...[
             const SizedBox(height: V3Space.pickerSectionTop),
             V3Section(
               label: 'Add again',
-              readout: '${visibleRepeats.length}',
+              readout: '$totalRepeatCount',
             ),
             for (var i = 0; i < visibleRepeats.length; i++)
               _V3AddAgainPickerRow(
@@ -184,8 +222,27 @@ class V3AddPickerSheet extends ConsumerWidget {
                 expense: visibleRepeats[i],
                 header: header,
                 accountsById: accountsById,
-                showSeparator: i < visibleRepeats.length - 1,
+                showSeparator: (i < visibleRepeats.length - 1) ||
+                    visibleSavingRepeats.isNotEmpty,
                 onTap: () => onSelectRepeatSpend(visibleRepeats[i]),
+              ),
+            for (var j = 0; j < visibleSavingRepeats.length; j++)
+              _V3AddAgainSavingPickerRow(
+                key: repeatSavingRowKey(visibleSavingRepeats[j].id),
+                entry: visibleSavingRepeats[j],
+                title: (visibleSavingRepeats[j].goalRef != null &&
+                        goalNamesById[visibleSavingRepeats[j].goalRef!] != null)
+                    ? goalNamesById[visibleSavingRepeats[j].goalRef!]!
+                    : resolveSavingKindForKey(
+                        visibleSavingRepeats[j].kindKey,
+                        kindRows,
+                      ).name,
+                header: header,
+                accountsById: accountsById,
+                showSeparator: j < visibleSavingRepeats.length - 1,
+                onTap: onSelectRepeatSaving == null
+                    ? () => onSelectType(V3AddType.saving)
+                    : () => onSelectRepeatSaving!(visibleSavingRepeats[j]),
               ),
           ],
         ],
@@ -375,6 +432,124 @@ class _V3AddAgainPickerRow extends StatelessWidget {
   }
 }
 
+class _V3AddAgainSavingPickerRow extends StatelessWidget {
+  final LocalSavingEntry entry;
+  final String title;
+  final V3HomeHeaderData header;
+  final Map<String, LocalAccount> accountsById;
+  final bool showSeparator;
+  final VoidCallback onTap;
+
+  const _V3AddAgainSavingPickerRow({
+    super.key,
+    required this.entry,
+    required this.title,
+    required this.header,
+    required this.accountsById,
+    required this.showSeparator,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final meta = formatV3SavingRepeatMeta(
+      entry,
+      header: header,
+      accountsById: accountsById,
+    );
+    final lastFormatted = formatCoveAmount(entry.amount.abs());
+    final lastText = 'Last ₹$lastFormatted';
+
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+        ),
+        const SizedBox(height: V3Space.xxs),
+        V3InlineMonoText(
+          text: meta,
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoSmall.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
+        ),
+      ],
+    );
+
+    final trailing = V3InlineMonoText(
+      text: lastText,
+      proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+      monoStyle: V3Text.monoSmall.copyWith(
+        fontWeight: FontWeight.w400,
+        color: V3Colors.graphite,
+      ),
+    );
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.rowHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: CoveReflowRow(
+                leading: const V3Icon(
+                  icon: V3IconKey.repeat,
+                  size: V3Space.pageMargin,
+                  color: V3Colors.graphite,
+                  excludeFromSemantics: true,
+                ),
+                leadingGap: V3Space.gridGap,
+                trailingGap: V3Space.gridGap,
+                stackGap: V3Space.xs,
+                allowStack: textScale > 1.25,
+                body: body,
+                trailing: trailing,
+              ),
+            ),
+          ),
+        ),
+        if (showSeparator)
+          Container(
+            height: V3Size.hairline,
+            color: V3Colors.line,
+          ),
+      ],
+    );
+
+    final shape = CoveShape.border(
+      V3Radius.iconPlate,
+      smoothing: V3Radius.smoothing,
+    );
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$title, $meta, $lastText',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
 /// Backwards-compatible alias for [V3AddSpendStep1Sheet] (`V3.2c` -> `V3.2d`).
 typedef V3AddSpendStep1Shell = V3AddSpendStep1Sheet;
 
@@ -487,6 +662,7 @@ enum _V3AddRoutePage {
   spendStep1,
   spendStep2,
   addAgainSpend,
+  saving,
   legacyV2,
 }
 
@@ -552,6 +728,8 @@ class _V3AddFlowState extends State<V3AddFlow> {
   late _V3AddRoutePage _page;
   V3AddType? _selectedType;
   LocalExpense? _repeatExpense;
+  V3SavingTab _savingTab = V3SavingTab.sip;
+  V3AddSavingDraft? _savingDraft;
   V3SpendStep1Draft? _spendDraft;
   V3SpendStep2Draft? _spendStep2Draft;
 
@@ -564,9 +742,11 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _repeatExpense = widget.initialRepeatExpense;
     } else if (widget.initialType != null) {
       _selectedType = widget.initialType;
-      _page = widget.initialType == V3AddType.spend
-          ? _V3AddRoutePage.spendStep1
-          : _V3AddRoutePage.legacyV2;
+      _page = switch (widget.initialType!) {
+        V3AddType.spend => _V3AddRoutePage.spendStep1,
+        V3AddType.saving => _V3AddRoutePage.saving,
+        V3AddType.plan || V3AddType.todo => _V3AddRoutePage.legacyV2,
+      };
     } else {
       _page = _V3AddRoutePage.picker;
     }
@@ -580,6 +760,8 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _page = _V3AddRoutePage.picker;
       _selectedType = null;
       _repeatExpense = null;
+      _savingTab = V3SavingTab.sip;
+      _savingDraft = null;
       _spendDraft = null;
       _spendStep2Draft = null;
     });
@@ -588,11 +770,15 @@ class _V3AddFlowState extends State<V3AddFlow> {
   void _selectType(V3AddType type) {
     setState(() {
       _selectedType = type;
+      _savingTab = V3SavingTab.sip;
+      _savingDraft = null;
       _spendDraft = null;
       _spendStep2Draft = null;
-      _page = type == V3AddType.spend
-          ? _V3AddRoutePage.spendStep1
-          : _V3AddRoutePage.legacyV2;
+      _page = switch (type) {
+        V3AddType.spend => _V3AddRoutePage.spendStep1,
+        V3AddType.saving => _V3AddRoutePage.saving,
+        V3AddType.plan || V3AddType.todo => _V3AddRoutePage.legacyV2,
+      };
     });
   }
 
@@ -616,6 +802,21 @@ class _V3AddFlowState extends State<V3AddFlow> {
     });
   }
 
+  void _selectRepeatSaving(LocalSavingEntry entry) {
+    setState(() {
+      _selectedType = V3AddType.saving;
+      _savingTab = V3SavingTab.oneTime;
+      _savingDraft = V3AddSavingDraft(
+        kindKey: entry.kindKey,
+        heldWith: entry.heldWith,
+        accountRef: entry.accountRef,
+        whoPutsIn: SavingPutInBy.fromWire(entry.putInBy),
+        goalId: entry.goalRef,
+      );
+      _page = _V3AddRoutePage.saving;
+    });
+  }
+
   void _closeDialog([String? result]) {
     Navigator.of(context).pop(result);
   }
@@ -627,6 +828,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
         return V3AddPickerSheet(
           onSelectType: _selectType,
           onSelectRepeatSpend: _selectRepeatSpend,
+          onSelectRepeatSaving: _selectRepeatSaving,
           onDismiss: _closeDialog,
         );
       case _V3AddRoutePage.spendStep1:
@@ -656,6 +858,14 @@ class _V3AddFlowState extends State<V3AddFlow> {
           onClose: _closeDialog,
           onNavigateToSpends: widget.onNavigateToSpends,
           toastHost: widget.toastHost,
+        );
+      case _V3AddRoutePage.saving:
+        return V3SavingSheet(
+          initialTab: _savingTab,
+          initialDraft: _savingDraft,
+          onBack: _openedAtPicker ? _returnToPicker : null,
+          toastHost: widget.toastHost,
+          onAddCompleted: _closeDialog,
         );
       case _V3AddRoutePage.legacyV2:
         return V3LegacyAddFlowSheet(

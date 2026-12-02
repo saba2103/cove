@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/auth_controller.dart';
@@ -653,4 +654,37 @@ final v3MoneyPageSavingsFiguresForMonthProvider =
     spendBudget: budget.effectiveTotal,
     extraAllocatedPerMonth: extra,
   );
+});
+
+/// Optional launcher for `V3.6g`'s `"Bring in what you have"` 3-step flow
+/// (`"Already investing? Bring it all in →"` on `V3SavingSheet`).
+///
+/// Defaults to `null` (hidden stub in `V3.6c` per item 1) until `V3.6g` wires
+/// the real sheet.
+typedef V3BringInFlowLauncher = Future<void> Function(BuildContext context);
+
+final v3BringInFlowLauncherProvider = Provider<V3BringInFlowLauncher?>((ref) {
+  return null;
+});
+
+/// Deduplicated recent `'one_time'` saving entries (newest `onDate` first) for
+/// the `+` picker's `"Add again"` section (`486:11897` & `time.js:556`).
+final v3RepeatableOneTimeSavingsProvider =
+    Provider<List<LocalSavingEntry>>((ref) {
+  final entries = ref.watch(v3FilteredSavingEntriesProvider);
+  if (entries.isEmpty) return const <LocalSavingEntry>[];
+
+  final seenKeys = <String>{};
+  final repeatable = <LocalSavingEntry>[];
+  for (final e in entries) {
+    if (e.source != SavingEntrySource.oneTime.wireValue) continue;
+    if (savingAmountInPaise(e.amount) <= 0) continue;
+    final dedupeKey = (e.goalRef != null && e.goalRef!.trim().isNotEmpty)
+        ? 'goal:${e.goalRef!.trim()}'
+        : 'kind:${e.kindKey.trim().toLowerCase()}:${e.heldWith.trim().toLowerCase()}';
+    if (seenKeys.add(dedupeKey)) {
+      repeatable.add(e);
+    }
+  }
+  return List<LocalSavingEntry>.unmodifiable(repeatable);
 });

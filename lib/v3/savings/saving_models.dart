@@ -270,7 +270,7 @@ String? sanitizeSavingFolioLast4(String? raw) {
   if (trimmed.isEmpty) return null;
   if (!_exactFourDigitsFolioPattern.hasMatch(trimmed)) {
     throw ArgumentError.value(
-      raw,
+      '<redacted>',
       'folio',
       'Folio number must be strictly the last four digits (0-9). Cove never stores full folio or account numbers.',
     );

@@ -496,7 +496,7 @@ void main() {
       expect(find.text('Money'), findsOneWidget);
       expect(find.text('Active tab: Money'), findsOneWidget);
 
-      // Scroll down to verify charts, icons, and illustrations render cleanly.
+      // Scroll down to verify charts, icons, illustrations, and V3.6c savings sheets render cleanly.
       await tester.scrollUntilVisible(
         find.text('Icons and illustrations'),
         400,
@@ -504,6 +504,23 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(V3IllustrationPlaceholder), findsNWidgets(2));
+
+      await tester.scrollUntilVisible(
+        find.byKey(V3GalleryScreen.savingsSectionKey),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Savings sheets and kinds'), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSavingEmptyButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSavingFilledButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSavingWithGoalButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSavingNoAccountsButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSavingManyKindsButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSavingLongNamesButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openSaving200TextButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openNewGoalButtonKey), findsOneWidget);
+      expect(find.byKey(V3GalleryScreen.openNewKindButtonKey), findsOneWidget);
     });
 
     testWidgets('gallery route is unreachable when isDebugOverride is false (release guard)', (tester) async {

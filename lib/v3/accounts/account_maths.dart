@@ -121,14 +121,18 @@ enum AccountChipPlace {
   cardEmi,
 
   /// Monthly or one-time income (`Goes into`): bank accounts only.
-  income;
+  income,
+
+  /// SIP or one-time saving (`Paid from`): bank accounts followed by cards.
+  saving;
 
   bool get acceptsBanks => switch (this) {
         AccountChipPlace.spend ||
         AccountChipPlace.autoBill ||
         AccountChipPlace.manualBill ||
         AccountChipPlace.bankLoan ||
-        AccountChipPlace.income =>
+        AccountChipPlace.income ||
+        AccountChipPlace.saving =>
           true,
         AccountChipPlace.cardEmi => false,
       };
@@ -136,7 +140,8 @@ enum AccountChipPlace {
   bool get acceptsCards => switch (this) {
         AccountChipPlace.spend ||
         AccountChipPlace.manualBill ||
-        AccountChipPlace.cardEmi =>
+        AccountChipPlace.cardEmi ||
+        AccountChipPlace.saving =>
           true,
         AccountChipPlace.autoBill ||
         AccountChipPlace.bankLoan ||

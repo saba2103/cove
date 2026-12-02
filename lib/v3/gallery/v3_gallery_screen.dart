@@ -6,6 +6,7 @@ import '../../sync/db/app_database.dart';
 import '../accounts/v3_accounts.dart';
 import '../charts/v3_charts.dart';
 import '../income/v3_income_page.dart';
+import '../savings/v3_savings.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -62,6 +63,28 @@ class V3GalleryScreen extends StatefulWidget {
       ValueKey<String>('v3_gallery_open_edit_account');
   static const ValueKey<String> openEmiOfferButtonKey =
       ValueKey<String>('v3_gallery_open_emi_offer');
+  static const ValueKey<String> savingsSectionKey =
+      ValueKey<String>('v3_gallery_savings_section');
+  static const ValueKey<String> savingsPreviewCardKey =
+      ValueKey<String>('v3_gallery_savings_preview_card');
+  static const ValueKey<String> openSavingEmptyButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_empty');
+  static const ValueKey<String> openSavingFilledButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_filled');
+  static const ValueKey<String> openSavingWithGoalButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_with_goal');
+  static const ValueKey<String> openSavingNoAccountsButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_no_accounts');
+  static const ValueKey<String> openSavingManyKindsButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_many_kinds');
+  static const ValueKey<String> openSavingLongNamesButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_long_names');
+  static const ValueKey<String> openSaving200TextButtonKey =
+      ValueKey<String>('v3_gallery_open_saving_200_text');
+  static const ValueKey<String> openNewGoalButtonKey =
+      ValueKey<String>('v3_gallery_open_new_goal');
+  static const ValueKey<String> openNewKindButtonKey =
+      ValueKey<String>('v3_gallery_open_new_kind');
 
   final bool isDebugOverride;
 
@@ -85,6 +108,9 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
   String? _selectedManyAccountId = 'gal_card_4521';
   String? _selectedLongAccountId = 'gal_long_bank';
   String? _selected200AccountId = 'gal_bank_7781';
+  V3SavingTab _gallerySavingTab = V3SavingTab.sip;
+  String _gallerySelectedKindKey = 'mutual_funds';
+  String? _gallerySelectedGoalId = 'gal_goal_goa';
 
   static final DateTime _kGalleryAnchorUtc = DateTime.utc(2026, 6, 1, 9, 0);
 
@@ -217,6 +243,154 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
       ),
     ],
   );
+
+  static final List<LocalSavingGoal> _kGalleryGoals = <LocalSavingGoal>[
+    LocalSavingGoal(
+      id: 'gal_goal_ef',
+      homeId: 'home_1',
+      name: 'Emergency fund',
+      targetAmount: 300000,
+      targetMonth: null,
+      putInBy: 'both',
+      isEmergencyFund: true,
+      startedOn: '2026-01-15',
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_saba',
+      updatedAt: _kGalleryAnchorUtc,
+    ),
+    LocalSavingGoal(
+      id: 'gal_goal_gift',
+      homeId: 'home_1',
+      name: 'Amma & Appa’s gift',
+      targetAmount: 60000,
+      targetMonth: '2027-01',
+      putInBy: 'both',
+      isEmergencyFund: false,
+      startedOn: '2026-03-01',
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_ancy',
+      updatedAt: _kGalleryAnchorUtc,
+    ),
+    LocalSavingGoal(
+      id: 'gal_goal_goa',
+      homeId: 'home_1',
+      name: 'Goa trip',
+      targetAmount: 80000,
+      targetMonth: '2027-05',
+      putInBy: 'both',
+      isEmergencyFund: false,
+      startedOn: '2026-10-01',
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_saba',
+      updatedAt: _kGalleryAnchorUtc,
+    ),
+  ];
+
+  static final List<LocalSavingGoal> _kGalleryLongGoals = <LocalSavingGoal>[
+    LocalSavingGoal(
+      id: 'gal_goal_long_1',
+      homeId: 'home_1',
+      name: 'Amma and Appa 35th Wedding Anniversary Pilgrimage Fund',
+      targetAmount: 250000,
+      targetMonth: '2027-12',
+      putInBy: 'both',
+      isEmergencyFund: false,
+      startedOn: '2026-10-01',
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_saba',
+      updatedAt: _kGalleryAnchorUtc,
+    ),
+    LocalSavingGoal(
+      id: 'gal_goal_long_2',
+      homeId: 'home_1',
+      name: 'Six-Month Household Emergency Reserve & Medical Buffer',
+      targetAmount: 900000,
+      targetMonth: null,
+      putInBy: 'both',
+      isEmergencyFund: true,
+      startedOn: '2026-01-01',
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_ancy',
+      updatedAt: _kGalleryAnchorUtc,
+    ),
+  ];
+
+  static final List<ResolvedSavingKind> _kGalleryManyKinds =
+      resolveSavingKinds(<LocalSavingKind>[
+    LocalSavingKind(
+      id: 'gal_kind_rd',
+      homeId: 'home_1',
+      key: 'gal_kind_rd',
+      name: 'Recurring deposit',
+      ratePct: 7.0,
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_saba',
+    ),
+    LocalSavingKind(
+      id: 'gal_kind_sgb',
+      homeId: 'home_1',
+      key: 'gal_kind_sgb',
+      name: 'Sovereign gold bond',
+      ratePct: 2.5,
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_ancy',
+    ),
+    LocalSavingKind(
+      id: 'gal_kind_vpf',
+      homeId: 'home_1',
+      key: 'gal_kind_vpf',
+      name: 'EPF voluntary',
+      ratePct: 8.25,
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_saba',
+    ),
+    LocalSavingKind(
+      id: 'gal_kind_liquid',
+      homeId: 'home_1',
+      key: 'gal_kind_liquid',
+      name: 'Liquid fund',
+      ratePct: null,
+      createdAt: _kGalleryAnchorUtc,
+      createdBy: 'user_saba',
+    ),
+  ]);
+
+  static final List<ResolvedSavingKind> _kGalleryLongKinds = <ResolvedSavingKind>[
+    ...resolveSavingKinds(const <LocalSavingKind>[]),
+    const ResolvedSavingKind(
+      key: 'gal_kind_pomis',
+      name: 'Post Office Monthly Income Scheme Account',
+      isBuiltIn: false,
+      isRateBased: true,
+      ratePct: 7.4,
+      rampIndex: 1,
+    ),
+  ];
+
+  Future<void> _openGalleryCustomSheet(
+    Widget sheet, {
+    double textScale = 1.0,
+  }) async {
+    await V3Sheet.show<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close preview sheet',
+      builder: (dialogContext) {
+        final wrapped = textScale == 1.0
+            ? sheet
+            : MediaQuery(
+                data: MediaQuery.of(dialogContext).copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                ),
+                child: sheet,
+              );
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: wrapped,
+        );
+      },
+    );
+  }
 
   static const List<String> _kCategoryChips = <String>[
     'Groceries',
@@ -1076,6 +1250,390 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: V3Space.lg),
+
+            // --- 6. V3.6c Savings Sheets & Kinds ---
+            const V3Section(
+              key: V3GalleryScreen.savingsSectionKey,
+              label: 'Savings sheets and kinds',
+              readout: 'V3.6c',
+            ),
+            const SizedBox(height: V3Space.sm),
+            V3WidgetCard(
+              key: V3GalleryScreen.savingsPreviewCardKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'TAB SWITCH & WITH A GOAL',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: V3SavingTabSwitch(
+                      selected: _gallerySavingTab,
+                      onChanged: (next) =>
+                          setState(() => _gallerySavingTab = next),
+                    ),
+                  ),
+                  const SizedBox(height: V3Space.sm),
+                  Wrap(
+                    spacing: V3Space.sm,
+                    runSpacing: 0.0,
+                    children: [
+                      V3Chip(
+                        label: 'No goal',
+                        selected: _gallerySelectedGoalId == null,
+                        onSelected: (_) =>
+                            setState(() => _gallerySelectedGoalId = null),
+                      ),
+                      for (final g in _kGalleryGoals)
+                        V3Chip(
+                          label: g.name,
+                          selected: _gallerySelectedGoalId == g.id,
+                          onSelected: (_) =>
+                              setState(() => _gallerySelectedGoalId = g.id),
+                        ),
+                      V3DashedSavingChip(
+                        label: '+ New goal',
+                        semanticLabel: 'Add new goal',
+                        onTap: () => _openGalleryCustomSheet(
+                          V3GoalSheet(
+                            toastHost: _toastHostKey.currentState,
+                            onCreateOverride: (draft) async {
+                              _triggerToast('Preview goal: ${draft.name}');
+                              return draft.id;
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    'NO ACCOUNTS',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  V3AccountChips(
+                    place: AccountChipPlace.saving,
+                    accountsOverride: const <LocalAccount>[],
+                    toastHost: _toastHostKey.currentState,
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    'MANY KINDS',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Wrap(
+                    spacing: V3Space.sm,
+                    runSpacing: 0.0,
+                    children: [
+                      for (final k in _kGalleryManyKinds)
+                        V3Chip(
+                          label: k.name,
+                          selected: _gallerySelectedKindKey == k.key,
+                          onSelected: (_) =>
+                              setState(() => _gallerySelectedKindKey = k.key),
+                        ),
+                      V3DashedSavingChip(
+                        label: '+ New',
+                        semanticLabel: 'Add new saving kind',
+                        onTap: () => V3NewSavingKindSheet.show(
+                          context: context,
+                          toastHost: _toastHostKey.currentState,
+                          onCreateOverride: (name, _) async {
+                            _triggerToast('$name added');
+                            return 'gal_custom_kind';
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    'LONG NAMES',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Wrap(
+                    spacing: V3Space.sm,
+                    runSpacing: 0.0,
+                    children: [
+                      const V3Chip(
+                        label: 'Post Office Monthly Income Scheme Account',
+                        selected: true,
+                      ),
+                      for (final g in _kGalleryLongGoals)
+                        V3Chip(
+                          label: g.name,
+                          selected: false,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: V3Space.md),
+                  Text(
+                    '200% TEXT SCALE',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Builder(
+                    builder: (innerContext) => MediaQuery(
+                      data: MediaQuery.of(innerContext).copyWith(
+                        textScaler: const TextScaler.linear(2.0),
+                      ),
+                      child: V3SavingTabSwitch(
+                        selected: _gallerySavingTab,
+                        onChanged: (next) =>
+                            setState(() => _gallerySavingTab = next),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: V3Space.gridGap),
+            Row(
+              children: [
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openSavingEmptyButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Saving (empty)',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3SavingSheet(
+                        accountsOverride: <LocalAccount>[
+                          _kGalleryBank7781,
+                          _kGalleryCard4521,
+                        ],
+                        goalsOverride: _kGalleryGoals,
+                        kindsOverride:
+                            resolveSavingKinds(const <LocalSavingKind>[]),
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openSavingFilledButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Saving (filled)',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3SavingSheet(
+                        initialDraft: const V3AddSavingDraft(
+                          kindKey: 'mutual_funds',
+                          heldWith: 'Groww',
+                          rawAmount: '10000',
+                          dueDay: 25,
+                          howItGoesIn: SavingHowItGoesIn.auto,
+                          accountRef: 'gal_bank_7781',
+                          whoPutsIn: SavingPutInBy.both,
+                          startsOn: '2026-11-25',
+                          remindDaysBefore: 1,
+                          fundName: 'Nifty 50 Index',
+                          folio: '4829',
+                        ),
+                        accountsOverride: <LocalAccount>[
+                          _kGalleryBank7781,
+                          _kGalleryCard4521,
+                        ],
+                        goalsOverride: _kGalleryGoals,
+                        kindsOverride:
+                            resolveSavingKinds(const <LocalSavingKind>[]),
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openSavingWithGoalButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'With a goal',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3SavingSheet(
+                        initialTab: V3SavingTab.oneTime,
+                        initialDraft: const V3AddSavingDraft(
+                          kindKey: 'fixed_deposit',
+                          heldWith: 'SBI',
+                          rawAmount: '25000',
+                          accountRef: 'gal_bank_7781',
+                          whoPutsIn: SavingPutInBy.both,
+                          goalId: 'gal_goal_ef',
+                        ),
+                        accountsOverride: <LocalAccount>[
+                          _kGalleryBank7781,
+                          _kGalleryCard4521,
+                        ],
+                        goalsOverride: _kGalleryGoals,
+                        kindsOverride:
+                            resolveSavingKinds(const <LocalSavingKind>[]),
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openSavingNoAccountsButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'No accounts',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3SavingSheet(
+                        accountsOverride: const <LocalAccount>[],
+                        goalsOverride: _kGalleryGoals,
+                        kindsOverride:
+                            resolveSavingKinds(const <LocalSavingKind>[]),
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openSavingManyKindsButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Many kinds',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3SavingSheet(
+                        initialDraft: const V3AddSavingDraft(
+                          kindKey: 'gal_kind_rd',
+                          heldWith: 'Post Office',
+                          rawAmount: '5000',
+                        ),
+                        accountsOverride: <LocalAccount>[
+                          _kGalleryBank7781,
+                          _kGalleryCard4521,
+                        ],
+                        goalsOverride: _kGalleryGoals,
+                        kindsOverride: _kGalleryManyKinds,
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openSavingLongNamesButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'Long names',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3SavingSheet(
+                        initialDraft: const V3AddSavingDraft(
+                          kindKey: 'gal_kind_pomis',
+                          heldWith:
+                              'ICICI Prudential Direct Mutual Fund Platform',
+                          rawAmount: '15000',
+                          accountRef: 'gal_long_bank',
+                          goalId: 'gal_goal_long_1',
+                        ),
+                        accountsOverride: <LocalAccount>[
+                          _kGalleryLongBank,
+                          _kGalleryLongCard,
+                        ],
+                        goalsOverride: _kGalleryLongGoals,
+                        kindsOverride: _kGalleryLongKinds,
+                        toastHost: _toastHostKey.currentState,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openNewGoalButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: 'New goal',
+                    expand: true,
+                    onPressed: () => _openGalleryCustomSheet(
+                      V3GoalSheet(
+                        initialDraft: const V3AddGoalDraft(
+                          name: 'Europe trip',
+                          rawAmount: '300000',
+                          targetMonth: '2027-12',
+                          whoPutsIn: SavingPutInBy.both,
+                        ),
+                        toastHost: _toastHostKey.currentState,
+                        onCreateOverride: (draft) async {
+                          _triggerToast('Goal saved');
+                          return draft.id;
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: V3Button.secondary(
+                    key: V3GalleryScreen.openNewKindButtonKey,
+                    size: V3ButtonSize.compact,
+                    label: '+ New kind',
+                    expand: true,
+                    onPressed: () => V3NewSavingKindSheet.show(
+                      context: context,
+                      toastHost: _toastHostKey.currentState,
+                      onCreateOverride: (name, _) async {
+                        _triggerToast('$name added');
+                        return 'gal_custom_kind';
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+            V3Button.secondary(
+              key: V3GalleryScreen.openSaving200TextButtonKey,
+              size: V3ButtonSize.compact,
+              label: 'Saving sheet (200% text)',
+              expand: true,
+              onPressed: () => _openGalleryCustomSheet(
+                V3SavingSheet(
+                  initialDraft: const V3AddSavingDraft(
+                    kindKey: 'mutual_funds',
+                    heldWith: 'Groww',
+                    rawAmount: '10000',
+                    accountRef: 'gal_bank_7781',
+                    goalId: 'gal_goal_goa',
+                  ),
+                  accountsOverride: <LocalAccount>[
+                    _kGalleryBank7781,
+                    _kGalleryCard4521,
+                  ],
+                  goalsOverride: _kGalleryGoals,
+                  kindsOverride:
+                      resolveSavingKinds(const <LocalSavingKind>[]),
+                  toastHost: _toastHostKey.currentState,
+                ),
+                textScale: 2.0,
+              ),
             ),
           ],
         ),

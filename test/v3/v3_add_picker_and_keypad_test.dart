@@ -7,6 +7,7 @@ import 'package:cove/features/routines/routine_models.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/add/v3_add.dart';
+import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/spends/spend_fixtures.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -414,7 +415,7 @@ void main() {
       });
     });
 
-    testWidgets('Saving, Plan, and To-do open existing v2 AddFlow inside V3AddSheetFrame with back and discard guard', (tester) async {
+    testWidgets('Saving opens V3SavingSheet while Plan and To-do open existing v2 AddFlow inside V3AddSheetFrame with back and discard guard', (tester) async {
       await loadV3GoldenAssets(tester);
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -427,14 +428,13 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('test_open_v3_add')));
         await tester.pumpAndSettle();
 
-        // 1. Saving -> v2 Commitment flow inside V3AddSheetFrame.
+        // 1. Saving -> v3 V3SavingSheet (V3.6c) with back-to-picker.
         await tester.tap(find.byKey(V3AddType.saving.tileKey));
         await tester.pumpAndSettle();
-        expect(find.byType(V3AddSheetFrame), findsOneWidget);
-        expect(find.byType(AddFlow), findsOneWidget);
-        expect(find.textContaining('New saving'), findsOneWidget);
+        expect(find.byType(V3SavingSheet), findsOneWidget);
+        expect(find.text('New SIP'), findsOneWidget);
 
-        await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+        await tester.tap(find.byKey(V3SavingSheetShell.backButtonKey));
         await tester.pumpAndSettle();
         expect(find.text('What are you adding?'), findsOneWidget);
 

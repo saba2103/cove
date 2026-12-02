@@ -44,7 +44,7 @@ String defaultAccountChipsLabelForPlace(AccountChipPlace place) {
     AccountChipPlace.manualBill ||
     AccountChipPlace.autoBill =>
       'PAID WITH',
-    AccountChipPlace.bankLoan => 'PAID FROM',
+    AccountChipPlace.bankLoan || AccountChipPlace.saving => 'PAID FROM',
     AccountChipPlace.cardEmi => 'CARD',
     AccountChipPlace.income => 'GOES INTO',
   };
@@ -58,7 +58,8 @@ AccountKind defaultAddAccountKindForPlace(AccountChipPlace place) {
     AccountChipPlace.autoBill ||
     AccountChipPlace.manualBill ||
     AccountChipPlace.bankLoan ||
-    AccountChipPlace.income =>
+    AccountChipPlace.income ||
+    AccountChipPlace.saving =>
       AccountKind.bank,
   };
 }
