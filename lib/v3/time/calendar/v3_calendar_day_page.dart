@@ -20,6 +20,8 @@ import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart' show joinWithAnd;
 import '../time_page_providers.dart';
+import '../sheets/v3_plan_sheet.dart';
+import '../sheets/v3_routine_sheet.dart';
 import '../v3_time_stub_page.dart';
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
@@ -223,11 +225,23 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   void _openItem(BuildContext context, V3ScheduleItem item, DateTime day) {
     if (widget.onOpenItem != null) return widget.onOpenItem!(item);
     switch (item.kind) {
-      // The plan and routine sheets are V3.7f; stubs until then.
       case V3ScheduleKind.plan:
-        unawaited(V3TimeStubPage.pushCalendar(context, selectedDate: day));
+        unawaited(
+          V3PlanSheet.show(
+            context,
+            planId: item.id,
+            toastHost: _toastHost(context),
+          ),
+        );
       case V3ScheduleKind.routine:
-        unawaited(V3TimeStubPage.pushRoutines(context));
+        unawaited(
+          V3RoutineSheet.show(
+            context,
+            routineEventId: item.id,
+            day: day,
+            toastHost: _toastHost(context),
+          ),
+        );
       case V3ScheduleKind.habit:
         _openHabit(context, item.id);
     }

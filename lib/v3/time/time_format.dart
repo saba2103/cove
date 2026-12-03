@@ -42,3 +42,22 @@ String formatDuration(int minutes) {
 /// `Fri 23` for a civil date.
 String formatDayShort(DateTime day) =>
     '${_weekdayShort[day.weekday - 1]} ${day.day}';
+
+/// `7:00 PM`, `9:30` (always with minutes), as the plan and routine sheets
+/// show a time (486:28606, 486:31426).
+String formatClockFull(int minutes, {bool withPeriod = true}) {
+  final m = ((minutes % 1440) + 1440) % 1440;
+  final h24 = m ~/ 60;
+  final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
+  final base = '$h12:${(m % 60).toString().padLeft(2, '0')}';
+  if (!withPeriod) return base;
+  return '$base ${h24 < 12 ? 'AM' : 'PM'}';
+}
+
+/// `7:00 to 7:30 PM`, or `10:00 AM to 1:00 PM` when the halves differ.
+String formatClockRangeFull(int start, int end) {
+  final samePeriod =
+      ((start % 1440) < 720) == ((end % 1440) < 720) && end - start < 720;
+  return '${formatClockFull(start, withPeriod: !samePeriod)} to '
+      '${formatClockFull(end)}';
+}

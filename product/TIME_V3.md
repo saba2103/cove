@@ -91,3 +91,14 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Month grid.** Past dates grey; past days with plans one grey "Over" dot; ahead, a burnt dot for a big day, a black dot for plans, ₹ for a bill due. Each date reads its marks in words.
 - **Maths once.** Week, month and the selected day are Riverpod providers keyed by day; scrolling and drawing never recompute them.
 
+
+## Plan and routine sheets (`V3.7f`)
+- **Who may change it.** A plan or routine for both of you: either of you, and every picker says "<partner> will see this change" before Done. One person's: only that person; the other sees the rows without chevrons and no buttons.
+- **Edits save on Done** of each picker, as the same outbox kinds as adding, carrying the whole record and its v20 fields, with a "Saved" toast and Undo (writes the old record back).
+- **Move it** (until V3.7g's picker) moves the start in 15-minute steps and keeps the length, on the same date. Time on a repeating plan changes every occurrence.
+- **Cancel plan** asks once, then hides the plan and deletes it when the 5-second Undo runs out (pending-delete service).
+- **Free time back.** The free-together rule for today run without the plan or routine; the line gives the length of the free window that would hold it. It shows only for a plan or routine today that starts from 5 PM and has not ended, and only to someone who may change it. Plans for both and routines count both of you ("you both get"); a plan for one person counts that person ("you get").
+- **Skip tonight** records the date tapped as skipped (`routine_skip_set`), with Undo (`routine_skip_cleared`).
+- **Ask Ancy / Can you take this?** (until V3.7j) writes a waiting handover ask with scope "tonight" for the tapped date and toasts "Asked Ancy to take it tonight". Only on your own routines.
+- **List variant** shows Done for today to anyone (a tick is the tapper's, as on the Time page), Can you take this? on your own, Edit routine to whoever may change it (the v2 Routines page until V3.7i passes `onEdit`).
+- **Repeats** on a routine edits the parent's weekdays and the frequency (seven days daily, otherwise some days; one day stays weekly if it was). A monthly routine shows "On the 1st" and is edited in the routine form.

@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7f`): the plan sheet and the routine sheet (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Tapping a plan on Day, Week or Month opens its sheet: "PLAN", the title (and "BIG DAY" on a big day), Time, Repeats, Who and Reminder, each opening a small picker, then "Move it" and "Cancel plan" and "Cancel it and you both get 1h 30 min free tonight." ("you get" for a plan that is yours alone). Cancel asks once and keeps an Undo for 5 seconds. Each change says "Saved", with Undo.
+    - A plan for both of you says "Ancy will see this change" in each picker before it saves. A plan that is only Ancy's is read only for you, and the other way round.
+    - Tapping a routine on the Day page opens the routine sheet: "ROUTINE", the title, "30 min a day · 3h 30 min a week", Time, Repeats (the seven day circles), Who, Reminder and "Show on calendar", then "Skip tonight" (Undo for 5 seconds) and "Ask Ancy" ("Skip it and you both get … free tonight.").
+    - The Routines-list version of the sheet (whose it is, the days, Remind me, "Done for today", "Can you take this?", "Edit routine") is built for V3.7i to use.
+  - *Under the Hood*:
+    - `lib/v3/time/sheets/`: `v3_plan_sheet.dart`, `v3_routine_sheet.dart` (calendar and list variants), `time_sheet_pickers.dart` (time and Move it steppers, chips, day circles), `time_sheet_widgets.dart`, `time_sheet_data.dart` (labels and the free-time-back maths over the shared free-together rule), `time_sheet_writer.dart` (`V3TimeSheetWriter`: `calendar_event_updated` and `routine_event_updated` / `routine_updated` with their v20 fields, `routine_skip_set` / `_cleared`, `time_ask_created` for a "Just tonight" handover; cancel uses the pending-delete service so Undo restores the same plan).
+    - Day, Week and Month open the sheets instead of the v2 stubs. `formatClockFull` / `formatClockRangeFull` ("7:00 to 7:30 PM"). New size tokens `dayCircle`, `switchWidth`, `switchHeight`.
+    - Tests: `test/v3/time/v3_time_sheets_test.dart` (30), goldens `v3_plan_sheet`, `v3_routine_sheet`, `v3_routine_sheet_yours` at 320/411/840.
 - **Phase 7 (`V3.7e`): Calendar Week and Month (`Dec 3, 2026`)**:
   - *Outcome*:
     - Week and Month are real pages now, beside Day, sharing its header, who pill and Day / Week / Month control. Switching keeps the day you had selected.

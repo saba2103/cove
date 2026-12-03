@@ -12,7 +12,7 @@ import '../../widgets/v3_widgets.dart';
 import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
-import '../v3_time_stub_page.dart';
+import '../sheets/v3_plan_sheet.dart';
 import 'calendar_agenda.dart';
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
@@ -86,8 +86,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
 
   void _openPlan(V3AgendaPlan plan, DateTime day) {
     if (widget.onOpenPlan != null) return widget.onOpenPlan!(plan);
-    // The plan sheet is V3.7f; a stub until then.
-    unawaited(V3TimeStubPage.pushCalendar(context, selectedDate: day));
+    unawaited(V3PlanSheet.show(context, planId: plan.planId));
   }
 
   Widget _sorted(double order, Widget child) => Semantics(

@@ -252,6 +252,10 @@ abstract final class V3Size {
   static const double avatar = 28.0;
   /// 32dp avatar stack diameter.
   static const double avatarMedium = 32.0;
+  /// Repeats day circle in the plan and routine sheets (486:28737).
+  static const double dayCircle = 26.0;
+  /// Height of the Show on calendar switch (486:28763).
+  static const double switchHeight = 26.0;
   /// Height of the 6 AM to 11 PM tick strip in V3FreeStrip (486:26294).
   static const double freeStripHeight = 34.0;
   /// Visual height of v3 chips (486:14108).
@@ -276,6 +280,8 @@ abstract final class V3Size {
   static const double toastHeight = 42.0;
   /// Vertical step per tier in V3SplitBars (486:12096).
   static const double splitBarsStep = 42.0;
+  /// Width of the Show on calendar switch (486:28763).
+  static const double switchWidth = 44.0;
   /// Height of the Section header component below its 1dp ink rule (486:7987).
   static const double sectionHeight = 44.0;
   /// Height of the burnt vertical caret next to typed hero amounts (486:15485, 486:15872).
