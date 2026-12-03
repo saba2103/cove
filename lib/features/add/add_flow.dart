@@ -34,6 +34,8 @@ import '../profile/preferences_controller.dart';
 import '../profile/user_profile_controller.dart';
 import '../routines/routine_controller.dart';
 import '../subscriptions/subscription_controller.dart';
+import '../../v3/shell/v3_shell_flag.dart';
+import '../../v3/time/habits/v3_habit_form.dart';
 import 'add_draft.dart';
 import 'widgets/add_step_pieces.dart';
 
@@ -86,13 +88,17 @@ class AddFlow extends ConsumerStatefulWidget {
     required int stepNumber,
     required int totalSteps,
     required bool canStepBackInside,
-  })? onEmbeddedStateChanged;
+  })?
+  onEmbeddedStateChanged;
 
-  static const double _kTileBorderWidth = 1.0; // (literal) 1dp picker tile border
-  static const double _kInputUnderlineHeight = 1.5; // (literal) 1.5dp text input underline
+  static const double _kTileBorderWidth =
+      1.0; // (literal) 1dp picker tile border
+  static const double _kInputUnderlineHeight =
+      1.5; // (literal) 1.5dp text input underline
   static const double _kRepeatIconSize = 18.0; // (literal) 18dp Again icon
   static const double _kViewportReserve = 96.0; // (literal) top sheet headroom
-  static const double _kV3EmbeddedReserve = 210.0; // (literal) v3 sheet grabber + header + bottom reserve
+  static const double _kV3EmbeddedReserve =
+      210.0; // (literal) v3 sheet grabber + header + bottom reserve
 
   const AddFlow({
     super.key,
@@ -125,6 +131,15 @@ class AddFlow extends ConsumerStatefulWidget {
     bool presetEmi = false,
     bool presetMonthly = false,
   }) {
+    // V3.7l: with the v3 flag on, a habit opens the v3 Add habit form; the
+    // v2 habit step stays for the flag off.
+    if (kind == AddKind.habit &&
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(v3ShellProvider)) {
+      return V3HabitForm.show(context).then((_) => null);
+    }
     return CoveSheet.show<String>(
       context: context,
       builder: (sheetContext) => AddFlow(
@@ -181,13 +196,13 @@ class V3EmbeddedAddFlowController {
 class _AddFlowState extends ConsumerState<AddFlow> {
   static const List<(AddKind, String, String)> _pickerTiles =
       <(AddKind, String, String)>[
-    (AddKind.event, 'Event', 'a plan, an outing'),
-    (AddKind.expense, 'Expense', 'something spent'),
-    (AddKind.task, 'Task', 'to do, by a day'),
-    (AddKind.habit, 'Habit', 'something you keep up'),
-    (AddKind.commitment, 'Commitment', 'a bill that renews'),
-    (AddKind.routine, 'Routine', 'the shape of a day'),
-  ];
+        (AddKind.event, 'Event', 'a plan, an outing'),
+        (AddKind.expense, 'Expense', 'something spent'),
+        (AddKind.task, 'Task', 'to do, by a day'),
+        (AddKind.habit, 'Habit', 'something you keep up'),
+        (AddKind.commitment, 'Commitment', 'a bill that renews'),
+        (AddKind.routine, 'Routine', 'the shape of a day'),
+      ];
 
   static const List<String> _defaultCategories = <String>[
     'Groceries',
@@ -318,11 +333,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final today = DateTime(now.year, now.month, now.day);
     final anchorLocal = widget.anchor?.toLocal();
     final anchorDate = anchorLocal != null
-        ? DateTime(
-            anchorLocal.year,
-            anchorLocal.month,
-            anchorLocal.day,
-          )
+        ? DateTime(anchorLocal.year, anchorLocal.month, anchorLocal.day)
         : today;
 
     final currentUser = ref.watch(authProvider).value;
@@ -333,17 +344,20 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final unarchivedLists = lists.where((l) => !l.isArchived).toList();
 
     final viewerId = currentUser?.id ?? 'user_alex';
-    final hasPartner = (partnerProfile.userId != null &&
+    final hasPartner =
+        (partnerProfile.userId != null &&
             partnerProfile.userId!.trim().isNotEmpty) ||
         partnerProfile.hasCustomName ||
         partnerProfile.displayName.trim().isNotEmpty;
-    final partnerId = (partnerProfile.userId != null &&
+    final partnerId =
+        (partnerProfile.userId != null &&
             partnerProfile.userId!.trim().isNotEmpty)
         ? partnerProfile.userId!
         : 'partner_user';
 
     final td = _draft is TaskDraft ? _draft as TaskDraft : null;
-    final keepTaskDraftListContext = td != null &&
+    final keepTaskDraftListContext =
+        td != null &&
         (_isSubmitting ||
             _isAdded ||
             (td.newListName != null && td.newListName!.trim().isNotEmpty) ||
@@ -351,11 +365,11 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final effectiveListCount = keepTaskDraftListContext
         ? td.listCount
         : unarchivedLists.length;
-    final effectiveOpenedFromList =
-        (td != null && widget.initialDraft != null)
-            ? td.openedFromList
-            : (widget.listId != null);
-    final resolvedActiveListId = widget.listId ??
+    final effectiveOpenedFromList = (td != null && widget.initialDraft != null)
+        ? td.openedFromList
+        : (widget.listId != null);
+    final resolvedActiveListId =
+        widget.listId ??
         (unarchivedLists.length == 1 ? unarchivedLists.first.id : null);
 
     if (td != null &&
@@ -491,6 +505,13 @@ class _AddFlowState extends ConsumerState<AddFlow> {
   }
 
   void _selectKindFromPicker(AddKind kind) {
+    if (kind == AddKind.habit && ref.read(v3ShellProvider)) {
+      final nav = Navigator.of(context);
+      final host = nav.context;
+      nav.pop();
+      V3HabitForm.show(host);
+      return;
+    }
     final ctx = _buildFlowContext();
     setState(() {
       _activeKind = kind;
@@ -521,8 +542,11 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     _syncTextControllerToCurrentStep();
   }
 
-  void _goToStepEnum(AddStep targetStep, AddFlowContext ctx,
-      {bool fromReviewField = false}) {
+  void _goToStepEnum(
+    AddStep targetStep,
+    AddFlowContext ctx, {
+    bool fromReviewField = false,
+  }) {
     final steps = _currentSteps(ctx);
     final idx = steps.indexOf(targetStep);
     if (idx >= 0) {
@@ -630,7 +654,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           visibility: args.visibility,
         );
         if (d.petIds.isNotEmpty) {
-          await ref.read(petControllerProvider).setRecordPetTags(
+          await ref
+              .read(petControllerProvider)
+              .setRecordPetTags(
                 recordKind: PetRecordKind.expense,
                 recordId: createdId,
                 petIds: d.petIds,
@@ -657,7 +683,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           owner: args.owner,
         );
         if (d.petIds.isNotEmpty) {
-          await ref.read(petControllerProvider).setRecordPetTags(
+          await ref
+              .read(petControllerProvider)
+              .setRecordPetTags(
                 recordKind: PetRecordKind.event,
                 recordId: createdId,
                 petIds: d.petIds,
@@ -689,7 +717,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           owner: args.owner,
         );
         if (d.petIds.isNotEmpty) {
-          await ref.read(petControllerProvider).setRecordPetTags(
+          await ref
+              .read(petControllerProvider)
+              .setRecordPetTags(
                 recordKind: PetRecordKind.task,
                 recordId: createdId,
                 petIds: d.petIds,
@@ -708,7 +738,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           visibility: args.visibility,
         );
         if (d.petIds.isNotEmpty) {
-          await ref.read(petControllerProvider).setRecordPetTags(
+          await ref
+              .read(petControllerProvider)
+              .setRecordPetTags(
                 recordKind: PetRecordKind.habit,
                 recordId: createdId,
                 petIds: d.petIds,
@@ -739,7 +771,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           paidInstallments: args.paidInstallments,
         );
         if (d.petIds.isNotEmpty) {
-          await ref.read(petControllerProvider).setRecordPetTags(
+          await ref
+              .read(petControllerProvider)
+              .setRecordPetTags(
                 recordKind: PetRecordKind.commitment,
                 recordId: createdId,
                 petIds: d.petIds,
@@ -757,8 +791,8 @@ class _AddFlowState extends ConsumerState<AddFlow> {
         final controller = ref.read(routineControllerProvider);
         String targetRoutineId;
         var createdNewSet = false;
-        final createdSetName = args.newRoutineName ??
-            routineNameForDays(args.days);
+        final createdSetName =
+            args.newRoutineName ?? routineNameForDays(args.days);
         if (args.existingRoutineId != null) {
           targetRoutineId = args.existingRoutineId!;
         } else if (_pendingCreatedRoutineId != null &&
@@ -784,7 +818,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
             owner: args.owner,
           );
           if (d.petIds.isNotEmpty) {
-            await ref.read(petControllerProvider).setRecordPetTags(
+            await ref
+                .read(petControllerProvider)
+                .setRecordPetTags(
                   recordKind: PetRecordKind.routineEvent,
                   recordId: createdEventId,
                   petIds: d.petIds,
@@ -869,8 +905,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
         final formattedAmount =
             '${currency.symbol}${formatCoveAmount(matchedExpense.amount)}';
         final lastReadout = 'last $formattedAmount';
-        final methodLabel =
-            formatExpensePaymentMethod(matchedExpense.paymentMethod);
+        final methodLabel = formatExpensePaymentMethod(
+          matchedExpense.paymentMethod,
+        );
         final carriedParts = <String>[
           matchedExpense.title,
           cleanCategory,
@@ -905,20 +942,16 @@ class _AddFlowState extends ConsumerState<AddFlow> {
             }
           }
         }
-        final cleanListName =
-            (listName != null && listName.trim().isNotEmpty)
-                ? listName.trim()
-                : null;
+        final cleanListName = (listName != null && listName.trim().isNotEmpty)
+            ? listName.trim()
+            : null;
         final titleAndContext = cleanListName != null
             ? '${matchedItem.title} · $cleanListName'
             : matchedItem.title;
         final lastReadout = matchedItem.dueDate != null
             ? 'last by ${DateFormat('EEEE').format(matchedItem.dueDate!)}'
             : 'last no due date';
-        final carriedParts = <String>[
-          matchedItem.title,
-          ?cleanListName,
-        ];
+        final carriedParts = <String>[matchedItem.title, ?cleanListName];
         final lastTimePart = matchedItem.dueDate != null
             ? 'by ${DateFormat('EEEE').format(matchedItem.dueDate!)}'
             : 'no particular day';
@@ -942,7 +975,8 @@ class _AddFlowState extends ConsumerState<AddFlow> {
         }
         if (event == null) return null;
         final matchedEvent = event;
-        final hasLocation = matchedEvent.location != null &&
+        final hasLocation =
+            matchedEvent.location != null &&
             matchedEvent.location!.trim().isNotEmpty;
         final titleAndContext = hasLocation
             ? '${matchedEvent.title} · ${matchedEvent.location!.trim()}'
@@ -983,7 +1017,8 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final cleanCategory = cleanExpenseCategoryName(expense.category);
     final isPrivate = expense.splitRatio < 0.0;
     final isShared = expense.splitRatio > 0.0;
-    final paidByPartner = !isPrivate &&
+    final paidByPartner =
+        !isPrivate &&
         ctx.hasPartner &&
         (expense.paidBy == ctx.partnerUserId ||
             (expense.paidBy != ctx.viewerUserId &&
@@ -1151,12 +1186,14 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final cv = context.cv;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final isScaled = textScale > 1.0;
-    final stackTiles = isScaled &&
+    final stackTiles =
+        isScaled &&
         (MediaQuery.sizeOf(context).width / textScale) <
             CoveSize.compactThreshold;
     final hasDatedAnchor = widget.anchor != null;
-    final anchorUpper =
-        DateFormat('EEE d MMM').format(ctx.anchor).toUpperCase();
+    final anchorUpper = DateFormat(
+      'EEE d MMM',
+    ).format(ctx.anchor).toUpperCase();
     final resolvedAgain = _resolveLiveAgainSummary(ctx);
 
     return CoveSheet(
@@ -1208,17 +1245,11 @@ class _AddFlowState extends ConsumerState<AddFlow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _buildPickerTile(
-                      context,
-                      _pickerTiles[row * 2],
-                    ),
+                    child: _buildPickerTile(context, _pickerTiles[row * 2]),
                   ),
                   const SizedBox(width: CoveSpace.md),
                   Expanded(
-                    child: _buildPickerTile(
-                      context,
-                      _pickerTiles[row * 2 + 1],
-                    ),
+                    child: _buildPickerTile(context, _pickerTiles[row * 2 + 1]),
                   ),
                 ],
               ),
@@ -1289,9 +1320,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
                       const SizedBox(height: CoveSpace.xs),
                       Text(
                         subtitle,
-                        style: CoveType.rowSub.copyWith(
-                          color: cv.textTertiary,
-                        ),
+                        style: CoveType.rowSub.copyWith(color: cv.textTertiary),
                       ),
                     ],
                   ),
@@ -1336,8 +1365,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
               ),
             ),
             child: Row(
-              crossAxisAlignment:
-                  isScaled ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              crossAxisAlignment: isScaled
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
                 Icon(
                   Icons.autorenew,
@@ -1370,8 +1400,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
                         const SizedBox(height: CoveSpace.xs / 2),
                         Text(
                           summary.lastReadout,
-                          style: CoveType.rowSub
-                              .copyWith(color: cv.textTertiary),
+                          style: CoveType.rowSub.copyWith(
+                            color: cv.textTertiary,
+                          ),
                         ),
                       ],
                     ],
@@ -1443,8 +1474,8 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final reserve = widget.embeddedInV3Frame
         ? AddFlow._kV3EmbeddedReserve
         : AddFlow._kViewportReserve;
-    final maxScrollableHeight =
-        (mediaSize.height - verticalInset - reserve).clamp(200.0, double.infinity);
+    final maxScrollableHeight = (mediaSize.height - verticalInset - reserve)
+        .clamp(200.0, double.infinity);
 
     if (widget.embeddedInV3Frame) {
       widget.onEmbeddedStateChanged?.call(
@@ -1500,10 +1531,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           ],
 
           // 2. Progress segments
-          AddProgressSegments(
-            currentStep: stepNumber,
-            totalSteps: totalSteps,
-          ),
+          AddProgressSegments(currentStep: stepNumber, totalSteps: totalSteps),
 
           // 3. Answered crumbs (pinned at 1.0x; scrolls with body when scaled)
           if (!isScaled && !_isAdded && crumbs.isNotEmpty) ...[
@@ -1569,8 +1597,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
                   'Add ${_kindDisplayName(_activeKind!).toLowerCase()}',
               showArrow: false,
               enabled: _draft!.isComplete && !_isSubmitting,
-              onPrimaryTap:
-                  _isSubmitting ? null : () => _handleCommit(ctx),
+              onPrimaryTap: _isSubmitting ? null : () => _handleCommit(ctx),
             )
           else
             AddStepFoot(
@@ -1591,10 +1618,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
       return innerColumn;
     }
 
-    return CoveSheet(
-      isMidCommit: true,
-      child: innerColumn,
-    );
+    return CoveSheet(isMidCommit: true, child: innerColumn);
   }
 
   String _kindDisplayName(AddKind kind) {
@@ -2155,7 +2179,8 @@ class _AddFlowState extends ConsumerState<AddFlow> {
             final now = clock.now().toLocal();
             final pickedLocal = picked.toLocal();
             final todayLocal = ctx.today.toLocal();
-            final isToday = pickedLocal.year == todayLocal.year &&
+            final isToday =
+                pickedLocal.year == todayLocal.year &&
                 pickedLocal.month == todayLocal.month &&
                 pickedLocal.day == todayLocal.day;
             final nextDate = isToday
@@ -2367,8 +2392,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
       AddToggleRowData(
         id: 'private',
         title: 'Keep it private',
-        subtitle:
-            'Only you will see it — it stays out of $partnerName’s Cove',
+        subtitle: 'Only you will see it — it stays out of $partnerName’s Cove',
         icon: Icons.lock_outline,
         value: d.isPrivate,
         onChanged: (next) {
@@ -2433,41 +2457,35 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final fieldTaps = _isAdded
         ? null
         : <CoveSlipField, VoidCallback>{
-            CoveSlipField.title: () => _goToStepEnum(
-                  AddStep.expenseTitle,
-                  ctx,
-                  fromReviewField: true,
-                ),
+            CoveSlipField.title: () =>
+                _goToStepEnum(AddStep.expenseTitle, ctx, fromReviewField: true),
             CoveSlipField.amount: () => _goToStepEnum(
-                  AddStep.expenseAmount,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.expenseAmount,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.category: () => _goToStepEnum(
-                  AddStep.expenseCategory,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.expenseCategory,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.paidBy: () => _goToStepEnum(
-                  AddStep.expenseWhoPaid,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.expenseWhoPaid,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.paymentMethod: () => _goToStepEnum(
-                  AddStep.expensePaymentMethod,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.date: () => _goToStepEnum(
-                  AddStep.expenseWhen,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.expensePaymentMethod,
+              ctx,
+              fromReviewField: true,
+            ),
+            CoveSlipField.date: () =>
+                _goToStepEnum(AddStep.expenseWhen, ctx, fromReviewField: true),
             CoveSlipField.visibility: () => _goToStepEnum(
-                  AddStep.expenseWhoPaid,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.expenseWhoPaid,
+              ctx,
+              fromReviewField: true,
+            ),
           };
 
     return Column(
@@ -2571,20 +2589,14 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           optional: true,
           onTextChanged: (text) {
             setState(() {
-              _draft = d.copyWith(
-                location: text,
-                locationSkipped: false,
-              );
+              _draft = d.copyWith(location: text, locationSkipped: false);
             });
           },
           onPickSuggestion: (_) {},
           onSkip: () {
             _textController.clear();
             setState(() {
-              _draft = d.copyWith(
-                location: null,
-                locationSkipped: true,
-              );
+              _draft = d.copyWith(location: null, locationSkipped: true);
             });
             _advanceStep(ctx);
           },
@@ -2679,31 +2691,19 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final fieldTaps = _isAdded
         ? null
         : <CoveSlipField, VoidCallback>{
-            CoveSlipField.title: () => _goToStepEnum(
-                  AddStep.eventTitle,
-                  ctx,
-                  fromReviewField: true,
-                ),
+            CoveSlipField.title: () =>
+                _goToStepEnum(AddStep.eventTitle, ctx, fromReviewField: true),
             CoveSlipField.location: () => _goToStepEnum(
-                  AddStep.eventLocation,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.date: () => _goToStepEnum(
-                  AddStep.eventDay,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.owner: () => _goToStepEnum(
-                  AddStep.eventWhose,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.time: () => _goToStepEnum(
-                  AddStep.eventTime,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.eventLocation,
+              ctx,
+              fromReviewField: true,
+            ),
+            CoveSlipField.date: () =>
+                _goToStepEnum(AddStep.eventDay, ctx, fromReviewField: true),
+            CoveSlipField.owner: () =>
+                _goToStepEnum(AddStep.eventWhose, ctx, fromReviewField: true),
+            CoveSlipField.time: () =>
+                _goToStepEnum(AddStep.eventTime, ctx, fromReviewField: true),
           };
 
     return Column(
@@ -2780,10 +2780,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           },
           options: <AddChoiceOption<String>>[
             for (final list in unarchived)
-              AddChoiceOption<String>(
-                value: list.id,
-                label: list.name,
-              ),
+              AddChoiceOption<String>(value: list.id, label: list.name),
           ],
         );
 
@@ -2814,19 +2811,13 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           carriedLine: _againCarriedLine,
           onSelected: (picked) {
             setState(() {
-              _draft = d.copyWith(
-                dueDate: picked,
-                noParticularDay: false,
-              );
+              _draft = d.copyWith(dueDate: picked, noParticularDay: false);
             });
             _advanceStep(ctx);
           },
           onSelectNoParticularDay: () {
             setState(() {
-              _draft = d.copyWith(
-                dueDate: null,
-                noParticularDay: true,
-              );
+              _draft = d.copyWith(dueDate: null, noParticularDay: true);
             });
             _advanceStep(ctx);
           },
@@ -2926,33 +2917,24 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final fieldTaps = _isAdded
         ? null
         : <CoveSlipField, VoidCallback>{
-            CoveSlipField.title: () => _goToStepEnum(
-                  AddStep.taskTitle,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.dueDate: () => _goToStepEnum(
-                  AddStep.taskByWhen,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.owner: () => _goToStepEnum(
-                  AddStep.taskWhose,
-                  ctx,
-                  fromReviewField: true,
-                ),
+            CoveSlipField.title: () =>
+                _goToStepEnum(AddStep.taskTitle, ctx, fromReviewField: true),
+            CoveSlipField.dueDate: () =>
+                _goToStepEnum(AddStep.taskByWhen, ctx, fromReviewField: true),
+            CoveSlipField.owner: () =>
+                _goToStepEnum(AddStep.taskWhose, ctx, fromReviewField: true),
             if (steps.contains(AddStep.taskWhichList))
               CoveSlipField.list: () => _goToStepEnum(
-                    AddStep.taskWhichList,
-                    ctx,
-                    fromReviewField: true,
-                  )
+                AddStep.taskWhichList,
+                ctx,
+                fromReviewField: true,
+              )
             else if (steps.contains(AddStep.taskNameTheList))
               CoveSlipField.list: () => _goToStepEnum(
-                    AddStep.taskNameTheList,
-                    ctx,
-                    fromReviewField: true,
-                  ),
+                AddStep.taskNameTheList,
+                ctx,
+                fromReviewField: true,
+              ),
           };
 
     return Column(
@@ -3125,21 +3107,18 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final fieldTaps = _isAdded
         ? null
         : <CoveSlipField, VoidCallback>{
-            CoveSlipField.title: () => _goToStepEnum(
-                  AddStep.habitName,
-                  ctx,
-                  fromReviewField: true,
-                ),
+            CoveSlipField.title: () =>
+                _goToStepEnum(AddStep.habitName, ctx, fromReviewField: true),
             CoveSlipField.cadence: () => _goToStepEnum(
-                  AddStep.habitHowOften,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.habitHowOften,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.visibility: () => _goToStepEnum(
-                  AddStep.habitVisibility,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.habitVisibility,
+              ctx,
+              fromReviewField: true,
+            ),
           };
 
     return Column(
@@ -3251,9 +3230,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           showCurrencySymbol: false,
           onChanged: (val) {
             setState(() {
-              _draft = d.copyWith(
-                totalInstallments: val >= 1 ? val : null,
-              );
+              _draft = d.copyWith(totalInstallments: val >= 1 ? val : null);
             });
           },
         );
@@ -3308,29 +3285,20 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           optional: true,
           onTextChanged: (text) {
             setState(() {
-              _draft = d.copyWith(
-                paidFrom: text,
-                paidFromSkipped: false,
-              );
+              _draft = d.copyWith(paidFrom: text, paidFromSkipped: false);
             });
           },
           onPickSuggestion: (suggestion) {
             _textController.text = suggestion;
             setState(() {
-              _draft = d.copyWith(
-                paidFrom: suggestion,
-                paidFromSkipped: false,
-              );
+              _draft = d.copyWith(paidFrom: suggestion, paidFromSkipped: false);
             });
             _advanceStep(ctx);
           },
           onSkip: () {
             _textController.clear();
             setState(() {
-              _draft = d.copyWith(
-                paidFrom: null,
-                paidFromSkipped: true,
-              );
+              _draft = d.copyWith(paidFrom: null, paidFromSkipped: true);
             });
             _advanceStep(ctx);
           },
@@ -3433,57 +3401,56 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final nextDate = d.resolveNextBillingDate(ctx.today);
     final formattedAmount =
         '${currency.symbol}${formatCoveAmount((d.amount ?? 0).toDouble())}';
-    final cleanPaidFrom =
-        (d.paidFrom != null && d.paidFrom!.trim().isNotEmpty)
-            ? d.paidFrom!.trim()
-            : null;
+    final cleanPaidFrom = (d.paidFrom != null && d.paidFrom!.trim().isNotEmpty)
+        ? d.paidFrom!.trim()
+        : null;
     final whoseLabel = _commitmentReviewWhoseLabel(d);
 
     final fieldTaps = _isAdded
         ? null
         : <CoveSlipField, VoidCallback>{
             CoveSlipField.title: () => _goToStepEnum(
-                  AddStep.commitmentName,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.commitmentName,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.amount: () => _goToStepEnum(
-                  AddStep.commitmentAmount,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.commitmentAmount,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.cadence: () => _goToStepEnum(
-                  AddStep.commitmentHowOften,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.commitmentHowOften,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.dueDate: () => _goToStepEnum(
-                  AddStep.commitmentWhenDue,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.commitmentWhenDue,
+              ctx,
+              fromReviewField: true,
+            ),
             if (d.isEmi)
               CoveSlipField.installments: () => _goToStepEnum(
-                    AddStep.commitmentEmiTotal,
-                    ctx,
-                    fromReviewField: true,
-                  ),
+                AddStep.commitmentEmiTotal,
+                ctx,
+                fromReviewField: true,
+              ),
             if (cleanPaidFrom != null)
               CoveSlipField.paidFrom: () => _goToStepEnum(
-                    AddStep.commitmentPaidFrom,
-                    ctx,
-                    fromReviewField: true,
-                  ),
+                AddStep.commitmentPaidFrom,
+                ctx,
+                fromReviewField: true,
+              ),
             CoveSlipField.owner: () => _goToStepEnum(
-                  AddStep.commitmentWhose,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.commitmentWhose,
+              ctx,
+              fromReviewField: true,
+            ),
             CoveSlipField.visibility: () => _goToStepEnum(
-                  AddStep.commitmentWhose,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.commitmentWhose,
+              ctx,
+              fromReviewField: true,
+            ),
           };
 
     return Column(
@@ -3713,31 +3680,19 @@ class _AddFlowState extends ConsumerState<AddFlow> {
     final fieldTaps = _isAdded
         ? null
         : <CoveSlipField, VoidCallback>{
-            CoveSlipField.title: () => _goToStepEnum(
-                  AddStep.routineTitle,
-                  ctx,
-                  fromReviewField: true,
-                ),
+            CoveSlipField.title: () =>
+                _goToStepEnum(AddStep.routineTitle, ctx, fromReviewField: true),
             CoveSlipField.duration: () => _goToStepEnum(
-                  AddStep.routineDuration,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.days: () => _goToStepEnum(
-                  AddStep.routineDays,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.time: () => _goToStepEnum(
-                  AddStep.routineWhen,
-                  ctx,
-                  fromReviewField: true,
-                ),
-            CoveSlipField.owner: () => _goToStepEnum(
-                  AddStep.routineWhose,
-                  ctx,
-                  fromReviewField: true,
-                ),
+              AddStep.routineDuration,
+              ctx,
+              fromReviewField: true,
+            ),
+            CoveSlipField.days: () =>
+                _goToStepEnum(AddStep.routineDays, ctx, fromReviewField: true),
+            CoveSlipField.time: () =>
+                _goToStepEnum(AddStep.routineWhen, ctx, fromReviewField: true),
+            CoveSlipField.owner: () =>
+                _goToStepEnum(AddStep.routineWhose, ctx, fromReviewField: true),
           };
 
     return Column(
@@ -3810,10 +3765,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
             }
           },
         ),
-        Container(
-          height: AddFlow._kInputUnderlineHeight,
-          color: cv.lineFocus,
-        ),
+        Container(height: AddFlow._kInputUnderlineHeight, color: cv.lineFocus),
         if (suggestions.isNotEmpty || optional) ...[
           const SizedBox(height: CoveSpace.lg),
           Wrap(
@@ -3822,15 +3774,9 @@ class _AddFlowState extends ConsumerState<AddFlow> {
             runSpacing: CoveSpace.sm,
             children: [
               for (final s in suggestions)
-                _SuggestionChip(
-                  label: s,
-                  onTap: () => onPickSuggestion(s),
-                ),
+                _SuggestionChip(label: s, onTap: () => onPickSuggestion(s)),
               if (optional && onSkip != null)
-                _SuggestionChip(
-                  label: 'Skip',
-                  onTap: onSkip,
-                ),
+                _SuggestionChip(label: 'Skip', onTap: onSkip),
             ],
           ),
         ],
@@ -3876,8 +3822,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
   }
 
   List<String> _recentTaskTitles() {
-    final items =
-        ref.watch(activeHomeAllListItemsProvider).value ?? const [];
+    final items = ref.watch(activeHomeAllListItemsProvider).value ?? const [];
     final counts = <String, int>{};
     final canonical = <String, String>{};
     for (final item in items) {
@@ -3963,10 +3908,7 @@ class _SuggestionChip extends StatelessWidget {
 
   static const double _kBorderWidth = 1.0; // (literal) 1dp chip border
 
-  const _SuggestionChip({
-    required this.label,
-    required this.onTap,
-  });
+  const _SuggestionChip({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -3993,10 +3935,7 @@ class _SuggestionChip extends StatelessWidget {
             decoration: CoveShape.decoration(
               CoveRadius.pill,
               color: cv.surfaceRow,
-              side: BorderSide(
-                color: cv.lineStrong,
-                width: _kBorderWidth,
-              ),
+              side: BorderSide(color: cv.lineStrong, width: _kBorderWidth),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

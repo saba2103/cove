@@ -1069,6 +1069,9 @@ void main() {
         'lib/v3/time/habits/v3_habits_page.dart|kept',
         'lib/v3/time/habits/v3_habit_page.dart|kept',
         'lib/v3/time/habits/habit_marks.dart|kept',
+        // Phase 7: Habit sticks' own copy, "66 days kept" (486:32958;
+        // V3.7l), and its partner line. Habits, not money.
+        'lib/v3/time/habits/habit_sticks.dart|kept',
       };
       final hits = <String>[];
       final files = [

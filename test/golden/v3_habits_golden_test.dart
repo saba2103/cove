@@ -1,11 +1,16 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/time/habits/habit_form_data.dart';
+import 'package:cove/v3/time/habits/habit_sticks.dart';
+import 'package:cove/v3/time/habits/v3_habit_form.dart';
 import 'package:cove/v3/time/habits/v3_habit_page.dart';
+import 'package:cove/v3/time/habits/v3_habit_sticks_page.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../v3/time/habits_harness.dart';
 import '../v3/time/time_page_harness.dart';
+import '../v3/time/time_sheets_harness.dart';
 import 'golden_harness.dart';
 
 Future<void> _matrix(
@@ -51,6 +56,66 @@ void main() {
       'v3_habit_gym',
       const V3HabitPage(habitId: 'h_gym', hasBottomNav: false),
       height: 1177,
+    );
+  });
+
+  const stretch = HabitFormDraft(name: 'Stretch');
+
+  testWidgets('Add habit, Weekdays (486:32722)', (tester) async {
+    await _matrix(
+      tester,
+      'v3_add_habit_weekdays',
+      timeSheetBackdrop(const V3HabitForm(initialDraft: stretch)),
+      height: 852,
+    );
+  });
+
+  testWidgets('Add habit, Custom days (486:32808)', (tester) async {
+    await _matrix(
+      tester,
+      'v3_add_habit_custom_days',
+      timeSheetBackdrop(
+        V3HabitForm(
+          initialDraft: stretch.withOften(
+            HabitOften.custom,
+            whenTouched: false,
+          ),
+        ),
+      ),
+      height: 852,
+    );
+  });
+
+  testWidgets('Add habit, Times a week (486:32884)', (tester) async {
+    await _matrix(
+      tester,
+      'v3_add_habit_times_a_week',
+      timeSheetBackdrop(
+        V3HabitForm(
+          initialDraft: const HabitFormDraft(
+            name: 'Gym',
+          ).withOften(HabitOften.timesAWeek, whenTouched: false),
+        ),
+      ),
+      height: 852,
+    );
+  });
+
+  testWidgets('Celebration, Habit sticks (486:32958)', (tester) async {
+    await _matrix(
+      tester,
+      'v3_habit_sticks',
+      V3HabitSticksPage(
+        moment: HabitSticksMoment(
+          habitId: 'h_walk',
+          name: 'Morning walk',
+          day: DateTime.utc(2026, 10, 21),
+          partnerName: 'Ancy',
+          together: 58,
+        ),
+        hasBottomNav: false,
+      ),
+      height: 852,
     );
   });
 }

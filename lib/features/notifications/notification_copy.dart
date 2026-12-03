@@ -138,14 +138,14 @@ class NotificationCopy {
 
   @override
   int get hashCode => Object.hash(
-        title,
-        body,
-        batchKey,
-        groupKey,
-        batchLine,
-        canStartCard,
-        Object.hashAll(actions),
-      );
+    title,
+    body,
+    batchKey,
+    groupKey,
+    batchLine,
+    canStartCard,
+    Object.hashAll(actions),
+  );
 
   @override
   String toString() =>
@@ -185,7 +185,8 @@ NotificationCopy? composeNotification(
     if (_isPrivatePayload(p, ctx)) return null;
     final hasGoals =
         (p['has_goals'] as bool?) ?? ((p['goal_count'] as num? ?? 0) > 0);
-    final unplannedAmount = (p['unplanned_amount'] as num?)?.toDouble() ??
+    final unplannedAmount =
+        (p['unplanned_amount'] as num?)?.toDouble() ??
         (p['amount'] as num?)?.toDouble() ??
         0.0;
     return composePaydayGiveItAJobNotification(
@@ -247,11 +248,11 @@ NotificationCopy? composeNotification(
     final cardName =
         _extractString(p, const ['card_name', 'nickname', 'name']) ?? '';
     if (cardName.isEmpty) return null;
-    final amount = (p['amount'] as num?)?.toDouble() ??
+    final amount =
+        (p['amount'] as num?)?.toDouble() ??
         (p['cove_total'] as num?)?.toDouble() ??
         0.0;
-    final accountId =
-        _extractString(p, const ['account_id', 'id']) ?? event.id;
+    final accountId = _extractString(p, const ['account_id', 'id']) ?? event.id;
     final statementOn = _extractString(p, const ['statement_on']) ?? '';
     return composeCardStatementInReminder(
       cardName: cardName,
@@ -274,11 +275,11 @@ NotificationCopy? composeNotification(
     final cardName =
         _extractString(p, const ['card_name', 'nickname', 'name']) ?? '';
     if (cardName.isEmpty) return null;
-    final amount = (p['amount'] as num?)?.toDouble() ??
+    final amount =
+        (p['amount'] as num?)?.toDouble() ??
         (p['cove_total'] as num?)?.toDouble() ??
         0.0;
-    final accountId =
-        _extractString(p, const ['account_id', 'id']) ?? event.id;
+    final accountId = _extractString(p, const ['account_id', 'id']) ?? event.id;
     final payByOn = _extractString(p, const ['pay_by_on', 'due_on']) ?? '';
     return composeCardBillDueReminder(
       cardName: cardName,
@@ -300,16 +301,16 @@ NotificationCopy? composeNotification(
     }
     final accountLabel =
         _extractString(p, const ['account_label', 'display_label', 'name']) ??
-            '';
+        '';
     final monthName =
         _extractString(p, const ['month_name', 'month_label', 'month']) ?? '';
     if (accountLabel.isEmpty || monthName.isEmpty) return null;
     final autoDebitCount = (p['auto_debit_count'] as num?)?.toInt() ?? 0;
-    final amount = (p['amount'] as num?)?.toDouble() ??
+    final amount =
+        (p['amount'] as num?)?.toDouble() ??
         (p['keep_in_here'] as num?)?.toDouble() ??
         0.0;
-    final accountId =
-        _extractString(p, const ['account_id', 'id']) ?? event.id;
+    final accountId = _extractString(p, const ['account_id', 'id']) ?? event.id;
     final monthKey = _extractString(p, const ['month_key', 'month']) ?? '';
     return composeBankTopUpReminder(
       accountLabel: accountLabel,
@@ -351,7 +352,8 @@ NotificationCopy? composeNotification(
   if (event.eventType == 'saving_goal_reached') {
     if (p['closed_at'] != null) return null;
     final goalName = _extractString(p, const ['name', 'goal_name']) ?? '';
-    final putIn = (p['put_in_amount'] as num?)?.toDouble() ??
+    final putIn =
+        (p['put_in_amount'] as num?)?.toDouble() ??
         (p['target_amount'] as num?)?.toDouble() ??
         0.0;
     return composeSavingGoalReachedNotification(
@@ -369,320 +371,367 @@ NotificationCopy? composeNotification(
     // -------------------------------------------------------------------------
     // SHARED LISTS (§2 & §3)
     // -------------------------------------------------------------------------
-    case 'list_item_added': {
-      final item = _extractString(p, const ['title', 'name', 'item']) ??
-          ctx.itemTitle ??
-          '';
-      if (item.isEmpty) return null;
-      final listName =
-          _extractString(p, const ['list_name']) ?? ctx.listName ?? 'Shared lists';
-      final listId = _extractString(p, const ['list_id']) ?? ctx.listId;
-      return NotificationCopy(
-        title: listName,
-        body: '$partner added $item',
-        batchKey: listId,
-        groupKey: NotificationModule.lists,
-        batchLine: '+ $item',
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'list_item_added':
+      {
+        final item =
+            _extractString(p, const ['title', 'name', 'item']) ??
+            ctx.itemTitle ??
+            '';
+        if (item.isEmpty) return null;
+        final listName =
+            _extractString(p, const ['list_name']) ??
+            ctx.listName ??
+            'Shared lists';
+        final listId = _extractString(p, const ['list_id']) ?? ctx.listId;
+        return NotificationCopy(
+          title: listName,
+          body: '$partner added $item',
+          batchKey: listId,
+          groupKey: NotificationModule.lists,
+          batchLine: '+ $item',
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
-    case 'list_item_toggled': {
-      final isDone =
-          (p['is_completed'] as bool?) ?? (p['checked'] as bool?) ?? true;
-      // §3: An item put back on a list (toggled to not done) -> never sent.
-      if (!isDone) return null;
+    case 'list_item_toggled':
+      {
+        final isDone =
+            (p['is_completed'] as bool?) ?? (p['checked'] as bool?) ?? true;
+        // §3: An item put back on a list (toggled to not done) -> never sent.
+        if (!isDone) return null;
 
-      final item = _extractString(p, const ['title', 'name', 'item']) ??
-          ctx.itemTitle ??
-          '';
-      if (item.isEmpty) return null;
-      final listName =
-          _extractString(p, const ['list_name']) ?? ctx.listName ?? 'Shared lists';
-      final listId = _extractString(p, const ['list_id']) ?? ctx.listId;
-      final remaining =
-          ctx.untickedItemsLeft ?? (p['unticked_left'] as num?)?.toInt() ?? 0;
-      final leftPhrase = formatItemsLeftPhrase(remaining);
+        final item =
+            _extractString(p, const ['title', 'name', 'item']) ??
+            ctx.itemTitle ??
+            '';
+        if (item.isEmpty) return null;
+        final listName =
+            _extractString(p, const ['list_name']) ??
+            ctx.listName ??
+            'Shared lists';
+        final listId = _extractString(p, const ['list_id']) ?? ctx.listId;
+        final remaining =
+            ctx.untickedItemsLeft ?? (p['unticked_left'] as num?)?.toInt() ?? 0;
+        final leftPhrase = formatItemsLeftPhrase(remaining);
 
-      return NotificationCopy(
-        title: listName,
-        body: '$partner ticked off $item — $leftPhrase',
-        batchKey: listId,
-        groupKey: NotificationModule.lists,
-        batchLine: '✓ $item',
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+        return NotificationCopy(
+          title: listName,
+          body: '$partner ticked off $item — $leftPhrase',
+          batchKey: listId,
+          groupKey: NotificationModule.lists,
+          batchLine: '✓ $item',
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
-    case 'list_item_deleted': {
-      // §3: A removal never starts a card. Rides along as `− {item}` if a batch
-      // for that list is open; otherwise dropped by the batcher.
-      final item = _extractString(p, const ['title', 'name', 'item']) ??
-          ctx.itemTitle ??
-          '';
-      if (item.isEmpty) return null;
-      final listName =
-          _extractString(p, const ['list_name']) ?? ctx.listName ?? 'Shared lists';
-      final listId = _extractString(p, const ['list_id']) ?? ctx.listId;
+    case 'list_item_deleted':
+      {
+        // §3: A removal never starts a card. Rides along as `− {item}` if a batch
+        // for that list is open; otherwise dropped by the batcher.
+        final item =
+            _extractString(p, const ['title', 'name', 'item']) ??
+            ctx.itemTitle ??
+            '';
+        if (item.isEmpty) return null;
+        final listName =
+            _extractString(p, const ['list_name']) ??
+            ctx.listName ??
+            'Shared lists';
+        final listId = _extractString(p, const ['list_id']) ?? ctx.listId;
 
-      return NotificationCopy(
-        title: listName,
-        body: '',
-        batchKey: listId,
-        groupKey: NotificationModule.lists,
-        batchLine: '− $item',
-        canStartCard: false,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+        return NotificationCopy(
+          title: listName,
+          body: '',
+          batchKey: listId,
+          groupKey: NotificationModule.lists,
+          batchLine: '− $item',
+          canStartCard: false,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
-    case 'list_created': {
-      final name = _extractString(p, const ['name', 'title', 'list_name']) ??
-          ctx.listName ??
-          '';
-      if (name.isEmpty) return null;
-      return NotificationCopy(
-        title: 'Shared lists',
-        body: '$partner started a new list — $name',
-        batchKey: null,
-        groupKey: NotificationModule.lists,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'list_created':
+      {
+        final name =
+            _extractString(p, const ['name', 'title', 'list_name']) ??
+            ctx.listName ??
+            '';
+        if (name.isEmpty) return null;
+        return NotificationCopy(
+          title: 'Shared lists',
+          body: '$partner started a new list — $name',
+          batchKey: null,
+          groupKey: NotificationModule.lists,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
     // -------------------------------------------------------------------------
     // EXPENSES (§2 & §3)
     // -------------------------------------------------------------------------
     case 'expense_logged':
-    case 'expense_added': {
-      final title = _extractString(p, const ['title', 'name']) ?? '';
-      if (title.isEmpty) return null;
-      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
-      final formattedAmount = '${ctx.currencySymbol}${formatCoveAmount(amount)}';
-      return NotificationCopy(
-        title: 'Expenses',
-        body: '$partner logged $formattedAmount for $title',
-        batchKey: null,
-        groupKey: NotificationModule.expenses,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'expense_added':
+      {
+        final title = _extractString(p, const ['title', 'name']) ?? '';
+        if (title.isEmpty) return null;
+        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+        final formattedAmount =
+            '${ctx.currencySymbol}${formatCoveAmount(amount)}';
+        return NotificationCopy(
+          title: 'Expenses',
+          body: '$partner logged $formattedAmount for $title',
+          batchKey: null,
+          groupKey: NotificationModule.expenses,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
     // -------------------------------------------------------------------------
     // HABITS (§2 & §3)
     // -------------------------------------------------------------------------
-    case 'habit_checkin_toggled': {
-      final checked =
-          (p['checked'] as bool?) ?? (p['is_completed'] as bool?) ?? true;
-      // §3: A habit unchecked -> never sent.
-      if (!checked) return null;
+    case 'habit_checkin_toggled':
+      {
+        final checked =
+            (p['checked'] as bool?) ?? (p['is_completed'] as bool?) ?? true;
+        // §3: A habit unchecked -> never sent.
+        if (!checked) return null;
 
-      final habitName =
-          _extractString(p, const ['habit_name', 'name', 'title']) ??
-              ctx.habitName ??
-              '';
-      if (habitName.isEmpty) return null;
+        final habitName =
+            _extractString(p, const ['habit_name', 'name', 'title']) ??
+            ctx.habitName ??
+            '';
+        if (habitName.isEmpty) return null;
 
-      final streak =
-          ctx.habitStreak ?? (p['streak'] as num?)?.toInt() ?? 1;
-      final body = streak >= 2
-          ? '$partner kept it. ${formatStreakCount(streak)} days running.'
-          : '$partner kept it.';
+        final streak = ctx.habitStreak ?? (p['streak'] as num?)?.toInt() ?? 1;
+        final body = streak >= 2
+            ? '$partner kept it. ${formatStreakCount(streak)} days running.'
+            : '$partner kept it.';
 
-      return NotificationCopy(
-        title: habitName,
-        body: body,
-        batchKey: null,
-        groupKey: NotificationModule.habits,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+        return NotificationCopy(
+          title: habitName,
+          body: body,
+          batchKey: null,
+          groupKey: NotificationModule.habits,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
-    case 'habit_created': {
-      final name =
-          _extractString(p, const ['name', 'habit_name', 'title']) ??
-              ctx.habitName ??
-              '';
-      if (name.isEmpty) return null;
-      return NotificationCopy(
-        title: 'Habits',
-        body: '$partner added a habit — $name',
-        batchKey: null,
-        groupKey: NotificationModule.habits,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'habit_created':
+      {
+        final name =
+            _extractString(p, const ['name', 'habit_name', 'title']) ??
+            ctx.habitName ??
+            '';
+        if (name.isEmpty) return null;
+        return NotificationCopy(
+          title: 'Habits',
+          body: '$partner added a habit — $name',
+          batchKey: null,
+          groupKey: NotificationModule.habits,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
     // -------------------------------------------------------------------------
     // CALENDAR (§2 & §3)
     // -------------------------------------------------------------------------
-    case 'calendar_event_added': {
-      final title = _extractString(p, const ['title', 'name']) ?? '';
-      if (title.isEmpty) return null;
-      final startTime =
-          _parseDateTime(p['start_time']) ?? ctx.eventStartTime;
-      if (startTime == null) return null;
-      final isAllDay =
-          (p['is_all_day'] as bool?) ?? ctx.eventIsAllDay ?? false;
-      final whenStr = formatCalendarWhen(
-        startTime,
-        today: ctx.today,
-        isAllDay: isAllDay,
-      );
-      return NotificationCopy(
-        title: title,
-        body: '$partner put it in for $whenStr',
-        batchKey: null,
-        groupKey: NotificationModule.calendar,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
-
-    case 'calendar_event_updated': {
-      final title = _extractString(p, const ['title', 'name']) ?? '';
-      if (title.isEmpty) return null;
-      final startTime =
-          _parseDateTime(p['start_time']) ?? ctx.eventStartTime;
-      if (startTime == null) return null;
-      final isAllDay =
-          (p['is_all_day'] as bool?) ?? ctx.eventIsAllDay ?? false;
-
-      // §2 & §3: Only sent when date or time changed.
-      final bool dateOrTimeChanged;
-      if (ctx.calendarDateOrTimeChanged != null) {
-        dateOrTimeChanged = ctx.calendarDateOrTimeChanged!;
-      } else if (p['date_or_time_changed'] is bool) {
-        dateOrTimeChanged = p['date_or_time_changed'] as bool;
-      } else {
-        final prevStart = _parseDateTime(p['previous_start_time']) ??
-            ctx.previousEventStartTime;
-        final prevAllDay =
-            (p['previous_is_all_day'] as bool?) ?? ctx.previousEventIsAllDay;
-        if (prevStart != null) {
-          final stLocal = startTime.toLocal();
-          final prevLocal = prevStart.toLocal();
-          final sameInstant = stLocal.year == prevLocal.year &&
-              stLocal.month == prevLocal.month &&
-              stLocal.day == prevLocal.day &&
-              stLocal.hour == prevLocal.hour &&
-              stLocal.minute == prevLocal.minute;
-          final sameAllDay = prevAllDay == null || isAllDay == prevAllDay;
-          dateOrTimeChanged = !(sameInstant && sameAllDay);
-        } else {
-          dateOrTimeChanged = true;
-        }
+    case 'calendar_event_added':
+      {
+        final title = _extractString(p, const ['title', 'name']) ?? '';
+        if (title.isEmpty) return null;
+        final startTime = _parseDateTime(p['start_time']) ?? ctx.eventStartTime;
+        if (startTime == null) return null;
+        final isAllDay =
+            (p['is_all_day'] as bool?) ?? ctx.eventIsAllDay ?? false;
+        final whenStr = formatCalendarWhen(
+          startTime,
+          today: ctx.today,
+          isAllDay: isAllDay,
+        );
+        return NotificationCopy(
+          title: title,
+          body: '$partner put it in for $whenStr',
+          batchKey: null,
+          groupKey: NotificationModule.calendar,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
       }
 
-      if (!dateOrTimeChanged) return null;
+    case 'calendar_event_updated':
+      {
+        final title = _extractString(p, const ['title', 'name']) ?? '';
+        if (title.isEmpty) return null;
+        final startTime = _parseDateTime(p['start_time']) ?? ctx.eventStartTime;
+        if (startTime == null) return null;
+        final isAllDay =
+            (p['is_all_day'] as bool?) ?? ctx.eventIsAllDay ?? false;
 
-      final whenStr = formatCalendarWhen(
-        startTime,
-        today: ctx.today,
-        isAllDay: isAllDay,
-      );
-      return NotificationCopy(
-        title: title,
-        body: '$partner moved it to $whenStr',
-        batchKey: null,
-        groupKey: NotificationModule.calendar,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+        // §2 & §3: Only sent when date or time changed.
+        final bool dateOrTimeChanged;
+        if (ctx.calendarDateOrTimeChanged != null) {
+          dateOrTimeChanged = ctx.calendarDateOrTimeChanged!;
+        } else if (p['date_or_time_changed'] is bool) {
+          dateOrTimeChanged = p['date_or_time_changed'] as bool;
+        } else {
+          final prevStart =
+              _parseDateTime(p['previous_start_time']) ??
+              ctx.previousEventStartTime;
+          final prevAllDay =
+              (p['previous_is_all_day'] as bool?) ?? ctx.previousEventIsAllDay;
+          if (prevStart != null) {
+            final stLocal = startTime.toLocal();
+            final prevLocal = prevStart.toLocal();
+            final sameInstant =
+                stLocal.year == prevLocal.year &&
+                stLocal.month == prevLocal.month &&
+                stLocal.day == prevLocal.day &&
+                stLocal.hour == prevLocal.hour &&
+                stLocal.minute == prevLocal.minute;
+            final sameAllDay = prevAllDay == null || isAllDay == prevAllDay;
+            dateOrTimeChanged = !(sameInstant && sameAllDay);
+          } else {
+            dateOrTimeChanged = true;
+          }
+        }
 
-    case 'calendar_event_deleted': {
-      final title = _extractString(p, const ['title', 'name']) ?? '';
-      if (title.isEmpty) return null;
-      final startTime =
-          _parseDateTime(p['start_time'] ?? p['date']) ?? ctx.eventStartTime;
-      if (startTime == null) return null;
-      final dayStr = formatCalendarDay(startTime, today: ctx.today);
-      return NotificationCopy(
-        title: title,
-        body: '$partner cancelled it — $dayStr',
-        batchKey: null,
-        groupKey: NotificationModule.calendar,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+        if (!dateOrTimeChanged) return null;
+
+        final whenStr = formatCalendarWhen(
+          startTime,
+          today: ctx.today,
+          isAllDay: isAllDay,
+        );
+        return NotificationCopy(
+          title: title,
+          body: '$partner moved it to $whenStr',
+          batchKey: null,
+          groupKey: NotificationModule.calendar,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
+
+    case 'calendar_event_deleted':
+      {
+        final title = _extractString(p, const ['title', 'name']) ?? '';
+        if (title.isEmpty) return null;
+        final startTime =
+            _parseDateTime(p['start_time'] ?? p['date']) ?? ctx.eventStartTime;
+        if (startTime == null) return null;
+        final dayStr = formatCalendarDay(startTime, today: ctx.today);
+        return NotificationCopy(
+          title: title,
+          body: '$partner cancelled it — $dayStr',
+          batchKey: null,
+          groupKey: NotificationModule.calendar,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
     // -------------------------------------------------------------------------
     // COMMITMENTS / SUBSCRIPTIONS (§2 & §3)
     // -------------------------------------------------------------------------
-    case 'subscription_added': {
-      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
-      final formattedAmount = '${ctx.currencySymbol}${formatCoveAmount(amount)}';
-      final endDate = _parseDateTime(p['end_date']) ?? ctx.endDate;
-      final totalInstallments = (p['total_installments'] as num?)?.toInt();
-      final paidInstallments = (p['paid_installments'] as num?)?.toInt() ?? 0;
-      final isEmi = (p['is_emi'] == true) ||
-          endDate != null ||
-          (totalInstallments != null && totalInstallments > 0);
+    case 'subscription_added':
+      {
+        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+        final formattedAmount =
+            '${ctx.currencySymbol}${formatCoveAmount(amount)}';
+        final endDate = _parseDateTime(p['end_date']) ?? ctx.endDate;
+        final totalInstallments = (p['total_installments'] as num?)?.toInt();
+        final paidInstallments = (p['paid_installments'] as num?)?.toInt() ?? 0;
+        final isEmi =
+            (p['is_emi'] == true) ||
+            endDate != null ||
+            (totalInstallments != null && totalInstallments > 0);
 
-      if (isEmi) {
-        final DateTime lastInstalmentDate;
-        if (endDate != null) {
-          lastInstalmentDate = endDate;
-        } else {
-          final nextBilling =
-              _parseDateTime(p['next_billing_date']) ?? ctx.today;
-          final total = totalInstallments ?? 1;
-          final remaining = (total - paidInstallments).clamp(1, total);
-          lastInstalmentDate = DateTime(
-            nextBilling.year,
-            nextBilling.month + remaining - 1,
-            1,
+        if (isEmi) {
+          final DateTime lastInstalmentDate;
+          if (endDate != null) {
+            lastInstalmentDate = endDate;
+          } else {
+            final nextBilling =
+                _parseDateTime(p['next_billing_date']) ?? ctx.today;
+            final total = totalInstallments ?? 1;
+            final remaining = (total - paidInstallments).clamp(1, total);
+            lastInstalmentDate = DateTime(
+              nextBilling.year,
+              nextBilling.month + remaining - 1,
+              1,
+            );
+          }
+          final lastMonthStr = DateFormat(
+            'MMM yyyy',
+          ).format(lastInstalmentDate);
+          return NotificationCopy(
+            title: 'Commitments',
+            body:
+                '$partner added an EMI — $formattedAmount a month to $lastMonthStr',
+            batchKey: null,
+            groupKey: NotificationModule.subscriptions,
+            batchLine: null,
+            canStartCard: true,
+            partnerName: partner,
+            eventId: event.id,
+            homeId: event.homeId,
+            eventType: event.eventType,
           );
         }
-        final lastMonthStr = DateFormat('MMM yyyy').format(lastInstalmentDate);
+
+        final name = _extractString(p, const ['name', 'title']) ?? '';
+        if (name.isEmpty) return null;
+        final cycle =
+            _extractString(p, const ['billing_cycle']) ??
+            ctx.billingCycle ??
+            'monthly';
+        final cyclePhrase = formatBillingCyclePhrase(cycle);
         return NotificationCopy(
           title: 'Commitments',
-          body: '$partner added an EMI — $formattedAmount a month to $lastMonthStr',
+          body: '$partner added $name — $formattedAmount $cyclePhrase',
           batchKey: null,
           groupKey: NotificationModule.subscriptions,
           batchLine: null,
@@ -694,133 +743,124 @@ NotificationCopy? composeNotification(
         );
       }
 
-      final name = _extractString(p, const ['name', 'title']) ?? '';
-      if (name.isEmpty) return null;
-      final cycle =
-          _extractString(p, const ['billing_cycle']) ?? ctx.billingCycle ?? 'monthly';
-      final cyclePhrase = formatBillingCyclePhrase(cycle);
-      return NotificationCopy(
-        title: 'Commitments',
-        body: '$partner added $name — $formattedAmount $cyclePhrase',
-        batchKey: null,
-        groupKey: NotificationModule.subscriptions,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
-
-    case 'subscription_cancelled': {
-      final name = _extractString(p, const ['name', 'title']) ?? '';
-      if (name.isEmpty) return null;
-      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
-      final formattedAmount = '${ctx.currencySymbol}${formatCoveAmount(amount)}';
-      final cycle =
-          _extractString(p, const ['billing_cycle']) ?? ctx.billingCycle ?? 'monthly';
-      final cyclePhrase = formatBillingCyclePhrase(cycle);
-      return NotificationCopy(
-        title: 'Commitments',
-        body: '$partner paused $name — $formattedAmount $cyclePhrase back',
-        batchKey: null,
-        groupKey: NotificationModule.subscriptions,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'subscription_cancelled':
+      {
+        final name = _extractString(p, const ['name', 'title']) ?? '';
+        if (name.isEmpty) return null;
+        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+        final formattedAmount =
+            '${ctx.currencySymbol}${formatCoveAmount(amount)}';
+        final cycle =
+            _extractString(p, const ['billing_cycle']) ??
+            ctx.billingCycle ??
+            'monthly';
+        final cyclePhrase = formatBillingCyclePhrase(cycle);
+        return NotificationCopy(
+          title: 'Commitments',
+          body: '$partner paused $name — $formattedAmount $cyclePhrase back',
+          batchKey: null,
+          groupKey: NotificationModule.subscriptions,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
     // -------------------------------------------------------------------------
     // HOME & CHECK-IN REMINDER (§2)
     // -------------------------------------------------------------------------
-    case 'member_joined': {
-      final homeTitle = ctx.homeName.trim().isNotEmpty
-          ? ctx.homeName.trim()
-          : (_extractString(p, const ['home_name', 'name']) ?? 'Home');
-      return NotificationCopy(
-        title: homeTitle,
-        body: '$partner joined. You are both in.',
-        batchKey: null,
-        groupKey: NotificationModule.home,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'member_joined':
+      {
+        final homeTitle = ctx.homeName.trim().isNotEmpty
+            ? ctx.homeName.trim()
+            : (_extractString(p, const ['home_name', 'name']) ?? 'Home');
+        return NotificationCopy(
+          title: homeTitle,
+          body: '$partner joined. You are both in.',
+          batchKey: null,
+          groupKey: NotificationModule.home,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
     case 'checkin_reminder':
-    case 'check_in_reminder': {
-      final label = _extractString(p, const ['label', 'title', 'name']) ?? 'Evening';
-      return NotificationCopy(
-        title: label,
-        body: 'A quiet moment, together.',
-        batchKey: null,
-        groupKey: NotificationModule.activity,
-        batchLine: null,
-        canStartCard: true,
-        partnerName: partner,
-        eventId: event.id,
-        homeId: event.homeId,
-        eventType: event.eventType,
-      );
-    }
+    case 'check_in_reminder':
+      {
+        final label =
+            _extractString(p, const ['label', 'title', 'name']) ?? 'Evening';
+        return NotificationCopy(
+          title: label,
+          body: 'A quiet moment, together.',
+          batchKey: null,
+          groupKey: NotificationModule.activity,
+          batchLine: null,
+          canStartCard: true,
+          partnerName: partner,
+          eventId: event.id,
+          homeId: event.homeId,
+          eventType: event.eventType,
+        );
+      }
 
-    case 'missed_payment_tonight_reminder': {
-      final name = _extractString(p, const ['name', 'title']) ?? 'Payment';
-      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
-      final extra = (p['additional_count'] as num?)?.toInt() ?? 0;
-      return composeMissedPaymentTonightReminder(
-        name: name,
-        amount: amount,
-        currencySymbol: ctx.currencySymbol,
-        additionalCount: extra,
-        homeId: event.homeId,
-        subscriptionId: event.id,
-      );
-    }
+    case 'missed_payment_tonight_reminder':
+      {
+        final name = _extractString(p, const ['name', 'title']) ?? 'Payment';
+        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+        final extra = (p['additional_count'] as num?)?.toInt() ?? 0;
+        return composeMissedPaymentTonightReminder(
+          name: name,
+          amount: amount,
+          currencySymbol: ctx.currencySymbol,
+          additionalCount: extra,
+          homeId: event.homeId,
+          subscriptionId: event.id,
+        );
+      }
 
-    case 'commitment_advance_reminder': {
-      final name = _extractString(p, const ['name', 'title']) ?? '';
-      if (name.isEmpty) return null;
-      final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
-      final daysBefore = (p['days_before'] as num?)?.toInt() ?? 1;
-      final dueOn = _extractString(p, const ['due_on']) ?? '';
-      final subId =
-          _extractString(p, const ['subscription_id', 'id']) ?? event.id;
-      return composeCommitmentAdvanceReminder(
-        name: name,
-        amount: amount,
-        daysBefore: daysBefore,
-        currencySymbol: ctx.currencySymbol,
-        homeName: ctx.homeName,
-        homeId: event.homeId,
-        subscriptionId: subId,
-        dueOn: dueOn,
-      );
-    }
+    case 'commitment_advance_reminder':
+      {
+        final name = _extractString(p, const ['name', 'title']) ?? '';
+        if (name.isEmpty) return null;
+        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+        final daysBefore = (p['days_before'] as num?)?.toInt() ?? 1;
+        final dueOn = _extractString(p, const ['due_on']) ?? '';
+        final subId =
+            _extractString(p, const ['subscription_id', 'id']) ?? event.id;
+        return composeCommitmentAdvanceReminder(
+          name: name,
+          amount: amount,
+          daysBefore: daysBefore,
+          currencySymbol: ctx.currencySymbol,
+          homeName: ctx.homeName,
+          homeId: event.homeId,
+          subscriptionId: subId,
+          dueOn: dueOn,
+        );
+      }
 
-    case 'commitment_due_today_reminder': {
-      final name = _extractString(p, const ['name', 'title']) ?? '';
-      if (name.isEmpty) return null;
-      final dueOn = _extractString(p, const ['due_on']) ?? '';
-      final subId =
-          _extractString(p, const ['subscription_id', 'id']) ?? event.id;
-      return composeCommitmentDueTodayEveningReminder(
-        name: name,
-        homeName: ctx.homeName,
-        homeId: event.homeId,
-        subscriptionId: subId,
-        dueOn: dueOn,
-      );
-    }
+    case 'commitment_due_today_reminder':
+      {
+        final name = _extractString(p, const ['name', 'title']) ?? '';
+        if (name.isEmpty) return null;
+        final dueOn = _extractString(p, const ['due_on']) ?? '';
+        final subId =
+            _extractString(p, const ['subscription_id', 'id']) ?? event.id;
+        return composeCommitmentDueTodayEveningReminder(
+          name: name,
+          homeName: ctx.homeName,
+          homeId: event.homeId,
+          subscriptionId: subId,
+          dueOn: dueOn,
+        );
+      }
 
     // -------------------------------------------------------------------------
     // TIME ASKS (`V3.7h`)
@@ -865,8 +905,9 @@ NotificationCopy? composeTimeAskNotification({
   final status = _extractString(payload, const ['status']) ?? 'waiting';
   final from = _extractString(payload, const ['from_member']) ?? '';
   final to = _extractString(payload, const ['to_member']) ?? '';
-  final who =
-      partnerName.trim().isNotEmpty ? partnerName.trim() : 'Your partner';
+  final who = partnerName.trim().isNotEmpty
+      ? partnerName.trim()
+      : 'Your partner';
   bool isFor(String member) =>
       viewerUserId.isEmpty || member.isEmpty || member == viewerUserId;
   final String body;
@@ -920,8 +961,9 @@ NotificationCopy composeFallbackNotification({
   String eventType = 'fallback',
 }) {
   final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
-  final cleanPartner =
-      partnerName.trim().isNotEmpty ? partnerName.trim() : 'Partner';
+  final cleanPartner = partnerName.trim().isNotEmpty
+      ? partnerName.trim()
+      : 'Partner';
   return NotificationCopy(
     title: cleanHome,
     body: '$cleanPartner made a change. Open to see it.',
@@ -938,8 +980,9 @@ NotificationCopy composeFallbackNotification({
 
 /// Composes the §2 local scheduled check-in reminder notification.
 NotificationCopy composeCheckinReminder({String? label}) {
-  final cleanLabel =
-      (label != null && label.trim().isNotEmpty) ? label.trim() : 'Evening';
+  final cleanLabel = (label != null && label.trim().isNotEmpty)
+      ? label.trim()
+      : 'Evening';
   return NotificationCopy(
     title: cleanLabel,
     body: 'A quiet moment, together.',
@@ -989,8 +1032,9 @@ NotificationCopy? composeCommitmentAdvanceReminder({
   final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
   final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
   final whenPhrase = daysBefore == 1 ? 'tomorrow' : 'in $daysBefore days';
-  final eventKey =
-      dueOn.isNotEmpty ? '${subscriptionId}_$dueOn' : subscriptionId;
+  final eventKey = dueOn.isNotEmpty
+      ? '${subscriptionId}_$dueOn'
+      : subscriptionId;
   return NotificationCopy(
     title: cleanHome,
     body: '$cleanName is due $whenPhrase · $amountText',
@@ -1019,10 +1063,12 @@ NotificationCopy composeCommitmentDueTodayEveningReminder({
 }) {
   final cleanName = name.trim().isNotEmpty ? name.trim() : 'Payment';
   final lower = cleanName.toLowerCase();
-  final targetPhrase =
-      (lower == 'rent' || lower == 'the rent') ? 'the rent' : cleanName;
-  final eventKey =
-      dueOn.isNotEmpty ? '${subscriptionId}_$dueOn' : subscriptionId;
+  final targetPhrase = (lower == 'rent' || lower == 'the rent')
+      ? 'the rent'
+      : cleanName;
+  final eventKey = dueOn.isNotEmpty
+      ? '${subscriptionId}_$dueOn'
+      : subscriptionId;
   return NotificationCopy(
     title: cleanName,
     body: 'Did you pay $targetPhrase?',
@@ -1145,13 +1191,41 @@ NotificationCopy composeRoutineReminder({
   );
 }
 
+/// A habit's reminder (`V3.7l`): `Morning walk at 7:00 AM`, or `Morning walk
+/// in 10 minutes`. New wording: Ancy confirms it.
+// NO-FRAME: the habit reminder notification text.
+NotificationCopy composeHabitReminder({
+  required String title,
+  required int minutesBefore,
+  required String startLabel,
+  String homeId = '',
+  String habitId = '',
+}) {
+  final name = title.trim().isEmpty ? 'Habit' : title.trim();
+  final plan = composePlanReminder(
+    title: name,
+    minutesBefore: minutesBefore,
+    startLabel: startLabel,
+  );
+  return NotificationCopy(
+    title: name,
+    body: minutesBefore == 0 ? '$name at $startLabel' : plan.body,
+    groupKey: NotificationModule.habits,
+    eventId: habitId,
+    homeId: homeId,
+    eventType: 'habit_reminder',
+  );
+}
+
 NotificationCopy composeMonthReportReadyNotification({
   required String monthName,
   String homeName = 'Home',
   String homeId = '',
   String monthKey = '',
 }) {
-  final cleanMonth = monthName.trim().isNotEmpty ? monthName.trim() : 'Last month';
+  final cleanMonth = monthName.trim().isNotEmpty
+      ? monthName.trim()
+      : 'Last month';
   final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
   return NotificationCopy(
     title: cleanHome,
@@ -1242,8 +1316,9 @@ NotificationCopy? composeCardStatementInReminder({
   final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
   final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
   final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
-  final eventKey =
-      statementOn.isNotEmpty ? '${accountId}_$statementOn' : accountId;
+  final eventKey = statementOn.isNotEmpty
+      ? '${accountId}_$statementOn'
+      : accountId;
   return NotificationCopy(
     title: cleanHome,
     body: "$cleanCard's statement is in. Does Cove's $amountText match?",
@@ -1316,10 +1391,12 @@ NotificationCopy? composeBankTopUpReminder({
       (amount * 100.0).round() <= 0) {
     return null;
   }
-  final cleanAccount =
-      accountLabel.trim().isNotEmpty ? accountLabel.trim() : 'Account';
-  final cleanMonth =
-      monthName.trim().isNotEmpty ? monthName.trim() : 'this month';
+  final cleanAccount = accountLabel.trim().isNotEmpty
+      ? accountLabel.trim()
+      : 'Account';
+  final cleanMonth = monthName.trim().isNotEmpty
+      ? monthName.trim()
+      : 'this month';
   final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
   final cleanSymbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
   final amountText = '$cleanSymbol${formatCoveAmount(amount)}';
@@ -1327,7 +1404,8 @@ NotificationCopy? composeBankTopUpReminder({
   final eventKey = monthKey.isNotEmpty ? '${accountId}_$monthKey' : accountId;
   return NotificationCopy(
     title: cleanHome,
-    body: "Top up $cleanAccount for $cleanMonth's $autoDebitCount $countWord · $amountText",
+    body:
+        "Top up $cleanAccount for $cleanMonth's $autoDebitCount $countWord · $amountText",
     batchKey: null,
     groupKey: NotificationModule.subscriptions,
     batchLine: null,
@@ -1398,7 +1476,8 @@ NotificationCopy? composeSavingSipNotYetReminder({
   if (!amount.isFinite || (amount * 100.0).round() <= 0) return null;
   final symbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
   return _savingReminderCopy(
-    body: 'Did you put in $symbol${formatCoveAmount(amount)} '
+    body:
+        'Did you put in $symbol${formatCoveAmount(amount)} '
         'for ${targetName.trim()}?',
     eventType: 'saving_sip_not_yet_reminder',
     eventId: '${subscriptionId}_$dueOn',
@@ -1425,7 +1504,8 @@ NotificationCopy? composeSavingSipAdvanceReminder({
   final symbol = currencySymbol.isNotEmpty ? currencySymbol : '₹';
   final when = daysBefore == 1 ? 'tomorrow' : 'in $daysBefore days';
   return _savingReminderCopy(
-    body: '$symbol${formatCoveAmount(amount)} for ${targetName.trim()} '
+    body:
+        '$symbol${formatCoveAmount(amount)} for ${targetName.trim()} '
         'goes in $when',
     eventType: 'saving_sip_advance_reminder',
     eventId: '${subscriptionId}_$dueOn',
@@ -1439,15 +1519,15 @@ NotificationCopy composeSavingValuesReminder({
   String homeName = 'Home',
   String homeId = '',
   String dateKey = '',
-}) =>
-    _savingReminderCopy(
-      body: 'What are your savings worth today? '
-          'Update values when you have a minute.',
-      eventType: 'saving_values_reminder',
-      eventId: dateKey,
-      homeName: homeName,
-      homeId: homeId,
-    );
+}) => _savingReminderCopy(
+  body:
+      'What are your savings worth today? '
+      'Update values when you have a minute.',
+  eventType: 'saving_values_reminder',
+  eventId: dateKey,
+  homeName: homeName,
+  homeId: homeId,
+);
 
 /// A goal is reached (`V3.6f` item 4): `"Amma & Appa’s gift is ready. ₹40,000
 /// put in."`. The partner's copy says who put in the last of it (new wording,

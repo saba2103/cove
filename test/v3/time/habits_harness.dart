@@ -1,4 +1,5 @@
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/v3/time/habits/habit_form_data.dart';
 import 'package:cove/v3/time/habits/habit_writer.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
@@ -16,6 +17,8 @@ class FakeHabitWriter implements V3HabitWriter {
   final List<String> keeps = [];
   final List<({String id, DateTime? until})> pauses = [];
   final List<({String id, bool stopped})> stops = [];
+  final List<({HabitFormDraft draft, String? wasId, DateTime startOn})> saves =
+      [];
 
   @override
   Future<void> keep(
@@ -31,6 +34,16 @@ class FakeHabitWriter implements V3HabitWriter {
   @override
   Future<void> stop(LocalHabit habit, {required bool stopped}) async =>
       stops.add((id: habit.id, stopped: stopped));
+
+  @override
+  Future<String> save(
+    HabitFormDraft draft, {
+    LocalHabit? was,
+    required DateTime startOn,
+  }) async {
+    saves.add((draft: draft, wasId: was?.id, startOn: startOn));
+    return was?.id ?? 'h_new';
+  }
 }
 
 LocalHabit habitRow(

@@ -20,6 +20,7 @@ import '../../v3/savings/saving_maths.dart';
 import '../../v3/savings/saving_models.dart';
 import '../../v3/savings/saving_put_in.dart';
 import '../../v3/savings/saving_reminders.dart';
+import '../../v3/time/habits/habit_reminders.dart';
 import '../../v3/time/routines/routine_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_copy.dart';
@@ -68,7 +69,8 @@ class NotificationService {
   bool get localNotificationsInitialized => _localNotificationsInitialized;
   bool get localNotificationsInitFailed => _localNotificationsInitFailed;
 
-  late final LocalNotificationSink _sink = notificationSink ??
+  late final LocalNotificationSink _sink =
+      notificationSink ??
       FlutterLocalNotificationSink(
         plugin: _localNotifications,
         ensureInitialized: () async {
@@ -89,13 +91,15 @@ class NotificationService {
     getCurrencySymbol: getCurrencySymbol,
   );
 
-  final StreamController<CoveNotificationPayload> _notificationStreamController =
+  final StreamController<CoveNotificationPayload>
+  _notificationStreamController =
       StreamController<CoveNotificationPayload>.broadcast();
 
   final StreamController<NotificationModule> _navigationStreamController =
       StreamController<NotificationModule>.broadcast();
 
-  final StreamController<CoveNotificationPayload> _navigationPayloadStreamController =
+  final StreamController<CoveNotificationPayload>
+  _navigationPayloadStreamController =
       StreamController<CoveNotificationPayload>.broadcast();
 
   NotificationService({
@@ -112,7 +116,6 @@ class NotificationService {
     this.localNotificationsInitializer,
     this.budget = NotificationPipeline.defaultBudget,
   });
-
 
   Stream<CoveNotificationPayload> get onNotificationReceived =>
       _notificationStreamController.stream;
@@ -174,7 +177,9 @@ class NotificationService {
           .from('user_devices')
           .delete()
           .eq('fcm_token', token);
-      debugPrint('[NotificationService] Device token unregistered successfully: $token');
+      debugPrint(
+        '[NotificationService] Device token unregistered successfully: $token',
+      );
       return true;
     } catch (e) {
       debugPrint('[NotificationService] Failed to unregister device token: $e');
@@ -187,9 +192,11 @@ class NotificationService {
   /// Enriches a notification payload with actorName and decrypted details
   /// from local SQLite database if not already enriched.
   Future<CoveNotificationPayload> enrichPayload(
-      CoveNotificationPayload payload) async {
+    CoveNotificationPayload payload,
+  ) async {
     final rawPartnerName = getPartnerName?.call();
-    final partnerName = (rawPartnerName != null &&
+    final partnerName =
+        (rawPartnerName != null &&
             rawPartnerName.trim().isNotEmpty &&
             rawPartnerName.trim() != 'Partner')
         ? rawPartnerName.trim()
@@ -197,9 +204,14 @@ class NotificationService {
 
     // 1. If payload already has rich details, ensure partner's name is attached
     if (payload.payload != null && payload.payload!.isNotEmpty) {
-      final pActor = (payload.payload!['actor_name'] ?? payload.payload!['display_name']) as String?;
-      final resolvedName = partnerName ??
-          ((pActor != null && pActor.trim().isNotEmpty && pActor.trim() != 'Partner')
+      final pActor =
+          (payload.payload!['actor_name'] ?? payload.payload!['display_name'])
+              as String?;
+      final resolvedName =
+          partnerName ??
+          ((pActor != null &&
+                  pActor.trim().isNotEmpty &&
+                  pActor.trim() != 'Partner')
               ? pActor.trim()
               : null);
 
@@ -224,16 +236,20 @@ class NotificationService {
         payload.eventId != null &&
         payload.eventId!.isNotEmpty) {
       try {
-        final ev = await (appDatabase!.select(appDatabase!.localActivityEvents)
-              ..where((t) => t.id.equals(payload.eventId!)))
-            .getSingleOrNull();
+        final ev = await (appDatabase!.select(
+          appDatabase!.localActivityEvents,
+        )..where((t) => t.id.equals(payload.eventId!))).getSingleOrNull();
 
         if (ev != null && ev.payloadJson.isNotEmpty) {
           final pMap = jsonDecode(ev.payloadJson) as Map<String, dynamic>;
           final isSelf = ev.actorId == currentUserId;
-          final pActor = (pMap['actor_name'] ?? pMap['display_name']) as String?;
-          final resolvedName = partnerName ??
-              ((pActor != null && pActor.trim().isNotEmpty && pActor.trim() != 'Partner')
+          final pActor =
+              (pMap['actor_name'] ?? pMap['display_name']) as String?;
+          final resolvedName =
+              partnerName ??
+              ((pActor != null &&
+                      pActor.trim().isNotEmpty &&
+                      pActor.trim() != 'Partner')
                   ? pActor.trim()
                   : null);
           final effectiveActor = isSelf ? 'You' : (resolvedName ?? 'Partner');
@@ -249,7 +265,9 @@ class NotificationService {
           );
         }
       } catch (e) {
-        debugPrint('[NotificationService] Error enriching notification from DB: $e');
+        debugPrint(
+          '[NotificationService] Error enriching notification from DB: $e',
+        );
       }
     }
 
@@ -344,7 +362,9 @@ class NotificationService {
       try {
         await _sink.cancel(id: closedId, tag: listId);
       } catch (e) {
-        debugPrint('[NotificationService] Error cancelling list batch card: $e');
+        debugPrint(
+          '[NotificationService] Error cancelling list batch card: $e',
+        );
       }
     }
     return closedId;
@@ -427,7 +447,8 @@ class NotificationService {
       }
     }
 
-    final db = databaseOverride ??
+    final db =
+        databaseOverride ??
         await AppDatabase.openBackgroundReadOnlyIfSchemaMatches(
           file: databaseFile,
           resolveFile: resolveDatabaseFile,
@@ -439,7 +460,8 @@ class NotificationService {
     }
     try {
       final plugin = FlutterLocalNotificationsPlugin();
-      final sink = sinkOverride ??
+      final sink =
+          sinkOverride ??
           FlutterLocalNotificationSink(
             plugin: plugin,
             ensureInitialized: () async {
@@ -491,7 +513,8 @@ class NotificationService {
   /// plain `'android'` ([androidLegacyPlatform]) so the server falls back to
   /// legacy notification messages that Android displays itself.
   Future<void> initializeLocalNotifications() {
-    if (_localNotificationsInitialized && _localNotificationsInitFuture != null) {
+    if (_localNotificationsInitialized &&
+        _localNotificationsInitFuture != null) {
       return _localNotificationsInitFuture!;
     }
     final future = _runInitializeLocalNotifications();
@@ -537,9 +560,9 @@ class NotificationService {
           if (payloadStr != null && payloadStr.isNotEmpty) {
             try {
               final data = jsonDecode(payloadStr) as Map<String, dynamic>;
-              final payload = CoveNotificationPayload.fromMap(data).copyWith(
-                actionId: response.actionId,
-              );
+              final payload = CoveNotificationPayload.fromMap(
+                data,
+              ).copyWith(actionId: response.actionId);
               onNotificationTapped(payload);
             } catch (_) {}
           }
@@ -553,13 +576,15 @@ class NotificationService {
 
       final androidPlugin = _localNotifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       if (androidPlugin != null) {
         await androidPlugin.createNotificationChannel(
           const AndroidNotificationChannel(
             RenderedNotification.channelIdValue,
             'Partner Activity',
-            description: 'Realtime updates and notifications for household activity',
+            description:
+                'Realtime updates and notifications for household activity',
             importance: Importance.max,
             playSound: true,
             enableVibration: true,
@@ -575,23 +600,25 @@ class NotificationService {
       );
 
       // Check if a local notification launched the app from a terminated state
-      final launchDetails =
-          await _localNotifications.getNotificationAppLaunchDetails();
+      final launchDetails = await _localNotifications
+          .getNotificationAppLaunchDetails();
       if (launchDetails != null && launchDetails.didNotificationLaunchApp) {
         final response = launchDetails.notificationResponse;
         final payloadStr = response?.payload;
         if (payloadStr != null && payloadStr.isNotEmpty) {
           try {
             final data = jsonDecode(payloadStr) as Map<String, dynamic>;
-            final payload = CoveNotificationPayload.fromMap(data).copyWith(
-              actionId: response?.actionId,
-            );
+            final payload = CoveNotificationPayload.fromMap(
+              data,
+            ).copyWith(actionId: response?.actionId);
             debugPrint(
-                '[NotificationService] App launched from local notification: ${payload.module}');
+              '[NotificationService] App launched from local notification: ${payload.module}',
+            );
             onNotificationTapped(payload);
           } catch (e) {
             debugPrint(
-                '[NotificationService] Error parsing launch local notification: $e');
+              '[NotificationService] Error parsing launch local notification: $e',
+            );
           }
         }
       }
@@ -607,10 +634,7 @@ class NotificationService {
           !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android) {
         unawaited(
-          registerDeviceToken(
-            existingToken,
-            platform: androidLegacyPlatform,
-          ),
+          registerDeviceToken(existingToken, platform: androidLegacyPlatform),
         );
       }
     }
@@ -633,19 +657,21 @@ class NotificationService {
         ),
       );
     } catch (e) {
-      debugPrint('[NotificationService] Error displaying local notification: $e');
+      debugPrint(
+        '[NotificationService] Error displaying local notification: $e',
+      );
     }
   }
 
   final Set<String> _scheduledTonightKeys = <String>{};
-  final Map<String, DateTime> _scheduledCommitmentReminders = <String, DateTime>{};
+  final Map<String, DateTime> _scheduledCommitmentReminders =
+      <String, DateTime>{};
   final Map<String, ({DateTime scheduledAt, String body})>
-      _scheduledAccountReminders =
+  _scheduledAccountReminders =
       <String, ({DateTime scheduledAt, String body})>{};
 
   final Map<String, ({DateTime scheduledAt, String body})>
-      _scheduledSavingReminders =
-      <String, ({DateTime scheduledAt, String body})>{};
+  _scheduledSavingReminders = <String, ({DateTime scheduledAt, String body})>{};
 
   @visibleForTesting
   void clearScheduledReminderTracking() {
@@ -686,8 +712,7 @@ class NotificationService {
       effectiveNow.day,
       kMissedPaymentTonightReminderHour,
     );
-    final resolvedSymbol =
-        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final resolvedSymbol = currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
     final copy = composeMissedPaymentTonightReminder(
       name: name,
       amount: amount,
@@ -716,9 +741,7 @@ class NotificationService {
       }
       return rendered;
     } catch (e) {
-      debugPrint(
-        '[NotificationService] Error scheduling tonight reminder: $e',
-      );
+      debugPrint('[NotificationService] Error scheduling tonight reminder: $e');
       return null;
     }
   }
@@ -729,9 +752,7 @@ class NotificationService {
     required String subscriptionId,
     required String dueOn,
   }) async {
-    _scheduledTonightKeys.removeWhere(
-      (k) => k.contains('|$subscriptionId|'),
-    );
+    _scheduledTonightKeys.removeWhere((k) => k.contains('|$subscriptionId|'));
     final tags = <String>[
       commitmentAdvanceReminderTag(subscriptionId, dueOn),
       commitmentDueTodayReminderTag(subscriptionId, dueOn),
@@ -744,10 +765,7 @@ class NotificationService {
         continue;
       }
       try {
-        await _sink.cancel(
-          id: commitmentReminderNotificationId(tag),
-          tag: tag,
-        );
+        await _sink.cancel(id: commitmentReminderNotificationId(tag), tag: tag);
       } catch (e) {
         debugPrint(
           '[NotificationService] Error cancelling commitment reminder ($tag): $e',
@@ -797,7 +815,8 @@ class NotificationService {
   /// disabled in Check-in Reminders settings, or already marked paid.
   Future<List<RenderedNotification>> syncCommitmentReminders({
     required Iterable<LocalSubscription> subscriptions,
-    Iterable<LocalCommitmentPayment> payments = const <LocalCommitmentPayment>[],
+    Iterable<LocalCommitmentPayment> payments =
+        const <LocalCommitmentPayment>[],
     required CommitmentWhoPays viewerRole,
     required DateTime now,
     Duration? timeZoneOffset,
@@ -812,8 +831,7 @@ class NotificationService {
     final muted = gate.muted;
     final remindersEnabled = gate.remindersEnabled;
 
-    final resolvedSymbol =
-        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final resolvedSymbol = currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
     final plans = evaluateCommitmentRemindersForViewer(
       subscriptions: subscriptions,
       payments: payments,
@@ -835,10 +853,7 @@ class NotificationService {
     for (final tag in staleTags) {
       _scheduledCommitmentReminders.remove(tag);
       try {
-        await _sink.cancel(
-          id: commitmentReminderNotificationId(tag),
-          tag: tag,
-        );
+        await _sink.cancel(id: commitmentReminderNotificationId(tag), tag: tag);
       } catch (_) {}
     }
 
@@ -882,10 +897,7 @@ class NotificationService {
       return;
     }
     try {
-      await _sink.cancel(
-        id: accountReminderNotificationId(tag),
-        tag: tag,
-      );
+      await _sink.cancel(id: accountReminderNotificationId(tag), tag: tag);
     } catch (e) {
       debugPrint(
         '[NotificationService] Error cancelling card statement reminder ($tag): $e',
@@ -922,10 +934,10 @@ class NotificationService {
     if (kIsWeb) return const <RenderedNotification>[];
 
     final gate = await _commitmentReminderGate(homeId: homeId);
-    final acctPrefs = preferencesOverride ??
+    final acctPrefs =
+        preferencesOverride ??
         await AccountReminderPreferences.load(pipeline.sharedPreferences);
-    final resolvedSymbol =
-        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final resolvedSymbol = currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
 
     final plans = evaluateAccountRemindersForViewer(
       accounts: accounts,
@@ -955,10 +967,7 @@ class NotificationService {
     for (final tag in staleTags) {
       _scheduledAccountReminders.remove(tag);
       try {
-        await _sink.cancel(
-          id: accountReminderNotificationId(tag),
-          tag: tag,
-        );
+        await _sink.cancel(id: accountReminderNotificationId(tag), tag: tag);
       } catch (_) {}
     }
 
@@ -1015,7 +1024,8 @@ class NotificationService {
   }) async {
     if (kIsWeb) return const <RenderedNotification>[];
     final gate = await _commitmentReminderGate(homeId: homeId);
-    final prefs = preferencesOverride ??
+    final prefs =
+        preferencesOverride ??
         await SavingReminderPreferences.load(pipeline.sharedPreferences);
     final plans = evaluateSavingRemindersForViewer(
       sips: sips,
@@ -1037,7 +1047,10 @@ class NotificationService {
 
     final desired = <String>{for (final p in plans) p.tag};
     final stale = _scheduledSavingReminders.keys
-        .where((t) => !desired.contains(t) && !t.startsWith('cove_saving_sip_not_yet_'))
+        .where(
+          (t) =>
+              !desired.contains(t) && !t.startsWith('cove_saving_sip_not_yet_'),
+        )
         .toList(growable: false);
     for (final tag in stale) {
       _scheduledSavingReminders.remove(tag);
@@ -1064,8 +1077,10 @@ class NotificationService {
           payload: plan.toPayloadMap(),
         );
         if (rendered != null) {
-          _scheduledSavingReminders[plan.tag] =
-              (scheduledAt: plan.scheduledAt, body: plan.copy.body);
+          _scheduledSavingReminders[plan.tag] = (
+            scheduledAt: plan.scheduledAt,
+            body: plan.copy.body,
+          );
           scheduled.add(rendered);
         }
       } catch (e) {
@@ -1122,8 +1137,10 @@ class NotificationService {
         },
       );
       if (rendered != null) {
-        _scheduledSavingReminders[tag] =
-            (scheduledAt: tomorrow, body: copy.body);
+        _scheduledSavingReminders[tag] = (
+          scheduledAt: tomorrow,
+          body: copy.body,
+        );
       }
       return rendered;
     } catch (e) {
@@ -1169,7 +1186,7 @@ class NotificationService {
   }
 
   final Map<String, ({DateTime scheduledAt, String body})>
-      _scheduledRoutineReminders =
+  _scheduledRoutineReminders =
       <String, ({DateTime scheduledAt, String body})>{};
 
   /// Keeps this phone's routine reminders in step (`V3.7i`): schedules
@@ -1215,16 +1232,76 @@ class NotificationService {
           payload: <String, dynamic>{'routine_event_id': p.routineEventId},
         );
         if (rendered != null) {
-          _scheduledRoutineReminders[p.tag] =
-              (scheduledAt: p.at, body: copy.body);
+          _scheduledRoutineReminders[p.tag] = (
+            scheduledAt: p.at,
+            body: copy.body,
+          );
         }
       } catch (e) {
-        debugPrint('[NotificationService] Error scheduling routine reminder: $e');
+        debugPrint(
+          '[NotificationService] Error scheduling routine reminder: $e',
+        );
       }
     }
   }
 
   bool _routineRemindersSynced = false;
+
+  final Map<String, ({DateTime scheduledAt, String body})>
+  _scheduledHabitReminders = <String, ({DateTime scheduledAt, String body})>{};
+  bool _habitRemindersSynced = false;
+
+  /// Keeps this phone's habit reminders in step (`V3.7l`): schedules [plans]
+  /// and cancels the reminder of every other id in [allHabitIds].
+  Future<void> syncHabitReminders({
+    required List<HabitReminderPlan> plans,
+    required Iterable<String> allHabitIds,
+    String homeId = '',
+  }) async {
+    if (kIsWeb) return;
+    final desired = {for (final p in plans) p.tag: p};
+    for (final id in allHabitIds) {
+      final tag = habitReminderTag(id);
+      if (desired.containsKey(tag)) continue;
+      final had = _scheduledHabitReminders.remove(tag);
+      if (had == null && _habitRemindersSynced) continue;
+      try {
+        await _sink.cancel(id: tag.hashCode & 0x7fffffff, tag: tag);
+      } catch (_) {}
+    }
+    _habitRemindersSynced = true;
+    for (final p in plans) {
+      final copy = composeHabitReminder(
+        title: p.title,
+        minutesBefore: p.minutesBefore,
+        startLabel: p.startLabel,
+        homeId: homeId,
+        habitId: p.habitId,
+      );
+      final prev = _scheduledHabitReminders[p.tag];
+      if (prev != null && prev.scheduledAt == p.at && prev.body == copy.body) {
+        continue;
+      }
+      try {
+        final rendered = await pipeline.scheduleLocalReminder(
+          copy: copy,
+          scheduledAt: p.at.toLocal(),
+          idOverride: p.tag.hashCode & 0x7fffffff,
+          tag: p.tag,
+          color: CoveTokens.light.accentFill,
+          payload: <String, dynamic>{'habit_id': p.habitId},
+        );
+        if (rendered != null) {
+          _scheduledHabitReminders[p.tag] = (
+            scheduledAt: p.at,
+            body: copy.body,
+          );
+        }
+      } catch (e) {
+        debugPrint('[NotificationService] Error scheduling habit reminder: $e');
+      }
+    }
+  }
 
   /// Cancels the SIP-day, "Not yet" and "1 day before" reminders for one
   /// instalment once it is put in or skipped.
@@ -1297,8 +1374,7 @@ class NotificationService {
     String homeName = 'Home',
     String? homeId,
   }) async {
-    final resolvedSymbol =
-        currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
+    final resolvedSymbol = currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
     final copy = composePaydayGiveItAJobNotification(
       unplannedAmount: unplannedAmount,
       hasGoals: hasGoals,
@@ -1322,9 +1398,7 @@ class NotificationService {
         },
       );
     } catch (e) {
-      debugPrint(
-        '[NotificationService] Error scheduling payday reminder: $e',
-      );
+      debugPrint('[NotificationService] Error scheduling payday reminder: $e');
       return null;
     }
   }
@@ -1344,9 +1418,7 @@ class NotificationService {
         tag: paydayGiveItAJobNotificationTag(monthKey),
       );
     } catch (e) {
-      debugPrint(
-        '[NotificationService] Error cancelling payday reminder: $e',
-      );
+      debugPrint('[NotificationService] Error cancelling payday reminder: $e');
     }
   }
 
@@ -1355,7 +1427,8 @@ class NotificationService {
 
   /// Dispatches a deep link navigation action to open the appropriate module screen.
   void onNotificationTapped(CoveNotificationPayload payload) {
-    final baseKey = payload.eventId ??
+    final baseKey =
+        payload.eventId ??
         '${payload.module.name}_${payload.eventType}_${payload.title}';
     final key = payload.actionId != null
         ? '${baseKey}_${payload.actionId}'
@@ -1364,13 +1437,17 @@ class NotificationService {
     if (_lastTappedKey == key &&
         _lastTappedAt != null &&
         now.difference(_lastTappedAt!) < const Duration(milliseconds: 1000)) {
-      debugPrint('[NotificationService] Ignoring duplicate notification tap within 1000ms for $key');
+      debugPrint(
+        '[NotificationService] Ignoring duplicate notification tap within 1000ms for $key',
+      );
       return;
     }
     _lastTappedKey = key;
     _lastTappedAt = now;
 
-    debugPrint('[NotificationService] onNotificationTapped for module: ${payload.module}, eventId: ${payload.eventId}');
+    debugPrint(
+      '[NotificationService] onNotificationTapped for module: ${payload.module}, eventId: ${payload.eventId}',
+    );
     _pendingNotificationPayload = payload;
     _pendingNavigationModule = payload.module;
     if (onNavigatePayload != null) {
@@ -1516,15 +1593,23 @@ class NotificationService {
 
       // 1. Immediately attach listeners for background taps and foreground messages
       _fcmOpenSub?.cancel();
-      _fcmOpenSub = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        debugPrint('[NotificationService] onMessageOpenedApp received data: ${message.data}');
+      _fcmOpenSub = FirebaseMessaging.onMessageOpenedApp.listen((
+        RemoteMessage message,
+      ) {
+        debugPrint(
+          '[NotificationService] onMessageOpenedApp received data: ${message.data}',
+        );
         final payload = CoveNotificationPayload.fromMap(message.data);
         onNotificationTapped(payload);
       });
 
       _fcmMessageSub?.cancel();
-      _fcmMessageSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        debugPrint('[NotificationService] onMessage received in foreground: ${message.data}');
+      _fcmMessageSub = FirebaseMessaging.onMessage.listen((
+        RemoteMessage message,
+      ) {
+        debugPrint(
+          '[NotificationService] onMessage received in foreground: ${message.data}',
+        );
         handleIncomingMessage(
           message.data,
           hasNotificationBlock: message.notification != null,
@@ -1534,7 +1619,9 @@ class NotificationService {
       // 2. Check if a notification launched the app from a terminated state
       final initialMessage = await fcm.getInitialMessage();
       if (initialMessage != null) {
-        debugPrint('[NotificationService] getInitialMessage found: ${initialMessage.data}');
+        debugPrint(
+          '[NotificationService] getInitialMessage found: ${initialMessage.data}',
+        );
         final payload = CoveNotificationPayload.fromMap(initialMessage.data);
         onNotificationTapped(payload);
       }
@@ -1542,11 +1629,7 @@ class NotificationService {
       // 3. Request permissions and register token in background without blocking
       unawaited(() async {
         try {
-          await fcm.requestPermission(
-            alert: true,
-            badge: true,
-            sound: true,
-          );
+          await fcm.requestPermission(alert: true, badge: true, sound: true);
 
           final token = fallbackToken ?? await fcm.getToken();
           if (token != null) {
@@ -1558,11 +1641,15 @@ class NotificationService {
             registerDeviceToken(newToken);
           });
         } catch (e) {
-          debugPrint('[NotificationService] FCM token registration/permission error: $e');
+          debugPrint(
+            '[NotificationService] FCM token registration/permission error: $e',
+          );
         }
       }());
     } catch (e) {
-      debugPrint('[NotificationService] FCM initialization skipped or unavailable: $e');
+      debugPrint(
+        '[NotificationService] FCM initialization skipped or unavailable: $e',
+      );
       if (fallbackToken != null) {
         unawaited(registerDeviceToken(fallbackToken));
       }

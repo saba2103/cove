@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
 import '../../add/v3_inline_mono_text.dart';
-import '../../../features/habits/habit_form_sheet.dart';
 import '../../../sync/db/app_database.dart';
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../theme/v3_tokens.dart';
@@ -25,14 +24,18 @@ import 'habit_writer.dart';
 import 'habits_data.dart';
 import 'v3_habit_page.dart';
 import 'v3_habit_sheets.dart';
+import 'habit_reminders.dart';
+import 'habit_sticks.dart';
+import 'v3_habit_form.dart';
+import 'v3_habit_sticks_page.dart';
 
 /// The "End of day" row ("How was today? Three good things") opens Mood,
 /// which is Phase 8. Hidden until then (`V3.7k` item 2).
 const bool kHabitsShowEndOfDay = false;
 
-/// Opens Add habit. A stub until V3.7l: the v2 habit form.
+/// Opens Add habit, or Edit habit over [existing] (`V3.7l`).
 Future<void> openAddHabit(BuildContext context, {LocalHabit? existing}) =>
-    HabitFormSheet.show(context, existing: existing);
+    V3HabitForm.show(context, habitId: existing?.id);
 
 /// The Habits page (`V3.7k`, Figma 486:32157): one person's habits at a
 /// time, the "every habit kept" streak and its month, and today's habits by
@@ -121,11 +124,33 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     if (picked != null && mounted) setState(() => _who = picked);
   }
 
-  Future<void> _keep(LocalHabit row, DateTime today, bool kept) =>
-      ref.read(v3HabitWriterProvider).keep(row, today, kept: kept);
+  Future<void> _keep(LocalHabit row, DateTime today, bool kept) async {
+    final sources = ref.read(v3TimeSourcesProvider).value;
+    final people = ref.read(v3TimePeopleProvider);
+    final stuck = kept && sources != null
+        ? habitSticksAfterKeep(
+            sources: sources,
+            people: people,
+            row: row,
+            today: today,
+          )
+        : null;
+    await ref.read(v3HabitWriterProvider).keep(row, today, kept: kept);
+    // "Habit sticks" opens on its own only here, right after the keep that
+    // made 66, and only once (V3.7l item 4).
+    if (stuck != null && mounted) {
+      final key = HabitSticksMoment.seenKey(row.id, people.viewerId);
+      if (!ref.read(v3HabitSticksSeenProvider).contains(key)) {
+        V3HabitSticksPage.present(context, stuck);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(v3TimeSourcesProvider, (_, next) {
+      if (next.hasValue) unawaited(syncActiveHomeHabitReminders(ref));
+    });
     final child = Builder(builder: _buildPage);
     if (V3ToastHost.maybeOf(context) != null) return child;
     return V3ToastHost(
@@ -324,6 +349,13 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (!viewingPartner)
+          _sorted(
+            1.5,
+            const V3HabitSticksSlot(
+              padding: EdgeInsets.only(bottom: V3Space.lg),
+            ),
+          ),
         _sorted(2, streak),
         const SizedBox(height: V3Space.pickerGap),
         _sorted(

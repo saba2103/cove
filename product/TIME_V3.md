@@ -145,3 +145,10 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - Pause writes `paused_until` (the day it counts again); the toast and the row say the last paused day ("Paused till Fri 23 Oct"). Stop writes `stopped_at`; Undo clears it. Both go through `habit_updated`, so both phones see them.
 - "End of day" stays hidden (`kHabitsShowEndOfDay = false`) until Mood lands in Phase 8.
 
+## Add a habit and habit sticks (`V3.7l`)
+- **Start day.** A new day habit starts tomorrow; the line names its first due day ("Starts Fri 23 Oct" for Mon, Wed, Fri on a Wednesday) and its group ("with your morning habits"; Anytime has no group words). A Times a week habit starts this week when enough days are left for its target, otherwise next Monday. "Start a habit" from Habit sticks starts it next Monday. Edit never changes the start.
+- **Defaults** follow the frames: a new habit is Weekdays, Morning, 7:00 AM, reminded at the time; picking Times a week (before When is touched) makes it Evening, any time, Off. A tapped day circle makes the habit Custom (all seven is Every day).
+- **Reminders need a time.** With "any time" the reminder is Off and the row does not open. Each phone schedules only its own person's reminder: the next due day not kept, or for Times a week any day of a week whose target is not met.
+- **Habit sticks** is the 66th kept due day (not in a row) of a day habit. It opens by itself only from the Habits page keep that makes it 66. Otherwise it is the quiet card on Time and Habits while the 66th day is less than 7 days ago and it has not been opened on this phone (so habits past 66 before v3 never bring it up). Opening it marks it seen, per habit and person.
+- **"Kept together"** on the sticks page counts the 66 days on which the partner kept the habit too.
+

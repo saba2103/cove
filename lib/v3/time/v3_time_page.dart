@@ -20,6 +20,8 @@ import 'asks/v3_ask_card.dart';
 import 'time_page_providers.dart';
 import 'calendar/v3_calendar_day_page.dart';
 import 'routines/v3_routines_page.dart';
+import 'habits/v3_habit_form.dart';
+import 'habits/v3_habit_sticks_page.dart';
 import 'habits/v3_habits_page.dart';
 
 /// How long the routine tick keeps its Undo (`V3.7c` item 4).
@@ -301,7 +303,7 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
                 key: V3TimePage.dayOneKey,
                 onAddPlan: () => _addPlan(context),
                 onAddRoutine: () => _openRoutines(context),
-                onStartHabit: () => _openHabits(context),
+                onStartHabit: () => unawaited(V3HabitForm.show(context)),
               ),
             ),
           );
@@ -322,6 +324,12 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
               _sorted(
                 1.5,
                 const V3AskSlot(padding: EdgeInsets.only(bottom: V3Space.lg)),
+              ),
+              _sorted(
+                1.6,
+                const V3HabitSticksSlot(
+                  padding: EdgeInsets.only(bottom: V3Space.lg),
+                ),
               ),
               _sorted(
                 2.0,

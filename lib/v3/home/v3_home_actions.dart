@@ -29,6 +29,7 @@ import '../savings/v3_goal_page.dart';
 import '../savings/v3_savings_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
+import '../time/habits/v3_habit_form.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
 import 'v3_home_data.dart';
@@ -83,11 +84,9 @@ void openV3Expenses(BuildContext context) {
     unawaited(V3SpendsPage.push(context, hasBottomNav: false));
     return;
   }
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => const ExpensesScreen(),
-    ),
-  );
+  Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => const ExpensesScreen()));
 }
 
 /// Opens the v3 Bills page ([V3BillsPage]). Inside [AppShell] the shell does
@@ -101,25 +100,25 @@ void openV3Bills(BuildContext context) {
 /// Navigates to [CalendarScreen] via [AppShell] when mounted, or pushes it.
 void openV3Calendar(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'day')) return;
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const CalendarScreen()),
-  );
+  Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => const CalendarScreen()));
 }
 
 /// Navigates to [ListsScreen] via [AppShell] when mounted, or pushes it.
 void openV3Lists(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'todo')) return;
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const ListsScreen()),
-  );
+  Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => const ListsScreen()));
 }
 
 /// Navigates to [HabitsScreen] via [AppShell] when mounted, or pushes it.
 void openV3Habits(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'habits')) return;
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const HabitsScreen()),
-  );
+  Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => const HabitsScreen()));
 }
 
 /// Opens the v3 Loans page ([V3LoansPage]). Inside [AppShell] the shell does
@@ -162,17 +161,9 @@ Future<void> openV3AddListItem(
   );
 }
 
-/// Opens the existing [AddFlow] directly on the habit step.
-Future<void> openV3AddHabit(
-  BuildContext context, {
-  DateTime? anchor,
-}) async {
-  await AddFlow.show(
-    context,
-    kind: AddKind.habit,
-    anchor: anchor,
-  );
-}
+/// Opens Add habit (`V3.7l`, [V3HabitForm]).
+Future<void> openV3AddHabit(BuildContext context, {DateTime? anchor}) =>
+    V3HabitForm.show(context);
 
 /// Opens the v3 `"Did you pay ₹X?"` sheet ([openDidYouPaySheet], `V3.4i` item 2)
 /// for [subscription], writing the payment record via
@@ -205,7 +196,9 @@ Future<void> remindV3MissedPaymentTonight(
   final now = ref.read(homeClockNowProvider);
   final homeId = ref.read(activeHomeIdProvider) ?? subscription.homeId;
   final currencySymbol = ref.read(currencyPreferenceProvider).symbol;
-  await ref.read(notificationServiceProvider).scheduleMissedPaymentTonightReminder(
+  await ref
+      .read(notificationServiceProvider)
+      .scheduleMissedPaymentTonightReminder(
         subscriptionId: subscription.id,
         name: subscription.name,
         amount: subscription.amount,
@@ -288,20 +281,14 @@ Future<void> toggleV3HabitTodayWithUndo(
 Future<void> pickV3HomePhoto(BuildContext context, WidgetRef ref) async {
   final saved = await ref.read(v3HomePhotoProvider.notifier).pickAndSavePhoto();
   if (!saved || !context.mounted) return;
-  showV3OrLegacyUndoToast(
-    context,
-    message: 'Photo added to Home',
-  );
+  showV3OrLegacyUndoToast(context, message: 'Photo added to Home');
 }
 
 /// Replaces the device-local Home photo in Edit mode.
 Future<void> replaceV3HomePhoto(BuildContext context, WidgetRef ref) async {
   final saved = await ref.read(v3HomePhotoProvider.notifier).replacePhoto();
   if (!saved || !context.mounted) return;
-  showV3OrLegacyUndoToast(
-    context,
-    message: 'Photo added to Home',
-  );
+  showV3OrLegacyUndoToast(context, message: 'Photo added to Home');
 }
 
 /// Removes the device-local Home photo in Edit mode with a `3.2s` Undo toast.
@@ -384,8 +371,6 @@ Future<void> openV3PairingInvite(BuildContext context, WidgetRef ref) async {
   }
   if (!context.mounted) return;
   await Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => const HomeSettingsScreen(),
-    ),
+    MaterialPageRoute<void>(builder: (_) => const HomeSettingsScreen()),
   );
 }

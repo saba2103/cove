@@ -6,8 +6,10 @@ import '../../../features/auth/auth_controller.dart';
 import '../../../sync/db/app_database.dart';
 import '../../../sync/providers/active_home_provider.dart';
 import '../../../sync/providers/cove_sync_providers.dart';
+import '../../../core/utils/uuid_generator.dart';
 import '../time_data.dart';
 import '../time_occurrences.dart' show isoDate;
+import 'habit_form_data.dart';
 
 /// The writes of the Habits pages (`V3.7k`), on the existing outbox kinds:
 /// a keep is `habit_checkin_toggled` (attributed to the person who tapped,
@@ -24,6 +26,14 @@ abstract class V3HabitWriter {
 
   /// Stops [habit] now; [stopped] false is the Undo.
   Future<void> stop(LocalHabit habit, {required bool stopped});
+
+  /// Add habit (`V3.7l`): writes [draft] as a new shared habit starting on
+  /// [startOn], or over [was] (Edit habit). Returns the habit's id.
+  Future<String> save(
+    HabitFormDraft draft, {
+    LocalHabit? was,
+    required DateTime startOn,
+  });
 }
 
 class _EmitHabitWriter implements V3HabitWriter {
@@ -130,6 +140,59 @@ class _EmitHabitWriter implements V3HabitWriter {
             ? clock.now().toUtc().toIso8601String()
             : null,
       });
+
+  @override
+  Future<String> save(
+    HabitFormDraft draft, {
+    LocalHabit? was,
+    required DateTime startOn,
+  }) async {
+    final fields = draft.payload();
+    if (was == null) {
+      final home = _home();
+      final id = generateCoveUuid();
+      await ref.read(coveEmitActionProvider)(
+        eventType: 'habit_created',
+        targetHomeId: home,
+        payload: {
+          'id': id,
+          'home_id': home,
+          ...fields,
+          TimePayloadKeys.startedOn: isoDate(startOn),
+          'created_by': _me,
+          'created_at': clock.now().toUtc().toIso8601String(),
+        },
+      );
+      return id;
+    }
+    if (_private(was)) {
+      // A v2 habit kept on this phone stays here (decision "Shared by
+      // default": existing private rows stay private).
+      await (_db.update(
+        _db.localHabits,
+      )..where((t) => t.id.equals(was.id))).write(
+        LocalHabitsCompanion(
+          name: Value(draft.name.trim()),
+          cadence: Value(draft.cadence),
+          targetDaysPerWeek: Value(-draft.target.abs()),
+          whenKind: Value(draft.when.name),
+          whenMinutes: Value(draft.whenMinutes),
+          reminderMinutes: Value(
+            draft.whenMinutes == null ? null : draft.reminderMinutes,
+          ),
+          withBoth: Value(draft.withBoth),
+          customDaysJson: Value(draft.customDaysJson),
+        ),
+      );
+      return was.id;
+    }
+    await ref.read(coveEmitActionProvider)(
+      eventType: 'habit_updated',
+      targetHomeId: was.homeId,
+      payload: {'id': was.id, 'home_id': was.homeId, ...fields},
+    );
+    return was.id;
+  }
 }
 
 final v3HabitWriterProvider = Provider<V3HabitWriter>(_EmitHabitWriter.new);
