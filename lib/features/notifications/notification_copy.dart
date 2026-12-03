@@ -1120,6 +1120,31 @@ NotificationCopy composePlanReminder({
   );
 }
 
+/// A routine's reminder (`V3.7i`): `Evening walk in 10 minutes`, `... in
+/// 1 hour`. New wording: Ancy confirms it.
+// NO-FRAME: the routine reminder notification text.
+NotificationCopy composeRoutineReminder({
+  required String title,
+  required int minutesBefore,
+  required String startLabel,
+  String homeId = '',
+  String routineEventId = '',
+}) {
+  final plan = composePlanReminder(
+    title: title.trim().isEmpty ? 'Routine' : title,
+    minutesBefore: minutesBefore,
+    startLabel: startLabel,
+  );
+  return NotificationCopy(
+    title: plan.title,
+    body: minutesBefore == 0 ? plan.title : plan.body,
+    groupKey: NotificationModule.calendar,
+    eventId: routineEventId,
+    homeId: homeId,
+    eventType: 'routine_reminder',
+  );
+}
+
 NotificationCopy composeMonthReportReadyNotification({
   required String monthName,
   String homeName = 'Home',

@@ -121,3 +121,11 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Keep both** is stored on this phone, per person, never synced, as the pair of plan ids with their times; moving either plan makes a new pair, so the choice is forgotten.
 - **Notifications.** To the person asked: "Ancy asked you: <plan>, Thu 8 PM" (handoff `04-states-and-reminders.md`; the prompt's shorter form drops the time). To the asker: "Ancy said yes to <plan>", "Ancy can't this time". Closing is silent. Legacy (non data-v1) devices get blind lines "Ancy asked you" / "Ancy answered your ask". Needs the notify-partner redeploy.
 
+
+## Routines (`V3.7i`)
+- **One job, one parent.** A v3 routine is one `LocalRoutineEvents` row under its own `LocalRoutines` parent (the parent holds the weekdays; a monthly job's parent has none, so a v2 phone never shows it). v2 jobs that share a parent ("Weekdays", "Everyday") keep it until their days change in the form; then that job gets a parent of its own and the others keep theirs.
+- **Groups.** Every day holds every-day and some-days jobs, Every week the one-weekday jobs, Every month the day-of-month jobs. Sorted by time; monthly by day, then time. The chip counts are by the routine's owner (not tonight's handover) and do not change with the chip.
+- **Row status.** Only for today, and only when the job runs today: a skip says "Skipped tonight"; a "Just tonight" owner override says "<Ancy>'s tonight" (or "Yours tonight"); else a waiting handover ask you sent says "Asked Ancy" in burnt.
+- **Form.** Defaults (prototype): You, Every day, 9:00 PM, 15 min, Just you 10 min before. Some days keeps at least one day. Every week defaults to Saturday, Every month to the 1st; the 29th to 31st run on the last day of a shorter month (V3.7b rule). Together reminds both of you, so the Remind picker offers no choice for it.
+- **Stop, not delete.** "Stop this routine" sets `is_active` false (Undo sets it back); a stopped job leaves the page, the Time page, the calendar and the reminders, and its ticks and history stay.
+- **Reminders.** Each phone schedules only the next reminder of each job its person gets, looking 35 days ahead, and refreshes on the Routines page and on app resume. The owner that day gets it (both for Together), and everyone with `reminder_both`. Skipped and already-ticked days are passed over.

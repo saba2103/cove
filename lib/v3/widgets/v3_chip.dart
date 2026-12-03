@@ -16,6 +16,11 @@ import '../theme/v3_type.dart';
 enum V3ChipVariant {
   choice,
   solid,
+
+  /// Filter pills with a count (Routines `486:31291`, `.chip` / `.chip.inkon`).
+  /// Off = transparent + `1dp` [V3Colors.midMark] border + ink `15` Medium;
+  /// On = [V3Colors.ink] fill + white `15` SemiBold.
+  filter,
 }
 
 /// Selectable `36dp` squircle pill chip (`18dp` radius) for Cove v3 ("Ancy's Cove"),
@@ -53,8 +58,8 @@ class V3Chip extends StatelessWidget {
     this.monoFigures = false,
     this.count,
     this.semanticLabel,
-  })  : variant = V3ChipVariant.solid,
-        hasLeadingAvatar = false;
+  }) : variant = V3ChipVariant.solid,
+       hasLeadingAvatar = false;
 
   @override
   Widget build(BuildContext context) {
@@ -74,14 +79,26 @@ class V3Chip extends StatelessWidget {
         side = selected
             ? const BorderSide(color: V3Colors.ink, width: V3Size.iconStroke)
             : const BorderSide(color: V3Colors.midMark, width: V3Size.hairline);
-        labelStyle = (selected ? V3Text.pill : V3Text.secondary)
-            .copyWith(color: textColor);
+        labelStyle = (selected ? V3Text.pill : V3Text.secondary).copyWith(
+          color: textColor,
+        );
       case V3ChipVariant.solid:
         fillColor = selected ? V3Colors.ink : V3Colors.mist;
         textColor = selected ? V3Colors.paper : V3Colors.ink;
         countColor = selected ? V3Colors.paper : V3Colors.graphite;
         side = BorderSide.none;
         labelStyle = V3Text.pill.copyWith(color: textColor);
+      case V3ChipVariant.filter:
+        fillColor = selected ? V3Colors.ink : Colors.transparent;
+        textColor = selected ? V3Colors.paper : V3Colors.ink;
+        countColor = selected ? V3Colors.paper : V3Colors.graphite;
+        side = selected
+            ? BorderSide.none
+            : const BorderSide(color: V3Colors.midMark, width: V3Size.hairline);
+        labelStyle = V3Text.pill.copyWith(
+          color: textColor,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        );
     }
 
     final radius = hasLeadingAvatar ? V3Radius.menuItem : V3Radius.chip;
@@ -125,7 +142,9 @@ class V3Chip extends StatelessWidget {
                     ),
                     child: Padding(
                       padding: EdgeInsets.only(
-                        left: hasLeadingAvatar ? V3Space.xs : V3Space.cardPadding,
+                        left: hasLeadingAvatar
+                            ? V3Space.xs
+                            : V3Space.cardPadding,
                         right: V3Space.cardPadding,
                         top: V3Space.xs,
                         bottom: V3Space.xs,

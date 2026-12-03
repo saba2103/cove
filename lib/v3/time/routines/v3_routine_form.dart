@@ -1,0 +1,646 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../sync/db/app_database.dart';
+import '../../add/v3_add_sheet_frame.dart';
+import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
+import '../../theme/v3_tokens.dart';
+import '../../theme/v3_type.dart';
+import '../../widgets/v3_widgets.dart';
+import '../add_plan/v3_pick_a_day_sheet.dart'
+    show AddPlanRow, showAddPlanClockPicker;
+import '../sheets/time_sheet_data.dart';
+import '../sheets/time_sheet_pickers.dart';
+import '../sheets/time_sheet_widgets.dart';
+import '../sheets/v3_plan_sheet.dart' show showTimeSheetToast;
+import '../time_format.dart';
+import '../time_occurrences.dart';
+import '../time_page_data.dart';
+import '../time_page_providers.dart';
+import 'routine_reminder_sync.dart';
+import 'routine_writer.dart';
+import 'routines_data.dart';
+
+/// New routine and Edit routine (`V3.7i`, Figma 486:31760): the name, one
+/// owner, how often (with the day circles, the weekday or the day of the
+/// month), the time, how long it takes and the reminder, then Save routine.
+/// Editing adds "Stop this routine" at the foot.
+class V3RoutineForm extends ConsumerStatefulWidget {
+  static const ValueKey<String> formKey = ValueKey<String>('v3_routine_form');
+  static const ValueKey<String> nameKey = ValueKey<String>(
+    'v3_routine_form_name',
+  );
+  static const ValueKey<String> timeKey = ValueKey<String>(
+    'v3_routine_form_time',
+  );
+  static const ValueKey<String> takesKey = ValueKey<String>(
+    'v3_routine_form_takes',
+  );
+  static const ValueKey<String> remindKey = ValueKey<String>(
+    'v3_routine_form_remind',
+  );
+  static const ValueKey<String> dayOfMonthKey = ValueKey<String>(
+    'v3_routine_form_day_of_month',
+  );
+  static const ValueKey<String> saveKey = ValueKey<String>(
+    'v3_routine_form_save',
+  );
+  static const ValueKey<String> stopKey = ValueKey<String>(
+    'v3_routine_form_stop',
+  );
+  static ValueKey<String> whoKey(RoutineWho w) =>
+      ValueKey<String>('v3_routine_form_who_${w.name}');
+  static ValueKey<String> oftenKey(RoutineHowOften o) =>
+      ValueKey<String>('v3_routine_form_often_${o.name}');
+  static ValueKey<String> dayKey(int d) =>
+      ValueKey<String>('v3_routine_form_day_$d');
+
+  /// The routine to edit; null adds one.
+  final String? routineEventId;
+
+  /// Where toasts go once the form has closed.
+  final V3ToastHostState? toastHost;
+
+  /// What a new form holds (goldens and tests).
+  final RoutineDraft initialDraft;
+
+  const V3RoutineForm({
+    super.key,
+    this.routineEventId,
+    this.toastHost,
+    this.initialDraft = const RoutineDraft(),
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    String? routineEventId,
+    V3ToastHostState? toastHost,
+  }) {
+    final host = toastHost ?? V3ToastHost.maybeOf(context);
+    return V3Sheet.show<void>(
+      context: context,
+      barrierLabel: 'Dismiss sheet',
+      builder: (_) =>
+          V3RoutineForm(routineEventId: routineEventId, toastHost: host),
+    );
+  }
+
+  @override
+  ConsumerState<V3RoutineForm> createState() => _V3RoutineFormState();
+}
+
+class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
+  final GlobalKey<V3ToastHostState> _toastKey = GlobalKey<V3ToastHostState>();
+  final TextEditingController _name = TextEditingController();
+  final FocusNode _nameFocus = FocusNode();
+
+  /// Null until the routine being edited has loaded.
+  RoutineDraft? _initial;
+  late RoutineDraft _draft;
+  LocalRoutineEvent? _was;
+  LocalRoutine? _parent;
+  int _siblings = 1;
+  bool _saving = false;
+
+  bool get _editing => widget.routineEventId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_editing) _start(widget.initialDraft);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _nameFocus.dispose();
+    super.dispose();
+  }
+
+  void _start(RoutineDraft d) {
+    _initial = d;
+    _draft = d;
+    _name.text = d.name;
+  }
+
+  void _load(V3TimeSources s, V3TimePeople people) {
+    for (final e in s.routineEvents) {
+      if (e.id != widget.routineEventId) continue;
+      _was = e;
+      for (final r in s.routines) {
+        if (r.id == e.routineId) _parent = r;
+      }
+      _siblings = s.routineEvents
+          .where((x) => x.routineId == e.routineId)
+          .length;
+      _start(
+        RoutineDraft.of(
+          RoutineInput.fromRows(e, parent: _parent),
+          people,
+          reminderMinutes: e.reminderMinutes,
+          reminderBoth: e.reminderBoth ?? false,
+        ),
+      );
+    }
+  }
+
+  RoutineDraft get _current => _draft.copyWith(name: _name.text);
+
+  bool get _dirty => _initial != null && _current != _initial;
+
+  void _set(RoutineDraft d) => setState(() => _draft = d);
+
+  Future<void> _pickTime() async {
+    final picked = await showAddPlanClockPicker(
+      context,
+      title: 'Time',
+      value: _draft.startMinute,
+      min: 0,
+      max: kMinutesPerDay - kTimePickerStep,
+      label: formatClockFull,
+    );
+    if (picked != null && mounted) _set(_draft.copyWith(startMinute: picked));
+  }
+
+  Future<void> _pickTakes() async {
+    final choices = {...kRoutineTakesChoices, _draft.takes}.toList()..sort();
+    final picked = await showChoicePicker<int>(
+      context,
+      title: 'Takes',
+      choices: [for (final m in choices) (m, formatDuration(m))],
+      selected: _draft.takes,
+    );
+    if (picked != null && mounted) _set(_draft.copyWith(takes: picked));
+  }
+
+  Future<void> _pickDayOfMonth() async {
+    final picked = await showChoicePicker<int>(
+      context,
+      title: 'Day',
+      choices: [for (var d = 1; d <= 31; d++) (d, '$d')],
+      selected: _draft.dayOfMonth,
+    );
+    if (picked != null && mounted) _set(_draft.copyWith(dayOfMonth: picked));
+  }
+
+  Future<void> _pickRemind(V3TimePeople people) async {
+    final picked = await V3Sheet.show<RoutineDraft>(
+      context: context,
+      barrierLabel: 'Dismiss picker',
+      builder: (_) => _RemindPicker(draft: _draft, people: people),
+    );
+    if (picked != null && mounted) _set(picked);
+  }
+
+  void _toggleDay(int d) {
+    switch (_draft.howOften) {
+      case RoutineHowOften.someDays:
+        final on = {..._draft.days};
+        if (on.contains(d)) {
+          if (on.length == 1) return; // at least one day
+          on.remove(d);
+        } else {
+          on.add(d);
+        }
+        _set(_draft.copyWith(days: on.toList()..sort()));
+      case RoutineHowOften.everyWeek:
+        _set(_draft.copyWith(weekday: d));
+      case _:
+        break;
+    }
+  }
+
+  Future<void> _save(V3TimePeople people) async {
+    final d = _current;
+    if (d.name.trim().isEmpty) {
+      showTimeSheetToast(_toastKey.currentState, 'Name the routine first');
+      _nameFocus.requestFocus();
+      return;
+    }
+    if (_saving) return;
+    setState(() => _saving = true);
+    final writer = ref.read(v3RoutineWriterProvider);
+    final host = widget.toastHost;
+    final nav = Navigator.of(context);
+    try {
+      if (_was == null) {
+        await writer.create(d, people);
+      } else {
+        await writer.update(
+          _was!,
+          d,
+          people,
+          parent: _parent,
+          siblings: _siblings,
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      rethrow;
+    }
+    if (mounted) nav.pop();
+    showTimeSheetToast(host, routineSavedToast(d.name.trim(), d.who, people));
+    if (mounted) unawaited(syncActiveHomeRoutineReminders(ref));
+  }
+
+  Future<void> _stop() async {
+    final was = _was;
+    if (was == null) return;
+    final ok = await V3StopRoutineConfirmSheet.show(context);
+    if (!ok || !mounted) return;
+    final writer = ref.read(v3RoutineWriterProvider);
+    final host = widget.toastHost;
+    Navigator.of(context).pop();
+    await writer.setActive(was, active: false);
+    showTimeSheetToast(
+      host,
+      '${was.title} stopped',
+      onUndo: () => unawaited(writer.setActive(was, active: true)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final people = ref.watch(v3TimePeopleProvider);
+    if (_initial == null) {
+      final sources = ref.watch(v3TimeSourcesProvider).value;
+      if (sources != null) _load(sources, people);
+      if (_initial == null) return const SizedBox.shrink();
+    }
+    final frame = V3AddSheetFrame(
+      key: V3RoutineForm.formKey,
+      headerTitle: _editing ? 'Edit routine' : 'New routine',
+      hasUnsavedInput: _dirty,
+      onCloseConfirmed: () => Navigator.of(context).pop(),
+      child: _body(people),
+    );
+    return V3ToastHost(
+      key: _toastKey,
+      aboveNavBar: false,
+      child: Align(alignment: Alignment.bottomCenter, child: frame),
+    );
+  }
+
+  Widget _body(V3TimePeople people) {
+    final d = _draft;
+    final hasPartner = people.partnerId != null;
+    final whoChoices = [
+      RoutineWho.you,
+      if (hasPartner) RoutineWho.partner,
+      if (hasPartner) RoutineWho.together,
+    ];
+    String whoLabel(RoutineWho w) => switch (w) {
+      RoutineWho.you => 'You',
+      RoutineWho.partner => people.partnerName ?? 'Partner',
+      RoutineWho.together => 'Together',
+    };
+    final showDays =
+        d.howOften == RoutineHowOften.someDays ||
+        d.howOften == RoutineHowOften.everyWeek;
+    final daysOn = d.howOften == RoutineHowOften.everyWeek
+        ? [d.weekday]
+        : d.days;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        V3TimeSheetTitle(
+          _editing ? (_initial?.name ?? '') : 'What needs doing?',
+        ),
+        const SizedBox(height: V3Space.md),
+        V3IncomeUnderlineTextField(
+          fieldKey: V3RoutineForm.nameKey,
+          capsLabel: 'NAME',
+          semanticLabel: 'Name',
+          hintText: 'Take out the recycling',
+          controller: _name,
+          focusNode: _nameFocus,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.md),
+        const _Caps('Who owns it'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          children: [
+            for (final w in whoChoices)
+              V3Chip(
+                key: V3RoutineForm.whoKey(w),
+                label: whoLabel(w),
+                selected: d.who == w,
+                onSelected: (_) => _set(d.copyWith(who: w)),
+              ),
+          ],
+        ),
+        Text(
+          routineWhoLine(d.who),
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.md),
+        const _Caps('How often'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          children: [
+            for (final o in RoutineHowOften.values)
+              V3Chip(
+                key: V3RoutineForm.oftenKey(o),
+                label: o.label,
+                selected: d.howOften == o,
+                onSelected: (_) => _set(d.copyWith(howOften: o)),
+              ),
+          ],
+        ),
+        if (showDays) ...[
+          const SizedBox(height: V3Space.xs),
+          _DayButtons(
+            on: daysOn,
+            single: d.howOften == RoutineHowOften.everyWeek,
+            onToggle: _toggleDay,
+          ),
+        ],
+        const SizedBox(height: V3Space.xs),
+        if (d.howOften == RoutineHowOften.everyMonth)
+          // NO-FRAME: the day-of-the-month row for Every month.
+          AddPlanRow(
+            key: V3RoutineForm.dayOfMonthKey,
+            label: 'Day',
+            value: 'On the ${ordinalOf(d.dayOfMonth)}',
+            onTap: () => unawaited(_pickDayOfMonth()),
+          ),
+        AddPlanRow(
+          key: V3RoutineForm.timeKey,
+          label: 'Time',
+          value: formatClockFull(d.startMinute),
+          onTap: () => unawaited(_pickTime()),
+        ),
+        AddPlanRow(
+          key: V3RoutineForm.takesKey,
+          label: 'Takes',
+          value: formatDuration(d.takes),
+          onTap: () => unawaited(_pickTakes()),
+        ),
+        AddPlanRow(
+          key: V3RoutineForm.remindKey,
+          label: 'Remind',
+          value: routineRemindLine(d, people),
+          onTap: () => unawaited(_pickRemind(people)),
+        ),
+        const SizedBox(height: V3Space.gridGap),
+        Text(
+          'Shows on both calendars on the day.',
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.lg),
+        V3Button.primary(
+          key: V3RoutineForm.saveKey,
+          label: _editing ? 'Save changes' : 'Save routine',
+          expand: true,
+          onPressed: _saving ? null : () => unawaited(_save(people)),
+        ),
+        if (_editing) ...[
+          const SizedBox(height: V3Space.xs),
+          // NO-FRAME: "Stop this routine" (prototype `addRoutine`).
+          V3Button.quiet(
+            key: V3RoutineForm.stopKey,
+            label: 'Stop this routine',
+            foregroundColor: V3Colors.burnt,
+            expand: true,
+            onPressed: _saving ? null : () => unawaited(_stop()),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// `1st`, `22nd`.
+String ordinalOf(int n) => '$n${ordinalSuffix(n).toLowerCase()}';
+
+class _Caps extends StatelessWidget {
+  final String text;
+  const _Caps(this.text);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text.toUpperCase(),
+      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+    ),
+  );
+}
+
+/// The seven 40dp day circles, spread across the width (486:31760).
+class _DayButtons extends StatelessWidget {
+  final List<int> on;
+  final bool single;
+  final ValueChanged<int> onToggle;
+
+  const _DayButtons({
+    required this.on,
+    required this.single,
+    required this.onToggle,
+  });
+
+  static const List<String> _names = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget day(int d) {
+      final picked = on.contains(d);
+      return Semantics(
+        button: true,
+        toggled: single ? null : picked,
+        selected: single ? picked : null,
+        inMutuallyExclusiveGroup: single,
+        label: _names[d - 1],
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: V3RoutineForm.dayKey(d),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onToggle(d),
+          child: SizedBox(
+            width: V3Size.minTapTarget - V3Space.sm,
+            height: V3Size.minTapTarget,
+            child: Center(
+              child: Container(
+                width: V3Size.iconPlate,
+                height: V3Size.iconPlate,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: picked ? V3Colors.paper : Colors.transparent,
+                  shape: CircleBorder(
+                    side: picked
+                        ? const BorderSide(
+                            color: V3Colors.ink,
+                            width: V3Size.iconStroke,
+                          )
+                        : const BorderSide(color: V3Colors.line),
+                  ),
+                ),
+                child: Text(
+                  kWeekdayLetters[d - 1],
+                  textScaler: TextScaler.noScaling,
+                  style: V3Text.cardTitle.copyWith(
+                    color: picked ? V3Colors.ink : V3Colors.midText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [for (var d = 1; d <= 7; d++) day(d)],
+    );
+  }
+}
+
+/// Remind: who gets it (Just you or Both) and how long before.
+// NO-FRAME: the Remind picker of the routine form (the V3.7f chip picker).
+class _RemindPicker extends StatefulWidget {
+  final RoutineDraft draft;
+  final V3TimePeople people;
+  const _RemindPicker({required this.draft, required this.people});
+
+  @override
+  State<_RemindPicker> createState() => _RemindPickerState();
+}
+
+class _RemindPickerState extends State<_RemindPicker> {
+  late RoutineDraft _d = widget.draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final people = widget.people;
+    final canChooseWho =
+        people.partnerId != null && _d.who != RoutineWho.together;
+    final just = _d.copyWith(reminderBoth: false);
+    return V3Sheet(
+      title: 'Remind',
+      onDismiss: () => Navigator.of(context).pop(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canChooseWho) ...[
+            Wrap(
+              spacing: V3Space.sm,
+              children: [
+                V3Chip(
+                  key: V3TimePickerKeys.choice('remind_just'),
+                  label: routineRemindWho(just, people),
+                  selected: !_d.reminderBoth,
+                  onSelected: (_) => setState(() => _d = just),
+                ),
+                V3Chip(
+                  key: V3TimePickerKeys.choice('remind_both'),
+                  label: 'Both of you',
+                  selected: _d.reminderBoth,
+                  onSelected: (_) =>
+                      setState(() => _d = _d.copyWith(reminderBoth: true)),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+          ],
+          Wrap(
+            spacing: V3Space.sm,
+            children: [
+              for (final m in kTimeReminderChoices)
+                V3Chip(
+                  key: V3TimePickerKeys.choice(formatTimeReminder(m)),
+                  label: formatTimeReminder(m),
+                  monoFigures: true,
+                  selected: _d.reminderMinutes == m,
+                  onSelected: (_) =>
+                      setState(() => _d = _d.copyWith(reminder: (minutes: m))),
+                ),
+            ],
+          ),
+          const SizedBox(height: V3Space.pageMargin),
+          V3Button.primary(
+            key: V3TimePickerKeys.done,
+            label: 'Done',
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(_d),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Stop this routine" asks once (rule 6).
+// NO-FRAME: the stop-routine confirmation (built from the cancel-plan
+// confirm).
+class V3StopRoutineConfirmSheet extends StatelessWidget {
+  static const ValueKey<String> confirmKey = ValueKey<String>(
+    'v3_stop_routine_confirm',
+  );
+  static const ValueKey<String> keepKey = ValueKey<String>(
+    'v3_stop_routine_keep',
+  );
+
+  final VoidCallback onConfirm;
+  final VoidCallback onKeep;
+  const V3StopRoutineConfirmSheet({
+    super.key,
+    required this.onConfirm,
+    required this.onKeep,
+  });
+
+  static Future<bool> show(BuildContext context) async {
+    final r = await V3Sheet.show<bool>(
+      context: context,
+      barrierLabel: 'Keep it',
+      builder: (ctx) => V3StopRoutineConfirmSheet(
+        onConfirm: () => Navigator.of(ctx).pop(true),
+        onKeep: () => Navigator.of(ctx).pop(false),
+      ),
+    );
+    return r == true;
+  }
+
+  @override
+  Widget build(BuildContext context) => V3Sheet(
+    title: 'Stop this routine?',
+    onDismiss: onKeep,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: V3Space.sm),
+        V3TimeSheetActions(
+          first: V3Button.secondary(
+            key: keepKey,
+            label: 'Keep it',
+            outlined: true,
+            expand: true,
+            onPressed: onKeep,
+          ),
+          second: V3Button.primary(
+            key: confirmKey,
+            label: 'Stop it',
+            expand: true,
+            onPressed: onConfirm,
+          ),
+        ),
+      ],
+    ),
+  );
+}

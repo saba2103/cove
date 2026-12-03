@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7i`): routines (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - "See all routines" and the Routines row on the Time page open the new Routines page: the back chevron, the round +, "Routines", "Jobs at home. One owner each, from noticing to done.", and the chips All, Yours, Ancy's, Together with live counts (they scroll sideways).
+    - Jobs sit in "Every day" (every day and some days), "Every week" and "Every month", each with its count: the time in mono with AM or PM under it (the day of the month with ST, ND, RD or TH for a monthly job), the name, "Every day · 30 min", "Mon, Wed, Fri · 20 min", "Saturdays · 30 min", "On the 1st · 5 min", and the owner's avatar or the pair. Tonight's skip or handover shows on the row ("Skipped tonight", "Ancy's tonight"), and a waiting ask shows "Asked Ancy". An empty group is left out; with no routines the page shows one calm line and "Add a routine".
+    - A row opens the routine sheet ("ROUTINE · YOURS"), with "Done for today" (Undo for 5 seconds) and "Edit routine".
+    - New routine, "What needs doing?": the name, WHO OWNS IT (You, Ancy, Together), HOW OFTEN (Every day, Some days with the seven day circles, Every week with one day, Every month with a day of the month), Time, Takes, Remind ("Just you, 10 min before", or Both of you), "Shows on both calendars on the day.", Save routine. Saving says "<name> is yours" / "is Ancy's" / "is on for both of you". The same form edits a routine ("Edit routine", Save changes) and asks "Discard this?" when closed with changes. "Stop this routine" asks once and keeps an Undo for 5 seconds.
+    - Reminders: the owner (both of you for a Together job) gets the reminder the chosen minutes before ("Evening walk in 10 minutes"); with "Both" the other person does too. A skipped or ticked day is passed over; a "Just tonight" handover moves that night's reminder. Muted calendar notifications stay muted.
+  - *Under the Hood*:
+    - `lib/v3/time/routines/`: `routines_data.dart` (pure grouping, counts, row words, `RoutineDraft`), `routine_writer.dart` (`routine_created` + `routine_event_created` for a new job under its own parent; edits update the parent, or give a job that shares a v2 parent its own parent when its days change; stop and Undo flip `is_active`), `routine_reminders.dart` (pure next-reminder plan), `routine_reminder_sync.dart` (on Routines page changes and app resume), `v3_routines_page.dart`, `v3_routine_form.dart`.
+    - `NotificationService.syncRoutineReminders` and `composeRoutineReminder` (`routine_reminder`, Calendar group). Local only; no notify-partner change.
+    - `V3ChipVariant.filter` (outlined off, ink on, with a count). The Time page and the routine sheet's "Edit routine" now open the v3 page and form instead of the v2 stub.
+    - Tests: `test/v3/time/v3_routines_test.dart` (37); goldens `v3_routines`, `v3_routine_form_new`, `v3_routine_form_filled` at 320/411/840. Rules: [`TIME_V3.md`](./TIME_V3.md).
 - **Phase 7 (`V3.7h`): asks and clashes (`Dec 3, 2026`)**:
   - *Outcome*:
     - When Ancy asks you to a plan, the Day page and the Time page show "ANCY ASKED YOU" on top: the plan, when, and "You're both free" in green when you both are (or "You have Gym then." in burnt when you are not). "I'm in" puts it on both calendars; "Not this time" closes it and tells her kindly. With two asks waiting, the second shows once the first is answered. An ask whose time has passed closes by itself, with no alarm.

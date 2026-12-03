@@ -19,6 +19,7 @@ import 'time_page_data.dart';
 import 'asks/v3_ask_card.dart';
 import 'time_page_providers.dart';
 import 'calendar/v3_calendar_day_page.dart';
+import 'routines/v3_routines_page.dart';
 import 'v3_time_stub_page.dart';
 
 /// How long the routine tick keeps its Undo (`V3.7c` item 4).
@@ -161,7 +162,7 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
 
   void _openRoutines(BuildContext context) {
     if (widget.onOpenRoutines != null) return widget.onOpenRoutines!();
-    unawaited(V3TimeStubPage.pushRoutines(context));
+    unawaited(V3RoutinesPage.push(context));
   }
 
   void _openHabits(BuildContext context) {

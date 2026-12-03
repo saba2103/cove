@@ -13,7 +13,7 @@ import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
 import '../time_page_providers.dart';
-import '../v3_time_stub_page.dart';
+import '../routines/v3_routine_form.dart';
 import 'time_sheet_data.dart';
 import 'time_sheet_pickers.dart';
 import 'time_sheet_widgets.dart';
@@ -59,8 +59,7 @@ class V3RoutineSheet extends ConsumerStatefulWidget {
 
   final V3ToastHostState? pageToastHost;
 
-  /// "Edit routine" (the routine form is V3.7i); the v2 Routines page until
-  /// then.
+  /// "Edit routine"; the routine form (V3.7i) when null.
   final void Function(BuildContext context, String routineEventId)? onEdit;
 
   /// "Ask Ancy" / "Can you take this?" (Hand it over is V3.7j); until then
@@ -269,8 +268,11 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
   void _edit(String id) {
     if (widget.onEdit != null) return widget.onEdit!(context, id);
     final nav = Navigator.of(context);
+    final host = widget.pageToastHost;
     nav.pop();
-    unawaited(V3TimeStubPage.pushRoutines(nav.context));
+    unawaited(
+      V3RoutineForm.show(nav.context, routineEventId: id, toastHost: host),
+    );
   }
 
   @override

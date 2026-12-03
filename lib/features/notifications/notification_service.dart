@@ -20,6 +20,7 @@ import '../../v3/savings/saving_maths.dart';
 import '../../v3/savings/saving_models.dart';
 import '../../v3/savings/saving_put_in.dart';
 import '../../v3/savings/saving_reminders.dart';
+import '../../v3/time/routines/routine_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_copy.dart';
 import 'notification_models.dart';
@@ -652,6 +653,7 @@ class NotificationService {
     _scheduledTonightKeys.clear();
     _scheduledCommitmentReminders.clear();
     _scheduledAccountReminders.clear();
+    _scheduledRoutineReminders.clear();
   }
 
   /// Schedules one calm local reminder at [kMissedPaymentTonightReminderHour]
@@ -1165,6 +1167,64 @@ class NotificationService {
       return null;
     }
   }
+
+  final Map<String, ({DateTime scheduledAt, String body})>
+      _scheduledRoutineReminders =
+      <String, ({DateTime scheduledAt, String body})>{};
+
+  /// Keeps this phone's routine reminders in step (`V3.7i`): schedules
+  /// [plans] (the next reminder of each routine this phone's person gets)
+  /// and cancels the reminder of every other id in [allRoutineEventIds].
+  /// Muted calendar notifications are honoured by the pipeline.
+  Future<void> syncRoutineReminders({
+    required List<RoutineReminderPlan> plans,
+    required Iterable<String> allRoutineEventIds,
+    String homeId = '',
+  }) async {
+    if (kIsWeb) return;
+    final desired = {for (final p in plans) p.tag: p};
+    for (final id in allRoutineEventIds) {
+      final tag = routineReminderTag(id);
+      if (desired.containsKey(tag)) continue;
+      final had = _scheduledRoutineReminders.remove(tag);
+      if (had == null && _routineRemindersSynced) continue;
+      try {
+        await _sink.cancel(id: tag.hashCode & 0x7fffffff, tag: tag);
+      } catch (_) {}
+    }
+    _routineRemindersSynced = true;
+    for (final p in plans) {
+      final copy = composeRoutineReminder(
+        title: p.title,
+        minutesBefore: p.minutesBefore,
+        startLabel: p.startLabel,
+        homeId: homeId,
+        routineEventId: p.routineEventId,
+      );
+      final prev = _scheduledRoutineReminders[p.tag];
+      if (prev != null && prev.scheduledAt == p.at && prev.body == copy.body) {
+        continue;
+      }
+      try {
+        final rendered = await pipeline.scheduleLocalReminder(
+          copy: copy,
+          scheduledAt: p.at.toLocal(),
+          idOverride: p.tag.hashCode & 0x7fffffff,
+          tag: p.tag,
+          color: CoveTokens.light.accentFill,
+          payload: <String, dynamic>{'routine_event_id': p.routineEventId},
+        );
+        if (rendered != null) {
+          _scheduledRoutineReminders[p.tag] =
+              (scheduledAt: p.at, body: copy.body);
+        }
+      } catch (e) {
+        debugPrint('[NotificationService] Error scheduling routine reminder: $e');
+      }
+    }
+  }
+
+  bool _routineRemindersSynced = false;
 
   /// Cancels the SIP-day, "Not yet" and "1 day before" reminders for one
   /// instalment once it is put in or skipped.
