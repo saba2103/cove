@@ -110,6 +110,12 @@ export const SILENT_SYNC_EVENTS = new Set([
   "habit_rest_day_used",
   "habit_rest_day_cleared",
 
+  // §3 More (v21): Mood and Documents never push (Phase 8 decisions 4 and 5)
+  "mood_entry_saved",
+  "mood_entry_withdrawn",
+  "paper_saved",
+  "paper_withdrawn",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",

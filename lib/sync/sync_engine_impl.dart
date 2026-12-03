@@ -19,6 +19,8 @@ import 'local_state_store.dart';
 import 'sync_engine.dart';
 import '../v3/time/time_data.dart';
 import '../v3/time/time_projection.dart';
+import '../v3/more/more_data.dart';
+import '../v3/more/more_projection.dart';
 
 class SyncEngineImpl implements SyncEngine {
   @override
@@ -84,6 +86,11 @@ class SyncEngineImpl implements SyncEngine {
   /// [reconcileUnprojectedV20TimeEvents] (unit tests without Supabase).
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemoteV20TimeEvents;
+
+  /// Optional override for fetching remote events in
+  /// [reconcileUnprojectedV21MoreEvents] (unit tests without Supabase).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteV21MoreEvents;
 
   static const List<String> petEventTypes = <String>[
     'pet_created',
@@ -180,6 +187,20 @@ class SyncEngineImpl implements SyncEngine {
   static String v20TimeReconciledPrefKey(String homeId) =>
       'cove_v20_time_events_reconciled_$homeId';
 
+  /// New More kinds plus the list kinds that carry v21 fields (`V3.8a`).
+  static const List<String> v21MoreEventTypes = <String>[
+    ...MoreEventTypes.all,
+    ...MoreEventTypes.extendedV2Kinds,
+  ];
+
+  static String v21MoreReconciledPrefKey(String homeId) =>
+      'cove_v21_more_events_reconciled_$homeId';
+
+  /// The event type as it may appear in a log line: Mood and Documents kinds
+  /// are never named in logs (`V3.8a`, Phase 8 decision 4).
+  static String loggableEventType(String eventType) =>
+      MoreEventTypes.all.contains(eventType) ? 'private' : eventType;
+
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
 
@@ -210,6 +231,7 @@ class SyncEngineImpl implements SyncEngine {
     this.fetchRemoteV18AccountEvents,
     this.fetchRemoteV19SavingsEvents,
     this.fetchRemoteV20TimeEvents,
+    this.fetchRemoteV21MoreEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -267,6 +289,7 @@ class SyncEngineImpl implements SyncEngine {
     unawaited(reconcileUnprojectedV18AccountEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV19SavingsEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV20TimeEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedV21MoreEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -416,7 +439,7 @@ class SyncEngineImpl implements SyncEngine {
         timestamp: createdAt,
         authorId: actorId,
       );
-      debugPrint('[SyncEngine] Successfully applied inbound event $eventType to local store');
+      debugPrint('[SyncEngine] Successfully applied inbound event ${loggableEventType(eventType)} to local store');
 
       final inboundPartnerName = (payloadMap['display_name'] ?? payloadMap['actor_name']) as String?;
       if (inboundPartnerName != null &&
@@ -646,7 +669,7 @@ class SyncEngineImpl implements SyncEngine {
           onConflict: 'id',
           ignoreDuplicates: true,
         );
-        debugPrint('[SyncEngine] Upserted event ${event.id} (${event.eventType}) to Supabase');
+        debugPrint('[SyncEngine] Upserted event ${event.id} (${loggableEventType(event.eventType)}) to Supabase');
 
         // Immediately mark event as uploaded to break outbox re-upload loops
         await eventStore.markEventUploaded(event.id);
@@ -1517,6 +1540,89 @@ class SyncEngineImpl implements SyncEngine {
       return appliedCount;
     } catch (e) {
       debugPrint('[SyncEngine] Error reconciling unprojected v20 time events: $e');
+      return 0;
+    }
+  }
+
+  /// First-launch v21 catch-up (`V3.8a`).
+  ///
+  /// A v20 phone records `mood_entry_*` and `paper_*` as applied but ignores
+  /// them, and drops `estimate_minutes` / `sort_order` on the list kinds. After
+  /// the upgrade this replays the new kinds and re-reads only the v21 fields of
+  /// the list kinds, oldest first, once. It logs nothing about Mood or papers.
+  Future<int> reconcileUnprojectedV21MoreEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteV21MoreEvents == null && supabaseClient == null) return 0;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = v21MoreReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) return 0;
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteV21MoreEvents != null) {
+        rows = await fetchRemoteV21MoreEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', v21MoreEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        if (!v21MoreEventTypes.contains(eventType) || rawCiphertext.isEmpty) {
+          continue;
+        }
+        final eventId = record['id']?.toString() ?? '';
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        if (MoreEventTypes.extendedV2Kinds.contains(eventType)) {
+          if (localStateStore is LocalStateStoreImpl &&
+              await applyMoreListFieldPatch(
+                (localStateStore as LocalStateStoreImpl).db,
+                eventType: eventType,
+                payload: payloadMap,
+              )) {
+            appliedCount++;
+          }
+        } else {
+          await localStateStore.applyEvent(
+            eventId: eventId.isEmpty ? null : eventId,
+            homeId: record['home_id']?.toString() ?? targetHomeId,
+            eventType: eventType,
+            payload: payloadMap,
+            timestamp:
+                DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                    DateTime.now().toUtc(),
+            authorId: record['actor_id']?.toString() ?? 'partner',
+          );
+          appliedCount++;
+        }
+        if (eventId.isNotEmpty) _processedEventIds.add(eventId);
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (_) {
+      debugPrint('[SyncEngine] Error reconciling unprojected v21 events');
       return 0;
     }
   }

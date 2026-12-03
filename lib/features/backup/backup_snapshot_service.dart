@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
+import '../../v3/more/more_files.dart';
 import 'backup_crypto.dart';
 
 /// Summary of what a snapshot contains, shown before confirming a restore.
@@ -25,6 +27,8 @@ class BackupSnapshotSummary {
 /// 1. Every Drift/SQLite table (generic raw rows, schema-tolerant)
 /// 2. Home symmetric encryption keys (from [HomeKeyStore])
 /// 3. Small `cove_*` preferences kept in secure storage (tab order, custom categories…)
+/// 4. The encrypted paper pages and mood photos / voice notes the database
+///    points at (`V3.8a`), as their at-rest ciphertext, keyed by relative path
 ///
 /// The returned payload is plaintext and must only ever leave the device
 /// sealed inside a [BackupCrypto] envelope.
@@ -42,11 +46,16 @@ class BackupSnapshotService {
   final HomeKeyStore keyStore;
   final FlutterSecureStorage prefsStorage;
 
+  /// App-private folder of paper and mood files (`V3.8a`).
+  final MoreFilesRoot filesRoot;
+
   BackupSnapshotService({
     required this.db,
     required this.keyStore,
     FlutterSecureStorage? prefsStorage,
-  }) : prefsStorage = prefsStorage ?? const FlutterSecureStorage();
+    MoreFilesRoot? filesRoot,
+  })  : prefsStorage = prefsStorage ?? const FlutterSecureStorage(),
+        filesRoot = filesRoot ?? defaultMoreFilesRoot;
 
   // ---------------------------------------------------------------------------
   // EXPORT
@@ -87,12 +96,28 @@ class BackupSnapshotService {
       // Preferences are best-effort; the database and keys are what matter.
     }
 
+    // Paper pages and mood attachments, already encrypted at rest, inside the
+    // same sealed envelope. A path whose file is gone is left out.
+    final files = <String, String>{};
+    final root = db.schemaVersion >= 21 ? await _filesRootOrNull() : null;
+    if (root != null) {
+      for (final path in await referencedMoreFilePaths(db)) {
+        final rel = safeMoreRelativePath(path);
+        if (rel == null) continue;
+        final file = moreFileAt(root, rel);
+        if (await file.exists()) {
+          files[rel] = base64Encode(await file.readAsBytes());
+        }
+      }
+    }
+
     return {
       'payloadVersion': payloadVersion,
       'schemaVersion': db.schemaVersion,
       'tables': tables,
       'homeKeys': homeKeys,
       'prefs': prefs,
+      'files': files,
     };
   }
 
@@ -174,10 +199,30 @@ class BackupSnapshotService {
         await db.backfillRoutineFrequenciesV20();
         await db.backfillHabitStartedOnV20();
       }
+      // Same for a pre-v21 backup (`V3.8a`): list order and the default
+      // folders. A v21 backup already has both and is left as it was.
+      if (db.schemaVersion >= 21 && payloadSchema < 21) {
+        await db.backfillListSortOrderV21();
+        await db.ensureDefaultDocFoldersForAllHomes();
+      }
     });
 
     // Raw statements bypass Drift's change tracking; wake every stream query.
     db.markTablesUpdated(db.allTables);
+
+    final files = (payload['files'] as Map?)?.cast<String, dynamic>() ?? const {};
+    if (files.isNotEmpty) {
+      final root = await _filesRootOrNull();
+      if (root != null) {
+        for (final entry in files.entries) {
+          final rel = safeMoreRelativePath(entry.key);
+          if (rel == null) continue;
+          final file = moreFileAt(root, rel);
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(base64Decode(entry.value as String), flush: true);
+        }
+      }
+    }
 
     final homeKeys = (payload['homeKeys'] as Map?)?.cast<String, dynamic>() ?? const {};
     for (final entry in homeKeys.entries) {
@@ -190,6 +235,14 @@ class BackupSnapshotService {
       try {
         await prefsStorage.write(key: entry.key, value: entry.value.toString());
       } catch (_) {}
+    }
+  }
+
+  Future<Directory?> _filesRootOrNull() async {
+    try {
+      return await filesRoot();
+    } catch (_) {
+      return null;
     }
   }
 

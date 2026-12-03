@@ -17,6 +17,8 @@ import '../../v3/savings/saving_models.dart';
 import '../../v3/spends/budget_months.dart';
 import '../../v3/time/time_data.dart';
 import '../../v3/time/time_projection.dart';
+import '../../v3/more/more_data.dart';
+import '../../v3/more/more_projection.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
 
@@ -135,6 +137,8 @@ class LocalStateStoreImpl implements LocalStateStore {
         'saving_value_deleted',
         'saving_bring_in_recorded',
         ...TimeEventTypes.all,
+        // Mood and papers never enter the activity log (`V3.8a`).
+        ...MoreEventTypes.all,
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -190,6 +194,7 @@ class LocalStateStoreImpl implements LocalStateStore {
                   createdBy: Value(existing?.createdBy ?? authorId),
                 ),
               );
+          await db.ensureDefaultDocFolders(id);
           break;
 
         case 'home_currency_updated':
@@ -239,6 +244,7 @@ class LocalStateStoreImpl implements LocalStateStore {
                   createdBy: authorId,
                 ),
               );
+          await applyMoreListFieldPatch(db, eventType: eventType, payload: payload);
           break;
 
         case 'list_archived':
@@ -303,6 +309,7 @@ class LocalStateStoreImpl implements LocalStateStore {
               } catch (_) {}
             };
           }
+          await applyMoreListFieldPatch(db, eventType: eventType, payload: payload);
           break;
 
         // --- LIST ITEMS ---
@@ -373,6 +380,7 @@ class LocalStateStoreImpl implements LocalStateStore {
                   createdBy: authorId,
                 ),
               );
+          await applyMoreListFieldPatch(db, eventType: eventType, payload: payload);
           break;
 
         case 'list_item_updated':
@@ -395,6 +403,7 @@ class LocalStateStoreImpl implements LocalStateStore {
               owner: hasOwner ? Value(updatedOwner) : const Value.absent(),
             ),
           );
+          await applyMoreListFieldPatch(db, eventType: eventType, payload: payload);
           break;
 
         case 'list_item_toggled':
@@ -2854,6 +2863,20 @@ class LocalStateStoreImpl implements LocalStateStore {
               );
             }
           }
+          break;
+
+        case MoreEventTypes.moodEntrySaved:
+        case MoreEventTypes.moodEntryWithdrawn:
+        case MoreEventTypes.paperSaved:
+        case MoreEventTypes.paperWithdrawn:
+          await applyMoreEvent(
+            db,
+            homeId: homeId,
+            eventType: eventType,
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
           break;
 
         case TimeEventTypes.askCreated:

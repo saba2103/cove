@@ -4,6 +4,25 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [Unreleased — Phase 8: More]
+
+### Added
+- **Phase 8 (`V3.8a`): More data, schema v21 (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Nothing on screen changes yet. Phones on this build keep every list and to-do, and gain what the More pages need: an optional time estimate on a to-do, an order for lists and to-dos, mood check-ins (face, slider, feelings, a line, three good things, a photo or voice note), and Documents (eight folders, papers, versions and their encrypted files).
+    - Every home gets the eight Documents folders (IDs, Insurance, Education, Medical, Work, Home, Vehicle, Warranties) once. Existing lists and to-dos are numbered in the order they were made.
+    - A mood check-in or a paper reaches Ancy's phone only while it is shared, and only its details: photos, voice notes and paper files never leave the phone. Making one private again removes it from her phone. A private one never touches the outbox, the activity log or a log line.
+    - The backup now carries the new records and the encrypted paper and mood files.
+  - *Under the Hood*:
+    - Schema v21, additive (46 tables): `sortOrder` on `LocalLists`, `estimateMinutes` and `sortOrder` on `LocalListItems`; new tables `LocalMoodEntries`, `LocalGoodThings`, `LocalMoodAttachments`, `LocalDocFolders`, `LocalPapers`, `LocalPaperVersions`, `LocalPaperFiles`. Snapshot `drift_schemas/drift_schema_v21.json`.
+    - Four encrypted event kinds (`mood_entry_saved`, `mood_entry_withdrawn`, `paper_saved`, `paper_withdrawn`) written only through `MoreWriter`; estimates and order ride on the existing list kinds. A v20 phone catches up once after upgrading (`reconcileUnprojectedV21MoreEvents`). Mood and paper kinds are silent and never named in log lines.
+    - `lib/v3/more/`: `more_data.dart`, `more_projection.dart`, `more_writer.dart`, `more_files.dart` (relative paths under the app-private folder), `more_fixtures.dart` (Phase 8 fixture, placeholder figures).
+    - Backup snapshot gains `files` (relative path to ciphertext) in the same sealed envelope; restore writes them back and runs the v21 back-fills on older backups.
+    - `supabase/migrations/20261205000000_v3_more_events.sql` written, **not applied**; `supabase/README.md` lists all eight unapplied v3 migrations. `notify-partner` keeps the new kinds silent (needs a redeploy).
+    - Decisions and encodings: [`MORE_V3.md`](./MORE_V3.md).
+
+---
+
 ## [3.0.0-alpha.7] — 2026-12-03
 
 ### Release Summary — `v3-alpha.7` (`3.0.0-alpha.7+9`, Phase 7: Time)

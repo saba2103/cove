@@ -69,6 +69,13 @@ class _SimulatedAppDatabaseAtV18 extends AppDatabase {
     'local_routine_skips',
     'local_routine_owner_overrides',
     'local_habit_rest_days',
+    'local_mood_entries',
+    'local_good_things',
+    'local_mood_attachments',
+    'local_doc_folders',
+    'local_papers',
+    'local_paper_versions',
+    'local_paper_files',
   };
 
   @override
@@ -1662,7 +1669,7 @@ void main() {
       // replays the previously ignored `saving_*` events so her phone catches up!
       final upgradedAncy = AppDatabase(schema18.newConnection());
       addTearDown(upgradedAncy.close);
-      expect(upgradedAncy.schemaVersion, 20);
+      expect(upgradedAncy.schemaVersion, 21);
       expect(await upgradedAncy.getSavingGoals('home_1'), isEmpty);
 
       final upgradedStore = LocalStateStoreImpl(upgradedAncy);
@@ -1762,7 +1769,7 @@ void main() {
         db: sourceDb,
         keyStore: sourceKeys,
       ).export();
-      expect(exported['schemaVersion'], 20);
+      expect(exported['schemaVersion'], 21);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealed = BackupCrypto.seal(

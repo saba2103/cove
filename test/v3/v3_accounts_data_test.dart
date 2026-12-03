@@ -71,6 +71,13 @@ class _SimulatedAppDatabaseAtV17 extends AppDatabase {
     'local_routine_skips',
     'local_routine_owner_overrides',
     'local_habit_rest_days',
+    'local_mood_entries',
+    'local_good_things',
+    'local_mood_attachments',
+    'local_doc_folders',
+    'local_papers',
+    'local_paper_versions',
+    'local_paper_files',
   };
 
   @override

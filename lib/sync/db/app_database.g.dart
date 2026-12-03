@@ -649,6 +649,18 @@ class $LocalListsTable extends LocalLists
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -657,6 +669,7 @@ class $LocalListsTable extends LocalLists
     isArchived,
     createdAt,
     createdBy,
+    sortOrder,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -713,6 +726,12 @@ class $LocalListsTable extends LocalLists
     } else if (isInserting) {
       context.missing(_createdByMeta);
     }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
     return context;
   }
 
@@ -746,6 +765,10 @@ class $LocalListsTable extends LocalLists
         DriftSqlType.string,
         data['${effectivePrefix}created_by'],
       )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      ),
     );
   }
 
@@ -762,6 +785,11 @@ class LocalList extends DataClass implements Insertable<LocalList> {
   final bool isArchived;
   final DateTime createdAt;
   final String createdBy;
+
+  /// Place among the home's lists; back-filled once by `createdAt`. Nullable
+  /// with a default, like `owner`, so rows built by hand keep compiling;
+  /// readers treat null as 0.
+  final int? sortOrder;
   const LocalList({
     required this.id,
     required this.homeId,
@@ -769,6 +797,7 @@ class LocalList extends DataClass implements Insertable<LocalList> {
     required this.isArchived,
     required this.createdAt,
     required this.createdBy,
+    this.sortOrder,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -779,6 +808,9 @@ class LocalList extends DataClass implements Insertable<LocalList> {
     map['is_archived'] = Variable<bool>(isArchived);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['created_by'] = Variable<String>(createdBy);
+    if (!nullToAbsent || sortOrder != null) {
+      map['sort_order'] = Variable<int>(sortOrder);
+    }
     return map;
   }
 
@@ -790,6 +822,9 @@ class LocalList extends DataClass implements Insertable<LocalList> {
       isArchived: Value(isArchived),
       createdAt: Value(createdAt),
       createdBy: Value(createdBy),
+      sortOrder: sortOrder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sortOrder),
     );
   }
 
@@ -805,6 +840,7 @@ class LocalList extends DataClass implements Insertable<LocalList> {
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
+      sortOrder: serializer.fromJson<int?>(json['sortOrder']),
     );
   }
   @override
@@ -817,6 +853,7 @@ class LocalList extends DataClass implements Insertable<LocalList> {
       'isArchived': serializer.toJson<bool>(isArchived),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'createdBy': serializer.toJson<String>(createdBy),
+      'sortOrder': serializer.toJson<int?>(sortOrder),
     };
   }
 
@@ -827,6 +864,7 @@ class LocalList extends DataClass implements Insertable<LocalList> {
     bool? isArchived,
     DateTime? createdAt,
     String? createdBy,
+    Value<int?> sortOrder = const Value.absent(),
   }) => LocalList(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -834,6 +872,7 @@ class LocalList extends DataClass implements Insertable<LocalList> {
     isArchived: isArchived ?? this.isArchived,
     createdAt: createdAt ?? this.createdAt,
     createdBy: createdBy ?? this.createdBy,
+    sortOrder: sortOrder.present ? sortOrder.value : this.sortOrder,
   );
   LocalList copyWithCompanion(LocalListsCompanion data) {
     return LocalList(
@@ -845,6 +884,7 @@ class LocalList extends DataClass implements Insertable<LocalList> {
           : this.isArchived,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
   }
 
@@ -856,14 +896,22 @@ class LocalList extends DataClass implements Insertable<LocalList> {
           ..write('name: $name, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
-          ..write('createdBy: $createdBy')
+          ..write('createdBy: $createdBy, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, homeId, name, isArchived, createdAt, createdBy);
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    name,
+    isArchived,
+    createdAt,
+    createdBy,
+    sortOrder,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -873,7 +921,8 @@ class LocalList extends DataClass implements Insertable<LocalList> {
           other.name == this.name &&
           other.isArchived == this.isArchived &&
           other.createdAt == this.createdAt &&
-          other.createdBy == this.createdBy);
+          other.createdBy == this.createdBy &&
+          other.sortOrder == this.sortOrder);
 }
 
 class LocalListsCompanion extends UpdateCompanion<LocalList> {
@@ -883,6 +932,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
   final Value<bool> isArchived;
   final Value<DateTime> createdAt;
   final Value<String> createdBy;
+  final Value<int?> sortOrder;
   final Value<int> rowid;
   const LocalListsCompanion({
     this.id = const Value.absent(),
@@ -891,6 +941,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.createdBy = const Value.absent(),
+    this.sortOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalListsCompanion.insert({
@@ -900,6 +951,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
     this.isArchived = const Value.absent(),
     required DateTime createdAt,
     required String createdBy,
+    this.sortOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -913,6 +965,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
     Expression<bool>? isArchived,
     Expression<DateTime>? createdAt,
     Expression<String>? createdBy,
+    Expression<int>? sortOrder,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -922,6 +975,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
       if (isArchived != null) 'is_archived': isArchived,
       if (createdAt != null) 'created_at': createdAt,
       if (createdBy != null) 'created_by': createdBy,
+      if (sortOrder != null) 'sort_order': sortOrder,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -933,6 +987,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
     Value<bool>? isArchived,
     Value<DateTime>? createdAt,
     Value<String>? createdBy,
+    Value<int?>? sortOrder,
     Value<int>? rowid,
   }) {
     return LocalListsCompanion(
@@ -942,6 +997,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       createdBy: createdBy ?? this.createdBy,
+      sortOrder: sortOrder ?? this.sortOrder,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -967,6 +1023,9 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
     if (createdBy.present) {
       map['created_by'] = Variable<String>(createdBy.value);
     }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -982,6 +1041,7 @@ class LocalListsCompanion extends UpdateCompanion<LocalList> {
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
+          ..write('sortOrder: $sortOrder, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1118,6 +1178,29 @@ class $LocalListItemsTable extends LocalListItems
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _estimateMinutesMeta = const VerificationMeta(
+    'estimateMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> estimateMinutes = GeneratedColumn<int>(
+    'estimate_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1132,6 +1215,8 @@ class $LocalListItemsTable extends LocalListItems
     createdAt,
     createdBy,
     owner,
+    estimateMinutes,
+    sortOrder,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1235,6 +1320,21 @@ class $LocalListItemsTable extends LocalListItems
         owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
       );
     }
+    if (data.containsKey('estimate_minutes')) {
+      context.handle(
+        _estimateMinutesMeta,
+        estimateMinutes.isAcceptableOrUnknown(
+          data['estimate_minutes']!,
+          _estimateMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
     return context;
   }
 
@@ -1292,6 +1392,14 @@ class $LocalListItemsTable extends LocalListItems
         DriftSqlType.string,
         data['${effectivePrefix}owner'],
       ),
+      estimateMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}estimate_minutes'],
+      ),
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      ),
     );
   }
 
@@ -1314,6 +1422,13 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
   final DateTime createdAt;
   final String createdBy;
   final String? owner;
+
+  /// About how long the to-do takes, in minutes; null means no estimate.
+  final int? estimateMinutes;
+
+  /// Place within its list; back-filled once by `createdAt`. Nullable with a
+  /// default (see [LocalLists.sortOrder]); readers treat null as 0.
+  final int? sortOrder;
   const LocalListItem({
     required this.id,
     required this.homeId,
@@ -1327,6 +1442,8 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
     required this.createdAt,
     required this.createdBy,
     this.owner,
+    this.estimateMinutes,
+    this.sortOrder,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1352,6 +1469,12 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
     map['created_by'] = Variable<String>(createdBy);
     if (!nullToAbsent || owner != null) {
       map['owner'] = Variable<String>(owner);
+    }
+    if (!nullToAbsent || estimateMinutes != null) {
+      map['estimate_minutes'] = Variable<int>(estimateMinutes);
+    }
+    if (!nullToAbsent || sortOrder != null) {
+      map['sort_order'] = Variable<int>(sortOrder);
     }
     return map;
   }
@@ -1380,6 +1503,12 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
       owner: owner == null && nullToAbsent
           ? const Value.absent()
           : Value(owner),
+      estimateMinutes: estimateMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(estimateMinutes),
+      sortOrder: sortOrder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sortOrder),
     );
   }
 
@@ -1401,6 +1530,8 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
       owner: serializer.fromJson<String?>(json['owner']),
+      estimateMinutes: serializer.fromJson<int?>(json['estimateMinutes']),
+      sortOrder: serializer.fromJson<int?>(json['sortOrder']),
     );
   }
   @override
@@ -1419,6 +1550,8 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'createdBy': serializer.toJson<String>(createdBy),
       'owner': serializer.toJson<String?>(owner),
+      'estimateMinutes': serializer.toJson<int?>(estimateMinutes),
+      'sortOrder': serializer.toJson<int?>(sortOrder),
     };
   }
 
@@ -1435,6 +1568,8 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
     DateTime? createdAt,
     String? createdBy,
     Value<String?> owner = const Value.absent(),
+    Value<int?> estimateMinutes = const Value.absent(),
+    Value<int?> sortOrder = const Value.absent(),
   }) => LocalListItem(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -1448,6 +1583,10 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
     createdAt: createdAt ?? this.createdAt,
     createdBy: createdBy ?? this.createdBy,
     owner: owner.present ? owner.value : this.owner,
+    estimateMinutes: estimateMinutes.present
+        ? estimateMinutes.value
+        : this.estimateMinutes,
+    sortOrder: sortOrder.present ? sortOrder.value : this.sortOrder,
   );
   LocalListItem copyWithCompanion(LocalListItemsCompanion data) {
     return LocalListItem(
@@ -1469,6 +1608,10 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       owner: data.owner.present ? data.owner.value : this.owner,
+      estimateMinutes: data.estimateMinutes.present
+          ? data.estimateMinutes.value
+          : this.estimateMinutes,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
   }
 
@@ -1486,7 +1629,9 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
           ..write('completedBy: $completedBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
-          ..write('owner: $owner')
+          ..write('owner: $owner, ')
+          ..write('estimateMinutes: $estimateMinutes, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
@@ -1505,6 +1650,8 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
     createdAt,
     createdBy,
     owner,
+    estimateMinutes,
+    sortOrder,
   );
   @override
   bool operator ==(Object other) =>
@@ -1521,7 +1668,9 @@ class LocalListItem extends DataClass implements Insertable<LocalListItem> {
           other.completedBy == this.completedBy &&
           other.createdAt == this.createdAt &&
           other.createdBy == this.createdBy &&
-          other.owner == this.owner);
+          other.owner == this.owner &&
+          other.estimateMinutes == this.estimateMinutes &&
+          other.sortOrder == this.sortOrder);
 }
 
 class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
@@ -1537,6 +1686,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
   final Value<DateTime> createdAt;
   final Value<String> createdBy;
   final Value<String?> owner;
+  final Value<int?> estimateMinutes;
+  final Value<int?> sortOrder;
   final Value<int> rowid;
   const LocalListItemsCompanion({
     this.id = const Value.absent(),
@@ -1551,6 +1702,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
     this.createdAt = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.owner = const Value.absent(),
+    this.estimateMinutes = const Value.absent(),
+    this.sortOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalListItemsCompanion.insert({
@@ -1566,6 +1719,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
     required DateTime createdAt,
     required String createdBy,
     this.owner = const Value.absent(),
+    this.estimateMinutes = const Value.absent(),
+    this.sortOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -1586,6 +1741,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
     Expression<DateTime>? createdAt,
     Expression<String>? createdBy,
     Expression<String>? owner,
+    Expression<int>? estimateMinutes,
+    Expression<int>? sortOrder,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1601,6 +1758,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
       if (createdAt != null) 'created_at': createdAt,
       if (createdBy != null) 'created_by': createdBy,
       if (owner != null) 'owner': owner,
+      if (estimateMinutes != null) 'estimate_minutes': estimateMinutes,
+      if (sortOrder != null) 'sort_order': sortOrder,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1618,6 +1777,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
     Value<DateTime>? createdAt,
     Value<String>? createdBy,
     Value<String?>? owner,
+    Value<int?>? estimateMinutes,
+    Value<int?>? sortOrder,
     Value<int>? rowid,
   }) {
     return LocalListItemsCompanion(
@@ -1633,6 +1794,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
       createdAt: createdAt ?? this.createdAt,
       createdBy: createdBy ?? this.createdBy,
       owner: owner ?? this.owner,
+      estimateMinutes: estimateMinutes ?? this.estimateMinutes,
+      sortOrder: sortOrder ?? this.sortOrder,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1676,6 +1839,12 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
     if (owner.present) {
       map['owner'] = Variable<String>(owner.value);
     }
+    if (estimateMinutes.present) {
+      map['estimate_minutes'] = Variable<int>(estimateMinutes.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1697,6 +1866,8 @@ class LocalListItemsCompanion extends UpdateCompanion<LocalListItem> {
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('owner: $owner, ')
+          ..write('estimateMinutes: $estimateMinutes, ')
+          ..write('sortOrder: $sortOrder, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -23115,6 +23286,3154 @@ class LocalHabitRestDaysCompanion extends UpdateCompanion<LocalHabitRestDay> {
   }
 }
 
+class $LocalMoodEntriesTable extends LocalMoodEntries
+    with TableInfo<$LocalMoodEntriesTable, LocalMoodEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalMoodEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberIdMeta = const VerificationMeta(
+    'memberId',
+  );
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+    'member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fineMeta = const VerificationMeta('fine');
+  @override
+  late final GeneratedColumn<int> fine = GeneratedColumn<int>(
+    'fine',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _feelingsJsonMeta = const VerificationMeta(
+    'feelingsJson',
+  );
+  @override
+  late final GeneratedColumn<String> feelingsJson = GeneratedColumn<String>(
+    'feelings_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _lineMeta = const VerificationMeta('line');
+  @override
+  late final GeneratedColumn<String> line = GeneratedColumn<String>(
+    'line',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isSharedMeta = const VerificationMeta(
+    'isShared',
+  );
+  @override
+  late final GeneratedColumn<bool> isShared = GeneratedColumn<bool>(
+    'is_shared',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_shared" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    memberId,
+    date,
+    level,
+    fine,
+    feelingsJson,
+    line,
+    isShared,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_mood_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalMoodEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(
+        _memberIdMeta,
+        memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_levelMeta);
+    }
+    if (data.containsKey('fine')) {
+      context.handle(
+        _fineMeta,
+        fine.isAcceptableOrUnknown(data['fine']!, _fineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fineMeta);
+    }
+    if (data.containsKey('feelings_json')) {
+      context.handle(
+        _feelingsJsonMeta,
+        feelingsJson.isAcceptableOrUnknown(
+          data['feelings_json']!,
+          _feelingsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('line')) {
+      context.handle(
+        _lineMeta,
+        line.isAcceptableOrUnknown(data['line']!, _lineMeta),
+      );
+    }
+    if (data.containsKey('is_shared')) {
+      context.handle(
+        _isSharedMeta,
+        isShared.isAcceptableOrUnknown(data['is_shared']!, _isSharedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalMoodEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalMoodEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      memberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}level'],
+      )!,
+      fine: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fine'],
+      )!,
+      feelingsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}feelings_json'],
+      )!,
+      line: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}line'],
+      ),
+      isShared: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_shared'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalMoodEntriesTable createAlias(String alias) {
+    return $LocalMoodEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalMoodEntry extends DataClass implements Insertable<LocalMoodEntry> {
+  final String id;
+  final String homeId;
+  final String memberId;
+  final String date;
+  final int level;
+  final int fine;
+  final String feelingsJson;
+  final String? line;
+  final bool isShared;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const LocalMoodEntry({
+    required this.id,
+    required this.homeId,
+    required this.memberId,
+    required this.date,
+    required this.level,
+    required this.fine,
+    required this.feelingsJson,
+    this.line,
+    required this.isShared,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['member_id'] = Variable<String>(memberId);
+    map['date'] = Variable<String>(date);
+    map['level'] = Variable<int>(level);
+    map['fine'] = Variable<int>(fine);
+    map['feelings_json'] = Variable<String>(feelingsJson);
+    if (!nullToAbsent || line != null) {
+      map['line'] = Variable<String>(line);
+    }
+    map['is_shared'] = Variable<bool>(isShared);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalMoodEntriesCompanion toCompanion(bool nullToAbsent) {
+    return LocalMoodEntriesCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      memberId: Value(memberId),
+      date: Value(date),
+      level: Value(level),
+      fine: Value(fine),
+      feelingsJson: Value(feelingsJson),
+      line: line == null && nullToAbsent ? const Value.absent() : Value(line),
+      isShared: Value(isShared),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalMoodEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalMoodEntry(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      date: serializer.fromJson<String>(json['date']),
+      level: serializer.fromJson<int>(json['level']),
+      fine: serializer.fromJson<int>(json['fine']),
+      feelingsJson: serializer.fromJson<String>(json['feelingsJson']),
+      line: serializer.fromJson<String?>(json['line']),
+      isShared: serializer.fromJson<bool>(json['isShared']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'memberId': serializer.toJson<String>(memberId),
+      'date': serializer.toJson<String>(date),
+      'level': serializer.toJson<int>(level),
+      'fine': serializer.toJson<int>(fine),
+      'feelingsJson': serializer.toJson<String>(feelingsJson),
+      'line': serializer.toJson<String?>(line),
+      'isShared': serializer.toJson<bool>(isShared),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalMoodEntry copyWith({
+    String? id,
+    String? homeId,
+    String? memberId,
+    String? date,
+    int? level,
+    int? fine,
+    String? feelingsJson,
+    Value<String?> line = const Value.absent(),
+    bool? isShared,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => LocalMoodEntry(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    memberId: memberId ?? this.memberId,
+    date: date ?? this.date,
+    level: level ?? this.level,
+    fine: fine ?? this.fine,
+    feelingsJson: feelingsJson ?? this.feelingsJson,
+    line: line.present ? line.value : this.line,
+    isShared: isShared ?? this.isShared,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalMoodEntry copyWithCompanion(LocalMoodEntriesCompanion data) {
+    return LocalMoodEntry(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      date: data.date.present ? data.date.value : this.date,
+      level: data.level.present ? data.level.value : this.level,
+      fine: data.fine.present ? data.fine.value : this.fine,
+      feelingsJson: data.feelingsJson.present
+          ? data.feelingsJson.value
+          : this.feelingsJson,
+      line: data.line.present ? data.line.value : this.line,
+      isShared: data.isShared.present ? data.isShared.value : this.isShared,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMoodEntry(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('memberId: $memberId, ')
+          ..write('date: $date, ')
+          ..write('level: $level, ')
+          ..write('fine: $fine, ')
+          ..write('feelingsJson: $feelingsJson, ')
+          ..write('line: $line, ')
+          ..write('isShared: $isShared, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    memberId,
+    date,
+    level,
+    fine,
+    feelingsJson,
+    line,
+    isShared,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalMoodEntry &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.memberId == this.memberId &&
+          other.date == this.date &&
+          other.level == this.level &&
+          other.fine == this.fine &&
+          other.feelingsJson == this.feelingsJson &&
+          other.line == this.line &&
+          other.isShared == this.isShared &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalMoodEntriesCompanion extends UpdateCompanion<LocalMoodEntry> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> memberId;
+  final Value<String> date;
+  final Value<int> level;
+  final Value<int> fine;
+  final Value<String> feelingsJson;
+  final Value<String?> line;
+  final Value<bool> isShared;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LocalMoodEntriesCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.level = const Value.absent(),
+    this.fine = const Value.absent(),
+    this.feelingsJson = const Value.absent(),
+    this.line = const Value.absent(),
+    this.isShared = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalMoodEntriesCompanion.insert({
+    required String id,
+    required String homeId,
+    required String memberId,
+    required String date,
+    required int level,
+    required int fine,
+    this.feelingsJson = const Value.absent(),
+    this.line = const Value.absent(),
+    this.isShared = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       memberId = Value(memberId),
+       date = Value(date),
+       level = Value(level),
+       fine = Value(fine),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalMoodEntry> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? memberId,
+    Expression<String>? date,
+    Expression<int>? level,
+    Expression<int>? fine,
+    Expression<String>? feelingsJson,
+    Expression<String>? line,
+    Expression<bool>? isShared,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (memberId != null) 'member_id': memberId,
+      if (date != null) 'date': date,
+      if (level != null) 'level': level,
+      if (fine != null) 'fine': fine,
+      if (feelingsJson != null) 'feelings_json': feelingsJson,
+      if (line != null) 'line': line,
+      if (isShared != null) 'is_shared': isShared,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalMoodEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? memberId,
+    Value<String>? date,
+    Value<int>? level,
+    Value<int>? fine,
+    Value<String>? feelingsJson,
+    Value<String?>? line,
+    Value<bool>? isShared,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalMoodEntriesCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      memberId: memberId ?? this.memberId,
+      date: date ?? this.date,
+      level: level ?? this.level,
+      fine: fine ?? this.fine,
+      feelingsJson: feelingsJson ?? this.feelingsJson,
+      line: line ?? this.line,
+      isShared: isShared ?? this.isShared,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
+    if (fine.present) {
+      map['fine'] = Variable<int>(fine.value);
+    }
+    if (feelingsJson.present) {
+      map['feelings_json'] = Variable<String>(feelingsJson.value);
+    }
+    if (line.present) {
+      map['line'] = Variable<String>(line.value);
+    }
+    if (isShared.present) {
+      map['is_shared'] = Variable<bool>(isShared.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMoodEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('memberId: $memberId, ')
+          ..write('date: $date, ')
+          ..write('level: $level, ')
+          ..write('fine: $fine, ')
+          ..write('feelingsJson: $feelingsJson, ')
+          ..write('line: $line, ')
+          ..write('isShared: $isShared, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalGoodThingsTable extends LocalGoodThings
+    with TableInfo<$LocalGoodThingsTable, LocalGoodThing> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalGoodThingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, entryId, position, body];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_good_things';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalGoodThing> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalGoodThing map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalGoodThing(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalGoodThingsTable createAlias(String alias) {
+    return $LocalGoodThingsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalGoodThing extends DataClass implements Insertable<LocalGoodThing> {
+  final String id;
+  final String entryId;
+  final int position;
+  final String body;
+  const LocalGoodThing({
+    required this.id,
+    required this.entryId,
+    required this.position,
+    required this.body,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['entry_id'] = Variable<String>(entryId);
+    map['position'] = Variable<int>(position);
+    map['body'] = Variable<String>(body);
+    return map;
+  }
+
+  LocalGoodThingsCompanion toCompanion(bool nullToAbsent) {
+    return LocalGoodThingsCompanion(
+      id: Value(id),
+      entryId: Value(entryId),
+      position: Value(position),
+      body: Value(body),
+    );
+  }
+
+  factory LocalGoodThing.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalGoodThing(
+      id: serializer.fromJson<String>(json['id']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      position: serializer.fromJson<int>(json['position']),
+      body: serializer.fromJson<String>(json['body']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'entryId': serializer.toJson<String>(entryId),
+      'position': serializer.toJson<int>(position),
+      'body': serializer.toJson<String>(body),
+    };
+  }
+
+  LocalGoodThing copyWith({
+    String? id,
+    String? entryId,
+    int? position,
+    String? body,
+  }) => LocalGoodThing(
+    id: id ?? this.id,
+    entryId: entryId ?? this.entryId,
+    position: position ?? this.position,
+    body: body ?? this.body,
+  );
+  LocalGoodThing copyWithCompanion(LocalGoodThingsCompanion data) {
+    return LocalGoodThing(
+      id: data.id.present ? data.id.value : this.id,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      position: data.position.present ? data.position.value : this.position,
+      body: data.body.present ? data.body.value : this.body,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalGoodThing(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('position: $position, ')
+          ..write('body: $body')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, entryId, position, body);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalGoodThing &&
+          other.id == this.id &&
+          other.entryId == this.entryId &&
+          other.position == this.position &&
+          other.body == this.body);
+}
+
+class LocalGoodThingsCompanion extends UpdateCompanion<LocalGoodThing> {
+  final Value<String> id;
+  final Value<String> entryId;
+  final Value<int> position;
+  final Value<String> body;
+  final Value<int> rowid;
+  const LocalGoodThingsCompanion({
+    this.id = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.body = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalGoodThingsCompanion.insert({
+    required String id,
+    required String entryId,
+    required int position,
+    required String body,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       entryId = Value(entryId),
+       position = Value(position),
+       body = Value(body);
+  static Insertable<LocalGoodThing> custom({
+    Expression<String>? id,
+    Expression<String>? entryId,
+    Expression<int>? position,
+    Expression<String>? body,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (entryId != null) 'entry_id': entryId,
+      if (position != null) 'position': position,
+      if (body != null) 'body': body,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalGoodThingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? entryId,
+    Value<int>? position,
+    Value<String>? body,
+    Value<int>? rowid,
+  }) {
+    return LocalGoodThingsCompanion(
+      id: id ?? this.id,
+      entryId: entryId ?? this.entryId,
+      position: position ?? this.position,
+      body: body ?? this.body,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalGoodThingsCompanion(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('position: $position, ')
+          ..write('body: $body, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalMoodAttachmentsTable extends LocalMoodAttachments
+    with TableInfo<$LocalMoodAttachmentsTable, LocalMoodAttachment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalMoodAttachmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, entryId, kind, localPath];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_mood_attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalMoodAttachment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localPathMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalMoodAttachment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalMoodAttachment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalMoodAttachmentsTable createAlias(String alias) {
+    return $LocalMoodAttachmentsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalMoodAttachment extends DataClass
+    implements Insertable<LocalMoodAttachment> {
+  final String id;
+  final String entryId;
+  final String kind;
+  final String localPath;
+  const LocalMoodAttachment({
+    required this.id,
+    required this.entryId,
+    required this.kind,
+    required this.localPath,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['entry_id'] = Variable<String>(entryId);
+    map['kind'] = Variable<String>(kind);
+    map['local_path'] = Variable<String>(localPath);
+    return map;
+  }
+
+  LocalMoodAttachmentsCompanion toCompanion(bool nullToAbsent) {
+    return LocalMoodAttachmentsCompanion(
+      id: Value(id),
+      entryId: Value(entryId),
+      kind: Value(kind),
+      localPath: Value(localPath),
+    );
+  }
+
+  factory LocalMoodAttachment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalMoodAttachment(
+      id: serializer.fromJson<String>(json['id']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      localPath: serializer.fromJson<String>(json['localPath']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'entryId': serializer.toJson<String>(entryId),
+      'kind': serializer.toJson<String>(kind),
+      'localPath': serializer.toJson<String>(localPath),
+    };
+  }
+
+  LocalMoodAttachment copyWith({
+    String? id,
+    String? entryId,
+    String? kind,
+    String? localPath,
+  }) => LocalMoodAttachment(
+    id: id ?? this.id,
+    entryId: entryId ?? this.entryId,
+    kind: kind ?? this.kind,
+    localPath: localPath ?? this.localPath,
+  );
+  LocalMoodAttachment copyWithCompanion(LocalMoodAttachmentsCompanion data) {
+    return LocalMoodAttachment(
+      id: data.id.present ? data.id.value : this.id,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMoodAttachment(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('kind: $kind, ')
+          ..write('localPath: $localPath')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, entryId, kind, localPath);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalMoodAttachment &&
+          other.id == this.id &&
+          other.entryId == this.entryId &&
+          other.kind == this.kind &&
+          other.localPath == this.localPath);
+}
+
+class LocalMoodAttachmentsCompanion
+    extends UpdateCompanion<LocalMoodAttachment> {
+  final Value<String> id;
+  final Value<String> entryId;
+  final Value<String> kind;
+  final Value<String> localPath;
+  final Value<int> rowid;
+  const LocalMoodAttachmentsCompanion({
+    this.id = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalMoodAttachmentsCompanion.insert({
+    required String id,
+    required String entryId,
+    required String kind,
+    required String localPath,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       entryId = Value(entryId),
+       kind = Value(kind),
+       localPath = Value(localPath);
+  static Insertable<LocalMoodAttachment> custom({
+    Expression<String>? id,
+    Expression<String>? entryId,
+    Expression<String>? kind,
+    Expression<String>? localPath,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (entryId != null) 'entry_id': entryId,
+      if (kind != null) 'kind': kind,
+      if (localPath != null) 'local_path': localPath,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalMoodAttachmentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? entryId,
+    Value<String>? kind,
+    Value<String>? localPath,
+    Value<int>? rowid,
+  }) {
+    return LocalMoodAttachmentsCompanion(
+      id: id ?? this.id,
+      entryId: entryId ?? this.entryId,
+      kind: kind ?? this.kind,
+      localPath: localPath ?? this.localPath,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMoodAttachmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('kind: $kind, ')
+          ..write('localPath: $localPath, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalDocFoldersTable extends LocalDocFolders
+    with TableInfo<$LocalDocFoldersTable, LocalDocFolder> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalDocFoldersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    name,
+    sortOrder,
+    isDefault,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_doc_folders';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalDocFolder> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalDocFolder map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalDocFolder(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalDocFoldersTable createAlias(String alias) {
+    return $LocalDocFoldersTable(attachedDatabase, alias);
+  }
+}
+
+class LocalDocFolder extends DataClass implements Insertable<LocalDocFolder> {
+  final String id;
+  final String homeId;
+  final String name;
+  final int sortOrder;
+  final bool isDefault;
+  const LocalDocFolder({
+    required this.id,
+    required this.homeId,
+    required this.name,
+    required this.sortOrder,
+    required this.isDefault,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['name'] = Variable<String>(name);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['is_default'] = Variable<bool>(isDefault);
+    return map;
+  }
+
+  LocalDocFoldersCompanion toCompanion(bool nullToAbsent) {
+    return LocalDocFoldersCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      name: Value(name),
+      sortOrder: Value(sortOrder),
+      isDefault: Value(isDefault),
+    );
+  }
+
+  factory LocalDocFolder.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalDocFolder(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      name: serializer.fromJson<String>(json['name']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'name': serializer.toJson<String>(name),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'isDefault': serializer.toJson<bool>(isDefault),
+    };
+  }
+
+  LocalDocFolder copyWith({
+    String? id,
+    String? homeId,
+    String? name,
+    int? sortOrder,
+    bool? isDefault,
+  }) => LocalDocFolder(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    name: name ?? this.name,
+    sortOrder: sortOrder ?? this.sortOrder,
+    isDefault: isDefault ?? this.isDefault,
+  );
+  LocalDocFolder copyWithCompanion(LocalDocFoldersCompanion data) {
+    return LocalDocFolder(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      name: data.name.present ? data.name.value : this.name,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalDocFolder(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('name: $name, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('isDefault: $isDefault')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, homeId, name, sortOrder, isDefault);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalDocFolder &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.name == this.name &&
+          other.sortOrder == this.sortOrder &&
+          other.isDefault == this.isDefault);
+}
+
+class LocalDocFoldersCompanion extends UpdateCompanion<LocalDocFolder> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> name;
+  final Value<int> sortOrder;
+  final Value<bool> isDefault;
+  final Value<int> rowid;
+  const LocalDocFoldersCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalDocFoldersCompanion.insert({
+    required String id,
+    required String homeId,
+    required String name,
+    this.sortOrder = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       name = Value(name);
+  static Insertable<LocalDocFolder> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? name,
+    Expression<int>? sortOrder,
+    Expression<bool>? isDefault,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (name != null) 'name': name,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (isDefault != null) 'is_default': isDefault,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalDocFoldersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? name,
+    Value<int>? sortOrder,
+    Value<bool>? isDefault,
+    Value<int>? rowid,
+  }) {
+    return LocalDocFoldersCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      name: name ?? this.name,
+      sortOrder: sortOrder ?? this.sortOrder,
+      isDefault: isDefault ?? this.isDefault,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalDocFoldersCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('name: $name, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalPapersTable extends LocalPapers
+    with TableInfo<$LocalPapersTable, LocalPaper> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalPapersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _folderIdMeta = const VerificationMeta(
+    'folderId',
+  );
+  @override
+  late final GeneratedColumn<String> folderId = GeneratedColumn<String>(
+    'folder_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerMemberIdMeta = const VerificationMeta(
+    'ownerMemberId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerMemberId = GeneratedColumn<String>(
+    'owner_member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('justOwner'),
+  );
+  static const VerificationMeta _endsOnMeta = const VerificationMeta('endsOn');
+  @override
+  late final GeneratedColumn<String> endsOn = GeneratedColumn<String>(
+    'ends_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ends'),
+  );
+  static const VerificationMeta _remindDaysJsonMeta = const VerificationMeta(
+    'remindDaysJson',
+  );
+  @override
+  late final GeneratedColumn<String> remindDaysJson = GeneratedColumn<String>(
+    'remind_days_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[30,7]'),
+  );
+  static const VerificationMeta _detailsJsonMeta = const VerificationMeta(
+    'detailsJson',
+  );
+  @override
+  late final GeneratedColumn<String> detailsJson = GeneratedColumn<String>(
+    'details_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    folderId,
+    name,
+    ownerMemberId,
+    visibility,
+    endsOn,
+    kind,
+    remindDaysJson,
+    detailsJson,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_papers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalPaper> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('folder_id')) {
+      context.handle(
+        _folderIdMeta,
+        folderId.isAcceptableOrUnknown(data['folder_id']!, _folderIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_folderIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('owner_member_id')) {
+      context.handle(
+        _ownerMemberIdMeta,
+        ownerMemberId.isAcceptableOrUnknown(
+          data['owner_member_id']!,
+          _ownerMemberIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerMemberIdMeta);
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    }
+    if (data.containsKey('ends_on')) {
+      context.handle(
+        _endsOnMeta,
+        endsOn.isAcceptableOrUnknown(data['ends_on']!, _endsOnMeta),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('remind_days_json')) {
+      context.handle(
+        _remindDaysJsonMeta,
+        remindDaysJson.isAcceptableOrUnknown(
+          data['remind_days_json']!,
+          _remindDaysJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('details_json')) {
+      context.handle(
+        _detailsJsonMeta,
+        detailsJson.isAcceptableOrUnknown(
+          data['details_json']!,
+          _detailsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalPaper map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalPaper(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      folderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      ownerMemberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_member_id'],
+      )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      endsOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ends_on'],
+      ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      remindDaysJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remind_days_json'],
+      )!,
+      detailsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}details_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $LocalPapersTable createAlias(String alias) {
+    return $LocalPapersTable(attachedDatabase, alias);
+  }
+}
+
+class LocalPaper extends DataClass implements Insertable<LocalPaper> {
+  final String id;
+  final String homeId;
+  final String folderId;
+  final String name;
+  final String ownerMemberId;
+  final String visibility;
+  final String? endsOn;
+  final String kind;
+  final String remindDaysJson;
+  final String detailsJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const LocalPaper({
+    required this.id,
+    required this.homeId,
+    required this.folderId,
+    required this.name,
+    required this.ownerMemberId,
+    required this.visibility,
+    this.endsOn,
+    required this.kind,
+    required this.remindDaysJson,
+    required this.detailsJson,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['folder_id'] = Variable<String>(folderId);
+    map['name'] = Variable<String>(name);
+    map['owner_member_id'] = Variable<String>(ownerMemberId);
+    map['visibility'] = Variable<String>(visibility);
+    if (!nullToAbsent || endsOn != null) {
+      map['ends_on'] = Variable<String>(endsOn);
+    }
+    map['kind'] = Variable<String>(kind);
+    map['remind_days_json'] = Variable<String>(remindDaysJson);
+    map['details_json'] = Variable<String>(detailsJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  LocalPapersCompanion toCompanion(bool nullToAbsent) {
+    return LocalPapersCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      folderId: Value(folderId),
+      name: Value(name),
+      ownerMemberId: Value(ownerMemberId),
+      visibility: Value(visibility),
+      endsOn: endsOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endsOn),
+      kind: Value(kind),
+      remindDaysJson: Value(remindDaysJson),
+      detailsJson: Value(detailsJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory LocalPaper.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalPaper(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      folderId: serializer.fromJson<String>(json['folderId']),
+      name: serializer.fromJson<String>(json['name']),
+      ownerMemberId: serializer.fromJson<String>(json['ownerMemberId']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      endsOn: serializer.fromJson<String?>(json['endsOn']),
+      kind: serializer.fromJson<String>(json['kind']),
+      remindDaysJson: serializer.fromJson<String>(json['remindDaysJson']),
+      detailsJson: serializer.fromJson<String>(json['detailsJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'folderId': serializer.toJson<String>(folderId),
+      'name': serializer.toJson<String>(name),
+      'ownerMemberId': serializer.toJson<String>(ownerMemberId),
+      'visibility': serializer.toJson<String>(visibility),
+      'endsOn': serializer.toJson<String?>(endsOn),
+      'kind': serializer.toJson<String>(kind),
+      'remindDaysJson': serializer.toJson<String>(remindDaysJson),
+      'detailsJson': serializer.toJson<String>(detailsJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  LocalPaper copyWith({
+    String? id,
+    String? homeId,
+    String? folderId,
+    String? name,
+    String? ownerMemberId,
+    String? visibility,
+    Value<String?> endsOn = const Value.absent(),
+    String? kind,
+    String? remindDaysJson,
+    String? detailsJson,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => LocalPaper(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    folderId: folderId ?? this.folderId,
+    name: name ?? this.name,
+    ownerMemberId: ownerMemberId ?? this.ownerMemberId,
+    visibility: visibility ?? this.visibility,
+    endsOn: endsOn.present ? endsOn.value : this.endsOn,
+    kind: kind ?? this.kind,
+    remindDaysJson: remindDaysJson ?? this.remindDaysJson,
+    detailsJson: detailsJson ?? this.detailsJson,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  LocalPaper copyWithCompanion(LocalPapersCompanion data) {
+    return LocalPaper(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      folderId: data.folderId.present ? data.folderId.value : this.folderId,
+      name: data.name.present ? data.name.value : this.name,
+      ownerMemberId: data.ownerMemberId.present
+          ? data.ownerMemberId.value
+          : this.ownerMemberId,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      endsOn: data.endsOn.present ? data.endsOn.value : this.endsOn,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      remindDaysJson: data.remindDaysJson.present
+          ? data.remindDaysJson.value
+          : this.remindDaysJson,
+      detailsJson: data.detailsJson.present
+          ? data.detailsJson.value
+          : this.detailsJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPaper(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('folderId: $folderId, ')
+          ..write('name: $name, ')
+          ..write('ownerMemberId: $ownerMemberId, ')
+          ..write('visibility: $visibility, ')
+          ..write('endsOn: $endsOn, ')
+          ..write('kind: $kind, ')
+          ..write('remindDaysJson: $remindDaysJson, ')
+          ..write('detailsJson: $detailsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    folderId,
+    name,
+    ownerMemberId,
+    visibility,
+    endsOn,
+    kind,
+    remindDaysJson,
+    detailsJson,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalPaper &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.folderId == this.folderId &&
+          other.name == this.name &&
+          other.ownerMemberId == this.ownerMemberId &&
+          other.visibility == this.visibility &&
+          other.endsOn == this.endsOn &&
+          other.kind == this.kind &&
+          other.remindDaysJson == this.remindDaysJson &&
+          other.detailsJson == this.detailsJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class LocalPapersCompanion extends UpdateCompanion<LocalPaper> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> folderId;
+  final Value<String> name;
+  final Value<String> ownerMemberId;
+  final Value<String> visibility;
+  final Value<String?> endsOn;
+  final Value<String> kind;
+  final Value<String> remindDaysJson;
+  final Value<String> detailsJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const LocalPapersCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.folderId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.ownerMemberId = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.endsOn = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.remindDaysJson = const Value.absent(),
+    this.detailsJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalPapersCompanion.insert({
+    required String id,
+    required String homeId,
+    required String folderId,
+    required String name,
+    required String ownerMemberId,
+    this.visibility = const Value.absent(),
+    this.endsOn = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.remindDaysJson = const Value.absent(),
+    this.detailsJson = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       folderId = Value(folderId),
+       name = Value(name),
+       ownerMemberId = Value(ownerMemberId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalPaper> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? folderId,
+    Expression<String>? name,
+    Expression<String>? ownerMemberId,
+    Expression<String>? visibility,
+    Expression<String>? endsOn,
+    Expression<String>? kind,
+    Expression<String>? remindDaysJson,
+    Expression<String>? detailsJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (folderId != null) 'folder_id': folderId,
+      if (name != null) 'name': name,
+      if (ownerMemberId != null) 'owner_member_id': ownerMemberId,
+      if (visibility != null) 'visibility': visibility,
+      if (endsOn != null) 'ends_on': endsOn,
+      if (kind != null) 'kind': kind,
+      if (remindDaysJson != null) 'remind_days_json': remindDaysJson,
+      if (detailsJson != null) 'details_json': detailsJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalPapersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? folderId,
+    Value<String>? name,
+    Value<String>? ownerMemberId,
+    Value<String>? visibility,
+    Value<String?>? endsOn,
+    Value<String>? kind,
+    Value<String>? remindDaysJson,
+    Value<String>? detailsJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalPapersCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      folderId: folderId ?? this.folderId,
+      name: name ?? this.name,
+      ownerMemberId: ownerMemberId ?? this.ownerMemberId,
+      visibility: visibility ?? this.visibility,
+      endsOn: endsOn ?? this.endsOn,
+      kind: kind ?? this.kind,
+      remindDaysJson: remindDaysJson ?? this.remindDaysJson,
+      detailsJson: detailsJson ?? this.detailsJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (folderId.present) {
+      map['folder_id'] = Variable<String>(folderId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (ownerMemberId.present) {
+      map['owner_member_id'] = Variable<String>(ownerMemberId.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (endsOn.present) {
+      map['ends_on'] = Variable<String>(endsOn.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (remindDaysJson.present) {
+      map['remind_days_json'] = Variable<String>(remindDaysJson.value);
+    }
+    if (detailsJson.present) {
+      map['details_json'] = Variable<String>(detailsJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPapersCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('folderId: $folderId, ')
+          ..write('name: $name, ')
+          ..write('ownerMemberId: $ownerMemberId, ')
+          ..write('visibility: $visibility, ')
+          ..write('endsOn: $endsOn, ')
+          ..write('kind: $kind, ')
+          ..write('remindDaysJson: $remindDaysJson, ')
+          ..write('detailsJson: $detailsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalPaperVersionsTable extends LocalPaperVersions
+    with TableInfo<$LocalPaperVersionsTable, LocalPaperVersion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalPaperVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paperIdMeta = const VerificationMeta(
+    'paperId',
+  );
+  @override
+  late final GeneratedColumn<String> paperId = GeneratedColumn<String>(
+    'paper_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isCurrentMeta = const VerificationMeta(
+    'isCurrent',
+  );
+  @override
+  late final GeneratedColumn<bool> isCurrent = GeneratedColumn<bool>(
+    'is_current',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_current" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endsOnMeta = const VerificationMeta('endsOn');
+  @override
+  late final GeneratedColumn<String> endsOn = GeneratedColumn<String>(
+    'ends_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    paperId,
+    isCurrent,
+    addedAt,
+    endsOn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_paper_versions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalPaperVersion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('paper_id')) {
+      context.handle(
+        _paperIdMeta,
+        paperId.isAcceptableOrUnknown(data['paper_id']!, _paperIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_paperIdMeta);
+    }
+    if (data.containsKey('is_current')) {
+      context.handle(
+        _isCurrentMeta,
+        isCurrent.isAcceptableOrUnknown(data['is_current']!, _isCurrentMeta),
+      );
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    if (data.containsKey('ends_on')) {
+      context.handle(
+        _endsOnMeta,
+        endsOn.isAcceptableOrUnknown(data['ends_on']!, _endsOnMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalPaperVersion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalPaperVersion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      paperId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paper_id'],
+      )!,
+      isCurrent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_current'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+      endsOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ends_on'],
+      ),
+    );
+  }
+
+  @override
+  $LocalPaperVersionsTable createAlias(String alias) {
+    return $LocalPaperVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalPaperVersion extends DataClass
+    implements Insertable<LocalPaperVersion> {
+  final String id;
+  final String paperId;
+  final bool isCurrent;
+  final DateTime addedAt;
+  final String? endsOn;
+  const LocalPaperVersion({
+    required this.id,
+    required this.paperId,
+    required this.isCurrent,
+    required this.addedAt,
+    this.endsOn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['paper_id'] = Variable<String>(paperId);
+    map['is_current'] = Variable<bool>(isCurrent);
+    map['added_at'] = Variable<DateTime>(addedAt);
+    if (!nullToAbsent || endsOn != null) {
+      map['ends_on'] = Variable<String>(endsOn);
+    }
+    return map;
+  }
+
+  LocalPaperVersionsCompanion toCompanion(bool nullToAbsent) {
+    return LocalPaperVersionsCompanion(
+      id: Value(id),
+      paperId: Value(paperId),
+      isCurrent: Value(isCurrent),
+      addedAt: Value(addedAt),
+      endsOn: endsOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endsOn),
+    );
+  }
+
+  factory LocalPaperVersion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalPaperVersion(
+      id: serializer.fromJson<String>(json['id']),
+      paperId: serializer.fromJson<String>(json['paperId']),
+      isCurrent: serializer.fromJson<bool>(json['isCurrent']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+      endsOn: serializer.fromJson<String?>(json['endsOn']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'paperId': serializer.toJson<String>(paperId),
+      'isCurrent': serializer.toJson<bool>(isCurrent),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+      'endsOn': serializer.toJson<String?>(endsOn),
+    };
+  }
+
+  LocalPaperVersion copyWith({
+    String? id,
+    String? paperId,
+    bool? isCurrent,
+    DateTime? addedAt,
+    Value<String?> endsOn = const Value.absent(),
+  }) => LocalPaperVersion(
+    id: id ?? this.id,
+    paperId: paperId ?? this.paperId,
+    isCurrent: isCurrent ?? this.isCurrent,
+    addedAt: addedAt ?? this.addedAt,
+    endsOn: endsOn.present ? endsOn.value : this.endsOn,
+  );
+  LocalPaperVersion copyWithCompanion(LocalPaperVersionsCompanion data) {
+    return LocalPaperVersion(
+      id: data.id.present ? data.id.value : this.id,
+      paperId: data.paperId.present ? data.paperId.value : this.paperId,
+      isCurrent: data.isCurrent.present ? data.isCurrent.value : this.isCurrent,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+      endsOn: data.endsOn.present ? data.endsOn.value : this.endsOn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPaperVersion(')
+          ..write('id: $id, ')
+          ..write('paperId: $paperId, ')
+          ..write('isCurrent: $isCurrent, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('endsOn: $endsOn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, paperId, isCurrent, addedAt, endsOn);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalPaperVersion &&
+          other.id == this.id &&
+          other.paperId == this.paperId &&
+          other.isCurrent == this.isCurrent &&
+          other.addedAt == this.addedAt &&
+          other.endsOn == this.endsOn);
+}
+
+class LocalPaperVersionsCompanion extends UpdateCompanion<LocalPaperVersion> {
+  final Value<String> id;
+  final Value<String> paperId;
+  final Value<bool> isCurrent;
+  final Value<DateTime> addedAt;
+  final Value<String?> endsOn;
+  final Value<int> rowid;
+  const LocalPaperVersionsCompanion({
+    this.id = const Value.absent(),
+    this.paperId = const Value.absent(),
+    this.isCurrent = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.endsOn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalPaperVersionsCompanion.insert({
+    required String id,
+    required String paperId,
+    this.isCurrent = const Value.absent(),
+    required DateTime addedAt,
+    this.endsOn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       paperId = Value(paperId),
+       addedAt = Value(addedAt);
+  static Insertable<LocalPaperVersion> custom({
+    Expression<String>? id,
+    Expression<String>? paperId,
+    Expression<bool>? isCurrent,
+    Expression<DateTime>? addedAt,
+    Expression<String>? endsOn,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (paperId != null) 'paper_id': paperId,
+      if (isCurrent != null) 'is_current': isCurrent,
+      if (addedAt != null) 'added_at': addedAt,
+      if (endsOn != null) 'ends_on': endsOn,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalPaperVersionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? paperId,
+    Value<bool>? isCurrent,
+    Value<DateTime>? addedAt,
+    Value<String?>? endsOn,
+    Value<int>? rowid,
+  }) {
+    return LocalPaperVersionsCompanion(
+      id: id ?? this.id,
+      paperId: paperId ?? this.paperId,
+      isCurrent: isCurrent ?? this.isCurrent,
+      addedAt: addedAt ?? this.addedAt,
+      endsOn: endsOn ?? this.endsOn,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (paperId.present) {
+      map['paper_id'] = Variable<String>(paperId.value);
+    }
+    if (isCurrent.present) {
+      map['is_current'] = Variable<bool>(isCurrent.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (endsOn.present) {
+      map['ends_on'] = Variable<String>(endsOn.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPaperVersionsCompanion(')
+          ..write('id: $id, ')
+          ..write('paperId: $paperId, ')
+          ..write('isCurrent: $isCurrent, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('endsOn: $endsOn, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalPaperFilesTable extends LocalPaperFiles
+    with TableInfo<$LocalPaperFilesTable, LocalPaperFile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalPaperFilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionIdMeta = const VerificationMeta(
+    'versionId',
+  );
+  @override
+  late final GeneratedColumn<String> versionId = GeneratedColumn<String>(
+    'version_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mimeMeta = const VerificationMeta('mime');
+  @override
+  late final GeneratedColumn<String> mime = GeneratedColumn<String>(
+    'mime',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    versionId,
+    position,
+    localPath,
+    bytes,
+    mime,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_paper_files';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalPaperFile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('version_id')) {
+      context.handle(
+        _versionIdMeta,
+        versionId.isAcceptableOrUnknown(data['version_id']!, _versionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_versionIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localPathMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    if (data.containsKey('mime')) {
+      context.handle(
+        _mimeMeta,
+        mime.isAcceptableOrUnknown(data['mime']!, _mimeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mimeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalPaperFile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalPaperFile(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      versionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}version_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      mime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalPaperFilesTable createAlias(String alias) {
+    return $LocalPaperFilesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalPaperFile extends DataClass implements Insertable<LocalPaperFile> {
+  final String id;
+  final String versionId;
+  final int position;
+  final String localPath;
+  final int bytes;
+  final String mime;
+  const LocalPaperFile({
+    required this.id,
+    required this.versionId,
+    required this.position,
+    required this.localPath,
+    required this.bytes,
+    required this.mime,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['version_id'] = Variable<String>(versionId);
+    map['position'] = Variable<int>(position);
+    map['local_path'] = Variable<String>(localPath);
+    map['bytes'] = Variable<int>(bytes);
+    map['mime'] = Variable<String>(mime);
+    return map;
+  }
+
+  LocalPaperFilesCompanion toCompanion(bool nullToAbsent) {
+    return LocalPaperFilesCompanion(
+      id: Value(id),
+      versionId: Value(versionId),
+      position: Value(position),
+      localPath: Value(localPath),
+      bytes: Value(bytes),
+      mime: Value(mime),
+    );
+  }
+
+  factory LocalPaperFile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalPaperFile(
+      id: serializer.fromJson<String>(json['id']),
+      versionId: serializer.fromJson<String>(json['versionId']),
+      position: serializer.fromJson<int>(json['position']),
+      localPath: serializer.fromJson<String>(json['localPath']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      mime: serializer.fromJson<String>(json['mime']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'versionId': serializer.toJson<String>(versionId),
+      'position': serializer.toJson<int>(position),
+      'localPath': serializer.toJson<String>(localPath),
+      'bytes': serializer.toJson<int>(bytes),
+      'mime': serializer.toJson<String>(mime),
+    };
+  }
+
+  LocalPaperFile copyWith({
+    String? id,
+    String? versionId,
+    int? position,
+    String? localPath,
+    int? bytes,
+    String? mime,
+  }) => LocalPaperFile(
+    id: id ?? this.id,
+    versionId: versionId ?? this.versionId,
+    position: position ?? this.position,
+    localPath: localPath ?? this.localPath,
+    bytes: bytes ?? this.bytes,
+    mime: mime ?? this.mime,
+  );
+  LocalPaperFile copyWithCompanion(LocalPaperFilesCompanion data) {
+    return LocalPaperFile(
+      id: data.id.present ? data.id.value : this.id,
+      versionId: data.versionId.present ? data.versionId.value : this.versionId,
+      position: data.position.present ? data.position.value : this.position,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      mime: data.mime.present ? data.mime.value : this.mime,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPaperFile(')
+          ..write('id: $id, ')
+          ..write('versionId: $versionId, ')
+          ..write('position: $position, ')
+          ..write('localPath: $localPath, ')
+          ..write('bytes: $bytes, ')
+          ..write('mime: $mime')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, versionId, position, localPath, bytes, mime);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalPaperFile &&
+          other.id == this.id &&
+          other.versionId == this.versionId &&
+          other.position == this.position &&
+          other.localPath == this.localPath &&
+          other.bytes == this.bytes &&
+          other.mime == this.mime);
+}
+
+class LocalPaperFilesCompanion extends UpdateCompanion<LocalPaperFile> {
+  final Value<String> id;
+  final Value<String> versionId;
+  final Value<int> position;
+  final Value<String> localPath;
+  final Value<int> bytes;
+  final Value<String> mime;
+  final Value<int> rowid;
+  const LocalPaperFilesCompanion({
+    this.id = const Value.absent(),
+    this.versionId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalPaperFilesCompanion.insert({
+    required String id,
+    required String versionId,
+    required int position,
+    required String localPath,
+    required int bytes,
+    required String mime,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       versionId = Value(versionId),
+       position = Value(position),
+       localPath = Value(localPath),
+       bytes = Value(bytes),
+       mime = Value(mime);
+  static Insertable<LocalPaperFile> custom({
+    Expression<String>? id,
+    Expression<String>? versionId,
+    Expression<int>? position,
+    Expression<String>? localPath,
+    Expression<int>? bytes,
+    Expression<String>? mime,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (versionId != null) 'version_id': versionId,
+      if (position != null) 'position': position,
+      if (localPath != null) 'local_path': localPath,
+      if (bytes != null) 'bytes': bytes,
+      if (mime != null) 'mime': mime,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalPaperFilesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? versionId,
+    Value<int>? position,
+    Value<String>? localPath,
+    Value<int>? bytes,
+    Value<String>? mime,
+    Value<int>? rowid,
+  }) {
+    return LocalPaperFilesCompanion(
+      id: id ?? this.id,
+      versionId: versionId ?? this.versionId,
+      position: position ?? this.position,
+      localPath: localPath ?? this.localPath,
+      bytes: bytes ?? this.bytes,
+      mime: mime ?? this.mime,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (versionId.present) {
+      map['version_id'] = Variable<String>(versionId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (mime.present) {
+      map['mime'] = Variable<String>(mime.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPaperFilesCompanion(')
+          ..write('id: $id, ')
+          ..write('versionId: $versionId, ')
+          ..write('position: $position, ')
+          ..write('localPath: $localPath, ')
+          ..write('bytes: $bytes, ')
+          ..write('mime: $mime, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -23189,6 +26508,23 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalRoutineOwnerOverridesTable(this);
   late final $LocalHabitRestDaysTable localHabitRestDays =
       $LocalHabitRestDaysTable(this);
+  late final $LocalMoodEntriesTable localMoodEntries = $LocalMoodEntriesTable(
+    this,
+  );
+  late final $LocalGoodThingsTable localGoodThings = $LocalGoodThingsTable(
+    this,
+  );
+  late final $LocalMoodAttachmentsTable localMoodAttachments =
+      $LocalMoodAttachmentsTable(this);
+  late final $LocalDocFoldersTable localDocFolders = $LocalDocFoldersTable(
+    this,
+  );
+  late final $LocalPapersTable localPapers = $LocalPapersTable(this);
+  late final $LocalPaperVersionsTable localPaperVersions =
+      $LocalPaperVersionsTable(this);
+  late final $LocalPaperFilesTable localPaperFiles = $LocalPaperFilesTable(
+    this,
+  );
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -23241,6 +26577,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_local_time_asks_home_status',
     'CREATE INDEX idx_local_time_asks_home_status ON local_time_asks (home_id, status)',
   );
+  late final Index idxLocalMoodEntriesPersonDate = Index(
+    'idx_local_mood_entries_person_date',
+    'CREATE UNIQUE INDEX idx_local_mood_entries_person_date ON local_mood_entries (home_id, member_id, date)',
+  );
+  late final Index idxLocalGoodThingsEntryPosition = Index(
+    'idx_local_good_things_entry_position',
+    'CREATE UNIQUE INDEX idx_local_good_things_entry_position ON local_good_things (entry_id, position)',
+  );
+  late final Index idxLocalPapersHomeFolder = Index(
+    'idx_local_papers_home_folder',
+    'CREATE INDEX idx_local_papers_home_folder ON local_papers (home_id, folder_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -23285,6 +26633,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localRoutineSkips,
     localRoutineOwnerOverrides,
     localHabitRestDays,
+    localMoodEntries,
+    localGoodThings,
+    localMoodAttachments,
+    localDocFolders,
+    localPapers,
+    localPaperVersions,
+    localPaperFiles,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
     idxLocalPayAllocationsHome,
@@ -23298,6 +26653,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxLocalSavingEntriesGoal,
     idxLocalSavingValuesHomeKind,
     idxLocalTimeAsksHomeStatus,
+    idxLocalMoodEntriesPersonDate,
+    idxLocalGoodThingsEntryPosition,
+    idxLocalPapersHomeFolder,
   ];
 }
 
@@ -23597,6 +26955,7 @@ typedef $$LocalListsTableCreateCompanionBuilder =
       Value<bool> isArchived,
       required DateTime createdAt,
       required String createdBy,
+      Value<int?> sortOrder,
       Value<int> rowid,
     });
 typedef $$LocalListsTableUpdateCompanionBuilder =
@@ -23607,6 +26966,7 @@ typedef $$LocalListsTableUpdateCompanionBuilder =
       Value<bool> isArchived,
       Value<DateTime> createdAt,
       Value<String> createdBy,
+      Value<int?> sortOrder,
       Value<int> rowid,
     });
 
@@ -23646,6 +27006,11 @@ class $$LocalListsTableFilterComposer
 
   ColumnFilters<String> get createdBy => $composableBuilder(
     column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -23688,6 +27053,11 @@ class $$LocalListsTableOrderingComposer
     column: $table.createdBy,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalListsTableAnnotationComposer
@@ -23718,6 +27088,9 @@ class $$LocalListsTableAnnotationComposer
 
   GeneratedColumn<String> get createdBy =>
       $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 }
 
 class $$LocalListsTableTableManager
@@ -23757,6 +27130,7 @@ class $$LocalListsTableTableManager
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
+                Value<int?> sortOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalListsCompanion(
                 id: id,
@@ -23765,6 +27139,7 @@ class $$LocalListsTableTableManager
                 isArchived: isArchived,
                 createdAt: createdAt,
                 createdBy: createdBy,
+                sortOrder: sortOrder,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -23775,6 +27150,7 @@ class $$LocalListsTableTableManager
                 Value<bool> isArchived = const Value.absent(),
                 required DateTime createdAt,
                 required String createdBy,
+                Value<int?> sortOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalListsCompanion.insert(
                 id: id,
@@ -23783,6 +27159,7 @@ class $$LocalListsTableTableManager
                 isArchived: isArchived,
                 createdAt: createdAt,
                 createdBy: createdBy,
+                sortOrder: sortOrder,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -23830,6 +27207,8 @@ typedef $$LocalListItemsTableCreateCompanionBuilder =
       required DateTime createdAt,
       required String createdBy,
       Value<String?> owner,
+      Value<int?> estimateMinutes,
+      Value<int?> sortOrder,
       Value<int> rowid,
     });
 typedef $$LocalListItemsTableUpdateCompanionBuilder =
@@ -23846,6 +27225,8 @@ typedef $$LocalListItemsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<String> createdBy,
       Value<String?> owner,
+      Value<int?> estimateMinutes,
+      Value<int?> sortOrder,
       Value<int> rowid,
     });
 
@@ -23915,6 +27296,16 @@ class $$LocalListItemsTableFilterComposer
 
   ColumnFilters<String> get owner => $composableBuilder(
     column: $table.owner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get estimateMinutes => $composableBuilder(
+    column: $table.estimateMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -23987,6 +27378,16 @@ class $$LocalListItemsTableOrderingComposer
     column: $table.owner,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get estimateMinutes => $composableBuilder(
+    column: $table.estimateMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalListItemsTableAnnotationComposer
@@ -24039,6 +27440,14 @@ class $$LocalListItemsTableAnnotationComposer
 
   GeneratedColumn<String> get owner =>
       $composableBuilder(column: $table.owner, builder: (column) => column);
+
+  GeneratedColumn<int> get estimateMinutes => $composableBuilder(
+    column: $table.estimateMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 }
 
 class $$LocalListItemsTableTableManager
@@ -24086,6 +27495,8 @@ class $$LocalListItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
                 Value<String?> owner = const Value.absent(),
+                Value<int?> estimateMinutes = const Value.absent(),
+                Value<int?> sortOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalListItemsCompanion(
                 id: id,
@@ -24100,6 +27511,8 @@ class $$LocalListItemsTableTableManager
                 createdAt: createdAt,
                 createdBy: createdBy,
                 owner: owner,
+                estimateMinutes: estimateMinutes,
+                sortOrder: sortOrder,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -24116,6 +27529,8 @@ class $$LocalListItemsTableTableManager
                 required DateTime createdAt,
                 required String createdBy,
                 Value<String?> owner = const Value.absent(),
+                Value<int?> estimateMinutes = const Value.absent(),
+                Value<int?> sortOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalListItemsCompanion.insert(
                 id: id,
@@ -24130,6 +27545,8 @@ class $$LocalListItemsTableTableManager
                 createdAt: createdAt,
                 createdBy: createdBy,
                 owner: owner,
+                estimateMinutes: estimateMinutes,
+                sortOrder: sortOrder,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -35389,6 +38806,1783 @@ typedef $$LocalHabitRestDaysTableProcessedTableManager =
       LocalHabitRestDay,
       PrefetchHooks Function()
     >;
+typedef $$LocalMoodEntriesTableCreateCompanionBuilder =
+    LocalMoodEntriesCompanion Function({
+      required String id,
+      required String homeId,
+      required String memberId,
+      required String date,
+      required int level,
+      required int fine,
+      Value<String> feelingsJson,
+      Value<String?> line,
+      Value<bool> isShared,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalMoodEntriesTableUpdateCompanionBuilder =
+    LocalMoodEntriesCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> memberId,
+      Value<String> date,
+      Value<int> level,
+      Value<int> fine,
+      Value<String> feelingsJson,
+      Value<String?> line,
+      Value<bool> isShared,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalMoodEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalMoodEntriesTable> {
+  $$LocalMoodEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fine => $composableBuilder(
+    column: $table.fine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get feelingsJson => $composableBuilder(
+    column: $table.feelingsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get line => $composableBuilder(
+    column: $table.line,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isShared => $composableBuilder(
+    column: $table.isShared,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalMoodEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalMoodEntriesTable> {
+  $$LocalMoodEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fine => $composableBuilder(
+    column: $table.fine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get feelingsJson => $composableBuilder(
+    column: $table.feelingsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get line => $composableBuilder(
+    column: $table.line,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isShared => $composableBuilder(
+    column: $table.isShared,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalMoodEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalMoodEntriesTable> {
+  $$LocalMoodEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<int> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<int> get fine =>
+      $composableBuilder(column: $table.fine, builder: (column) => column);
+
+  GeneratedColumn<String> get feelingsJson => $composableBuilder(
+    column: $table.feelingsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get line =>
+      $composableBuilder(column: $table.line, builder: (column) => column);
+
+  GeneratedColumn<bool> get isShared =>
+      $composableBuilder(column: $table.isShared, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalMoodEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalMoodEntriesTable,
+          LocalMoodEntry,
+          $$LocalMoodEntriesTableFilterComposer,
+          $$LocalMoodEntriesTableOrderingComposer,
+          $$LocalMoodEntriesTableAnnotationComposer,
+          $$LocalMoodEntriesTableCreateCompanionBuilder,
+          $$LocalMoodEntriesTableUpdateCompanionBuilder,
+          (
+            LocalMoodEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalMoodEntriesTable,
+              LocalMoodEntry
+            >,
+          ),
+          LocalMoodEntry,
+          PrefetchHooks Function()
+        > {
+  $$LocalMoodEntriesTableTableManager(
+    _$AppDatabase db,
+    $LocalMoodEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalMoodEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalMoodEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalMoodEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> memberId = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<int> level = const Value.absent(),
+                Value<int> fine = const Value.absent(),
+                Value<String> feelingsJson = const Value.absent(),
+                Value<String?> line = const Value.absent(),
+                Value<bool> isShared = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMoodEntriesCompanion(
+                id: id,
+                homeId: homeId,
+                memberId: memberId,
+                date: date,
+                level: level,
+                fine: fine,
+                feelingsJson: feelingsJson,
+                line: line,
+                isShared: isShared,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String memberId,
+                required String date,
+                required int level,
+                required int fine,
+                Value<String> feelingsJson = const Value.absent(),
+                Value<String?> line = const Value.absent(),
+                Value<bool> isShared = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMoodEntriesCompanion.insert(
+                id: id,
+                homeId: homeId,
+                memberId: memberId,
+                date: date,
+                level: level,
+                fine: fine,
+                feelingsJson: feelingsJson,
+                line: line,
+                isShared: isShared,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalMoodEntriesTable, LocalMoodEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalMoodEntriesTable,
+                    LocalMoodEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalMoodEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalMoodEntriesTable,
+      LocalMoodEntry,
+      $$LocalMoodEntriesTableFilterComposer,
+      $$LocalMoodEntriesTableOrderingComposer,
+      $$LocalMoodEntriesTableAnnotationComposer,
+      $$LocalMoodEntriesTableCreateCompanionBuilder,
+      $$LocalMoodEntriesTableUpdateCompanionBuilder,
+      (
+        LocalMoodEntry,
+        BaseReferences<_$AppDatabase, $LocalMoodEntriesTable, LocalMoodEntry>,
+      ),
+      LocalMoodEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalGoodThingsTableCreateCompanionBuilder =
+    LocalGoodThingsCompanion Function({
+      required String id,
+      required String entryId,
+      required int position,
+      required String body,
+      Value<int> rowid,
+    });
+typedef $$LocalGoodThingsTableUpdateCompanionBuilder =
+    LocalGoodThingsCompanion Function({
+      Value<String> id,
+      Value<String> entryId,
+      Value<int> position,
+      Value<String> body,
+      Value<int> rowid,
+    });
+
+class $$LocalGoodThingsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalGoodThingsTable> {
+  $$LocalGoodThingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalGoodThingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalGoodThingsTable> {
+  $$LocalGoodThingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalGoodThingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalGoodThingsTable> {
+  $$LocalGoodThingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+}
+
+class $$LocalGoodThingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalGoodThingsTable,
+          LocalGoodThing,
+          $$LocalGoodThingsTableFilterComposer,
+          $$LocalGoodThingsTableOrderingComposer,
+          $$LocalGoodThingsTableAnnotationComposer,
+          $$LocalGoodThingsTableCreateCompanionBuilder,
+          $$LocalGoodThingsTableUpdateCompanionBuilder,
+          (
+            LocalGoodThing,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalGoodThingsTable,
+              LocalGoodThing
+            >,
+          ),
+          LocalGoodThing,
+          PrefetchHooks Function()
+        > {
+  $$LocalGoodThingsTableTableManager(
+    _$AppDatabase db,
+    $LocalGoodThingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalGoodThingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalGoodThingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalGoodThingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalGoodThingsCompanion(
+                id: id,
+                entryId: entryId,
+                position: position,
+                body: body,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String entryId,
+                required int position,
+                required String body,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalGoodThingsCompanion.insert(
+                id: id,
+                entryId: entryId,
+                position: position,
+                body: body,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalGoodThingsTable, LocalGoodThing>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalGoodThingsTable,
+                    LocalGoodThing
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalGoodThingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalGoodThingsTable,
+      LocalGoodThing,
+      $$LocalGoodThingsTableFilterComposer,
+      $$LocalGoodThingsTableOrderingComposer,
+      $$LocalGoodThingsTableAnnotationComposer,
+      $$LocalGoodThingsTableCreateCompanionBuilder,
+      $$LocalGoodThingsTableUpdateCompanionBuilder,
+      (
+        LocalGoodThing,
+        BaseReferences<_$AppDatabase, $LocalGoodThingsTable, LocalGoodThing>,
+      ),
+      LocalGoodThing,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalMoodAttachmentsTableCreateCompanionBuilder =
+    LocalMoodAttachmentsCompanion Function({
+      required String id,
+      required String entryId,
+      required String kind,
+      required String localPath,
+      Value<int> rowid,
+    });
+typedef $$LocalMoodAttachmentsTableUpdateCompanionBuilder =
+    LocalMoodAttachmentsCompanion Function({
+      Value<String> id,
+      Value<String> entryId,
+      Value<String> kind,
+      Value<String> localPath,
+      Value<int> rowid,
+    });
+
+class $$LocalMoodAttachmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalMoodAttachmentsTable> {
+  $$LocalMoodAttachmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalMoodAttachmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalMoodAttachmentsTable> {
+  $$LocalMoodAttachmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalMoodAttachmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalMoodAttachmentsTable> {
+  $$LocalMoodAttachmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+}
+
+class $$LocalMoodAttachmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalMoodAttachmentsTable,
+          LocalMoodAttachment,
+          $$LocalMoodAttachmentsTableFilterComposer,
+          $$LocalMoodAttachmentsTableOrderingComposer,
+          $$LocalMoodAttachmentsTableAnnotationComposer,
+          $$LocalMoodAttachmentsTableCreateCompanionBuilder,
+          $$LocalMoodAttachmentsTableUpdateCompanionBuilder,
+          (
+            LocalMoodAttachment,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalMoodAttachmentsTable,
+              LocalMoodAttachment
+            >,
+          ),
+          LocalMoodAttachment,
+          PrefetchHooks Function()
+        > {
+  $$LocalMoodAttachmentsTableTableManager(
+    _$AppDatabase db,
+    $LocalMoodAttachmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalMoodAttachmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalMoodAttachmentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalMoodAttachmentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> localPath = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMoodAttachmentsCompanion(
+                id: id,
+                entryId: entryId,
+                kind: kind,
+                localPath: localPath,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String entryId,
+                required String kind,
+                required String localPath,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMoodAttachmentsCompanion.insert(
+                id: id,
+                entryId: entryId,
+                kind: kind,
+                localPath: localPath,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalMoodAttachmentsTable, LocalMoodAttachment>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalMoodAttachmentsTable,
+                    LocalMoodAttachment
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalMoodAttachmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalMoodAttachmentsTable,
+      LocalMoodAttachment,
+      $$LocalMoodAttachmentsTableFilterComposer,
+      $$LocalMoodAttachmentsTableOrderingComposer,
+      $$LocalMoodAttachmentsTableAnnotationComposer,
+      $$LocalMoodAttachmentsTableCreateCompanionBuilder,
+      $$LocalMoodAttachmentsTableUpdateCompanionBuilder,
+      (
+        LocalMoodAttachment,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalMoodAttachmentsTable,
+          LocalMoodAttachment
+        >,
+      ),
+      LocalMoodAttachment,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalDocFoldersTableCreateCompanionBuilder =
+    LocalDocFoldersCompanion Function({
+      required String id,
+      required String homeId,
+      required String name,
+      Value<int> sortOrder,
+      Value<bool> isDefault,
+      Value<int> rowid,
+    });
+typedef $$LocalDocFoldersTableUpdateCompanionBuilder =
+    LocalDocFoldersCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> name,
+      Value<int> sortOrder,
+      Value<bool> isDefault,
+      Value<int> rowid,
+    });
+
+class $$LocalDocFoldersTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalDocFoldersTable> {
+  $$LocalDocFoldersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalDocFoldersTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalDocFoldersTable> {
+  $$LocalDocFoldersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalDocFoldersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalDocFoldersTable> {
+  $$LocalDocFoldersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+}
+
+class $$LocalDocFoldersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalDocFoldersTable,
+          LocalDocFolder,
+          $$LocalDocFoldersTableFilterComposer,
+          $$LocalDocFoldersTableOrderingComposer,
+          $$LocalDocFoldersTableAnnotationComposer,
+          $$LocalDocFoldersTableCreateCompanionBuilder,
+          $$LocalDocFoldersTableUpdateCompanionBuilder,
+          (
+            LocalDocFolder,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalDocFoldersTable,
+              LocalDocFolder
+            >,
+          ),
+          LocalDocFolder,
+          PrefetchHooks Function()
+        > {
+  $$LocalDocFoldersTableTableManager(
+    _$AppDatabase db,
+    $LocalDocFoldersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalDocFoldersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalDocFoldersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalDocFoldersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalDocFoldersCompanion(
+                id: id,
+                homeId: homeId,
+                name: name,
+                sortOrder: sortOrder,
+                isDefault: isDefault,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String name,
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalDocFoldersCompanion.insert(
+                id: id,
+                homeId: homeId,
+                name: name,
+                sortOrder: sortOrder,
+                isDefault: isDefault,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalDocFoldersTable, LocalDocFolder>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalDocFoldersTable,
+                    LocalDocFolder
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalDocFoldersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalDocFoldersTable,
+      LocalDocFolder,
+      $$LocalDocFoldersTableFilterComposer,
+      $$LocalDocFoldersTableOrderingComposer,
+      $$LocalDocFoldersTableAnnotationComposer,
+      $$LocalDocFoldersTableCreateCompanionBuilder,
+      $$LocalDocFoldersTableUpdateCompanionBuilder,
+      (
+        LocalDocFolder,
+        BaseReferences<_$AppDatabase, $LocalDocFoldersTable, LocalDocFolder>,
+      ),
+      LocalDocFolder,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalPapersTableCreateCompanionBuilder =
+    LocalPapersCompanion Function({
+      required String id,
+      required String homeId,
+      required String folderId,
+      required String name,
+      required String ownerMemberId,
+      Value<String> visibility,
+      Value<String?> endsOn,
+      Value<String> kind,
+      Value<String> remindDaysJson,
+      Value<String> detailsJson,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalPapersTableUpdateCompanionBuilder =
+    LocalPapersCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> folderId,
+      Value<String> name,
+      Value<String> ownerMemberId,
+      Value<String> visibility,
+      Value<String?> endsOn,
+      Value<String> kind,
+      Value<String> remindDaysJson,
+      Value<String> detailsJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalPapersTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalPapersTable> {
+  $$LocalPapersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folderId => $composableBuilder(
+    column: $table.folderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerMemberId => $composableBuilder(
+    column: $table.ownerMemberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endsOn => $composableBuilder(
+    column: $table.endsOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remindDaysJson => $composableBuilder(
+    column: $table.remindDaysJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detailsJson => $composableBuilder(
+    column: $table.detailsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalPapersTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalPapersTable> {
+  $$LocalPapersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folderId => $composableBuilder(
+    column: $table.folderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerMemberId => $composableBuilder(
+    column: $table.ownerMemberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endsOn => $composableBuilder(
+    column: $table.endsOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remindDaysJson => $composableBuilder(
+    column: $table.remindDaysJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detailsJson => $composableBuilder(
+    column: $table.detailsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalPapersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalPapersTable> {
+  $$LocalPapersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get folderId =>
+      $composableBuilder(column: $table.folderId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerMemberId => $composableBuilder(
+    column: $table.ownerMemberId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get endsOn =>
+      $composableBuilder(column: $table.endsOn, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get remindDaysJson => $composableBuilder(
+    column: $table.remindDaysJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get detailsJson => $composableBuilder(
+    column: $table.detailsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$LocalPapersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalPapersTable,
+          LocalPaper,
+          $$LocalPapersTableFilterComposer,
+          $$LocalPapersTableOrderingComposer,
+          $$LocalPapersTableAnnotationComposer,
+          $$LocalPapersTableCreateCompanionBuilder,
+          $$LocalPapersTableUpdateCompanionBuilder,
+          (
+            LocalPaper,
+            BaseReferences<_$AppDatabase, $LocalPapersTable, LocalPaper>,
+          ),
+          LocalPaper,
+          PrefetchHooks Function()
+        > {
+  $$LocalPapersTableTableManager(_$AppDatabase db, $LocalPapersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalPapersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalPapersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalPapersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> folderId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> ownerMemberId = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<String?> endsOn = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> remindDaysJson = const Value.absent(),
+                Value<String> detailsJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPapersCompanion(
+                id: id,
+                homeId: homeId,
+                folderId: folderId,
+                name: name,
+                ownerMemberId: ownerMemberId,
+                visibility: visibility,
+                endsOn: endsOn,
+                kind: kind,
+                remindDaysJson: remindDaysJson,
+                detailsJson: detailsJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String folderId,
+                required String name,
+                required String ownerMemberId,
+                Value<String> visibility = const Value.absent(),
+                Value<String?> endsOn = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> remindDaysJson = const Value.absent(),
+                Value<String> detailsJson = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPapersCompanion.insert(
+                id: id,
+                homeId: homeId,
+                folderId: folderId,
+                name: name,
+                ownerMemberId: ownerMemberId,
+                visibility: visibility,
+                endsOn: endsOn,
+                kind: kind,
+                remindDaysJson: remindDaysJson,
+                detailsJson: detailsJson,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalPapersTable, LocalPaper>(table),
+                  BaseReferences<_$AppDatabase, $LocalPapersTable, LocalPaper>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalPapersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalPapersTable,
+      LocalPaper,
+      $$LocalPapersTableFilterComposer,
+      $$LocalPapersTableOrderingComposer,
+      $$LocalPapersTableAnnotationComposer,
+      $$LocalPapersTableCreateCompanionBuilder,
+      $$LocalPapersTableUpdateCompanionBuilder,
+      (
+        LocalPaper,
+        BaseReferences<_$AppDatabase, $LocalPapersTable, LocalPaper>,
+      ),
+      LocalPaper,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalPaperVersionsTableCreateCompanionBuilder =
+    LocalPaperVersionsCompanion Function({
+      required String id,
+      required String paperId,
+      Value<bool> isCurrent,
+      required DateTime addedAt,
+      Value<String?> endsOn,
+      Value<int> rowid,
+    });
+typedef $$LocalPaperVersionsTableUpdateCompanionBuilder =
+    LocalPaperVersionsCompanion Function({
+      Value<String> id,
+      Value<String> paperId,
+      Value<bool> isCurrent,
+      Value<DateTime> addedAt,
+      Value<String?> endsOn,
+      Value<int> rowid,
+    });
+
+class $$LocalPaperVersionsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalPaperVersionsTable> {
+  $$LocalPaperVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paperId => $composableBuilder(
+    column: $table.paperId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isCurrent => $composableBuilder(
+    column: $table.isCurrent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endsOn => $composableBuilder(
+    column: $table.endsOn,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalPaperVersionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalPaperVersionsTable> {
+  $$LocalPaperVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get paperId => $composableBuilder(
+    column: $table.paperId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isCurrent => $composableBuilder(
+    column: $table.isCurrent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endsOn => $composableBuilder(
+    column: $table.endsOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalPaperVersionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalPaperVersionsTable> {
+  $$LocalPaperVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get paperId =>
+      $composableBuilder(column: $table.paperId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isCurrent =>
+      $composableBuilder(column: $table.isCurrent, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get endsOn =>
+      $composableBuilder(column: $table.endsOn, builder: (column) => column);
+}
+
+class $$LocalPaperVersionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalPaperVersionsTable,
+          LocalPaperVersion,
+          $$LocalPaperVersionsTableFilterComposer,
+          $$LocalPaperVersionsTableOrderingComposer,
+          $$LocalPaperVersionsTableAnnotationComposer,
+          $$LocalPaperVersionsTableCreateCompanionBuilder,
+          $$LocalPaperVersionsTableUpdateCompanionBuilder,
+          (
+            LocalPaperVersion,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalPaperVersionsTable,
+              LocalPaperVersion
+            >,
+          ),
+          LocalPaperVersion,
+          PrefetchHooks Function()
+        > {
+  $$LocalPaperVersionsTableTableManager(
+    _$AppDatabase db,
+    $LocalPaperVersionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalPaperVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalPaperVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalPaperVersionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> paperId = const Value.absent(),
+                Value<bool> isCurrent = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<String?> endsOn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPaperVersionsCompanion(
+                id: id,
+                paperId: paperId,
+                isCurrent: isCurrent,
+                addedAt: addedAt,
+                endsOn: endsOn,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String paperId,
+                Value<bool> isCurrent = const Value.absent(),
+                required DateTime addedAt,
+                Value<String?> endsOn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPaperVersionsCompanion.insert(
+                id: id,
+                paperId: paperId,
+                isCurrent: isCurrent,
+                addedAt: addedAt,
+                endsOn: endsOn,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalPaperVersionsTable, LocalPaperVersion>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalPaperVersionsTable,
+                    LocalPaperVersion
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalPaperVersionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalPaperVersionsTable,
+      LocalPaperVersion,
+      $$LocalPaperVersionsTableFilterComposer,
+      $$LocalPaperVersionsTableOrderingComposer,
+      $$LocalPaperVersionsTableAnnotationComposer,
+      $$LocalPaperVersionsTableCreateCompanionBuilder,
+      $$LocalPaperVersionsTableUpdateCompanionBuilder,
+      (
+        LocalPaperVersion,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalPaperVersionsTable,
+          LocalPaperVersion
+        >,
+      ),
+      LocalPaperVersion,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalPaperFilesTableCreateCompanionBuilder =
+    LocalPaperFilesCompanion Function({
+      required String id,
+      required String versionId,
+      required int position,
+      required String localPath,
+      required int bytes,
+      required String mime,
+      Value<int> rowid,
+    });
+typedef $$LocalPaperFilesTableUpdateCompanionBuilder =
+    LocalPaperFilesCompanion Function({
+      Value<String> id,
+      Value<String> versionId,
+      Value<int> position,
+      Value<String> localPath,
+      Value<int> bytes,
+      Value<String> mime,
+      Value<int> rowid,
+    });
+
+class $$LocalPaperFilesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalPaperFilesTable> {
+  $$LocalPaperFilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get versionId => $composableBuilder(
+    column: $table.versionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalPaperFilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalPaperFilesTable> {
+  $$LocalPaperFilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get versionId => $composableBuilder(
+    column: $table.versionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalPaperFilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalPaperFilesTable> {
+  $$LocalPaperFilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get versionId =>
+      $composableBuilder(column: $table.versionId, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<String> get mime =>
+      $composableBuilder(column: $table.mime, builder: (column) => column);
+}
+
+class $$LocalPaperFilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalPaperFilesTable,
+          LocalPaperFile,
+          $$LocalPaperFilesTableFilterComposer,
+          $$LocalPaperFilesTableOrderingComposer,
+          $$LocalPaperFilesTableAnnotationComposer,
+          $$LocalPaperFilesTableCreateCompanionBuilder,
+          $$LocalPaperFilesTableUpdateCompanionBuilder,
+          (
+            LocalPaperFile,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalPaperFilesTable,
+              LocalPaperFile
+            >,
+          ),
+          LocalPaperFile,
+          PrefetchHooks Function()
+        > {
+  $$LocalPaperFilesTableTableManager(
+    _$AppDatabase db,
+    $LocalPaperFilesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalPaperFilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalPaperFilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalPaperFilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> versionId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> localPath = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<String> mime = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPaperFilesCompanion(
+                id: id,
+                versionId: versionId,
+                position: position,
+                localPath: localPath,
+                bytes: bytes,
+                mime: mime,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String versionId,
+                required int position,
+                required String localPath,
+                required int bytes,
+                required String mime,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPaperFilesCompanion.insert(
+                id: id,
+                versionId: versionId,
+                position: position,
+                localPath: localPath,
+                bytes: bytes,
+                mime: mime,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalPaperFilesTable, LocalPaperFile>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalPaperFilesTable,
+                    LocalPaperFile
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalPaperFilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalPaperFilesTable,
+      LocalPaperFile,
+      $$LocalPaperFilesTableFilterComposer,
+      $$LocalPaperFilesTableOrderingComposer,
+      $$LocalPaperFilesTableAnnotationComposer,
+      $$LocalPaperFilesTableCreateCompanionBuilder,
+      $$LocalPaperFilesTableUpdateCompanionBuilder,
+      (
+        LocalPaperFile,
+        BaseReferences<_$AppDatabase, $LocalPaperFilesTable, LocalPaperFile>,
+      ),
+      LocalPaperFile,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -35485,4 +40679,18 @@ class $AppDatabaseManager {
       );
   $$LocalHabitRestDaysTableTableManager get localHabitRestDays =>
       $$LocalHabitRestDaysTableTableManager(_db, _db.localHabitRestDays);
+  $$LocalMoodEntriesTableTableManager get localMoodEntries =>
+      $$LocalMoodEntriesTableTableManager(_db, _db.localMoodEntries);
+  $$LocalGoodThingsTableTableManager get localGoodThings =>
+      $$LocalGoodThingsTableTableManager(_db, _db.localGoodThings);
+  $$LocalMoodAttachmentsTableTableManager get localMoodAttachments =>
+      $$LocalMoodAttachmentsTableTableManager(_db, _db.localMoodAttachments);
+  $$LocalDocFoldersTableTableManager get localDocFolders =>
+      $$LocalDocFoldersTableTableManager(_db, _db.localDocFolders);
+  $$LocalPapersTableTableManager get localPapers =>
+      $$LocalPapersTableTableManager(_db, _db.localPapers);
+  $$LocalPaperVersionsTableTableManager get localPaperVersions =>
+      $$LocalPaperVersionsTableTableManager(_db, _db.localPaperVersions);
+  $$LocalPaperFilesTableTableManager get localPaperFiles =>
+      $$LocalPaperFilesTableTableManager(_db, _db.localPaperFiles);
 }

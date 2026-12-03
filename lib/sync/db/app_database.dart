@@ -40,6 +40,13 @@ class LocalLists extends Table {
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get createdBy => text()();
 
+  // --- Cove v3 More additive column (`V3.8a`, schema v21) ---
+  /// Place among the home's lists; back-filled once by `createdAt`. Nullable
+  /// with a default, like `owner`, so rows built by hand keep compiling;
+  /// readers treat null as 0.
+  IntColumn get sortOrder =>
+      integer().nullable().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -57,6 +64,15 @@ class LocalListItems extends Table {
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get createdBy => text()();
   TextColumn get owner => text().nullable()();
+
+  // --- Cove v3 More additive columns (`V3.8a`, schema v21) ---
+  /// About how long the to-do takes, in minutes; null means no estimate.
+  IntColumn get estimateMinutes => integer().nullable()();
+
+  /// Place within its list; back-filled once by `createdAt`. Nullable with a
+  /// default (see [LocalLists.sortOrder]); readers treat null as 0.
+  IntColumn get sortOrder =>
+      integer().nullable().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -388,6 +404,132 @@ class LocalHabitRestDays extends Table {
 
   @override
   Set<Column> get primaryKey => {homeId, memberId, date};
+}
+
+/// One mood check-in per person per date (`V3.8a`, schema v21). Private by
+/// default: only a row with [isShared] true ever produces an outbox event
+/// (`mood_entry_saved`); see `lib/v3/more/more_data.dart`.
+@TableIndex(
+  name: 'idx_local_mood_entries_person_date',
+  columns: {#homeId, #memberId, #date},
+  unique: true,
+)
+class LocalMoodEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get memberId => text()();
+  TextColumn get date => text()(); // 'YYYY-MM-DD'
+  IntColumn get level => integer()(); // 1 (Low) .. 5 (Great)
+  IntColumn get fine => integer()(); // 0..100, the slider
+  TextColumn get feelingsJson =>
+      text().withDefault(const Constant('[]'))(); // JSON list of words
+  TextColumn get line => text().nullable()();
+  BoolColumn get isShared => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The three good things of a mood entry (`V3.8a`, schema v21). Shared with
+/// the entry or not at all.
+@TableIndex(
+  name: 'idx_local_good_things_entry_position',
+  columns: {#entryId, #position},
+  unique: true,
+)
+class LocalGoodThings extends Table {
+  TextColumn get id => text()();
+  TextColumn get entryId => text()();
+  IntColumn get position => integer()(); // 1..3
+  TextColumn get body => text()(); // the good thing's words
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A photo or voice note on a mood entry's line (`V3.8a`, schema v21): a path
+/// to an encrypted file in the app's private folder. Never synced, never in an
+/// outbox event, shared entry or not; it travels only inside the backup.
+class LocalMoodAttachments extends Table {
+  TextColumn get id => text()();
+  TextColumn get entryId => text()();
+  TextColumn get kind => text()(); // 'photo' | 'voice'
+  TextColumn get localPath => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A Documents folder (`V3.8a`, schema v21). The eight defaults are made once
+/// per home with fixed ids (`AppDatabase.ensureDefaultDocFolders`), so both
+/// phones agree on them without syncing.
+class LocalDocFolders extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get name => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A paper in Documents (`V3.8a`, schema v21). `visibility` `'both'` syncs its
+/// details only (`paper_saved`); `'justOwner'` never syncs. Files live in
+/// [LocalPaperVersions] / [LocalPaperFiles] and never sync.
+@TableIndex(
+  name: 'idx_local_papers_home_folder',
+  columns: {#homeId, #folderId},
+)
+class LocalPapers extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get folderId => text()();
+  TextColumn get name => text()();
+  TextColumn get ownerMemberId => text()();
+  TextColumn get visibility =>
+      text().withDefault(const Constant('justOwner'))(); // 'both' | 'justOwner'
+  TextColumn get endsOn => text().nullable()(); // 'YYYY-MM-DD'
+  TextColumn get kind =>
+      text().withDefault(const Constant('ends'))(); // 'ends' | 'renews'
+  TextColumn get remindDaysJson =>
+      text().withDefault(const Constant('[30,7]'))(); // days before endsOn
+  TextColumn get detailsJson => text().withDefault(const Constant('{}'))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One version of a paper (`V3.8a`, schema v21): renewing adds a new current
+/// version and keeps the old one as history. Local only.
+class LocalPaperVersions extends Table {
+  TextColumn get id => text()();
+  TextColumn get paperId => text()();
+  BoolColumn get isCurrent => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get addedAt => dateTime()();
+  TextColumn get endsOn => text().nullable()(); // 'YYYY-MM-DD'
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One page or file of a paper version (`V3.8a`, schema v21): the path of an
+/// encrypted file in the app's private folder. Never synced.
+class LocalPaperFiles extends Table {
+  TextColumn get id => text()();
+  TextColumn get versionId => text()();
+  IntColumn get position => integer()();
+  TextColumn get localPath => text()();
+  IntColumn get bytes => integer()();
+  TextColumn get mime => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 class LocalAppliedEvents extends Table {
@@ -983,6 +1125,13 @@ class FirstRunCounts {
   LocalRoutineSkips,
   LocalRoutineOwnerOverrides,
   LocalHabitRestDays,
+  LocalMoodEntries,
+  LocalGoodThings,
+  LocalMoodAttachments,
+  LocalDocFolders,
+  LocalPapers,
+  LocalPaperVersions,
+  LocalPaperFiles,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -1064,7 +1213,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 20;
+  static const int currentSchemaVersion = 21;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -1378,6 +1527,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 20 && to >= 20) {
             await _migrateToV20(m);
           }
+          if (from < 21 && to >= 21) {
+            await _migrateToV21(m);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
@@ -1555,6 +1707,179 @@ class AppDatabase extends _$AppDatabase {
       return Future<List<LocalHabitRestDay>>.value(const <LocalHabitRestDay>[]);
     }
     return (select(localHabitRestDays)..where((t) => t.homeId.equals(homeId)))
+        .get();
+  }
+
+
+  /// Additive schema v21 migration (`V3.8a`): to-do estimates and order, Mood
+  /// and Documents tables, the order back-fills and the default folders. Every
+  /// step checks before it adds, so a second run changes nothing.
+  Future<void> _migrateToV21(Migrator m) async {
+    Future<void> addColumnsIfMissing(
+      TableInfo<Table, Object?> table,
+      List<GeneratedColumn<Object>> columns,
+    ) async {
+      final rows = await customSelect(
+        "PRAGMA table_info('${table.actualTableName}');",
+      ).get();
+      final existing = rows.map((r) => r.data['name']?.toString()).toSet();
+      for (final col in columns) {
+        if (!existing.contains(col.$name)) {
+          await m.addColumn(table, col);
+        }
+      }
+    }
+
+    Future<void> createTableIfMissing(TableInfo<Table, Object?> table) async {
+      final existing = await customSelect(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?1;",
+        variables: [Variable.withString(table.actualTableName)],
+      ).get();
+      if (existing.isEmpty) {
+        await m.createTable(table);
+      }
+    }
+
+    await addColumnsIfMissing(localLists, [localLists.sortOrder]);
+    await addColumnsIfMissing(localListItems, [
+      localListItems.estimateMinutes,
+      localListItems.sortOrder,
+    ]);
+
+    await createTableIfMissing(localMoodEntries);
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_local_mood_entries_person_date ON local_mood_entries (home_id, member_id, date);',
+    );
+    await createTableIfMissing(localGoodThings);
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_local_good_things_entry_position ON local_good_things (entry_id, position);',
+    );
+    await createTableIfMissing(localMoodAttachments);
+    await createTableIfMissing(localDocFolders);
+    await createTableIfMissing(localPapers);
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_local_papers_home_folder ON local_papers (home_id, folder_id);',
+    );
+    await createTableIfMissing(localPaperVersions);
+    await createTableIfMissing(localPaperFiles);
+
+    await backfillListSortOrderV21();
+    await ensureDefaultDocFoldersForAllHomes();
+  }
+
+  /// One-time v21 back-fill (`V3.8a` item 1): numbers each home's lists, and
+  /// each list's items, 0, 1, 2... by `createdAt` (then id). A group is only
+  /// numbered while every row in it is still 0, so a second run, or a group a
+  /// person has already ordered, is left as it is.
+  Future<void> backfillListSortOrderV21() async {
+    Future<void> number(String table, String groupColumn) async {
+      final groups = await customSelect(
+        'SELECT $groupColumn AS g FROM $table GROUP BY $groupColumn '
+        'HAVING COUNT(*) > 1 AND MAX(IFNULL(sort_order, 0)) = 0;',
+      ).get();
+      for (final group in groups) {
+        final g = group.data['g'];
+        final rows = await customSelect(
+          'SELECT id FROM $table WHERE $groupColumn = ?1 '
+          'ORDER BY created_at ASC, id ASC;',
+          variables: [Variable(g)],
+        ).get();
+        for (var i = 0; i < rows.length; i++) {
+          await customStatement(
+            'UPDATE $table SET sort_order = ?1 WHERE id = ?2;',
+            [i, rows[i].data['id']],
+          );
+        }
+      }
+    }
+
+    await number('local_lists', 'home_id');
+    await number('local_list_items', 'list_id');
+  }
+
+  /// Creates the eight default Documents folders for [homeId] once (`V3.8a`
+  /// item 3). Ids are fixed per home, so both phones make the same folders and
+  /// a synced paper's folder resolves on either. A default a person removed
+  /// (tombstoned) is not made again.
+  Future<void> ensureDefaultDocFolders(String homeId) async {
+    if (_isClosed || homeId.isEmpty) return;
+    for (var i = 0; i < kDefaultDocFolders.length; i++) {
+      final (key, name) = kDefaultDocFolders[i];
+      final id = defaultDocFolderId(homeId, key);
+      if (await isTombstoned(id)) continue;
+      await into(localDocFolders).insert(
+        LocalDocFoldersCompanion.insert(
+          id: id,
+          homeId: homeId,
+          name: name,
+          sortOrder: Value(i),
+          isDefault: const Value(true),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+  }
+
+  /// [ensureDefaultDocFolders] for every home on this phone.
+  Future<void> ensureDefaultDocFoldersForAllHomes() async {
+    final hasTable = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='local_doc_folders';",
+    ).get();
+    if (hasTable.isEmpty) return;
+    final homes = await customSelect('SELECT id FROM local_homes;').get();
+    for (final h in homes) {
+      await ensureDefaultDocFolders(h.data['id'].toString());
+    }
+  }
+
+  // --- LOCAL MORE (v3 More, schema v21) ---
+
+  Future<List<LocalMoodEntry>> getMoodEntries(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalMoodEntry>>.value(const <LocalMoodEntry>[]);
+    }
+    return (select(localMoodEntries)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.date),
+            (t) => OrderingTerm.asc(t.memberId),
+          ]))
+        .get();
+  }
+
+  Future<List<LocalGoodThing>> getGoodThings(String entryId) {
+    if (_isClosed || entryId.isEmpty) {
+      return Future<List<LocalGoodThing>>.value(const <LocalGoodThing>[]);
+    }
+    return (select(localGoodThings)
+          ..where((t) => t.entryId.equals(entryId))
+          ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+        .get();
+  }
+
+  Future<List<LocalDocFolder>> getDocFolders(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalDocFolder>>.value(const <LocalDocFolder>[]);
+    }
+    return (select(localDocFolders)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.sortOrder),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<List<LocalPaper>> getPapers(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalPaper>>.value(const <LocalPaper>[]);
+    }
+    return (select(localPapers)
+          ..where((t) => t.homeId.equals(homeId) & t.deletedAt.isNull())
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
         .get();
   }
 
@@ -4010,3 +4335,20 @@ String routineFrequencyFromDaysJson(String? daysJson) {
   if (days.length == 1) return 'weekly';
   return 'days';
 }
+
+/// The eight default Documents folders, in frame order (`V3.8a`, frame
+/// 486:33563): a fixed key for the id, and the name.
+const List<(String, String)> kDefaultDocFolders = <(String, String)>[
+  ('ids', 'IDs'),
+  ('insurance', 'Insurance'),
+  ('education', 'Education'),
+  ('medical', 'Medical'),
+  ('work', 'Work'),
+  ('home', 'Home'),
+  ('vehicle', 'Vehicle'),
+  ('warranties', 'Warranties'),
+];
+
+/// Fixed id of a default Documents folder (`V3.8a`).
+String defaultDocFolderId(String homeId, String key) =>
+    'doc_folder:$homeId:$key';

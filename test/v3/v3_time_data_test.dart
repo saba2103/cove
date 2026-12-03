@@ -26,6 +26,17 @@ const String _home = 'home_1';
 const String _you = 'user_saba';
 const String _ancy = 'user_ancy';
 
+/// Added in v21 (`V3.8a`); absent from the simulated v19 build.
+const List<String> _v21Tables = <String>[
+  'local_mood_entries',
+  'local_good_things',
+  'local_mood_attachments',
+  'local_doc_folders',
+  'local_papers',
+  'local_paper_versions',
+  'local_paper_files',
+];
+
 const List<String> _v20Tables = <String>[
   'local_time_asks',
   'local_routine_ticks',
@@ -316,8 +327,8 @@ void main() {
     test('schema is v20 with 39 tables and a v20 snapshot', () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 20);
-      expect(db.allTables.length, 39);
+      expect(db.schemaVersion, AppDatabase.currentSchemaVersion);
+      expect(db.allTables.length, 46, reason: 'v21 added 7 tables (V3.8a)');
       expect(File('drift_schemas/drift_schema_v20.json').existsSync(), isTrue);
       expect(GeneratedHelper.versions, contains(20));
     });
@@ -328,7 +339,7 @@ void main() {
         addTearDown(db.close);
         await verifier.migrateAndValidate(
           db,
-          20,
+          AppDatabase.currentSchemaVersion,
           options: const ValidationOptions(validateDropped: true),
         );
       });
@@ -357,7 +368,7 @@ void main() {
         final db = AppDatabase(NativeDatabase(file));
         final version =
             await db.customSelect('PRAGMA user_version;').getSingle();
-        expect(version.read<int>('user_version'), 20);
+        expect(version.read<int>('user_version'), 21);
         final after = await _dump(db, _v2Tables);
         for (final t in _v2Tables) {
           expect(after[t], hasLength(before[t]!.length), reason: t);
@@ -384,7 +395,7 @@ void main() {
         expect(
           (await again.customSelect('PRAGMA user_version;').getSingle())
               .read<int>('user_version'),
-          20,
+          21,
         );
         expect(await _dumpAll(again), equals(firstRun));
       });
@@ -907,7 +918,7 @@ void main() {
 
       final payload =
           await BackupSnapshotService(db: source, keyStore: keys).export();
-      expect(payload['schemaVersion'], 20);
+      expect(payload['schemaVersion'], 21);
       for (final t in _v20Tables) {
         expect((payload['tables'] as Map)[t], isNotEmpty, reason: t);
       }
@@ -1301,7 +1312,8 @@ class _AppDatabaseAtV19 extends AppDatabase {
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => super
       .allTables
-      .where((t) => !_v20Tables.contains(t.actualTableName));
+      .where((t) => !_v20Tables.contains(t.actualTableName))
+      .where((t) => !_v21Tables.contains(t.actualTableName));
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

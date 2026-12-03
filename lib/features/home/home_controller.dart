@@ -126,6 +126,7 @@ class HomeController {
             createdBy: userId,
           ),
         );
+    await _db.ensureDefaultDocFolders(homeId); // V3.8a
 
     final userProfile = ref.read(userProfileProvider);
 
@@ -193,6 +194,7 @@ class HomeController {
             createdBy: payload.inviterId,
           ),
         );
+    await _db.ensureDefaultDocFolders(payload.homeId); // V3.8a
 
     // 3. Set partner profile immediately from inviter payload
     if (payload.inviterName != null &&
