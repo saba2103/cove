@@ -622,7 +622,7 @@ class _TestListController extends ListController {
   }
 
   @override
-  Future<String> createList({required String name}) async {
+  Future<String> createList({required String name, int? sortOrder}) async {
     final res = await super.createList(name: name);
     await onMutate();
     return res;
@@ -636,6 +636,8 @@ class _TestListController extends ListController {
     String? listName,
     DateTime? dueDate,
     String? owner,
+    int? estimateMinutes,
+    int? sortOrder,
   }) async {
     final res = await super.addItem(
       listId: listId,

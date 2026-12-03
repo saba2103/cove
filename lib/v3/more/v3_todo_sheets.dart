@@ -1,0 +1,627 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+
+import '../../sync/db/app_database.dart';
+import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
+import '../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
+import '../theme/v3_tokens.dart';
+import '../theme/v3_type.dart';
+import '../time/habits/habits_data.dart' show formatDayMonth;
+import '../time/sheets/time_sheet_widgets.dart' show V3TimeSheetActions;
+import '../widgets/v3_widgets.dart';
+import 'todo_data.dart';
+
+// The To-do sheets (`V3.8c`). None has a frame: each is the V3.2c sheet
+// pattern (V3Sheet, caps labels, chips, one burnt button) and rule 6.
+
+class _Caps extends StatelessWidget {
+  final String text;
+  const _Caps(this.text);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text.toUpperCase(),
+      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+    ),
+  );
+}
+
+/// A list's name: "New list" (from the "+ New list" chip) or "Rename".
+/// Returns the trimmed name, or null when closed.
+// NO-FRAME: New list / Rename list name sheet (V3.2c pattern; rule 6
+// "Discard this?" when a new name was typed).
+class V3TodoListNameSheet extends StatefulWidget {
+  static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_name_sheet');
+  static const ValueKey<String> fieldKey = ValueKey('v3_todo_list_name_field');
+  static const ValueKey<String> saveKey = ValueKey('v3_todo_list_name_save');
+
+  final String? initial;
+  const V3TodoListNameSheet({super.key, this.initial});
+
+  static Future<String?> show(BuildContext context, {String? initial}) =>
+      V3Sheet.show<String>(
+        context: context,
+        barrierDismissible: false,
+        barrierLabel: 'Close',
+        builder: (_) => V3TodoListNameSheet(initial: initial),
+      );
+
+  @override
+  State<V3TodoListNameSheet> createState() => _V3TodoListNameSheetState();
+}
+
+class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initial ?? '',
+  );
+  final FocusNode _focus = FocusNode();
+
+  bool get _isNew => widget.initial == null;
+  String get _value => _name.text.trim();
+  bool get _canSave =>
+      _value.isNotEmpty && _value != (widget.initial ?? '').trim();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    final nav = Navigator.of(context);
+    if (_isNew && _value.isNotEmpty) {
+      if (!await V3DiscardConfirmSheet.show(context)) return;
+    }
+    nav.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => V3Sheet(
+    key: V3TodoListNameSheet.sheetKey,
+    title: _isNew ? 'New list' : 'Rename',
+    onDismiss: _close,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        V3IncomeUnderlineTextField(
+          fieldKey: V3TodoListNameSheet.fieldKey,
+          capsLabel: 'NAME',
+          semanticLabel: 'List name',
+          hintText: 'List name',
+          controller: _name,
+          focusNode: _focus,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.pageMargin),
+        V3Button.primary(
+          key: V3TodoListNameSheet.saveKey,
+          label: _isNew ? 'Add' : 'Save',
+          expand: true,
+          onPressed: _canSave ? () => Navigator.of(context).pop(_value) : null,
+        ),
+      ],
+    ),
+  );
+}
+
+/// What the list menu chose.
+enum V3TodoListAction { rename, archive, delete }
+
+/// The list menu: Rename, Archive, Delete this list.
+// NO-FRAME: list menu (opened from the "…" by the list's heading; V3.2c
+// sheet with three rows).
+class V3TodoListMenuSheet extends StatelessWidget {
+  static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_menu');
+  static ValueKey<String> actionKey(V3TodoListAction a) =>
+      ValueKey('v3_todo_list_menu_${a.name}');
+
+  final String listName;
+  const V3TodoListMenuSheet({super.key, required this.listName});
+
+  static Future<V3TodoListAction?> show(
+    BuildContext context, {
+    required String listName,
+  }) => V3Sheet.show<V3TodoListAction>(
+    context: context,
+    barrierLabel: 'Close',
+    builder: (_) => V3TodoListMenuSheet(listName: listName),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(V3TodoListAction a, String label, {Color color = V3Colors.ink}) =>
+        V3Row(
+          key: actionKey(a),
+          title: label,
+          titleWidget: Text(
+            label,
+            style: V3Text.rowTitle.copyWith(color: color),
+          ),
+          showSeparator: a != V3TodoListAction.delete,
+          onTap: () => Navigator.of(context).pop(a),
+        );
+    return V3Sheet(
+      key: sheetKey,
+      title: listName,
+      onDismiss: () => Navigator.of(context).pop(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          row(V3TodoListAction.rename, 'Rename'),
+          row(V3TodoListAction.archive, 'Archive'),
+          row(
+            V3TodoListAction.delete,
+            'Delete this list',
+            color: V3Colors.burnt,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Delete `list`?" asks once and says what happens to its to-dos (rule 6).
+// NO-FRAME: delete-list confirmation (built from the stop-habit confirm,
+// V3.7k).
+class V3TodoDeleteListSheet extends StatelessWidget {
+  static const ValueKey<String> confirmKey = ValueKey('v3_todo_delete_list');
+  static const ValueKey<String> keepKey = ValueKey('v3_todo_keep_list');
+
+  final String listName;
+  final int itemCount;
+  final String? partnerName;
+
+  const V3TodoDeleteListSheet({
+    super.key,
+    required this.listName,
+    required this.itemCount,
+    this.partnerName,
+  });
+
+  /// "Its 3 to-dos go too, for you and Ancy." / "It has no to-dos."
+  static String bodyFor(int itemCount, String? partnerName) {
+    if (itemCount == 0) return 'It has no to-dos.';
+    final what = itemCount == 1 ? 'Its 1 to-do goes' : 'Its $itemCount to-dos go';
+    final who = (partnerName == null || partnerName.trim().isEmpty)
+        ? ''
+        : ', for you and ${partnerName.trim()}';
+    return '$what too$who.';
+  }
+
+  static Future<bool> show(
+    BuildContext context, {
+    required String listName,
+    required int itemCount,
+    String? partnerName,
+  }) async {
+    final r = await V3Sheet.show<bool>(
+      context: context,
+      barrierLabel: 'Keep it',
+      builder: (_) => V3TodoDeleteListSheet(
+        listName: listName,
+        itemCount: itemCount,
+        partnerName: partnerName,
+      ),
+    );
+    return r == true;
+  }
+
+  @override
+  Widget build(BuildContext context) => V3Sheet(
+    title: 'Delete $listName?',
+    onDismiss: () => Navigator.of(context).pop(false),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          bodyFor(itemCount, partnerName),
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.pageMargin),
+        V3TimeSheetActions(
+          first: V3Button.secondary(
+            key: keepKey,
+            label: 'Keep it',
+            outlined: true,
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          second: V3Button.primary(
+            key: confirmKey,
+            label: 'Delete',
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Who a to-do is for, in the item sheet.
+enum V3TodoWho { you, partner, nobody }
+
+/// What the item sheet returns.
+@immutable
+class V3TodoItemEdit {
+  final bool delete;
+  final String title;
+  final String notes;
+  final DateTime? dueDate;
+
+  /// The new `owner` value; [ownerChanged] false keeps the stored one (a v2
+  /// "both" or "either" stays as it was).
+  final String? owner;
+  final bool ownerChanged;
+  final int? estimateMinutes;
+  final String listId;
+
+  const V3TodoItemEdit({
+    this.delete = false,
+    required this.title,
+    required this.notes,
+    required this.dueDate,
+    required this.owner,
+    required this.ownerChanged,
+    required this.estimateMinutes,
+    required this.listId,
+  });
+
+  const V3TodoItemEdit.deleted()
+    : delete = true,
+      title = '',
+      notes = '',
+      dueDate = null,
+      owner = null,
+      ownerChanged = false,
+      estimateMinutes = null,
+      listId = '';
+}
+
+/// The item sheet: title, notes, due date, who, "Takes", list, delete.
+// NO-FRAME: to-do detail sheet (restyled from the v2 ListItemDetailSheet; the
+// prototype's "Hold a to-do" sheet has only the title, List chips, Save and
+// "Delete this to-do"). Notes, Due, Who and Takes have no frame.
+class V3TodoItemSheet extends StatefulWidget {
+  static const ValueKey<String> sheetKey = ValueKey('v3_todo_item_sheet');
+  static const ValueKey<String> titleKey = ValueKey('v3_todo_item_title');
+  static const ValueKey<String> notesKey = ValueKey('v3_todo_item_notes');
+  static const ValueKey<String> dueKey = ValueKey('v3_todo_item_due');
+  static const ValueKey<String> noDueKey = ValueKey('v3_todo_item_no_due');
+  static const ValueKey<String> otherKey = ValueKey('v3_todo_item_takes_other');
+  static const ValueKey<String> otherFieldKey = ValueKey(
+    'v3_todo_item_takes_other_field',
+  );
+  static const ValueKey<String> saveKey = ValueKey('v3_todo_item_save');
+  static const ValueKey<String> deleteKey = ValueKey('v3_todo_item_delete');
+  static ValueKey<String> takesKey(int m) => ValueKey('v3_todo_item_takes_$m');
+  static ValueKey<String> whoKey(V3TodoWho w) =>
+      ValueKey('v3_todo_item_who_${w.name}');
+  static ValueKey<String> listKey(String id) =>
+      ValueKey('v3_todo_item_list_$id');
+
+  final LocalListItem item;
+  final List<LocalList> lists;
+  final String viewerId;
+  final String? partnerId;
+  final String? partnerName;
+
+  /// "you" or the partner's name, for the caps line.
+  final String addedBy;
+  final DateTime today;
+
+  const V3TodoItemSheet({
+    super.key,
+    required this.item,
+    required this.lists,
+    required this.viewerId,
+    required this.partnerId,
+    required this.partnerName,
+    required this.addedBy,
+    required this.today,
+  });
+
+  static Future<V3TodoItemEdit?> show(
+    BuildContext context, {
+    required LocalListItem item,
+    required List<LocalList> lists,
+    required String viewerId,
+    required String? partnerId,
+    required String? partnerName,
+    required String addedBy,
+    required DateTime today,
+  }) => V3Sheet.show<V3TodoItemEdit>(
+    context: context,
+    barrierLabel: 'Close',
+    builder: (_) => V3TodoItemSheet(
+      item: item,
+      lists: lists,
+      viewerId: viewerId,
+      partnerId: partnerId,
+      partnerName: partnerName,
+      addedBy: addedBy,
+      today: today,
+    ),
+  );
+
+  @override
+  State<V3TodoItemSheet> createState() => _V3TodoItemSheetState();
+}
+
+class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
+  late final TextEditingController _title = TextEditingController(
+    text: widget.item.title,
+  );
+  late final TextEditingController _notes = TextEditingController(
+    text: widget.item.notes ?? '',
+  );
+  late final TextEditingController _other = TextEditingController(
+    text: _isChoice(widget.item.estimateMinutes)
+        ? ''
+        : (widget.item.estimateMinutes?.toString() ?? ''),
+  );
+  final FocusNode _titleFocus = FocusNode();
+  final FocusNode _notesFocus = FocusNode();
+  final FocusNode _otherFocus = FocusNode();
+
+  late DateTime? _due = widget.item.dueDate?.toLocal();
+  late String? _owner = widget.item.owner;
+  bool _ownerChanged = false;
+  late int? _estimate = widget.item.estimateMinutes;
+  late bool _otherOn =
+      widget.item.estimateMinutes != null &&
+      !_isChoice(widget.item.estimateMinutes);
+  late String _listId = widget.item.listId;
+
+  static bool _isChoice(int? m) =>
+      m != null && kTodoEstimateChoices.contains(m);
+
+  bool get _hasPartner =>
+      widget.partnerName != null && widget.partnerName!.trim().isNotEmpty;
+
+  V3TodoWho? get _who {
+    final o = _owner?.trim();
+    if (o == null || o.isEmpty) return V3TodoWho.nobody;
+    if (o == widget.viewerId || o == 'me' || o == 'local_user') {
+      return V3TodoWho.you;
+    }
+    if (o == widget.partnerId || o == 'partner') return V3TodoWho.partner;
+    return null; // "both" / "either" from v2: no single chip.
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _notes.dispose();
+    _other.dispose();
+    _titleFocus.dispose();
+    _notesFocus.dispose();
+    _otherFocus.dispose();
+    super.dispose();
+  }
+
+  void _setWho(V3TodoWho w) => setState(() {
+    _ownerChanged = true;
+    _owner = switch (w) {
+      V3TodoWho.you => widget.viewerId,
+      V3TodoWho.partner => widget.partnerId ?? 'partner',
+      V3TodoWho.nobody => null,
+    };
+  });
+
+  Future<void> _pickDue() async {
+    final first = DateTime(widget.today.year, widget.today.month, widget.today.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _due ?? first,
+      firstDate: (_due != null && _due!.isBefore(first)) ? _due! : first,
+      lastDate: DateTime(first.year + 5, first.month, first.day),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _due = DateTime(picked.year, picked.month, picked.day));
+  }
+
+  void _save() {
+    final title = _title.text.trim();
+    if (title.isEmpty) return;
+    var estimate = _estimate;
+    if (_otherOn) {
+      final v = int.tryParse(_other.text.trim());
+      estimate = (v == null || v <= 0) ? null : v.clamp(1, kTodoEstimateMaxMinutes);
+    }
+    Navigator.of(context).pop(
+      V3TodoItemEdit(
+        title: title,
+        notes: _notes.text.trim(),
+        dueDate: _due,
+        owner: _owner,
+        ownerChanged: _ownerChanged,
+        estimateMinutes: estimate,
+        listId: _listId,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final who = _who;
+    return V3Sheet(
+      key: V3TodoItemSheet.sheetKey,
+      capsLabel: 'To-do · added by ${widget.addedBy}',
+      onDismiss: () => Navigator.of(context).pop(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          V3IncomeUnderlineTextField(
+            fieldKey: V3TodoItemSheet.titleKey,
+            capsLabel: 'TO-DO',
+            semanticLabel: 'To-do',
+            hintText: 'What needs doing?',
+            controller: _title,
+            focusNode: _titleFocus,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.md),
+          V3IncomeUnderlineTextField(
+            fieldKey: V3TodoItemSheet.notesKey,
+            capsLabel: 'NOTES',
+            semanticLabel: 'Notes',
+            hintText: 'Notes (optional)',
+            controller: _notes,
+            focusNode: _notesFocus,
+          ),
+          const SizedBox(height: V3Space.lg),
+          const _Caps('Due'),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            children: [
+              V3Chip(
+                key: V3TodoItemSheet.noDueKey,
+                label: 'No date',
+                selected: _due == null,
+                onSelected: (_) => setState(() => _due = null),
+              ),
+              V3Chip(
+                key: V3TodoItemSheet.dueKey,
+                label: _due == null ? 'Pick a date' : formatDayMonth(_due!),
+                monoFigures: true,
+                selected: _due != null,
+                onSelected: (_) => _pickDue(),
+              ),
+            ],
+          ),
+          const SizedBox(height: V3Space.md),
+          const _Caps('Who'),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            children: [
+              V3Chip(
+                key: V3TodoItemSheet.whoKey(V3TodoWho.you),
+                label: 'You',
+                selected: who == V3TodoWho.you,
+                onSelected: (_) => _setWho(V3TodoWho.you),
+              ),
+              if (_hasPartner)
+                V3Chip(
+                  key: V3TodoItemSheet.whoKey(V3TodoWho.partner),
+                  label: widget.partnerName!.trim(),
+                  selected: who == V3TodoWho.partner,
+                  onSelected: (_) => _setWho(V3TodoWho.partner),
+                ),
+              V3Chip(
+                key: V3TodoItemSheet.whoKey(V3TodoWho.nobody),
+                label: 'Nobody',
+                selected: who == V3TodoWho.nobody,
+                onSelected: (_) => _setWho(V3TodoWho.nobody),
+              ),
+            ],
+          ),
+          const SizedBox(height: V3Space.md),
+          const _Caps('Takes'),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            children: [
+              for (final m in kTodoEstimateChoices)
+                V3Chip(
+                  key: V3TodoItemSheet.takesKey(m),
+                  label: '$m min',
+                  monoFigures: true,
+                  selected: !_otherOn && _estimate == m,
+                  onSelected: (_) => setState(() {
+                    _otherOn = false;
+                    _estimate = _estimate == m ? null : m;
+                  }),
+                ),
+              V3Chip(
+                key: V3TodoItemSheet.otherKey,
+                label: 'Other',
+                selected: _otherOn,
+                onSelected: (_) {
+                  setState(() => _otherOn = !_otherOn);
+                  if (_otherOn) _otherFocus.requestFocus();
+                },
+              ),
+            ],
+          ),
+          if (_otherOn) ...[
+            const SizedBox(height: V3Space.xs),
+            Semantics(
+              label: 'Minutes',
+              child: TextField(
+                key: V3TodoItemSheet.otherFieldKey,
+                controller: _other,
+                focusNode: _otherFocus,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                style: V3Text.monoSmall.copyWith(color: V3Colors.ink),
+                cursorColor: V3Colors.burnt,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'min',
+                  hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
+                  suffixText: 'min',
+                  suffixStyle: V3Text.secondary.copyWith(
+                    color: V3Colors.graphite,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (widget.lists.length > 1) ...[
+            const SizedBox(height: V3Space.md),
+            const _Caps('List'),
+            const SizedBox(height: V3Space.xs),
+            Wrap(
+              spacing: V3Space.sm,
+              children: [
+                for (final l in widget.lists)
+                  V3Chip(
+                    key: V3TodoItemSheet.listKey(l.id),
+                    label: l.name,
+                    selected: _listId == l.id,
+                    onSelected: (_) => setState(() => _listId = l.id),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: V3Space.pageMargin),
+          V3Button.primary(
+            key: V3TodoItemSheet.saveKey,
+            label: 'Save',
+            expand: true,
+            onPressed: _title.text.trim().isEmpty ? null : _save,
+          ),
+          const SizedBox(height: V3Space.xs),
+          V3Button.quiet(
+            key: V3TodoItemSheet.deleteKey,
+            label: 'Delete this to-do',
+            foregroundColor: V3Colors.burnt,
+            expand: true,
+            onPressed: () =>
+                Navigator.of(context).pop(const V3TodoItemEdit.deleted()),
+          ),
+        ],
+      ),
+    );
+  }
+}

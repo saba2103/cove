@@ -59,3 +59,14 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - Statement check card: the first active card whose statement is in and not checked. "Check it" opens the Phase 5 sheet. "Later" puts off that statement only, on this phone, per home and person (shared preferences `v3_more_statement_later_<home>|<user>`); the next statement shows again. No toast (none in the frame or the prototype for this statement rule).
 - Unshipped pages: `V3MorePage.shippedDoors` lists the cards whose page has shipped (Accounts and cards now). Others show only outside release builds (`v3MoreShowUnshippedProvider`) and open a plain debug placeholder (`V3MoreComingPage`). Each of V3.8c to V3.8j adds its door to `shippedDoors` and replaces the placeholder.
 - Back: pages opened from More are pushed routes, so back returns to More. A Lists deep link (notification or home-screen widget, `v2OverrideChild`) now steps back to More, then Home.
+
+## To-do lists (V3.8c, frames 486:33064, 486:33108, 486:36075)
+- `lib/v3/more/v3_todo_page.dart` replaces the v2 Lists screen when the v3 flag is on. It is pushed over More (from the More card, `openV3Lists`, and `AppShell`'s `todo` destination used by list notifications and the home-screen widget), so back returns to More. A deep link picks its list through `selectedListIdProvider`; the page clears it once read.
+- Order: lists and items sort by `sortOrder`, then `createdAt`. New lists and items go last (`max + 1`). Dragging open items writes `sort_order` only for the items whose place changed (silent `list_item_updated`); dragging list chips sends `lists_reordered`. Done items sort by when they were ticked, newest first. The page shows the dragged order at once and drops it when the records agree.
+- Count line: open to-dos in every shown list, then "added by you", "added by <partner>" or "added by both of you" from `createdBy`; no "added by" without a partner; "All done" when none is open.
+- Progress: a list with at least one done item shows "N of M done" and one segment a to-do (green done, line grey open); over 40 to-dos it is one split bar.
+- Owner: from `owner` only (no fallback to who added it). `both` / `either` from v2 show both photos; the item sheet then selects no chip and keeps the value unless one is picked.
+- Archive: v2's `list_archived` deletes the list and its items on arrival, so v3 sends `list_updated { id, is_archived }` instead (silent). A v20 phone ignores it. There is no place yet to see archived lists; Undo is the only way back (Saba to decide).
+- Move: `list_item_updated` may carry `list_id`; it applies only when that list exists and is not tombstoned.
+- Delete a list: hidden at once, committed after the Undo window (`PendingDeleteService.defaultToastDuration`, 5 s) through `ListController.deleteList`. Delete an item: `PendingDeleteService` as in v2.
+- The + in the header puts the caret in "Add to <list>" until V3.8d brings the Add a to-do sheet.

@@ -49,6 +49,7 @@ import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
 import 'package:cove/v3/more/v3_more_page.dart';
+import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -822,7 +823,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(V3BillsPage), findsOneWidget);
 
-        // Notification -> ListsScreen
+        // Notification -> the v3 To-do page (V3.8c)
         fakeNotif.onNotificationTapped(
           const CoveNotificationPayload(
             homeId: 'home_123',
@@ -834,7 +835,8 @@ void main() {
         );
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(ListsScreen), findsOneWidget);
+        expect(find.byType(V3TodoPage), findsOneWidget);
+        expect(find.byType(ListsScreen), findsNothing);
 
         // Notification -> the v3 Habits page (V3.7m; no habit id given)
         fakeNotif.onNotificationTapped(
@@ -891,18 +893,19 @@ void main() {
         expect(find.byType(V3TimePage), findsOneWidget);
         expect(find.byType(CalendarScreen), findsNothing);
 
-        // Widget URI: cove://widget/slip?listId=list_1 -> ListsScreen
+        // Widget URI: cove://widget/slip?listId=list_1 -> the To-do page
         fakeBridge.clickController.add(
           Uri.parse('cove://widget/slip?listId=list_1'),
         );
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(ListsScreen), findsOneWidget);
+        expect(find.byType(V3TodoPage), findsOneWidget);
+        expect(find.byType(ListsScreen), findsNothing);
 
-        // V3.8b: back from Lists (a More page) returns to More, then Home.
+        // V3.8b/c: back from To-do (a More page) returns to More, then Home.
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(find.byType(ListsScreen), findsNothing);
+        expect(find.byType(V3TodoPage), findsNothing);
         expect(find.byType(V3MorePage), findsOneWidget);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();

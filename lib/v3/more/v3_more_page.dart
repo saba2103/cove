@@ -19,6 +19,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'more_page_providers.dart';
+import 'v3_todo_page.dart';
 
 /// The pages behind the More cards (`V3.8b` item 2).
 enum V3MoreDoor { todo, mood, documents, accounts }
@@ -55,7 +56,10 @@ class V3MorePage extends ConsumerWidget {
       ValueKey<String>('v3_more_door_${door.name}');
 
   /// Shipped doors (`V3.8c` to `V3.8j` add theirs here).
-  static const Set<V3MoreDoor> shippedDoors = {V3MoreDoor.accounts};
+  static const Set<V3MoreDoor> shippedDoors = {
+    V3MoreDoor.todo,
+    V3MoreDoor.accounts,
+  };
 
   final ScrollController? scrollController;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
@@ -79,6 +83,12 @@ class V3MorePage extends ConsumerWidget {
 
   void _openDoor(BuildContext context, V3MoreDoor door) {
     if (onOpenDoor != null) return onOpenDoor!(door);
+    if (door == V3MoreDoor.todo) {
+      unawaited(
+        V3TodoPage.push(context, onSelectNavPlace: onSelectNavPlace),
+      );
+      return;
+    }
     if (door == V3MoreDoor.accounts) {
       unawaited(
         openAccountsAndCardsPage(context, onSelectNavPlace: onSelectNavPlace),

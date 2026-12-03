@@ -60,8 +60,9 @@ class ListController {
     }
   }
 
-  /// Creates a custom list and emits `list_created`.
-  Future<String> createList({required String name}) async {
+  /// Creates a custom list and emits `list_created`. [sortOrder] places it
+  /// among the lists (schema v21, `V3.8c`).
+  Future<String> createList({required String name, int? sortOrder}) async {
     final homeId = _activeHomeId;
     if (homeId == null) throw StateError('No active home selected.');
     final id = _generateUuid();
@@ -73,9 +74,51 @@ class ListController {
         'id': id,
         'home_id': homeId,
         'name': name.trim(),
+        'sort_order': ?sortOrder,
       },
     );
     return id;
+  }
+
+  /// Archives or brings back a list without touching its items, through the
+  /// silent `list_updated` kind (`V3.8c`). The v2 `list_archived` kind deletes
+  /// the list on arrival, so v3 does not use it.
+  Future<void> setListArchived({
+    required String listId,
+    required bool archived,
+  }) async {
+    final homeId = _activeHomeId;
+    if (homeId == null) throw StateError('No active home selected.');
+    await ref.read(coveEmitActionProvider)(
+      eventType: 'list_updated',
+      payload: {'id': listId, 'home_id': homeId, 'is_archived': archived},
+    );
+  }
+
+  /// Stores a new order of the home's lists (`lists_reordered` sets
+  /// `sortOrder` on arrival, schema v21).
+  Future<void> reorderLists({required List<String> orderedIds}) async {
+    final homeId = _activeHomeId;
+    if (homeId == null) throw StateError('No active home selected.');
+    await ref.read(coveEmitActionProvider)(
+      eventType: 'lists_reordered',
+      payload: {'home_id': homeId, 'order': orderedIds},
+      targetHomeId: homeId,
+    );
+  }
+
+  /// Writes only `sort_order` on each item in [orders] (one silent
+  /// `list_item_updated` per item whose place changed, `V3.8c`).
+  Future<void> setItemSortOrders(Map<String, int> orders) async {
+    final homeId = _activeHomeId;
+    if (homeId == null) throw StateError('No active home selected.');
+    final emit = ref.read(coveEmitActionProvider);
+    for (final e in orders.entries) {
+      await emit(
+        eventType: 'list_item_updated',
+        payload: {'id': e.key, 'home_id': homeId, 'sort_order': e.value},
+      );
+    }
   }
 
   /// Archives a list and emits `list_archived`.
@@ -103,6 +146,8 @@ class ListController {
     DateTime? dueDate,
     String? listName,
     String? owner,
+    int? estimateMinutes,
+    int? sortOrder,
   }) async {
     final homeId = _activeHomeId;
     if (homeId == null) throw StateError('No active home selected.');
@@ -126,6 +171,8 @@ class ListController {
         'notes': notes?.trim(),
         if (dueDate != null) 'due_date': dueDate.toIso8601String(),
         'owner': ?owner,
+        'estimate_minutes': ?estimateMinutes,
+        'sort_order': ?sortOrder,
       },
     );
     return id;
@@ -280,12 +327,17 @@ class ListController {
   }
 
   /// Updates an item's title, notes, due date, or owner and emits `list_item_updated`.
+  /// v3 (`V3.8c`) may also set the estimate (null clears it) and move the item
+  /// to [listId] at [sortOrder].
   Future<void> updateItem({
     required String itemId,
     required String title,
     String? notes,
     Object? dueDate = _ownerSentinel,
     Object? owner = _ownerSentinel,
+    Object? estimateMinutes = _ownerSentinel,
+    String? listId,
+    int? sortOrder,
   }) async {
     final homeId = _activeHomeId;
     if (homeId == null) throw StateError('No active home selected.');
@@ -301,6 +353,10 @@ class ListController {
         if (!identical(dueDate, _ownerSentinel))
           'due_date': (dueDate as DateTime?)?.toIso8601String(),
         if (!identical(owner, _ownerSentinel)) 'owner': owner as String?,
+        if (!identical(estimateMinutes, _ownerSentinel))
+          'estimate_minutes': estimateMinutes as int?,
+        'list_id': ?listId,
+        'sort_order': ?sortOrder,
       },
     );
   }

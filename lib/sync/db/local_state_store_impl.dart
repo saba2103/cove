@@ -295,6 +295,20 @@ class LocalStateStoreImpl implements LocalStateStore {
               .write(LocalListsCompanion(name: Value(newName)));
           break;
 
+        case 'list_updated':
+          // V3.8c: archive or bring back a list without deleting its items.
+          final updatedListId = payload['id'] as String?;
+          final archived = payload['is_archived'];
+          if (updatedListId == null || await db.isTombstoned(updatedListId)) {
+            break;
+          }
+          if (archived is bool) {
+            await (db.update(db.localLists)
+                  ..where((t) => t.id.equals(updatedListId)))
+                .write(LocalListsCompanion(isArchived: Value(archived)));
+          }
+          break;
+
         case 'lists_reordered':
           final orderList = (payload['order'] as List<dynamic>?)?.map((e) => e.toString()).toList();
           if (orderList != null && orderList.isNotEmpty) {
@@ -395,12 +409,25 @@ class LocalStateStoreImpl implements LocalStateStore {
           }
           final hasOwner = payload.containsKey('owner');
           final updatedOwner = payload['owner'] as String?;
+          // V3.8c: "Move to another list". Only to a live list.
+          final movedTo = payload['list_id'] as String?;
+          var moveTo = const Value<String>.absent();
+          if (movedTo != null &&
+              movedTo.isNotEmpty &&
+              !await db.isTombstoned(movedTo) &&
+              await (db.select(db.localLists)
+                        ..where((t) => t.id.equals(movedTo)))
+                      .getSingleOrNull() !=
+                  null) {
+            moveTo = Value(movedTo);
+          }
           await (db.update(db.localListItems)..where((t) => t.id.equals(itemId))).write(
             LocalListItemsCompanion(
               title: title != null ? Value(title) : const Value.absent(),
               notes: notes != null ? Value(notes) : const Value.absent(),
               dueDate: hasDueDate ? Value(updatedDueDate) : const Value.absent(),
               owner: hasOwner ? Value(updatedOwner) : const Value.absent(),
+              listId: moveTo,
             ),
           );
           await applyMoreListFieldPatch(db, eventType: eventType, payload: payload);

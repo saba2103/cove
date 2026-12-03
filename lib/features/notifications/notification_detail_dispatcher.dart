@@ -330,7 +330,9 @@ class NotificationDetailDispatcher {
             final listName = list?.name ??
                 rawPayload?['list_name'] as String? ??
                 'Shared List';
-            if (context.mounted) {
+            // V3.8c: the v3 To-do page opens on the item's list; the v2
+            // item sheet stays with the v2 shell.
+            if (context.mounted && !ref.read(v3ShellProvider)) {
               ListItemDetailSheet.show(
                 context,
                 item: resolvedItem,

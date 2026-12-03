@@ -7,6 +7,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8c`): To-do lists (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - With the new Cove on, To-do opens from its More card, the Home To-do widget, list notifications and the home-screen widget. The v2 Lists screen stays for the old Cove.
+    - "To-do" shows how many are open and who added them, list chips with their open counts and a dashed "+ New list", the list's to-dos, an "Add to <list>" row (type, press enter, type the next), and Done with its count.
+    - A to-do shows its tick box, title, how long it takes ("5 min") and whose it is (no photo when it is nobody's). Tick slides it to Done and records who and when; untick moves it back; both have Undo.
+    - A list with a done to-do shows a segment bar and "N of M done".
+    - Tap a to-do to change its title, notes, due date, who it is for (You, Ancy, Nobody), how long it takes (5, 15, 30, 45, 60 min or Other) and its list, or delete it with Undo.
+    - The "…" by a list's name renames, archives (Undo) or deletes it; delete says how many to-dos go with it and has Undo.
+    - Long-press and drag to reorder lists and to-dos; the order syncs.
+    - Day one: "Nothing to do. Nice." with Add a to-do and Start a list.
+  - *Under the Hood*:
+    - `lib/v3/more/v3_todo_page.dart` (`V3TodoPage`), `v3_todo_sheets.dart` (name, list menu, delete confirm, item sheet), `todo_data.dart` (ordering, count and progress lines, owner, reorder maths), `todo_providers.dart` (lists in their Undo window, viewer id).
+    - `ListController`: `createList`/`addItem` take `sortOrder` (and `estimateMinutes`), `updateItem` takes the estimate, a new list and its place, plus `setListArchived`, `reorderLists`, `setItemSortOrders`.
+    - Sync, additive: `list_item_updated` may carry `list_id` (move to a live list); new `list_updated { id, is_archived }` archives without deleting items (v2's `list_archived` deletes the list on arrival). Both are silent on the phone and in `notify-partner` (already listed there).
+    - `AppShell` pushes the v3 page for `todo` (deep links, widget, notifications) and the v2 item sheet no longer opens over it; `openV3Lists` and the More card open it.
+    - Tests: `test/v3/v3_todo_page_test.dart`; goldens `test/golden/v3_todo_page_golden_test.dart` (General, Goa packing, day one, loading at 393 and 320, 1x and 2x). Notes in [`MORE_V3.md`](./MORE_V3.md).
+
 - **Phase 8 (`V3.8b`): the More front page (`Dec 4, 2026`)**:
   - *Outcome*:
     - The More tab is new: "More" with your photo (opens Profile and settings), the Statement check card when a card's statement waits (Check it, or Later for that statement), four cards (To-do lists, Mood, Documents, Accounts and cards) with real counts, and the Profile and settings row.

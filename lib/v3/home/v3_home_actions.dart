@@ -32,6 +32,7 @@ import '../time/habits/habit_writer.dart';
 import '../time/habits/v3_habit_form.dart';
 import '../time/habits/v3_habits_page.dart';
 import '../time/routines/v3_routines_page.dart';
+import '../more/v3_todo_page.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
 import 'v3_home_data.dart';
@@ -126,9 +127,14 @@ void openV3Routines(BuildContext context) {
   unawaited(V3RoutinesPage.push(context));
 }
 
-/// Navigates to [ListsScreen] via [AppShell] when mounted, or pushes it.
+/// Opens To-do via [AppShell] when mounted; elsewhere pushes the v3 To-do
+/// page (`V3.8c`), or the v2 [ListsScreen] with the flag off.
 void openV3Lists(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'todo')) return;
+  if (_isV3(context)) {
+    unawaited(V3TodoPage.push(context));
+    return;
+  }
   Navigator.of(
     context,
   ).push<void>(MaterialPageRoute<void>(builder: (_) => const ListsScreen()));

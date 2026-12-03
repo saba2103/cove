@@ -500,6 +500,7 @@ class NotificationPipeline {
     'settings_updated',
     'list_item_updated',
     'list_renamed',
+    'list_updated',
     'list_archived',
     'list_deleted',
     'list_reordered',

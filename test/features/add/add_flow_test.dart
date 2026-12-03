@@ -142,7 +142,7 @@ class _SpyListController extends ListController {
   _SpyListController(super.ref);
 
   @override
-  Future<String> createList({required String name}) async {
+  Future<String> createList({required String name, int? sortOrder}) async {
     createdListNames.add(name);
     callOrder.add('createList:$name');
     return 'created_list_${createdListNames.length}';
@@ -156,6 +156,8 @@ class _SpyListController extends ListController {
     DateTime? dueDate,
     String? listName,
     String? owner,
+    int? estimateMinutes,
+    int? sortOrder,
   }) async {
     addedItems.add((
       listId: listId,

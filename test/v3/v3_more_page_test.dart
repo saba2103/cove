@@ -9,6 +9,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/v3_more_page.dart';
+import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -317,7 +318,6 @@ void main() {
     ) async {
       await _pump(tester, _overrides(accounts: V3AccountFixtures.today()));
       for (final door in [
-        V3MoreDoor.todo,
         V3MoreDoor.mood,
         V3MoreDoor.documents,
       ]) {
@@ -329,6 +329,19 @@ void main() {
         expect(find.byType(V3MoreComingPage), findsNothing);
         expect(find.byType(V3MorePage), findsOneWidget);
       }
+    });
+
+    testWidgets('To-do lists opens the To-do page; back returns', (
+      tester,
+    ) async {
+      await _pump(tester, _overrides(accounts: V3AccountFixtures.today()));
+      await tester.tap(find.byKey(V3MorePage.doorKey(V3MoreDoor.todo)));
+      await tester.pumpAndSettle();
+      expect(find.byType(V3TodoPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(V3TodoPage), findsNothing);
+      expect(find.byType(V3MorePage), findsOneWidget);
     });
 
     testWidgets('Accounts and cards opens the Phase 5 page; back returns', (

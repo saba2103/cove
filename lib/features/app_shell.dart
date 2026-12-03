@@ -14,6 +14,7 @@ import '../v3/accounts/v3_accounts_and_cards_page.dart';
 import '../v3/add/v3_add.dart';
 import '../v3/bills/v3_bills_page.dart';
 import '../v3/loans/v3_loans_page.dart';
+import '../v3/more/v3_todo_page.dart';
 import '../v3/savings/v3_savings_page.dart';
 import '../v3/shell/v3_shell.dart';
 import '../v3/spends/v3_spends_page.dart';
@@ -350,6 +351,7 @@ class _AppShellState extends ConsumerState<AppShell>
     var shouldPushV3Accounts = false;
     var shouldPushV3Habits = false;
     var shouldPushV3Routines = false;
+    var shouldPushV3Todo = false;
     var shouldPushLegacyLoans = false;
     setState(() {
       _lastBackPressed = null;
@@ -441,7 +443,9 @@ class _AppShellState extends ConsumerState<AppShell>
           _currentIndex = 3;
           _barState = const CoveFloatingBarState.tasks(selectedId: 'todo');
           _v3Place = V3NavPlace.more;
-          _v3DeepLinkDestination = 'todo';
+          // V3.8c: the v3 To-do page, pushed over More (v2 stays flag-off).
+          _v3DeepLinkDestination = null;
+          shouldPushV3Todo = isV3Shell;
           break;
         case 'habits':
           _activeDestination = 'habits';
@@ -524,6 +528,10 @@ class _AppShellState extends ConsumerState<AppShell>
             : V3RoutinesPage.push(context),
       );
     }
+    if (shouldPushV3Todo && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(V3TodoPage.push(context, onSelectNavPlace: _handleV3PlaceSelect));
+    }
     if (shouldPushLegacyLoans && mounted) {
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(builder: (_) => const EmiTrackerScreen()),
@@ -576,7 +584,6 @@ class _AppShellState extends ConsumerState<AppShell>
   Widget? _buildV3DeepLinkOverride() {
     return switch (_v3DeepLinkDestination) {
       'commitments' => const SubscriptionsScreen(),
-      'todo' => const ListsScreen(),
       _ => null,
     };
   }
@@ -762,8 +769,8 @@ class _AppShellState extends ConsumerState<AppShell>
         }
 
         if (isV3Shell) {
-          // V3.8b: a More page shown through a deep link (v2 Lists until
-          // V3.8c) steps back to More, then More steps back to Home.
+          // V3.8b: a More page shown through a deep link steps back to More,
+          // then More steps back to Home (V3.8c pushes To-do instead).
           if (_v3Place == V3NavPlace.more && _v3DeepLinkDestination != null) {
             _handleV3PlaceSelect(V3NavPlace.more);
             return;
