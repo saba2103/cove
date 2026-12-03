@@ -17,6 +17,7 @@ import 'time_format.dart';
 import 'time_occurrences.dart' show isoDate;
 import 'time_page_data.dart';
 import 'time_page_providers.dart';
+import 'calendar/v3_calendar_day_page.dart';
 import 'v3_time_stub_page.dart';
 
 /// How long the routine tick keeps its Undo (`V3.7c` item 4).
@@ -149,10 +150,10 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
   void _openCalendar(BuildContext context) {
     if (widget.onOpenCalendar != null) return widget.onOpenCalendar!();
     unawaited(
-      V3TimeStubPage.pushCalendar(
+      V3CalendarDayPage.push(
         context,
-        selectedDate: widget.selectedCalendarDate,
-        onSelectedDateChanged: widget.onSelectedCalendarDateChanged,
+        day: widget.selectedCalendarDate,
+        onDayChanged: widget.onSelectedCalendarDateChanged,
       ),
     );
   }

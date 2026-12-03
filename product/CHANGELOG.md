@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7d`): the Calendar Day page and who is shown (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Calendar opens on the Day page: the weekday and "21 Oct · today", a who pill (Both, You, Ancy) with its Show menu, Day / Week / Month (Week and Month still open the v2 views), and a week strip with dots for plans, big days and payments due. Tap a date to move to it; swipe the strip to move a week.
+    - "All day" shows the next big day ("Riya's birthday is on Friday", "is today"), weekly habit rings ("Cook at home, 2 of 5 this week"), untimed habits and what was spent that day (yours or Ancy's when one of you is shown). Each row opens its place.
+    - "Rest of today" gives the free time left in one figure with "free together, in 2 gaps", tomorrow's free time, a free and busy strip, and, with one person shown, when the other is free. A past day says what it was ("3 plans, 1 habit done"), never a score.
+    - "Schedule" has the chips Plans, Habits, Routine and Birthdays & anniversaries (kept on this phone), "Earlier today" that folds the morning away on today, and the hour grid: plans as tinted cards (grey for one person), routines hatched with their times, habits as circles (ticked, a weekly ring, or empty), the burnt "now" line, and overlapping cards side by side.
+    - "Fill the gaps" lists small jobs that fit your free time; + puts one in the first free gap as your plan, with Undo for 5 seconds.
+    - The who choice changes everything on the page and is remembered per person on this phone.
+  - *Under the Hood*:
+    - `lib/v3/time/calendar/`: `calendar_day_data.dart` (pure day model, week strip, chips, past-day line), `calendar_providers.dart` (who and chips on this phone via SharedPreferences, spends and bills sources, `V3GapPlanWriter` over `CalendarController`), `calendar_timeline.dart` (layout of side-by-side cards, hatch, habit marks), `v3_calendar_day_page.dart`. The Time page's Calendar row opens it.
+    - `V3FreeStrip` gains a `busy` slot, custom axis marks and a public legend item. New tokens: `color.planTint`, `color.planSolo`, `radius.event`, type `monoFree` and `monoDate`, sizes for the who menu, chip swatch and gap rows.
+    - Tests: `test/v3/time/v3_calendar_day_page_test.dart` (20), goldens `v3_calendar_day_{both,you,plans_only,earlier_open}` at 320/411/840.
 - **Phase 7 (`V3.7c`): the Time page (`Dec 3, 2026`)**:
   - *Outcome*:
     - The Time tab is the new Time page: the date and your photo (Profile and settings), "Next up" with how long until it, today as a strip of plans, routines and free time together with "Free together at 8:00 and 9:30.", today's routines with a circle to tick each one done (Undo for 5 seconds), and doors to Calendar, Routines and Habits.

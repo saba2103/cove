@@ -20,7 +20,13 @@ enum V3TimeSlotKind {
 
   /// Window where both partners are free together (`27dp` in [V3Colors.good]).
   freeTogether,
+
+  /// Busy on the Calendar Day strip (`20dp` in [V3Colors.ghost]; 486:26490).
+  busy,
 }
+
+/// An axis label at [fraction] (0 is the first slot, 1 the last).
+typedef V3FreeStripMark = ({double fraction, String label});
 
 /// Full-day `6 AM` to `11 PM` vertical tick strip (`Cove · Time` `486:26276` ->
 /// `486:26294` and `Calendar · Day` `486:26489`) encoding `plans` ([V3Colors.ink]),
@@ -54,6 +60,10 @@ class V3FreeStrip extends StatelessWidget {
   /// Optional explicit screen-reader summary.
   final String? semanticLabel;
 
+  /// Axis labels that replace the default hour marks (Calendar Day: `7`,
+  /// `8`, `9`, `10 PM`; 486:26539).
+  final List<V3FreeStripMark>? axisMarks;
+
   const V3FreeStrip({
     super.key,
     required this.slots,
@@ -65,6 +75,7 @@ class V3FreeStrip extends StatelessWidget {
     this.showAxisLabels = true,
     this.showLegend = false,
     this.semanticLabel,
+    this.axisMarks,
   }) : assert(endHour > startHour, 'endHour must be greater than startHour');
 
   static String _formatHour(int hour24, {required bool withMeridiem}) {
@@ -107,17 +118,17 @@ class V3FreeStrip extends StatelessWidget {
         case V3TimeSlotKind.freeTogether:
           freeCount++;
         case V3TimeSlotKind.quiet:
+        case V3TimeSlotKind.busy:
           break;
       }
     }
-    final nowClause =
-        nowIndex != null ? ', now at ${_formatNowClock()}' : '';
+    final nowClause = nowIndex != null ? ', now at ${_formatNowClock()}' : '';
     return 'Day timeline from $startStr to $endStr: $planCount plans, $routineCount routines, $freeCount free together$nowClause';
   }
 
   @override
   Widget build(BuildContext context) {
-    final axisMarks = _buildAxisMarks();
+    final axisMarks = this.axisMarks ?? _buildAxisMarks();
     return Semantics(
       container: true,
       label: semanticLabel ?? _defaultSemanticLabel(),
@@ -147,11 +158,7 @@ class V3FreeStrip extends StatelessWidget {
               ),
               if (showAxisLabels && axisMarks.isNotEmpty) ...[
                 const SizedBox(height: V3Space.xs),
-                _FreeStripAxisRow(
-                  marks: axisMarks,
-                  startHour: startHour,
-                  endHour: endHour,
-                ),
+                _FreeStripAxisRow(marks: axisMarks),
               ],
               if (showLegend) ...[
                 const SizedBox(height: V3Space.sm),
@@ -159,17 +166,23 @@ class V3FreeStrip extends StatelessWidget {
                   spacing: V3Space.cardPadding,
                   runSpacing: V3Space.navPadding,
                   children: [
-                    const _LegendItem(color: V3Colors.ink, label: 'Plans'),
-                    const _LegendItem(
+                    const V3FreeStripLegendItem(
+                      color: V3Colors.ink,
+                      label: 'Plans',
+                    ),
+                    const V3FreeStripLegendItem(
                       color: V3Colors.graphite,
                       label: 'Routines',
                     ),
-                    const _LegendItem(
+                    const V3FreeStripLegendItem(
                       color: V3Colors.good,
                       label: 'Free together',
                     ),
                     if (nowIndex != null)
-                      const _LegendItem(color: V3Colors.burnt, label: 'Now'),
+                      const V3FreeStripLegendItem(
+                        color: V3Colors.burnt,
+                        label: 'Now',
+                      ),
                   ],
                 ),
               ],
@@ -180,29 +193,23 @@ class V3FreeStrip extends StatelessWidget {
     );
   }
 
-  List<(int, String)> _buildAxisMarks() {
-    final marks = <(int, String)>[(startHour, _formatHour(startHour, withMeridiem: true))];
-    if (startHour < 12 && endHour > 12) {
-      marks.add((12, '12'));
-    }
-    if (startHour < 18 && endHour > 18) {
-      marks.add((18, '6 PM'));
-    }
-    marks.add((endHour, _formatHour(endHour, withMeridiem: true)));
-    return marks;
+  List<V3FreeStripMark> _buildAxisMarks() {
+    final span = math.max(1, endHour - startHour);
+    V3FreeStripMark at(int hour, String label) =>
+        (fraction: (hour - startHour) / span, label: label);
+    return <V3FreeStripMark>[
+      at(startHour, _formatHour(startHour, withMeridiem: true)),
+      if (startHour < 12 && endHour > 12) at(12, '12'),
+      if (startHour < 18 && endHour > 18) at(18, '6 PM'),
+      at(endHour, _formatHour(endHour, withMeridiem: true)),
+    ];
   }
 }
 
 class _FreeStripAxisRow extends StatelessWidget {
-  final List<(int, String)> marks;
-  final int startHour;
-  final int endHour;
+  final List<V3FreeStripMark> marks;
 
-  const _FreeStripAxisRow({
-    required this.marks,
-    required this.startHour,
-    required this.endHour,
-  });
+  const _FreeStripAxisRow({required this.marks});
 
   @override
   Widget build(BuildContext context) {
@@ -220,8 +227,6 @@ class _FreeStripAxisRow extends StatelessWidget {
           size: Size(width, rowHeight),
           painter: _FreeStripAxisPainter(
             marks: marks,
-            startHour: startHour,
-            endHour: endHour,
             style: style,
             textScaler: textScaler,
             textDirection: textDirection,
@@ -233,17 +238,13 @@ class _FreeStripAxisRow extends StatelessWidget {
 }
 
 class _FreeStripAxisPainter extends CustomPainter {
-  final List<(int, String)> marks;
-  final int startHour;
-  final int endHour;
+  final List<V3FreeStripMark> marks;
   final TextStyle style;
   final TextScaler textScaler;
   final TextDirection textDirection;
 
   const _FreeStripAxisPainter({
     required this.marks,
-    required this.startHour,
-    required this.endHour,
     required this.style,
     required this.textScaler,
     required this.textDirection,
@@ -251,11 +252,10 @@ class _FreeStripAxisPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final span = math.max(1, endHour - startHour);
     final painters = [
-      for (final (_, text) in marks)
+      for (final m in marks)
         TextPainter(
-          text: TextSpan(text: text, style: style),
+          text: TextSpan(text: m.label, style: style),
           textDirection: textDirection,
           textScaler: textScaler,
           maxLines: 1,
@@ -269,21 +269,22 @@ class _FreeStripAxisPainter extends CustomPainter {
     var prevRight = -double.infinity;
 
     for (var i = 0; i < marks.length; i++) {
-      final hour = marks[i].$1;
       final tp = painters[i];
       final isLast = i == marks.length - 1;
-      final fraction = ((hour - startHour) / span).clamp(0.0, 1.0);
+      final fraction = marks[i].fraction.clamp(0.0, 1.0);
       final double left;
-      if (i == 0) {
+      if (i == 0 && fraction == 0.0) {
         left = 0.0;
-      } else if (isLast) {
+      } else if (isLast && fraction == 1.0) {
         left = lastLeft;
       } else {
-        left = (fraction * size.width - tp.width / 2.0)
-            .clamp(0.0, math.max(0.0, size.width - tp.width));
+        left = (fraction * size.width - tp.width / 2.0).clamp(
+          0.0,
+          math.max(0.0, size.width - tp.width),
+        );
       }
 
-      if (!isLast &&
+      if (!(isLast && fraction == 1.0) &&
           i != 0 &&
           (left < prevRight + V3Space.xs ||
               left + tp.width + V3Space.xs > lastLeft)) {
@@ -297,19 +298,19 @@ class _FreeStripAxisPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _FreeStripAxisPainter oldDelegate) {
     return oldDelegate.marks != marks ||
-        oldDelegate.startHour != startHour ||
-        oldDelegate.endHour != endHour ||
         oldDelegate.style != style ||
         oldDelegate.textScaler != textScaler ||
         oldDelegate.textDirection != textDirection;
   }
 }
 
-class _LegendItem extends StatelessWidget {
+/// One key entry under a free strip: a short bar and its word.
+class V3FreeStripLegendItem extends StatelessWidget {
   final Color color;
   final String label;
 
-  const _LegendItem({
+  const V3FreeStripLegendItem({
+    super.key,
     required this.color,
     required this.label,
   });
@@ -370,42 +371,49 @@ class _V3FreeStripPainter extends CustomPainter {
       final (double heightRatio, Color color, double strokeW) = isNow
           ? (1.0, V3Colors.burnt, V3Size.arcTrackStroke)
           : isPast
-              ? (
-                  switch (slots[i]) {
-                    V3TimeSlotKind.plan => 20.0 / 34.0,
-                    V3TimeSlotKind.freeTogether => 20.0 / 34.0,
-                    V3TimeSlotKind.routine => 20.0 / 34.0,
-                    V3TimeSlotKind.quiet => 14.0 / 34.0,
-                  },
-                  V3Colors.ghost,
-                  V3Size.hairline,
-                )
-              : switch (slots[i]) {
-                  V3TimeSlotKind.plan => (
-                    30.0 / 34.0,
-                    V3Colors.ink,
-                    V3Size.iconStroke,
-                  ),
-                  V3TimeSlotKind.freeTogether => (
-                    27.0 / 34.0,
-                    V3Colors.good,
-                    V3Size.iconStroke,
-                  ),
-                  V3TimeSlotKind.routine => (
-                    20.0 / 34.0,
-                    V3Colors.graphite,
-                    V3Size.iconStroke,
-                  ),
-                  V3TimeSlotKind.quiet => (
-                    14.0 / 34.0,
-                    V3Colors.ghost,
-                    V3Size.hairline,
-                  ),
-                };
+          ? (
+              switch (slots[i]) {
+                V3TimeSlotKind.plan => 20.0 / 34.0,
+                V3TimeSlotKind.freeTogether => 20.0 / 34.0,
+                V3TimeSlotKind.routine => 20.0 / 34.0,
+                V3TimeSlotKind.quiet => 14.0 / 34.0,
+                V3TimeSlotKind.busy => 20.0 / 34.0,
+              },
+              V3Colors.ghost,
+              V3Size.hairline,
+            )
+          : switch (slots[i]) {
+              V3TimeSlotKind.plan => (
+                30.0 / 34.0,
+                V3Colors.ink,
+                V3Size.iconStroke,
+              ),
+              V3TimeSlotKind.freeTogether => (
+                27.0 / 34.0,
+                V3Colors.good,
+                V3Size.iconStroke,
+              ),
+              V3TimeSlotKind.routine => (
+                20.0 / 34.0,
+                V3Colors.graphite,
+                V3Size.iconStroke,
+              ),
+              V3TimeSlotKind.quiet => (
+                14.0 / 34.0,
+                V3Colors.ghost,
+                V3Size.hairline,
+              ),
+              V3TimeSlotKind.busy => (
+                20.0 / 34.0,
+                V3Colors.ghost,
+                V3Size.iconStroke,
+              ),
+            };
 
       // Compress stroke width slightly if hundreds of slots sit on a 320dp screen.
-      final effectiveStroke =
-          n > 1 ? math.min(strokeW, math.max(0.8, step * 0.65)) : strokeW;
+      final effectiveStroke = n > 1
+          ? math.min(strokeW, math.max(0.8, step * 0.65))
+          : strokeW;
       final barHeight = size.height * heightRatio * progress;
       if (barHeight <= 0.0) continue;
 

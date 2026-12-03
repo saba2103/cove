@@ -74,6 +74,12 @@ abstract final class V3Text {
 
   static const TextStyle monoAmount = V3TypeTokens.monoAmount;
 
+  /// Calendar Day free-together figure — SpaceMonoCove Regular `72`, tracking `-6%`.
+  static const TextStyle monoFree = V3TypeTokens.monoFree;
+
+  /// Calendar week strip date — SpaceMonoCove Regular `22/24`.
+  static const TextStyle monoDate = V3TypeTokens.monoDate;
+
   /// Compact Spends ranked/stat amounts — SpaceMonoCove SemiBold `15/20`, `-2%` tracking (`486:8511`).
   static const TextStyle monoRow = V3TypeTokens.monoRow;
 
@@ -103,6 +109,8 @@ abstract final class V3Text {
     'monoAmountInput': monoAmountInput,
     'monoClock': monoClock,
     'monoAmount': monoAmount,
+    'monoFree': monoFree,
+    'monoDate': monoDate,
     'monoRow': monoRow,
     'monoCaps': monoCaps,
     'monoSmall': monoSmall,

@@ -26,6 +26,8 @@
     "paper":      {"$type":"color","$value":"#ffffff","$description":"White card, floating bar surface, secondary button fill, and white text on ink (18.88:1) or burnt (5.64:1)."},
     "burnt":      {"$type":"color","$value":"#b3430f","$description":"Primary action fill, over-budget / missed-payment accent, and burnt card surface (4.60:1 on bg; white text 5.64:1)."},
     "goodTint":   {"$type":"color","$value":"#eef4ea","$description":"Soft celebration green wash for good-tint widget cards (e.g. Bills all paid)."},
+    "planTint":   {"$type":"color","$value":"#e3d4c5","$description":"Calendar plan card for both of you (prototype --event; 486:26685). Ink text 13.0:1."},
+    "planSolo":   {"$type":"color","$value":"#dbdbdb","$description":"Calendar plan card for one person (prototype --past; 486:27468). Ink 12.4:1, graphite 4.7:1."},
     "burntTint":  {"$type":"color","$value":"#f3e7e1","$description":"Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1)."},
     "scrim":      {"$type":"color","$value":"#1111116B","$description":"42% ink dim backdrop behind bottom sheets and modal overlays."},
     "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."}
@@ -77,6 +79,7 @@
     "swatch":        {"$type":"dimension","$value":"3dp","$description":"12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843)."},
     "candle":        {"$type":"dimension","$value":"3.5dp","$description":"Half-width stadium radius of 7dp V3Candles bars (486:11130)."},
     "timeBubble":    {"$type":"dimension","$value":"7dp","$description":"Corner radius of the dark ink time bubble in V3TimeStrip (486:11085)."},
+    "event":         {"$type":"dimension","$value":"10dp","$description":"Calendar Day plan, routine and habit cards (prototype .evt; 486:26685)."},
     "calendarCell":  {"$type":"dimension","$value":"9dp","$description":"Daily spend calendar day cell corner radius (486:13666)."},
     "todayPill":     {"$type":"dimension","$value":"11dp","$description":"Stadium radius of the 22dp dark ink Today pill in V3GrowthBars (486:10847)."},
     "iconPlate":     {"$type":"dimension","$value":"12dp","$description":"Leading 40dp/36dp rounded-square icon plate (486:11963, 486:8109)."},
@@ -116,6 +119,11 @@
   },
 
   "size": {
+    "whoPillLabelMinWidth": {"$type":"dimension","$value":"360dp","$description":"Below this screen width the Calendar who pill shows only its avatars, so the weekday title stays on one line."},
+    "whoMenuWidth":        {"$type":"dimension","$value":"220dp","$description":"Calendar Who menu card width (486:28780)."},
+    "chipSwatchWidth":     {"$type":"dimension","$value":"14dp","$description":"Leading swatch in the Calendar Schedule chips (486:26559)."},
+    "gapRowHeight":        {"$type":"dimension","$value":"57dp","$description":"Fill the gaps row height (486:26905)."},
+    "gapDurationWidth":    {"$type":"dimension","$value":"48dp","$description":"Fill the gaps duration column (486:26906)."},
     "hairline":            {"$type":"dimension","$value":"1dp","$description":"1dp hairline rules and vertical tick-bar strokes."},
     "iconStroke":          {"$type":"dimension","$value":"1.5dp","$description":"Code-drawn icon stroke width and selected chip border (486:14110)."},
     "avatarRing":          {"$type":"dimension","$value":"2dp","$description":"Overlap ring separating stacked avatars (486:11467)."},
@@ -238,6 +246,8 @@
     "monoBig":    {"$type":"typography","$value":{"family":"mono","size":44,"weight":500,"lineHeight":52,"letterSpacing":-0.04},"$description":"Big mono readout (SpaceMonoCove Medium 44, tracking -1.76dp; U+20B9 rendered at 50%; 486:11301)."},
     "monoAmountInput": {"$type":"typography","$value":{"family":"mono","size":64,"weight":400,"lineHeight":76,"letterSpacing":-0.05},"$description":"Add-sheet hero keypad amount figure (SpaceMonoCove Regular 64, tracking -3.20dp; U+20B9 rendered at 50%; 486:15482, 486:15873)."},
     "monoClock":  {"$type":"typography","$value":{"family":"mono","size":60,"weight":400,"lineHeight":60,"letterSpacing":-0.06},"$description":"Time page next-up clock (SpaceMonoCove Regular 60/60, tracking -6%; 486:26286, prototype .w2-clock)."},
+    "monoFree":   {"$type":"typography","$value":{"family":"mono","size":72,"weight":400,"lineHeight":68,"letterSpacing":-0.06},"$description":"Calendar Day free-together figure (SpaceMonoCove Regular 72, tracking -6%; 486:26485, prototype 72px)."},
+    "monoDate":   {"$type":"typography","$value":{"family":"mono","size":22,"weight":400,"lineHeight":24,"letterSpacing":-0.02},"$description":"Calendar week strip date (SpaceMonoCove Regular 22/24; 486:26417, prototype .wn)."},
     "monoAmount": {"$type":"typography","$value":{"family":"mono","size":17,"weight":400,"lineHeight":20,"letterSpacing":-0.02},"$description":"Standard Row trailing amount (SpaceMonoCove Regular 17/20, -2% tracking; 486:7986, 486:13524, handoff rowAmount)."},
     "monoRow":    {"$type":"typography","$value":{"family":"mono","size":15,"weight":600,"lineHeight":20,"letterSpacing":-0.02},"$description":"Compact Spends ranked/stat amounts (SpaceMonoCove SemiBold 15/20, -2% tracking; 486:8511)."},
     "monoCaps":   {"$type":"typography","$value":{"family":"mono","size":12,"weight":700,"lineHeight":16,"letterSpacing":0.07,"upper":true},"$description":"Bold mono uppercase caption (snapped from Figma 10.5 to 12 floor, SpaceMonoCove Bold, +7% tracking)."},

@@ -33,6 +33,10 @@ abstract final class V3Colors {
   static const Color burnt = Color(0xFFB3430F);
   /// Soft celebration green wash for good-tint widget cards (e.g. Bills all paid).
   static const Color goodTint = Color(0xFFEEF4EA);
+  /// Calendar plan card for both of you (prototype --event; 486:26685). Ink text 13.0:1.
+  static const Color planTint = Color(0xFFE3D4C5);
+  /// Calendar plan card for one person (prototype --past; 486:27468). Ink 12.4:1, graphite 4.7:1.
+  static const Color planSolo = Color(0xFFDBDBDB);
   /// Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1).
   static const Color burntTint = Color(0xFFF3E7E1);
   /// 42% ink dim backdrop behind bottom sheets and modal overlays.
@@ -121,6 +125,8 @@ abstract final class V3Radius {
   static const double candle = 3.5;
   /// Corner radius of the dark ink time bubble in V3TimeStrip (486:11085).
   static const double timeBubble = 7.0;
+  /// Calendar Day plan, routine and habit cards (prototype .evt; 486:26685).
+  static const double event = 10.0;
   /// Daily spend calendar day cell corner radius (486:13666).
   static const double calendarCell = 9.0;
   /// Stadium radius of the 22dp dark ink Today pill in V3GrowthBars (486:10847).
@@ -190,6 +196,16 @@ abstract final class V3Space {
 
 /// Light-only device-scale tokens from design/tokens.v3.json (size).
 abstract final class V3Size {
+  /// Below this screen width the Calendar who pill shows only its avatars, so the weekday title stays on one line.
+  static const double whoPillLabelMinWidth = 360.0;
+  /// Calendar Who menu card width (486:28780).
+  static const double whoMenuWidth = 220.0;
+  /// Leading swatch in the Calendar Schedule chips (486:26559).
+  static const double chipSwatchWidth = 14.0;
+  /// Fill the gaps row height (486:26905).
+  static const double gapRowHeight = 57.0;
+  /// Fill the gaps duration column (486:26906).
+  static const double gapDurationWidth = 48.0;
   /// 1dp hairline rules and vertical tick-bar strokes.
   static const double hairline = 1.0;
   /// Code-drawn icon stroke width and selected chip border (486:14110).
@@ -523,6 +539,24 @@ abstract final class V3TypeTokens {
     fontWeight: FontWeight.w400,
     height: 1.0,
     letterSpacing: -3.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Calendar Day free-together figure (SpaceMonoCove Regular 72, tracking -6%; 486:26485, prototype 72px).
+  static const TextStyle monoFree = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 72.0,
+    fontWeight: FontWeight.w400,
+    height: 0.944444,
+    letterSpacing: -4.32,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Calendar week strip date (SpaceMonoCove Regular 22/24; 486:26417, prototype .wn).
+  static const TextStyle monoDate = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 22.0,
+    fontWeight: FontWeight.w400,
+    height: 1.090909,
+    letterSpacing: -0.44,
     fontFeatures: [FontFeature.tabularFigures()],
   );
   /// Standard Row trailing amount (SpaceMonoCove Regular 17/20, -2% tracking; 486:7986, 486:13524, handoff rowAmount).
