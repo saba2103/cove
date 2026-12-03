@@ -20,7 +20,6 @@ class FakeTimeSheetWriter implements V3TimeSheetWriter {
   final List<({LocalRoutineEvent routine, String? daysJson})> routines = [];
   final List<({String id, String date, String by})> skips = [];
   final List<({String id, String date})> unskips = [];
-  final List<({String id, String to, DateTime start})> asks = [];
 
   @override
   Future<void> updatePlan(LocalCalendarEvent plan) async => plans.add(plan);
@@ -50,18 +49,6 @@ class FakeTimeSheetWriter implements V3TimeSheetWriter {
     required String routineEventId,
     required String date,
   }) async => unskips.add((id: routineEventId, date: date));
-
-  @override
-  Future<String> askHandoverTonight({
-    required String routineEventId,
-    required String fromMember,
-    required String toMember,
-    required DateTime proposedStart,
-    required DateTime proposedEnd,
-  }) async {
-    asks.add((id: routineEventId, to: toMember, start: proposedStart));
-    return 'ask_1';
-  }
 }
 
 /// Records "Done for today".

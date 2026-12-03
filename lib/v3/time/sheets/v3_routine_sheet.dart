@@ -9,6 +9,7 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../calendar/calendar_day_data.dart' show CalendarParsed;
+import '../handover/v3_hand_over_sheet.dart';
 import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
@@ -62,8 +63,7 @@ class V3RoutineSheet extends ConsumerStatefulWidget {
   /// "Edit routine"; the routine form (V3.7i) when null.
   final void Function(BuildContext context, String routineEventId)? onEdit;
 
-  /// "Ask Ancy" / "Can you take this?" (Hand it over is V3.7j); until then
-  /// the ask is made for "Just tonight" straight away.
+  /// "Ask Ancy" / "Can you take this?"; Hand it over (V3.7j) when null.
   final void Function(BuildContext context, String routineEventId)? onHandOver;
 
   const V3RoutineSheet({
@@ -241,28 +241,16 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
     if (widget.onHandOver != null) {
       return widget.onHandOver!(context, e.id);
     }
-    // Until Hand it over (V3.7j): ask for "Just tonight" straight away.
-    final writer = _writer;
+    // Hand it over (V3.7j): the sheet asks for tonight or from now on.
+    final nav = Navigator.of(context);
     final host = widget.pageToastHost;
-    Navigator.of(context).pop();
-    DateTime at(int minutes) => zone.toInstant(
-      DateTime.utc(
-        day.year,
-        day.month,
-        day.day,
-      ).add(Duration(minutes: minutes)),
-    );
-    final len = e.endMinutes > e.startMinutes
-        ? e.endMinutes - e.startMinutes
-        : e.endMinutes + 1440 - e.startMinutes;
-    await writer.askHandoverTonight(
+    nav.pop();
+    await V3HandOverSheet.show(
+      nav.context,
       routineEventId: e.id,
-      fromMember: people.viewerId,
-      toMember: people.partnerId!,
-      proposedStart: at(e.startMinutes),
-      proposedEnd: at(e.startMinutes + len),
+      day: day,
+      toastHost: host,
     );
-    showTimeSheetToast(host, 'Asked ${people.partnerName} to take it tonight');
   }
 
   void _edit(String id) {

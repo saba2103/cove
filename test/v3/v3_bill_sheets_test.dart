@@ -25,6 +25,7 @@ import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
+import 'package:cove/v3/time/time_bought/v3_time_bought_card.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -1205,6 +1206,109 @@ void main() {
           expect(size.height, greaterThanOrEqualTo(48.0));
         }
       }
+      await _teardownLiveApp(tester, harness);
+    });
+  });
+
+  group('7. Time bought on a bill (V3.7j items 3, 4)', () {
+    Future<void> openEdit(WidgetTester tester, _LiveBillsHarness h) async {
+      final cook = (await h.db.getSubscriptionById('u9'))!;
+      await tester.tap(find.byKey(const ValueKey<String>('open_cook')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
+      expect(cook.id, 'u9');
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await _scrollSheetTo(tester, find.byKey(V3BillSheet.saveButtonKey));
+      await tester.tap(find.byKey(V3BillSheet.saveButtonKey));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'Buys time with the hint chip saves the hours, shows the card, and '
+        'clearing them removes it; other fields stay as they were',
+        (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: true);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1200),
+          home: Consumer(
+            builder: (context, ref, _) => Center(
+              child: TextButton(
+                key: const ValueKey<String>('open_cook'),
+                onPressed: () async {
+                  final row = await ref
+                      .read(appDatabaseProvider)
+                      .getSubscriptionById('u9');
+                  if (!context.mounted) return;
+                  await V3BillSheet.showEdit(
+                    context: context,
+                    subscription: row!,
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        final before = (await harness.db.getSubscriptionById('u9'))!;
+        expect(before.timeBoughtMinutesPerMonth, isNull);
+
+        // No hours yet: no card, Buys time off.
+        await openEdit(tester, harness);
+        expect(find.byKey(V3TimeBoughtCard.cardKey), findsNothing);
+        await _scrollSheetTo(tester, find.byKey(V3BuysTimeField.switchKey));
+        await tester.tap(find.byKey(V3BuysTimeField.switchKey));
+        await tester.pumpAndSettle();
+        await _scrollSheetTo(tester, find.byKey(V3BuysTimeField.hintKey(22)));
+        await tester.tap(find.byKey(V3BuysTimeField.hintKey(22)));
+        await tester.pumpAndSettle();
+        await save(tester);
+        final saved = (await harness.db.getSubscriptionById('u9'))!;
+        expect(saved.timeBoughtMinutesPerMonth, 22 * 60);
+        expect(saved.amount, before.amount);
+        expect(saved.whoPays, before.whoPays);
+
+        // Reopen: the card, "both" because the bill is shared.
+        await openEdit(tester, harness);
+        expect(find.byKey(V3TimeBoughtCard.cardKey), findsOneWidget);
+        expect(
+          find.textContaining(
+            'About 22 hours a month, back to you both.',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+
+        // Clear the hours: the card goes everywhere.
+        await _scrollSheetTo(tester, find.byKey(V3BuysTimeField.hoursKey));
+        await tester.enterText(find.byKey(V3BuysTimeField.hoursKey), '');
+        await tester.pumpAndSettle();
+        await save(tester);
+        expect(
+          (await harness.db.getSubscriptionById('u9'))!
+              .timeBoughtMinutesPerMonth,
+          isNull,
+        );
+        await openEdit(tester, harness);
+        expect(find.byKey(V3TimeBoughtCard.cardKey), findsNothing);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('subscriptions never get the Buys time row', (tester) async {
+      final harness = await _LiveBillsHarness.create();
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          home: const V3BillSheet(initialKind: CommitmentKind.subscription),
+        );
+        expect(find.byKey(V3BuysTimeField.switchKey), findsNothing);
+      });
       await _teardownLiveApp(tester, harness);
     });
   });

@@ -7,6 +7,7 @@ import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart' show V3TimePeople;
 import '../calendar/calendar_day_data.dart' show CalendarParsed, monthShort;
+import '../sheets/time_sheet_data.dart' show routineFrequencyLabel;
 
 // Asks (`V3.7h`): "Ancy asked you", "Ask Ancy" from a clash, and the
 // hand-over asks that V3.7j's sheet creates. Pure Dart: providers pass rows in.
@@ -235,12 +236,21 @@ V3AskCardData? computeAskCard({
       words = V3AskFreeWords.bothFree;
     }
   }
+  String? when = start == null ? null : askWhenLabel(start, zone);
+  if (when == null && type == V3AskType.handover) {
+    // "From now on" (V3.7j): no one date, so when it runs (`Every day · 9 PM`).
+    for (final r in parsed.routines) {
+      if (r.id == ask.subjectId) {
+        when = '${routineFrequencyLabel(r)} · ${formatClock(r.startMinute)}';
+      }
+    }
+  }
   return V3AskCardData(
     ask: ask,
     type: type,
     label: '${name.toUpperCase()} ASKED YOU',
     title: title,
-    when: start == null ? null : askWhenLabel(start, zone),
+    when: when,
     freeWords: words,
     busyWith: busyWith,
   );

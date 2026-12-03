@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7j`): hand it over and time bought (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - "Can you take this?" on a routine sheet (and "Ask Ancy" on the calendar's routine sheet) opens Hand it over: "HAND IT OVER", "Can you take this?", the routine with "Every day · 9:00 PM" and its owner, "ASK ANCY FOR" Just tonight or From now on, "It comes back to you tomorrow." / "It becomes Ancy's if she says yes.", and "Ask Ancy". Ancy sees "ANCY ASKED YOU" with the routine, when, "I'm in" and "Not this time". A Just tonight yes makes it hers for that night only; a From now on yes makes it hers for good; either way you are told. Until she answers it stays yours and keeps reminding you.
+    - The Routines page ends with "Time bought" when a bill buys time: "40h back every month, for ₹16,500 a month", one row per bill ("House help ₹9,000, About 18 hours a month") that opens the bill, and "Paying for time is money well spent." With no such bill the block is left out. "Tap one to hand it over. Owners get the reminders." closes the page.
+    - Bills have a "Buys time" row in the bill form and edit sheet, then "About how many hours a month?" with a "22 hours" hint for a cook and "18 hours" for house help. A bill that buys time shows the TIME BOUGHT card ("About 22 hours a month, back to you both.", "With the house help, ₹16,500 buys you 40 hours."). Clearing the hours removes the card and the line everywhere. Bills, the bank page and Money's totals do not change.
+  - *Under the Hood*:
+    - `lib/v3/time/handover/v3_hand_over_sheet.dart` (uses V3.7h's `V3AskWriter.askHandover`); the routine sheet opens it, replacing the V3.7f tonight-only stub (`V3TimeSheetWriter.askHandoverTonight` removed). A From now on ask's card shows the routine's frequency and time.
+    - `lib/v3/time/time_bought/`: `time_bought_words.dart` (pure: sum, names, card words, hints), `time_bought_providers.dart` (`v3TimeBoughtProvider` from the bill rows), `v3_time_bought_block.dart`, `v3_time_bought_card.dart` (card and `V3BuysTimeField`).
+    - `CommitmentsController.addCommitment`/`editCommitment` take `timeBoughtMinutesPerMonth` / `clearTimeBought`; edits keep the hours unless changed (they were dropped before). `encodeSubscriptionPayload` carries `time_bought_minutes_per_month`, so the hours and their clearing sync.
+    - No logging of amounts or hours (a test scans the new folders). Tests: `test/v3/time/v3_hand_over_and_time_bought_test.dart` (36), two live bill-sheet tests; goldens `v3_hand_it_over`, `v3_time_bought_block`, `v3_bill_sheet_time_bought` at 320/411/840; `v3_routines` now includes the block; bill form goldens gain the Buys time row. Rules: [`TIME_V3.md`](./TIME_V3.md).
 - **Phase 7 (`V3.7i`): routines (`Dec 3, 2026`)**:
   - *Outcome*:
     - "See all routines" and the Routines row on the Time page open the new Routines page: the back chevron, the round +, "Routines", "Jobs at home. One owner each, from noticing to done.", and the chips All, Yours, Ancy's, Together with live counts (they scroll sideways).

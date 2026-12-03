@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/v3/time/handover/v3_hand_over_sheet.dart';
 import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/sheets/time_sheet_writer.dart';
 import 'package:cove/v3/time/sheets/v3_plan_sheet.dart';
@@ -386,13 +387,11 @@ void main() {
       expect(writer.unskips.single, (id: 're_walk', date: '2026-10-21'));
     });
 
-    testWidgets('Ask Ancy makes a "Just tonight" handover ask', (tester) async {
-      final writer = FakeTimeSheetWriter();
-      await _openRoutine(tester, writer: writer);
+    testWidgets('Ask Ancy opens Hand it over', (tester) async {
+      await _openRoutine(tester, writer: FakeTimeSheetWriter());
       await _tap(tester, V3RoutineSheet.askKey);
-      expect(writer.asks.single.id, 're_walk');
-      expect(writer.asks.single.to, _ancy);
-      expect(find.text('Asked Ancy to take it tonight'), findsOneWidget);
+      expect(find.byKey(V3HandOverSheet.sheetKey), findsOneWidget);
+      expect(find.text('Can you take this?'), findsOneWidget);
     });
 
     testWidgets("Ancy's routine is read only and has no buttons", (

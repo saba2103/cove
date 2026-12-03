@@ -99,7 +99,7 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Cancel plan** asks once, then hides the plan and deletes it when the 5-second Undo runs out (pending-delete service).
 - **Free time back.** The free-together rule for today run without the plan or routine; the line gives the length of the free window that would hold it. It shows only for a plan or routine today that starts from 5 PM and has not ended, and only to someone who may change it. Plans for both and routines count both of you ("you both get"); a plan for one person counts that person ("you get").
 - **Skip tonight** records the date tapped as skipped (`routine_skip_set`), with Undo (`routine_skip_cleared`).
-- **Ask Ancy / Can you take this?** (until V3.7j) writes a waiting handover ask with scope "tonight" for the tapped date and toasts "Asked Ancy to take it tonight". Only on your own routines.
+- **Ask Ancy / Can you take this?** opens Hand it over (V3.7j). Only on your own routines.
 - **List variant** shows Done for today to anyone (a tick is the tapper's, as on the Time page), Can you take this? on your own, Edit routine to whoever may change it (the v2 Routines page until V3.7i passes `onEdit`).
 - **Repeats** on a routine edits the parent's weekdays and the frequency (seven days daily, otherwise some days; one day stays weekly if it was). A monthly routine shows "On the 1st" and is edited in the routine form.
 
@@ -129,3 +129,10 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Form.** Defaults (prototype): You, Every day, 9:00 PM, 15 min, Just you 10 min before. Some days keeps at least one day. Every week defaults to Saturday, Every month to the 1st; the 29th to 31st run on the last day of a shorter month (V3.7b rule). Together reminds both of you, so the Remind picker offers no choice for it.
 - **Stop, not delete.** "Stop this routine" sets `is_active` false (Undo sets it back); a stopped job leaves the page, the Time page, the calendar and the reminders, and its ticks and history stay.
 - **Reminders.** Each phone schedules only the next reminder of each job its person gets, looking 35 days ahead, and refreshes on the Routines page and on app resume. The owner that day gets it (both for Together), and everyone with `reminder_both`. Skipped and already-ticked days are passed over.
+
+## Hand it over and time bought (`V3.7j`)
+- **Hand it over** sends one `handover` ask. Just tonight carries the routine's start and end on the day the sheet was opened for (today from the Routines list) and goes stale at that start. From now on carries no time and never goes stale. Nothing changes until she says yes: tonight writes an owner override for that date (it returns by itself the next day), from now on changes `owner`. Reminders follow the owner of each day, so until she answers they stay with you.
+- **Time bought is a reading, not an amount.** Bills only (not subscriptions or loans) can carry `time_bought_minutes_per_month`, typed as whole hours. Empty or zero clears it. Active bills with hours count; the block and card sum their monthly cost (cycle-adjusted) and hours. No Money, Bills or bank total reads it.
+- **Hints** (22 hours for a name with "cook", 18 for "house help" or "maid") are chips the person taps; the field always starts empty.
+- **Card wording.** "back to you both." when the bill is shared (not private and paid by both); otherwise "back to you.". The "With the …" line shows only when other bills buy time too, and names them.
+- **Amounts** in the block and card are full (₹9,000, ₹16,500), as the frames show, so the block never mixes full and short.

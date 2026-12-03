@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../add/v3_inline_mono_text.dart';
+import '../../bills/v3_bill_sheets.dart' show openEditBill;
 import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
@@ -17,6 +18,8 @@ import '../sheets/v3_routine_sheet.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
 import '../time_page_providers.dart';
+import '../time_bought/time_bought_providers.dart';
+import '../time_bought/v3_time_bought_block.dart';
 import 'routine_reminder_sync.dart';
 import 'routines_data.dart';
 import 'v3_routine_form.dart';
@@ -24,8 +27,8 @@ import 'v3_routine_form.dart';
 /// The Routines page (`V3.7i`, Figma 486:31291): jobs at home, one owner
 /// each, grouped by how often they run, with the All / Yours / Ancy's /
 /// Together chips. A row opens the routine sheet's list variant (486:31426);
-/// the round + opens New routine (486:31760). The Time bought block is
-/// V3.7j.
+/// the round + opens New routine (486:31760). At the foot, the Time bought
+/// block (V3.7j) when a bill buys time.
 class V3RoutinesPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/time/routines';
   static const ValueKey<String> pageKey = ValueKey<String>('v3_routines_page');
@@ -52,6 +55,9 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_routines_group_${g.name}');
   static ValueKey<String> rowKey(String id) =>
       ValueKey<String>('v3_routines_row_$id');
+  static const ValueKey<String> handOverLineKey = ValueKey<String>(
+    'v3_routines_hand_over_line',
+  );
 
   final bool hasBottomNav;
   final RoutineFilter initialFilter;
@@ -188,6 +194,39 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
       content = data.isEmpty
           ? _Empty(onAdd: () => _add(context))
           : _body(context, data, people);
+      final bought = ref.watch(v3TimeBoughtProvider);
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          content,
+          if (!bought.isEmpty)
+            _sorted(
+              20,
+              Padding(
+                padding: const EdgeInsets.only(top: V3Space.lg),
+                child: V3TimeBoughtBlock(
+                  data: bought,
+                  onOpenBill: (id) => unawaited(
+                    openEditBill(context, id, toastHost: _toastHost(context)),
+                  ),
+                ),
+              ),
+            ),
+          if (!data.isEmpty)
+            _sorted(
+              21,
+              Padding(
+                padding: const EdgeInsets.only(top: V3Space.lg),
+                child: Text(
+                  'Tap one to hand it over. Owners get the reminders.',
+                  key: V3RoutinesPage.handOverLineKey,
+                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                ),
+              ),
+            ),
+        ],
+      );
     }
 
     return V3Scaffold(

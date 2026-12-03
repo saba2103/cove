@@ -37,14 +37,6 @@ abstract class V3TimeSheetWriter {
     required String date,
   });
 
-  /// Asks the partner to take a routine for one date ("Just tonight").
-  Future<String> askHandoverTonight({
-    required String routineEventId,
-    required String fromMember,
-    required String toMember,
-    required DateTime proposedStart,
-    required DateTime proposedEnd,
-  });
 }
 
 class _EmitTimeSheetWriter implements V3TimeSheetWriter {
@@ -60,9 +52,6 @@ class _EmitTimeSheetWriter implements V3TimeSheetWriter {
   Future<void> _emit(String type, Map<String, dynamic> payload) => ref.read(
     coveEmitActionProvider,
   )(eventType: type, payload: payload, targetHomeId: _home());
-
-  String _id(String prefix) =>
-      '$prefix-${clock.now().microsecondsSinceEpoch.toRadixString(36)}';
 
   @override
   Future<void> updatePlan(LocalCalendarEvent p) =>
@@ -117,36 +106,6 @@ class _EmitTimeSheetWriter implements V3TimeSheetWriter {
     'routine_event_id': routineEventId,
     'date': date,
   });
-
-  @override
-  Future<String> askHandoverTonight({
-    required String routineEventId,
-    required String fromMember,
-    required String toMember,
-    required DateTime proposedStart,
-    required DateTime proposedEnd,
-  }) async {
-    final id = _id('ask');
-    await _emit(
-      TimeEventTypes.askCreated,
-      TimePayloadCodec.encodeAsk(
-        LocalTimeAsk(
-          id: id,
-          homeId: _home(),
-          kind: 'handover',
-          subjectId: routineEventId,
-          fromMember: fromMember,
-          toMember: toMember,
-          scope: 'tonight',
-          proposedStart: proposedStart,
-          proposedEnd: proposedEnd,
-          status: 'waiting',
-          createdAt: clock.now().toUtc(),
-        ),
-      ),
-    );
-    return id;
-  }
 }
 
 /// The full `calendar_event_*` payload of [p], with its v20 fields.

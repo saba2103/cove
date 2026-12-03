@@ -248,6 +248,11 @@ CommitmentMarkedHow resolveEffectiveMarkedHow(LocalSubscription subscription) {
 }
 
 /// Resolves the effective [CommitmentWhoPays] of [subscription].
+/// Typed minutes a month a bill buys (`V3.7j`), or null when none or not a
+/// positive number.
+int? cleanTimeBoughtMinutes(int? minutes) =>
+    (minutes == null || minutes <= 0) ? null : minutes;
+
 CommitmentWhoPays resolveEffectiveWhoPays(
   LocalSubscription subscription, {
   String? homeCreatorId,
@@ -1406,6 +1411,8 @@ class CommitmentsController {
         'account_ref_cleared': true,
       'closed_at': sub.closedAt?.toUtc().toIso8601String(),
       'closed_how': sub.closedHow,
+      // Schema v20 (`V3.7j`): about how many minutes a month the bill buys.
+      'time_bought_minutes_per_month': sub.timeBoughtMinutesPerMonth,
       'updated_at': updatedAtUtc.toUtc().toIso8601String(),
       'updated_by': updatedBy,
       if (deletedPaymentDueOns.isNotEmpty)
@@ -1587,6 +1594,7 @@ class CommitmentsController {
     String? loanAccountLast4,
     String? orderNumber,
     DateTime? lastCheckedAt,
+    int? timeBoughtMinutesPerMonth,
     DateTime? nowOverride,
   }) async {
     if (!amount.isFinite || amount <= 0) {
@@ -1812,6 +1820,9 @@ class CommitmentsController {
       closedAt: isLoanAlreadyPaidOff ? nowUtc : null,
       closedHow:
           isLoanAlreadyPaidOff ? CommitmentClosedHow.paidOff.wireValue : null,
+      timeBoughtMinutesPerMonth: cleanTimeBoughtMinutes(
+        timeBoughtMinutesPerMonth,
+      ),
     );
 
     final inferredSpecs = (kind == CommitmentKind.loan &&
@@ -2099,6 +2110,8 @@ class CommitmentsController {
     DateTime? lastCheckedAt,
     bool clearLastAmount = false,
     bool reconcileInferredPayments = false,
+    int? timeBoughtMinutesPerMonth,
+    bool clearTimeBought = false,
     DateTime? nowOverride,
   }) async {
     final existing = await _db.getSubscriptionById(id);
@@ -2399,6 +2412,11 @@ class CommitmentsController {
               : existing.accountRef),
       closedAt: resolvedClosedAt,
       closedHow: resolvedClosedHow,
+      // V3.7j: the hours a bill buys are kept unless typed again or cleared.
+      timeBoughtMinutesPerMonth: clearTimeBought
+          ? null
+          : (cleanTimeBoughtMinutes(timeBoughtMinutesPerMonth) ??
+                existing.timeBoughtMinutesPerMonth),
     );
 
     await _applySubscriptionWrite(

@@ -32,6 +32,9 @@ import '../income/v3_income_pickers.dart'
         V3IncomeDangerTextButton,
         V3IncomeUnderlineTextField;
 import '../money/money_maths.dart';
+import '../time/time_bought/time_bought_providers.dart';
+import '../time/time_bought/time_bought_words.dart';
+import '../time/time_bought/v3_time_bought_card.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -397,6 +400,12 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
   CommitmentCustomSplit? _customSplit;
   late int _remindDaysBefore;
   late bool _isPrivate;
+  // V3.7j: "Buys time" and the typed hours a month.
+  late bool _buysTime;
+  late final TextEditingController _hoursController;
+  late final FocusNode _hoursFocusNode;
+  late bool _initialBuysTimeSnap;
+  late String _initialHoursSnap;
   String _customCategoryTyping = '';
   bool _busy = false;
 
@@ -425,6 +434,8 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     super.initState();
     _nameController = TextEditingController();
     _amountController = TextEditingController();
+    _hoursController = TextEditingController();
+    _hoursFocusNode = FocusNode();
     _applyInitialWidgetState();
     _nameFocusNode = FocusNode()..addListener(_onFocusChanged);
     _amountFocusNode = FocusNode()..addListener(_onFocusChanged);
@@ -486,6 +497,9 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
 
       _nameController.text = existing.name;
       _amountController.text = formatBillAmountForField(existing.amount);
+      final minutes = cleanTimeBoughtMinutes(existing.timeBoughtMinutesPerMonth);
+      _buysTime = minutes != null;
+      _hoursController.text = minutes == null ? '' : '${(minutes / 60).round()}';
     } else {
       _kind = widget.initialKind == CommitmentKind.subscription
           ? CommitmentKind.subscription
@@ -515,7 +529,11 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           draft != null && draft.rawAmount.trim().isNotEmpty
               ? formatBillPrefillAmount(draft.rawAmount)
               : '';
+      _buysTime = false;
+      _hoursController.text = '';
     }
+    _initialBuysTimeSnap = _buysTime;
+    _initialHoursSnap = _hoursController.text.trim();
 
     _initialKindSnap = _kind;
     _initialNameSnap = _nameController.text.trim();
@@ -540,6 +558,8 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
   void dispose() {
     _nameController.dispose();
     _amountController.dispose();
+    _hoursController.dispose();
+    _hoursFocusNode.dispose();
     _nameFocusNode
       ..removeListener(_onFocusChanged)
       ..dispose();
@@ -595,8 +615,18 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     if (_effectiveWhoPays(hasPartner) != initWho) return true;
     if (_customSplit != _initialCustomSplitSnap) return true;
     if (_remindDaysBefore != _initialRemindSnap) return true;
+    if (_buysTime != _initialBuysTimeSnap) return true;
+    if (_buysTime && _hoursController.text.trim() != _initialHoursSnap) {
+      return true;
+    }
     return false;
   }
+
+  /// The minutes a month to save: null when the bill buys no time.
+  int? get _timeBoughtMinutes => buysTimeMinutes(
+    on: _buysTime && canBuyTime(_kind),
+    typed: _hoursController.text,
+  );
 
   List<String> _buildCategories(List<String> persistedCustom) {
     final canonical = _kind == CommitmentKind.subscription
@@ -827,6 +857,8 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
               whoPays != CommitmentWhoPays.both || validation.validCustomSplit == null,
           remindDaysBefore: validation.clampedRemindDays,
           isPrivate: _isPrivate,
+          timeBoughtMinutesPerMonth: _timeBoughtMinutes,
+          clearTimeBought: _timeBoughtMinutes == null,
           nowOverride: now,
         );
 
@@ -864,6 +896,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           customSplit: validation.validCustomSplit,
           remindDaysBefore: validation.clampedRemindDays,
           isPrivate: _isPrivate,
+          timeBoughtMinutesPerMonth: _timeBoughtMinutes,
           nowOverride: now,
         );
 
@@ -1178,6 +1211,15 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           )
         : null;
 
+    // V3.7j: the TIME BOUGHT card for a saved bill that buys time.
+    final timeCard = existing == null
+        ? null
+        : timeBoughtCardWords(
+            bill: existing,
+            all: ref.watch(v3TimeBoughtProvider),
+            homeCreatorId: ref.watch(v3SafeActiveHomeCreatorIdProvider),
+          );
+
     final saveLabel = widget.isEdit
         ? 'Save changes'
         : (isSub ? 'Save subscription' : 'Save bill');
@@ -1213,6 +1255,10 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
             key: V3BillSheet.subtitleKey,
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
+          if (timeCard != null) ...[
+            const SizedBox(height: V3Space.md),
+            V3TimeBoughtCard(words: timeCard),
+          ],
           const SizedBox(height: V3Space.xl),
           V3IncomeUnderlineTextField(
             fieldKey: V3BillSheet.nameInputKey,
@@ -1386,6 +1432,17 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           ),
           if (priceChange != null)
             _buildPriceChangeRow(context, priceChange, household.currencySymbol),
+          if (canBuyTime(_kind))
+            V3BuysTimeField(
+              on: _buysTime,
+              onToggle: (on) => setState(() => _buysTime = on),
+              hours: _hoursController,
+              focusNode: _hoursFocusNode,
+              billName: _nameController.text.trim().isNotEmpty
+                  ? _nameController.text
+                  : _activeCategory,
+              onChanged: () => setState(() {}),
+            ),
           const SizedBox(height: V3Space.lg),
           V3InlineMonoText(
             key: V3BillSheet.helperLineKey,
