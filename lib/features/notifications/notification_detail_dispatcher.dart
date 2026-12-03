@@ -15,7 +15,10 @@ import '../../v3/savings/v3_did_you_put_it_in_sheet.dart';
 import '../../v3/savings/v3_goal_page.dart';
 import '../../v3/savings/v3_saving_kind_page.dart';
 import '../../v3/savings/v3_update_values_sheet.dart';
+import '../../v3/home/home_headline.dart' show homeTimeZoneOffsetProvider;
 import '../../v3/shell/v3_shell.dart';
+import '../../v3/time/asks/ask_notifications.dart';
+import '../../v3/time/time_occurrences.dart' show CoveTimeZone;
 import '../app_shell.dart';
 import '../auth/auth_controller.dart';
 import '../calendar/calendar_event_form_sheet.dart';
@@ -114,6 +117,21 @@ class NotificationDetailDispatcher {
       if (isBatch) {
         return;
       }
+    }
+
+    final askType = payload.eventType.isNotEmpty
+        ? payload.eventType
+        : (rawPayload?['event_type'] as String?);
+    if (ref.read(v3ShellProvider) && isTimeAskEventType(askType)) {
+      final offset = ref.read(homeTimeZoneOffsetProvider);
+      final day = timeAskNotificationDay(
+        rawPayload,
+        offset == null ? CoveTimeZone.device : CoveTimeZone.fixed(offset),
+      );
+      if (delay > Duration.zero) await Future.delayed(delay);
+      if (!context.mounted) return;
+      await openTimeAskNotification(context, day);
+      return;
     }
 
     if (ref.read(v3ShellProvider) && isSavingNotificationPayload(payload)) {

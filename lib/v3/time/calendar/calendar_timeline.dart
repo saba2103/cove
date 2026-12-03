@@ -155,6 +155,9 @@ class V3CalendarTimeline extends StatelessWidget {
   final V3AvatarPerson viewer;
   final V3AvatarPerson? partner;
   final String? partnerName;
+
+  /// Plans in the clash the card names, drawn with the burnt outline.
+  final Set<String> clashIds;
   final ValueChanged<V3ScheduleItem> onTap;
 
   const V3CalendarTimeline({
@@ -166,6 +169,7 @@ class V3CalendarTimeline extends StatelessWidget {
     required this.viewer,
     required this.partner,
     required this.partnerName,
+    this.clashIds = const <String>{},
     required this.onTap,
   });
 
@@ -290,6 +294,7 @@ class V3CalendarTimeline extends StatelessWidget {
                           return switch (p.item.kind) {
                             V3ScheduleKind.plan => _PlanCard(
                               item: p.item,
+                              clash: clashIds.contains(p.item.id),
                               people: roomy ? _people(p.item.owner) : null,
                               tall:
                                   p.height >
@@ -364,11 +369,15 @@ class V3CalendarTimeline extends StatelessWidget {
 
 class _PlanCard extends StatelessWidget {
   final V3ScheduleItem item;
+
+  /// Drawn with the burnt outline (486:31224).
+  final bool clash;
   final List<V3AvatarPerson>? people;
   final bool tall;
 
   const _PlanCard({
     required this.item,
+    this.clash = false,
     required this.people,
     required this.tall,
   });
@@ -380,6 +389,9 @@ class _PlanCard extends StatelessWidget {
       decoration: CoveShape.decoration(
         V3Radius.event,
         color: both ? V3Colors.planTint : V3Colors.planSolo,
+        side: clash
+            ? const BorderSide(color: V3Colors.burnt, width: V3Size.iconStroke)
+            : BorderSide.none,
         smoothing: V3Radius.smoothing,
       ),
       padding: const EdgeInsets.symmetric(

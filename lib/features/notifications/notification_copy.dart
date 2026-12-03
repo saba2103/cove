@@ -823,11 +823,91 @@ NotificationCopy? composeNotification(
     }
 
     // -------------------------------------------------------------------------
+    // TIME ASKS (`V3.7h`)
+    // -------------------------------------------------------------------------
+    case 'time_ask_created':
+    case 'time_ask_answered':
+      return composeTimeAskNotification(
+        eventType: event.eventType,
+        payload: p,
+        partnerName: partner,
+        viewerUserId: ctx.viewerUserId,
+        homeName: ctx.homeName,
+        homeId: event.homeId,
+        eventId: event.id,
+      );
+
+    // -------------------------------------------------------------------------
     // NEVER SENT (§3)
     // -------------------------------------------------------------------------
     default:
       return null;
   }
+}
+
+/// The ask notifications (`V3.7h`; new wording, Ancy confirms):
+/// - asked: `Ancy asked you: Movie night at home, Thu 8 PM`
+///   (`04-states-and-reminders.md`, "Partner asks"), to the person asked only;
+/// - said yes: `Ancy said yes to Movie night at home`, to the asker only;
+/// - said no: `Ancy can't this time`, to the asker only.
+/// A closed (stale) ask is never sent. Returns null when the payload lacks
+/// the plan's name or the viewer is not the one it is for.
+NotificationCopy? composeTimeAskNotification({
+  required String eventType,
+  required Map<String, dynamic> payload,
+  required String partnerName,
+  String viewerUserId = '',
+  String homeName = 'Home',
+  String homeId = '',
+  String eventId = '',
+}) {
+  final title = _extractString(payload, const ['subject_title']) ?? '';
+  final status = _extractString(payload, const ['status']) ?? 'waiting';
+  final from = _extractString(payload, const ['from_member']) ?? '';
+  final to = _extractString(payload, const ['to_member']) ?? '';
+  final who =
+      partnerName.trim().isNotEmpty ? partnerName.trim() : 'Your partner';
+  bool isFor(String member) =>
+      viewerUserId.isEmpty || member.isEmpty || member == viewerUserId;
+  final String body;
+  if (eventType == 'time_ask_created') {
+    if (title.isEmpty || !isFor(to)) return null;
+    final start = _parseDateTime(payload['proposed_start'])?.toLocal();
+    final when = start == null
+        ? ''
+        : ', ${DateFormat('EEE').format(start)} ${_askClock(start)}';
+    body = '$who asked you: $title$when';
+  } else if (eventType == 'time_ask_answered') {
+    if (!isFor(from)) return null;
+    if (status == 'accepted') {
+      if (title.isEmpty) return null;
+      body = '$who said yes to $title';
+    } else if (status == 'declined') {
+      body = '$who can’t this time';
+    } else {
+      return null;
+    }
+  } else {
+    return null;
+  }
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  return NotificationCopy(
+    title: cleanHome,
+    body: body,
+    groupKey: NotificationModule.calendar,
+    canStartCard: true,
+    partnerName: partnerName,
+    eventId: eventId,
+    homeId: homeId,
+    eventType: eventType,
+  );
+}
+
+/// `8 PM`, `7:30 PM`.
+String _askClock(DateTime t) {
+  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  final m = t.minute == 0 ? '' : ':${t.minute.toString().padLeft(2, '0')}';
+  return '$h$m ${t.hour < 12 ? 'AM' : 'PM'}';
 }
 
 /// Composes the §4 fallback notification when the phone cannot decrypt or

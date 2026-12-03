@@ -15,6 +15,10 @@ enum V3ButtonVariant {
 
   /// Text-only quiet action or link (`V3Colors.midText` `15dp` SemiBold per `486:8135` `See all →`, pill ripple).
   quiet,
+
+  /// Ink fill (`V3Colors.ink`), white text: a strong action that is not
+  /// burnt (the clash card's `Ask Ancy`, `486:31067`).
+  ink,
 }
 
 /// Height presets for [V3Button] measured from Figma:
@@ -73,6 +77,20 @@ class V3Button extends StatelessWidget {
         outlined = false,
         foregroundColor = null;
 
+  const V3Button.ink({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.size = V3ButtonSize.small,
+    this.leading,
+    this.trailing,
+    this.expand = false,
+    this.monoFigures = false,
+    this.semanticLabel,
+  })  : variant = V3ButtonVariant.ink,
+        outlined = false,
+        foregroundColor = null;
+
   const V3Button.secondary({
     super.key,
     required this.label,
@@ -107,7 +125,10 @@ class V3Button extends StatelessWidget {
 
     final visualHeight = switch (variant) {
       V3ButtonVariant.quiet => V3Size.minTapTarget,
-      V3ButtonVariant.primary || V3ButtonVariant.secondary => switch (size) {
+      V3ButtonVariant.primary ||
+      V3ButtonVariant.secondary ||
+      V3ButtonVariant.ink =>
+        switch (size) {
           V3ButtonSize.regular => V3Size.buttonHeight,
           V3ButtonSize.compact => V3Size.buttonCompactHeight,
           V3ButtonSize.small => V3Size.buttonSmallHeight,
@@ -122,6 +143,7 @@ class V3Button extends StatelessWidget {
 
     final fillColor = switch (variant) {
       V3ButtonVariant.primary => V3Colors.burnt,
+      V3ButtonVariant.ink => V3Colors.ink,
       V3ButtonVariant.secondary =>
         outlined ? Colors.transparent : V3Colors.paper,
       V3ButtonVariant.quiet => Colors.transparent,
@@ -129,7 +151,7 @@ class V3Button extends StatelessWidget {
 
     final textColor = foregroundColor ??
         switch (variant) {
-          V3ButtonVariant.primary => V3Colors.paper,
+          V3ButtonVariant.primary || V3ButtonVariant.ink => V3Colors.paper,
           V3ButtonVariant.secondary => V3Colors.ink,
           V3ButtonVariant.quiet => V3Colors.midText,
         };

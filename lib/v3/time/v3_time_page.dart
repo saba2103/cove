@@ -16,6 +16,7 @@ import '../widgets/v3_widgets.dart';
 import 'time_format.dart';
 import 'time_occurrences.dart' show isoDate;
 import 'time_page_data.dart';
+import 'asks/v3_ask_card.dart';
 import 'time_page_providers.dart';
 import 'calendar/v3_calendar_day_page.dart';
 import 'v3_time_stub_page.dart';
@@ -317,6 +318,10 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              _sorted(
+                1.5,
+                const V3AskSlot(padding: EdgeInsets.only(bottom: V3Space.lg)),
+              ),
               _sorted(
                 2.0,
                 V3TimeNextUp(

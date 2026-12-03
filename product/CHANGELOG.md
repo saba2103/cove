@@ -7,6 +7,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7h`): asks and clashes (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - When Ancy asks you to a plan, the Day page and the Time page show "ANCY ASKED YOU" on top: the plan, when, and "You're both free" in green when you both are (or "You have Gym then." in burnt when you are not). "I'm in" puts it on both calendars; "Not this time" closes it and tells her kindly. With two asks waiting, the second shows once the first is answered. An ask whose time has passed closes by itself, with no alarm.
+    - Add plan, for a plan for both of you, has "Ask Ancy" next to Save plan: the plan stays yours until she says yes. In the clash step "Ask Ancy" asks her to move her plan.
+    - The Day page shows a clash card under the chips: "CLASH AT 8 PM", "Ancy has … then.", "Ask Ancy" (asks her to move hers to the nearest free time) and "Keep both" (remembered on this phone for that pair of plans until either moves). Two of your own plans say "You have two plans at 8 PM." with "Move one". The two plans sit side by side with a burnt outline, and the Schedule count reads "1 clash".
+    - A plan you have asked about shows "Waiting for Ancy" in its sheet instead of the buttons.
+    - New notifications: "Ancy asked you: Movie night at home, Thu 8 PM", "Ancy said yes to Movie night at home", "Ancy can't this time". A tap opens that day's Day page.
+  - *Under the Hood*:
+    - `lib/v3/time/asks/`: `ask_data.dart` (pure: join / move / hand-over, stale, waiting order, the card's free words, clash card, Keep both key, nearest move), `ask_writer.dart` (`V3AskWriter`: `askToJoin`, `askToMove`, `askHandover`, `accept`, `decline`, `closeStale` through the outbox; the only plan or routine write is in `accept`, on the phone asked), `ask_providers.dart`, `v3_ask_card.dart`, `v3_clash_card.dart`, `ask_notifications.dart`.
+    - Ask payloads carry `subject_title` so the notification needs no lookup. `composeTimeAskNotification`; `time_ask_*` events go to the Calendar notification group; the dispatcher opens the Day page for them.
+    - `V3Button.ink` (black pill); `V3CalendarTimeline.clashIds` draws the burnt outline.
+    - `supabase/functions/notify-partner/index.ts`: `time_ask_created` and `time_ask_answered` are no longer silent, with blind legacy lines. Written, **not deployed**.
+    - Tests: `test/v3/time/v3_asks_test.dart` (40); goldens `v3_ask_card`, `v3_ask_card_busy`, `v3_clash_card`, `v3_clash_card_own` at 320/411/840. Rules: [`TIME_V3.md`](./TIME_V3.md).
 - **Phase 7 (`V3.7g`): add a plan (`Dec 3, 2026`)**:
   - *Outcome*:
     - The Add sheet's Plan tile opens the new two-step flow (v3 only; the v2 flow stays when v3 is off). Step 1, "What's the plan?": the name, Who (Both of you, You, Ancy), Repeats (Once, Every day, Weekdays, Weekly), "Big day", Next. Next without a name says "Name the plan first".

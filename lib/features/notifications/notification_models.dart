@@ -211,6 +211,7 @@ class CoveNotificationPayload {
     }
     if (eventType.startsWith('habit_')) return NotificationModule.habits;
     if (eventType.startsWith('calendar_')) return NotificationModule.calendar;
+    if (eventType.startsWith('time_ask_')) return NotificationModule.calendar;
     if (eventType.startsWith('home_') ||
         eventType.startsWith('member_') ||
         eventType == 'month_report_ready' ||
@@ -269,6 +270,11 @@ class CoveNotificationPayload {
         return name != null ? '$name updated a calendar event' : 'A calendar event was updated';
       case 'calendar_event_deleted':
         return name != null ? '$name removed a calendar event' : 'A calendar event was removed';
+
+      case 'time_ask_created':
+        return name != null ? '$name asked you' : 'Your partner asked you';
+      case 'time_ask_answered':
+        return name != null ? '$name answered your ask' : 'Your partner answered your ask';
 
       case 'member_joined':
         return name != null ? '$name joined your Home' : 'A partner joined your Home';

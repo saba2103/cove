@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../asks/ask_data.dart' show askSentAbout;
+import '../asks/ask_providers.dart' show v3AsksNowProvider;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,6 +67,9 @@ List<V3AvatarPerson> timeSheetPeople(WidgetRef ref, V3TimeOwner owner) {
 /// A plan for one person is changed by that person only; the other sees it
 /// read only.
 class V3PlanSheet extends ConsumerStatefulWidget {
+  static const ValueKey<String> waitingKey = ValueKey<String>(
+    'v3_plan_sheet_waiting',
+  );
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_plan_sheet');
   static const ValueKey<String> timeRowKey = ValueKey<String>('v3_plan_time');
   static const ValueKey<String> repeatsRowKey = ValueKey<String>(
@@ -231,6 +236,14 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     final p = plan;
 
     final owner = timeOwnerOf(p.owner ?? kOwnerBoth, people);
+    final waiting =
+        askSentAbout(
+          ref.watch(v3AsksNowProvider),
+          p.id,
+          people.viewerId,
+          now.instant,
+        ) !=
+        null;
     final editable = canChange(owner);
     final shared = owner == V3TimeOwner.both && people.partnerName != null;
     final note = shared ? '${people.partnerName} will see this change' : null;
@@ -305,7 +318,14 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
             value: formatTimeReminder(p.reminderMinutes),
             onTap: tap(() => _pickReminder(p, note)),
           ),
-          if (editable) ...[
+          // NO-FRAME: "Waiting for Ancy" in place of the buttons.
+          if (waiting) ...[
+            const SizedBox(height: V3Space.lg),
+            V3TimeSheetMeta(
+              'Waiting for ${people.partnerName ?? 'your partner'}',
+              key: V3PlanSheet.waitingKey,
+            ),
+          ] else if (editable) ...[
             const SizedBox(height: V3Space.lg),
             V3TimeSheetActions(
               first: V3Button.secondary(

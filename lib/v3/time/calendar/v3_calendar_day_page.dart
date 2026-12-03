@@ -15,10 +15,14 @@ import '../../spends/v3_day_spend_sheet.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
+import '../asks/ask_data.dart' show clashCountLabel;
+import '../asks/ask_providers.dart';
+import '../asks/v3_ask_card.dart';
+import '../asks/v3_clash_card.dart';
 import '../fill_the_gaps.dart';
 import '../time_format.dart';
 import '../time_occurrences.dart';
-import '../time_page_data.dart' show joinWithAnd;
+import '../time_page_data.dart' show joinWithAnd, V3TimeOwner;
 import '../time_page_providers.dart';
 import '../sheets/v3_plan_sheet.dart';
 import '../sheets/v3_routine_sheet.dart';
@@ -388,6 +392,13 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
             },
           ),
         ),
+        _sorted(
+          2.5,
+          V3AskSlot(
+            padding: const EdgeInsets.only(top: V3Space.xs, bottom: V3Space.xs),
+            toastHost: _toastHost,
+          ),
+        ),
         content,
       ],
     );
@@ -439,6 +450,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
       onSpent: () => _openSpends(context, data.day),
     );
     final earlierOpen = _earlierOpen ?? !data.isToday;
+    final clash = ref.watch(v3ClashCardProvider(data.day));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -460,6 +472,29 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
           _Schedule(
             key: V3CalendarDayPage.scheduleKey,
             data: data,
+            readout: clash == null ? null : clashCountLabel(clash.count),
+            clash: clash == null
+                ? null
+                : V3ClashSlot(
+                    day: data.day,
+                    padding: const EdgeInsets.only(
+                      top: V3Space.navPadding,
+                      bottom: V3Space.cardPadding,
+                    ),
+                    toastHost: _toastHost,
+                    onMoveOne: (id) => _openItem(
+                      context,
+                      V3ScheduleItem(
+                        kind: V3ScheduleKind.plan,
+                        id: id,
+                        title: '',
+                        startMinute: 0,
+                        endMinute: 0,
+                        owner: V3TimeOwner.viewer,
+                      ),
+                      data.day,
+                    ),
+                  ),
             earlierOpen: earlierOpen,
             onToggleEarlier: () => setState(() => _earlierOpen = !earlierOpen),
             onChip: (show) =>
@@ -472,6 +507,9 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
               viewer: header.viewer,
               partner: header.partner,
               partnerName: people.partnerName,
+              clashIds: clash == null
+                  ? const <String>{}
+                  : {clash.first.sourceId, clash.second.sourceId},
               onTap: (i) => _openItem(context, i, data.day),
             ),
           ),
@@ -1042,6 +1080,12 @@ class _FreeSection extends StatelessWidget {
 
 class _Schedule extends StatelessWidget {
   final V3CalendarDayData data;
+
+  /// The clash card, under the chips (486:31061).
+  final Widget? clash;
+
+  /// "1 clash" in place of the count when a clash shows (486:31029).
+  final String? readout;
   final bool earlierOpen;
   final VoidCallback onToggleEarlier;
   final ValueChanged<V3CalendarShow> onChip;
@@ -1050,6 +1094,8 @@ class _Schedule extends StatelessWidget {
   const _Schedule({
     super.key,
     required this.data,
+    this.clash,
+    this.readout,
     required this.earlierOpen,
     required this.onToggleEarlier,
     required this.onChip,
@@ -1141,11 +1187,12 @@ class _Schedule extends StatelessWidget {
       V3Section(
         label: 'Schedule',
         trailing: V3InlineMonoText(
-          text: data.scheduleReadout(),
+          text: readout ?? data.scheduleReadout(),
           proseStyle: secondary,
         ),
       ),
       chips,
+      ?clash,
       if (hasEarlier)
         Semantics(
           button: true,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +11,8 @@ import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
+import '../asks/ask_data.dart' show nearestMoveFor;
+import '../asks/ask_writer.dart';
 import '../calendar/calendar_day_data.dart' show CalendarParsed;
 import '../clashes.dart';
 import '../free_together.dart';
@@ -57,6 +60,10 @@ class V3AddPlanFlow extends ConsumerStatefulWidget {
   static const ValueKey<String> moveKey = ValueKey<String>('v3_add_plan_move');
   static const ValueKey<String> anywayKey = ValueKey<String>(
     'v3_add_plan_anyway',
+  );
+  static const ValueKey<String> askKey = ValueKey<String>('v3_add_plan_ask');
+  static const ValueKey<String> askMoveKey = ValueKey<String>(
+    'v3_add_plan_ask_move',
   );
   static ValueKey<String> whoKey(AddPlanWho w) =>
       ValueKey<String>('v3_add_plan_who_${w.name}');
@@ -328,13 +335,60 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
     await _write(_draft());
   }
 
-  Future<void> _write(AddPlanDraft draft) async {
+  /// Whether "Ask Ancy" sits next to Save plan: a plan for both of you.
+  bool _canAsk(V3TimePeople people) =>
+      _who == AddPlanWho.both && people.partnerId != null;
+
+  /// The partner's own plan the new plan clashes with, if any.
+  TimeOccurrence? _theirClash(V3TimePeople people) {
+    final check = _check;
+    if (check == null || !_canAsk(people)) return null;
+    for (final o in check.clashesWith) {
+      if (o.owner == people.partnerId) return o;
+    }
+    return null;
+  }
+
+  // NO-FRAME: "Ask Ancy" next to Save plan (and in the clash step), with the
+  // toast "Asked Ancy"; built from the Add plan buttons (486:29844).
+  Widget _saveButtons(V3TimePeople people, AddPlanSlot s) {
+    final save = V3Button.primary(
+      key: V3AddPlanFlow.saveKey,
+      label: 'Save plan',
+      expand: true,
+      onPressed: s.isValid && !_saving ? () => unawaited(_save()) : null,
+    );
+    if (!_canAsk(people)) return save;
+    return Row(
+      children: [
+        Expanded(child: save),
+        const SizedBox(width: V3Space.sheetTopPadding),
+        Expanded(
+          child: V3Button.secondary(
+            key: V3AddPlanFlow.askKey,
+            label: 'Ask ${people.partnerName ?? 'your partner'}',
+            outlined: true,
+            expand: true,
+            onPressed: s.isValid && !_saving
+                ? () => unawaited(_write(_draft(), askJoin: true))
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _write(
+    AddPlanDraft draft, {
+    bool askJoin = false,
+    TimeOccurrence? askMove,
+  }) async {
     setState(() => _saving = true);
     final writer = ref.read(v3AddPlanWriterProvider);
     final c = _ctx();
     final host = widget.toastHost;
     try {
-      final row = addPlanRow(
+      var row = addPlanRow(
         draft: draft,
         id: writer.newId(),
         homeId: writer.homeId(),
@@ -342,15 +396,48 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
         zone: c.now.zone,
         createdAt: clock.now().toUtc(),
       );
+      final partnerId = c.people.partnerId;
+      final partner = c.people.partnerName ?? 'your partner';
+      // Asked, not added: the plan is yours until Ancy says yes.
+      if (askJoin) row = row.copyWith(owner: Value(c.people.viewerId));
       final owner = timeOwnerOf(row.owner ?? kOwnerBoth, c.people);
       await writer.addPlan(
         row,
         remindHere: owner == V3TimeOwner.both || owner == V3TimeOwner.viewer,
         startWallMinute: draft.slot.startMinute,
       );
+      final asks = ref.read(v3AskWriterProvider);
+      var toast = '${row.title} is on the calendar';
+      if (askJoin && partnerId != null) {
+        await asks.askToJoin(plan: row, toMember: partnerId);
+        toast = 'Asked $partner';
+      } else if (askMove != null && partnerId != null && c.parsed != null) {
+        // "Ask Ancy" in the clash step: ask her to move hers, to the nearest
+        // window that also clears the plan just added.
+        final parsed = c.parsed!..plans.add(PlanInput.fromRow(row));
+        final move = nearestMoveFor(
+          plan: askMove,
+          owner: partnerId,
+          parsed: parsed,
+          people: c.people,
+          now: c.now.instant,
+          zone: c.now.zone,
+        );
+        if (move != null) {
+          await asks.askToMove(
+            planId: askMove.sourceId,
+            title: askMove.title,
+            fromMember: c.people.viewerId,
+            toMember: partnerId,
+            start: move.start,
+            end: move.end,
+          );
+          toast = 'Asked $partner to move ${askMove.title}';
+        }
+      }
       if (!mounted) return;
       _close();
-      showTimeSheetToast(host, '${row.title} is on the calendar');
+      showTimeSheetToast(host, toast);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;
@@ -571,12 +658,7 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
         ),
         if (note != null) ...[const SizedBox(height: V3Space.sm), note],
         const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3AddPlanFlow.saveKey,
-          label: 'Save plan',
-          expand: true,
-          onPressed: s.isValid && !_saving ? () => unawaited(_save()) : null,
-        ),
+        _saveButtons(people, s),
       ],
     );
   }
@@ -649,12 +731,7 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
           ),
         if (note != null) ...[const SizedBox(height: V3Space.sm), note],
         const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3AddPlanFlow.saveKey,
-          label: 'Save plan',
-          expand: true,
-          onPressed: s.isValid && !_saving ? () => unawaited(_save()) : null,
-        ),
+        _saveButtons(people, s),
       ],
     );
   }
@@ -702,6 +779,18 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
                       ),
                     ),
                   ),
+          ),
+        ],
+        if (_theirClash(people) case final theirs?) ...[
+          const SizedBox(height: V3Space.sm),
+          V3Button.secondary(
+            key: V3AddPlanFlow.askMoveKey,
+            label: 'Ask ${people.partnerName ?? 'your partner'}',
+            outlined: true,
+            expand: true,
+            onPressed: _saving
+                ? null
+                : () => unawaited(_write(_draft(), askMove: theirs)),
           ),
         ],
         const SizedBox(height: V3Space.xs),

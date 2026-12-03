@@ -97,9 +97,8 @@ export const SILENT_SYNC_EVENTS = new Set([
   "saving_value_deleted",
   "saving_bring_in_recorded",
 
-  // §3 Time (v20): silent until the ask notifications are built
-  "time_ask_created",
-  "time_ask_answered",
+  // §3 Time (v20). `time_ask_created` and `time_ask_answered` notify
+  // (V3.7h; redeploy needed); a stale ask closes silently.
   "time_ask_closed",
   "time_ask_deleted",
   "routine_tick_set",
@@ -241,6 +240,13 @@ export function resolveNotificationContent(
       return { module: "calendar", title: `${actorName} • Calendar`, body: `${actorName} updated an event on the shared calendar` };
     case "calendar_event_deleted":
       return { module: "calendar", title: `${actorName} • Calendar`, body: `${actorName} removed an event from the calendar` };
+
+    // Time asks (V3.7h). Legacy devices cannot decrypt the plan's name or
+    // the answer, so they get one blind line each.
+    case "time_ask_created":
+      return { module: "calendar", title: `${actorName} • Calendar`, body: `${actorName} asked you` };
+    case "time_ask_answered":
+      return { module: "calendar", title: `${actorName} • Calendar`, body: `${actorName} answered your ask` };
 
     // Home / Members
     case "member_joined":
