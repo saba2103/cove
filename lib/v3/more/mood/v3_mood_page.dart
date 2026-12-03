@@ -25,13 +25,13 @@ import '../../theme/v3_type.dart';
 import '../../time/habits/habits_data.dart' show formatDayMonth;
 import '../../widgets/v3_widgets.dart';
 import '../more_files.dart';
-import '../more_page_providers.dart' show v3MoreShowUnshippedProvider;
 import '../more_writer.dart';
-import '../v3_more_page.dart' show V3MoreComingPage;
 import '../v3_todo_page.dart' show V3StepCard;
 import 'mood_data.dart';
+import 'mood_insights.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
+import 'v3_mood_insights_page.dart';
 import 'v3_mood_sheets.dart';
 import 'v3_mood_widgets.dart';
 
@@ -502,9 +502,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     final mine = entries
         ?.where((e) => e.memberId == people.viewerId && e.date == key)
         .firstOrNull;
-    if (entries != null &&
-        goodsAsync.hasValue &&
-        _draft == null) {
+    if (entries != null && goodsAsync.hasValue && _draft == null) {
       _load(mine, goodsAsync.value!);
     }
     final draft = _draft;
@@ -544,7 +542,11 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       partnerId: people.partnerId,
       today: readOnly ? day : today,
     );
-    final showInsights = ref.watch(v3MoreShowUnshippedProvider);
+    // A tie is never settled silently: "Mostly okay and good" (V3.8f).
+    final mostly = moodMostlyLevels([
+      for (final d in [...week.you, ...week.partner])
+        if (d.level != null) d.level!,
+    ]);
 
     Widget sorted(double order, Widget child) => Semantics(
       sortKey: OrdinalSortKey(order),
@@ -785,10 +787,10 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
           8,
           V3Section(
             label: 'This week',
-            trailing: week.mostly == null
+            trailing: mostly.isEmpty
                 ? null
                 : Text(
-                    'Mostly ${moodLevelName(week.mostly!).toLowerCase()}',
+                    'Mostly ${moodMostlyWords(mostly).toLowerCase()}',
                     key: V3MoodPage.mostlyKey,
                     style: V3Text.small.copyWith(color: V3Colors.graphite),
                   ),
@@ -812,22 +814,24 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
                   ),
           ),
         ),
-        if (showInsights) ...[
-          const SizedBox(height: V3Space.xs),
-          sorted(
-            10,
-            Align(
-              alignment: Alignment.centerRight,
-              child: _link(
-                key: V3MoodPage.insightsKey,
-                label: 'Mood insights',
-                onTap: () => unawaited(
-                  V3MoreComingPage.push(context, title: 'Mood insights'),
+        const SizedBox(height: V3Space.xs),
+        sorted(
+          10,
+          Align(
+            alignment: Alignment.centerRight,
+            child: _link(
+              key: V3MoodPage.insightsKey,
+              label: 'Mood insights',
+              onTap: () => unawaited(
+                V3MoodInsightsPage.push(
+                  context,
+                  hasBottomNav: widget.hasBottomNav,
+                  onSelectNavPlace: widget.onSelectNavPlace,
                 ),
               ),
             ),
           ),
-        ],
+        ),
         const SizedBox(height: V3Space.sm),
         sorted(
           11,

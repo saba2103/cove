@@ -22,6 +22,7 @@ import 'package:cove/v3/more/more_writer.dart';
 import 'package:cove/v3/more/mood/mood_data.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/mood_reminder.dart';
+import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_sheets.dart';
 import 'package:cove/v3/more/mood/v3_mood_widgets.dart';
@@ -135,6 +136,7 @@ class _Harness {
   );
   bool online = true;
   final relayed = <String>[];
+  DateTime now = _now;
 
   _Harness(this.db, this.files);
 
@@ -181,7 +183,7 @@ class _Harness {
     activeHomeIdProvider.overrideWith(_FixedHomeId.new),
     authProvider.overrideWith(_FixedAuth.new),
     v3HomeHeaderProvider.overrideWithValue(_header),
-    homeClockNowProvider.overrideWithValue(_now),
+    homeClockNowProvider.overrideWithValue(now),
     v3MoreShowUnshippedProvider.overrideWithValue(true),
     v3MoodWriterProvider.overrideWithValue(
       MoreWriter(db: db, dispatch: _dispatch),
@@ -690,11 +692,32 @@ void main() {
       expect((await h.attachments()).single.kind, 'voice');
     });
 
-    _testPage('Mood insights opens its placeholder', (tester) async {
+    _testPage('Mood insights opens its page', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
       await _tap(tester, find.byKey(V3MoodPage.insightsKey));
-      expect(find.byType(V3MoreComingPage), findsOneWidget);
+      expect(find.byType(V3MoodInsightsPage), findsOneWidget);
+    });
+
+    // V3.8f item 7: day one, then the next day with real data.
+    _testPage('the day after day one, Mood and its insights', (tester) async {
+      final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
+      await _pump(tester, h);
+      expect(find.byKey(V3MoodPage.dayOneKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodPage.checkInKey));
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      expect((await h.today())!.level, 4);
+      await tester.pumpWidget(const SizedBox());
+
+      h.now = DateTime(2026, 10, 22, 9);
+      await _pump(tester, h);
+      expect(find.byKey(V3MoodPage.dayOneKey), findsNothing);
+      expect(find.bySemanticsLabel('You, Wed: Good'), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodPage.insightsKey));
+      expect(find.byType(V3MoodInsightsPage), findsOneWidget);
+      expect(find.text('Not enough yet'), findsOneWidget);
+      expect(find.text('1 CHECK-IN', findRichText: true), findsOneWidget);
+      expect(find.bySemanticsLabel('You, Wed: Good'), findsOneWidget);
     });
 
     _testPage('the More card opens Mood', (tester) async {

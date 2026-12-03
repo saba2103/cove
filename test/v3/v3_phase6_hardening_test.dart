@@ -1072,6 +1072,9 @@ void main() {
         // Phase 7: Habit sticks' own copy, "66 days kept" (486:32958;
         // V3.7l), and its partner line. Habits, not money.
         'lib/v3/time/habits/habit_sticks.dart|kept',
+        // Phase 8: the Mood insights frame's own "Every habit kept"
+        // (486:33348; V3.8f). Habits, not money.
+        'lib/v3/more/mood/mood_insights.dart|kept',
       };
       final hits = <String>[];
       final files = [

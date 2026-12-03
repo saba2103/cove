@@ -312,6 +312,43 @@ class V3MoreFixture {
     );
   }
 
+  /// Mood insights as in its frame (486:33348): [today] with Saturday 17
+  /// Great for both of you, and three good things on Thu 15 (you), Sat 17
+  /// (Ancy) and Mon 19 (you) instead of today's.
+  factory V3MoreFixture.moodInsights() {
+    final base = V3MoreFixture.today();
+    const sat = '2026-10-17';
+    final entries = [
+      for (final e in base.moodEntries)
+        e.date == sat ? e.copyWith(level: 5, fine: 90) : e,
+    ];
+    LocalGoodThing good(String member, String date, String body) {
+      final id = 'mood_${member}_$date';
+      return LocalGoodThing(
+        id: goodThingId(id, 1),
+        entryId: id,
+        position: 1,
+        body: body,
+      );
+    }
+
+    return V3MoreFixture(
+      lists: base.lists,
+      items: base.items,
+      moodEntries: entries,
+      goodThings: [
+        good(youId, '2026-10-15', 'Lyla finally sat on command'),
+        good(ancyId, sat, 'Pancakes on the balcony'),
+        good(youId, '2026-10-19', 'Amma\u2019s call ran an hour'),
+      ],
+      moodAttachments: base.moodAttachments,
+      folders: base.folders,
+      papers: base.papers,
+      paperVersions: base.paperVersions,
+      paperFiles: base.paperFiles,
+    );
+  }
+
   static List<LocalDocFolder> _defaultFolders() => [
         for (var i = 0; i < kDefaultDocFolders.length; i++)
           LocalDocFolder(

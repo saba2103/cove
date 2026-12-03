@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8f`): Mood insights (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - "Mood insights →" on Mood opens the last 7 days with your partner: what the week mostly was, with its face, how many check-ins and how many were Good or Great. With fewer than 3 check-ins it says "Not enough yet", and when two levels tie it names both ("Okay and good").
+    - "Day by day" shows both of you as seven coloured dots, with a key that names each colour. Days your partner did not share stay empty.
+    - "Felt most" lists the four feelings picked most, with a tick bar and "N times".
+    - "Stands out" names the best day only when one day really was best, and adds "Every habit kept." only when the habits say so. When nothing is true to say, the card is not there.
+    - "Three good things" brings back the latest good things from both of you, with who and which day.
+  - *Under the Hood*:
+    - `lib/v3/more/mood/mood_insights.dart` (`buildMoodInsights`, `moodMostlyLevels`, `moodStandsOut`, `moodHabitsKeptFrom`), `v3MoodInsightsProvider` and `v3MoodInsightGoodThingsProvider`, `V3MoodInsightsPage`. `V3MoodWeekView` takes a dot size and row height. The check-in page's "Mostly" uses the tie rule too. Fixture `V3MoreFixture.moodInsights()`.
+    - Tests: `test/v3/v3_mood_insights_test.dart` (the frame week, a tie, under 3 check-ins, nothing shared by Ancy, no good things, no face, stands out cases, habits, no partner, the day after day one, 200% text at 393 and 320); goldens `test/golden/v3_mood_insights_golden_test.dart` (the frame at full height and Not enough yet, at 393 and 320, 1x and 2x). Notes in [`MORE_V3.md`](./MORE_V3.md).
+
 - **Phase 8 (`V3.8e`): Mood, the check-in; End of day on (`Dec 4, 2026`)**:
   - *Outcome*:
     - Mood opens from its More card and from "End of day" at the foot of the Habits page. Pick one of five faces (Low, Meh, Okay, Good, Great) or slide the ruler under them; pick feelings; write today in a line; add up to three good things. Everything saves as you type; there is no Save button.

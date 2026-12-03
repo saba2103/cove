@@ -312,19 +312,23 @@ class V3MoodDotView extends StatelessWidget {
   final int? level;
   final String semanticLabel;
   final VoidCallback? onTap;
+  final double dotSize;
+  final double cellSize;
 
   const V3MoodDotView({
     super.key,
     required this.level,
     required this.semanticLabel,
     this.onTap,
+    this.dotSize = size,
+    this.cellSize = rowHeight,
   });
 
   @override
   Widget build(BuildContext context) {
     final dot = Container(
-      width: size,
-      height: size,
+      width: dotSize,
+      height: dotSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: level == null ? null : V3Colors.moodLevels[level! - 1],
@@ -344,8 +348,8 @@ class V3MoodDotView extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: rowHeight,
-          height: rowHeight,
+          width: cellSize,
+          height: cellSize,
           child: Center(child: dot),
         ),
       ),
@@ -368,12 +372,20 @@ class V3MoodWeekView extends StatelessWidget {
   /// Opens one of your past days (read-only). Null to make dots inert.
   final ValueChanged<DateTime>? onOpenDay;
 
+  /// 22 on the check-in, 26 on Mood insights ("Day by day").
+  final double dotSize;
+
+  /// The height of a row of dots.
+  final double rowHeight;
+
   const V3MoodWeekView({
     super.key,
     required this.week,
     required this.viewer,
     required this.partner,
     this.onOpenDay,
+    this.dotSize = V3MoodDotView.size,
+    this.rowHeight = V3MoodDotView.rowHeight,
   });
 
   static const double nameColumn = 76;
@@ -423,6 +435,8 @@ class V3MoodWeekView extends StatelessWidget {
             V3MoodDotView(
               key: dotKey(who, i),
               level: dots[i].level,
+              dotSize: dotSize,
+              cellSize: rowHeight,
               semanticLabel:
                   '$name, ${moodDayShort(dots[i].day)}: '
                   '${dots[i].level != null

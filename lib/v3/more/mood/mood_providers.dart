@@ -11,12 +11,14 @@ import 'package:record/record.dart';
 import '../../../features/auth/auth_controller.dart';
 import '../../../sync/db/app_database.dart';
 import '../../../sync/providers/cove_sync_providers.dart';
+import '../../home/home_headline.dart' show homeClockNowProvider;
 import '../../home/v3_home_data.dart';
 import '../../widgets/v3_avatar_stack.dart' show V3AvatarPerson;
 import '../more_files.dart';
 import '../more_page_providers.dart';
 import '../more_writer.dart';
 import 'mood_data.dart';
+import 'mood_insights.dart';
 
 /// The viewer and their partner, for Mood (`V3.8e`).
 @immutable
@@ -83,6 +85,58 @@ final v3MoodAttachmentsProvider =
         db.localMoodAttachments,
       )..where((t) => t.entryId.equals(entryId))).watch();
     });
+
+/// The good things of the counted entries (`V3.8f`): yours and your
+/// partner's shared ones.
+final v3MoodInsightGoodThingsProvider =
+    StreamProvider.family<List<LocalGoodThing>, String>((ref, idsKey) {
+      final ids = idsKey.isEmpty ? const <String>[] : idsKey.split('|');
+      if (ids.isEmpty) return Stream.value(const <LocalGoodThing>[]);
+      final db = ref.watch(appDatabaseProvider);
+      return (db.select(
+        db.localGoodThings,
+      )..where((t) => t.entryId.isIn(ids))).watch();
+    });
+
+/// Mood insights for the last 7 days (`V3.8f`, Figma 486:33348).
+final v3MoodInsightsProvider = Provider<AsyncValue<MoodInsights>>((ref) {
+  final people = ref.watch(v3MoodPeopleProvider);
+  final today = moodDay(ref.watch(homeClockNowProvider));
+  final entriesAsync = ref.watch(v3MoodEntriesProvider);
+  final entries = entriesAsync.value;
+  if (entries == null) {
+    return entriesAsync.hasError
+        ? AsyncValue.error(entriesAsync.error!, entriesAsync.stackTrace!)
+        : const AsyncValue.loading();
+  }
+  final from = moodDateKey(DateTime(today.year, today.month, today.day - 6));
+  final to = moodDateKey(today);
+  final ids = [
+    for (final e in entries)
+      if (e.date.compareTo(from) >= 0 && e.date.compareTo(to) <= 0) e.id,
+  ]..sort();
+  final goods = ref.watch(v3MoodInsightGoodThingsProvider(ids.join('|')));
+  if (!goods.hasValue) return const AsyncValue.loading();
+  final habits = ref.watch(activeHomeHabitsProvider).value;
+  final checkins = ref.watch(activeHomeAllHabitCheckinsProvider).value;
+  return AsyncValue.data(
+    buildMoodInsights(
+      entries: entries,
+      goodThings: goods.value!,
+      viewerId: people.viewerId,
+      partnerId: people.hasPartner ? people.partnerId : null,
+      partnerName: people.partnerName,
+      today: today,
+      habitsKept: habits == null || checkins == null
+          ? null
+          : moodHabitsKeptFrom(
+              habits: habits,
+              checkins: checkins,
+              today: today,
+            ),
+    ),
+  );
+});
 
 /// The only writer of mood rows: a private entry never reaches the outbox.
 final v3MoodWriterProvider = Provider<MoreWriter>((ref) {
