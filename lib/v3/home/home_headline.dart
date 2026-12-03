@@ -24,8 +24,11 @@ import '../reports/report_maths.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
+import '../time/free_together.dart';
+import '../time/time_occurrences.dart';
 import 'home_headline_copy.dart';
 
+export '../time/free_together.dart' show BusySpan, FreeWindow;
 export 'home_headline_copy.dart';
 
 /// Two-line Home headline `(line1, line2)` (`486:11536`).
@@ -41,146 +44,46 @@ extension HomeHeadlineX on HomeHeadline {
 /// Default day of the month (`1..28`) on which a new budget/payday cycle begins.
 const int kDefaultMonthStartDay = 1;
 
-/// Earliest clock minute (`06:00` = `360`) considered for "free together".
-const int kFreeTogetherDayStartMinutes = 6 * 60;
+/// Earliest clock minute (`06:00`) considered for "free together".
+const int kFreeTogetherDayStartMinutes = kFreeDayStartMinute;
 
-/// Latest clock minute (`23:00` = `1380`) considered for "free together".
-const int kFreeTogetherDayEndMinutes = 23 * 60;
+/// Latest clock minute (`23:00`) considered for "free together" when there is
+/// no "Lights out" routine.
+const int kFreeTogetherDayEndMinutes = kFreeDayEndMinute;
 
-/// Minimum contiguous uncovered duration (in minutes) required for a gap to
-/// count as a "free together" window (`03-rules-and-maths.md` suggests `30`).
-const int kFreeTogetherMinWindowMinutes = 30;
+/// Minimum window length; the one constant lives in `free_together.dart`.
+const int kFreeTogetherMinWindowMinutes = kFreeTogetherMinMinutes;
 
-/// Minute-grid step (`5` minutes) to which the displayed free-window start time
-/// is rounded up.
-const int kFreeTogetherRoundingMinutes = 5;
+/// Minute step the shown window start is rounded up to.
+const int kFreeTogetherRoundingMinutes = kFreeStartRoundingMinutes;
 
-/// Half-open busy span `[startMinutes, endMinutes)` in minutes from midnight
-/// (`0..1440`) on `now`'s local calendar day.
-@immutable
-class HomeBusyInterval {
-  final int startMinutes;
-  final int endMinutes;
+/// Half-open busy span on today's local day (see [BusySpan]).
+typedef HomeBusyInterval = BusySpan;
 
-  const HomeBusyInterval({
-    required this.startMinutes,
-    required this.endMinutes,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is HomeBusyInterval &&
-          startMinutes == other.startMinutes &&
-          endMinutes == other.endMinutes;
-
-  @override
-  int get hashCode => Object.hash(startMinutes, endMinutes);
-}
-
-/// Computed "free together" availability between `max(now, 06:00)` and `23:00`.
-@immutable
-class FreeTogetherWindow {
-  /// Raw start minute (`0..1380`) of the qualifying uncovered gap.
-  final int rawStartMinutes;
-
-  /// Raw end minute (`0..1380`) of the qualifying uncovered gap.
-  final int rawEndMinutes;
-
-  /// Display start minute rounded up to the next 5-minute mark.
-  final int displayStartMinutes;
-
-  const FreeTogetherWindow({
-    required this.rawStartMinutes,
-    required this.rawEndMinutes,
-    required this.displayStartMinutes,
-  });
-
-  int get durationMinutes => rawEndMinutes - rawStartMinutes;
-
-  /// Formats [displayStartMinutes] on a 12-hour clock without `AM`/`PM`
-  /// (`"7:30"`, `"6:00"`, `"12:05"`), matching Figma `486:11562` and `486:11574`.
-  String get formattedStart => formatHeadlineClockTime(displayStartMinutes);
-}
+/// One "free together" window (see [FreeWindow]).
+typedef FreeTogetherWindow = FreeWindow;
 
 /// Formats minutes from midnight (`0..1439`) as `h:mm` (12-hour, no `AM`/`PM`).
-String formatHeadlineClockTime(int minutesFromMidnight) {
-  final normalized = ((minutesFromMidnight % 1440) + 1440) % 1440;
-  final hour24 = normalized ~/ 60;
-  final minute = normalized % 60;
-  final hour12 = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
-  final minStr = minute.toString().padLeft(2, '0');
-  return '$hour12:$minStr';
-}
+String formatHeadlineClockTime(int minutesFromMidnight) => FreeWindow(
+      rawStartMinutes: minutesFromMidnight,
+      rawEndMinutes: minutesFromMidnight,
+      displayStartMinutes: minutesFromMidnight,
+    ).formattedStart;
 
-/// Computes all qualifying "free together" windows (`>= 30` minutes) between
-/// `max(now, 06:00)` and `23:00` on [now]'s calendar day that are uncovered by
-/// any interval in [busyIntervals].
+/// Free-together windows on [now]'s day from `max(now, 06:00)` to
+/// [dayEndMinutes], through the shared rule in `free_together.dart`.
 List<FreeTogetherWindow> computeFreeTogetherWindows({
   required DateTime now,
   required List<HomeBusyInterval> busyIntervals,
   int minWindowMinutes = kFreeTogetherMinWindowMinutes,
-}) {
-  final hasSubMinute =
-      now.second > 0 || now.millisecond > 0 || now.microsecond > 0;
-  final nowCeilingMinutes =
-      now.hour * 60 + now.minute + (hasSubMinute ? 1 : 0);
-  final floorMin = math.max(kFreeTogetherDayStartMinutes, nowCeilingMinutes);
-  if (floorMin >= kFreeTogetherDayEndMinutes) {
-    return const <FreeTogetherWindow>[];
-  }
-
-  final clipped = <HomeBusyInterval>[];
-  for (final span in busyIntervals) {
-    final s = span.startMinutes.clamp(floorMin, kFreeTogetherDayEndMinutes);
-    final e = span.endMinutes.clamp(floorMin, kFreeTogetherDayEndMinutes);
-    if (e > s) {
-      clipped.add(HomeBusyInterval(startMinutes: s, endMinutes: e));
-    }
-  }
-  clipped.sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
-
-  final merged = <HomeBusyInterval>[];
-  for (final span in clipped) {
-    if (merged.isEmpty || span.startMinutes > merged.last.endMinutes) {
-      merged.add(span);
-    } else if (span.endMinutes > merged.last.endMinutes) {
-      merged[merged.length - 1] = HomeBusyInterval(
-        startMinutes: merged.last.startMinutes,
-        endMinutes: span.endMinutes,
-      );
-    }
-  }
-
-  final windows = <FreeTogetherWindow>[];
-  var cursor = floorMin;
-
-  void addGap(int start, int end) {
-    if (end - start < minWindowMinutes) return;
-    final roundedStart = ((start + kFreeTogetherRoundingMinutes - 1) ~/
-            kFreeTogetherRoundingMinutes) *
-        kFreeTogetherRoundingMinutes;
-    windows.add(
-      FreeTogetherWindow(
-        rawStartMinutes: start,
-        rawEndMinutes: end,
-        displayStartMinutes: roundedStart,
-      ),
+  int dayEndMinutes = kFreeTogetherDayEndMinutes,
+}) =>
+    freeWindowsBetween(
+      fromMinute: math.max(kFreeTogetherDayStartMinutes, minuteCeilOf(now)),
+      endMinute: dayEndMinutes,
+      busy: busyIntervals,
+      minMinutes: minWindowMinutes,
     );
-  }
-
-  for (final busy in merged) {
-    if (busy.startMinutes > cursor) {
-      addGap(cursor, busy.startMinutes);
-    }
-    cursor = math.max(cursor, busy.endMinutes);
-  }
-  if (cursor < kFreeTogetherDayEndMinutes) {
-    addGap(cursor, kFreeTogetherDayEndMinutes);
-  }
-
-  return windows;
-}
 
 /// Pure input snapshot consumed by [composeHomeHeadline].
 ///
@@ -219,6 +122,9 @@ class HomeSignals {
   /// Timed calendar events and scheduled routines of either person today.
   final List<HomeBusyInterval> busyIntervalsToday;
 
+  /// Where today's free time ends: "Lights out" start, or `23:00`.
+  final int freeDayEndMinutes;
+
   /// Names of daily habits not yet checked in today, in display order.
   final List<String> remainingDailyHabitNames;
 
@@ -249,6 +155,7 @@ class HomeSignals {
     this.isDayOne = false,
     this.userName = '',
     this.busyIntervalsToday = const <HomeBusyInterval>[],
+    this.freeDayEndMinutes = kFreeTogetherDayEndMinutes,
     this.remainingDailyHabitNames = const <String>[],
     this.completedDailyHabitCount = 0,
     this.hasUnseenMonthReport,
@@ -344,7 +251,6 @@ class HomeSignals {
         ? now.add(timeZoneOffset)
         : now;
     final today = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
-    final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final todayKey = _formatIsoDate(today);
 
     // 1. Slipped commitments / EMIs (shared due/missed rule: only `'manual'`
@@ -424,77 +330,51 @@ class HomeSignals {
       }
     }
 
-    // 4. Busy intervals today from timed calendar events + routines of both people.
-    final busy = <HomeBusyInterval>[];
-
-    for (final event in calendarEvents) {
-      if (event.isAllDay) continue;
-      final startZoned = alignZone(event.startTime);
-      final endZoned = alignZone(event.endTime);
-      final rec = event.recurrence?.toLowerCase().trim();
-      final hasRecurrence = rec != null && rec.isNotEmpty && rec != 'none';
-
-      if (!hasRecurrence) {
-        _addClippedDateTimeSpan(busy, today, tomorrow, startZoned, endZoned);
-      } else {
-        final duration = endZoned.difference(startZoned);
-        var cursor = startZoned;
-        var safety = 0;
-        final yesterday = DateTime(today.year, today.month, today.day - 1);
-        while (DateTime(cursor.year, cursor.month, cursor.day)
-                .isBefore(yesterday) &&
-            safety < 1000) {
-          safety++;
-          cursor = _advanceRecurringEvent(cursor, rec);
-        }
-        safety = 0;
-        while (!DateTime(cursor.year, cursor.month, cursor.day)
-                .isAfter(today) &&
-            safety < 1000) {
-          safety++;
-          _addClippedDateTimeSpan(
-            busy,
-            today,
-            tomorrow,
-            cursor,
-            cursor.add(duration),
-          );
-          cursor = _advanceRecurringEvent(cursor, rec);
-        }
-      }
-    }
-
+    // 4. Busy spans today from plans and routines of both people, through the
+    // shared Time maths (`V3.7b`). Times are already in the headline's zone.
+    DateTime wall(DateTime dt) => DateTime.utc(
+          dt.year,
+          dt.month,
+          dt.day,
+          dt.hour,
+          dt.minute,
+          dt.second,
+        );
     final routineById = <String, Routine>{for (final r in routines) r.id: r};
-    final todayWeekday = today.weekday;
-    final yesterdayWeekday =
-        DateTime(today.year, today.month, today.day - 1).weekday;
-
-    for (final ev in routineEvents) {
-      final parent = routineById[ev.routineId];
-      if (parent == null) continue;
-      final startMin = ev.startMinutes.clamp(0, 1440);
-      final endMin = ev.endMinutes.clamp(0, 1440);
-
-      if (endMin >= startMin) {
-        if (parent.days.contains(todayWeekday) && endMin > startMin) {
-          busy.add(
-            HomeBusyInterval(startMinutes: startMin, endMinutes: endMin),
-          );
-        }
-      } else {
-        // Overnight routine wrapping past midnight (e.g. 22:30 -> 06:30).
-        if (parent.days.contains(todayWeekday) && startMin < 1440) {
-          busy.add(
-            HomeBusyInterval(startMinutes: startMin, endMinutes: 1440),
-          );
-        }
-        if (parent.days.contains(yesterdayWeekday) && endMin > 0) {
-          busy.add(
-            HomeBusyInterval(startMinutes: 0, endMinutes: endMin),
-          );
-        }
-      }
-    }
+    final day = civilDate(today);
+    final occurrences = occurrencesForDay(
+      day: day,
+      zone: const CoveTimeZone.fixed(Duration.zero),
+      plans: <PlanInput>[
+        for (final e in calendarEvents)
+          PlanInput(
+            id: e.id,
+            title: e.title,
+            start: wall(alignZone(e.startTime)),
+            end: wall(alignZone(e.endTime)),
+            owner: e.owner ?? kOwnerBoth,
+            isAllDay: e.isAllDay,
+            repeat: planRepeatOf(e.recurrence),
+            days: parseWeekdays(e.daysJson),
+          ),
+      ],
+      routines: <RoutineInput>[
+        for (final ev in routineEvents)
+          if (routineById[ev.routineId] case final Routine parent)
+            RoutineInput(
+              id: ev.id,
+              title: ev.title,
+              startMinute: ev.startMinutes,
+              endMinute: ev.endMinutes,
+              owner: ev.owner,
+              frequency: RoutineFrequency.days,
+              days: parent.days,
+            ),
+      ],
+    );
+    final busy = busySpansOn(day, occurrences);
+    final freeDayEnd =
+        lightsOutStartOn(day, occurrences) ?? kFreeTogetherDayEndMinutes;
 
     // 5. Day one: true only when no records of any kind exist yet and no budget is set
     // (or when onboarding steps on Day-one Home are still in progress).
@@ -517,6 +397,7 @@ class HomeSignals {
       isDayOne: isDayOneOverride ?? !hasAnyRecord,
       userName: userName,
       busyIntervalsToday: busy,
+      freeDayEndMinutes: freeDayEnd,
       remainingDailyHabitNames: remainingHabits,
       completedDailyHabitCount: completedHabits,
       hasUnseenMonthReport: hasUnseenMonthReport,
@@ -539,6 +420,7 @@ class HomeSignals {
           isDayOne == other.isDayOne &&
           userName == other.userName &&
           listEquals(busyIntervalsToday, other.busyIntervalsToday) &&
+          freeDayEndMinutes == other.freeDayEndMinutes &&
           listEquals(
             remainingDailyHabitNames,
             other.remainingDailyHabitNames,
@@ -560,100 +442,13 @@ class HomeSignals {
         isDayOne,
         userName,
         Object.hashAll(busyIntervalsToday),
+        freeDayEndMinutes,
         Object.hashAll(remainingDailyHabitNames),
         completedDailyHabitCount,
         hasUnseenMonthReport,
         isPaydayToday,
         noJobYetAmount,
       );
-}
-
-void _addClippedDateTimeSpan(
-  List<HomeBusyInterval> target,
-  DateTime todayStart,
-  DateTime tomorrowStart,
-  DateTime evStart,
-  DateTime evEnd,
-) {
-  if (!evEnd.isAfter(todayStart) || !evStart.isBefore(tomorrowStart)) {
-    return;
-  }
-  final clippedStart = evStart.isBefore(todayStart) ? todayStart : evStart;
-  final clippedEnd = evEnd.isAfter(tomorrowStart) ? tomorrowStart : evEnd;
-  final startMin = clippedStart.difference(todayStart).inMinutes.clamp(0, 1440);
-  final endDiffSeconds = clippedEnd.difference(todayStart).inSeconds;
-  final endMin = ((endDiffSeconds + 59) ~/ 60).clamp(0, 1440);
-  if (endMin > startMin) {
-    target.add(HomeBusyInterval(startMinutes: startMin, endMinutes: endMin));
-  }
-}
-
-DateTime _advanceRecurringEvent(DateTime current, String recurrence) {
-  switch (recurrence) {
-    case 'daily':
-      return DateTime(
-        current.year,
-        current.month,
-        current.day + 1,
-        current.hour,
-        current.minute,
-        current.second,
-      );
-    case 'weekly':
-      return DateTime(
-        current.year,
-        current.month,
-        current.day + 7,
-        current.hour,
-        current.minute,
-        current.second,
-      );
-    case 'biweekly':
-    case 'bi-weekly':
-      return DateTime(
-        current.year,
-        current.month,
-        current.day + 14,
-        current.hour,
-        current.minute,
-        current.second,
-      );
-    case 'monthly':
-      final nextMonth = current.month == 12 ? 1 : current.month + 1;
-      final nextYear = current.month == 12 ? current.year + 1 : current.year;
-      final maxDay = DateTime(nextYear, nextMonth + 1, 0).day;
-      final day = math.min(current.day, maxDay);
-      return DateTime(
-        nextYear,
-        nextMonth,
-        day,
-        current.hour,
-        current.minute,
-        current.second,
-      );
-    case 'yearly':
-    case 'annual':
-      final nextYear = current.year + 1;
-      final maxDay = DateTime(nextYear, current.month + 1, 0).day;
-      final day = math.min(current.day, maxDay);
-      return DateTime(
-        nextYear,
-        current.month,
-        day,
-        current.hour,
-        current.minute,
-        current.second,
-      );
-    default:
-      return DateTime(
-        current.year,
-        current.month,
-        current.day + 7,
-        current.hour,
-        current.minute,
-        current.second,
-      );
-  }
 }
 
 String _formatIsoDate(DateTime date) {
@@ -742,6 +537,7 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
     final windows = computeFreeTogetherWindows(
       now: now,
       busyIntervals: s.busyIntervalsToday,
+      dayEndMinutes: s.freeDayEndMinutes,
     );
     if (windows.isNotEmpty) {
       return (
@@ -763,6 +559,7 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
     final windows = computeFreeTogetherWindows(
       now: now,
       busyIntervals: s.busyIntervalsToday,
+      dayEndMinutes: s.freeDayEndMinutes,
     );
     if (windows.isNotEmpty) {
       return (

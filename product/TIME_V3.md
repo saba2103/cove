@@ -33,3 +33,34 @@ The new booleans and `whenKind` are nullable columns with a default (the same pa
 - New columns ride on `calendar_event_*`, `routine_event_*`, `habit_*`, `subscription_*` under the keys in `TimePayloadKeys`. A missing key keeps the stored value, so a v2 phone's edit never wipes a v20 field; an explicit null clears it.
 - An answered or closed ask never changes again. A clear from a later second beats a set; within one second the later arrival wins. Deleting a routine removes its ticks, skips and overrides and blocks late ones.
 - Device-local view state (who is shown, which chip is on, the earlier-today block) is not stored in the database.
+
+# Time v3: maths (V3.7b)
+Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, turn them into plain inputs (`PlanInput.fromRow`, `RoutineInput.fromRows`, `HabitInput.fromRow`, `HabitKeeps.fromCheckins`, `TimeBoughtBill.fromRow`) and pass "now" from the injected clock. Dates are civil dates (UTC midnights); times are wall minutes. `CoveTimeZone` (device, fixed, or a test zone) turns stored instants into wall time.
+
+| File | What it does |
+|---|---|
+| `time_occurrences.dart` | Plans (once, every day, weekdays, weekly, custom days, every two weeks, monthly, yearly) and routines (daily, some days, weekly, monthly) into occurrences for a day, week or month, for one person or both, with skips and "Just tonight" owners |
+| `free_together.dart` | The one free-together rule (below), today and tomorrow, window labels |
+| `clashes.dart` | Clashes on a day; a proposed plan's clashes, who is busy, and the nearest free windows |
+| `fill_the_gaps.dart` | Candidates and their windows |
+| `time_bought.dart` | Hours and money across bills that buy time |
+| `habit_maths.dart` | Streaks, rest days, counts, dots, the month grid, "1 left" |
+| `time_format.dart` | "7 PM", "5:30 to 7:30 PM", "3h 30 min", "Fri 23" |
+
+## Rules as built
+- **Occurrences.** A plan keeps its wall start time every day it repeats and keeps its real length, so a plan across a daylight-saving change ends at the right wall time. A plan or routine crossing midnight shows on both days. A monthly plan or routine on the 29th, 30th or 31st runs on the last day of a shorter month (30 Apr, 28 Feb, 29 Feb in a leap year). A yearly big day on 29 Feb shows on 28 Feb in other years. Unknown `recurrence` values repeat weekly, as v2 does.
+- **Free together.** From now (rounded up to the minute) or 06:00 to the day's end, not covered by any plan or routine of the people asked about, in windows of at least `kFreeTogetherMinMinutes` (30). The day ends at the start of the routine titled "Lights out" (matched by title), else 23:00. All-day plans (big days, birthdays) do not block time. A window's shown start rounds up to 5 minutes. Window length is real time. "Tomorrow" is the total from 06:00 and the first start: "3h 30 min free after 7 PM". Labels: "all day" (06:00 to the day's end), "after 7 PM" (to the day's end), else "5:30 to 7:30 PM".
+- **Home headline** calls the same rule (`computeFreeTogetherWindows` is a thin wrapper) and now ends the day at Lights out.
+- **Clashes.** Two timed plans that overlap and share a person ('both' includes everyone). Routines and all-day plans never clash. Suggestions for a proposed plan: free windows for its people that fit its length (at least 30 minutes), from today or three days before it to six days after, the nearest four by start, shown in date order. "Move it to" takes the window's start.
+- **Fill the gaps.** A bill or EMI unpaid and due within 3 days, overdue included (2 minutes); a routine occurrence today for you whose start has passed and nobody has ticked (its length); a to-do with an estimate. Shortest first; each goes in the first window today that fits, else tomorrow's ("tomorrow"), else is left out.
+- **Time bought.** Active, open bills with typed minutes. Money is the bill's amount per month (yearly bills divided by 12). Hours are rounded from the summed minutes.
+- **Habits.**
+  - "Times a week" is cadence `times_a_week` with the count in `targetDaysPerWeek` (V3.7a's proposal, confirmed). A v2 time in the cadence (`daily@07:00`) is used when `whenMinutes` is empty, so no back-fill is needed.
+  - Today never breaks a streak and counts once kept. A habit started today is 1 only when kept.
+  - Rest days are per person per date: one covers every day habit that person missed that date, and it counts in the streak. In each month, the first two dates (in date order) among recorded rest days and days with a miss are rest days; the maths returns the ones still to record. A miss on the last day of a month uses that month's. Week habits do not use rest days.
+  - Paused days are neither kept nor missed. The schema has only `pausedUntil` (the day it counts again), so a pause runs back to the day after the habit was last kept before then. A `from` can be passed when it is known.
+  - Week streak: Monday to Sunday weeks that meet the target. This week counts once met and never breaks it while in progress. The week a habit started in is never a miss. A week with a paused day is never a miss.
+  - "Kept this month" and "this week" count past due days that were not paused, plus today once kept. "With Ancy" counts the days both kept it, out of the same days.
+  - Till it sticks: due days kept (not in a row), day habits only. "Habit sticks" shows on the day kept reaches 66.
+  - Every habit kept: days on which every due day habit of yours was kept, or a rest day; days with none due are skipped. Week habits are left out.
+  - Month grid: all, most (at least half), some (less than half), none, rest, no habits, future.

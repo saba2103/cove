@@ -7,6 +7,13 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7b`): time maths (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Nothing new on screen yet. Home's "Free together" line now stops at "Lights out" when you have that routine, the same rule every Time page will use.
+  - *Under the Hood*:
+    - `lib/v3/time/`: `time_occurrences.dart`, `free_together.dart`, `clashes.dart`, `fill_the_gaps.dart`, `time_bought.dart`, `habit_maths.dart`, `time_format.dart`. Pure Dart, driven by an injected clock and zone.
+    - `home_headline.dart` builds its busy spans from the shared occurrences and calls the shared free-together rule; `HomeSignals` gains `freeDayEndMinutes`. `HabitStreakCalculator` is untouched.
+    - 163 table-driven tests in `test/v3/v3_time_maths_test.dart`. Rules: [`TIME_V3.md`](./TIME_V3.md).
 - **Phase 7 (`V3.7a`): time data, schema v20 (`Dec 3, 2026`)**:
   - *Outcome*:
     - Nothing on screen changes yet. Phones on this build keep every plan, routine, habit, check-in and bill, and gain what the Time pages need: big days, plan reminders and plan weekdays; routine frequency, day of the month, reminders, "show on calendar" and paused routines; habit times, reminders, "with Ancy", custom days, start, pause and stop dates; the hours a bill buys back; asks (plans and handovers), "Done for today", "Skip tonight", "Just tonight" and spent rest days.
