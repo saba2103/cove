@@ -27,7 +27,6 @@ import '../time_page_providers.dart';
 import '../sheets/v3_plan_sheet.dart';
 import '../sheets/v3_routine_sheet.dart';
 import '../habits/v3_habit_page.dart';
-import '../v3_time_stub_page.dart';
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
 import 'calendar_providers.dart';
@@ -223,7 +222,12 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
           onDayChanged: widget.onDayChanged,
         );
       default:
-        unawaited(V3TimeStubPage.pushCalendar(context, selectedDate: day));
+        openCalendarView(
+          context,
+          V3CalendarView.day,
+          day,
+          onDayChanged: widget.onDayChanged,
+        );
     }
   }
 

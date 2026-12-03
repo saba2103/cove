@@ -38,6 +38,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:cove/v3/time/asks/ask_providers.dart';
+import 'package:cove/v3/time/habits/habit_writer.dart';
+import 'package:cove/v3/time/time_page_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -161,8 +164,14 @@ class _RecordingListController extends Fake implements ListController {
   }
 }
 
-class _RecordingHabitController extends Fake implements HabitController {
+/// Records keeps (V3.7m: Home keeps through the Habits page's writer).
+class _RecordingHabitController extends Fake
+    implements HabitController, V3HabitWriter {
   final List<(String, bool)> toggles = <(String, bool)>[];
+
+  @override
+  Future<void> keep(LocalHabit habit, DateTime date, {required bool kept}) =>
+      toggleCheckin(habit: habit, date: date, checked: kept);
 
   @override
   Future<void> toggleCheckin({
@@ -477,6 +486,9 @@ List<Override> _buildFixtureOverrides({
   ];
 
   return <Override>[
+    // V3.7m: Home now reads the Time rows; these tests keep the v2 lists.
+    v3TimeSourcesProvider.overrideWithValue(const AsyncValue.loading()),
+    v3TimeAsksProvider.overrideWith((ref) => Stream.value(const [])),
     appDatabaseProvider.overrideWithValue(_StubAppDatabase()),
     activeHomeProvider.overrideWith((ref) => Stream.value(_kHome)),
     checkinRemindersProvider.overrideWith(_FakeReminderNotifier.new),
@@ -616,6 +628,11 @@ List<Override> _buildFixtureOverrides({
     ),
     habitControllerProvider.overrideWithValue(
       habitController ?? _RecordingHabitController(),
+    ),
+    v3HabitWriterProvider.overrideWithValue(
+      habitController is V3HabitWriter
+          ? habitController as V3HabitWriter
+          : _RecordingHabitController(),
     ),
     subscriptionControllerProvider.overrideWithValue(
       subController ?? _RecordingSubController(),

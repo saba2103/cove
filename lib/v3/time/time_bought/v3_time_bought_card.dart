@@ -19,7 +19,14 @@ class V3TimeBoughtCard extends StatelessWidget {
 
   final TimeBoughtCardWords words;
 
-  const V3TimeBoughtCard({super.key = cardKey, required this.words});
+  /// Opens Routines (`V3.7m`); null draws the card without a tap.
+  final VoidCallback? onTap;
+
+  const V3TimeBoughtCard({
+    super.key = cardKey,
+    required this.words,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -36,39 +43,45 @@ class V3TimeBoughtCard extends StatelessWidget {
     );
     return Semantics(
       container: true,
+      button: onTap != null,
       label: ['Time bought', words.headline, ?words.withOthers].join('. '),
+      onTapHint: onTap == null ? null : 'Open routines',
       excludeSemantics: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(V3Space.cardPadding),
-        decoration: CoveShape.decoration(
-          V3Radius.card,
-          color: V3Colors.paper,
-          smoothing: V3Radius.smoothing,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'TIME BOUGHT',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            ),
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              text: words.headline,
-              proseStyle: head,
-              monoStyle: mono(head),
-            ),
-            if (words.withOthers != null) ...[
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(V3Space.cardPadding),
+          decoration: CoveShape.decoration(
+            V3Radius.card,
+            color: V3Colors.paper,
+            smoothing: V3Radius.smoothing,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'TIME BOUGHT',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
               const SizedBox(height: V3Space.xs),
               V3InlineMonoText(
-                text: words.withOthers!,
-                proseStyle: sub,
-                monoStyle: mono(sub),
+                text: words.headline,
+                proseStyle: head,
+                monoStyle: mono(head),
               ),
+              if (words.withOthers != null) ...[
+                const SizedBox(height: V3Space.xs),
+                V3InlineMonoText(
+                  text: words.withOthers!,
+                  proseStyle: sub,
+                  monoStyle: mono(sub),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

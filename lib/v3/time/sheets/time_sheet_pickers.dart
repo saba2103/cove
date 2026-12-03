@@ -80,8 +80,8 @@ Future<T?> _show<T>(BuildContext context, WidgetBuilder builder) =>
 
 /// Time: a start and an end, in 15-minute steps. With [move] only the start
 /// moves and the length stays ("Move it").
-// NO-FRAME: the time picker and the "Move it" picker (V3.7g brings the Add
-// plan picker; until then this stub edits the time).
+// NO-FRAME: the time picker and the "Move it" picker (also Add plan's Time
+// row since V3.7g; the one picker for every Time sheet).
 Future<(int, int)?> showTimeRangePicker(
   BuildContext context, {
   required int start,

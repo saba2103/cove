@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'v3_home_data.dart';
+import 'widgets/big_days_widget.dart';
 import 'widgets/bills_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
@@ -76,6 +77,8 @@ bool _unavailableUntilFuturePhase(V3HomeData _) => false;
 
 bool _goalAvailable(V3HomeData data) => data.goals != null;
 
+bool _bigDaysAvailable(V3HomeData data) => data.bigDays != null;
+
 bool _savingsAvailable(V3HomeData data) => data.savings != null;
 
 Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
@@ -85,7 +88,8 @@ Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
 ///
 /// - `goal` and `savings` (`V3.6i`) are available only when the home has an
 ///   open goal / savings records.
-/// - Kinds whose data layer does not exist yet (`bigDays`, `moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
+/// - `bigDays` (`V3.7m`) is available only while a big day is ahead.
+/// - Kinds whose data layer does not exist yet (`moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
 ///   (both in [V3HomeGrid] and in `V3.1e`'s `Add a widget` sheet) until their
 ///   phase lands.
 /// - `loanFree` reports `isAvailable(data) == (data.loanFree != null)` so it is
@@ -156,12 +160,14 @@ abstract final class HomeWidgetRegistry {
         isAvailable: _alwaysAvailable,
         builder: (context, data) => V3TodoWidget(data: data.todo),
       ),
-      HomeWidgetKind.bigDays: const HomeWidgetSpec(
+      HomeWidgetKind.bigDays: HomeWidgetSpec(
         kind: HomeWidgetKind.bigDays,
         displayName: 'Big days',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _bigDaysAvailable,
+        builder: (context, data) => data.bigDays == null
+            ? const SizedBox.shrink()
+            : V3BigDaysWidget(data: data.bigDays!),
       ),
       HomeWidgetKind.goal: HomeWidgetSpec(
         kind: HomeWidgetKind.goal,

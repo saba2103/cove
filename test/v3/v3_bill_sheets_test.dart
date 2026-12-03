@@ -29,6 +29,7 @@ import 'package:cove/v3/time/time_bought/v3_time_bought_card.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1282,6 +1283,14 @@ void main() {
           ),
           findsOneWidget,
         );
+
+        // V3.7m: the card opens Routines, and back returns to the sheet.
+        await tester.tap(find.byKey(V3TimeBoughtCard.cardKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3RoutinesPage), findsOneWidget);
+        Navigator.of(tester.element(find.byType(V3RoutinesPage))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3TimeBoughtCard.cardKey), findsOneWidget);
 
         // Clear the hours: the card goes everywhere.
         await _scrollSheetTo(tester, find.byKey(V3BuysTimeField.hoursKey));

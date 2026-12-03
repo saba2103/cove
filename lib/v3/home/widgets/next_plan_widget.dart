@@ -19,7 +19,7 @@ import '../v3_home_data.dart';
 ///   `"Next plan"`, avatars, `"Today"`, and the title without an hour pin.
 /// - When no plan is scheduled today: renders a quiet one-line state
 ///   (`"Next plan"` · `"Nothing planned yet."`).
-/// - Tapping opens [CalendarScreen].
+/// - Tapping opens the v3 Day page on today (`V3.7m`).
 class V3NextPlanWidget extends StatelessWidget {
   static const ValueKey<String> cardKey =
       ValueKey<String>('v3_next_plan_widget');
@@ -118,7 +118,9 @@ class V3NextPlanWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plan = data.nextPlan;
-    final handleOpenCalendar = onTap ?? () => openV3Calendar(context);
+    // V3.7m: a plan row opens the Day page on its day (today).
+    final handleOpenCalendar =
+        onTap ?? () => openV3Day(context, plan?.startTime ?? data.now);
     final boldText = MediaQuery.boldTextOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 

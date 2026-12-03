@@ -11,6 +11,8 @@ import 'package:cove/features/app_shell.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/calendar/calendar_screen.dart';
+import 'package:cove/v3/time/habits/v3_habits_page.dart';
+import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:cove/v3/time/v3_time_page.dart';
 import 'package:cove/features/changelog/changelog_models.dart';
 import 'package:cove/features/expenses/expenses_screen.dart';
@@ -825,7 +827,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ListsScreen), findsOneWidget);
 
-        // Notification -> HabitsScreen
+        // Notification -> the v3 Habits page (V3.7m; no habit id given)
         fakeNotif.onNotificationTapped(
           const CoveNotificationPayload(
             homeId: 'home_123',
@@ -837,7 +839,8 @@ void main() {
         );
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(HabitsScreen), findsOneWidget);
+        expect(find.byType(V3HabitsPage), findsOneWidget);
+        expect(find.byType(HabitsScreen), findsNothing);
 
         // Notification -> ActivityScreen (pushed route), then pop via widget URI.
         fakeNotif.onNotificationTapped(
@@ -860,13 +863,24 @@ void main() {
         expect(find.byType(ActivityScreen), findsNothing);
         expect(find.byType(V3TimePage), findsOneWidget);
 
-        // Widget URI: cove://widget/sheet?kind=routine -> RoutineScreen
+        // Widget URI: cove://widget/sheet?kind=routine -> V3RoutinesPage
         fakeBridge.clickController.add(
           Uri.parse('cove://widget/sheet?kind=routine'),
         );
         await tester.pump();
         await tester.pumpAndSettle();
-        expect(find.byType(RoutineScreen), findsOneWidget);
+        expect(find.byType(V3RoutinesPage), findsOneWidget);
+        expect(find.byType(RoutineScreen), findsNothing);
+
+        // Widget URI: cove://widget/sheet?kind=event -> the Time tab
+        fakeBridge.clickController.add(
+          Uri.parse('cove://widget/sheet?kind=event'),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.byType(V3RoutinesPage), findsNothing);
+        expect(find.byType(V3TimePage), findsOneWidget);
+        expect(find.byType(CalendarScreen), findsNothing);
 
         // Widget URI: cove://widget/slip?listId=list_1 -> ListsScreen
         fakeBridge.clickController.add(
@@ -889,6 +903,61 @@ void main() {
         await tester.pump();
         await tester.pumpAndSettle();
         expect(find.byType(V3SpendsPage), findsOneWidget);
+      });
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('V3.7m: with the flag off, the same taps still open v2', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final fakeNotif = _FakeNotificationService();
+      final fakeBridge = _FakeWidgetBridge();
+      addTearDown(fakeBridge.dispose);
+
+      await withClock(Clock.fixed(_kFixedNow), () async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _buildShellOverrides(
+              v3Enabled: false,
+              notificationService: fakeNotif,
+              widgetBridge: fakeBridge,
+            ),
+            child: const CoveApp(homeOverride: AppShell()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        fakeNotif.onNotificationTapped(
+          const CoveNotificationPayload(
+            homeId: 'home_123',
+            module: NotificationModule.habits,
+            eventType: 'habit_checked_in',
+            title: 'Habits',
+            body: 'Morning Walk',
+          ),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.byType(HabitsScreen), findsOneWidget);
+        expect(find.byType(V3HabitsPage), findsNothing);
+
+        fakeBridge.clickController.add(
+          Uri.parse('cove://widget/sheet?kind=routine'),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.byType(RoutineScreen), findsOneWidget);
+        expect(find.byType(V3RoutinesPage), findsNothing);
+
+        fakeBridge.clickController.add(Uri.parse('cove://widget/arc'));
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.byType(CalendarScreen), findsOneWidget);
+        expect(find.byType(V3TimePage), findsNothing);
       });
 
       await tester.pumpWidget(const SizedBox.shrink());

@@ -31,6 +31,8 @@ export 'v3_home_layout_controller.dart';
 export 'v3_home_photo_controller.dart';
 export 'v3_home_savings_data.dart';
 export 'v3_home_state_card.dart';
+export 'v3_home_time.dart';
+export 'widgets/big_days_widget.dart';
 export 'widgets/bills_widget.dart';
 export 'widgets/goal_widget.dart';
 export 'widgets/habit_streak_sheet.dart';

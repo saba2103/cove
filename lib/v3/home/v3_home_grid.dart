@@ -12,6 +12,7 @@ import 'v3_home_data.dart';
 import 'v3_home_edit_sheets.dart';
 import 'v3_home_photo_controller.dart';
 import 'v3_home_savings_data.dart';
+import 'widgets/big_days_widget.dart';
 import 'widgets/bills_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
@@ -326,6 +327,9 @@ class _LiveHomeWidgetSlot extends ConsumerWidget {
         if (savings == null) return const SizedBox.shrink();
         return V3SavingsWidget(data: savings);
       case HomeWidgetKind.bigDays:
+        final bigDays = ref.watch(v3BigDaysWidgetDataProvider);
+        if (bigDays == null) return const SizedBox.shrink();
+        return V3BigDaysWidget(data: bigDays);
       case HomeWidgetKind.moneyLeft:
         return const SizedBox.shrink();
     }

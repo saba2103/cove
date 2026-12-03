@@ -18,6 +18,7 @@ import '../../v3/savings/v3_update_values_sheet.dart';
 import '../../v3/home/home_headline.dart' show homeTimeZoneOffsetProvider;
 import '../../v3/shell/v3_shell.dart';
 import '../../v3/time/asks/ask_notifications.dart';
+import '../../v3/time/time_notifications.dart';
 import '../../v3/time/time_occurrences.dart' show CoveTimeZone;
 import '../app_shell.dart';
 import '../auth/auth_controller.dart';
@@ -131,6 +132,22 @@ class NotificationDetailDispatcher {
       if (delay > Duration.zero) await Future.delayed(delay);
       if (!context.mounted) return;
       await openTimeAskNotification(context, day);
+      return;
+    }
+
+    // V3.7m: plan, routine and habit taps open the v3 Time page or sheet.
+    if (ref.read(v3ShellProvider) &&
+        (payload.module == NotificationModule.calendar ||
+            payload.module == NotificationModule.habits)) {
+      final target = timeNotificationTarget(
+        isHabits: payload.module == NotificationModule.habits,
+        eventType: askType,
+      );
+      final id = timeNotificationRecordId(target, rawPayload);
+      if (delay > Duration.zero) await Future.delayed(delay);
+      if (!context.mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      await openV3TimeNotification(context, db, target: target, id: id);
       return;
     }
 

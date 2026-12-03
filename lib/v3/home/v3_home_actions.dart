@@ -10,8 +10,6 @@ import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
-import '../../features/habits/habit_controller.dart';
-import '../../features/habits/habits_screen.dart';
 import '../../features/home/home_controller.dart';
 import '../../features/home/home_settings_screen.dart';
 import '../../features/lists/list_controller.dart';
@@ -29,7 +27,11 @@ import '../savings/v3_goal_page.dart';
 import '../savings/v3_savings_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
+import '../time/calendar/v3_calendar_day_page.dart';
+import '../time/habits/habit_writer.dart';
 import '../time/habits/v3_habit_form.dart';
+import '../time/habits/v3_habits_page.dart';
+import '../time/routines/v3_routines_page.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
 import 'v3_home_data.dart';
@@ -97,12 +99,31 @@ void openV3Bills(BuildContext context) {
   unawaited(V3BillsPage.push(context, hasBottomNav: false));
 }
 
-/// Navigates to [CalendarScreen] via [AppShell] when mounted, or pushes it.
+bool _isV3(BuildContext context) =>
+    ProviderScope.containerOf(context, listen: false).read(v3ShellProvider);
+
+/// Opens the Time tab via [AppShell] when mounted; elsewhere pushes the v3
+/// Day page (`V3.7m`), or the v2 [CalendarScreen] with the flag off.
 void openV3Calendar(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'day')) return;
+  if (_isV3(context)) {
+    unawaited(V3CalendarDayPage.push(context));
+    return;
+  }
   Navigator.of(
     context,
   ).push<void>(MaterialPageRoute<void>(builder: (_) => const CalendarScreen()));
+}
+
+/// Opens the v3 Day page on [day] (`V3.7m`: Home's plan rows).
+void openV3Day(BuildContext context, DateTime day) {
+  unawaited(V3CalendarDayPage.push(context, day: day));
+}
+
+/// Opens the v3 Routines page (`V3.7i`): the Time tab, then the page.
+void openV3Routines(BuildContext context) {
+  if (AppShell.maybeNavigateTo(context, 'routines')) return;
+  unawaited(V3RoutinesPage.push(context));
 }
 
 /// Navigates to [ListsScreen] via [AppShell] when mounted, or pushes it.
@@ -113,12 +134,11 @@ void openV3Lists(BuildContext context) {
   ).push<void>(MaterialPageRoute<void>(builder: (_) => const ListsScreen()));
 }
 
-/// Navigates to [HabitsScreen] via [AppShell] when mounted, or pushes it.
+/// Opens the v3 Habits page (`V3.7k`): via [AppShell] when mounted (the
+/// Time tab, then the page), else pushed directly.
 void openV3Habits(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'habits')) return;
-  Navigator.of(
-    context,
-  ).push<void>(MaterialPageRoute<void>(builder: (_) => const HabitsScreen()));
+  unawaited(V3HabitsPage.push(context));
 }
 
 /// Opens the v3 Loans page ([V3LoansPage]). Inside [AppShell] the shell does
@@ -247,8 +267,9 @@ Future<void> completeV3TodoItemWithUndo(
   );
 }
 
-/// Toggles today's check-in on [habit] via the existing [HabitController.toggleCheckin]
-/// flow and shows an Undo toast when marking done.
+/// Keeps [habit] for today, or undoes it, through the Habits page's writer
+/// ([V3HabitWriter.keep], `V3.7m`: the same rows as the Habits page) and
+/// shows an Undo toast when keeping.
 Future<void> toggleV3HabitTodayWithUndo(
   BuildContext context,
   WidgetRef ref, {
@@ -256,23 +277,15 @@ Future<void> toggleV3HabitTodayWithUndo(
   required DateTime now,
   required bool nextChecked,
 }) async {
-  final habitController = ref.read(habitControllerProvider);
-  await habitController.toggleCheckin(
-    habit: habit,
-    date: now,
-    checked: nextChecked,
-  );
+  final writer = ref.read(v3HabitWriterProvider);
+  await writer.keep(habit, now, kept: nextChecked);
 
   if (!context.mounted || !nextChecked) return;
   showV3OrLegacyUndoToast(
     context,
     message: '${habit.name} done',
     onUndo: () async {
-      await habitController.toggleCheckin(
-        habit: habit,
-        date: now,
-        checked: false,
-      );
+      await writer.keep(habit, now, kept: false);
     },
   );
 }

@@ -26,6 +26,8 @@ import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
 import '../time/free_together.dart';
 import '../time/time_occurrences.dart';
+import '../time/time_page_providers.dart' show v3TimeSourcesProvider;
+import 'v3_home_time.dart' show homeTimeOccurrencesOn;
 import 'home_headline_copy.dart';
 
 export '../time/free_together.dart' show BusySpan, FreeWindow;
@@ -235,6 +237,7 @@ class HomeSignals {
     List<RoutineEvent> routineEvents = const <RoutineEvent>[],
     List<LocalListItem> listItems = const <LocalListItem>[],
     List<LocalIncome> incomes = const <LocalIncome>[],
+    List<TimeOccurrence>? timeOccurrencesToday,
     bool? isDayOneOverride,
     bool? hasUnseenMonthReport,
     bool? isPaydayToday,
@@ -342,7 +345,8 @@ class HomeSignals {
         );
     final routineById = <String, Routine>{for (final r in routines) r.id: r};
     final day = civilDate(today);
-    final occurrences = occurrencesForDay(
+    // V3.7m: from the v3 rows (skips, "Just tonight" owners) when given.
+    final occurrences = timeOccurrencesToday ?? occurrencesForDay(
       day: day,
       zone: const CoveTimeZone.fixed(Duration.zero),
       plans: <PlanInput>[
@@ -692,6 +696,18 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
           .toList(growable: false);
   final incomes = ref.watch(v3FilteredIncomesProvider);
   final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+  final timeSources = ref.watch(v3TimeSourcesProvider).value;
+  final timeOccurrences = timeSources == null
+      ? null
+      : homeTimeOccurrencesOn(
+          sources: timeSources,
+          day: civilDate(now),
+          zone: timeZoneOffset == null
+              ? CoveTimeZone.device
+              : CoveTimeZone.fixed(timeZoneOffset),
+          hiddenPlanIds: pendingEvents,
+          hiddenRoutineEventIds: pendingRoutineEvents,
+        );
 
   final hasOtherRecords = subscriptions.isNotEmpty ||
       expenses.isNotEmpty ||
@@ -767,6 +783,7 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     routineEvents: routineEvents,
     listItems: listItems,
     incomes: incomes,
+    timeOccurrencesToday: timeOccurrences,
     isDayOneOverride: isDayOneOnboarding ? true : false,
     hasUnseenMonthReport: unseenReportMonth != null,
     isPaydayToday: payday.isToday,

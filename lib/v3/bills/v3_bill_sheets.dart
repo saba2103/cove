@@ -34,6 +34,7 @@ import '../income/v3_income_pickers.dart'
 import '../money/money_maths.dart';
 import '../time/time_bought/time_bought_providers.dart';
 import '../time/time_bought/time_bought_words.dart';
+import '../time/routines/v3_routines_page.dart';
 import '../time/time_bought/v3_time_bought_card.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -1257,7 +1258,11 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           ),
           if (timeCard != null) ...[
             const SizedBox(height: V3Space.md),
-            V3TimeBoughtCard(words: timeCard),
+            V3TimeBoughtCard(
+              words: timeCard,
+              // V3.7m: the card opens Routines, over the sheet.
+              onTap: () => unawaited(V3RoutinesPage.push(context)),
+            ),
           ],
           const SizedBox(height: V3Space.xl),
           V3IncomeUnderlineTextField(

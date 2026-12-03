@@ -8,6 +8,12 @@ import '../savings/saving_maths.dart' show V3ComingUpSipItem;
 import '../savings/v3_did_you_put_it_in_sheet.dart';
 import '../savings/v3_savings_page_sections.dart' show V3MissedSavingCard;
 import '../theme/v3_tokens.dart';
+import '../time/asks/ask_providers.dart';
+import '../time/asks/v3_ask_card.dart';
+import '../time/asks/v3_clash_card.dart';
+import '../time/sheets/v3_plan_sheet.dart';
+import '../time/time_occurrences.dart' show civilDate;
+import 'home_headline.dart' show homeClockNowProvider;
 import '../widgets/v3_toast.dart';
 import 'v3_home_savings_data.dart';
 import 'v3_home_data.dart';
@@ -31,6 +37,13 @@ enum V3HomeStateCardKind {
 
   /// Payday unplanned regular pay (`"₹X has no plan yet"`, `486:11826`).
   paydayGiveItAJob,
+
+  /// An ask waiting for you (`V3.7h` "ANCY ASKED YOU" card, on Home from
+  /// `V3.7m`).
+  timeAsk,
+
+  /// Today's first clash (`V3.7h` clash card, on Home from `V3.7m`).
+  timeClash,
 }
 
 /// Renders at most one pinned state card above `V3HomeGrid` in strict priority
@@ -40,6 +53,8 @@ enum V3HomeStateCardKind {
 ///    you put it in sheet, "Skip this month" skips through `V3.6f`)
 /// 3. [V3HomeStateCardKind.monthReportReady]
 /// 4. [V3HomeStateCardKind.paydayGiveItAJob]
+/// 5. [V3HomeStateCardKind.timeAsk], else [V3HomeStateCardKind.timeClash]
+///    (`V3.7m`; live Home only, the snapshot [data] carries no Time cards)
 class V3HomeStateCardSlot extends ConsumerWidget {
   static const ValueKey<String> missedPaymentSlotKey =
       ValueKey<String>('v3_home_slot_missed_payment');
@@ -49,6 +64,10 @@ class V3HomeStateCardSlot extends ConsumerWidget {
       ValueKey<String>('v3_home_slot_month_report_ready');
   static const ValueKey<String> paydayGiveItAJobSlotKey =
       ValueKey<String>('v3_home_slot_payday_give_it_a_job');
+  static const ValueKey<String> timeAskSlotKey =
+      ValueKey<String>('v3_home_slot_time_ask');
+  static const ValueKey<String> timeClashSlotKey =
+      ValueKey<String>('v3_home_slot_time_clash');
 
   /// Phase-3 feature gates (`true` in `V3.3h` now that Income, monthly reports,
   /// and `V3GiveItAJobSheet` have shipped).
@@ -177,7 +196,7 @@ class V3HomeStateCardSlot extends ConsumerWidget {
       }
     }
 
-    final activeKind = _resolveKind(
+    var activeKind = _resolveKind(
       isEditing: isEditing,
       isDayOne: isDayOne,
       missedPayment: missedPayment,
@@ -185,6 +204,15 @@ class V3HomeStateCardSlot extends ConsumerWidget {
       monthReportReady: monthReportReady,
       paydayGiveItAJob: paydayGiveItAJob,
     );
+    // Time comes last (rule 5 order), on live Home only.
+    final today = civilDate(ref.watch(homeClockNowProvider));
+    if (activeKind == null && data == null && !isEditing && !isDayOne) {
+      if (ref.watch(v3AskCardsProvider).isNotEmpty) {
+        activeKind = V3HomeStateCardKind.timeAsk;
+      } else if (ref.watch(v3ClashCardProvider(today)) != null) {
+        activeKind = V3HomeStateCardKind.timeClash;
+      }
+    }
     switch (activeKind) {
       case V3HomeStateCardKind.missedPayment:
         return _wrapSlot(
@@ -238,6 +266,17 @@ class V3HomeStateCardSlot extends ConsumerWidget {
             data: paydayGiveItAJob!,
             onGiveItAJob: onGiveItAJob,
             onLater: onPaydayLater,
+          ),
+        );
+      case V3HomeStateCardKind.timeAsk:
+        return _wrapSlot(key: timeAskSlotKey, child: const V3AskSlot());
+      case V3HomeStateCardKind.timeClash:
+        return _wrapSlot(
+          key: timeClashSlotKey,
+          child: V3ClashSlot(
+            day: today,
+            onMoveOne: (planId) =>
+                unawaited(V3PlanSheet.show(context, planId: planId)),
           ),
         );
       case null:

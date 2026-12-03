@@ -7,6 +7,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7m`): switch on Time across Home, Money and notifications (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Home's Next plan, Habit and "Show the streak for" now read the same plans, routines, habits, rest days and pauses as the Time pages, so the numbers match everywhere. Keeping a habit on Home is the same keep as on the Habits page. Tapping Next plan opens the Day page.
+    - The Big days widget is on: "Big days", "Fri · in 2 days" (or "Today", "Tomorrow"), the date in burnt and the name in caps. It shows only while a big day is ahead and opens the Month view.
+    - A waiting "Ancy asked you", or today's clash, shows as the one card on top of Home, after missed payments, missed savings, the report and payday.
+    - The headline's free-together time now counts skipped routines and "Just tonight" hand-overs.
+    - Notifications: a plan reminder opens the plan, a routine reminder its routine sheet, a habit reminder the habit's page. Home-screen widget taps open the Time tab and the v3 Routines page. The TIME BOUGHT card on a bill opens Routines.
+    - With the new Cove off, the v2 calendar, routines and habits behave as before.
+  - *Under the Hood*:
+    - `lib/v3/home/v3_home_time.dart` (pure: occurrences for Home, next plan, next big day, habit widget data) and `widgets/big_days_widget.dart`; `v3BigDaysWidgetDataProvider`, `v3HomeTimeZoneProvider`; `HomeSignals.fromRecords(timeOccurrencesToday:)`. `V3HomeStateCardKind.timeAsk` / `timeClash` reuse V3.7h's `V3AskSlot` and `V3ClashSlot`.
+    - `lib/v3/time/time_notifications.dart` and a v3 branch in `NotificationDetailDispatcher`; AppShell pushes `V3HabitsPage` / `V3RoutinesPage` for `habits` / `routines` in the v3 shell (the v2 override for them is gone). `openV3Calendar`, `openV3Habits`, `openV3Day`, `openV3Routines`; `toggleV3HabitTodayWithUndo` uses `V3HabitWriter.keep`.
+    - `V3TimeStubPage` removed (the Day page's "day" view opens the v3 Day page). `V3TimeBoughtCard.onTap`.
+    - Still hidden for Phase 8: the "End of day" row, to-do estimates in Fill the gaps, the Add picker's To-do (legacy).
+    - Tests: `test/v3/v3_time_switch_on_test.dart` (20), the v3 shell test (v3 Habits / Routines / Time taps and a flag-off run), the bill sheet test (card opens Routines). Goldens `v3_home_time_next_plan`, `v3_home_time_big_days`, `v3_home_time_ask_card` at 320/411/840. Rules: [`TIME_V3.md`](./TIME_V3.md).
 - **Phase 7 (`V3.7l`): add a habit and habit sticks (`Dec 3, 2026`)**:
   - *Outcome*:
     - The round + on Habits, Home's habit starter, the Time page's "Start a habit" and every v2 habit entry (with the v3 flag on) open Add habit, "What's the habit?": NAME with the pencil; HOW OFTEN (Every day, Weekdays, Weekends, Times a week, Custom) with the seven day circles ("Tap any day to make your own.", or "Mon, Wed and Fri. Tap a day to change it." for Custom) or, for Times a week, the stepper from 1 to 7 ("Any 3 days count. The streak is by the week."); When ("Morning, 7:00 AM", "Evening, any time"); Remind me ("At 7:00 AM", "Off", minutes before); WITH (Just you, With Ancy); "Starts Fri 23 Oct, with your morning habits." or "Starts this week. 3 to go by Sun 25 Oct."; Save habit. A habit with no name, or Custom with no day, is refused with one plain line.

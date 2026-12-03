@@ -28,6 +28,7 @@ import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -963,7 +964,7 @@ void main() {
       }
     });
 
-    testWidgets('renders quiet one-line state when no plan exists today and opens CalendarScreen on tap', (tester) async {
+    testWidgets('renders quiet one-line state when no plan exists today and opens the v3 Day page on tap', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
@@ -988,7 +989,8 @@ void main() {
 
         await tester.tap(find.byKey(V3NextPlanWidget.cardKey));
         await tester.pumpAndSettle();
-        expect(find.byType(CalendarScreen), findsOneWidget);
+        expect(find.byType(V3CalendarDayPage), findsOneWidget);
+        expect(find.byType(CalendarScreen), findsNothing);
       } finally {
         semanticsHandle.dispose();
       }

@@ -31,12 +31,15 @@ import '../savings/saving_maths.dart' show V3ComingUpSipItem;
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
+import '../time/time_occurrences.dart' show CoveTimeZone;
+import '../time/time_page_providers.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_savings_data.dart';
 import 'v3_home_layout_controller.dart';
 import 'v3_home_photo_controller.dart';
+import 'v3_home_time.dart';
 
 bool _sameAvatarPerson(V3AvatarPerson? a, V3AvatarPerson? b) {
   if (identical(a, b)) return true;
@@ -735,6 +738,9 @@ class V3HomeData {
   /// Home `Goal` widget (`V3.6i`); `null` with no open goal.
   final V3GoalWidgetData? goals;
 
+  /// Home `Big days` widget (`V3.7m`); `null` with no big day ahead.
+  final V3BigDaysWidgetData? bigDays;
+
   /// First missed by-you SIP (`V3.6f`), the second top card in rule 5 order.
   final V3ComingUpSipItem? missedSaving;
   final bool isDayOne;
@@ -756,6 +762,7 @@ class V3HomeData {
     this.photo = const V3HomePhotoState(),
     this.savings,
     this.goals,
+    this.bigDays,
     this.missedSaving,
     this.isDayOne = false,
     this.isEditing = false,
@@ -788,6 +795,7 @@ class V3HomeData {
     V3HomePhotoState? photo,
     V3SavingsWidgetData? savings,
     V3GoalWidgetData? goals,
+    V3BigDaysWidgetData? bigDays,
     V3ComingUpSipItem? missedSaving,
     bool clearMissedSaving = false,
     bool? isDayOne,
@@ -815,6 +823,7 @@ class V3HomeData {
       photo: photo ?? this.photo,
       savings: savings ?? this.savings,
       goals: goals ?? this.goals,
+      bigDays: bigDays ?? this.bigDays,
       missedSaving:
           clearMissedSaving ? null : (missedSaving ?? this.missedSaving),
       isDayOne: isDayOne ?? this.isDayOne,
@@ -1543,6 +1552,25 @@ final v3BillsWidgetDataProvider = Provider<V3BillsWidgetData>((ref) {
 final v3NextPlanWidgetDataProvider = Provider<V3NextPlanWidgetData>((ref) {
   final now = ref.watch(homeClockNowProvider);
   final header = ref.watch(v3HomeHeaderProvider);
+  final sources = ref.watch(v3TimeSourcesProvider).value;
+  if (sources != null) {
+    // V3.7m: the same rows and maths as the Time pages.
+    return V3NextPlanWidgetData(
+      now: now,
+      nextPlan: homeNextPlanToday(
+        sources: sources,
+        people: ref.watch(v3TimePeopleProvider),
+        wallNow: now,
+        zone: ref.watch(v3HomeTimeZoneProvider),
+        viewer: header.viewer,
+        partner: header.partner,
+        hiddenPlanIds: ref.watch(
+          pendingDeleteIdsProvider(PendingDeleteKind.event),
+        ),
+      ),
+    );
+  }
+  // Until the Time rows load: the v2 today list.
   final todayPlans = ref.watch(todayDataProvider.select((t) => t.todayPlans));
   final nextPlanItem = selectNextPlanToday(
     todayPlans: todayPlans,
@@ -1577,6 +1605,17 @@ final v3HabitWidgetDataProvider = Provider<V3HabitWidgetData>((ref) {
       (ref.watch(activeHomeHabitsProvider).value ?? const <LocalHabit>[])
           .where((h) => !pendingHabitIds.contains(h.id))
           .toList(growable: false);
+  final sources = ref.watch(v3TimeSourcesProvider).value;
+  if (sources != null) {
+    // V3.7m: the habit maths of the Habits page (rest days, pauses, weeks).
+    return computeV3HabitWidgetDataFromTime(
+      sources: sources,
+      people: ref.watch(v3TimePeopleProvider),
+      wallNow: now,
+      preferredHabitId: selectedHabitId,
+      hiddenHabitIds: pendingHabitIds,
+    );
+  }
   final allCheckins = ref.watch(activeHomeAllHabitCheckinsProvider).value ??
       const <LocalHabitCheckin>[];
 
@@ -1586,6 +1625,25 @@ final v3HabitWidgetDataProvider = Provider<V3HabitWidgetData>((ref) {
     now: now,
     currentUserId: currentUserId,
     preferredHabitId: selectedHabitId,
+  );
+});
+
+/// The home's zone for Time maths on Home.
+final v3HomeTimeZoneProvider = Provider<CoveTimeZone>((ref) {
+  final offset = ref.watch(homeTimeZoneOffsetProvider);
+  return offset == null ? CoveTimeZone.device : CoveTimeZone.fixed(offset);
+});
+
+/// Per-widget provider for `Widget/Big days` (`HomeWidgetKind.bigDays`,
+/// Figma 486:11485, `V3.7m`); null with no big day ahead, which hides it.
+final v3BigDaysWidgetDataProvider = Provider<V3BigDaysWidgetData?>((ref) {
+  final sources = ref.watch(v3TimeSourcesProvider).value;
+  if (sources == null) return null;
+  return homeNextBigDay(
+    sources: sources,
+    today: ref.watch(homeClockNowProvider),
+    zone: ref.watch(v3HomeTimeZoneProvider),
+    hiddenPlanIds: ref.watch(pendingDeleteIdsProvider(PendingDeleteKind.event)),
   );
 });
 
@@ -1692,6 +1750,7 @@ final v3HomeWidgetAvailableProvider =
     case HomeWidgetKind.savings:
       return ref.watch(v3SavingsWidgetDataProvider.select((d) => d != null));
     case HomeWidgetKind.bigDays:
+      return ref.watch(v3BigDaysWidgetDataProvider.select((d) => d != null));
     case HomeWidgetKind.moneyLeft:
       return false;
   }
@@ -1719,6 +1778,7 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final photoState = ref.watch(v3HomePhotoProvider);
   final savings = ref.watch(v3SavingsWidgetDataProvider);
   final goals = ref.watch(v3GoalWidgetDataProvider);
+  final bigDays = ref.watch(v3BigDaysWidgetDataProvider);
   final missedSaving = ref.watch(v3HomeMissedSavingProvider);
   final isDayOne = ref.watch(v3HomeIsDayOneProvider);
   final isEditing = ref.watch(v3HomeEditingProvider);
@@ -1739,6 +1799,7 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     photo: photoState,
     savings: savings,
     goals: goals,
+    bigDays: bigDays,
     missedSaving: missedSaving,
     isDayOne: isDayOne,
     isEditing: isEditing,

@@ -37,6 +37,7 @@ Accordingly, Home widget order, removed widgets, and per-widget display choices 
    - `Spent`, `Bills`, `Next plan`, `Habit`, `To-do`, `Loan-free`, followed by `Photo` and future-phase kinds (`Big days`, `Goal`, `Savings`, `Money left`).
 2. **Data Availability**:
    - Kinds whose data does not exist yet (`isAvailable(data) == false`, such as `Loan-free` when the home has zero active EMIs, or future-phase `Big days`, `Goal`, `Savings`, `Money left`) remain in the unremoved layout list, are skipped at render time, and **appear automatically** once their data exists—unless the person has explicitly removed them in Edit Home.
+   - `Big days` (`V3.7m`) is available while a big day is ahead (within a year) and hidden otherwise; `Money left` is still unbuilt.
    - Explicitly removed widgets are omitted from `items` (while preserving their per-widget `options` in memory for `Undo` / re-add) and appear as live previews in `Add a widget` whenever `isAvailable(data) == true`.
 
 ---

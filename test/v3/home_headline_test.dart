@@ -18,6 +18,7 @@ import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/theme/v3_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cove/v3/time/time_page_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
@@ -481,6 +482,9 @@ void main() {
               overrides: [
                 activeHomeIdProvider.overrideWith(_FixedHomeIdNotifier.new),
                 homeTimeZoneOffsetProvider.overrideWithValue(offset),
+                v3TimeSourcesProvider.overrideWithValue(
+                  const AsyncValue.loading(),
+                ),
                 authProvider.overrideWith(
                   () => _FixedAuthNotifier(
                     const CoveUser(

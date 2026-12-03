@@ -29,6 +29,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:cove/v3/time/asks/ask_providers.dart';
+import 'package:cove/v3/time/time_page_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -181,6 +183,9 @@ List<Override> _buildOverrides({
       );
 
   return <Override>[
+    // V3.7m: Home now reads the Time rows; these tests keep the v2 lists.
+    v3TimeSourcesProvider.overrideWithValue(const AsyncValue.loading()),
+    v3TimeAsksProvider.overrideWith((ref) => Stream.value(const [])),
     appDatabaseProvider.overrideWithValue(db),
     activeHomeProvider.overrideWith((ref) => Stream.value(_kHome)),
     checkinRemindersProvider.overrideWith(_FakeReminderNotifier.new),

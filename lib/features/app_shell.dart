@@ -18,6 +18,8 @@ import '../v3/savings/v3_savings_page.dart';
 import '../v3/shell/v3_shell.dart';
 import '../v3/spends/v3_spends_page.dart';
 import '../v3/theme/v3_tokens.dart';
+import '../v3/time/habits/v3_habits_page.dart';
+import '../v3/time/routines/v3_routines_page.dart';
 import '../v3/theme/v3_type.dart';
 import 'activity/activity_screen.dart';
 import 'add/add_flow.dart';
@@ -346,6 +348,8 @@ class _AppShellState extends ConsumerState<AppShell>
     var shouldPushV3Loans = false;
     var shouldPushV3Savings = false;
     var shouldPushV3Accounts = false;
+    var shouldPushV3Habits = false;
+    var shouldPushV3Routines = false;
     var shouldPushLegacyLoans = false;
     setState(() {
       _lastBackPressed = null;
@@ -443,7 +447,9 @@ class _AppShellState extends ConsumerState<AppShell>
           _activeDestination = 'habits';
           _barState = const CoveFloatingBarState.tasks(selectedId: 'habits');
           _v3Place = V3NavPlace.time;
-          _v3DeepLinkDestination = 'habits';
+          // V3.7m: the v3 Habits page on the Time tab (v2 stays flag-off).
+          _v3DeepLinkDestination = null;
+          shouldPushV3Habits = isV3Shell;
           break;
         case 'calendar':
         case 'day':
@@ -459,7 +465,9 @@ class _AppShellState extends ConsumerState<AppShell>
           _barState =
               const CoveFloatingBarState.calendar(selectedId: 'routines');
           _v3Place = V3NavPlace.time;
-          _v3DeepLinkDestination = 'routines';
+          // V3.7m: the v3 Routines page on the Time tab (v2 stays flag-off).
+          _v3DeepLinkDestination = null;
+          shouldPushV3Routines = isV3Shell;
           break;
       }
     });
@@ -506,6 +514,14 @@ class _AppShellState extends ConsumerState<AppShell>
           context,
           onSelectNavPlace: _handleV3PlaceSelect,
         ),
+      );
+    }
+    if ((shouldPushV3Habits || shouldPushV3Routines) && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      unawaited(
+        shouldPushV3Habits
+            ? V3HabitsPage.push(context)
+            : V3RoutinesPage.push(context),
       );
     }
     if (shouldPushLegacyLoans && mounted) {
@@ -561,8 +577,6 @@ class _AppShellState extends ConsumerState<AppShell>
     return switch (_v3DeepLinkDestination) {
       'commitments' => const SubscriptionsScreen(),
       'todo' => const ListsScreen(),
-      'habits' => const HabitsScreen(),
-      'routines' => const RoutineScreen(),
       _ => null,
     };
   }
@@ -592,7 +606,7 @@ class _AppShellState extends ConsumerState<AppShell>
         _handleSeatTap('expenses');
         break;
       case NotificationModule.habits:
-        if (isDesktop) {
+        if (isDesktop && !ref.read(v3ShellProvider)) {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const HabitsScreen()),
           );
@@ -616,6 +630,11 @@ class _AppShellState extends ConsumerState<AppShell>
     } else if (ref.read(v3ShellProvider) &&
         NotificationDetailDispatcher.isSavingNotificationPayload(payload)) {
       _handleSeatTap('savings');
+    } else if (ref.read(v3ShellProvider) &&
+        payload.module == NotificationModule.habits) {
+      // V3.7m: the Time tab; the dispatcher opens the habit's page.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _handleSeatTap('day');
     } else {
       _navigateToModule(payload.module);
     }

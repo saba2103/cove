@@ -9,7 +9,6 @@ import 'package:cove/features/expenses/expense_controller.dart';
 import 'package:cove/features/expenses/monthly_budget_controller.dart';
 import 'package:cove/features/habits/habit_controller.dart';
 import 'package:cove/features/habits/habit_streak_calculator.dart';
-import 'package:cove/features/habits/habits_screen.dart';
 import 'package:cove/features/lists/list_controller.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
@@ -32,6 +31,8 @@ import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:cove/v3/time/habits/habit_writer.dart';
+import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -152,7 +153,10 @@ class _NoopListController extends Fake implements ListController {
   Future<void> ensureDefaultLists() async {}
 }
 
-class _RecordingHabitController extends Fake implements HabitController {
+/// Records keeps from Home: through the v2 controller (old callers) and,
+/// since V3.7m, through the Habits page's [V3HabitWriter].
+class _RecordingHabitController extends Fake
+    implements HabitController, V3HabitWriter {
   final List<(String habitId, String dateStr, bool checked)> toggles =
       <(String, String, bool)>[];
   final ValueNotifier<List<LocalHabitCheckin>>? liveCheckins;
@@ -188,6 +192,10 @@ class _RecordingHabitController extends Fake implements HabitController {
     }
     liveCheckins!.value = current;
   }
+
+  @override
+  Future<void> keep(LocalHabit habit, DateTime date, {required bool kept}) =>
+      toggleCheckin(habit: habit, date: date, checked: kept);
 }
 
 final _kTestHome = LocalHome(
@@ -338,6 +346,8 @@ List<Override> _buildOverrides({
     listControllerProvider.overrideWithValue(_NoopListController()),
     if (habitController != null)
       habitControllerProvider.overrideWithValue(habitController),
+    if (habitController is V3HabitWriter)
+      v3HabitWriterProvider.overrideWithValue(habitController as V3HabitWriter),
     if (photoPicker != null) v3PhotoPickerProvider.overrideWithValue(photoPicker),
     if (docsDirectory != null)
       v3PhotoDocumentsDirProvider.overrideWithValue(() async => docsDirectory),
@@ -447,7 +457,7 @@ void main() {
       );
     });
 
-    testWidgets('flame starts grey, ticks today via HabitController with Undo, shows urgent state <3h, and opens HabitsScreen', (tester) async {
+    testWidgets('flame starts grey, ticks today via the Habits page writer with Undo, shows urgent state <3h, and opens the v3 Habits page', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       try {
         final readHabit = _makeHabit(id: 'h_read', name: 'Read before bed');
@@ -552,10 +562,10 @@ void main() {
           expect(find.text('1h 30m left', findRichText: true), findsOneWidget);
           expect(find.text('or a rest day goes'), findsOneWidget);
 
-          // Tapping card body opens HabitsScreen.
+          // Tapping card body opens the v3 Habits page (V3.7m).
           await tester.tap(find.text('DAY'));
           await tester.pumpAndSettle();
-          expect(find.byType(HabitsScreen), findsOneWidget);
+          expect(find.byType(V3HabitsPage), findsOneWidget);
         });
       } finally {
         semanticsHandle.dispose();
