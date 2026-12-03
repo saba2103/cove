@@ -762,6 +762,12 @@ class _AppShellState extends ConsumerState<AppShell>
         }
 
         if (isV3Shell) {
+          // V3.8b: a More page shown through a deep link (v2 Lists until
+          // V3.8c) steps back to More, then More steps back to Home.
+          if (_v3Place == V3NavPlace.more && _v3DeepLinkDestination != null) {
+            _handleV3PlaceSelect(V3NavPlace.more);
+            return;
+          }
           if (_v3Place != V3NavPlace.home || _v3DeepLinkDestination != null) {
             _handleV3PlaceSelect(V3NavPlace.home);
             return;

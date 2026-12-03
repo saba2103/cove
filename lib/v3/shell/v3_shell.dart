@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/profile/profile_screen.dart';
 import '../accounts/account_providers.dart';
 import '../savings/saving_reminder_sync.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/v3_home.dart';
 import '../home/v3_home_payday_reminder.dart';
 import '../money/v3_money_page.dart';
+import '../more/v3_more_page.dart';
 import '../reports/report_providers.dart';
 import '../reports/v3_month_report_sheet.dart';
 import '../spends/spend_providers.dart';
@@ -30,7 +30,7 @@ export 'v3_shell_flag.dart';
 /// - [V3NavPlace.money] -> [V3MoneyPage] (with [V3SpendsPage] & `V3IncomePage`
 ///   inside Money)
 /// - [V3NavPlace.time] -> [V3TimePage] (`V3.7c`)
-/// - [V3NavPlace.more] -> [ProfileScreen] (v2 in light mode until Phase 8, More)
+/// - [V3NavPlace.more] -> [V3MorePage] (`V3.8b`)
 ///
 /// When a notification tap or Android home-screen widget URI deep-links to a
 /// v2 module that does not have its own top-level v3 tab yet (such as
@@ -76,6 +76,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _moneyScrollController = ScrollController();
   final ScrollController _timeScrollController = ScrollController();
+  final ScrollController _moreScrollController = ScrollController();
   BuildContext? _toastHostContext;
 
   @override
@@ -90,6 +91,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
     _homeScrollController.dispose();
     _moneyScrollController.dispose();
     _timeScrollController.dispose();
+    _moreScrollController.dispose();
     super.dispose();
   }
 
@@ -137,6 +139,9 @@ class _V3ShellState extends ConsumerState<V3Shell>
       } else if (place == V3NavPlace.time &&
           widget.selected == V3NavPlace.time) {
         _scrollToTopIfNeeded(context, _timeScrollController);
+      } else if (place == V3NavPlace.more &&
+          widget.selected == V3NavPlace.more) {
+        _scrollToTopIfNeeded(context, _moreScrollController);
       }
     }
     widget.onSelect(place);
@@ -172,13 +177,9 @@ class _V3ShellState extends ConsumerState<V3Shell>
           onSelectedCalendarDateChanged: widget.onSelectedCalendarDateChanged,
         );
       case V3NavPlace.more:
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
-            ),
-            child: ProfileScreen(),
-          ),
+        return V3MorePage(
+          scrollController: _moreScrollController,
+          onSelectNavPlace: (place) => _handleSelectPlace(context, place),
         );
     }
   }

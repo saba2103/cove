@@ -47,3 +47,15 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - The new tables are in the snapshot automatically (`allTables`).
 - `BackupSnapshotService` adds `files`: each referenced paper page and mood attachment, as its at-rest ciphertext, base64, keyed by relative path, inside the same sealed envelope. Restore writes them back under the app-private folder. A missing file is left out.
 - Size: see the V3.8a report (`build/reports/V3.8a.md`) for the 50 papers × 3 MB measurement.
+
+## The More front page (V3.8b, frame 486:32987)
+- `lib/v3/more/v3_more_page.dart` is the More tab in the v3 shell; it replaces the v2 `ProfileScreen` there. Profile and settings (still v2 until V3.8i) is pushed from the photo and from the "Profile and settings" row.
+- Card lines, all from this phone's records (`lib/v3/more/more_page_providers.dart`):
+  - To-do lists: "N open" (open items in lists that are not archived), "All done" at zero (prototype copy).
+  - Mood: "Checked in" once the viewer's own entry for today exists, else "How was today?". A partner's entry never counts.
+  - Documents: "N papers · M due"; due means the paper ends within 30 days or has ended (the first reminder is 30 days before). "Keep your papers in one place" with no papers (prototype copy). "Set a screen lock on this phone to keep papers safe." when the phone has no lock, "Available in the Cove Android app" on the web. `v3DocumentsAccessProvider` is "available" until V3.8g wires `local_auth`.
+  - Accounts and cards: "N cards · M accounts" (active cards and bank accounts; stopped ones are left out).
+  - While the records load, a card shows its title with no line.
+- Statement check card: the first active card whose statement is in and not checked. "Check it" opens the Phase 5 sheet. "Later" puts off that statement only, on this phone, per home and person (shared preferences `v3_more_statement_later_<home>|<user>`); the next statement shows again. No toast (none in the frame or the prototype for this statement rule).
+- Unshipped pages: `V3MorePage.shippedDoors` lists the cards whose page has shipped (Accounts and cards now). Others show only outside release builds (`v3MoreShowUnshippedProvider`) and open a plain debug placeholder (`V3MoreComingPage`). Each of V3.8c to V3.8j adds its door to `shippedDoors` and replaces the placeholder.
+- Back: pages opened from More are pushed routes, so back returns to More. A Lists deep link (notification or home-screen widget, `v2OverrideChild`) now steps back to More, then Home.

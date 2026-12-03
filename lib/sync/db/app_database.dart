@@ -1847,6 +1847,28 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  /// Mood entries of [homeId] on this phone (`V3.8b`).
+  Stream<List<LocalMoodEntry>> watchMoodEntries(String homeId) {
+    return (select(localMoodEntries)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.date),
+            (t) => OrderingTerm.asc(t.memberId),
+          ]))
+        .watch();
+  }
+
+  /// Live papers of [homeId] (not deleted), for the More card (`V3.8b`).
+  Stream<List<LocalPaper>> watchPapers(String homeId) {
+    return (select(localPapers)
+          ..where((t) => t.homeId.equals(homeId) & t.deletedAt.isNull())
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .watch();
+  }
+
   Future<List<LocalGoodThing>> getGoodThings(String entryId) {
     if (_isClosed || entryId.isEmpty) {
       return Future<List<LocalGoodThing>>.value(const <LocalGoodThing>[]);

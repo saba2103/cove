@@ -48,6 +48,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
+import 'package:cove/v3/more/v3_more_page.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -548,8 +549,12 @@ void main() {
         equals(Brightness.light),
       );
 
-      // Open More -> ProfileScreen, scroll to "Try the new Cove", and toggle OFF.
+      // Open More -> Profile and settings, scroll to "Try the new Cove", and
+      // toggle OFF.
       await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.more)));
+      await tester.pumpAndSettle();
+      expect(find.byType(V3MorePage), findsOneWidget);
+      await tester.tap(find.byKey(V3MorePage.profileRowKey));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(
@@ -570,6 +575,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(v3ShellProvider), isFalse);
+      // Profile and settings is pushed from More (V3.8b); back shows v2.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(find.byType(CoveFloatingBar), findsOneWidget);
       expect(find.byType(TodayScreen), findsOneWidget);
       expect(
@@ -639,10 +647,11 @@ void main() {
         expect(find.byType(V3TimePage), findsOneWidget);
         expect(find.byType(CalendarScreen), findsNothing);
 
-        // 4. More -> ProfileScreen (light mode).
+        // 4. More -> V3MorePage (V3.8b).
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.more)));
         await tester.pumpAndSettle();
-        expect(find.byType(ProfileScreen), findsOneWidget);
+        expect(find.byType(V3MorePage), findsOneWidget);
+        expect(find.byType(ProfileScreen), findsNothing);
 
         // 5. Home -> back to V3Home.
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.home)));
@@ -889,6 +898,15 @@ void main() {
         await tester.pump();
         await tester.pumpAndSettle();
         expect(find.byType(ListsScreen), findsOneWidget);
+
+        // V3.8b: back from Lists (a More page) returns to More, then Home.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ListsScreen), findsNothing);
+        expect(find.byType(V3MorePage), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(V3Home), findsOneWidget);
 
         // Widget URI: cove://widget/ledger/commitments -> V3BillsPage
         fakeBridge.clickController.add(

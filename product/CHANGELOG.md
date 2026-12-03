@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8b`): the More front page (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - The More tab is new: "More" with your photo (opens Profile and settings), the Statement check card when a card's statement waits (Check it, or Later for that statement), four cards (To-do lists, Mood, Documents, Accounts and cards) with real counts, and the Profile and settings row.
+    - Accounts and cards opens from its card. To-do lists, Mood and Documents arrive in the next prompts; until then they show only in debug builds.
+    - Back from a More page returns to More; back from More returns to Home. A Lists notification or widget tap still opens Lists, and back from it now returns to More.
+  - *Under the Hood*:
+    - `lib/v3/more/v3_more_page.dart` (`V3MorePage`, `V3MoreDoorCard`, `V3MoreStatementCard`, debug `V3MoreComingPage`) and `more_page_providers.dart` (counts, the statement put-off set, `v3DocumentsAccessProvider`, `v3MoreShowUnshippedProvider`). `AppDatabase.watchMoodEntries` / `watchPapers`.
+    - `V3Shell` shows `V3MorePage` for the More tab, with scroll to top on a second tap. `AppShell` back: a More deep link steps back to More first.
+    - Tests: `test/v3/v3_more_page_test.dart`, goldens `test/golden/v3_more_page_golden_test.dart` (393 and 320, 1x and 2x). Notes in [`MORE_V3.md`](./MORE_V3.md).
+
 - **Phase 8 (`V3.8a`): More data, schema v21 (`Dec 4, 2026`)**:
   - *Outcome*:
     - Nothing on screen changes yet. Phones on this build keep every list and to-do, and gain what the More pages need: an optional time estimate on a to-do, an order for lists and to-dos, mood check-ins (face, slider, feelings, a line, three good things, a photo or voice note), and Documents (eight folders, papers, versions and their encrypted files).
