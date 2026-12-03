@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:cove/features/backup/backup_crypto.dart';
 import 'package:cove/features/backup/backup_snapshot_service.dart';
+import 'package:cove/features/subscriptions/subscription_controller.dart'
+    show isSavingsCommitment;
 import 'package:cove/features/notifications/notification_pipeline.dart';
 import 'package:cove/features/notifications/notification_service.dart';
 import 'package:cove/features/widgets/cove_widget_tick_service.dart';
@@ -6170,6 +6172,609 @@ void main() {
         equals(preservedV18Key),
       );
       await v18AppDb.close();
+    });
+  });
+
+  group(
+      'V3.6j Phase 6 data safety on a realistic household (420 spends, 22 bills, 19 loans, 3 SIPs, incomes, accounts; v18 -> v19; v15..v18 backups on v19; v19 backup on a v18 build)',
+      () {
+    const homeId = 'home_cove_1';
+    final accountsToday = V3AccountFixtures.today();
+    const savingsNames = <String>{
+      'Emergency SIP',
+      'Nifty 50 Mutual Fund',
+      'Gold SIP',
+    };
+
+    /// Seeds a realistic v18 household through the generated v18 schema:
+    /// 420 spends (every third linked to an account), 12 budget months, every
+    /// fixture commitment (22 bills and subscriptions, 19 loans, the three
+    /// savings commitments), their payments, incomes with amounts and
+    /// receipts, 8 accounts, statement checks, and 3 pay allocations. Every
+    /// `goal_ref` is NULL, as on a real v18 phone.
+    Future<void> seedRealisticV18(v18.DatabaseAtV18 db) async {
+      await db.into(db.localHomes).insert(
+            v18.LocalHomesCompanion.insert(
+              id: homeId,
+              name: 'Bandra Sanctuary',
+              currency: const Value('INR'),
+              monthlyBudget: const Value(50000.0),
+              createdAt: _sec(_t1),
+              createdBy: 'user_saba',
+            ),
+          );
+      final accountIds = accountsToday.accounts.map((a) => a.id).toList();
+      await db.batch((b) {
+        for (final a in accountsToday.accounts) {
+          b.insert(
+            db.localAccounts,
+            v18.LocalAccountsCompanion.insert(
+              id: a.id,
+              homeId: homeId,
+              kind: a.kind,
+              nickname: a.nickname,
+              last4: a.last4,
+              ownerUserId: a.ownerUserId,
+              statementDay: Value(a.statementDay),
+              dueDay: Value(a.dueDay),
+              topUpDay: Value(a.topUpDay),
+              createdAt: _sec(_t1),
+              createdBy: a.createdBy,
+              updatedAt: _sec(_t2),
+            ),
+          );
+        }
+        for (final c in accountsToday.statementChecks) {
+          b.insert(
+            db.localStatementChecks,
+            v18.LocalStatementChecksCompanion.insert(
+              id: c.id,
+              accountId: c.accountId,
+              statementOn: c.statementOn,
+              cycleFrom: c.cycleFrom,
+              cycleTo: c.cycleTo,
+              coveTotal: c.coveTotal,
+              spendCount: c.spendCount,
+              emiCount: c.emiCount,
+              result: c.result,
+              checkedAt: _sec(_t2),
+              checkedBy: c.checkedBy,
+            ),
+          );
+        }
+        for (var i = 0; i < 420; i++) {
+          final day =
+              DateTime.utc(2025, 11 + (i % 12), 1 + (i % 27), 9 + (i % 10));
+          b.insert(
+            db.localExpenses,
+            v18.LocalExpensesCompanion.insert(
+              id: 'exp_r18_$i',
+              homeId: homeId,
+              title: i % 10 == 0 ? 'Toit $i' : 'Spend $i',
+              amount: 180.0 + (i % 23) * 97.5,
+              currency: const Value('INR'),
+              paidBy: i.isEven ? 'user_saba' : 'user_ancy',
+              splitRatio: Value(i % 7 == 0 ? -1.0 : 0.5),
+              expenseDate: _sec(day),
+              category: Value(
+                <String>['Groceries', 'Eating out', 'Fuel', 'Home', 'Pets'][i % 5],
+              ),
+              paymentMethod: Value(
+                <String>['upi', 'card', 'cash', 'bank_transfer'][i % 4],
+              ),
+              createdAt: _sec(day),
+              accountRef:
+                  Value(i % 3 == 0 ? accountIds[i % accountIds.length] : null),
+            ),
+          );
+        }
+        for (var m = 0; m < 12; m++) {
+          final dt = DateTime.utc(2025, 11 + m, 1);
+          b.insert(
+            db.localBudgetMonths,
+            v18.LocalBudgetMonthsCompanion.insert(
+              homeId: homeId,
+              month: '${dt.year}-${dt.month.toString().padLeft(2, '0')}',
+              total: const Value(50000.0),
+              categoryJson:
+                  const Value('{"eatingOut":4000.0,"groceries":12000.0}'),
+              updatedAt: _sec(_t2),
+              updatedBy: 'user_saba',
+            ),
+          );
+        }
+        for (final s in accountsToday.subscriptions) {
+          b.insert(
+            db.localSubscriptions,
+            v18.LocalSubscriptionsCompanion.insert(
+              id: s.id,
+              homeId: homeId,
+              name: s.name,
+              amount: s.amount,
+              currency: const Value('INR'),
+              billingCycle: Value(s.billingCycle),
+              nextBillingDate: _sec(s.nextBillingDate),
+              category: Value(s.category),
+              isActive: Value(s.isActive ? 1 : 0),
+              isPrivate: Value(s.isPrivate ? 1 : 0),
+              createdBy: Value(s.createdBy),
+              createdAt: _sec(_t1),
+              endDate: Value(s.endDate == null ? null : _sec(s.endDate!)),
+              paidBy: Value(s.paidBy),
+              financedThrough: Value(s.financedThrough),
+              totalInstallments: Value(s.totalInstallments),
+              paidInstallments: Value(s.paidInstallments),
+              kind: Value(s.kind),
+              loanType: Value(s.loanType),
+              lender: Value(s.lender),
+              dueDay: Value(s.dueDay),
+              markedHow: Value(s.markedHow),
+              whoPays: Value(s.whoPays),
+              remindDaysBefore: Value(s.remindDaysBefore),
+              firstEmiMonth: Value(s.firstEmiMonth),
+              loanAccountLast4: Value(s.loanAccountLast4),
+              accountRef: Value(s.accountRef),
+            ),
+          );
+        }
+        for (final p in accountsToday.payments) {
+          b.insert(
+            db.localCommitmentPayments,
+            v18.LocalCommitmentPaymentsCompanion.insert(
+              id: p.id,
+              subscriptionId: p.subscriptionId,
+              dueOn: p.dueOn,
+              state: p.state,
+              paidOn: Value(p.paidOn),
+              amount: Value(p.amount),
+              source: p.source,
+              markedBy: Value(p.markedBy),
+              markedAt: _sec(p.markedAt),
+            ),
+          );
+        }
+        for (final inc in accountsToday.incomes) {
+          b.insert(
+            db.localIncomes,
+            v18.LocalIncomesCompanion.insert(
+              id: inc.id,
+              homeId: homeId,
+              name: inc.name,
+              kind: inc.kind,
+              category: inc.category,
+              source: Value(inc.source),
+              whoUserId: inc.whoUserId,
+              dayOfMonth: Value(inc.dayOfMonth),
+              markedHow: Value(inc.markedHow),
+              startsOn: Value(inc.startsOn),
+              stoppedOn: Value(inc.stoppedOn),
+              receivedOn: Value(inc.receivedOn),
+              visibility: Value(inc.visibility),
+              goalRef: const Value(null),
+              accountRef: Value(inc.accountRef),
+              createdAt: _sec(_t1),
+              createdBy: inc.createdBy,
+              updatedAt: _sec(_t2),
+              updatedBy: inc.updatedBy,
+            ),
+          );
+        }
+        for (final amt in accountsToday.incomeAmounts) {
+          b.insert(
+            db.localIncomeAmounts,
+            v18.LocalIncomeAmountsCompanion.insert(
+              incomeId: amt.incomeId,
+              effectiveFrom: amt.effectiveFrom,
+              amount: amt.amount,
+              updatedAt: Value(_sec(_t2)),
+              updatedBy: Value(amt.updatedBy),
+            ),
+          );
+        }
+        for (final rec in accountsToday.incomeReceipts) {
+          b.insert(
+            db.localIncomeReceipts,
+            v18.LocalIncomeReceiptsCompanion.insert(
+              incomeId: rec.incomeId,
+              month: rec.month,
+              state: rec.state,
+              landedOn: Value(rec.landedOn),
+              amount: Value(rec.amount),
+              markedBy: Value(rec.markedBy),
+              updatedAt: Value(_sec(_t2)),
+            ),
+          );
+        }
+        for (var i = 0; i < 3; i++) {
+          b.insert(
+            db.localPayAllocations,
+            v18.LocalPayAllocationsCompanion.insert(
+              id: 'alloc_r18_$i',
+              homeId: homeId,
+              month: '2026-1${i % 3}',
+              goalRef: const Value(null),
+              label: <String>['Loans', 'Bills', 'Spend budget'][i],
+              amountPerMonth: 10000.0 * (i + 1),
+              createdAt: _sec(_t2),
+              createdBy: 'user_saba',
+            ),
+          );
+        }
+      });
+    }
+
+    /// Seeds the realistic household on v15, v16 or v17 with raw SQL that
+    /// only touches columns every one of those schemas has.
+    Future<void> seedRealisticOlder(GeneratedDatabase db) async {
+      await db.customStatement(
+        'INSERT INTO local_homes (id, name, currency, monthly_budget, created_at, created_by) '
+        "VALUES ('$homeId', 'Bandra Sanctuary', 'INR', 50000.0, ${_sec(_t1)}, 'user_saba')",
+      );
+      await db.batch((b) {
+        for (var i = 0; i < 420; i++) {
+          final day =
+              DateTime.utc(2025, 11 + (i % 12), 1 + (i % 27), 9 + (i % 10));
+          b.customStatement(
+            'INSERT INTO local_expenses (id, home_id, title, amount, currency, paid_by, split_ratio, expense_date, category, payment_method, is_transfer, created_at) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            <Object?>[
+              'exp_old_$i',
+              homeId,
+              'Spend $i',
+              180.0 + (i % 23) * 97.5,
+              'INR',
+              i.isEven ? 'user_saba' : 'user_ancy',
+              0.5,
+              _sec(day),
+              'Groceries',
+              'upi',
+              0,
+              _sec(day),
+            ],
+          );
+        }
+        for (final s in accountsToday.subscriptions) {
+          b.customStatement(
+            'INSERT INTO local_subscriptions (id, home_id, name, amount, currency, billing_cycle, next_billing_date, category, is_active, is_private, created_by, created_at, paid_by, financed_through, total_installments, paid_installments) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            <Object?>[
+              s.id,
+              homeId,
+              s.name,
+              s.amount,
+              'INR',
+              s.billingCycle,
+              _sec(s.nextBillingDate),
+              s.category,
+              1,
+              0,
+              s.createdBy,
+              _sec(_t1),
+              s.paidBy,
+              s.financedThrough,
+              s.totalInstallments,
+              s.paidInstallments,
+            ],
+          );
+        }
+        for (final inc in accountsToday.incomes) {
+          b.customStatement(
+            'INSERT INTO local_incomes (id, home_id, name, kind, category, source, who_user_id, day_of_month, marked_how, starts_on, stopped_on, received_on, visibility, goal_ref, created_at, created_by, updated_at, updated_by) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
+            <Object?>[
+              inc.id,
+              homeId,
+              inc.name,
+              inc.kind,
+              inc.category,
+              inc.source,
+              inc.whoUserId,
+              inc.dayOfMonth,
+              inc.markedHow,
+              inc.startsOn,
+              inc.stoppedOn,
+              inc.receivedOn,
+              inc.visibility,
+              _sec(_t1),
+              inc.createdBy,
+              _sec(_t2),
+              inc.updatedBy,
+            ],
+          );
+        }
+      });
+    }
+
+    Future<void> expectNoSavingDetailGained(AppDatabase db, String label) async {
+      expect(await db.getSavingKinds(homeId), isEmpty, reason: label);
+      expect(await db.getSavingGoals(homeId), isEmpty, reason: label);
+      expect(await db.getSavingPlansForHome(homeId), isEmpty, reason: label);
+      expect(await db.getSavingEntries(homeId), isEmpty, reason: label);
+      expect(await db.getSavingValues(homeId), isEmpty, reason: label);
+      final subs = await db.select(db.localSubscriptions).get();
+      final sips = subs.where(isSavingsCommitment).toList();
+      expect(sips.map((s) => s.name).toSet(), savingsNames, reason: label);
+      // The reading rule: each old SIP reads as "SIP, kind not set", with no
+      // kind and no goal of its own.
+      final resolved = resolveAllSavingSips(
+        subscriptions: subs,
+        plans: await db.getSavingPlansForHome(homeId),
+        homeCreatorId: 'user_saba',
+      );
+      expect(resolved, hasLength(3), reason: label);
+      for (final sip in resolved) {
+        expect(sip.plan, isNull, reason: label);
+        expect(sip.kindKey, isNull, reason: label);
+        expect(sip.goalRef, isNull, reason: label);
+      }
+      final incs = await db.select(db.localIncomes).get();
+      expect(incs.every((i) => i.goalRef == null), isTrue, reason: label);
+      final allocs = await db.select(db.localPayAllocations).get();
+      expect(allocs.every((a) => a.goalRef == null), isTrue, reason: label);
+    }
+
+    test(
+        'realistic v18 -> v19 migration: every row of every v18 table survives byte for byte, the five savings tables start empty, no old SIP gains a kind, goal or plan, no goalRef is filled in, Bills and Loans read the same, and reopening changes nothing',
+        () async {
+      final schema18 = await verifier.schemaAt(18);
+      final oldV18 = v18.DatabaseAtV18(schema18.newConnection());
+      await seedRealisticV18(oldV18);
+      final v18TableNames =
+          oldV18.allTables.map((t) => t.actualTableName).toList();
+      final before = await _dumpRawTables(oldV18, v18TableNames);
+      expect(before['local_expenses'], hasLength(420));
+      expect(
+        before['local_subscriptions'],
+        hasLength(accountsToday.subscriptions.length),
+      );
+      expect(before['local_accounts'], isNotEmpty);
+      await oldV18.close();
+
+      final migrating = AppDatabase(schema18.newConnection());
+      await verifier.migrateAndValidate(
+        migrating,
+        19,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await migrating.close();
+
+      final db = AppDatabase(schema18.newConnection());
+      addTearDown(db.close);
+      expect(db.schemaVersion, 19);
+      expect(db.allTables.length, 34);
+
+      final after = await _dumpRawTables(db, v18TableNames);
+      for (final t in v18TableNames) {
+        expect(after[t], equals(before[t]), reason: 'v18 table $t changed');
+      }
+
+      final subs = await db.select(db.localSubscriptions).get();
+      final kinds = subs
+          .map((s) => resolveEffectiveCommitmentKind(s, homeCreatorId: 'user_saba'))
+          .toList();
+      expect(kinds.where((k) => k == CommitmentKind.loan), hasLength(19));
+      expect(
+        kinds.where(
+          (k) => k == CommitmentKind.bill || k == CommitmentKind.subscription,
+        ),
+        hasLength(22),
+      );
+      expect(kinds.where((k) => k == null), hasLength(3));
+      await expectNoSavingDetailGained(db, 'v18 -> v19');
+
+      // Bills and loans read exactly what they read on v18.
+      final payments = await db.getCommitmentPaymentsForHome(homeId);
+      final now = DateTime(2026, 10, 21, 18, 30);
+      final bills = computeBillsOverview(
+        subscriptions: subs,
+        payments: payments,
+        month: '2026-10',
+        now: now,
+        homeCreatorId: 'user_saba',
+      );
+      expect(bills.billsPerMonth, closeTo(145907, 0.01));
+      final loans = computeLoansOverview(
+        subscriptions: subs,
+        payments: payments,
+        now: now,
+        regularPay: 510000,
+        viewerLabel: 'You',
+        partnerLabel: 'Ancy',
+        homeCreatorId: 'user_saba',
+      );
+      expect(loans.activeLoanCount, 19);
+
+      final all = db.allTables.map((t) => t.actualTableName).toList();
+      final snapshot = await _dumpRawTables(db, all);
+      final reopened = AppDatabase(schema18.newConnection());
+      addTearDown(reopened.close);
+      expect(await _dumpRawTables(reopened, all), equals(snapshot));
+    });
+
+    test(
+        'encrypted v15, v16, v17 and v18 realistic backups restore on v19 with every spend, bill, loan, SIP and income, and no SIP gains a kind or goal',
+        () async {
+      final fastKdf = BackupKdfParams(
+        salt: BackupCrypto.randomBytes(BackupKdfParams.saltLength),
+        memoryKiB: 64,
+        iterations: 1,
+        parallelism: 1,
+      );
+      const passphrase = 'alpha six realistic backup';
+
+      Future<Map<String, dynamic>> sealAndOpen(
+        AppDatabase exporting,
+        int schema,
+        String appVersion,
+      ) async {
+        final keys = HomeKeyStore();
+        await keys.saveKey(homeId, BackupCrypto.randomBytes(32));
+        final payload =
+            await BackupSnapshotService(db: exporting, keyStore: keys).export();
+        expect(payload['schemaVersion'], schema);
+        final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
+        final sealed = BackupCrypto.seal(
+          payload: payload,
+          kek: kek,
+          kdf: fastKdf,
+          schemaVersion: schema,
+          appVersion: appVersion,
+          createdAt: _t2,
+        );
+        final opened = await BackupCrypto.open(
+          envelopeBytes: sealed,
+          passphrase: passphrase,
+        );
+        expect(opened.envelope.schemaVersion, schema);
+        return opened.payload;
+      }
+
+      Future<void> restoreOnV19(Map<String, dynamic> payload, String label) async {
+        final target = AppDatabase(NativeDatabase.memory());
+        addTearDown(target.close);
+        await BackupSnapshotService(db: target, keyStore: HomeKeyStore())
+            .restore(payload);
+        expect(target.schemaVersion, 19, reason: label);
+        expect(
+          await target.select(target.localExpenses).get(),
+          hasLength(420),
+          reason: label,
+        );
+        expect(
+          await target.select(target.localSubscriptions).get(),
+          hasLength(accountsToday.subscriptions.length),
+          reason: label,
+        );
+        expect(
+          await target.select(target.localIncomes).get(),
+          hasLength(accountsToday.incomes.length),
+          reason: label,
+        );
+        await expectNoSavingDetailGained(target, label);
+      }
+
+      final cases = <(int, String, AppDatabase Function(QueryExecutor))>[
+        (15, '3.0.0-alpha.2+4', _AppDatabaseAtV15.new),
+        (16, '3.0.0-alpha.3+5', _AppDatabaseAtV16.new),
+        (17, '3.0.0-alpha.4+6', _AppDatabaseAtV17.new),
+      ];
+      for (final (schema, appVersion, open) in cases) {
+        final initial = await verifier.schemaAt(schema);
+        final seedDb = switch (schema) {
+          15 => v15.DatabaseAtV15(initial.newConnection()) as GeneratedDatabase,
+          16 => v16.DatabaseAtV16(initial.newConnection()),
+          _ => v17.DatabaseAtV17(initial.newConnection()),
+        };
+        await seedRealisticOlder(seedDb);
+        await seedDb.close();
+        final exporting = open(initial.newConnection());
+        final payload = await sealAndOpen(exporting, schema, appVersion);
+        await exporting.close();
+        await restoreOnV19(payload, 'v$schema -> v19');
+      }
+
+      final schema18 = await verifier.schemaAt(18);
+      final seed18 = v18.DatabaseAtV18(schema18.newConnection());
+      await seedRealisticV18(seed18);
+      await seed18.close();
+      final exporting18 = _AppDatabaseAtV18(schema18.newConnection());
+      final payload18 =
+          await sealAndOpen(exporting18, 18, '3.0.0-alpha.5+7');
+      await exporting18.close();
+      await restoreOnV19(payload18, 'v18 -> v19');
+    });
+
+    test(
+        'a realistic v19 backup (goals, SIP plans, entries, values) on a v18 build is refused before anything is touched, with "This backup was made by a newer version of Cove. Update the app to restore it."',
+        () async {
+      final schema18 = await verifier.schemaAt(18);
+      final seed18 = v18.DatabaseAtV18(schema18.newConnection());
+      await seedRealisticV18(seed18);
+      await seed18.close();
+      final v18Build = _AppDatabaseAtV18(schema18.newConnection());
+      final v18Tables = v18Build.allTables.map((t) => t.actualTableName).toList();
+      final v18Before = await _dumpRawTables(v18Build, v18Tables);
+
+      // The same household after the v19 upgrade, with Phase 6 records added.
+      final v19Db = AppDatabase(NativeDatabase.memory());
+      addTearDown(v19Db.close);
+      final v18Payload = await BackupSnapshotService(
+        db: v18Build,
+        keyStore: HomeKeyStore(),
+      ).export();
+      await BackupSnapshotService(db: v19Db, keyStore: HomeKeyStore())
+          .restore(v18Payload);
+      await v19Db.into(v19Db.localSavingGoals).insert(
+            LocalSavingGoalsCompanion.insert(
+              id: 'g1',
+              homeId: homeId,
+              name: 'Emergency fund',
+              targetAmount: 300000.0,
+              isEmergencyFund: const Value(true),
+              startedOn: '2025-11-01',
+              createdAt: _t1,
+              createdBy: 'user_saba',
+              updatedAt: _t2,
+            ),
+          );
+      await v19Db.into(v19Db.localSavingPlans).insert(
+            LocalSavingPlansCompanion.insert(
+              subscriptionId: 'sav_1',
+              kindKey: 'mutual_funds',
+              goalRef: const Value('g1'),
+              startsOn: '2025-12-25',
+              folio: const Value('4829'),
+            ),
+          );
+      await v19Db.into(v19Db.localSavingEntries).insert(
+            LocalSavingEntriesCompanion.insert(
+              id: 'e_oct',
+              homeId: homeId,
+              kindKey: 'mutual_funds',
+              amount: 15000.0,
+              onDate: '2026-09-25',
+              source: 'sip',
+              subscriptionRef: const Value('sav_1'),
+              dueOn: const Value('2026-09-25'),
+              goalRef: const Value('g1'),
+              createdAt: _t2,
+              createdBy: 'user_saba',
+            ),
+          );
+      await v19Db.into(v19Db.localSavingValues).insert(
+            LocalSavingValuesCompanion.insert(
+              id: 'v_oct',
+              homeId: homeId,
+              kindKey: 'mutual_funds',
+              worth: 242500.0,
+              asOn: '2026-10-01',
+              createdAt: _t2,
+              createdBy: 'user_saba',
+            ),
+          );
+      final keys19 = HomeKeyStore();
+      await keys19.saveKey(homeId, BackupCrypto.randomBytes(32));
+      final v19Payload =
+          await BackupSnapshotService(db: v19Db, keyStore: keys19).export();
+      expect(v19Payload['schemaVersion'], 19);
+
+      final v18Keys = HomeKeyStore();
+      final v18Key = BackupCrypto.randomBytes(32);
+      await v18Keys.saveKey(homeId, v18Key);
+      await expectLater(
+        () => BackupSnapshotService(db: v18Build, keyStore: v18Keys)
+            .restore(v19Payload),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'This backup was made by a newer version of Cove. Update the app to restore it.',
+          ),
+        ),
+      );
+      expect(await _dumpRawTables(v18Build, v18Tables), equals(v18Before));
+      expect(await v18Keys.getKey(homeId), equals(v18Key));
+      await v18Build.close();
     });
   });
 }

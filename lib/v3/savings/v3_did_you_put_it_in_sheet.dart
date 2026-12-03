@@ -305,6 +305,18 @@ class _V3DidYouPutItInSheetState extends ConsumerState<V3DidYouPutItInSheet> {
       color: V3Colors.graphite,
     );
     final canYes = !_busy && (!_differentAmount || _typedAmount != null);
+    final notYet = V3Button.secondary(
+      key: V3DidYouPutItInSheet.notYetKey,
+      label: 'Not yet',
+      expand: true,
+      onPressed: _busy ? null : _notYet,
+    );
+    final skip = V3Button.secondary(
+      key: V3DidYouPutItInSheet.skipKey,
+      label: 'Skip this month',
+      expand: true,
+      onPressed: _busy ? null : _skip,
+    );
 
     final sheet = V3Sheet(
       key: V3DidYouPutItInSheet.sheetKey,
@@ -398,27 +410,25 @@ class _V3DidYouPutItInSheetState extends ConsumerState<V3DidYouPutItInSheet> {
             onPressed: canYes ? _yes : null,
           ),
           const SizedBox(height: V3Space.sheetTopPadding),
-          Row(
-            children: [
-              Expanded(
-                child: V3Button.secondary(
-                  key: V3DidYouPutItInSheet.notYetKey,
-                  label: 'Not yet',
-                  expand: true,
-                  onPressed: _busy ? null : _notYet,
-                ),
-              ),
-              const SizedBox(width: V3Space.sheetTopPadding),
-              Expanded(
-                child: V3Button.secondary(
-                  key: V3DidYouPutItInSheet.skipKey,
-                  label: 'Skip this month',
-                  expand: true,
-                  onPressed: _busy ? null : _skip,
-                ),
-              ),
-            ],
-          ),
+          // Side by side, or one under the other at large text so "Skip
+          // this month" never breaks mid-word (V3.6j).
+          if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                notYet,
+                const SizedBox(height: V3Space.sheetTopPadding),
+                skip,
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: notYet),
+                const SizedBox(width: V3Space.sheetTopPadding),
+                Expanded(child: skip),
+              ],
+            ),
           const SizedBox(height: V3Space.sm),
           V3InlineMonoText(
             key: V3DidYouPutItInSheet.helperKey,

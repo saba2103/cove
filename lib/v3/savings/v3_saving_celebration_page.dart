@@ -539,6 +539,11 @@ class _V3SavingCelebrationPageState
                     semanticsLabel: data.title,
                     key: V3SavingCelebrationPage.titleKey,
                     textAlign: TextAlign.center,
+                    // The 32 display title is already large; past 1.5x one
+                    // word ("emergency") no longer fits a 320 phone and
+                    // breaks mid-word (V3.6j).
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.5),
                     style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
                   ),
                 ),

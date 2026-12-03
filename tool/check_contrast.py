@@ -574,6 +574,70 @@ require(
 )
 
 
+# Phase 6 (V3.6j) Savings, goal page, kind page, sheets and celebrations:
+# - Gains (sign + words, never colour alone): status.goodText small text on the
+#   white cards (worth now "Grown", goal ring status, kind rows) and
+#   status.goodTextOnBg on bg (Saved together "grew", Update values preview).
+# - Losses and "1 behind": color.burnt small text on bg, mist and paper.
+# - Missed month: the dashed color.burnt circle and the color.ink "now" circle
+#   (>= 3:1 marks) on bg and paper.
+# - Put-in month circle, goal ticks, ring fill and growth bars: status.good
+#   (>= 3:1 marks) on bg and paper; the paper tick inside the green circle.
+# - Hints and "Add a photo": color.midText on bg and paper (>= 4.5:1).
+# - Ring tracks, ahead circles and the savings ramp strip are decoration only:
+#   every one sits beside its number or month in text.
+for sn in ('paper', 'mist'):
+    require(
+        f"v3 phase6 gain text: status.goodText on color.{sn}",
+        v3_rgb('status', 'goodText'),
+        v3_surfaces[sn],
+        4.5,
+    )
+require(
+    "v3 phase6 gain text on bg: status.goodTextOnBg on color.bg",
+    v3_rgb('status', 'goodTextOnBg'),
+    v3_surfaces['bg'],
+    4.5,
+)
+for sn in ('bg', 'mist', 'paper'):
+    require(
+        f"v3 phase6 loss / behind text: color.burnt on color.{sn}",
+        v3_rgb('color', 'burnt'),
+        v3_surfaces[sn],
+        4.5,
+    )
+for sn in ('bg', 'paper'):
+    require(
+        f"v3 phase6 missed month dashed circle: color.burnt on color.{sn}",
+        v3_rgb('color', 'burnt'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase6 now month circle: color.ink on color.{sn}",
+        v3_rgb('color', 'ink'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase6 put-in circle / goal ticks / growth bars: status.good on color.{sn}",
+        v3_rgb('status', 'good'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase6 hint and Add a photo: color.midText on color.{sn}",
+        v3_rgb('color', 'midText'),
+        v3_surfaces[sn],
+        4.5,
+    )
+require(
+    "v3 phase6 tick inside put-in circle: color.paper on status.good",
+    v3_rgb('color', 'paper'),
+    v3_rgb('status', 'good'),
+    3.0,
+)
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

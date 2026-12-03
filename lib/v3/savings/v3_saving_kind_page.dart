@@ -450,18 +450,21 @@ class _KindHero extends StatelessWidget {
         color: V3Colors.ink,
       ),
     );
-    final putIn = Column(
-      crossAxisAlignment:
-          scale > 1.3 ? CrossAxisAlignment.start : CrossAxisAlignment.end,
-      children: [
-        Text('PUT IN', style: caps),
-        const SizedBox(height: V3Space.xxs),
-        Text(
-          formatSavingFullAmount(holding.putIn),
-          key: V3SavingKindPage.putInKey,
-          style: V3Text.monoAmount.copyWith(color: V3Colors.graphite),
-        ),
-      ],
+    // One node, so the label is read with its figure, after the hero (V3.6j).
+    final putIn = MergeSemantics(
+      child: Column(
+        crossAxisAlignment:
+            scale > 1.3 ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        children: [
+          Text('PUT IN', style: caps),
+          const SizedBox(height: V3Space.xxs),
+          Text(
+            formatSavingFullAmount(holding.putIn),
+            key: V3SavingKindPage.putInKey,
+            style: V3Text.monoAmount.copyWith(color: V3Colors.graphite),
+          ),
+        ],
+      ),
     );
 
     return Column(

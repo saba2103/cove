@@ -461,9 +461,15 @@ class V3SavedFromPaySection extends StatelessWidget {
         Semantics(
           label: 'Saved from pay in $month: ${_full(summary.savedAmount)}',
           excludeSemantics: true,
-          child: CoveAmount(
-            amount: summary.savedAmount,
-            style: V3Text.monoHero.copyWith(color: V3Colors.ink),
+          // One line at any text size: a hero never splits mid-number (V3.6j).
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: CoveAmount(
+              amount: summary.savedAmount,
+              maxLines: 1,
+              style: V3Text.monoHero.copyWith(color: V3Colors.ink),
+            ),
           ),
         ),
         if (bar != null) ...[
@@ -531,23 +537,46 @@ class V3WorthNowCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(child: Text('WORTH NOW', style: _capsStyle)),
-                if (valuesLabel != null)
-                  _V3ValuesFromLink(
-                    key: V3SavingsPage.valuesFromLinkKey,
-                    label: valuesLabel,
-                    onTap: onOpenValues,
-                  ),
-              ],
-            ),
+            // At large text the link drops under the caps instead of
+            // squeezing them to one letter a line (V3.6j).
+            if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35)
+              Wrap(
+                spacing: V3Space.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('WORTH NOW', style: _capsStyle),
+                  if (valuesLabel != null)
+                    _V3ValuesFromLink(
+                      key: V3SavingsPage.valuesFromLinkKey,
+                      label: valuesLabel,
+                      onTap: onOpenValues,
+                    ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(child: Text('WORTH NOW', style: _capsStyle)),
+                  if (valuesLabel != null)
+                    _V3ValuesFromLink(
+                      key: V3SavingsPage.valuesFromLinkKey,
+                      label: valuesLabel,
+                      onTap: onOpenValues,
+                    ),
+                ],
+              ),
             Semantics(
               label: 'Worth now ${_full(_wholeRupees(portfolio.worthNowPaise))}',
               excludeSemantics: true,
-              child: CoveAmount(
-                amount: _wholeRupees(portfolio.worthNowPaise),
-                style: V3Text.monoHero.copyWith(color: V3Colors.ink),
+              // One line at any text size (V3.6j).
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: CoveAmount(
+                  amount: _wholeRupees(portfolio.worthNowPaise),
+                  maxLines: 1,
+                  style: V3Text.monoHero.copyWith(color: V3Colors.ink),
+                ),
               ),
             ),
             const SizedBox(height: V3Space.gridGap),
@@ -793,7 +822,7 @@ class V3SavedTogetherSection extends StatelessWidget {
     final putShare = worth > 0 ? (portfolio.putIn / worth).clamp(0.0, 1.0) : 1.0;
     final investedLine = _investedLine;
     final grownColor =
-        portfolio.isNegativeGrowth ? V3Colors.burnt : V3Colors.goodText;
+        portfolio.isNegativeGrowth ? V3Colors.burnt : V3Colors.goodTextOnBg;
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
 
     final now = Column(
@@ -1197,10 +1226,9 @@ class _V3GoalPhotoCard extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: V3Space.gridGap),
+            // Long goal names wrap in full (V3.6j); the card grows to fit.
             Text(
               goal.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
             ),
             const Spacer(),
@@ -1283,10 +1311,13 @@ class _V3GoalRingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // The ring grows with the text so the % never runs into it (V3.6j).
             SizedBox(
               key: V3SavingsPage.goalRingKey(goal.id),
-              width: V3Size.illustrationSmall,
-              height: V3Size.illustrationSmall,
+              width: MediaQuery.textScalerOf(context)
+                  .scale(V3Size.illustrationSmall),
+              height: MediaQuery.textScalerOf(context)
+                  .scale(V3Size.illustrationSmall),
               child: CustomPaint(
                 painter: _V3GoalRingPainter(share: goal.percentThere / 100.0),
                 child: Center(
@@ -1301,10 +1332,9 @@ class _V3GoalRingCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: V3Space.gridGap),
+            // Long goal names wrap in full (V3.6j); the card grows to fit.
             Text(
               goal.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: V3Text.secondary.copyWith(
                 fontWeight: FontWeight.w600,
                 color: V3Colors.ink,
@@ -1630,7 +1660,10 @@ class _V3KindRow extends StatelessWidget {
     return Semantics(
       key: V3SavingsPage.kindRowKey(holding.kindKey),
       button: true,
-      label: '${holding.name}. Worth $worth. $sub. $growth.',
+      // The screen reader hears the words too ("grew", "down, for now"), so
+      // a gain or a loss never rests on the colour (V3.6j).
+      label: '${holding.name}. Worth $worth. $sub. '
+          '${holding.grownPaise == 0 ? growth : _growthLine(holding.grownPaise, holding.netPutInPaise, verb: true)}.',
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
@@ -1693,19 +1726,26 @@ class V3SavingsComingUpSection extends StatelessWidget {
         ),
         if (cards) ...[
           const SizedBox(height: V3Space.gridGap),
-          SizedBox(
+          // The cards share the tallest card's height, so a long goal name
+          // wraps instead of being cut (V3.6j). Coming up holds two months of
+          // SIPs at most, so a plain row is cheap.
+          SingleChildScrollView(
             key: V3SavingsPage.comingUpCardsKey,
-            height: MediaQuery.textScalerOf(context).scale(104),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              itemCount: items.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(width: V3Space.sheetTopPadding),
-              itemBuilder: (context, i) => _V3ComingUpCard(
-                item: items[i],
-                onTap: () => onTapRow(items[i]),
-                onTick: () => onTick(items[i]),
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(width: V3Space.sheetTopPadding),
+                    _V3ComingUpCard(
+                      item: items[i],
+                      onTap: () => onTapRow(items[i]),
+                      onTick: () => onTick(items[i]),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -1849,19 +1889,29 @@ class _V3ComingUpCard extends StatelessWidget {
         : (item.sip.name.trim().isNotEmpty ? item.sip.name.trim() : item.kindLabel);
     final sub = '${item.formattedDate} · ${item.isAuto ? 'Auto' : 'By you'}';
     final amount = _full(item.amount);
+    // The card grows with the text (never wider than the page) so amounts
+    // and names don't break mid-word at large text (V3.6j).
+    final cardWidth = math.min(
+      MediaQuery.textScalerOf(context).scale(158),
+      MediaQuery.sizeOf(context).width - 2 * V3Space.pageMargin,
+    );
     return SizedBox(
       key: V3SavingsPage.comingUpRowKey(item.dueOn, item.sip.subscriptionId),
-      width: 158,
-      child: DecoratedBox(
-        decoration: CoveShape.decoration(
-          V3Radius.card,
-          color: V3Colors.paper,
-          smoothing: V3Radius.smoothing,
+      width: cardWidth,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: MediaQuery.textScalerOf(context).scale(104),
         ),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Semantics(
+        child: DecoratedBox(
+          decoration: CoveShape.decoration(
+            V3Radius.card,
+            color: V3Colors.paper,
+            smoothing: V3Radius.smoothing,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Semantics(
                 button: true,
                 label: '$amount for $name. $sub.',
                 onTap: onTap,
@@ -1879,15 +1929,21 @@ class _V3ComingUpCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            amount,
-                            style: V3Text.monoAmount.copyWith(color: V3Colors.ink),
+                          Padding(
+                            // Room for the tick circle on by-you cards.
+                            padding: EdgeInsets.only(
+                              right: item.isTick ? V3Size.minTapTarget / 2 : 0,
+                            ),
+                            child: Text(
+                              amount,
+                              style: V3Text.monoAmount.copyWith(
+                                color: V3Colors.ink,
+                              ),
+                            ),
                           ),
                           const Spacer(),
                           Text(
                             name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: V3Text.small.copyWith(
                               fontWeight: FontWeight.w600,
                               color: V3Colors.ink,
@@ -1901,14 +1957,14 @@ class _V3ComingUpCard extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-            if (item.isTick)
-              Positioned(
-                top: V3Space.cardPadding - (V3Size.minTapTarget - 22) / 2,
-                right: V3Space.cardPadding - (V3Size.minTapTarget - 22) / 2,
-                child: _V3TickButton(item: item, onTap: onTick, size: 22),
-              ),
-          ],
+              if (item.isTick)
+                Positioned(
+                  top: V3Space.cardPadding - (V3Size.minTapTarget - 22) / 2,
+                  right: V3Space.cardPadding - (V3Size.minTapTarget - 22) / 2,
+                  child: _V3TickButton(item: item, onTap: onTick, size: 22),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1983,6 +2039,21 @@ class _V3HistoryRow extends StatelessWidget {
     final amount = negative
         ? '$kCoveTrueMinus${_full(item.amount.abs())}'
         : _full(item.amount);
+    final stacked = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(item.title, style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
+        const SizedBox(height: V3Space.xxs),
+        _metaLine(item.subtitle),
+      ],
+    );
+    final figure = Text(
+      amount,
+      style: V3Text.monoAmount.copyWith(
+        color: negative ? V3Colors.burnt : V3Colors.ink,
+      ),
+    );
     return Semantics(
       key: V3SavingsPage.historyRowKey(item.entry.id),
       label: '${item.title}. ${item.subtitle}. $amount.',
@@ -1997,28 +2068,20 @@ class _V3HistoryRow extends StatelessWidget {
                 ),
               )
             : null,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
+        // At large text the amount goes under the words, so names never
+        // break mid-word (V3.6j).
+        child: stacked
+            ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                children: [words, const SizedBox(height: V3Space.xs), figure],
+              )
+            : Row(
                 children: [
-                  Text(item.title,
-                      style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
-                  const SizedBox(height: V3Space.xxs),
-                  _metaLine(item.subtitle),
+                  Expanded(child: words),
+                  const SizedBox(width: V3Space.gridGap),
+                  figure,
                 ],
               ),
-            ),
-            const SizedBox(width: V3Space.gridGap),
-            Text(
-              amount,
-              style: V3Text.monoAmount.copyWith(
-                color: negative ? V3Colors.burnt : V3Colors.ink,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -325,6 +325,33 @@ class V3SavingListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final full = formatSavingFullAmount(amount);
+    final stacked = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        V3InlineMonoText(
+          text: title,
+          proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+          monoStyle: V3Text.monoAmount.copyWith(color: V3Colors.ink),
+        ),
+        const SizedBox(height: V3Space.xxs),
+        V3SavingMetaLine(subtitle, style: V3Text.secondary),
+      ],
+    );
+    final figure = Column(
+      crossAxisAlignment:
+          stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      children: [
+        Text(full, style: V3Text.monoAmount.copyWith(color: V3Colors.ink)),
+        if (status != null) ...[
+          const SizedBox(height: V3Space.xxs),
+          Text(
+            status!,
+            style: V3Text.small.copyWith(color: V3Colors.goodTextOnBg),
+          ),
+        ],
+      ],
+    );
     return Semantics(
       container: true,
       label: [title, subtitle, full, ?status].join('. '),
@@ -339,39 +366,21 @@ class V3SavingListRow extends StatelessWidget {
                 ),
               )
             : null,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
+        // At large text the amount goes under the words, so nothing breaks
+        // mid-word (V3.6j).
+        child: stacked
+            ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                children: [words, const SizedBox(height: V3Space.xs), figure],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  V3InlineMonoText(
-                    text: title,
-                    proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                    monoStyle: V3Text.monoAmount.copyWith(color: V3Colors.ink),
-                  ),
-                  const SizedBox(height: V3Space.xxs),
-                  V3SavingMetaLine(subtitle, style: V3Text.secondary),
+                  Expanded(child: words),
+                  const SizedBox(width: V3Space.gridGap),
+                  figure,
                 ],
               ),
-            ),
-            const SizedBox(width: V3Space.gridGap),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(full, style: V3Text.monoAmount.copyWith(color: V3Colors.ink)),
-                if (status != null) ...[
-                  const SizedBox(height: V3Space.xxs),
-                  Text(
-                    status!,
-                    style: V3Text.small.copyWith(color: V3Colors.goodTextOnBg),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -571,6 +571,95 @@ abstract final class V3SavingsFixtures {
   /// 12. **One fund full** (`V3.6a` item 5 & `486:26244`, `Tue 25 May 2027`):
   /// `Emergency fund` reaches its `₹3,00,000` target (`₹1,80,000` + `8 × ₹15,000`
   /// Oct 2026..May 2027 = `₹3,00,000`, `reachedOn: '2027-05-25'`).
+  /// Performance household (`V3.6j` item 6): the [today] household with
+  /// [goalCount] goals (the frame's three plus extra one-time goals) and
+  /// [entryCount] entries in total. Every extra entry belongs to a goal and
+  /// a kind and is spread over the 24 months up to October 2026, so History,
+  /// the growth chart and every goal card carry real numbers.
+  /// [mutualFundShare] of the extra entries go to `'mutual_funds'`, which gives
+  /// the Mutual funds kind page its 300 entries at the defaults.
+  static V3SavingsFixture heavyPerformance({
+    int goalCount = 15,
+    int entryCount = 400,
+    double mutualFundShare = 0.8,
+  }) {
+    final base = today();
+    const kinds = <String>[
+      'mutual_funds',
+      'indian_stocks',
+      'international_stocks',
+      'gold',
+      'silver',
+      'crypto',
+      'fixed_deposit',
+      'ppf',
+      'nps',
+    ];
+    final template = base.goals.firstWhere(
+      (g) => g.id == V3SavingsFixture.goaGoalId,
+    );
+    final goals = <LocalSavingGoal>[
+      ...base.goals,
+      for (var i = base.goals.length; i < goalCount; i++)
+        template.copyWith(
+          id: 'perf_goal_$i',
+          name: 'Goal number $i',
+          targetAmount: 50000.0 + i * 25000,
+          targetMonth: Value<String?>('20${28 + i % 3}-${(i % 12 + 1).toString().padLeft(2, '0')}'),
+        ),
+    ];
+    final extraCount = entryCount - base.entries.length;
+    final mfCount = (extraCount * mutualFundShare).round();
+    final entries = <LocalSavingEntry>[
+      ...base.entries,
+      for (var i = 0; i < extraCount; i++)
+        () {
+          final monthsBack = i % 24;
+          final month = DateTime(2026, 10 - monthsBack);
+          final day = (i % 27 + 1).toString().padLeft(2, '0');
+          final onDate =
+              '${month.year}-${month.month.toString().padLeft(2, '0')}-$day';
+          final goal = goals[i % goals.length];
+          return LocalSavingEntry(
+            id: 'perf_entry_$i',
+            homeId: V3SavingsFixture.homeId,
+            kindKey: i < mfCount ? 'mutual_funds' : kinds[1 + i % 8],
+            heldWith: i.isEven ? 'Groww' : 'Zerodha',
+            amount: 1000.0 + (i % 40) * 250,
+            onDate: onDate,
+            source: SavingEntrySource.oneTime.wireValue,
+            subscriptionRef: null,
+            dueOn: null,
+            accountRef: V3AccountFixture.bank7781Id,
+            goalRef: goal.id,
+            putInBy: (i % 3 == 0
+                    ? SavingPutInBy.both
+                    : i % 3 == 1
+                        ? SavingPutInBy.you
+                        : SavingPutInBy.ancy)
+                .wireValue,
+            maturesOn: null,
+            note: null,
+            createdAt: DateTime.parse('${onDate}T06:00:00Z'),
+            createdBy: i.isEven
+                ? V3SavingsFixture.viewerUserId
+                : V3SavingsFixture.partnerUserId,
+          );
+        }(),
+    ];
+    return V3SavingsFixture(
+      scenario: base.scenario,
+      accountBase: base.accountBase,
+      kindRows: base.kindRows,
+      goals: goals,
+      plans: base.plans,
+      entries: entries,
+      values: base.values,
+      subscriptions: base.subscriptions,
+      payments: base.payments,
+    );
+  }
+
   static V3SavingsFixture oneFundFull() {
     final base = today();
     final mayNow = DateTime(2027, 5, 25, 10, 30);

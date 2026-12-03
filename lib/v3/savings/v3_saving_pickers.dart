@@ -2285,6 +2285,17 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
     final digitStyle = V3Text.monoAmount
         .copyWith(color: V3Colors.ink)
         .resolveBold(context);
+    // The rate field is itself the 48 dp tap target (V3.6j a11y).
+    final rateFigureHeight = (TextPainter(
+      text: TextSpan(text: '0', style: digitStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout())
+        .height;
+    final ratePad = math.max(
+      V3Space.gridGap,
+      (V3Size.minTapTarget - rateFigureHeight) / 2,
+    );
     final hintStyle = V3Text.monoAmount
         .copyWith(color: V3Colors.midText)
         .resolveBold(context);
@@ -2377,8 +2388,8 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: V3Space.gridGap,
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: ratePad,
                             ),
                             hintText: '7.5',
                             hintStyle: hintStyle,

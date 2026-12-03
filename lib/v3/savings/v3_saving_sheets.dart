@@ -579,6 +579,33 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
   bool _submitAttempted = false;
   bool _busy = false;
 
+  /// Chip rows that do not depend on the typed amount or held-with text,
+  /// cached by what they show, so a keystroke does not rebuild them
+  /// (V3.6j item 6: a keystroke rebuilt about 850 widgets before).
+  final Map<String, (String, Widget)> _chipRowCache =
+      <String, (String, Widget)>{};
+
+  Widget _cachedChipRow(String slot, String deps, Widget Function() build) {
+    // A new widget config (new overrides or callbacks) always rebuilds.
+    final key = '${identityHashCode(widget)}|$deps';
+    final hit = _chipRowCache[slot];
+    if (hit != null && hit.$1 == key) return hit.$2;
+    final built = build();
+    _chipRowCache[slot] = (key, built);
+    return built;
+  }
+
+  /// Returns the cached row when nothing it shows has changed. [extra] holds
+  /// anything its onTap captures (today, the parsed amount).
+  Widget _stableRow(V3IncomeActionRow row, [Object? extra]) {
+    return _cachedChipRow(
+      'row_${row.rowKey}',
+      '${row.label}|${row.valueText}|${row.isPlaceholder}|'
+          '${row.monoOnlyValue}|${row.showTopBorder}|${row.expanded}|$extra',
+      () => row,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1529,25 +1556,30 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: chipRunSpacing,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final kind in visibleKinds)
-                V3Chip(
-                  key: V3SavingSheet.kindChipKey(kind.key),
-                  label: kind.name,
-                  selected: _kindKey == kind.key,
-                  onSelected: (_) => setState(() => _kindKey = kind.key),
+          _cachedChipRow(
+            'kinds',
+            '$_kindKey|$chipRunSpacing|'
+              '${visibleKinds.map((k) => '${k.key}\u0001${k.name}').join('\u0002')}',
+            () => Wrap(
+              spacing: V3Space.sm,
+              runSpacing: chipRunSpacing,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final kind in visibleKinds)
+                  V3Chip(
+                    key: V3SavingSheet.kindChipKey(kind.key),
+                    label: kind.name,
+                    selected: _kindKey == kind.key,
+                    onSelected: (_) => setState(() => _kindKey = kind.key),
+                  ),
+                V3DashedSavingChip(
+                  key: V3SavingSheet.addKindChipKey,
+                  label: '+ New',
+                  semanticLabel: 'Add new saving kind',
+                  onTap: _handleAddKindTap,
                 ),
-              V3DashedSavingChip(
-                key: V3SavingSheet.addKindChipKey,
-                label: '+ New',
-                semanticLabel: 'Add new saving kind',
-                onTap: _handleAddKindTap,
-              ),
-            ],
+              ],
+            ),
           ),
           if (showCategoryError) ...[
             const SizedBox(height: V3Space.xs),
@@ -1587,7 +1619,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           ],
           const SizedBox(height: V3Space.sm),
           if (isSip) ...[
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.dueOnRowKey,
               label: 'Due on',
               valueText: formatSavingDueOnEveryMonthValue(
@@ -1596,7 +1628,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ),
               showTopBorder: false,
               onTap: () => _openDueOnPicker(today),
-            ),
+            ), today),
             const SizedBox(height: V3Space.gridGap),
             Text(
               'HOW IT GOES IN',
@@ -1624,20 +1656,24 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ],
             ),
             const SizedBox(height: V3Space.gridGap),
-            V3AccountChips(
-              key: V3SavingSheet.accountChipsKey,
-              place: AccountChipPlace.saving,
-              selectedAccountId: _accountRef,
-              accountsOverride: widget.accountsOverride,
-              onAddAccountOverride: widget.onAddAccountOverride,
-              toastHost: widget.toastHost,
-              onSelected: (nextId) => setState(() {
-                _accountRef = nextId;
-                _paidViaUpi = false;
-              }),
+            _cachedChipRow(
+              'sip_accounts',
+              '$_accountRef',
+              () => V3AccountChips(
+                key: V3SavingSheet.accountChipsKey,
+                place: AccountChipPlace.saving,
+                selectedAccountId: _accountRef,
+                accountsOverride: widget.accountsOverride,
+                onAddAccountOverride: widget.onAddAccountOverride,
+                toastHost: widget.toastHost,
+                onSelected: (nextId) => setState(() {
+                  _accountRef = nextId;
+                  _paidViaUpi = false;
+                }),
+              ),
             ),
             const SizedBox(height: V3Space.gridGap),
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.whoPutsInRowKey,
               label: 'Who puts in',
               valueText: formatSavingWhoPutsInValue(
@@ -1654,8 +1690,8 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                 currencySymbol: household.currencySymbol,
                 parsedAmount: validation.parsedAmount,
               ),
-            ),
-            V3IncomeActionRow(
+            ), validation.parsedAmount),
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.startsRowKey,
               label: 'Starts',
               valueText: isValidSavingDateKey(effStartsOn)
@@ -1666,7 +1702,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                   : effStartsOn,
               showTopBorder: true,
               onTap: () => _openStartsPicker(today),
-            ),
+            ), today),
             if (showDateError) ...[
               const SizedBox(height: V3Space.xxs),
               Text(
@@ -1675,13 +1711,13 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                 style: V3Text.small.copyWith(color: V3Colors.burnt),
               ),
             ],
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.remindMeRowKey,
               label: 'Remind me',
               valueText: formatSavingRemindMeLabel(_remindDaysBefore),
               showTopBorder: true,
               onTap: _openRemindMePicker,
-            ),
+            )),
             const SizedBox(height: V3Space.xxs),
             Text(
               formatSavingHowItGoesInLine(_howItGoesIn),
@@ -1689,7 +1725,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               style: V3Text.small.copyWith(color: V3Colors.graphite),
             ),
           ] else ...[
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.onDateRowKey,
               label: 'On',
               valueText: formatSavingOnDateValue(
@@ -1698,7 +1734,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ),
               showTopBorder: false,
               onTap: () => _openOnDatePicker(today),
-            ),
+            ), today),
             if (showDateError) ...[
               const SizedBox(height: V3Space.xxs),
               Text(
@@ -1708,35 +1744,39 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ),
             ],
             const SizedBox(height: V3Space.gridGap),
-            V3AccountChips(
-              key: V3SavingSheet.accountChipsKey,
-              place: AccountChipPlace.saving,
-              selectedAccountId: _paidViaUpi ? null : _accountRef,
-              accountsOverride: widget.accountsOverride,
-              onAddAccountOverride: widget.onAddAccountOverride,
-              toastHost: widget.toastHost,
-              leadingChips: <Widget>[
-                V3Chip(
-                  key: V3SavingSheet.upiChipKey,
-                  label: 'UPI',
-                  selected: _paidViaUpi,
-                  onSelected: (_) => setState(() {
-                    _paidViaUpi = !_paidViaUpi;
-                    if (_paidViaUpi) {
-                      _accountRef = null;
-                    }
-                  }),
-                ),
-              ],
-              onSelected: (nextId) => setState(() {
-                _accountRef = nextId;
-                if (nextId != null) {
-                  _paidViaUpi = false;
-                }
-              }),
+            _cachedChipRow(
+              'one_time_accounts',
+              '$_accountRef|$_paidViaUpi',
+              () => V3AccountChips(
+                key: V3SavingSheet.accountChipsKey,
+                place: AccountChipPlace.saving,
+                selectedAccountId: _paidViaUpi ? null : _accountRef,
+                accountsOverride: widget.accountsOverride,
+                onAddAccountOverride: widget.onAddAccountOverride,
+                toastHost: widget.toastHost,
+                leadingChips: <Widget>[
+                  V3Chip(
+                    key: V3SavingSheet.upiChipKey,
+                    label: 'UPI',
+                    selected: _paidViaUpi,
+                    onSelected: (_) => setState(() {
+                      _paidViaUpi = !_paidViaUpi;
+                      if (_paidViaUpi) {
+                        _accountRef = null;
+                      }
+                    }),
+                  ),
+                ],
+                onSelected: (nextId) => setState(() {
+                  _accountRef = nextId;
+                  if (nextId != null) {
+                    _paidViaUpi = false;
+                  }
+                }),
+              ),
             ),
             const SizedBox(height: V3Space.gridGap),
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.whoPutsInRowKey,
               label: 'Who puts in',
               valueText: formatSavingWhoPutsInValue(
@@ -1753,7 +1793,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                 currencySymbol: household.currencySymbol,
                 parsedAmount: validation.parsedAmount,
               ),
-            ),
+            ), validation.parsedAmount),
           ],
           const SizedBox(height: V3Space.lg),
           Text(
@@ -1762,34 +1802,39 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: chipRunSpacing,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              V3Chip(
-                key: V3SavingSheet.noGoalChipKey,
-                label: 'No goal',
-                selected: _selectedGoalId == null,
-                onSelected: (_) => setState(() => _selectedGoalId = null),
-              ),
-              for (final goal in visibleGoals)
+          _cachedChipRow(
+            'goals',
+            '$_selectedGoalId|$chipRunSpacing|$now|'
+              '${visibleGoals.map((g) => '${g.id}\u0001${g.name}').join('\u0002')}',
+            () => Wrap(
+              spacing: V3Space.sm,
+              runSpacing: chipRunSpacing,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 V3Chip(
-                  key: V3SavingSheet.goalChipKey(goal.id),
-                  label: goal.name,
-                  selected: _selectedGoalId == goal.id,
-                  onSelected: (_) => setState(() {
-                    _selectedGoalId =
-                        _selectedGoalId == goal.id ? null : goal.id;
-                  }),
+                  key: V3SavingSheet.noGoalChipKey,
+                  label: 'No goal',
+                  selected: _selectedGoalId == null,
+                  onSelected: (_) => setState(() => _selectedGoalId = null),
                 ),
-              V3DashedSavingChip(
-                key: V3SavingSheet.newGoalChipKey,
-                label: '+ New goal',
-                semanticLabel: 'Add new goal',
-                onTap: () => _handleAddGoalTap(now),
-              ),
-            ],
+                for (final goal in visibleGoals)
+                  V3Chip(
+                    key: V3SavingSheet.goalChipKey(goal.id),
+                    label: goal.name,
+                    selected: _selectedGoalId == goal.id,
+                    onSelected: (_) => setState(() {
+                      _selectedGoalId =
+                          _selectedGoalId == goal.id ? null : goal.id;
+                    }),
+                  ),
+                V3DashedSavingChip(
+                  key: V3SavingSheet.newGoalChipKey,
+                  label: '+ New goal',
+                  semanticLabel: 'Add new goal',
+                  onTap: () => _handleAddGoalTap(now),
+                ),
+              ],
+            ),
           ),
           if (!isSip) ...[
             const SizedBox(height: V3Space.sm),
@@ -1805,7 +1850,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
           ),
           if (isSip) ...[
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.fundNameRowKey,
               label: 'Fund name',
               valueText:
@@ -1813,15 +1858,15 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               isPlaceholder: _fundName.trim().isEmpty,
               showTopBorder: false,
               onTap: _openFundNameSheet,
-            ),
-            V3IncomeActionRow(
+            )),
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.worthNowRowKey,
               label: 'Worth now',
               valueText: worthDisplay,
               isPlaceholder: _rawWorthNow.trim().isEmpty,
               showTopBorder: true,
               onTap: _openWorthNowSheet,
-            ),
+            )),
             if (showWorthError) ...[
               const SizedBox(height: V3Space.xxs),
               Text(
@@ -1830,7 +1875,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                 style: V3Text.small.copyWith(color: V3Colors.burnt),
               ),
             ],
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.folioRowKey,
               label: 'Folio number',
               valueText:
@@ -1838,7 +1883,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               isPlaceholder: _folio.trim().isEmpty,
               showTopBorder: true,
               onTap: _openFolioSheet,
-            ),
+            )),
             if (showFolioError) ...[
               const SizedBox(height: V3Space.xxs),
               V3InlineMonoText(
@@ -1854,14 +1899,14 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ),
             ],
           ] else ...[
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.maturesOnRowKey,
               label: 'Matures on',
               valueText: formatSavingMaturesOnValue(_maturesOn),
               isPlaceholder: _maturesOn == null,
               showTopBorder: false,
               onTap: () => _openMaturesOnPicker(today),
-            ),
+            ), today),
             if (showMaturesError) ...[
               const SizedBox(height: V3Space.xxs),
               Text(
@@ -1870,22 +1915,22 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                 style: V3Text.small.copyWith(color: V3Colors.burnt),
               ),
             ],
-            V3IncomeActionRow(
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.noteRowKey,
               label: 'Note',
               valueText: _note.trim().isEmpty ? 'Add' : _note.trim(),
               isPlaceholder: _note.trim().isEmpty,
               showTopBorder: true,
               onTap: _openNoteSheet,
-            ),
-            V3IncomeActionRow(
+            )),
+            _stableRow(V3IncomeActionRow(
               rowKey: V3SavingSheet.worthNowRowKey,
               label: 'Worth now',
               valueText: worthDisplay,
               isPlaceholder: _rawWorthNow.trim().isEmpty,
               showTopBorder: true,
               onTap: _openWorthNowSheet,
-            ),
+            )),
             if (showWorthError) ...[
               const SizedBox(height: V3Space.xxs),
               Text(

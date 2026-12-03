@@ -108,6 +108,11 @@ const Set<String> _kGoldenScreenIds = <String>{
   'v3_card_page_statement_in',
   'v3_card_page_checked',
   'v3_bank_account_page',
+  'v3_savings_goals_tab',
+  'v3_savings_portfolio_tab',
+  'v3_savings_day_one',
+  'v3_goal_page_on_track',
+  'v3_saving_kind_page_mutual_funds',
 };
 
 const List<(String, Size)> _kWidths = <(String, Size)>[

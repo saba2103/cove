@@ -4,9 +4,72 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [Unreleased — Phase 6: Savings]
+## [3.0.0-alpha.6] — 2026-12-03
+
+### Release Summary — `v3-alpha.6` (`3.0.0-alpha.6+8`, Phase 6: Savings)
+- **Outcome**:
+  - **Savings (schema v19).** The new Savings page has Goals and Portfolio tabs and a Day one start. It shows Saved from pay, Worth now with the growth chart ("At this pace"), the emergency fund sized for you, goal cards, Coming up and History. There is a page for one goal up close and one for one kind up close.
+  - **Goals, SIPs and one-time savings.** Add them with + → Saving (SIP / One-time) or New goal. Edit, stop and delete use the same sheets. "+ New" adds your own kinds.
+  - **Bring in what you have.** Pick what you hold, type what you put in and what it is worth today, and see where you stand.
+  - **Values.** Every worth is typed by you, with its date, or worked out from a rate (PPF, fixed deposit). Cove never connects to a broker, a bank or a market feed.
+  - **The missed saving.** A by-you SIP that slips shows a calm card on Savings and Home with "Put it in" and "Skip this month". There is no "overdue" and no red.
+  - **Did you put it in.** Ticking a SIP offers Yes, Not yet and Skip.
+  - **The two celebrations.** Goal reached ("Mark it used" / "Not yet") and Emergency fund full ("Raise it to ₹8.92L" / "Keep ₹3L"). Both are silent and shown once.
+  - **Savings is switched on elsewhere:**
+    - Money: Saved, the Savings bar, Saved so far.
+    - Income: goal chips on one-time income, "Give it a job" with a Savings line, and a raise that offers half into a SIP.
+    - Home: the Savings and Goal widgets and the missed-saving card.
+    - The report: "Put it in" for last month's leftover.
+    - The loan-free card: "Save half".
+    - The bank page: auto-debit SIPs are in the list and in "Keep in here".
+    - SIPs still never appear in Bills, Subscriptions or Loans.
+  - **Still v2:** Time, More, Profile and Documents.
+  - **Waits on later phases:** illustrations (Phase 9: Savings uses line icons for the piggy, envelope, target, briefcase and photo spot) and the More tab (Phase 8).
+- **Under the Hood**:
+  - **Schema v19 (additive).** Five new tables: `LocalSavingKinds`, `LocalSavingGoals`, `LocalSavingPlans`, `LocalSavingEntries` and `LocalSavingValues`.
+    - Nothing is back-filled, so old SIPs read as "SIP, kind not set".
+    - The folio keeps its last four digits only, enforced in Dart and in SQLite.
+    - Encrypted `saving_*` relay events; private SIPs stay on the phone.
+    - Backups from v15 to v18 restore on v19. A v19 backup is refused on v18 before anything is touched. A v18 phone and a v19 phone exchange events safely.
+    - Migration file: `supabase/migrations/20261203000000_v3_savings_events.sql`, **not applied**.
+    - `notify-partner` needs a redeploy for `saving_goal_reached`.
+  - **Docs:** the maths, sheets, pages, reminders, celebrations and switch-on are in [`SAVINGS_V3.md`](./SAVINGS_V3.md). The rollout is in [`ROLLOUT_V3_ALPHA6.md`](./ROLLOUT_V3_ALPHA6.md).
 
 ### Added
+- **Phase 6 (`V3.6j`): Phase 6 hardening and the `v3-alpha.6` release (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - **Compare after.** A final side-by-side at 393 wide of all 18 Phase 6 frames and the 13 V3.6i screens. Every remaining difference is deliberate or placeholder data. None is a regression.
+    - **Five states.** Fixture tests open Savings in each state and check the words and numbers on screen: Today, Day one, Missed a payment, Over budget, Month end, a goal reached and a fund full.
+    - **Numbers agree:**
+      - Put in, worth now and grown equal the sums of the kind rows. Put in equals the goal cards when every entry belongs to a goal.
+      - Saved from pay equals Money's Saved.
+      - The bank page's SIPs equal Coming up's auto SIPs for that month.
+      - Bills, loans, income and Ancy's bank are unchanged. Bank ··7781 moves by exactly its SIPs.
+      - Two phones exchange a goal, a SIP, a put in, a skip, a typed value, a bring in, mark used and raise, and end up identical.
+    - **Fixed: Mark it used on a goal held in more than one kind.** It used to take the whole amount from the largest kind, which left part of the money counted in Savings: ₹5,000 of a ₹50,000 goal held as gold and funds. It now takes each kind's share. Undo restores all of it.
+    - **Accessibility and large text:**
+      - Update values and the rate field have 48 dp targets.
+      - The green "grew" line passes contrast.
+      - Long goal names wrap on cards, coming up and chips.
+      - Heroes no longer split mid-number at 200%.
+      - The chart never paints a cut figure.
+      - History and kind rows put the amount under the name at large text.
+      - The celebration title is capped at 1.5x.
+      - "Not yet" and "Skip this month" stack at large text.
+      - The screen reader gets clearer names on the kind page, Update values and Portfolio rows.
+    - **Add a saving sheet:** typing and chip taps rebuild about 229 widgets, down from about 853.
+  - *Under the Hood*:
+    - The `markGoalUsed` split (largest remainder in paise, one `'used'` entry per kind) is in `saving_data.dart`. `saving_maths.dart` now resolves each kind once in History. `v3_saving_sheets.dart` caches the chip and action rows.
+    - Accessibility and layout changes are in `v3_savings_page_sections.dart`, `v3_update_values_sheet.dart`, `v3_saving_kind_page.dart`, `v3_saving_detail_widgets.dart`, `v3_did_you_put_it_in_sheet.dart`, `v3_bring_in_sheet.dart`, `v3_saving_celebration_page.dart`, `v3_saving_pickers.dart` and `lib/v3/charts/v3_growth_bars.dart`. There are 15 new Phase 6 pairs in `tool/check_contrast.py`.
+    - New tests:
+      - `test/v3/v3_phase6_hardening_test.dart`: states, numbers, two phones, privacy and tone, including a grep ratchet against "overdue", "kept", "fixed costs", "went out" and "came in".
+      - `test/v3/v3_phase6_data_safety_test.dart`
+      - `test/v3/v3_phase6_a11y_responsive_test.dart`
+      - `test/a11y/v3_phase6_a11y_surfaces.dart`: 21 screens and 22 sheets.
+      - A new group in `test/migration_test.dart`: v18 → v19 on a realistic household, v15 to v18 backups, a v19 backup on v18.
+      - `test/performance/v3_phase6_perf_test.dart` and `integration_test/v3_phase6_perf_test.dart`.
+    - Goldens: 20 new text-scale goldens for 5 Savings pages, and 25 Savings goldens regenerated for the large-text fixes. The fixture `V3SavingsFixtures.heavyPerformance()` was added.
+    - The version is now `3.0.0-alpha.6+8` (`Cove v3-alpha.6 (8)`).
 - **Phase 6 (`V3.6i`) — Savings Switched On Across Money, Income, Home and Loans (`Dec 3, 2026`)**:
   - *Outcome*:
     - Money shows `"Saved"`, the Savings bar and `"Saved so far"` from real savings, and `"Saved so far"` opens Savings. With no savings the page looks as before.

@@ -67,7 +67,7 @@ Phase 6 bumps `AppDatabase.currentSchemaVersion` from `18` to `19` (`34` tables 
 
 - **Paise-Safe Positive Validation**:
   - Every repository write validates amounts in integer paise (`requirePositiveSavingAmount`), rejecting `0`, negative numbers, `< ₹0.005`, `NaN`, and `Infinity`.
-  - `markGoalUsed` validates the positive withdrawal magnitude and writes the sole negative entry (`amount: -usedAmount`, `source: 'used'`) while closing the goal (`reachedOn`, `usedOn`, `closedAt`), with single-step `undo()`.
+  - `markGoalUsed` validates the positive withdrawal magnitude and writes negative `'used'` entries while closing the goal (`reachedOn`, `usedOn`, `closedAt`), with single-step `undo()` that removes every one. **V3.6j:** when the goal's money sits in more than one kind, the amount is split across those kinds in proportion to what the goal put in each (largest remainder, in paise), one entry per kind with that kind's held-with. One entry against the largest kind alone overdrew it, and per-kind clamping left the rest counted in Savings (a ₹50,000 goal held as ₹45,000 gold and ₹5,000 funds left ₹5,000 behind). An explicit `kindKey` still writes a single entry.
 - **Stop vs Delete Guards**:
   - `stopSip` sets `isActive = false` and `closedAt = nowUtc`, keeping `LocalSavingPlans` and all historical `LocalSavingEntries` & `LocalCommitmentPayments` intact.
   - `deleteSip` succeeds only when zero put-in entries or paid commitment payments exist; otherwise it returns `SipDeleteOutcome.hasHistoryOfferStop` with `.stopInstead()`.

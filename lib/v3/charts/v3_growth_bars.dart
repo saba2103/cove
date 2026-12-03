@@ -477,7 +477,11 @@ class _V3GrowthBarsPainter extends CustomPainter {
 
       // 6. Optional top-right projection callout (e.g. "₹20.3L by Dec '30").
       if (projectedEndFormatted != null) {
-        final calloutPainter = TextPainter(
+        final calloutMaxWidth = math.max(
+          0.0,
+          size.width - (pillLeft + pillWidth + V3Space.sm),
+        );
+        TextPainter callout(bool withSuffix) => TextPainter(
           text: TextSpan(
             children: [
               TextSpan(
@@ -487,7 +491,7 @@ class _V3GrowthBarsPainter extends CustomPainter {
                   fontWeight: FontWeight.w400,
                 ),
               ),
-              if (projectionSuffix != null)
+              if (withSuffix && projectionSuffix != null)
                 TextSpan(
                   text: ' $projectionSuffix',
                   style: V3Text.small.copyWith(color: V3Colors.graphite),
@@ -497,14 +501,14 @@ class _V3GrowthBarsPainter extends CustomPainter {
           textDirection: textDirection,
           textScaler: textScaler,
           maxLines: 1,
-        )..layout(
-          maxWidth: math.max(
-            0.0,
-            size.width - (pillLeft + pillWidth + V3Space.sm),
-          ),
-        );
+        )..layout(maxWidth: calloutMaxWidth);
 
-        if (calloutPainter.width > 0) {
+        // Never paint a cut figure ("₹20.3" for "₹20.3L") at large text:
+        // drop the "by Dec '30" suffix first, then the callout itself. The
+        // chart's sentence for the screen reader always carries both (V3.6j).
+        var calloutPainter = callout(true);
+        if (calloutPainter.didExceedMaxLines) calloutPainter = callout(false);
+        if (calloutPainter.width > 0 && !calloutPainter.didExceedMaxLines) {
           final endY = hasFuture
               ? yOf(futureWorth.last.toDouble())
               : pillHeight / 2.0;

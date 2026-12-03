@@ -622,6 +622,7 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
   }
 
   Widget _buildStepTwo(DateTime today) {
+    final largeText = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
     final pick = _pick;
     final draft = _entry.copyWith(
       heldWith: _heldWith.text,
@@ -669,6 +670,8 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         const SizedBox(height: V3Space.pageMargin),
         V3IncomeAmountField(
           fieldKey: V3BringInSheet.putInKey,
+          // Lakh figures fit a 320 phone at large text (V3.6j).
+          largeFigure: !largeText,
           capsLabel: 'PUT IN SO FAR',
           semanticLabel: 'Put in so far',
           controller: _putIn,
@@ -693,6 +696,8 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         ] else ...[
           V3IncomeAmountField(
             fieldKey: V3BringInSheet.worthKey,
+            // Lakh figures fit a 320 phone at large text (V3.6j).
+            largeFigure: !largeText,
             capsLabel: 'WORTH TODAY',
             semanticLabel: 'Worth today',
             controller: _worth,

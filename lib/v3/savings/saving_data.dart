@@ -1343,6 +1343,7 @@ class SavingsRepository {
         allEntries.where((e) => e.goalRef == id).toList(growable: false);
     var goalNetPaise = 0;
     final kindTotals = <String, int>{};
+    final kindHeldWith = <String, String>{};
     String? dominantHeldWith;
     for (final e in goalEntries) {
       final p = savingAmountInPaise(e.amount);
@@ -1351,6 +1352,10 @@ class SavingsRepository {
         kindTotals[e.kindKey] = (kindTotals[e.kindKey] ?? 0) + p;
         if (dominantHeldWith == null && e.heldWith.trim().isNotEmpty) {
           dominantHeldWith = e.heldWith.trim();
+        }
+        if (!kindHeldWith.containsKey(e.kindKey) &&
+            e.heldWith.trim().isNotEmpty) {
+          kindHeldWith[e.kindKey] = e.heldWith.trim();
         }
       }
     }
@@ -1363,7 +1368,8 @@ class SavingsRepository {
       fieldName: 'amount',
     );
 
-    String resolvedKindKey = (kindKey ?? '').trim();
+    final explicitKindKey = (kindKey ?? '').trim();
+    String resolvedKindKey = explicitKindKey;
     if (resolvedKindKey.isEmpty) {
       if (kindTotals.isNotEmpty) {
         final top = kindTotals.entries.reduce(
@@ -1384,39 +1390,80 @@ class SavingsRepository {
         ? usedEntryId.trim()
         : generateCoveUuid();
 
-    final usedEntry = LocalSavingEntry(
-      id: entryId,
-      homeId: resolvedHomeId,
-      kindKey: resolvedKindKey,
-      heldWith: resolvedHeldWith,
-      amount: -positiveMagnitude,
-      onDate: cleanUsedOn,
-      source: SavingEntrySource.used.wireValue,
-      subscriptionRef: null,
-      dueOn: null,
-      accountRef: null,
-      goalRef: id,
-      putInBy: resolvedPutInBy.wireValue,
-      maturesOn: null,
-      note: _cleanOptionalText(note),
-      createdAt: nowUtc,
-      createdBy: resolvedActor,
-    );
+    // The money leaves each kind it sits in (`V3.6j`): one negative entry per
+    // kind, split by what the goal put in there (largest remainder, in
+    // paise). One entry against the largest kind alone would overdraw it
+    // and leave the rest counted in Savings.
+    final magnitudePaise = savingAmountInPaise(positiveMagnitude);
+    final splits = <(String, int)>[];
+    if (explicitKindKey.isNotEmpty || kindTotals.length <= 1) {
+      splits.add((resolvedKindKey, magnitudePaise));
+    } else {
+      final kinds = kindTotals.entries.toList()
+        ..sort((a, b) {
+          final c = b.value.compareTo(a.value);
+          return c != 0 ? c : a.key.compareTo(b.key);
+        });
+      final totalPaise = kinds.fold<int>(0, (t, k) => t + k.value);
+      final shares = <String, int>{};
+      final remainders = <(String, int)>[];
+      var given = 0;
+      for (final k in kinds) {
+        final exact = magnitudePaise * k.value;
+        shares[k.key] = exact ~/ totalPaise;
+        given += shares[k.key]!;
+        remainders.add((k.key, exact % totalPaise));
+      }
+      remainders.sort((a, b) => b.$2.compareTo(a.$2));
+      for (var r = 0; r < magnitudePaise - given; r++) {
+        final key = remainders[r % remainders.length].$1;
+        shares[key] = shares[key]! + 1;
+      }
+      for (final k in kinds) {
+        if (shares[k.key]! > 0) splits.add((k.key, shares[k.key]!));
+      }
+    }
 
-    final entryEntityKey = 'saving_entry:$entryId';
-    await _emitSharedAndEnsureApplied(
-      homeId: resolvedHomeId,
-      eventType: SavingEventTypes.entryUpserted,
-      payload: SavingPayloadCodec.encodeEntry(
-        entry: usedEntry,
-        updatedAtUtc: nowUtc,
-        updatedBy: resolvedActor,
-      ),
-      timestampUtc: nowUtc,
-      actorId: resolvedActor,
-      entityKey: entryEntityKey,
-      verifyApplied: () async => (await db.getSavingEntryById(entryId)) != null,
-    );
+    final usedEntryIds = <String>[];
+    for (var n = 0; n < splits.length; n++) {
+      final (splitKindKey, splitPaise) = splits[n];
+      final splitId = n == 0 ? entryId : generateCoveUuid();
+      usedEntryIds.add(splitId);
+      final usedEntry = LocalSavingEntry(
+        id: splitId,
+        homeId: resolvedHomeId,
+        kindKey: splitKindKey,
+        heldWith: splits.length == 1
+            ? resolvedHeldWith
+            : (heldWith?.trim() ?? kindHeldWith[splitKindKey] ?? ''),
+        amount: -paiseToSavingRupees(splitPaise),
+        onDate: cleanUsedOn,
+        source: SavingEntrySource.used.wireValue,
+        subscriptionRef: null,
+        dueOn: null,
+        accountRef: null,
+        goalRef: id,
+        putInBy: resolvedPutInBy.wireValue,
+        maturesOn: null,
+        note: _cleanOptionalText(note),
+        createdAt: nowUtc,
+        createdBy: resolvedActor,
+      );
+      await _emitSharedAndEnsureApplied(
+        homeId: resolvedHomeId,
+        eventType: SavingEventTypes.entryUpserted,
+        payload: SavingPayloadCodec.encodeEntry(
+          entry: usedEntry,
+          updatedAtUtc: nowUtc,
+          updatedBy: resolvedActor,
+        ),
+        timestampUtc: nowUtc,
+        actorId: resolvedActor,
+        entityKey: 'saving_entry:$splitId',
+        verifyApplied: () async =>
+            (await db.getSavingEntryById(splitId)) != null,
+      );
+    }
 
     final closedGoal = existing.copyWith(
       reachedOn: Value<String?>(existing.reachedOn ?? cleanUsedOn),
@@ -1447,15 +1494,17 @@ class SavingsRepository {
       usedEntryId: entryId,
       usedAmount: positiveMagnitude,
       onUndo: () async {
-        await deleteSavingEntry(
-          id: entryId,
-          homeId: resolvedHomeId,
-          actorId: resolvedActor,
-          nowOverride: _monotonicTimestampAfter(
-            nowUtc,
-            entityKey: entryEntityKey,
-          ),
-        );
+        for (final usedId in usedEntryIds) {
+          await deleteSavingEntry(
+            id: usedId,
+            homeId: resolvedHomeId,
+            actorId: resolvedActor,
+            nowOverride: _monotonicTimestampAfter(
+              nowUtc,
+              entityKey: 'saving_entry:$usedId',
+            ),
+          );
+        }
         final undoGoalNow = _monotonicTimestampAfter(
           nowUtc,
           entityKey: goalEntityKey,

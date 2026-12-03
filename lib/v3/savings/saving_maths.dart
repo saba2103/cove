@@ -3471,9 +3471,14 @@ List<V3SavingHistoryMonthGroup> computeSavingHistoryByMonth({
   });
 
   final byMonth = <String, List<V3SavingHistoryItem>>{};
+  // Resolve each kind once, not once per entry (V3.6j item 6).
+  final kindByKey = <String, ResolvedSavingKind>{};
   for (final e in filtered) {
     final mKey = e.onDate.substring(0, 7);
-    final kind = resolveSavingKindForKey(e.kindKey, kindRows);
+    final kind = kindByKey.putIfAbsent(
+      e.kindKey,
+      () => resolveSavingKindForKey(e.kindKey, kindRows),
+    );
     final goalName = e.goalRef != null ? goalNameById[e.goalRef!] : null;
     final sip =
         e.subscriptionRef != null ? sipById[e.subscriptionRef!] : null;

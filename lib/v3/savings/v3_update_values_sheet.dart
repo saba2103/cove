@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -314,27 +315,43 @@ class _ValueRow extends StatelessWidget {
         ? V3Colors.goodTextOnBg
         : (preview.isNegative ? V3Colors.burnt : V3Colors.goodTextOnBg);
     final subtitle = row.subtitle(typed: typed);
+    final figureHeight = (TextPainter(
+      text: TextSpan(
+        text: '0',
+        style: V3Text.monoAmount.resolveBold(context),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout())
+        .height;
+    final fieldPad = math.max(
+      0.0,
+      (V3Size.minTapTarget - figureHeight - V3Space.navPadding) / 2,
+    );
 
-    final left = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          row.name,
-          style: V3Text.rowTitle.copyWith(color: V3Colors.ink).resolveBold(context),
-        ),
-        if (subtitle.isNotEmpty) ...[
-          const SizedBox(height: V3Space.xxs),
-          V3InlineMonoText(
-            text: subtitle,
-            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoSmall.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
+    // Name and subtitle are one node, read before the field (V3.6j).
+    final left = MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            row.name,
+            style: V3Text.rowTitle.copyWith(color: V3Colors.ink).resolveBold(context),
           ),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: V3Space.xxs),
+            V3InlineMonoText(
+              text: subtitle,
+              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoSmall.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
 
     final field = Column(
@@ -357,7 +374,8 @@ class _ValueRow extends StatelessWidget {
                 ),
               ),
               child: SizedBox(
-                width: scale > 1.35 ? null : _fieldWidth,
+                // Grows with the text so the typed figure is never cut (V3.6j).
+                width: scale > 1.35 ? null : _fieldWidth * scale,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -365,6 +383,8 @@ class _ValueRow extends StatelessWidget {
                     Flexible(
                       child: Semantics(
                         label: 'What ${row.name} is worth today, in rupees',
+                        // The field itself is the tap target, so it holds the
+                        // 48 dp minimum (V3.6j a11y).
                         child: TextField(
                           key: V3UpdateValuesSheet.fieldKey(row.kindKey),
                           controller: controller,
@@ -388,8 +408,12 @@ class _ValueRow extends StatelessWidget {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.only(
-                              bottom: V3Space.navPadding,
+                            // Even padding above and below makes the field
+                            // itself the 48 dp target without moving the
+                            // figure (V3.6j a11y).
+                            contentPadding: EdgeInsets.only(
+                              top: fieldPad,
+                              bottom: V3Space.navPadding + fieldPad,
                             ),
                             // The hint carries its own ₹, so the prefix only
                             // shows once something is typed.
