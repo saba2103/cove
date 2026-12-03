@@ -15,6 +15,8 @@ import '../../v3/reports/report_data.dart';
 import '../../v3/savings/saving_data.dart';
 import '../../v3/savings/saving_models.dart';
 import '../../v3/spends/budget_months.dart';
+import '../../v3/time/time_data.dart';
+import '../../v3/time/time_projection.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
 
@@ -132,6 +134,7 @@ class LocalStateStoreImpl implements LocalStateStore {
         'saving_values_updated',
         'saving_value_deleted',
         'saving_bring_in_recorded',
+        ...TimeEventTypes.all,
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -688,6 +691,11 @@ class LocalStateStoreImpl implements LocalStateStore {
                     closedHow: Value(resolvedClosedHow),
                   ),
                 );
+            await applyTimeFieldPatch(
+              db,
+              eventType: eventType,
+              payload: payload,
+            );
           }
 
           if (subRowWins) {
@@ -959,6 +967,8 @@ class LocalStateStoreImpl implements LocalStateStore {
                   createdBy: authorId,
                 ),
               );
+          await applyTimeFieldPatch(db, eventType: eventType, payload: payload);
+          await db.backfillHabitStartedOnV20(habitId: habitId);
           break;
 
         case 'habit_updated':
@@ -982,6 +992,7 @@ class LocalStateStoreImpl implements LocalStateStore {
                   effectiveTarget != null ? Value(effectiveTarget) : const Value.absent(),
             ),
           );
+          await applyTimeFieldPatch(db, eventType: eventType, payload: payload);
           break;
 
         case 'habit_checkin_toggled':
@@ -1098,6 +1109,7 @@ class LocalStateStoreImpl implements LocalStateStore {
                   recurrence: Value(payload['recurrence'] as String?),
                 ),
               );
+          await applyTimeFieldPatch(db, eventType: eventType, payload: payload);
           break;
 
         case 'calendar_event_deleted':
@@ -1209,6 +1221,7 @@ class LocalStateStoreImpl implements LocalStateStore {
               .get();
           for (final ev in routineEvents) {
             await db.deletePetTagsForRecord('routine_event', ev.id);
+            await deleteRoutineDayRows(db, ev.id);
           }
           await (db.delete(db.localRoutineEvents)..where((t) => t.routineId.equals(delRoutineId))).go();
           await (db.delete(db.localRoutines)..where((t) => t.id.equals(delRoutineId))).go();
@@ -1243,10 +1256,14 @@ class LocalStateStoreImpl implements LocalStateStore {
               createdAt: Value(existingRoutineEvent?.createdAt ?? timestamp),
             ),
           );
+          await applyTimeFieldPatch(db, eventType: eventType, payload: payload);
+          await db.backfillRoutineFrequenciesV20(routineEventId: eId);
           break;
 
         case 'routine_event_deleted':
           final delEventId = payload['id'] as String;
+          await db.recordTombstone(delEventId, 'routine_event');
+          await deleteRoutineDayRows(db, delEventId);
           await db.deletePetTagsForRecord('routine_event', delEventId);
           await (db.delete(db.localRoutineEvents)..where((t) => t.id.equals(delEventId))).go();
           break;
@@ -2835,6 +2852,28 @@ class LocalStateStoreImpl implements LocalStateStore {
               );
             }
           }
+          break;
+
+        case TimeEventTypes.askCreated:
+        case TimeEventTypes.askAnswered:
+        case TimeEventTypes.askClosed:
+        case TimeEventTypes.askDeleted:
+        case TimeEventTypes.routineTickSet:
+        case TimeEventTypes.routineTickCleared:
+        case TimeEventTypes.routineSkipSet:
+        case TimeEventTypes.routineSkipCleared:
+        case TimeEventTypes.routineOwnerOverrideSet:
+        case TimeEventTypes.routineOwnerOverrideCleared:
+        case TimeEventTypes.habitRestDayUsed:
+        case TimeEventTypes.habitRestDayCleared:
+          await applyTimeEvent(
+            db,
+            homeId: homeId,
+            eventType: eventType,
+            payload: payload,
+            timestamp: timestamp,
+            authorId: authorId,
+          );
           break;
 
         default:

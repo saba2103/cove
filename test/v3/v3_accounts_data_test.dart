@@ -66,6 +66,11 @@ class _SimulatedAppDatabaseAtV17 extends AppDatabase {
     'local_saving_plans',
     'local_saving_entries',
     'local_saving_values',
+    'local_time_asks',
+    'local_routine_ticks',
+    'local_routine_skips',
+    'local_routine_owner_overrides',
+    'local_habit_rest_days',
   };
 
   @override

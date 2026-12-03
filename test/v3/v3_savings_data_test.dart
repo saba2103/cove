@@ -64,10 +64,22 @@ class _SimulatedAppDatabaseAtV18 extends AppDatabase {
     'local_saving_plans',
     'local_saving_entries',
     'local_saving_values',
+    'local_time_asks',
+    'local_routine_ticks',
+    'local_routine_skips',
+    'local_routine_owner_overrides',
+    'local_habit_rest_days',
   };
 
   @override
   int get schemaVersion => 18;
+
+  /// Reads subscriptions without naming the v20 column the v18 file lacks.
+  Future<List<LocalSubscription>> v18Subscriptions() async {
+    final rows =
+        await customSelect('SELECT * FROM local_subscriptions;').get();
+    return rows.map((r) => localSubscriptions.map(r.data)).toList();
+  }
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -1607,7 +1619,7 @@ void main() {
       // bills, loans, and SIP commitments still read & mark cleanly without
       // any SIP leaking into Bills or Loans!
       final appV18 = _SimulatedAppDatabaseAtV18(schema18.newConnection());
-      final v18Subs = await appV18.select(appV18.localSubscriptions).get();
+      final v18Subs = await appV18.v18Subscriptions();
       expect(v18Subs, hasLength(4)); // Rent, Car loan, sav_1, sav_new
       final v18Payments = await appV18.getCommitmentPaymentsForHome('home_1');
 
@@ -1650,7 +1662,7 @@ void main() {
       // replays the previously ignored `saving_*` events so her phone catches up!
       final upgradedAncy = AppDatabase(schema18.newConnection());
       addTearDown(upgradedAncy.close);
-      expect(upgradedAncy.schemaVersion, 19);
+      expect(upgradedAncy.schemaVersion, 20);
       expect(await upgradedAncy.getSavingGoals('home_1'), isEmpty);
 
       final upgradedStore = LocalStateStoreImpl(upgradedAncy);
@@ -1750,14 +1762,14 @@ void main() {
         db: sourceDb,
         keyStore: sourceKeys,
       ).export();
-      expect(exported['schemaVersion'], 19);
+      expect(exported['schemaVersion'], 20);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealed = BackupCrypto.seal(
         payload: exported,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 19,
+        schemaVersion: 20,
         appVersion: '3.0.0-alpha.5+7',
         createdAt: DateTime.utc(2026, 10, 21, 18),
       );
@@ -2319,7 +2331,7 @@ void main() {
         'skipped',
       );
       expect(pays.firstWhere((p) => p.dueOn == '2026-10-25').state, 'paid');
-      expect(await appV18.select(appV18.localSubscriptions).get(), hasLength(1));
+      expect(await appV18.v18Subscriptions(), hasLength(1));
     });
   });
 }

@@ -37,6 +37,22 @@ SUPABASE_ANON_KEY=eyJhbGciOi...
    - **anon / public key**
 5. In **Authentication > Providers**, enable **Google** provider if using Google Sign-In.
 
+### Unapplied v3 migrations
+
+These relay migrations are checked in but **not applied** to live Supabase yet. Apply them in this order when v3 ships (each is idempotent: `CREATE INDEX IF NOT EXISTS` plus a column comment):
+
+| File | Phase |
+|---|---|
+| [`migrations/20261126000000_v3_budget_month_events.sql`](./migrations/20261126000000_v3_budget_month_events.sql) | Budget month |
+| [`migrations/20261127000000_v3_income_events.sql`](./migrations/20261127000000_v3_income_events.sql) | Income |
+| [`migrations/20261128000000_v3_reports_and_allocations_events.sql`](./migrations/20261128000000_v3_reports_and_allocations_events.sql) | Reports |
+| [`migrations/20261128120000_v3_commitments_events.sql`](./migrations/20261128120000_v3_commitments_events.sql) | Commitments |
+| [`migrations/20261202000000_v3_accounts_events.sql`](./migrations/20261202000000_v3_accounts_events.sql) | Accounts |
+| [`migrations/20261203000000_v3_savings_events.sql`](./migrations/20261203000000_v3_savings_events.sql) | Savings |
+| [`migrations/20261204000000_v3_time_events.sql`](./migrations/20261204000000_v3_time_events.sql) | Time |
+
+`notify-partner` also needs a redeploy for the v3 silent event lists (see §5).
+
 ---
 
 ## 3. Configuring the Flutter App

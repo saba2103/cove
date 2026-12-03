@@ -17,6 +17,8 @@ import 'event_store_impl.dart';
 import 'key_management/home_key_store.dart';
 import 'local_state_store.dart';
 import 'sync_engine.dart';
+import '../v3/time/time_data.dart';
+import '../v3/time/time_projection.dart';
 
 class SyncEngineImpl implements SyncEngine {
   @override
@@ -77,6 +79,11 @@ class SyncEngineImpl implements SyncEngine {
   /// Supabase client).
   final Future<List<Map<String, dynamic>>> Function(String homeId)?
       fetchRemoteV19SavingsEvents;
+
+  /// Optional override for fetching remote events in
+  /// [reconcileUnprojectedV20TimeEvents] (unit tests without Supabase).
+  final Future<List<Map<String, dynamic>>> Function(String homeId)?
+      fetchRemoteV20TimeEvents;
 
   static const List<String> petEventTypes = <String>[
     'pet_created',
@@ -164,6 +171,15 @@ class SyncEngineImpl implements SyncEngine {
   static String v19SavingsReconciledPrefKey(String homeId) =>
       'cove_v19_savings_events_reconciled_$homeId';
 
+  /// New Time kinds plus the v2 kinds that carry v20 fields (`V3.7a`).
+  static const List<String> v20TimeEventTypes = <String>[
+    ...TimeEventTypes.all,
+    ...TimeEventTypes.extendedV2Kinds,
+  ];
+
+  static String v20TimeReconciledPrefKey(String homeId) =>
+      'cove_v20_time_events_reconciled_$homeId';
+
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
 
@@ -193,6 +209,7 @@ class SyncEngineImpl implements SyncEngine {
     this.fetchRemoteV17CommitmentEvents,
     this.fetchRemoteV18AccountEvents,
     this.fetchRemoteV19SavingsEvents,
+    this.fetchRemoteV20TimeEvents,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -249,6 +266,7 @@ class SyncEngineImpl implements SyncEngine {
     unawaited(reconcileUnprojectedV17CommitmentEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV18AccountEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV19SavingsEvents(homeId: resolvedHomeId));
+    unawaited(reconcileUnprojectedV20TimeEvents(homeId: resolvedHomeId));
   }
 
   void _subscribeToRealtime({String? homeId}) {
@@ -1419,6 +1437,89 @@ class SyncEngineImpl implements SyncEngine {
     }
   }
 
+  /// First-launch v20 catch-up (`V3.7a`).
+  ///
+  /// A v19 phone records `time_*`, `routine_tick_*`, `routine_skip_*`,
+  /// `routine_owner_override_*` and `habit_rest_day_*` as applied but ignores
+  /// them, and drops the v20 keys on `calendar_event_*`, `routine_event_*`,
+  /// `habit_*` and `subscription_*`. After the upgrade this replays the new
+  /// kinds and re-reads only the v20 fields of the old kinds, oldest first, once.
+  Future<int> reconcileUnprojectedV20TimeEvents({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return 0;
+    if (fetchRemoteV20TimeEvents == null && supabaseClient == null) return 0;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = v20TimeReconciledPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) return 0;
+
+      final homeKey = await keyStore.getKey(targetHomeId);
+      if (homeKey == null) return 0;
+
+      final List<Map<String, dynamic>> rows;
+      if (fetchRemoteV20TimeEvents != null) {
+        rows = await fetchRemoteV20TimeEvents!(targetHomeId);
+      } else {
+        final rawRows = await supabaseClient!
+            .from('home_events')
+            .select()
+            .eq('home_id', targetHomeId)
+            .inFilter('event_type', v20TimeEventTypes)
+            .order('created_at', ascending: true);
+        rows = (rawRows as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+
+      var appliedCount = 0;
+      for (final record in rows) {
+        final eventType = record['event_type']?.toString() ?? '';
+        final rawCiphertext = record['encrypted_payload']?.toString() ?? '';
+        if (!v20TimeEventTypes.contains(eventType) || rawCiphertext.isEmpty) {
+          continue;
+        }
+        final eventId = record['id']?.toString() ?? '';
+        final encryptedPayload =
+            encryptionService.deserializeFromTransportString(rawCiphertext);
+        final plaintextJson = await encryptionService.decrypt(
+          payload: encryptedPayload,
+          homeKey: homeKey,
+        );
+        final payloadMap = jsonDecode(plaintextJson) as Map<String, dynamic>;
+
+        if (TimeEventTypes.extendedV2Kinds.contains(eventType)) {
+          if (localStateStore is LocalStateStoreImpl &&
+              await applyTimeFieldPatch(
+                (localStateStore as LocalStateStoreImpl).db,
+                eventType: eventType,
+                payload: payloadMap,
+              )) {
+            appliedCount++;
+          }
+        } else {
+          await localStateStore.applyEvent(
+            eventId: eventId.isEmpty ? null : eventId,
+            homeId: record['home_id']?.toString() ?? targetHomeId,
+            eventType: eventType,
+            payload: payloadMap,
+            timestamp:
+                DateTime.tryParse(record['created_at']?.toString() ?? '') ??
+                    DateTime.now().toUtc(),
+            authorId: record['actor_id']?.toString() ?? 'partner',
+          );
+          appliedCount++;
+        }
+        if (eventId.isNotEmpty) _processedEventIds.add(eventId);
+      }
+
+      await prefs.setBool(prefKey, true);
+      return appliedCount;
+    } catch (e) {
+      debugPrint('[SyncEngine] Error reconciling unprojected v20 time events: $e');
+      return 0;
+    }
+  }
 
   /// Re-syncs a home after its local database was replaced by a backup restore.
   /// Clears the in-memory dedupe cache (which may reference events that are no

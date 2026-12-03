@@ -4,6 +4,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [Unreleased — Phase 7: Time]
+
+### Added
+- **Phase 7 (`V3.7a`): time data, schema v20 (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Nothing on screen changes yet. Phones on this build keep every plan, routine, habit, check-in and bill, and gain what the Time pages need: big days, plan reminders and plan weekdays; routine frequency, day of the month, reminders, "show on calendar" and paused routines; habit times, reminders, "with Ancy", custom days, start, pause and stop dates; the hours a bill buys back; asks (plans and handovers), "Done for today", "Skip tonight", "Just tonight" and spent rest days.
+    - Every v2 routine gets a frequency from its days (all seven: every day; one: every week; otherwise: some days) and every habit gets its start date from when it was made. Both happen once, on upgrade or on restoring an older backup.
+  - *Under the Hood*:
+    - Schema v20, additive (39 tables): new columns on `LocalCalendarEvents`, `LocalRoutineEvents`, `LocalHabits` and `LocalSubscriptions`; new tables `LocalTimeAsks`, `LocalRoutineTicks`, `LocalRoutineSkips`, `LocalRoutineOwnerOverrides`, `LocalHabitRestDays`. Snapshot `drift_schemas/drift_schema_v20.json`.
+    - Twelve new encrypted event kinds (`time_ask_*`, `routine_tick_*`, `routine_skip_*`, `routine_owner_override_*`, `habit_rest_day_*`) with tombstones; the new columns ride on the existing plan, routine, habit and bill events. A v19 phone ignores them and catches up once after upgrading (`reconcileUnprojectedV20TimeEvents`).
+    - `lib/v3/time/`: `time_data.dart` (event kinds, wire keys, codec), `time_projection.dart` (apply rules), `time_fixtures.dart` (Phase 7 fixture, placeholder figures).
+    - Backup restore runs the two back-fills on older backups. `getCommitmentPaymentsForHome` no longer reads every bill column through its join.
+    - `supabase/migrations/20261204000000_v3_time_events.sql` written, **not applied**; `supabase/README.md` lists all seven unapplied v3 migrations. `notify-partner` keeps the new kinds silent (needs a redeploy).
+    - Decisions and encodings: [`TIME_V3.md`](./TIME_V3.md).
+
+---
+
 ## [3.0.0-alpha.6] — 2026-12-03
 
 ### Release Summary — `v3-alpha.6` (`3.0.0-alpha.6+8`, Phase 6: Savings)

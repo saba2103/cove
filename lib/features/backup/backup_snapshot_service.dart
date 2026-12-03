@@ -166,6 +166,14 @@ class BackupSnapshotService {
           );
         }
       }
+
+      // A backup from before schema v20 carries no v20 values; give its rows
+      // the same one-time back-fills the v20 migration gives (`V3.7a`). Both
+      // only fill empty values, so a v20 backup is left as it was.
+      if (db.schemaVersion >= 20) {
+        await db.backfillRoutineFrequenciesV20();
+        await db.backfillHabitStartedOnV20();
+      }
     });
 
     // Raw statements bypass Drift's change tracking; wake every stream query.

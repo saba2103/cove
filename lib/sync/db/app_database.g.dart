@@ -2112,6 +2112,17 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _timeBoughtMinutesPerMonthMeta =
+      const VerificationMeta('timeBoughtMinutesPerMonth');
+  @override
+  late final GeneratedColumn<int> timeBoughtMinutesPerMonth =
+      GeneratedColumn<int>(
+        'time_bought_minutes_per_month',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2151,6 +2162,7 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
     accountRef,
     closedAt,
     closedHow,
+    timeBoughtMinutesPerMonth,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2431,6 +2443,15 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
         closedHow.isAcceptableOrUnknown(data['closed_how']!, _closedHowMeta),
       );
     }
+    if (data.containsKey('time_bought_minutes_per_month')) {
+      context.handle(
+        _timeBoughtMinutesPerMonthMeta,
+        timeBoughtMinutesPerMonth.isAcceptableOrUnknown(
+          data['time_bought_minutes_per_month']!,
+          _timeBoughtMinutesPerMonthMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2588,6 +2609,10 @@ class $LocalSubscriptionsTable extends LocalSubscriptions
         DriftSqlType.string,
         data['${effectivePrefix}closed_how'],
       ),
+      timeBoughtMinutesPerMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_bought_minutes_per_month'],
+      ),
     );
   }
 
@@ -2636,6 +2661,10 @@ class LocalSubscription extends DataClass
   final String? accountRef;
   final DateTime? closedAt;
   final String? closedHow;
+
+  /// About how many minutes a month this bill buys back (typed by a person;
+  /// null means the bill buys no time).
+  final int? timeBoughtMinutesPerMonth;
   const LocalSubscription({
     required this.id,
     required this.homeId,
@@ -2674,6 +2703,7 @@ class LocalSubscription extends DataClass
     this.accountRef,
     this.closedAt,
     this.closedHow,
+    this.timeBoughtMinutesPerMonth,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2769,6 +2799,11 @@ class LocalSubscription extends DataClass
     if (!nullToAbsent || closedHow != null) {
       map['closed_how'] = Variable<String>(closedHow);
     }
+    if (!nullToAbsent || timeBoughtMinutesPerMonth != null) {
+      map['time_bought_minutes_per_month'] = Variable<int>(
+        timeBoughtMinutesPerMonth,
+      );
+    }
     return map;
   }
 
@@ -2863,6 +2898,10 @@ class LocalSubscription extends DataClass
       closedHow: closedHow == null && nullToAbsent
           ? const Value.absent()
           : Value(closedHow),
+      timeBoughtMinutesPerMonth:
+          timeBoughtMinutesPerMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeBoughtMinutesPerMonth),
     );
   }
 
@@ -2909,6 +2948,9 @@ class LocalSubscription extends DataClass
       accountRef: serializer.fromJson<String?>(json['accountRef']),
       closedAt: serializer.fromJson<DateTime?>(json['closedAt']),
       closedHow: serializer.fromJson<String?>(json['closedHow']),
+      timeBoughtMinutesPerMonth: serializer.fromJson<int?>(
+        json['timeBoughtMinutesPerMonth'],
+      ),
     );
   }
   @override
@@ -2952,6 +2994,9 @@ class LocalSubscription extends DataClass
       'accountRef': serializer.toJson<String?>(accountRef),
       'closedAt': serializer.toJson<DateTime?>(closedAt),
       'closedHow': serializer.toJson<String?>(closedHow),
+      'timeBoughtMinutesPerMonth': serializer.toJson<int?>(
+        timeBoughtMinutesPerMonth,
+      ),
     };
   }
 
@@ -2993,6 +3038,7 @@ class LocalSubscription extends DataClass
     Value<String?> accountRef = const Value.absent(),
     Value<DateTime?> closedAt = const Value.absent(),
     Value<String?> closedHow = const Value.absent(),
+    Value<int?> timeBoughtMinutesPerMonth = const Value.absent(),
   }) => LocalSubscription(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -3045,6 +3091,9 @@ class LocalSubscription extends DataClass
     accountRef: accountRef.present ? accountRef.value : this.accountRef,
     closedAt: closedAt.present ? closedAt.value : this.closedAt,
     closedHow: closedHow.present ? closedHow.value : this.closedHow,
+    timeBoughtMinutesPerMonth: timeBoughtMinutesPerMonth.present
+        ? timeBoughtMinutesPerMonth.value
+        : this.timeBoughtMinutesPerMonth,
   );
   LocalSubscription copyWithCompanion(LocalSubscriptionsCompanion data) {
     return LocalSubscription(
@@ -3115,6 +3164,9 @@ class LocalSubscription extends DataClass
           : this.accountRef,
       closedAt: data.closedAt.present ? data.closedAt.value : this.closedAt,
       closedHow: data.closedHow.present ? data.closedHow.value : this.closedHow,
+      timeBoughtMinutesPerMonth: data.timeBoughtMinutesPerMonth.present
+          ? data.timeBoughtMinutesPerMonth.value
+          : this.timeBoughtMinutesPerMonth,
     );
   }
 
@@ -3157,7 +3209,8 @@ class LocalSubscription extends DataClass
           ..write('lastAmount: $lastAmount, ')
           ..write('accountRef: $accountRef, ')
           ..write('closedAt: $closedAt, ')
-          ..write('closedHow: $closedHow')
+          ..write('closedHow: $closedHow, ')
+          ..write('timeBoughtMinutesPerMonth: $timeBoughtMinutesPerMonth')
           ..write(')'))
         .toString();
   }
@@ -3201,6 +3254,7 @@ class LocalSubscription extends DataClass
     accountRef,
     closedAt,
     closedHow,
+    timeBoughtMinutesPerMonth,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3242,7 +3296,8 @@ class LocalSubscription extends DataClass
           other.lastAmount == this.lastAmount &&
           other.accountRef == this.accountRef &&
           other.closedAt == this.closedAt &&
-          other.closedHow == this.closedHow);
+          other.closedHow == this.closedHow &&
+          other.timeBoughtMinutesPerMonth == this.timeBoughtMinutesPerMonth);
 }
 
 class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
@@ -3283,6 +3338,7 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
   final Value<String?> accountRef;
   final Value<DateTime?> closedAt;
   final Value<String?> closedHow;
+  final Value<int?> timeBoughtMinutesPerMonth;
   final Value<int> rowid;
   const LocalSubscriptionsCompanion({
     this.id = const Value.absent(),
@@ -3322,6 +3378,7 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     this.accountRef = const Value.absent(),
     this.closedAt = const Value.absent(),
     this.closedHow = const Value.absent(),
+    this.timeBoughtMinutesPerMonth = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalSubscriptionsCompanion.insert({
@@ -3362,6 +3419,7 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     this.accountRef = const Value.absent(),
     this.closedAt = const Value.absent(),
     this.closedHow = const Value.absent(),
+    this.timeBoughtMinutesPerMonth = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -3407,6 +3465,7 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     Expression<String>? accountRef,
     Expression<DateTime>? closedAt,
     Expression<String>? closedHow,
+    Expression<int>? timeBoughtMinutesPerMonth,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3447,6 +3506,8 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
       if (accountRef != null) 'account_ref': accountRef,
       if (closedAt != null) 'closed_at': closedAt,
       if (closedHow != null) 'closed_how': closedHow,
+      if (timeBoughtMinutesPerMonth != null)
+        'time_bought_minutes_per_month': timeBoughtMinutesPerMonth,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3489,6 +3550,7 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     Value<String?>? accountRef,
     Value<DateTime?>? closedAt,
     Value<String?>? closedHow,
+    Value<int?>? timeBoughtMinutesPerMonth,
     Value<int>? rowid,
   }) {
     return LocalSubscriptionsCompanion(
@@ -3529,6 +3591,8 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
       accountRef: accountRef ?? this.accountRef,
       closedAt: closedAt ?? this.closedAt,
       closedHow: closedHow ?? this.closedHow,
+      timeBoughtMinutesPerMonth:
+          timeBoughtMinutesPerMonth ?? this.timeBoughtMinutesPerMonth,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3647,6 +3711,11 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
     if (closedHow.present) {
       map['closed_how'] = Variable<String>(closedHow.value);
     }
+    if (timeBoughtMinutesPerMonth.present) {
+      map['time_bought_minutes_per_month'] = Variable<int>(
+        timeBoughtMinutesPerMonth.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3693,6 +3762,7 @@ class LocalSubscriptionsCompanion extends UpdateCompanion<LocalSubscription> {
           ..write('accountRef: $accountRef, ')
           ..write('closedAt: $closedAt, ')
           ..write('closedHow: $closedHow, ')
+          ..write('timeBoughtMinutesPerMonth: $timeBoughtMinutesPerMonth, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4555,6 +4625,99 @@ class $LocalHabitsTable extends LocalHabits
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _whenKindMeta = const VerificationMeta(
+    'whenKind',
+  );
+  @override
+  late final GeneratedColumn<String> whenKind = GeneratedColumn<String>(
+    'when_kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('anytime'),
+  );
+  static const VerificationMeta _whenMinutesMeta = const VerificationMeta(
+    'whenMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> whenMinutes = GeneratedColumn<int>(
+    'when_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderMinutesMeta = const VerificationMeta(
+    'reminderMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> reminderMinutes = GeneratedColumn<int>(
+    'reminder_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _withBothMeta = const VerificationMeta(
+    'withBoth',
+  );
+  @override
+  late final GeneratedColumn<bool> withBoth = GeneratedColumn<bool>(
+    'with_both',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("with_both" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _customDaysJsonMeta = const VerificationMeta(
+    'customDaysJson',
+  );
+  @override
+  late final GeneratedColumn<String> customDaysJson = GeneratedColumn<String>(
+    'custom_days_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startedOnMeta = const VerificationMeta(
+    'startedOn',
+  );
+  @override
+  late final GeneratedColumn<String> startedOn = GeneratedColumn<String>(
+    'started_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pausedUntilMeta = const VerificationMeta(
+    'pausedUntil',
+  );
+  @override
+  late final GeneratedColumn<String> pausedUntil = GeneratedColumn<String>(
+    'paused_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stoppedAtMeta = const VerificationMeta(
+    'stoppedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> stoppedAt = GeneratedColumn<DateTime>(
+    'stopped_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4565,6 +4728,14 @@ class $LocalHabitsTable extends LocalHabits
     isArchived,
     createdAt,
     createdBy,
+    whenKind,
+    whenMinutes,
+    reminderMinutes,
+    withBoth,
+    customDaysJson,
+    startedOn,
+    pausedUntil,
+    stoppedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4636,6 +4807,66 @@ class $LocalHabitsTable extends LocalHabits
     } else if (isInserting) {
       context.missing(_createdByMeta);
     }
+    if (data.containsKey('when_kind')) {
+      context.handle(
+        _whenKindMeta,
+        whenKind.isAcceptableOrUnknown(data['when_kind']!, _whenKindMeta),
+      );
+    }
+    if (data.containsKey('when_minutes')) {
+      context.handle(
+        _whenMinutesMeta,
+        whenMinutes.isAcceptableOrUnknown(
+          data['when_minutes']!,
+          _whenMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_minutes')) {
+      context.handle(
+        _reminderMinutesMeta,
+        reminderMinutes.isAcceptableOrUnknown(
+          data['reminder_minutes']!,
+          _reminderMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('with_both')) {
+      context.handle(
+        _withBothMeta,
+        withBoth.isAcceptableOrUnknown(data['with_both']!, _withBothMeta),
+      );
+    }
+    if (data.containsKey('custom_days_json')) {
+      context.handle(
+        _customDaysJsonMeta,
+        customDaysJson.isAcceptableOrUnknown(
+          data['custom_days_json']!,
+          _customDaysJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_on')) {
+      context.handle(
+        _startedOnMeta,
+        startedOn.isAcceptableOrUnknown(data['started_on']!, _startedOnMeta),
+      );
+    }
+    if (data.containsKey('paused_until')) {
+      context.handle(
+        _pausedUntilMeta,
+        pausedUntil.isAcceptableOrUnknown(
+          data['paused_until']!,
+          _pausedUntilMeta,
+        ),
+      );
+    }
+    if (data.containsKey('stopped_at')) {
+      context.handle(
+        _stoppedAtMeta,
+        stoppedAt.isAcceptableOrUnknown(data['stopped_at']!, _stoppedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -4677,6 +4908,38 @@ class $LocalHabitsTable extends LocalHabits
         DriftSqlType.string,
         data['${effectivePrefix}created_by'],
       )!,
+      whenKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}when_kind'],
+      ),
+      whenMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}when_minutes'],
+      ),
+      reminderMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_minutes'],
+      ),
+      withBoth: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}with_both'],
+      ),
+      customDaysJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}custom_days_json'],
+      ),
+      startedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}started_on'],
+      ),
+      pausedUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paused_until'],
+      ),
+      stoppedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}stopped_at'],
+      ),
     );
   }
 
@@ -4695,6 +4958,14 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
   final bool isArchived;
   final DateTime createdAt;
   final String createdBy;
+  final String? whenKind;
+  final int? whenMinutes;
+  final int? reminderMinutes;
+  final bool? withBoth;
+  final String? customDaysJson;
+  final String? startedOn;
+  final String? pausedUntil;
+  final DateTime? stoppedAt;
   const LocalHabit({
     required this.id,
     required this.homeId,
@@ -4704,6 +4975,14 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
     required this.isArchived,
     required this.createdAt,
     required this.createdBy,
+    this.whenKind,
+    this.whenMinutes,
+    this.reminderMinutes,
+    this.withBoth,
+    this.customDaysJson,
+    this.startedOn,
+    this.pausedUntil,
+    this.stoppedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4716,6 +4995,30 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
     map['is_archived'] = Variable<bool>(isArchived);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['created_by'] = Variable<String>(createdBy);
+    if (!nullToAbsent || whenKind != null) {
+      map['when_kind'] = Variable<String>(whenKind);
+    }
+    if (!nullToAbsent || whenMinutes != null) {
+      map['when_minutes'] = Variable<int>(whenMinutes);
+    }
+    if (!nullToAbsent || reminderMinutes != null) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes);
+    }
+    if (!nullToAbsent || withBoth != null) {
+      map['with_both'] = Variable<bool>(withBoth);
+    }
+    if (!nullToAbsent || customDaysJson != null) {
+      map['custom_days_json'] = Variable<String>(customDaysJson);
+    }
+    if (!nullToAbsent || startedOn != null) {
+      map['started_on'] = Variable<String>(startedOn);
+    }
+    if (!nullToAbsent || pausedUntil != null) {
+      map['paused_until'] = Variable<String>(pausedUntil);
+    }
+    if (!nullToAbsent || stoppedAt != null) {
+      map['stopped_at'] = Variable<DateTime>(stoppedAt);
+    }
     return map;
   }
 
@@ -4729,6 +5032,30 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
       isArchived: Value(isArchived),
       createdAt: Value(createdAt),
       createdBy: Value(createdBy),
+      whenKind: whenKind == null && nullToAbsent
+          ? const Value.absent()
+          : Value(whenKind),
+      whenMinutes: whenMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(whenMinutes),
+      reminderMinutes: reminderMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderMinutes),
+      withBoth: withBoth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(withBoth),
+      customDaysJson: customDaysJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customDaysJson),
+      startedOn: startedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedOn),
+      pausedUntil: pausedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedUntil),
+      stoppedAt: stoppedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stoppedAt),
     );
   }
 
@@ -4746,6 +5073,14 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
+      whenKind: serializer.fromJson<String?>(json['whenKind']),
+      whenMinutes: serializer.fromJson<int?>(json['whenMinutes']),
+      reminderMinutes: serializer.fromJson<int?>(json['reminderMinutes']),
+      withBoth: serializer.fromJson<bool?>(json['withBoth']),
+      customDaysJson: serializer.fromJson<String?>(json['customDaysJson']),
+      startedOn: serializer.fromJson<String?>(json['startedOn']),
+      pausedUntil: serializer.fromJson<String?>(json['pausedUntil']),
+      stoppedAt: serializer.fromJson<DateTime?>(json['stoppedAt']),
     );
   }
   @override
@@ -4760,6 +5095,14 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
       'isArchived': serializer.toJson<bool>(isArchived),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'createdBy': serializer.toJson<String>(createdBy),
+      'whenKind': serializer.toJson<String?>(whenKind),
+      'whenMinutes': serializer.toJson<int?>(whenMinutes),
+      'reminderMinutes': serializer.toJson<int?>(reminderMinutes),
+      'withBoth': serializer.toJson<bool?>(withBoth),
+      'customDaysJson': serializer.toJson<String?>(customDaysJson),
+      'startedOn': serializer.toJson<String?>(startedOn),
+      'pausedUntil': serializer.toJson<String?>(pausedUntil),
+      'stoppedAt': serializer.toJson<DateTime?>(stoppedAt),
     };
   }
 
@@ -4772,6 +5115,14 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
     bool? isArchived,
     DateTime? createdAt,
     String? createdBy,
+    Value<String?> whenKind = const Value.absent(),
+    Value<int?> whenMinutes = const Value.absent(),
+    Value<int?> reminderMinutes = const Value.absent(),
+    Value<bool?> withBoth = const Value.absent(),
+    Value<String?> customDaysJson = const Value.absent(),
+    Value<String?> startedOn = const Value.absent(),
+    Value<String?> pausedUntil = const Value.absent(),
+    Value<DateTime?> stoppedAt = const Value.absent(),
   }) => LocalHabit(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -4781,6 +5132,18 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
     isArchived: isArchived ?? this.isArchived,
     createdAt: createdAt ?? this.createdAt,
     createdBy: createdBy ?? this.createdBy,
+    whenKind: whenKind.present ? whenKind.value : this.whenKind,
+    whenMinutes: whenMinutes.present ? whenMinutes.value : this.whenMinutes,
+    reminderMinutes: reminderMinutes.present
+        ? reminderMinutes.value
+        : this.reminderMinutes,
+    withBoth: withBoth.present ? withBoth.value : this.withBoth,
+    customDaysJson: customDaysJson.present
+        ? customDaysJson.value
+        : this.customDaysJson,
+    startedOn: startedOn.present ? startedOn.value : this.startedOn,
+    pausedUntil: pausedUntil.present ? pausedUntil.value : this.pausedUntil,
+    stoppedAt: stoppedAt.present ? stoppedAt.value : this.stoppedAt,
   );
   LocalHabit copyWithCompanion(LocalHabitsCompanion data) {
     return LocalHabit(
@@ -4796,6 +5159,22 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
           : this.isArchived,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      whenKind: data.whenKind.present ? data.whenKind.value : this.whenKind,
+      whenMinutes: data.whenMinutes.present
+          ? data.whenMinutes.value
+          : this.whenMinutes,
+      reminderMinutes: data.reminderMinutes.present
+          ? data.reminderMinutes.value
+          : this.reminderMinutes,
+      withBoth: data.withBoth.present ? data.withBoth.value : this.withBoth,
+      customDaysJson: data.customDaysJson.present
+          ? data.customDaysJson.value
+          : this.customDaysJson,
+      startedOn: data.startedOn.present ? data.startedOn.value : this.startedOn,
+      pausedUntil: data.pausedUntil.present
+          ? data.pausedUntil.value
+          : this.pausedUntil,
+      stoppedAt: data.stoppedAt.present ? data.stoppedAt.value : this.stoppedAt,
     );
   }
 
@@ -4809,7 +5188,15 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
           ..write('targetDaysPerWeek: $targetDaysPerWeek, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
-          ..write('createdBy: $createdBy')
+          ..write('createdBy: $createdBy, ')
+          ..write('whenKind: $whenKind, ')
+          ..write('whenMinutes: $whenMinutes, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('withBoth: $withBoth, ')
+          ..write('customDaysJson: $customDaysJson, ')
+          ..write('startedOn: $startedOn, ')
+          ..write('pausedUntil: $pausedUntil, ')
+          ..write('stoppedAt: $stoppedAt')
           ..write(')'))
         .toString();
   }
@@ -4824,6 +5211,14 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
     isArchived,
     createdAt,
     createdBy,
+    whenKind,
+    whenMinutes,
+    reminderMinutes,
+    withBoth,
+    customDaysJson,
+    startedOn,
+    pausedUntil,
+    stoppedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -4836,7 +5231,15 @@ class LocalHabit extends DataClass implements Insertable<LocalHabit> {
           other.targetDaysPerWeek == this.targetDaysPerWeek &&
           other.isArchived == this.isArchived &&
           other.createdAt == this.createdAt &&
-          other.createdBy == this.createdBy);
+          other.createdBy == this.createdBy &&
+          other.whenKind == this.whenKind &&
+          other.whenMinutes == this.whenMinutes &&
+          other.reminderMinutes == this.reminderMinutes &&
+          other.withBoth == this.withBoth &&
+          other.customDaysJson == this.customDaysJson &&
+          other.startedOn == this.startedOn &&
+          other.pausedUntil == this.pausedUntil &&
+          other.stoppedAt == this.stoppedAt);
 }
 
 class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
@@ -4848,6 +5251,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
   final Value<bool> isArchived;
   final Value<DateTime> createdAt;
   final Value<String> createdBy;
+  final Value<String?> whenKind;
+  final Value<int?> whenMinutes;
+  final Value<int?> reminderMinutes;
+  final Value<bool?> withBoth;
+  final Value<String?> customDaysJson;
+  final Value<String?> startedOn;
+  final Value<String?> pausedUntil;
+  final Value<DateTime?> stoppedAt;
   final Value<int> rowid;
   const LocalHabitsCompanion({
     this.id = const Value.absent(),
@@ -4858,6 +5269,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.createdBy = const Value.absent(),
+    this.whenKind = const Value.absent(),
+    this.whenMinutes = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.withBoth = const Value.absent(),
+    this.customDaysJson = const Value.absent(),
+    this.startedOn = const Value.absent(),
+    this.pausedUntil = const Value.absent(),
+    this.stoppedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalHabitsCompanion.insert({
@@ -4869,6 +5288,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
     this.isArchived = const Value.absent(),
     required DateTime createdAt,
     required String createdBy,
+    this.whenKind = const Value.absent(),
+    this.whenMinutes = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.withBoth = const Value.absent(),
+    this.customDaysJson = const Value.absent(),
+    this.startedOn = const Value.absent(),
+    this.pausedUntil = const Value.absent(),
+    this.stoppedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -4884,6 +5311,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
     Expression<bool>? isArchived,
     Expression<DateTime>? createdAt,
     Expression<String>? createdBy,
+    Expression<String>? whenKind,
+    Expression<int>? whenMinutes,
+    Expression<int>? reminderMinutes,
+    Expression<bool>? withBoth,
+    Expression<String>? customDaysJson,
+    Expression<String>? startedOn,
+    Expression<String>? pausedUntil,
+    Expression<DateTime>? stoppedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4895,6 +5330,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
       if (isArchived != null) 'is_archived': isArchived,
       if (createdAt != null) 'created_at': createdAt,
       if (createdBy != null) 'created_by': createdBy,
+      if (whenKind != null) 'when_kind': whenKind,
+      if (whenMinutes != null) 'when_minutes': whenMinutes,
+      if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
+      if (withBoth != null) 'with_both': withBoth,
+      if (customDaysJson != null) 'custom_days_json': customDaysJson,
+      if (startedOn != null) 'started_on': startedOn,
+      if (pausedUntil != null) 'paused_until': pausedUntil,
+      if (stoppedAt != null) 'stopped_at': stoppedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4908,6 +5351,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
     Value<bool>? isArchived,
     Value<DateTime>? createdAt,
     Value<String>? createdBy,
+    Value<String?>? whenKind,
+    Value<int?>? whenMinutes,
+    Value<int?>? reminderMinutes,
+    Value<bool?>? withBoth,
+    Value<String?>? customDaysJson,
+    Value<String?>? startedOn,
+    Value<String?>? pausedUntil,
+    Value<DateTime?>? stoppedAt,
     Value<int>? rowid,
   }) {
     return LocalHabitsCompanion(
@@ -4919,6 +5370,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       createdBy: createdBy ?? this.createdBy,
+      whenKind: whenKind ?? this.whenKind,
+      whenMinutes: whenMinutes ?? this.whenMinutes,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+      withBoth: withBoth ?? this.withBoth,
+      customDaysJson: customDaysJson ?? this.customDaysJson,
+      startedOn: startedOn ?? this.startedOn,
+      pausedUntil: pausedUntil ?? this.pausedUntil,
+      stoppedAt: stoppedAt ?? this.stoppedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4950,6 +5409,30 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
     if (createdBy.present) {
       map['created_by'] = Variable<String>(createdBy.value);
     }
+    if (whenKind.present) {
+      map['when_kind'] = Variable<String>(whenKind.value);
+    }
+    if (whenMinutes.present) {
+      map['when_minutes'] = Variable<int>(whenMinutes.value);
+    }
+    if (reminderMinutes.present) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes.value);
+    }
+    if (withBoth.present) {
+      map['with_both'] = Variable<bool>(withBoth.value);
+    }
+    if (customDaysJson.present) {
+      map['custom_days_json'] = Variable<String>(customDaysJson.value);
+    }
+    if (startedOn.present) {
+      map['started_on'] = Variable<String>(startedOn.value);
+    }
+    if (pausedUntil.present) {
+      map['paused_until'] = Variable<String>(pausedUntil.value);
+    }
+    if (stoppedAt.present) {
+      map['stopped_at'] = Variable<DateTime>(stoppedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4967,6 +5450,14 @@ class LocalHabitsCompanion extends UpdateCompanion<LocalHabit> {
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
+          ..write('whenKind: $whenKind, ')
+          ..write('whenMinutes: $whenMinutes, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('withBoth: $withBoth, ')
+          ..write('customDaysJson: $customDaysJson, ')
+          ..write('startedOn: $startedOn, ')
+          ..write('pausedUntil: $pausedUntil, ')
+          ..write('stoppedAt: $stoppedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5522,6 +6013,43 @@ class $LocalCalendarEventsTable extends LocalCalendarEvents
     requiredDuringInsert: false,
     defaultValue: const Constant('both'),
   );
+  static const VerificationMeta _isBigDayMeta = const VerificationMeta(
+    'isBigDay',
+  );
+  @override
+  late final GeneratedColumn<bool> isBigDay = GeneratedColumn<bool>(
+    'is_big_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_big_day" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _reminderMinutesMeta = const VerificationMeta(
+    'reminderMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> reminderMinutes = GeneratedColumn<int>(
+    'reminder_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _daysJsonMeta = const VerificationMeta(
+    'daysJson',
+  );
+  @override
+  late final GeneratedColumn<String> daysJson = GeneratedColumn<String>(
+    'days_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5536,6 +6064,9 @@ class $LocalCalendarEventsTable extends LocalCalendarEvents
     createdBy,
     recurrence,
     owner,
+    isBigDay,
+    reminderMinutes,
+    daysJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5635,6 +6166,27 @@ class $LocalCalendarEventsTable extends LocalCalendarEvents
         owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
       );
     }
+    if (data.containsKey('is_big_day')) {
+      context.handle(
+        _isBigDayMeta,
+        isBigDay.isAcceptableOrUnknown(data['is_big_day']!, _isBigDayMeta),
+      );
+    }
+    if (data.containsKey('reminder_minutes')) {
+      context.handle(
+        _reminderMinutesMeta,
+        reminderMinutes.isAcceptableOrUnknown(
+          data['reminder_minutes']!,
+          _reminderMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('days_json')) {
+      context.handle(
+        _daysJsonMeta,
+        daysJson.isAcceptableOrUnknown(data['days_json']!, _daysJsonMeta),
+      );
+    }
     return context;
   }
 
@@ -5692,6 +6244,18 @@ class $LocalCalendarEventsTable extends LocalCalendarEvents
         DriftSqlType.string,
         data['${effectivePrefix}owner'],
       ),
+      isBigDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_big_day'],
+      ),
+      reminderMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_minutes'],
+      ),
+      daysJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}days_json'],
+      ),
     );
   }
 
@@ -5715,6 +6279,12 @@ class LocalCalendarEvent extends DataClass
   final String createdBy;
   final String? recurrence;
   final String? owner;
+  final bool? isBigDay;
+  final int? reminderMinutes;
+
+  /// Weekdays a `'weekly'` plan repeats on (JSON `[1..7]`, 1 = Mon). Null keeps
+  /// the v2 meaning: the start date's weekday. "Weekdays" is `[1,2,3,4,5]`.
+  final String? daysJson;
   const LocalCalendarEvent({
     required this.id,
     required this.homeId,
@@ -5728,6 +6298,9 @@ class LocalCalendarEvent extends DataClass
     required this.createdBy,
     this.recurrence,
     this.owner,
+    this.isBigDay,
+    this.reminderMinutes,
+    this.daysJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5751,6 +6324,15 @@ class LocalCalendarEvent extends DataClass
     }
     if (!nullToAbsent || owner != null) {
       map['owner'] = Variable<String>(owner);
+    }
+    if (!nullToAbsent || isBigDay != null) {
+      map['is_big_day'] = Variable<bool>(isBigDay);
+    }
+    if (!nullToAbsent || reminderMinutes != null) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes);
+    }
+    if (!nullToAbsent || daysJson != null) {
+      map['days_json'] = Variable<String>(daysJson);
     }
     return map;
   }
@@ -5777,6 +6359,15 @@ class LocalCalendarEvent extends DataClass
       owner: owner == null && nullToAbsent
           ? const Value.absent()
           : Value(owner),
+      isBigDay: isBigDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isBigDay),
+      reminderMinutes: reminderMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderMinutes),
+      daysJson: daysJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(daysJson),
     );
   }
 
@@ -5798,6 +6389,9 @@ class LocalCalendarEvent extends DataClass
       createdBy: serializer.fromJson<String>(json['createdBy']),
       recurrence: serializer.fromJson<String?>(json['recurrence']),
       owner: serializer.fromJson<String?>(json['owner']),
+      isBigDay: serializer.fromJson<bool?>(json['isBigDay']),
+      reminderMinutes: serializer.fromJson<int?>(json['reminderMinutes']),
+      daysJson: serializer.fromJson<String?>(json['daysJson']),
     );
   }
   @override
@@ -5816,6 +6410,9 @@ class LocalCalendarEvent extends DataClass
       'createdBy': serializer.toJson<String>(createdBy),
       'recurrence': serializer.toJson<String?>(recurrence),
       'owner': serializer.toJson<String?>(owner),
+      'isBigDay': serializer.toJson<bool?>(isBigDay),
+      'reminderMinutes': serializer.toJson<int?>(reminderMinutes),
+      'daysJson': serializer.toJson<String?>(daysJson),
     };
   }
 
@@ -5832,6 +6429,9 @@ class LocalCalendarEvent extends DataClass
     String? createdBy,
     Value<String?> recurrence = const Value.absent(),
     Value<String?> owner = const Value.absent(),
+    Value<bool?> isBigDay = const Value.absent(),
+    Value<int?> reminderMinutes = const Value.absent(),
+    Value<String?> daysJson = const Value.absent(),
   }) => LocalCalendarEvent(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -5845,6 +6445,11 @@ class LocalCalendarEvent extends DataClass
     createdBy: createdBy ?? this.createdBy,
     recurrence: recurrence.present ? recurrence.value : this.recurrence,
     owner: owner.present ? owner.value : this.owner,
+    isBigDay: isBigDay.present ? isBigDay.value : this.isBigDay,
+    reminderMinutes: reminderMinutes.present
+        ? reminderMinutes.value
+        : this.reminderMinutes,
+    daysJson: daysJson.present ? daysJson.value : this.daysJson,
   );
   LocalCalendarEvent copyWithCompanion(LocalCalendarEventsCompanion data) {
     return LocalCalendarEvent(
@@ -5864,6 +6469,11 @@ class LocalCalendarEvent extends DataClass
           ? data.recurrence.value
           : this.recurrence,
       owner: data.owner.present ? data.owner.value : this.owner,
+      isBigDay: data.isBigDay.present ? data.isBigDay.value : this.isBigDay,
+      reminderMinutes: data.reminderMinutes.present
+          ? data.reminderMinutes.value
+          : this.reminderMinutes,
+      daysJson: data.daysJson.present ? data.daysJson.value : this.daysJson,
     );
   }
 
@@ -5881,7 +6491,10 @@ class LocalCalendarEvent extends DataClass
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('recurrence: $recurrence, ')
-          ..write('owner: $owner')
+          ..write('owner: $owner, ')
+          ..write('isBigDay: $isBigDay, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('daysJson: $daysJson')
           ..write(')'))
         .toString();
   }
@@ -5900,6 +6513,9 @@ class LocalCalendarEvent extends DataClass
     createdBy,
     recurrence,
     owner,
+    isBigDay,
+    reminderMinutes,
+    daysJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -5916,7 +6532,10 @@ class LocalCalendarEvent extends DataClass
           other.createdAt == this.createdAt &&
           other.createdBy == this.createdBy &&
           other.recurrence == this.recurrence &&
-          other.owner == this.owner);
+          other.owner == this.owner &&
+          other.isBigDay == this.isBigDay &&
+          other.reminderMinutes == this.reminderMinutes &&
+          other.daysJson == this.daysJson);
 }
 
 class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
@@ -5932,6 +6551,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
   final Value<String> createdBy;
   final Value<String?> recurrence;
   final Value<String?> owner;
+  final Value<bool?> isBigDay;
+  final Value<int?> reminderMinutes;
+  final Value<String?> daysJson;
   final Value<int> rowid;
   const LocalCalendarEventsCompanion({
     this.id = const Value.absent(),
@@ -5946,6 +6568,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
     this.createdBy = const Value.absent(),
     this.recurrence = const Value.absent(),
     this.owner = const Value.absent(),
+    this.isBigDay = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.daysJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalCalendarEventsCompanion.insert({
@@ -5961,6 +6586,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
     required String createdBy,
     this.recurrence = const Value.absent(),
     this.owner = const Value.absent(),
+    this.isBigDay = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.daysJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -5982,6 +6610,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
     Expression<String>? createdBy,
     Expression<String>? recurrence,
     Expression<String>? owner,
+    Expression<bool>? isBigDay,
+    Expression<int>? reminderMinutes,
+    Expression<String>? daysJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5997,6 +6628,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
       if (createdBy != null) 'created_by': createdBy,
       if (recurrence != null) 'recurrence': recurrence,
       if (owner != null) 'owner': owner,
+      if (isBigDay != null) 'is_big_day': isBigDay,
+      if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
+      if (daysJson != null) 'days_json': daysJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6014,6 +6648,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
     Value<String>? createdBy,
     Value<String?>? recurrence,
     Value<String?>? owner,
+    Value<bool?>? isBigDay,
+    Value<int?>? reminderMinutes,
+    Value<String?>? daysJson,
     Value<int>? rowid,
   }) {
     return LocalCalendarEventsCompanion(
@@ -6029,6 +6666,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
       createdBy: createdBy ?? this.createdBy,
       recurrence: recurrence ?? this.recurrence,
       owner: owner ?? this.owner,
+      isBigDay: isBigDay ?? this.isBigDay,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+      daysJson: daysJson ?? this.daysJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6072,6 +6712,15 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
     if (owner.present) {
       map['owner'] = Variable<String>(owner.value);
     }
+    if (isBigDay.present) {
+      map['is_big_day'] = Variable<bool>(isBigDay.value);
+    }
+    if (reminderMinutes.present) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes.value);
+    }
+    if (daysJson.present) {
+      map['days_json'] = Variable<String>(daysJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6093,6 +6742,9 @@ class LocalCalendarEventsCompanion extends UpdateCompanion<LocalCalendarEvent> {
           ..write('createdBy: $createdBy, ')
           ..write('recurrence: $recurrence, ')
           ..write('owner: $owner, ')
+          ..write('isBigDay: $isBigDay, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('daysJson: $daysJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8723,6 +9375,84 @@ class $LocalRoutineEventsTable extends LocalRoutineEvents
     requiredDuringInsert: false,
     defaultValue: const Constant('both'),
   );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dayOfMonthMeta = const VerificationMeta(
+    'dayOfMonth',
+  );
+  @override
+  late final GeneratedColumn<int> dayOfMonth = GeneratedColumn<int>(
+    'day_of_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderMinutesMeta = const VerificationMeta(
+    'reminderMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> reminderMinutes = GeneratedColumn<int>(
+    'reminder_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderBothMeta = const VerificationMeta(
+    'reminderBoth',
+  );
+  @override
+  late final GeneratedColumn<bool> reminderBoth = GeneratedColumn<bool>(
+    'reminder_both',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminder_both" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _showOnCalendarMeta = const VerificationMeta(
+    'showOnCalendar',
+  );
+  @override
+  late final GeneratedColumn<bool> showOnCalendar = GeneratedColumn<bool>(
+    'show_on_calendar',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_on_calendar" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -8735,6 +9465,12 @@ class $LocalRoutineEventsTable extends LocalRoutineEvents
     notes,
     createdAt,
     owner,
+    frequency,
+    dayOfMonth,
+    reminderMinutes,
+    reminderBoth,
+    showOnCalendar,
+    isActive,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -8822,6 +9558,54 @@ class $LocalRoutineEventsTable extends LocalRoutineEvents
         owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
       );
     }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    }
+    if (data.containsKey('day_of_month')) {
+      context.handle(
+        _dayOfMonthMeta,
+        dayOfMonth.isAcceptableOrUnknown(
+          data['day_of_month']!,
+          _dayOfMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_minutes')) {
+      context.handle(
+        _reminderMinutesMeta,
+        reminderMinutes.isAcceptableOrUnknown(
+          data['reminder_minutes']!,
+          _reminderMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_both')) {
+      context.handle(
+        _reminderBothMeta,
+        reminderBoth.isAcceptableOrUnknown(
+          data['reminder_both']!,
+          _reminderBothMeta,
+        ),
+      );
+    }
+    if (data.containsKey('show_on_calendar')) {
+      context.handle(
+        _showOnCalendarMeta,
+        showOnCalendar.isAcceptableOrUnknown(
+          data['show_on_calendar']!,
+          _showOnCalendarMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
     return context;
   }
 
@@ -8871,6 +9655,30 @@ class $LocalRoutineEventsTable extends LocalRoutineEvents
         DriftSqlType.string,
         data['${effectivePrefix}owner'],
       ),
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      ),
+      dayOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_of_month'],
+      ),
+      reminderMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_minutes'],
+      ),
+      reminderBoth: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminder_both'],
+      ),
+      showOnCalendar: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_on_calendar'],
+      ),
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      ),
     );
   }
 
@@ -8892,6 +9700,16 @@ class LocalRoutineEvent extends DataClass
   final String? notes;
   final DateTime createdAt;
   final String? owner;
+
+  /// `'daily' | 'days' | 'weekly' | 'monthly'`. Back-filled once from the
+  /// parent [LocalRoutines.daysJson]; null only on rows a v2 phone writes after
+  /// the upgrade, which the same back-fill fills on projection.
+  final String? frequency;
+  final int? dayOfMonth;
+  final int? reminderMinutes;
+  final bool? reminderBoth;
+  final bool? showOnCalendar;
+  final bool? isActive;
   const LocalRoutineEvent({
     required this.id,
     required this.routineId,
@@ -8903,6 +9721,12 @@ class LocalRoutineEvent extends DataClass
     this.notes,
     required this.createdAt,
     this.owner,
+    this.frequency,
+    this.dayOfMonth,
+    this.reminderMinutes,
+    this.reminderBoth,
+    this.showOnCalendar,
+    this.isActive,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8922,6 +9746,24 @@ class LocalRoutineEvent extends DataClass
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || owner != null) {
       map['owner'] = Variable<String>(owner);
+    }
+    if (!nullToAbsent || frequency != null) {
+      map['frequency'] = Variable<String>(frequency);
+    }
+    if (!nullToAbsent || dayOfMonth != null) {
+      map['day_of_month'] = Variable<int>(dayOfMonth);
+    }
+    if (!nullToAbsent || reminderMinutes != null) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes);
+    }
+    if (!nullToAbsent || reminderBoth != null) {
+      map['reminder_both'] = Variable<bool>(reminderBoth);
+    }
+    if (!nullToAbsent || showOnCalendar != null) {
+      map['show_on_calendar'] = Variable<bool>(showOnCalendar);
+    }
+    if (!nullToAbsent || isActive != null) {
+      map['is_active'] = Variable<bool>(isActive);
     }
     return map;
   }
@@ -8944,6 +9786,24 @@ class LocalRoutineEvent extends DataClass
       owner: owner == null && nullToAbsent
           ? const Value.absent()
           : Value(owner),
+      frequency: frequency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(frequency),
+      dayOfMonth: dayOfMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dayOfMonth),
+      reminderMinutes: reminderMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderMinutes),
+      reminderBoth: reminderBoth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderBoth),
+      showOnCalendar: showOnCalendar == null && nullToAbsent
+          ? const Value.absent()
+          : Value(showOnCalendar),
+      isActive: isActive == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isActive),
     );
   }
 
@@ -8963,6 +9823,12 @@ class LocalRoutineEvent extends DataClass
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       owner: serializer.fromJson<String?>(json['owner']),
+      frequency: serializer.fromJson<String?>(json['frequency']),
+      dayOfMonth: serializer.fromJson<int?>(json['dayOfMonth']),
+      reminderMinutes: serializer.fromJson<int?>(json['reminderMinutes']),
+      reminderBoth: serializer.fromJson<bool?>(json['reminderBoth']),
+      showOnCalendar: serializer.fromJson<bool?>(json['showOnCalendar']),
+      isActive: serializer.fromJson<bool?>(json['isActive']),
     );
   }
   @override
@@ -8979,6 +9845,12 @@ class LocalRoutineEvent extends DataClass
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'owner': serializer.toJson<String?>(owner),
+      'frequency': serializer.toJson<String?>(frequency),
+      'dayOfMonth': serializer.toJson<int?>(dayOfMonth),
+      'reminderMinutes': serializer.toJson<int?>(reminderMinutes),
+      'reminderBoth': serializer.toJson<bool?>(reminderBoth),
+      'showOnCalendar': serializer.toJson<bool?>(showOnCalendar),
+      'isActive': serializer.toJson<bool?>(isActive),
     };
   }
 
@@ -8993,6 +9865,12 @@ class LocalRoutineEvent extends DataClass
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
     Value<String?> owner = const Value.absent(),
+    Value<String?> frequency = const Value.absent(),
+    Value<int?> dayOfMonth = const Value.absent(),
+    Value<int?> reminderMinutes = const Value.absent(),
+    Value<bool?> reminderBoth = const Value.absent(),
+    Value<bool?> showOnCalendar = const Value.absent(),
+    Value<bool?> isActive = const Value.absent(),
   }) => LocalRoutineEvent(
     id: id ?? this.id,
     routineId: routineId ?? this.routineId,
@@ -9004,6 +9882,16 @@ class LocalRoutineEvent extends DataClass
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
     owner: owner.present ? owner.value : this.owner,
+    frequency: frequency.present ? frequency.value : this.frequency,
+    dayOfMonth: dayOfMonth.present ? dayOfMonth.value : this.dayOfMonth,
+    reminderMinutes: reminderMinutes.present
+        ? reminderMinutes.value
+        : this.reminderMinutes,
+    reminderBoth: reminderBoth.present ? reminderBoth.value : this.reminderBoth,
+    showOnCalendar: showOnCalendar.present
+        ? showOnCalendar.value
+        : this.showOnCalendar,
+    isActive: isActive.present ? isActive.value : this.isActive,
   );
   LocalRoutineEvent copyWithCompanion(LocalRoutineEventsCompanion data) {
     return LocalRoutineEvent(
@@ -9021,6 +9909,20 @@ class LocalRoutineEvent extends DataClass
       notes: data.notes.present ? data.notes.value : this.notes,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       owner: data.owner.present ? data.owner.value : this.owner,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      dayOfMonth: data.dayOfMonth.present
+          ? data.dayOfMonth.value
+          : this.dayOfMonth,
+      reminderMinutes: data.reminderMinutes.present
+          ? data.reminderMinutes.value
+          : this.reminderMinutes,
+      reminderBoth: data.reminderBoth.present
+          ? data.reminderBoth.value
+          : this.reminderBoth,
+      showOnCalendar: data.showOnCalendar.present
+          ? data.showOnCalendar.value
+          : this.showOnCalendar,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
     );
   }
 
@@ -9036,7 +9938,13 @@ class LocalRoutineEvent extends DataClass
           ..write('category: $category, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
-          ..write('owner: $owner')
+          ..write('owner: $owner, ')
+          ..write('frequency: $frequency, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('reminderBoth: $reminderBoth, ')
+          ..write('showOnCalendar: $showOnCalendar, ')
+          ..write('isActive: $isActive')
           ..write(')'))
         .toString();
   }
@@ -9053,6 +9961,12 @@ class LocalRoutineEvent extends DataClass
     notes,
     createdAt,
     owner,
+    frequency,
+    dayOfMonth,
+    reminderMinutes,
+    reminderBoth,
+    showOnCalendar,
+    isActive,
   );
   @override
   bool operator ==(Object other) =>
@@ -9067,7 +9981,13 @@ class LocalRoutineEvent extends DataClass
           other.category == this.category &&
           other.notes == this.notes &&
           other.createdAt == this.createdAt &&
-          other.owner == this.owner);
+          other.owner == this.owner &&
+          other.frequency == this.frequency &&
+          other.dayOfMonth == this.dayOfMonth &&
+          other.reminderMinutes == this.reminderMinutes &&
+          other.reminderBoth == this.reminderBoth &&
+          other.showOnCalendar == this.showOnCalendar &&
+          other.isActive == this.isActive);
 }
 
 class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
@@ -9081,6 +10001,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
   final Value<String?> notes;
   final Value<DateTime> createdAt;
   final Value<String?> owner;
+  final Value<String?> frequency;
+  final Value<int?> dayOfMonth;
+  final Value<int?> reminderMinutes;
+  final Value<bool?> reminderBoth;
+  final Value<bool?> showOnCalendar;
+  final Value<bool?> isActive;
   final Value<int> rowid;
   const LocalRoutineEventsCompanion({
     this.id = const Value.absent(),
@@ -9093,6 +10019,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.owner = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.reminderBoth = const Value.absent(),
+    this.showOnCalendar = const Value.absent(),
+    this.isActive = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalRoutineEventsCompanion.insert({
@@ -9106,6 +10038,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
     this.notes = const Value.absent(),
     required DateTime createdAt,
     this.owner = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.reminderBoth = const Value.absent(),
+    this.showOnCalendar = const Value.absent(),
+    this.isActive = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        routineId = Value(routineId),
@@ -9125,6 +10063,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
     Expression<String>? owner,
+    Expression<String>? frequency,
+    Expression<int>? dayOfMonth,
+    Expression<int>? reminderMinutes,
+    Expression<bool>? reminderBoth,
+    Expression<bool>? showOnCalendar,
+    Expression<bool>? isActive,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -9138,6 +10082,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
       if (owner != null) 'owner': owner,
+      if (frequency != null) 'frequency': frequency,
+      if (dayOfMonth != null) 'day_of_month': dayOfMonth,
+      if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
+      if (reminderBoth != null) 'reminder_both': reminderBoth,
+      if (showOnCalendar != null) 'show_on_calendar': showOnCalendar,
+      if (isActive != null) 'is_active': isActive,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -9153,6 +10103,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
     Value<String?>? notes,
     Value<DateTime>? createdAt,
     Value<String?>? owner,
+    Value<String?>? frequency,
+    Value<int?>? dayOfMonth,
+    Value<int?>? reminderMinutes,
+    Value<bool?>? reminderBoth,
+    Value<bool?>? showOnCalendar,
+    Value<bool?>? isActive,
     Value<int>? rowid,
   }) {
     return LocalRoutineEventsCompanion(
@@ -9166,6 +10122,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       owner: owner ?? this.owner,
+      frequency: frequency ?? this.frequency,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+      reminderBoth: reminderBoth ?? this.reminderBoth,
+      showOnCalendar: showOnCalendar ?? this.showOnCalendar,
+      isActive: isActive ?? this.isActive,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -9203,6 +10165,24 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
     if (owner.present) {
       map['owner'] = Variable<String>(owner.value);
     }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (dayOfMonth.present) {
+      map['day_of_month'] = Variable<int>(dayOfMonth.value);
+    }
+    if (reminderMinutes.present) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes.value);
+    }
+    if (reminderBoth.present) {
+      map['reminder_both'] = Variable<bool>(reminderBoth.value);
+    }
+    if (showOnCalendar.present) {
+      map['show_on_calendar'] = Variable<bool>(showOnCalendar.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -9222,6 +10202,12 @@ class LocalRoutineEventsCompanion extends UpdateCompanion<LocalRoutineEvent> {
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
           ..write('owner: $owner, ')
+          ..write('frequency: $frequency, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('reminderBoth: $reminderBoth, ')
+          ..write('showOnCalendar: $showOnCalendar, ')
+          ..write('isActive: $isActive, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -19938,6 +20924,2197 @@ class LocalSavingValuesCompanion extends UpdateCompanion<LocalSavingValue> {
   }
 }
 
+class $LocalTimeAsksTable extends LocalTimeAsks
+    with TableInfo<$LocalTimeAsksTable, LocalTimeAsk> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalTimeAsksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subjectIdMeta = const VerificationMeta(
+    'subjectId',
+  );
+  @override
+  late final GeneratedColumn<String> subjectId = GeneratedColumn<String>(
+    'subject_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromMemberMeta = const VerificationMeta(
+    'fromMember',
+  );
+  @override
+  late final GeneratedColumn<String> fromMember = GeneratedColumn<String>(
+    'from_member',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toMemberMeta = const VerificationMeta(
+    'toMember',
+  );
+  @override
+  late final GeneratedColumn<String> toMember = GeneratedColumn<String>(
+    'to_member',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _proposedStartMeta = const VerificationMeta(
+    'proposedStart',
+  );
+  @override
+  late final GeneratedColumn<DateTime> proposedStart =
+      GeneratedColumn<DateTime>(
+        'proposed_start',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _proposedEndMeta = const VerificationMeta(
+    'proposedEnd',
+  );
+  @override
+  late final GeneratedColumn<DateTime> proposedEnd = GeneratedColumn<DateTime>(
+    'proposed_end',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('waiting'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _answeredAtMeta = const VerificationMeta(
+    'answeredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> answeredAt = GeneratedColumn<DateTime>(
+    'answered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    kind,
+    subjectId,
+    fromMember,
+    toMember,
+    scope,
+    proposedStart,
+    proposedEnd,
+    status,
+    createdAt,
+    answeredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_time_asks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalTimeAsk> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('subject_id')) {
+      context.handle(
+        _subjectIdMeta,
+        subjectId.isAcceptableOrUnknown(data['subject_id']!, _subjectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_subjectIdMeta);
+    }
+    if (data.containsKey('from_member')) {
+      context.handle(
+        _fromMemberMeta,
+        fromMember.isAcceptableOrUnknown(data['from_member']!, _fromMemberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fromMemberMeta);
+    }
+    if (data.containsKey('to_member')) {
+      context.handle(
+        _toMemberMeta,
+        toMember.isAcceptableOrUnknown(data['to_member']!, _toMemberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toMemberMeta);
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    }
+    if (data.containsKey('proposed_start')) {
+      context.handle(
+        _proposedStartMeta,
+        proposedStart.isAcceptableOrUnknown(
+          data['proposed_start']!,
+          _proposedStartMeta,
+        ),
+      );
+    }
+    if (data.containsKey('proposed_end')) {
+      context.handle(
+        _proposedEndMeta,
+        proposedEnd.isAcceptableOrUnknown(
+          data['proposed_end']!,
+          _proposedEndMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('answered_at')) {
+      context.handle(
+        _answeredAtMeta,
+        answeredAt.isAcceptableOrUnknown(data['answered_at']!, _answeredAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalTimeAsk map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalTimeAsk(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      subjectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subject_id'],
+      )!,
+      fromMember: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_member'],
+      )!,
+      toMember: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_member'],
+      )!,
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      ),
+      proposedStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}proposed_start'],
+      ),
+      proposedEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}proposed_end'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      answeredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}answered_at'],
+      ),
+    );
+  }
+
+  @override
+  $LocalTimeAsksTable createAlias(String alias) {
+    return $LocalTimeAsksTable(attachedDatabase, alias);
+  }
+}
+
+class LocalTimeAsk extends DataClass implements Insertable<LocalTimeAsk> {
+  final String id;
+  final String homeId;
+  final String kind;
+  final String subjectId;
+  final String fromMember;
+  final String toMember;
+  final String? scope;
+  final DateTime? proposedStart;
+  final DateTime? proposedEnd;
+  final String status;
+  final DateTime createdAt;
+  final DateTime? answeredAt;
+  const LocalTimeAsk({
+    required this.id,
+    required this.homeId,
+    required this.kind,
+    required this.subjectId,
+    required this.fromMember,
+    required this.toMember,
+    this.scope,
+    this.proposedStart,
+    this.proposedEnd,
+    required this.status,
+    required this.createdAt,
+    this.answeredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['kind'] = Variable<String>(kind);
+    map['subject_id'] = Variable<String>(subjectId);
+    map['from_member'] = Variable<String>(fromMember);
+    map['to_member'] = Variable<String>(toMember);
+    if (!nullToAbsent || scope != null) {
+      map['scope'] = Variable<String>(scope);
+    }
+    if (!nullToAbsent || proposedStart != null) {
+      map['proposed_start'] = Variable<DateTime>(proposedStart);
+    }
+    if (!nullToAbsent || proposedEnd != null) {
+      map['proposed_end'] = Variable<DateTime>(proposedEnd);
+    }
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || answeredAt != null) {
+      map['answered_at'] = Variable<DateTime>(answeredAt);
+    }
+    return map;
+  }
+
+  LocalTimeAsksCompanion toCompanion(bool nullToAbsent) {
+    return LocalTimeAsksCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      kind: Value(kind),
+      subjectId: Value(subjectId),
+      fromMember: Value(fromMember),
+      toMember: Value(toMember),
+      scope: scope == null && nullToAbsent
+          ? const Value.absent()
+          : Value(scope),
+      proposedStart: proposedStart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proposedStart),
+      proposedEnd: proposedEnd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proposedEnd),
+      status: Value(status),
+      createdAt: Value(createdAt),
+      answeredAt: answeredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(answeredAt),
+    );
+  }
+
+  factory LocalTimeAsk.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalTimeAsk(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['homeId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      subjectId: serializer.fromJson<String>(json['subjectId']),
+      fromMember: serializer.fromJson<String>(json['fromMember']),
+      toMember: serializer.fromJson<String>(json['toMember']),
+      scope: serializer.fromJson<String?>(json['scope']),
+      proposedStart: serializer.fromJson<DateTime?>(json['proposedStart']),
+      proposedEnd: serializer.fromJson<DateTime?>(json['proposedEnd']),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      answeredAt: serializer.fromJson<DateTime?>(json['answeredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'homeId': serializer.toJson<String>(homeId),
+      'kind': serializer.toJson<String>(kind),
+      'subjectId': serializer.toJson<String>(subjectId),
+      'fromMember': serializer.toJson<String>(fromMember),
+      'toMember': serializer.toJson<String>(toMember),
+      'scope': serializer.toJson<String?>(scope),
+      'proposedStart': serializer.toJson<DateTime?>(proposedStart),
+      'proposedEnd': serializer.toJson<DateTime?>(proposedEnd),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'answeredAt': serializer.toJson<DateTime?>(answeredAt),
+    };
+  }
+
+  LocalTimeAsk copyWith({
+    String? id,
+    String? homeId,
+    String? kind,
+    String? subjectId,
+    String? fromMember,
+    String? toMember,
+    Value<String?> scope = const Value.absent(),
+    Value<DateTime?> proposedStart = const Value.absent(),
+    Value<DateTime?> proposedEnd = const Value.absent(),
+    String? status,
+    DateTime? createdAt,
+    Value<DateTime?> answeredAt = const Value.absent(),
+  }) => LocalTimeAsk(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    kind: kind ?? this.kind,
+    subjectId: subjectId ?? this.subjectId,
+    fromMember: fromMember ?? this.fromMember,
+    toMember: toMember ?? this.toMember,
+    scope: scope.present ? scope.value : this.scope,
+    proposedStart: proposedStart.present
+        ? proposedStart.value
+        : this.proposedStart,
+    proposedEnd: proposedEnd.present ? proposedEnd.value : this.proposedEnd,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+    answeredAt: answeredAt.present ? answeredAt.value : this.answeredAt,
+  );
+  LocalTimeAsk copyWithCompanion(LocalTimeAsksCompanion data) {
+    return LocalTimeAsk(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      subjectId: data.subjectId.present ? data.subjectId.value : this.subjectId,
+      fromMember: data.fromMember.present
+          ? data.fromMember.value
+          : this.fromMember,
+      toMember: data.toMember.present ? data.toMember.value : this.toMember,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      proposedStart: data.proposedStart.present
+          ? data.proposedStart.value
+          : this.proposedStart,
+      proposedEnd: data.proposedEnd.present
+          ? data.proposedEnd.value
+          : this.proposedEnd,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      answeredAt: data.answeredAt.present
+          ? data.answeredAt.value
+          : this.answeredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalTimeAsk(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kind: $kind, ')
+          ..write('subjectId: $subjectId, ')
+          ..write('fromMember: $fromMember, ')
+          ..write('toMember: $toMember, ')
+          ..write('scope: $scope, ')
+          ..write('proposedStart: $proposedStart, ')
+          ..write('proposedEnd: $proposedEnd, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('answeredAt: $answeredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    kind,
+    subjectId,
+    fromMember,
+    toMember,
+    scope,
+    proposedStart,
+    proposedEnd,
+    status,
+    createdAt,
+    answeredAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalTimeAsk &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.kind == this.kind &&
+          other.subjectId == this.subjectId &&
+          other.fromMember == this.fromMember &&
+          other.toMember == this.toMember &&
+          other.scope == this.scope &&
+          other.proposedStart == this.proposedStart &&
+          other.proposedEnd == this.proposedEnd &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt &&
+          other.answeredAt == this.answeredAt);
+}
+
+class LocalTimeAsksCompanion extends UpdateCompanion<LocalTimeAsk> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> kind;
+  final Value<String> subjectId;
+  final Value<String> fromMember;
+  final Value<String> toMember;
+  final Value<String?> scope;
+  final Value<DateTime?> proposedStart;
+  final Value<DateTime?> proposedEnd;
+  final Value<String> status;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> answeredAt;
+  final Value<int> rowid;
+  const LocalTimeAsksCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.subjectId = const Value.absent(),
+    this.fromMember = const Value.absent(),
+    this.toMember = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.proposedStart = const Value.absent(),
+    this.proposedEnd = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.answeredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalTimeAsksCompanion.insert({
+    required String id,
+    required String homeId,
+    required String kind,
+    required String subjectId,
+    required String fromMember,
+    required String toMember,
+    this.scope = const Value.absent(),
+    this.proposedStart = const Value.absent(),
+    this.proposedEnd = const Value.absent(),
+    this.status = const Value.absent(),
+    required DateTime createdAt,
+    this.answeredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       kind = Value(kind),
+       subjectId = Value(subjectId),
+       fromMember = Value(fromMember),
+       toMember = Value(toMember),
+       createdAt = Value(createdAt);
+  static Insertable<LocalTimeAsk> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? kind,
+    Expression<String>? subjectId,
+    Expression<String>? fromMember,
+    Expression<String>? toMember,
+    Expression<String>? scope,
+    Expression<DateTime>? proposedStart,
+    Expression<DateTime>? proposedEnd,
+    Expression<String>? status,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? answeredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (kind != null) 'kind': kind,
+      if (subjectId != null) 'subject_id': subjectId,
+      if (fromMember != null) 'from_member': fromMember,
+      if (toMember != null) 'to_member': toMember,
+      if (scope != null) 'scope': scope,
+      if (proposedStart != null) 'proposed_start': proposedStart,
+      if (proposedEnd != null) 'proposed_end': proposedEnd,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+      if (answeredAt != null) 'answered_at': answeredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalTimeAsksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? kind,
+    Value<String>? subjectId,
+    Value<String>? fromMember,
+    Value<String>? toMember,
+    Value<String?>? scope,
+    Value<DateTime?>? proposedStart,
+    Value<DateTime?>? proposedEnd,
+    Value<String>? status,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? answeredAt,
+    Value<int>? rowid,
+  }) {
+    return LocalTimeAsksCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      kind: kind ?? this.kind,
+      subjectId: subjectId ?? this.subjectId,
+      fromMember: fromMember ?? this.fromMember,
+      toMember: toMember ?? this.toMember,
+      scope: scope ?? this.scope,
+      proposedStart: proposedStart ?? this.proposedStart,
+      proposedEnd: proposedEnd ?? this.proposedEnd,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      answeredAt: answeredAt ?? this.answeredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (subjectId.present) {
+      map['subject_id'] = Variable<String>(subjectId.value);
+    }
+    if (fromMember.present) {
+      map['from_member'] = Variable<String>(fromMember.value);
+    }
+    if (toMember.present) {
+      map['to_member'] = Variable<String>(toMember.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (proposedStart.present) {
+      map['proposed_start'] = Variable<DateTime>(proposedStart.value);
+    }
+    if (proposedEnd.present) {
+      map['proposed_end'] = Variable<DateTime>(proposedEnd.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (answeredAt.present) {
+      map['answered_at'] = Variable<DateTime>(answeredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalTimeAsksCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('kind: $kind, ')
+          ..write('subjectId: $subjectId, ')
+          ..write('fromMember: $fromMember, ')
+          ..write('toMember: $toMember, ')
+          ..write('scope: $scope, ')
+          ..write('proposedStart: $proposedStart, ')
+          ..write('proposedEnd: $proposedEnd, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('answeredAt: $answeredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalRoutineTicksTable extends LocalRoutineTicks
+    with TableInfo<$LocalRoutineTicksTable, LocalRoutineTick> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalRoutineTicksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _routineEventIdMeta = const VerificationMeta(
+    'routineEventId',
+  );
+  @override
+  late final GeneratedColumn<String> routineEventId = GeneratedColumn<String>(
+    'routine_event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberIdMeta = const VerificationMeta(
+    'memberId',
+  );
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+    'member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _doneAtMeta = const VerificationMeta('doneAt');
+  @override
+  late final GeneratedColumn<DateTime> doneAt = GeneratedColumn<DateTime>(
+    'done_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    homeId,
+    routineEventId,
+    date,
+    memberId,
+    doneAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_routine_ticks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalRoutineTick> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('routine_event_id')) {
+      context.handle(
+        _routineEventIdMeta,
+        routineEventId.isAcceptableOrUnknown(
+          data['routine_event_id']!,
+          _routineEventIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_routineEventIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(
+        _memberIdMeta,
+        memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('done_at')) {
+      context.handle(
+        _doneAtMeta,
+        doneAt.isAcceptableOrUnknown(data['done_at']!, _doneAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_doneAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {routineEventId, date, memberId};
+  @override
+  LocalRoutineTick map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalRoutineTick(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      routineEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}routine_event_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      memberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_id'],
+      )!,
+      doneAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}done_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalRoutineTicksTable createAlias(String alias) {
+    return $LocalRoutineTicksTable(attachedDatabase, alias);
+  }
+}
+
+class LocalRoutineTick extends DataClass
+    implements Insertable<LocalRoutineTick> {
+  final String homeId;
+  final String routineEventId;
+  final String date;
+  final String memberId;
+  final DateTime doneAt;
+  const LocalRoutineTick({
+    required this.homeId,
+    required this.routineEventId,
+    required this.date,
+    required this.memberId,
+    required this.doneAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    map['routine_event_id'] = Variable<String>(routineEventId);
+    map['date'] = Variable<String>(date);
+    map['member_id'] = Variable<String>(memberId);
+    map['done_at'] = Variable<DateTime>(doneAt);
+    return map;
+  }
+
+  LocalRoutineTicksCompanion toCompanion(bool nullToAbsent) {
+    return LocalRoutineTicksCompanion(
+      homeId: Value(homeId),
+      routineEventId: Value(routineEventId),
+      date: Value(date),
+      memberId: Value(memberId),
+      doneAt: Value(doneAt),
+    );
+  }
+
+  factory LocalRoutineTick.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalRoutineTick(
+      homeId: serializer.fromJson<String>(json['homeId']),
+      routineEventId: serializer.fromJson<String>(json['routineEventId']),
+      date: serializer.fromJson<String>(json['date']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      doneAt: serializer.fromJson<DateTime>(json['doneAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'homeId': serializer.toJson<String>(homeId),
+      'routineEventId': serializer.toJson<String>(routineEventId),
+      'date': serializer.toJson<String>(date),
+      'memberId': serializer.toJson<String>(memberId),
+      'doneAt': serializer.toJson<DateTime>(doneAt),
+    };
+  }
+
+  LocalRoutineTick copyWith({
+    String? homeId,
+    String? routineEventId,
+    String? date,
+    String? memberId,
+    DateTime? doneAt,
+  }) => LocalRoutineTick(
+    homeId: homeId ?? this.homeId,
+    routineEventId: routineEventId ?? this.routineEventId,
+    date: date ?? this.date,
+    memberId: memberId ?? this.memberId,
+    doneAt: doneAt ?? this.doneAt,
+  );
+  LocalRoutineTick copyWithCompanion(LocalRoutineTicksCompanion data) {
+    return LocalRoutineTick(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      routineEventId: data.routineEventId.present
+          ? data.routineEventId.value
+          : this.routineEventId,
+      date: data.date.present ? data.date.value : this.date,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      doneAt: data.doneAt.present ? data.doneAt.value : this.doneAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoutineTick(')
+          ..write('homeId: $homeId, ')
+          ..write('routineEventId: $routineEventId, ')
+          ..write('date: $date, ')
+          ..write('memberId: $memberId, ')
+          ..write('doneAt: $doneAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(homeId, routineEventId, date, memberId, doneAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalRoutineTick &&
+          other.homeId == this.homeId &&
+          other.routineEventId == this.routineEventId &&
+          other.date == this.date &&
+          other.memberId == this.memberId &&
+          other.doneAt == this.doneAt);
+}
+
+class LocalRoutineTicksCompanion extends UpdateCompanion<LocalRoutineTick> {
+  final Value<String> homeId;
+  final Value<String> routineEventId;
+  final Value<String> date;
+  final Value<String> memberId;
+  final Value<DateTime> doneAt;
+  final Value<int> rowid;
+  const LocalRoutineTicksCompanion({
+    this.homeId = const Value.absent(),
+    this.routineEventId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.doneAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalRoutineTicksCompanion.insert({
+    required String homeId,
+    required String routineEventId,
+    required String date,
+    required String memberId,
+    required DateTime doneAt,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       routineEventId = Value(routineEventId),
+       date = Value(date),
+       memberId = Value(memberId),
+       doneAt = Value(doneAt);
+  static Insertable<LocalRoutineTick> custom({
+    Expression<String>? homeId,
+    Expression<String>? routineEventId,
+    Expression<String>? date,
+    Expression<String>? memberId,
+    Expression<DateTime>? doneAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (routineEventId != null) 'routine_event_id': routineEventId,
+      if (date != null) 'date': date,
+      if (memberId != null) 'member_id': memberId,
+      if (doneAt != null) 'done_at': doneAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalRoutineTicksCompanion copyWith({
+    Value<String>? homeId,
+    Value<String>? routineEventId,
+    Value<String>? date,
+    Value<String>? memberId,
+    Value<DateTime>? doneAt,
+    Value<int>? rowid,
+  }) {
+    return LocalRoutineTicksCompanion(
+      homeId: homeId ?? this.homeId,
+      routineEventId: routineEventId ?? this.routineEventId,
+      date: date ?? this.date,
+      memberId: memberId ?? this.memberId,
+      doneAt: doneAt ?? this.doneAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (routineEventId.present) {
+      map['routine_event_id'] = Variable<String>(routineEventId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (doneAt.present) {
+      map['done_at'] = Variable<DateTime>(doneAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoutineTicksCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('routineEventId: $routineEventId, ')
+          ..write('date: $date, ')
+          ..write('memberId: $memberId, ')
+          ..write('doneAt: $doneAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalRoutineSkipsTable extends LocalRoutineSkips
+    with TableInfo<$LocalRoutineSkipsTable, LocalRoutineSkip> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalRoutineSkipsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _routineEventIdMeta = const VerificationMeta(
+    'routineEventId',
+  );
+  @override
+  late final GeneratedColumn<String> routineEventId = GeneratedColumn<String>(
+    'routine_event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _skippedByMeta = const VerificationMeta(
+    'skippedBy',
+  );
+  @override
+  late final GeneratedColumn<String> skippedBy = GeneratedColumn<String>(
+    'skipped_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _skippedAtMeta = const VerificationMeta(
+    'skippedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> skippedAt = GeneratedColumn<DateTime>(
+    'skipped_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    homeId,
+    routineEventId,
+    date,
+    skippedBy,
+    skippedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_routine_skips';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalRoutineSkip> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('routine_event_id')) {
+      context.handle(
+        _routineEventIdMeta,
+        routineEventId.isAcceptableOrUnknown(
+          data['routine_event_id']!,
+          _routineEventIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_routineEventIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('skipped_by')) {
+      context.handle(
+        _skippedByMeta,
+        skippedBy.isAcceptableOrUnknown(data['skipped_by']!, _skippedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_skippedByMeta);
+    }
+    if (data.containsKey('skipped_at')) {
+      context.handle(
+        _skippedAtMeta,
+        skippedAt.isAcceptableOrUnknown(data['skipped_at']!, _skippedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_skippedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {routineEventId, date};
+  @override
+  LocalRoutineSkip map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalRoutineSkip(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      routineEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}routine_event_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      skippedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skipped_by'],
+      )!,
+      skippedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}skipped_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalRoutineSkipsTable createAlias(String alias) {
+    return $LocalRoutineSkipsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalRoutineSkip extends DataClass
+    implements Insertable<LocalRoutineSkip> {
+  final String homeId;
+  final String routineEventId;
+  final String date;
+  final String skippedBy;
+  final DateTime skippedAt;
+  const LocalRoutineSkip({
+    required this.homeId,
+    required this.routineEventId,
+    required this.date,
+    required this.skippedBy,
+    required this.skippedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    map['routine_event_id'] = Variable<String>(routineEventId);
+    map['date'] = Variable<String>(date);
+    map['skipped_by'] = Variable<String>(skippedBy);
+    map['skipped_at'] = Variable<DateTime>(skippedAt);
+    return map;
+  }
+
+  LocalRoutineSkipsCompanion toCompanion(bool nullToAbsent) {
+    return LocalRoutineSkipsCompanion(
+      homeId: Value(homeId),
+      routineEventId: Value(routineEventId),
+      date: Value(date),
+      skippedBy: Value(skippedBy),
+      skippedAt: Value(skippedAt),
+    );
+  }
+
+  factory LocalRoutineSkip.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalRoutineSkip(
+      homeId: serializer.fromJson<String>(json['homeId']),
+      routineEventId: serializer.fromJson<String>(json['routineEventId']),
+      date: serializer.fromJson<String>(json['date']),
+      skippedBy: serializer.fromJson<String>(json['skippedBy']),
+      skippedAt: serializer.fromJson<DateTime>(json['skippedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'homeId': serializer.toJson<String>(homeId),
+      'routineEventId': serializer.toJson<String>(routineEventId),
+      'date': serializer.toJson<String>(date),
+      'skippedBy': serializer.toJson<String>(skippedBy),
+      'skippedAt': serializer.toJson<DateTime>(skippedAt),
+    };
+  }
+
+  LocalRoutineSkip copyWith({
+    String? homeId,
+    String? routineEventId,
+    String? date,
+    String? skippedBy,
+    DateTime? skippedAt,
+  }) => LocalRoutineSkip(
+    homeId: homeId ?? this.homeId,
+    routineEventId: routineEventId ?? this.routineEventId,
+    date: date ?? this.date,
+    skippedBy: skippedBy ?? this.skippedBy,
+    skippedAt: skippedAt ?? this.skippedAt,
+  );
+  LocalRoutineSkip copyWithCompanion(LocalRoutineSkipsCompanion data) {
+    return LocalRoutineSkip(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      routineEventId: data.routineEventId.present
+          ? data.routineEventId.value
+          : this.routineEventId,
+      date: data.date.present ? data.date.value : this.date,
+      skippedBy: data.skippedBy.present ? data.skippedBy.value : this.skippedBy,
+      skippedAt: data.skippedAt.present ? data.skippedAt.value : this.skippedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoutineSkip(')
+          ..write('homeId: $homeId, ')
+          ..write('routineEventId: $routineEventId, ')
+          ..write('date: $date, ')
+          ..write('skippedBy: $skippedBy, ')
+          ..write('skippedAt: $skippedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(homeId, routineEventId, date, skippedBy, skippedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalRoutineSkip &&
+          other.homeId == this.homeId &&
+          other.routineEventId == this.routineEventId &&
+          other.date == this.date &&
+          other.skippedBy == this.skippedBy &&
+          other.skippedAt == this.skippedAt);
+}
+
+class LocalRoutineSkipsCompanion extends UpdateCompanion<LocalRoutineSkip> {
+  final Value<String> homeId;
+  final Value<String> routineEventId;
+  final Value<String> date;
+  final Value<String> skippedBy;
+  final Value<DateTime> skippedAt;
+  final Value<int> rowid;
+  const LocalRoutineSkipsCompanion({
+    this.homeId = const Value.absent(),
+    this.routineEventId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.skippedBy = const Value.absent(),
+    this.skippedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalRoutineSkipsCompanion.insert({
+    required String homeId,
+    required String routineEventId,
+    required String date,
+    required String skippedBy,
+    required DateTime skippedAt,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       routineEventId = Value(routineEventId),
+       date = Value(date),
+       skippedBy = Value(skippedBy),
+       skippedAt = Value(skippedAt);
+  static Insertable<LocalRoutineSkip> custom({
+    Expression<String>? homeId,
+    Expression<String>? routineEventId,
+    Expression<String>? date,
+    Expression<String>? skippedBy,
+    Expression<DateTime>? skippedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (routineEventId != null) 'routine_event_id': routineEventId,
+      if (date != null) 'date': date,
+      if (skippedBy != null) 'skipped_by': skippedBy,
+      if (skippedAt != null) 'skipped_at': skippedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalRoutineSkipsCompanion copyWith({
+    Value<String>? homeId,
+    Value<String>? routineEventId,
+    Value<String>? date,
+    Value<String>? skippedBy,
+    Value<DateTime>? skippedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalRoutineSkipsCompanion(
+      homeId: homeId ?? this.homeId,
+      routineEventId: routineEventId ?? this.routineEventId,
+      date: date ?? this.date,
+      skippedBy: skippedBy ?? this.skippedBy,
+      skippedAt: skippedAt ?? this.skippedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (routineEventId.present) {
+      map['routine_event_id'] = Variable<String>(routineEventId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (skippedBy.present) {
+      map['skipped_by'] = Variable<String>(skippedBy.value);
+    }
+    if (skippedAt.present) {
+      map['skipped_at'] = Variable<DateTime>(skippedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoutineSkipsCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('routineEventId: $routineEventId, ')
+          ..write('date: $date, ')
+          ..write('skippedBy: $skippedBy, ')
+          ..write('skippedAt: $skippedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalRoutineOwnerOverridesTable extends LocalRoutineOwnerOverrides
+    with
+        TableInfo<$LocalRoutineOwnerOverridesTable, LocalRoutineOwnerOverride> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalRoutineOwnerOverridesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _routineEventIdMeta = const VerificationMeta(
+    'routineEventId',
+  );
+  @override
+  late final GeneratedColumn<String> routineEventId = GeneratedColumn<String>(
+    'routine_event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberIdMeta = const VerificationMeta(
+    'memberId',
+  );
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+    'member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _setAtMeta = const VerificationMeta('setAt');
+  @override
+  late final GeneratedColumn<DateTime> setAt = GeneratedColumn<DateTime>(
+    'set_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    homeId,
+    routineEventId,
+    date,
+    memberId,
+    setAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_routine_owner_overrides';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalRoutineOwnerOverride> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('routine_event_id')) {
+      context.handle(
+        _routineEventIdMeta,
+        routineEventId.isAcceptableOrUnknown(
+          data['routine_event_id']!,
+          _routineEventIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_routineEventIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(
+        _memberIdMeta,
+        memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('set_at')) {
+      context.handle(
+        _setAtMeta,
+        setAt.isAcceptableOrUnknown(data['set_at']!, _setAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_setAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {routineEventId, date};
+  @override
+  LocalRoutineOwnerOverride map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalRoutineOwnerOverride(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      routineEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}routine_event_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      memberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_id'],
+      )!,
+      setAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}set_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalRoutineOwnerOverridesTable createAlias(String alias) {
+    return $LocalRoutineOwnerOverridesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalRoutineOwnerOverride extends DataClass
+    implements Insertable<LocalRoutineOwnerOverride> {
+  final String homeId;
+  final String routineEventId;
+  final String date;
+  final String memberId;
+  final DateTime setAt;
+  const LocalRoutineOwnerOverride({
+    required this.homeId,
+    required this.routineEventId,
+    required this.date,
+    required this.memberId,
+    required this.setAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    map['routine_event_id'] = Variable<String>(routineEventId);
+    map['date'] = Variable<String>(date);
+    map['member_id'] = Variable<String>(memberId);
+    map['set_at'] = Variable<DateTime>(setAt);
+    return map;
+  }
+
+  LocalRoutineOwnerOverridesCompanion toCompanion(bool nullToAbsent) {
+    return LocalRoutineOwnerOverridesCompanion(
+      homeId: Value(homeId),
+      routineEventId: Value(routineEventId),
+      date: Value(date),
+      memberId: Value(memberId),
+      setAt: Value(setAt),
+    );
+  }
+
+  factory LocalRoutineOwnerOverride.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalRoutineOwnerOverride(
+      homeId: serializer.fromJson<String>(json['homeId']),
+      routineEventId: serializer.fromJson<String>(json['routineEventId']),
+      date: serializer.fromJson<String>(json['date']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      setAt: serializer.fromJson<DateTime>(json['setAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'homeId': serializer.toJson<String>(homeId),
+      'routineEventId': serializer.toJson<String>(routineEventId),
+      'date': serializer.toJson<String>(date),
+      'memberId': serializer.toJson<String>(memberId),
+      'setAt': serializer.toJson<DateTime>(setAt),
+    };
+  }
+
+  LocalRoutineOwnerOverride copyWith({
+    String? homeId,
+    String? routineEventId,
+    String? date,
+    String? memberId,
+    DateTime? setAt,
+  }) => LocalRoutineOwnerOverride(
+    homeId: homeId ?? this.homeId,
+    routineEventId: routineEventId ?? this.routineEventId,
+    date: date ?? this.date,
+    memberId: memberId ?? this.memberId,
+    setAt: setAt ?? this.setAt,
+  );
+  LocalRoutineOwnerOverride copyWithCompanion(
+    LocalRoutineOwnerOverridesCompanion data,
+  ) {
+    return LocalRoutineOwnerOverride(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      routineEventId: data.routineEventId.present
+          ? data.routineEventId.value
+          : this.routineEventId,
+      date: data.date.present ? data.date.value : this.date,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      setAt: data.setAt.present ? data.setAt.value : this.setAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoutineOwnerOverride(')
+          ..write('homeId: $homeId, ')
+          ..write('routineEventId: $routineEventId, ')
+          ..write('date: $date, ')
+          ..write('memberId: $memberId, ')
+          ..write('setAt: $setAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(homeId, routineEventId, date, memberId, setAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalRoutineOwnerOverride &&
+          other.homeId == this.homeId &&
+          other.routineEventId == this.routineEventId &&
+          other.date == this.date &&
+          other.memberId == this.memberId &&
+          other.setAt == this.setAt);
+}
+
+class LocalRoutineOwnerOverridesCompanion
+    extends UpdateCompanion<LocalRoutineOwnerOverride> {
+  final Value<String> homeId;
+  final Value<String> routineEventId;
+  final Value<String> date;
+  final Value<String> memberId;
+  final Value<DateTime> setAt;
+  final Value<int> rowid;
+  const LocalRoutineOwnerOverridesCompanion({
+    this.homeId = const Value.absent(),
+    this.routineEventId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.setAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalRoutineOwnerOverridesCompanion.insert({
+    required String homeId,
+    required String routineEventId,
+    required String date,
+    required String memberId,
+    required DateTime setAt,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       routineEventId = Value(routineEventId),
+       date = Value(date),
+       memberId = Value(memberId),
+       setAt = Value(setAt);
+  static Insertable<LocalRoutineOwnerOverride> custom({
+    Expression<String>? homeId,
+    Expression<String>? routineEventId,
+    Expression<String>? date,
+    Expression<String>? memberId,
+    Expression<DateTime>? setAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (routineEventId != null) 'routine_event_id': routineEventId,
+      if (date != null) 'date': date,
+      if (memberId != null) 'member_id': memberId,
+      if (setAt != null) 'set_at': setAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalRoutineOwnerOverridesCompanion copyWith({
+    Value<String>? homeId,
+    Value<String>? routineEventId,
+    Value<String>? date,
+    Value<String>? memberId,
+    Value<DateTime>? setAt,
+    Value<int>? rowid,
+  }) {
+    return LocalRoutineOwnerOverridesCompanion(
+      homeId: homeId ?? this.homeId,
+      routineEventId: routineEventId ?? this.routineEventId,
+      date: date ?? this.date,
+      memberId: memberId ?? this.memberId,
+      setAt: setAt ?? this.setAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (routineEventId.present) {
+      map['routine_event_id'] = Variable<String>(routineEventId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (setAt.present) {
+      map['set_at'] = Variable<DateTime>(setAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoutineOwnerOverridesCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('routineEventId: $routineEventId, ')
+          ..write('date: $date, ')
+          ..write('memberId: $memberId, ')
+          ..write('setAt: $setAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalHabitRestDaysTable extends LocalHabitRestDays
+    with TableInfo<$LocalHabitRestDaysTable, LocalHabitRestDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalHabitRestDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  @override
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _habitIdMeta = const VerificationMeta(
+    'habitId',
+  );
+  @override
+  late final GeneratedColumn<String> habitId = GeneratedColumn<String>(
+    'habit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _memberIdMeta = const VerificationMeta(
+    'memberId',
+  );
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+    'member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _usedAtMeta = const VerificationMeta('usedAt');
+  @override
+  late final GeneratedColumn<DateTime> usedAt = GeneratedColumn<DateTime>(
+    'used_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    homeId,
+    habitId,
+    memberId,
+    date,
+    usedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_habit_rest_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalHabitRestDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('habit_id')) {
+      context.handle(
+        _habitIdMeta,
+        habitId.isAcceptableOrUnknown(data['habit_id']!, _habitIdMeta),
+      );
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(
+        _memberIdMeta,
+        memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('used_at')) {
+      context.handle(
+        _usedAtMeta,
+        usedAt.isAcceptableOrUnknown(data['used_at']!, _usedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_usedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {homeId, memberId, date};
+  @override
+  LocalHabitRestDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalHabitRestDay(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      habitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}habit_id'],
+      ),
+      memberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      usedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}used_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalHabitRestDaysTable createAlias(String alias) {
+    return $LocalHabitRestDaysTable(attachedDatabase, alias);
+  }
+}
+
+class LocalHabitRestDay extends DataClass
+    implements Insertable<LocalHabitRestDay> {
+  final String homeId;
+  final String? habitId;
+  final String memberId;
+  final String date;
+  final DateTime usedAt;
+  const LocalHabitRestDay({
+    required this.homeId,
+    this.habitId,
+    required this.memberId,
+    required this.date,
+    required this.usedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    if (!nullToAbsent || habitId != null) {
+      map['habit_id'] = Variable<String>(habitId);
+    }
+    map['member_id'] = Variable<String>(memberId);
+    map['date'] = Variable<String>(date);
+    map['used_at'] = Variable<DateTime>(usedAt);
+    return map;
+  }
+
+  LocalHabitRestDaysCompanion toCompanion(bool nullToAbsent) {
+    return LocalHabitRestDaysCompanion(
+      homeId: Value(homeId),
+      habitId: habitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(habitId),
+      memberId: Value(memberId),
+      date: Value(date),
+      usedAt: Value(usedAt),
+    );
+  }
+
+  factory LocalHabitRestDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalHabitRestDay(
+      homeId: serializer.fromJson<String>(json['homeId']),
+      habitId: serializer.fromJson<String?>(json['habitId']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      date: serializer.fromJson<String>(json['date']),
+      usedAt: serializer.fromJson<DateTime>(json['usedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'homeId': serializer.toJson<String>(homeId),
+      'habitId': serializer.toJson<String?>(habitId),
+      'memberId': serializer.toJson<String>(memberId),
+      'date': serializer.toJson<String>(date),
+      'usedAt': serializer.toJson<DateTime>(usedAt),
+    };
+  }
+
+  LocalHabitRestDay copyWith({
+    String? homeId,
+    Value<String?> habitId = const Value.absent(),
+    String? memberId,
+    String? date,
+    DateTime? usedAt,
+  }) => LocalHabitRestDay(
+    homeId: homeId ?? this.homeId,
+    habitId: habitId.present ? habitId.value : this.habitId,
+    memberId: memberId ?? this.memberId,
+    date: date ?? this.date,
+    usedAt: usedAt ?? this.usedAt,
+  );
+  LocalHabitRestDay copyWithCompanion(LocalHabitRestDaysCompanion data) {
+    return LocalHabitRestDay(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      habitId: data.habitId.present ? data.habitId.value : this.habitId,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      date: data.date.present ? data.date.value : this.date,
+      usedAt: data.usedAt.present ? data.usedAt.value : this.usedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalHabitRestDay(')
+          ..write('homeId: $homeId, ')
+          ..write('habitId: $habitId, ')
+          ..write('memberId: $memberId, ')
+          ..write('date: $date, ')
+          ..write('usedAt: $usedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(homeId, habitId, memberId, date, usedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalHabitRestDay &&
+          other.homeId == this.homeId &&
+          other.habitId == this.habitId &&
+          other.memberId == this.memberId &&
+          other.date == this.date &&
+          other.usedAt == this.usedAt);
+}
+
+class LocalHabitRestDaysCompanion extends UpdateCompanion<LocalHabitRestDay> {
+  final Value<String> homeId;
+  final Value<String?> habitId;
+  final Value<String> memberId;
+  final Value<String> date;
+  final Value<DateTime> usedAt;
+  final Value<int> rowid;
+  const LocalHabitRestDaysCompanion({
+    this.homeId = const Value.absent(),
+    this.habitId = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.usedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalHabitRestDaysCompanion.insert({
+    required String homeId,
+    this.habitId = const Value.absent(),
+    required String memberId,
+    required String date,
+    required DateTime usedAt,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       memberId = Value(memberId),
+       date = Value(date),
+       usedAt = Value(usedAt);
+  static Insertable<LocalHabitRestDay> custom({
+    Expression<String>? homeId,
+    Expression<String>? habitId,
+    Expression<String>? memberId,
+    Expression<String>? date,
+    Expression<DateTime>? usedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (habitId != null) 'habit_id': habitId,
+      if (memberId != null) 'member_id': memberId,
+      if (date != null) 'date': date,
+      if (usedAt != null) 'used_at': usedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalHabitRestDaysCompanion copyWith({
+    Value<String>? homeId,
+    Value<String?>? habitId,
+    Value<String>? memberId,
+    Value<String>? date,
+    Value<DateTime>? usedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalHabitRestDaysCompanion(
+      homeId: homeId ?? this.homeId,
+      habitId: habitId ?? this.habitId,
+      memberId: memberId ?? this.memberId,
+      date: date ?? this.date,
+      usedAt: usedAt ?? this.usedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (habitId.present) {
+      map['habit_id'] = Variable<String>(habitId.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (usedAt.present) {
+      map['used_at'] = Variable<DateTime>(usedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalHabitRestDaysCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('habitId: $habitId, ')
+          ..write('memberId: $memberId, ')
+          ..write('date: $date, ')
+          ..write('usedAt: $usedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -20003,6 +23180,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalSavingEntriesTable(this);
   late final $LocalSavingValuesTable localSavingValues =
       $LocalSavingValuesTable(this);
+  late final $LocalTimeAsksTable localTimeAsks = $LocalTimeAsksTable(this);
+  late final $LocalRoutineTicksTable localRoutineTicks =
+      $LocalRoutineTicksTable(this);
+  late final $LocalRoutineSkipsTable localRoutineSkips =
+      $LocalRoutineSkipsTable(this);
+  late final $LocalRoutineOwnerOverridesTable localRoutineOwnerOverrides =
+      $LocalRoutineOwnerOverridesTable(this);
+  late final $LocalHabitRestDaysTable localHabitRestDays =
+      $LocalHabitRestDaysTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -20051,6 +23237,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_local_saving_values_home_kind',
     'CREATE INDEX idx_local_saving_values_home_kind ON local_saving_values (home_id, kind_key, as_on)',
   );
+  late final Index idxLocalTimeAsksHomeStatus = Index(
+    'idx_local_time_asks_home_status',
+    'CREATE INDEX idx_local_time_asks_home_status ON local_time_asks (home_id, status)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -20090,6 +23280,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localSavingPlans,
     localSavingEntries,
     localSavingValues,
+    localTimeAsks,
+    localRoutineTicks,
+    localRoutineSkips,
+    localRoutineOwnerOverrides,
+    localHabitRestDays,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
     idxLocalPayAllocationsHome,
@@ -20102,6 +23297,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxLocalSavingEntriesHomeDate,
     idxLocalSavingEntriesGoal,
     idxLocalSavingValuesHomeKind,
+    idxLocalTimeAsksHomeStatus,
   ];
 }
 
@@ -21009,6 +24205,7 @@ typedef $$LocalSubscriptionsTableCreateCompanionBuilder =
       Value<String?> accountRef,
       Value<DateTime?> closedAt,
       Value<String?> closedHow,
+      Value<int?> timeBoughtMinutesPerMonth,
       Value<int> rowid,
     });
 typedef $$LocalSubscriptionsTableUpdateCompanionBuilder =
@@ -21050,6 +24247,7 @@ typedef $$LocalSubscriptionsTableUpdateCompanionBuilder =
       Value<String?> accountRef,
       Value<DateTime?> closedAt,
       Value<String?> closedHow,
+      Value<int?> timeBoughtMinutesPerMonth,
       Value<int> rowid,
     });
 
@@ -21244,6 +24442,11 @@ class $$LocalSubscriptionsTableFilterComposer
 
   ColumnFilters<String> get closedHow => $composableBuilder(
     column: $table.closedHow,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeBoughtMinutesPerMonth => $composableBuilder(
+    column: $table.timeBoughtMinutesPerMonth,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -21441,6 +24644,11 @@ class $$LocalSubscriptionsTableOrderingComposer
     column: $table.closedHow,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get timeBoughtMinutesPerMonth => $composableBuilder(
+    column: $table.timeBoughtMinutesPerMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalSubscriptionsTableAnnotationComposer
@@ -21592,6 +24800,11 @@ class $$LocalSubscriptionsTableAnnotationComposer
 
   GeneratedColumn<String> get closedHow =>
       $composableBuilder(column: $table.closedHow, builder: (column) => column);
+
+  GeneratedColumn<int> get timeBoughtMinutesPerMonth => $composableBuilder(
+    column: $table.timeBoughtMinutesPerMonth,
+    builder: (column) => column,
+  );
 }
 
 class $$LocalSubscriptionsTableTableManager
@@ -21671,6 +24884,7 @@ class $$LocalSubscriptionsTableTableManager
                 Value<String?> accountRef = const Value.absent(),
                 Value<DateTime?> closedAt = const Value.absent(),
                 Value<String?> closedHow = const Value.absent(),
+                Value<int?> timeBoughtMinutesPerMonth = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalSubscriptionsCompanion(
                 id: id,
@@ -21710,6 +24924,7 @@ class $$LocalSubscriptionsTableTableManager
                 accountRef: accountRef,
                 closedAt: closedAt,
                 closedHow: closedHow,
+                timeBoughtMinutesPerMonth: timeBoughtMinutesPerMonth,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -21751,6 +24966,7 @@ class $$LocalSubscriptionsTableTableManager
                 Value<String?> accountRef = const Value.absent(),
                 Value<DateTime?> closedAt = const Value.absent(),
                 Value<String?> closedHow = const Value.absent(),
+                Value<int?> timeBoughtMinutesPerMonth = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalSubscriptionsCompanion.insert(
                 id: id,
@@ -21790,6 +25006,7 @@ class $$LocalSubscriptionsTableTableManager
                 accountRef: accountRef,
                 closedAt: closedAt,
                 closedHow: closedHow,
+                timeBoughtMinutesPerMonth: timeBoughtMinutesPerMonth,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22213,6 +25430,14 @@ typedef $$LocalHabitsTableCreateCompanionBuilder =
       Value<bool> isArchived,
       required DateTime createdAt,
       required String createdBy,
+      Value<String?> whenKind,
+      Value<int?> whenMinutes,
+      Value<int?> reminderMinutes,
+      Value<bool?> withBoth,
+      Value<String?> customDaysJson,
+      Value<String?> startedOn,
+      Value<String?> pausedUntil,
+      Value<DateTime?> stoppedAt,
       Value<int> rowid,
     });
 typedef $$LocalHabitsTableUpdateCompanionBuilder =
@@ -22225,6 +25450,14 @@ typedef $$LocalHabitsTableUpdateCompanionBuilder =
       Value<bool> isArchived,
       Value<DateTime> createdAt,
       Value<String> createdBy,
+      Value<String?> whenKind,
+      Value<int?> whenMinutes,
+      Value<int?> reminderMinutes,
+      Value<bool?> withBoth,
+      Value<String?> customDaysJson,
+      Value<String?> startedOn,
+      Value<String?> pausedUntil,
+      Value<DateTime?> stoppedAt,
       Value<int> rowid,
     });
 
@@ -22274,6 +25507,46 @@ class $$LocalHabitsTableFilterComposer
 
   ColumnFilters<String> get createdBy => $composableBuilder(
     column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whenKind => $composableBuilder(
+    column: $table.whenKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get whenMinutes => $composableBuilder(
+    column: $table.whenMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get withBoth => $composableBuilder(
+    column: $table.withBoth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get customDaysJson => $composableBuilder(
+    column: $table.customDaysJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startedOn => $composableBuilder(
+    column: $table.startedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pausedUntil => $composableBuilder(
+    column: $table.pausedUntil,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get stoppedAt => $composableBuilder(
+    column: $table.stoppedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -22326,6 +25599,46 @@ class $$LocalHabitsTableOrderingComposer
     column: $table.createdBy,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get whenKind => $composableBuilder(
+    column: $table.whenKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get whenMinutes => $composableBuilder(
+    column: $table.whenMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get withBoth => $composableBuilder(
+    column: $table.withBoth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get customDaysJson => $composableBuilder(
+    column: $table.customDaysJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startedOn => $composableBuilder(
+    column: $table.startedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pausedUntil => $composableBuilder(
+    column: $table.pausedUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get stoppedAt => $composableBuilder(
+    column: $table.stoppedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalHabitsTableAnnotationComposer
@@ -22364,6 +25677,38 @@ class $$LocalHabitsTableAnnotationComposer
 
   GeneratedColumn<String> get createdBy =>
       $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<String> get whenKind =>
+      $composableBuilder(column: $table.whenKind, builder: (column) => column);
+
+  GeneratedColumn<int> get whenMinutes => $composableBuilder(
+    column: $table.whenMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get withBoth =>
+      $composableBuilder(column: $table.withBoth, builder: (column) => column);
+
+  GeneratedColumn<String> get customDaysJson => $composableBuilder(
+    column: $table.customDaysJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get startedOn =>
+      $composableBuilder(column: $table.startedOn, builder: (column) => column);
+
+  GeneratedColumn<String> get pausedUntil => $composableBuilder(
+    column: $table.pausedUntil,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get stoppedAt =>
+      $composableBuilder(column: $table.stoppedAt, builder: (column) => column);
 }
 
 class $$LocalHabitsTableTableManager
@@ -22405,6 +25750,14 @@ class $$LocalHabitsTableTableManager
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
+                Value<String?> whenKind = const Value.absent(),
+                Value<int?> whenMinutes = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<bool?> withBoth = const Value.absent(),
+                Value<String?> customDaysJson = const Value.absent(),
+                Value<String?> startedOn = const Value.absent(),
+                Value<String?> pausedUntil = const Value.absent(),
+                Value<DateTime?> stoppedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalHabitsCompanion(
                 id: id,
@@ -22415,6 +25768,14 @@ class $$LocalHabitsTableTableManager
                 isArchived: isArchived,
                 createdAt: createdAt,
                 createdBy: createdBy,
+                whenKind: whenKind,
+                whenMinutes: whenMinutes,
+                reminderMinutes: reminderMinutes,
+                withBoth: withBoth,
+                customDaysJson: customDaysJson,
+                startedOn: startedOn,
+                pausedUntil: pausedUntil,
+                stoppedAt: stoppedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22427,6 +25788,14 @@ class $$LocalHabitsTableTableManager
                 Value<bool> isArchived = const Value.absent(),
                 required DateTime createdAt,
                 required String createdBy,
+                Value<String?> whenKind = const Value.absent(),
+                Value<int?> whenMinutes = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<bool?> withBoth = const Value.absent(),
+                Value<String?> customDaysJson = const Value.absent(),
+                Value<String?> startedOn = const Value.absent(),
+                Value<String?> pausedUntil = const Value.absent(),
+                Value<DateTime?> stoppedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalHabitsCompanion.insert(
                 id: id,
@@ -22437,6 +25806,14 @@ class $$LocalHabitsTableTableManager
                 isArchived: isArchived,
                 createdAt: createdAt,
                 createdBy: createdBy,
+                whenKind: whenKind,
+                whenMinutes: whenMinutes,
+                reminderMinutes: reminderMinutes,
+                withBoth: withBoth,
+                customDaysJson: customDaysJson,
+                startedOn: startedOn,
+                pausedUntil: pausedUntil,
+                stoppedAt: stoppedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22732,6 +26109,9 @@ typedef $$LocalCalendarEventsTableCreateCompanionBuilder =
       required String createdBy,
       Value<String?> recurrence,
       Value<String?> owner,
+      Value<bool?> isBigDay,
+      Value<int?> reminderMinutes,
+      Value<String?> daysJson,
       Value<int> rowid,
     });
 typedef $$LocalCalendarEventsTableUpdateCompanionBuilder =
@@ -22748,6 +26128,9 @@ typedef $$LocalCalendarEventsTableUpdateCompanionBuilder =
       Value<String> createdBy,
       Value<String?> recurrence,
       Value<String?> owner,
+      Value<bool?> isBigDay,
+      Value<int?> reminderMinutes,
+      Value<String?> daysJson,
       Value<int> rowid,
     });
 
@@ -22817,6 +26200,21 @@ class $$LocalCalendarEventsTableFilterComposer
 
   ColumnFilters<String> get owner => $composableBuilder(
     column: $table.owner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isBigDay => $composableBuilder(
+    column: $table.isBigDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get daysJson => $composableBuilder(
+    column: $table.daysJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -22889,6 +26287,21 @@ class $$LocalCalendarEventsTableOrderingComposer
     column: $table.owner,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isBigDay => $composableBuilder(
+    column: $table.isBigDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get daysJson => $composableBuilder(
+    column: $table.daysJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalCalendarEventsTableAnnotationComposer
@@ -22939,6 +26352,17 @@ class $$LocalCalendarEventsTableAnnotationComposer
 
   GeneratedColumn<String> get owner =>
       $composableBuilder(column: $table.owner, builder: (column) => column);
+
+  GeneratedColumn<bool> get isBigDay =>
+      $composableBuilder(column: $table.isBigDay, builder: (column) => column);
+
+  GeneratedColumn<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get daysJson =>
+      $composableBuilder(column: $table.daysJson, builder: (column) => column);
 }
 
 class $$LocalCalendarEventsTableTableManager
@@ -22996,6 +26420,9 @@ class $$LocalCalendarEventsTableTableManager
                 Value<String> createdBy = const Value.absent(),
                 Value<String?> recurrence = const Value.absent(),
                 Value<String?> owner = const Value.absent(),
+                Value<bool?> isBigDay = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<String?> daysJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalCalendarEventsCompanion(
                 id: id,
@@ -23010,6 +26437,9 @@ class $$LocalCalendarEventsTableTableManager
                 createdBy: createdBy,
                 recurrence: recurrence,
                 owner: owner,
+                isBigDay: isBigDay,
+                reminderMinutes: reminderMinutes,
+                daysJson: daysJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -23026,6 +26456,9 @@ class $$LocalCalendarEventsTableTableManager
                 required String createdBy,
                 Value<String?> recurrence = const Value.absent(),
                 Value<String?> owner = const Value.absent(),
+                Value<bool?> isBigDay = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<String?> daysJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalCalendarEventsCompanion.insert(
                 id: id,
@@ -23040,6 +26473,9 @@ class $$LocalCalendarEventsTableTableManager
                 createdBy: createdBy,
                 recurrence: recurrence,
                 owner: owner,
+                isBigDay: isBigDay,
+                reminderMinutes: reminderMinutes,
+                daysJson: daysJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -24480,6 +27916,12 @@ typedef $$LocalRoutineEventsTableCreateCompanionBuilder =
       Value<String?> notes,
       required DateTime createdAt,
       Value<String?> owner,
+      Value<String?> frequency,
+      Value<int?> dayOfMonth,
+      Value<int?> reminderMinutes,
+      Value<bool?> reminderBoth,
+      Value<bool?> showOnCalendar,
+      Value<bool?> isActive,
       Value<int> rowid,
     });
 typedef $$LocalRoutineEventsTableUpdateCompanionBuilder =
@@ -24494,6 +27936,12 @@ typedef $$LocalRoutineEventsTableUpdateCompanionBuilder =
       Value<String?> notes,
       Value<DateTime> createdAt,
       Value<String?> owner,
+      Value<String?> frequency,
+      Value<int?> dayOfMonth,
+      Value<int?> reminderMinutes,
+      Value<bool?> reminderBoth,
+      Value<bool?> showOnCalendar,
+      Value<bool?> isActive,
       Value<int> rowid,
     });
 
@@ -24553,6 +28001,36 @@ class $$LocalRoutineEventsTableFilterComposer
 
   ColumnFilters<String> get owner => $composableBuilder(
     column: $table.owner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminderBoth => $composableBuilder(
+    column: $table.reminderBoth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showOnCalendar => $composableBuilder(
+    column: $table.showOnCalendar,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -24615,6 +28093,36 @@ class $$LocalRoutineEventsTableOrderingComposer
     column: $table.owner,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get reminderBoth => $composableBuilder(
+    column: $table.reminderBoth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showOnCalendar => $composableBuilder(
+    column: $table.showOnCalendar,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalRoutineEventsTableAnnotationComposer
@@ -24659,6 +28167,32 @@ class $$LocalRoutineEventsTableAnnotationComposer
 
   GeneratedColumn<String> get owner =>
       $composableBuilder(column: $table.owner, builder: (column) => column);
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<int> get dayOfMonth => $composableBuilder(
+    column: $table.dayOfMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get reminderBoth => $composableBuilder(
+    column: $table.reminderBoth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get showOnCalendar => $composableBuilder(
+    column: $table.showOnCalendar,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
 }
 
 class $$LocalRoutineEventsTableTableManager
@@ -24711,6 +28245,12 @@ class $$LocalRoutineEventsTableTableManager
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> owner = const Value.absent(),
+                Value<String?> frequency = const Value.absent(),
+                Value<int?> dayOfMonth = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<bool?> reminderBoth = const Value.absent(),
+                Value<bool?> showOnCalendar = const Value.absent(),
+                Value<bool?> isActive = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalRoutineEventsCompanion(
                 id: id,
@@ -24723,6 +28263,12 @@ class $$LocalRoutineEventsTableTableManager
                 notes: notes,
                 createdAt: createdAt,
                 owner: owner,
+                frequency: frequency,
+                dayOfMonth: dayOfMonth,
+                reminderMinutes: reminderMinutes,
+                reminderBoth: reminderBoth,
+                showOnCalendar: showOnCalendar,
+                isActive: isActive,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -24737,6 +28283,12 @@ class $$LocalRoutineEventsTableTableManager
                 Value<String?> notes = const Value.absent(),
                 required DateTime createdAt,
                 Value<String?> owner = const Value.absent(),
+                Value<String?> frequency = const Value.absent(),
+                Value<int?> dayOfMonth = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<bool?> reminderBoth = const Value.absent(),
+                Value<bool?> showOnCalendar = const Value.absent(),
+                Value<bool?> isActive = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalRoutineEventsCompanion.insert(
                 id: id,
@@ -24749,6 +28301,12 @@ class $$LocalRoutineEventsTableTableManager
                 notes: notes,
                 createdAt: createdAt,
                 owner: owner,
+                frequency: frequency,
+                dayOfMonth: dayOfMonth,
+                reminderMinutes: reminderMinutes,
+                reminderBoth: reminderBoth,
+                showOnCalendar: showOnCalendar,
+                isActive: isActive,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -30576,6 +34134,1261 @@ typedef $$LocalSavingValuesTableProcessedTableManager =
       LocalSavingValue,
       PrefetchHooks Function()
     >;
+typedef $$LocalTimeAsksTableCreateCompanionBuilder =
+    LocalTimeAsksCompanion Function({
+      required String id,
+      required String homeId,
+      required String kind,
+      required String subjectId,
+      required String fromMember,
+      required String toMember,
+      Value<String?> scope,
+      Value<DateTime?> proposedStart,
+      Value<DateTime?> proposedEnd,
+      Value<String> status,
+      required DateTime createdAt,
+      Value<DateTime?> answeredAt,
+      Value<int> rowid,
+    });
+typedef $$LocalTimeAsksTableUpdateCompanionBuilder =
+    LocalTimeAsksCompanion Function({
+      Value<String> id,
+      Value<String> homeId,
+      Value<String> kind,
+      Value<String> subjectId,
+      Value<String> fromMember,
+      Value<String> toMember,
+      Value<String?> scope,
+      Value<DateTime?> proposedStart,
+      Value<DateTime?> proposedEnd,
+      Value<String> status,
+      Value<DateTime> createdAt,
+      Value<DateTime?> answeredAt,
+      Value<int> rowid,
+    });
+
+class $$LocalTimeAsksTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalTimeAsksTable> {
+  $$LocalTimeAsksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subjectId => $composableBuilder(
+    column: $table.subjectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fromMember => $composableBuilder(
+    column: $table.fromMember,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toMember => $composableBuilder(
+    column: $table.toMember,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get proposedStart => $composableBuilder(
+    column: $table.proposedStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get proposedEnd => $composableBuilder(
+    column: $table.proposedEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalTimeAsksTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalTimeAsksTable> {
+  $$LocalTimeAsksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subjectId => $composableBuilder(
+    column: $table.subjectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fromMember => $composableBuilder(
+    column: $table.fromMember,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toMember => $composableBuilder(
+    column: $table.toMember,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get proposedStart => $composableBuilder(
+    column: $table.proposedStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get proposedEnd => $composableBuilder(
+    column: $table.proposedEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalTimeAsksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalTimeAsksTable> {
+  $$LocalTimeAsksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get subjectId =>
+      $composableBuilder(column: $table.subjectId, builder: (column) => column);
+
+  GeneratedColumn<String> get fromMember => $composableBuilder(
+    column: $table.fromMember,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get toMember =>
+      $composableBuilder(column: $table.toMember, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get proposedStart => $composableBuilder(
+    column: $table.proposedStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get proposedEnd => $composableBuilder(
+    column: $table.proposedEnd,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalTimeAsksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalTimeAsksTable,
+          LocalTimeAsk,
+          $$LocalTimeAsksTableFilterComposer,
+          $$LocalTimeAsksTableOrderingComposer,
+          $$LocalTimeAsksTableAnnotationComposer,
+          $$LocalTimeAsksTableCreateCompanionBuilder,
+          $$LocalTimeAsksTableUpdateCompanionBuilder,
+          (
+            LocalTimeAsk,
+            BaseReferences<_$AppDatabase, $LocalTimeAsksTable, LocalTimeAsk>,
+          ),
+          LocalTimeAsk,
+          PrefetchHooks Function()
+        > {
+  $$LocalTimeAsksTableTableManager(_$AppDatabase db, $LocalTimeAsksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalTimeAsksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalTimeAsksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalTimeAsksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> homeId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> subjectId = const Value.absent(),
+                Value<String> fromMember = const Value.absent(),
+                Value<String> toMember = const Value.absent(),
+                Value<String?> scope = const Value.absent(),
+                Value<DateTime?> proposedStart = const Value.absent(),
+                Value<DateTime?> proposedEnd = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> answeredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalTimeAsksCompanion(
+                id: id,
+                homeId: homeId,
+                kind: kind,
+                subjectId: subjectId,
+                fromMember: fromMember,
+                toMember: toMember,
+                scope: scope,
+                proposedStart: proposedStart,
+                proposedEnd: proposedEnd,
+                status: status,
+                createdAt: createdAt,
+                answeredAt: answeredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String homeId,
+                required String kind,
+                required String subjectId,
+                required String fromMember,
+                required String toMember,
+                Value<String?> scope = const Value.absent(),
+                Value<DateTime?> proposedStart = const Value.absent(),
+                Value<DateTime?> proposedEnd = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> answeredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalTimeAsksCompanion.insert(
+                id: id,
+                homeId: homeId,
+                kind: kind,
+                subjectId: subjectId,
+                fromMember: fromMember,
+                toMember: toMember,
+                scope: scope,
+                proposedStart: proposedStart,
+                proposedEnd: proposedEnd,
+                status: status,
+                createdAt: createdAt,
+                answeredAt: answeredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalTimeAsksTable, LocalTimeAsk>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalTimeAsksTable,
+                    LocalTimeAsk
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalTimeAsksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalTimeAsksTable,
+      LocalTimeAsk,
+      $$LocalTimeAsksTableFilterComposer,
+      $$LocalTimeAsksTableOrderingComposer,
+      $$LocalTimeAsksTableAnnotationComposer,
+      $$LocalTimeAsksTableCreateCompanionBuilder,
+      $$LocalTimeAsksTableUpdateCompanionBuilder,
+      (
+        LocalTimeAsk,
+        BaseReferences<_$AppDatabase, $LocalTimeAsksTable, LocalTimeAsk>,
+      ),
+      LocalTimeAsk,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalRoutineTicksTableCreateCompanionBuilder =
+    LocalRoutineTicksCompanion Function({
+      required String homeId,
+      required String routineEventId,
+      required String date,
+      required String memberId,
+      required DateTime doneAt,
+      Value<int> rowid,
+    });
+typedef $$LocalRoutineTicksTableUpdateCompanionBuilder =
+    LocalRoutineTicksCompanion Function({
+      Value<String> homeId,
+      Value<String> routineEventId,
+      Value<String> date,
+      Value<String> memberId,
+      Value<DateTime> doneAt,
+      Value<int> rowid,
+    });
+
+class $$LocalRoutineTicksTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalRoutineTicksTable> {
+  $$LocalRoutineTicksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get doneAt => $composableBuilder(
+    column: $table.doneAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalRoutineTicksTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalRoutineTicksTable> {
+  $$LocalRoutineTicksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get doneAt => $composableBuilder(
+    column: $table.doneAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalRoutineTicksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalRoutineTicksTable> {
+  $$LocalRoutineTicksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get doneAt =>
+      $composableBuilder(column: $table.doneAt, builder: (column) => column);
+}
+
+class $$LocalRoutineTicksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalRoutineTicksTable,
+          LocalRoutineTick,
+          $$LocalRoutineTicksTableFilterComposer,
+          $$LocalRoutineTicksTableOrderingComposer,
+          $$LocalRoutineTicksTableAnnotationComposer,
+          $$LocalRoutineTicksTableCreateCompanionBuilder,
+          $$LocalRoutineTicksTableUpdateCompanionBuilder,
+          (
+            LocalRoutineTick,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalRoutineTicksTable,
+              LocalRoutineTick
+            >,
+          ),
+          LocalRoutineTick,
+          PrefetchHooks Function()
+        > {
+  $$LocalRoutineTicksTableTableManager(
+    _$AppDatabase db,
+    $LocalRoutineTicksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalRoutineTicksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalRoutineTicksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalRoutineTicksTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> homeId = const Value.absent(),
+                Value<String> routineEventId = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<String> memberId = const Value.absent(),
+                Value<DateTime> doneAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoutineTicksCompanion(
+                homeId: homeId,
+                routineEventId: routineEventId,
+                date: date,
+                memberId: memberId,
+                doneAt: doneAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String homeId,
+                required String routineEventId,
+                required String date,
+                required String memberId,
+                required DateTime doneAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoutineTicksCompanion.insert(
+                homeId: homeId,
+                routineEventId: routineEventId,
+                date: date,
+                memberId: memberId,
+                doneAt: doneAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalRoutineTicksTable, LocalRoutineTick>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalRoutineTicksTable,
+                    LocalRoutineTick
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalRoutineTicksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalRoutineTicksTable,
+      LocalRoutineTick,
+      $$LocalRoutineTicksTableFilterComposer,
+      $$LocalRoutineTicksTableOrderingComposer,
+      $$LocalRoutineTicksTableAnnotationComposer,
+      $$LocalRoutineTicksTableCreateCompanionBuilder,
+      $$LocalRoutineTicksTableUpdateCompanionBuilder,
+      (
+        LocalRoutineTick,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalRoutineTicksTable,
+          LocalRoutineTick
+        >,
+      ),
+      LocalRoutineTick,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalRoutineSkipsTableCreateCompanionBuilder =
+    LocalRoutineSkipsCompanion Function({
+      required String homeId,
+      required String routineEventId,
+      required String date,
+      required String skippedBy,
+      required DateTime skippedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalRoutineSkipsTableUpdateCompanionBuilder =
+    LocalRoutineSkipsCompanion Function({
+      Value<String> homeId,
+      Value<String> routineEventId,
+      Value<String> date,
+      Value<String> skippedBy,
+      Value<DateTime> skippedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalRoutineSkipsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalRoutineSkipsTable> {
+  $$LocalRoutineSkipsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skippedBy => $composableBuilder(
+    column: $table.skippedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get skippedAt => $composableBuilder(
+    column: $table.skippedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalRoutineSkipsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalRoutineSkipsTable> {
+  $$LocalRoutineSkipsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get skippedBy => $composableBuilder(
+    column: $table.skippedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get skippedAt => $composableBuilder(
+    column: $table.skippedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalRoutineSkipsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalRoutineSkipsTable> {
+  $$LocalRoutineSkipsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get skippedBy =>
+      $composableBuilder(column: $table.skippedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get skippedAt =>
+      $composableBuilder(column: $table.skippedAt, builder: (column) => column);
+}
+
+class $$LocalRoutineSkipsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalRoutineSkipsTable,
+          LocalRoutineSkip,
+          $$LocalRoutineSkipsTableFilterComposer,
+          $$LocalRoutineSkipsTableOrderingComposer,
+          $$LocalRoutineSkipsTableAnnotationComposer,
+          $$LocalRoutineSkipsTableCreateCompanionBuilder,
+          $$LocalRoutineSkipsTableUpdateCompanionBuilder,
+          (
+            LocalRoutineSkip,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalRoutineSkipsTable,
+              LocalRoutineSkip
+            >,
+          ),
+          LocalRoutineSkip,
+          PrefetchHooks Function()
+        > {
+  $$LocalRoutineSkipsTableTableManager(
+    _$AppDatabase db,
+    $LocalRoutineSkipsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalRoutineSkipsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalRoutineSkipsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalRoutineSkipsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> homeId = const Value.absent(),
+                Value<String> routineEventId = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<String> skippedBy = const Value.absent(),
+                Value<DateTime> skippedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoutineSkipsCompanion(
+                homeId: homeId,
+                routineEventId: routineEventId,
+                date: date,
+                skippedBy: skippedBy,
+                skippedAt: skippedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String homeId,
+                required String routineEventId,
+                required String date,
+                required String skippedBy,
+                required DateTime skippedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoutineSkipsCompanion.insert(
+                homeId: homeId,
+                routineEventId: routineEventId,
+                date: date,
+                skippedBy: skippedBy,
+                skippedAt: skippedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalRoutineSkipsTable, LocalRoutineSkip>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalRoutineSkipsTable,
+                    LocalRoutineSkip
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalRoutineSkipsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalRoutineSkipsTable,
+      LocalRoutineSkip,
+      $$LocalRoutineSkipsTableFilterComposer,
+      $$LocalRoutineSkipsTableOrderingComposer,
+      $$LocalRoutineSkipsTableAnnotationComposer,
+      $$LocalRoutineSkipsTableCreateCompanionBuilder,
+      $$LocalRoutineSkipsTableUpdateCompanionBuilder,
+      (
+        LocalRoutineSkip,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalRoutineSkipsTable,
+          LocalRoutineSkip
+        >,
+      ),
+      LocalRoutineSkip,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalRoutineOwnerOverridesTableCreateCompanionBuilder =
+    LocalRoutineOwnerOverridesCompanion Function({
+      required String homeId,
+      required String routineEventId,
+      required String date,
+      required String memberId,
+      required DateTime setAt,
+      Value<int> rowid,
+    });
+typedef $$LocalRoutineOwnerOverridesTableUpdateCompanionBuilder =
+    LocalRoutineOwnerOverridesCompanion Function({
+      Value<String> homeId,
+      Value<String> routineEventId,
+      Value<String> date,
+      Value<String> memberId,
+      Value<DateTime> setAt,
+      Value<int> rowid,
+    });
+
+class $$LocalRoutineOwnerOverridesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalRoutineOwnerOverridesTable> {
+  $$LocalRoutineOwnerOverridesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get setAt => $composableBuilder(
+    column: $table.setAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalRoutineOwnerOverridesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalRoutineOwnerOverridesTable> {
+  $$LocalRoutineOwnerOverridesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get setAt => $composableBuilder(
+    column: $table.setAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalRoutineOwnerOverridesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalRoutineOwnerOverridesTable> {
+  $$LocalRoutineOwnerOverridesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get routineEventId => $composableBuilder(
+    column: $table.routineEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get setAt =>
+      $composableBuilder(column: $table.setAt, builder: (column) => column);
+}
+
+class $$LocalRoutineOwnerOverridesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalRoutineOwnerOverridesTable,
+          LocalRoutineOwnerOverride,
+          $$LocalRoutineOwnerOverridesTableFilterComposer,
+          $$LocalRoutineOwnerOverridesTableOrderingComposer,
+          $$LocalRoutineOwnerOverridesTableAnnotationComposer,
+          $$LocalRoutineOwnerOverridesTableCreateCompanionBuilder,
+          $$LocalRoutineOwnerOverridesTableUpdateCompanionBuilder,
+          (
+            LocalRoutineOwnerOverride,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalRoutineOwnerOverridesTable,
+              LocalRoutineOwnerOverride
+            >,
+          ),
+          LocalRoutineOwnerOverride,
+          PrefetchHooks Function()
+        > {
+  $$LocalRoutineOwnerOverridesTableTableManager(
+    _$AppDatabase db,
+    $LocalRoutineOwnerOverridesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalRoutineOwnerOverridesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LocalRoutineOwnerOverridesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalRoutineOwnerOverridesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> homeId = const Value.absent(),
+                Value<String> routineEventId = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<String> memberId = const Value.absent(),
+                Value<DateTime> setAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoutineOwnerOverridesCompanion(
+                homeId: homeId,
+                routineEventId: routineEventId,
+                date: date,
+                memberId: memberId,
+                setAt: setAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String homeId,
+                required String routineEventId,
+                required String date,
+                required String memberId,
+                required DateTime setAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoutineOwnerOverridesCompanion.insert(
+                homeId: homeId,
+                routineEventId: routineEventId,
+                date: date,
+                memberId: memberId,
+                setAt: setAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $LocalRoutineOwnerOverridesTable,
+                    LocalRoutineOwnerOverride
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalRoutineOwnerOverridesTable,
+                    LocalRoutineOwnerOverride
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalRoutineOwnerOverridesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalRoutineOwnerOverridesTable,
+      LocalRoutineOwnerOverride,
+      $$LocalRoutineOwnerOverridesTableFilterComposer,
+      $$LocalRoutineOwnerOverridesTableOrderingComposer,
+      $$LocalRoutineOwnerOverridesTableAnnotationComposer,
+      $$LocalRoutineOwnerOverridesTableCreateCompanionBuilder,
+      $$LocalRoutineOwnerOverridesTableUpdateCompanionBuilder,
+      (
+        LocalRoutineOwnerOverride,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalRoutineOwnerOverridesTable,
+          LocalRoutineOwnerOverride
+        >,
+      ),
+      LocalRoutineOwnerOverride,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalHabitRestDaysTableCreateCompanionBuilder =
+    LocalHabitRestDaysCompanion Function({
+      required String homeId,
+      Value<String?> habitId,
+      required String memberId,
+      required String date,
+      required DateTime usedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalHabitRestDaysTableUpdateCompanionBuilder =
+    LocalHabitRestDaysCompanion Function({
+      Value<String> homeId,
+      Value<String?> habitId,
+      Value<String> memberId,
+      Value<String> date,
+      Value<DateTime> usedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalHabitRestDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalHabitRestDaysTable> {
+  $$LocalHabitRestDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get habitId => $composableBuilder(
+    column: $table.habitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get usedAt => $composableBuilder(
+    column: $table.usedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalHabitRestDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalHabitRestDaysTable> {
+  $$LocalHabitRestDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get homeId => $composableBuilder(
+    column: $table.homeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get habitId => $composableBuilder(
+    column: $table.habitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+    column: $table.memberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get usedAt => $composableBuilder(
+    column: $table.usedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalHabitRestDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalHabitRestDaysTable> {
+  $$LocalHabitRestDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get homeId =>
+      $composableBuilder(column: $table.homeId, builder: (column) => column);
+
+  GeneratedColumn<String> get habitId =>
+      $composableBuilder(column: $table.habitId, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get usedAt =>
+      $composableBuilder(column: $table.usedAt, builder: (column) => column);
+}
+
+class $$LocalHabitRestDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalHabitRestDaysTable,
+          LocalHabitRestDay,
+          $$LocalHabitRestDaysTableFilterComposer,
+          $$LocalHabitRestDaysTableOrderingComposer,
+          $$LocalHabitRestDaysTableAnnotationComposer,
+          $$LocalHabitRestDaysTableCreateCompanionBuilder,
+          $$LocalHabitRestDaysTableUpdateCompanionBuilder,
+          (
+            LocalHabitRestDay,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalHabitRestDaysTable,
+              LocalHabitRestDay
+            >,
+          ),
+          LocalHabitRestDay,
+          PrefetchHooks Function()
+        > {
+  $$LocalHabitRestDaysTableTableManager(
+    _$AppDatabase db,
+    $LocalHabitRestDaysTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalHabitRestDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalHabitRestDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalHabitRestDaysTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> homeId = const Value.absent(),
+                Value<String?> habitId = const Value.absent(),
+                Value<String> memberId = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<DateTime> usedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalHabitRestDaysCompanion(
+                homeId: homeId,
+                habitId: habitId,
+                memberId: memberId,
+                date: date,
+                usedAt: usedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String homeId,
+                Value<String?> habitId = const Value.absent(),
+                required String memberId,
+                required String date,
+                required DateTime usedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalHabitRestDaysCompanion.insert(
+                homeId: homeId,
+                habitId: habitId,
+                memberId: memberId,
+                date: date,
+                usedAt: usedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalHabitRestDaysTable, LocalHabitRestDay>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalHabitRestDaysTable,
+                    LocalHabitRestDay
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalHabitRestDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalHabitRestDaysTable,
+      LocalHabitRestDay,
+      $$LocalHabitRestDaysTableFilterComposer,
+      $$LocalHabitRestDaysTableOrderingComposer,
+      $$LocalHabitRestDaysTableAnnotationComposer,
+      $$LocalHabitRestDaysTableCreateCompanionBuilder,
+      $$LocalHabitRestDaysTableUpdateCompanionBuilder,
+      (
+        LocalHabitRestDay,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalHabitRestDaysTable,
+          LocalHabitRestDay
+        >,
+      ),
+      LocalHabitRestDay,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -30658,4 +35471,18 @@ class $AppDatabaseManager {
       $$LocalSavingEntriesTableTableManager(_db, _db.localSavingEntries);
   $$LocalSavingValuesTableTableManager get localSavingValues =>
       $$LocalSavingValuesTableTableManager(_db, _db.localSavingValues);
+  $$LocalTimeAsksTableTableManager get localTimeAsks =>
+      $$LocalTimeAsksTableTableManager(_db, _db.localTimeAsks);
+  $$LocalRoutineTicksTableTableManager get localRoutineTicks =>
+      $$LocalRoutineTicksTableTableManager(_db, _db.localRoutineTicks);
+  $$LocalRoutineSkipsTableTableManager get localRoutineSkips =>
+      $$LocalRoutineSkipsTableTableManager(_db, _db.localRoutineSkips);
+  $$LocalRoutineOwnerOverridesTableTableManager
+  get localRoutineOwnerOverrides =>
+      $$LocalRoutineOwnerOverridesTableTableManager(
+        _db,
+        _db.localRoutineOwnerOverrides,
+      );
+  $$LocalHabitRestDaysTableTableManager get localHabitRestDays =>
+      $$LocalHabitRestDaysTableTableManager(_db, _db.localHabitRestDays);
 }

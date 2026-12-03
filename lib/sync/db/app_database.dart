@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -106,6 +107,11 @@ class LocalSubscriptions extends Table {
   DateTimeColumn get closedAt => dateTime().nullable()();
   TextColumn get closedHow => text().nullable()(); // 'paid_off' | 'early'
 
+  // --- Cove v3 Time additive column (`V3.7a`, schema v20) ---
+  /// About how many minutes a month this bill buys back (typed by a person;
+  /// null means the bill buys no time).
+  IntColumn get timeBoughtMinutesPerMonth => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -140,6 +146,21 @@ class LocalHabits extends Table {
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get createdBy => text()();
 
+  // --- Cove v3 Time additive columns (`V3.7a`, schema v20) ---
+  TextColumn get whenKind => text().nullable().withDefault(
+        const Constant('anytime'),
+      )(); // 'morning' | 'evening' | 'night' | 'anytime'
+  IntColumn get whenMinutes => integer().nullable()(); // 0..1439
+  IntColumn get reminderMinutes =>
+      integer().nullable()(); // minutes before; 0 = at the time; null = none
+  BoolColumn get withBoth =>
+      boolean().nullable().withDefault(const Constant(false))();
+  TextColumn get customDaysJson => text().nullable()(); // JSON [1..7], 1 = Mon
+  TextColumn get startedOn =>
+      text().nullable()(); // 'YYYY-MM-DD', back-filled from createdAt
+  TextColumn get pausedUntil => text().nullable()(); // 'YYYY-MM-DD'
+  DateTimeColumn get stoppedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -170,6 +191,18 @@ class LocalCalendarEvents extends Table {
   TextColumn get recurrence => text().nullable()(); // 'daily', 'weekly', 'biweekly', 'monthly', 'yearly'
   TextColumn get owner =>
       text().nullable().withDefault(const Constant('both'))();
+
+  // --- Cove v3 Time additive columns (`V3.7a`, schema v20) ---
+  // Booleans and `whenKind` below are nullable with a default, like `owner`,
+  // so the many places that build these rows by hand keep compiling; readers
+  // treat null as the default.
+  BoolColumn get isBigDay =>
+      boolean().nullable().withDefault(const Constant(false))();
+  IntColumn get reminderMinutes =>
+      integer().nullable()(); // minutes before; null = no reminder
+  /// Weekdays a `'weekly'` plan repeats on (JSON `[1..7]`, 1 = Mon). Null keeps
+  /// the v2 meaning: the start date's weekday. "Weekdays" is `[1,2,3,4,5]`.
+  TextColumn get daysJson => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -261,8 +294,100 @@ class LocalRoutineEvents extends Table {
   TextColumn get owner =>
       text().nullable().withDefault(const Constant('both'))();
 
+  // --- Cove v3 Time additive columns (`V3.7a`, schema v20) ---
+  /// `'daily' | 'days' | 'weekly' | 'monthly'`. Back-filled once from the
+  /// parent [LocalRoutines.daysJson]; null only on rows a v2 phone writes after
+  /// the upgrade, which the same back-fill fills on projection.
+  TextColumn get frequency => text().nullable()();
+  IntColumn get dayOfMonth => integer().nullable()(); // 1..31, monthly only
+  IntColumn get reminderMinutes => integer().nullable()(); // null = none
+  BoolColumn get reminderBoth =>
+      boolean().nullable().withDefault(const Constant(false))();
+  BoolColumn get showOnCalendar =>
+      boolean().nullable().withDefault(const Constant(true))();
+  BoolColumn get isActive =>
+      boolean().nullable().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// One ask between the two of you (`V3.7a`, schema v20): a plan ("Ask Ancy")
+/// or a routine handover ("Can you take this?"). Synced via `time_ask_*`.
+@TableIndex(
+  name: 'idx_local_time_asks_home_status',
+  columns: {#homeId, #status},
+)
+class LocalTimeAsks extends Table {
+  TextColumn get id => text()();
+  TextColumn get homeId => text()();
+  TextColumn get kind => text()(); // 'plan' | 'handover'
+  TextColumn get subjectId => text()(); // plan id or routine event id
+  TextColumn get fromMember => text()();
+  TextColumn get toMember => text()();
+  TextColumn get scope => text().nullable()(); // 'tonight' | 'fromNowOn'
+  DateTimeColumn get proposedStart => dateTime().nullable()();
+  DateTimeColumn get proposedEnd => dateTime().nullable()();
+  TextColumn get status => text().withDefault(
+        const Constant('waiting'),
+      )(); // 'waiting' | 'accepted' | 'declined' | 'closed'
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get answeredAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// "Done for today" on a routine (`V3.7a`, schema v20). Synced via
+/// `routine_tick_set` / `routine_tick_cleared`.
+class LocalRoutineTicks extends Table {
+  TextColumn get homeId => text()();
+  TextColumn get routineEventId => text()();
+  TextColumn get date => text()(); // 'YYYY-MM-DD'
+  TextColumn get memberId => text()();
+  DateTimeColumn get doneAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {routineEventId, date, memberId};
+}
+
+/// "Skip tonight" on a routine (`V3.7a`, schema v20). Synced via
+/// `routine_skip_set` / `routine_skip_cleared`.
+class LocalRoutineSkips extends Table {
+  TextColumn get homeId => text()();
+  TextColumn get routineEventId => text()();
+  TextColumn get date => text()(); // 'YYYY-MM-DD'
+  TextColumn get skippedBy => text()();
+  DateTimeColumn get skippedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {routineEventId, date};
+}
+
+/// "Just tonight": the routine belongs to [memberId] on [date] only (`V3.7a`,
+/// schema v20). Synced via `routine_owner_override_set` / `_cleared`.
+class LocalRoutineOwnerOverrides extends Table {
+  TextColumn get homeId => text()();
+  TextColumn get routineEventId => text()();
+  TextColumn get date => text()(); // 'YYYY-MM-DD'
+  TextColumn get memberId => text()();
+  DateTimeColumn get setAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {routineEventId, date};
+}
+
+/// A rest day one person spent on [date] (`V3.7a`, schema v20). Synced via
+/// `habit_rest_day_used` / `habit_rest_day_cleared`.
+class LocalHabitRestDays extends Table {
+  TextColumn get homeId => text()();
+  TextColumn get habitId => text().nullable()();
+  TextColumn get memberId => text()();
+  TextColumn get date => text()(); // 'YYYY-MM-DD'
+  DateTimeColumn get usedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {homeId, memberId, date};
 }
 
 class LocalAppliedEvents extends Table {
@@ -853,6 +978,11 @@ class FirstRunCounts {
   LocalSavingPlans,
   LocalSavingEntries,
   LocalSavingValues,
+  LocalTimeAsks,
+  LocalRoutineTicks,
+  LocalRoutineSkips,
+  LocalRoutineOwnerOverrides,
+  LocalHabitRestDays,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -934,7 +1064,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 19;
+  static const int currentSchemaVersion = 20;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -1245,9 +1375,188 @@ class AppDatabase extends _$AppDatabase {
               'CREATE INDEX IF NOT EXISTS idx_local_saving_values_home_kind ON local_saving_values (home_id, kind_key, as_on);',
             );
           }
+          if (from < 20 && to >= 20) {
+            await _migrateToV20(m);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
+
+  /// Additive schema v20 migration (`V3.7a`): new Time columns and tables,
+  /// then the two one-time back-fills. Every step checks before it adds, so a
+  /// second run changes nothing.
+  Future<void> _migrateToV20(Migrator m) async {
+    Future<void> addColumnsIfMissing(
+      TableInfo<Table, Object?> table,
+      List<GeneratedColumn<Object>> columns,
+    ) async {
+      final rows = await customSelect(
+        "PRAGMA table_info('${table.actualTableName}');",
+      ).get();
+      final existing = rows.map((r) => r.data['name']?.toString()).toSet();
+      for (final col in columns) {
+        if (!existing.contains(col.$name)) {
+          await m.addColumn(table, col);
+        }
+      }
+    }
+
+    Future<void> createTableIfMissing(TableInfo<Table, Object?> table) async {
+      final existing = await customSelect(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?1;",
+        variables: [Variable.withString(table.actualTableName)],
+      ).get();
+      if (existing.isEmpty) {
+        await m.createTable(table);
+      }
+    }
+
+    await addColumnsIfMissing(localCalendarEvents, [
+      localCalendarEvents.isBigDay,
+      localCalendarEvents.reminderMinutes,
+      localCalendarEvents.daysJson,
+    ]);
+    await addColumnsIfMissing(localRoutineEvents, [
+      localRoutineEvents.frequency,
+      localRoutineEvents.dayOfMonth,
+      localRoutineEvents.reminderMinutes,
+      localRoutineEvents.reminderBoth,
+      localRoutineEvents.showOnCalendar,
+      localRoutineEvents.isActive,
+    ]);
+    await addColumnsIfMissing(localHabits, [
+      localHabits.whenKind,
+      localHabits.whenMinutes,
+      localHabits.reminderMinutes,
+      localHabits.withBoth,
+      localHabits.customDaysJson,
+      localHabits.startedOn,
+      localHabits.pausedUntil,
+      localHabits.stoppedAt,
+    ]);
+    await addColumnsIfMissing(localSubscriptions, [
+      localSubscriptions.timeBoughtMinutesPerMonth,
+    ]);
+
+    await createTableIfMissing(localTimeAsks);
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_local_time_asks_home_status ON local_time_asks (home_id, status);',
+    );
+    await createTableIfMissing(localRoutineTicks);
+    await createTableIfMissing(localRoutineSkips);
+    await createTableIfMissing(localRoutineOwnerOverrides);
+    await createTableIfMissing(localHabitRestDays);
+
+    await backfillRoutineFrequenciesV20();
+    await backfillHabitStartedOnV20();
+  }
+
+  /// One-time v20 back-fill (`V3.7a` item 3): each routine event without a
+  /// frequency gets one from its routine's days (7 days: `'daily'`, one day:
+  /// `'weekly'`, anything else: `'days'`) and shows on the calendar. Only rows
+  /// whose frequency is null are touched, so running it again changes nothing.
+  Future<int> backfillRoutineFrequenciesV20({String? routineEventId}) async {
+    final rows = await customSelect(
+      'SELECT e.id AS id, r.days_json AS days_json '
+      'FROM local_routine_events e '
+      'LEFT JOIN local_routines r ON r.id = e.routine_id '
+      'WHERE e.frequency IS NULL'
+      '${routineEventId != null ? ' AND e.id = ?1' : ''};',
+      variables: [
+        if (routineEventId != null) Variable.withString(routineEventId),
+      ],
+    ).get();
+    for (final row in rows) {
+      final frequency =
+          routineFrequencyFromDaysJson(row.data['days_json']?.toString());
+      await customStatement(
+        'UPDATE local_routine_events SET frequency = ?1, show_on_calendar = 1 '
+        'WHERE id = ?2 AND frequency IS NULL;',
+        [frequency, row.data['id']],
+      );
+    }
+    return rows.length;
+  }
+
+  /// One-time v20 back-fill (`V3.7a` item 4): `started_on` is the local date
+  /// of `created_at` for each habit that has none. Idempotent.
+  Future<int> backfillHabitStartedOnV20({String? habitId}) async {
+    final rows = await (select(localHabits)
+          ..where(
+            (t) =>
+                t.startedOn.isNull() &
+                (habitId != null ? t.id.equals(habitId) : const Constant(true)),
+          ))
+        .get();
+    for (final habit in rows) {
+      await (update(localHabits)
+            ..where((t) => t.id.equals(habit.id) & t.startedOn.isNull()))
+          .write(
+        LocalHabitsCompanion(
+          startedOn: Value(formatTimeDateKey(habit.createdAt.toLocal())),
+        ),
+      );
+    }
+    return rows.length;
+  }
+
+  // --- LOCAL TIME (v3 Time, schema v20, synced) ---
+
+  Future<List<LocalTimeAsk>> getTimeAsks(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalTimeAsk>>.value(const <LocalTimeAsk>[]);
+    }
+    return (select(localTimeAsks)
+          ..where((t) => t.homeId.equals(homeId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
+  Future<LocalTimeAsk?> getTimeAskById(String id) {
+    if (_isClosed || id.isEmpty) return Future<LocalTimeAsk?>.value(null);
+    return (select(localTimeAsks)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<LocalRoutineTick>> getRoutineTicks(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalRoutineTick>>.value(const <LocalRoutineTick>[]);
+    }
+    return (select(localRoutineTicks)..where((t) => t.homeId.equals(homeId)))
+        .get();
+  }
+
+  Future<List<LocalRoutineSkip>> getRoutineSkips(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalRoutineSkip>>.value(const <LocalRoutineSkip>[]);
+    }
+    return (select(localRoutineSkips)..where((t) => t.homeId.equals(homeId)))
+        .get();
+  }
+
+  Future<List<LocalRoutineOwnerOverride>> getRoutineOwnerOverrides(
+    String homeId,
+  ) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalRoutineOwnerOverride>>.value(
+        const <LocalRoutineOwnerOverride>[],
+      );
+    }
+    return (select(localRoutineOwnerOverrides)
+          ..where((t) => t.homeId.equals(homeId)))
+        .get();
+  }
+
+  Future<List<LocalHabitRestDay>> getHabitRestDays(String homeId) {
+    if (_isClosed || homeId.isEmpty) {
+      return Future<List<LocalHabitRestDay>>.value(const <LocalHabitRestDay>[]);
+    }
+    return (select(localHabitRestDays)..where((t) => t.homeId.equals(homeId)))
+        .get();
+  }
 
   /// Non-destructive schema v17 migration back-fill (`V3.4a` item 2):
   /// - Never touches `next_billing_date`, `paid_installments`, `amount`, or any
@@ -2072,6 +2381,7 @@ class AppDatabase extends _$AppDatabase {
       innerJoin(
         localSubscriptions,
         localSubscriptions.id.equalsExp(localCommitmentPayments.subscriptionId),
+        useColumns: false,
       ),
     ])
       ..where(localSubscriptions.homeId.equals(homeId) & visibilityPredicate)
@@ -3672,4 +3982,31 @@ class _NoMigrationExecutorUser extends QueryExecutorUser {
   ) async {}
 }
 
+/// `'YYYY-MM-DD'` for [d] (`V3.7a`).
+String formatTimeDateKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
+/// Maps a v2 routine's days (JSON `[1..7]`) to a v3 frequency (`V3.7a` item
+/// 3): all seven days `'daily'`, exactly one day `'weekly'`, otherwise
+/// `'days'` (including an empty or unreadable list).
+String routineFrequencyFromDaysJson(String? daysJson) {
+  final days = <int>{};
+  if (daysJson != null && daysJson.trim().isNotEmpty) {
+    try {
+      final decoded = jsonDecode(daysJson);
+      if (decoded is List) {
+        for (final d in decoded) {
+          final n = d is num ? d.toInt() : int.tryParse(d.toString());
+          if (n != null && n >= 1 && n <= 7) days.add(n);
+        }
+      }
+    } on FormatException {
+      // Unreadable days fall through to 'days'.
+    }
+  }
+  if (days.length == 7) return 'daily';
+  if (days.length == 1) return 'weekly';
+  return 'days';
+}

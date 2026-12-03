@@ -97,6 +97,20 @@ export const SILENT_SYNC_EVENTS = new Set([
   "saving_value_deleted",
   "saving_bring_in_recorded",
 
+  // §3 Time (v20): silent until the ask notifications are built
+  "time_ask_created",
+  "time_ask_answered",
+  "time_ask_closed",
+  "time_ask_deleted",
+  "routine_tick_set",
+  "routine_tick_cleared",
+  "routine_skip_set",
+  "routine_skip_cleared",
+  "routine_owner_override_set",
+  "routine_owner_override_cleared",
+  "habit_rest_day_used",
+  "habit_rest_day_cleared",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",
