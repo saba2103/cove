@@ -7,12 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
 import '../../../core/utils/cove_currency_formatter.dart';
-import '../../../features/app_shell.dart';
 import '../../add/v3_add.dart';
 import '../../charts/v3_free_strip.dart';
 import '../../home/home_headline.dart' show homeTimeZoneOffsetProvider;
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
-import '../../shell/v3_shell.dart';
 import '../../spends/v3_day_spend_sheet.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
@@ -24,6 +22,7 @@ import '../time_page_data.dart' show joinWithAnd;
 import '../time_page_providers.dart';
 import '../v3_time_stub_page.dart';
 import 'calendar_day_data.dart';
+import 'calendar_header.dart';
 import 'calendar_providers.dart';
 import 'calendar_timeline.dart';
 
@@ -40,12 +39,8 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/time/calendar/day';
 
   static const ValueKey<String> pageKey = ValueKey<String>('v3_calendar_day');
-  static const ValueKey<String> whoPillKey = ValueKey<String>(
-    'v3_calendar_who_pill',
-  );
-  static const ValueKey<String> whoMenuKey = ValueKey<String>(
-    'v3_calendar_who_menu',
-  );
+  static const ValueKey<String> whoPillKey = V3CalendarKeys.whoPill;
+  static const ValueKey<String> whoMenuKey = V3CalendarKeys.whoMenu;
   static const ValueKey<String> weekStripKey = ValueKey<String>(
     'v3_calendar_week_strip',
   );
@@ -88,10 +83,9 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
     'v3_calendar_error',
   );
 
-  static ValueKey<String> viewKey(String view) =>
-      ValueKey<String>('v3_calendar_view_$view');
+  static ValueKey<String> viewKey(String view) => V3CalendarKeys.view(view);
   static ValueKey<String> whoOptionKey(V3CalendarWho who) =>
-      ValueKey<String>('v3_calendar_who_${who.name}');
+      V3CalendarKeys.whoOption(who);
   static ValueKey<String> dayKey(DateTime d) =>
       ValueKey<String>('v3_calendar_day_${isoDate(d)}');
   static ValueKey<String> chipKey(String chip) =>
@@ -148,7 +142,6 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
 class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
-  final GlobalKey _whoPillGlobalKey = GlobalKey();
   final GlobalKey _gapsGlobalKey = GlobalKey();
   final ScrollController _scroll = ScrollController();
   late final PageController _weeks = PageController(
@@ -207,8 +200,24 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
 
   void _openView(BuildContext context, String view, DateTime day) {
     if (widget.onOpenView != null) return widget.onOpenView!(view);
-    // Week and Month are V3.7e; the v2 views stand in until then.
-    unawaited(V3TimeStubPage.pushCalendar(context, selectedDate: day));
+    switch (view) {
+      case 'week':
+        openCalendarView(
+          context,
+          V3CalendarView.week,
+          day,
+          onDayChanged: widget.onDayChanged,
+        );
+      case 'month':
+        openCalendarView(
+          context,
+          V3CalendarView.month,
+          day,
+          onDayChanged: widget.onDayChanged,
+        );
+      default:
+        unawaited(V3TimeStubPage.pushCalendar(context, selectedDate: day));
+    }
   }
 
   void _openItem(BuildContext context, V3ScheduleItem item, DateTime day) {
@@ -239,25 +248,6 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
     );
   }
 
-  void _navSelect(BuildContext context, V3NavPlace place) {
-    final nav = Navigator.of(context);
-    if (place == V3NavPlace.time) {
-      unawaited(nav.maybePop());
-      return;
-    }
-    if (nav.canPop()) nav.popUntil((r) => r.isFirst);
-    switch (place) {
-      case V3NavPlace.home:
-        AppShell.maybeNavigateTo(context, 'home');
-      case V3NavPlace.money:
-        AppShell.maybeNavigateTo(context, 'money');
-      case V3NavPlace.time:
-        break;
-      case V3NavPlace.more:
-        AppShell.maybeNavigateTo(context, 'more');
-    }
-  }
-
   void _scrollToGaps() {
     final ctx = _gapsGlobalKey.currentContext;
     if (ctx == null) return;
@@ -268,39 +258,6 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
         curve: Curves.easeOutCubic,
       ),
     );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Who menu
-  // ---------------------------------------------------------------------------
-
-  Future<void> _openWhoMenu(BuildContext context) async {
-    final box =
-        _whoPillGlobalKey.currentContext?.findRenderObject() as RenderBox?;
-    final rect = box == null
-        ? Rect.zero
-        : box.localToGlobal(Offset.zero) & box.size;
-    final header = ref.read(v3HomeHeaderProvider);
-    final people = ref.read(v3TimePeopleProvider);
-    final current = ref.read(v3CalendarWhoProvider);
-    final picked = await showGeneralDialog<V3CalendarWho>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Close',
-      barrierColor: V3Colors.scrim,
-      transitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (dialogContext, _, _) => _WhoMenu(
-        anchor: rect,
-        current: current,
-        viewer: header.viewer,
-        partner: header.partner,
-        partnerName: people.partnerName ?? 'Your partner',
-        onPick: (w) => Navigator.of(dialogContext).pop(w),
-      ),
-    );
-    if (picked != null && picked != current) {
-      await ref.read(v3CalendarWhoProvider.notifier).set(picked);
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -367,74 +324,6 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
     child: child,
   );
 
-  Widget _whoPill(BuildContext context, V3CalendarWho who) {
-    final header = ref.watch(v3HomeHeaderProvider);
-    final people = ref.watch(v3TimePeopleProvider);
-    final label = switch (who) {
-      V3CalendarWho.both => 'Both',
-      V3CalendarWho.viewer => 'You',
-      V3CalendarWho.partner => people.partnerName ?? 'Your partner',
-    };
-    final avatars = switch (who) {
-      V3CalendarWho.both => [header.viewer, ?header.partner],
-      V3CalendarWho.viewer => [header.viewer],
-      V3CalendarWho.partner => [header.partner ?? header.viewer],
-    };
-    return Semantics(
-      button: true,
-      label: 'Showing $label. Change who is shown',
-      excludeSemantics: true,
-      onTap: () => _openWhoMenu(context),
-      child: GestureDetector(
-        key: V3CalendarDayPage.whoPillKey,
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _openWhoMenu(context),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-          child: Center(
-            child: Container(
-              key: _whoPillGlobalKey,
-              padding: const EdgeInsets.fromLTRB(
-                V3Space.xs,
-                V3Space.xs,
-                V3Space.gridGap,
-                V3Space.xs,
-              ),
-              decoration: CoveShape.decoration(
-                V3Radius.pill,
-                color: V3Colors.paper,
-                smoothing: V3Radius.smoothing,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  V3AvatarStack(people: avatars, size: V3AvatarSize.s24),
-                  // Narrow phones keep the weekday on one line: the pill
-                  // drops its word (the screen reader still says it).
-                  if (MediaQuery.sizeOf(context).width >=
-                      V3Size.whoPillLabelMinWidth) ...[
-                    const SizedBox(width: V3Space.navPadding),
-                    Text(
-                      label,
-                      style: V3Text.pill.copyWith(color: V3Colors.ink),
-                    ),
-                  ],
-                  const SizedBox(width: V3Space.navPadding),
-                  V3Icons.of(
-                    V3IconKey.chevronDown,
-                    size: V3Size.chevron,
-                    color: V3Colors.ink,
-                    excludeFromSemantics: true,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final child = Builder(builder: _buildPage);
@@ -445,19 +334,15 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   Widget _buildPage(BuildContext context) {
     final today = ref.watch(v3CalendarTodayProvider);
     final day = _day ?? today;
-    final who = ref.watch(v3CalendarWhoProvider);
     final hasPartner = ref.watch(v3TimePeopleProvider).partnerId != null;
     final async = ref.watch(v3CalendarDayDataProvider(day));
-    final insideShell =
-        context.findAncestorWidgetOfExactType<V3Shell>() != null;
-    final showNav = widget.hasBottomNav && !insideShell;
 
     final header = _sorted(
       1,
       V3PageHeader(
         title: weekdayLong(day),
         subtitle: calendarDaySubtitle(day, today),
-        trailing: hasPartner ? _whoPill(context, who) : null,
+        trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
     );
 
@@ -465,7 +350,13 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _sorted(1.5, _ViewTabs(onTap: (v) => _openView(context, v, day))),
+        _sorted(
+          1.5,
+          V3CalendarViewTabs(
+            selected: V3CalendarView.day,
+            onTap: (v) => _openView(context, v.name, day),
+          ),
+        ),
         const SizedBox(height: V3Space.md),
         _sorted(
           2,
@@ -494,20 +385,11 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.pickerGap,
       header: header,
-      bottomBar: showNav
-          ? Semantics(
-              sortKey: const OrdinalSortKey(20),
-              container: true,
-              explicitChildNodes: true,
-              child: Builder(
-                builder: (navContext) => V3Nav(
-                  selected: V3NavPlace.time,
-                  onSelect: (p) => _navSelect(navContext, p),
-                  onAdd: () => V3AddFlow.show(navContext, anchor: day),
-                ),
-              ),
-            )
-          : null,
+      bottomBar: calendarBottomNav(
+        context,
+        hasBottomNav: widget.hasBottomNav,
+        day: day,
+      ),
       body: async.when(
         loading: () => body(
           const SizedBox(
@@ -610,63 +492,6 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
 // =============================================================================
 // Header parts
 // =============================================================================
-
-class _ViewTabs extends StatelessWidget {
-  final ValueChanged<String> onTap;
-  const _ViewTabs({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget tab(String id, String label, bool on) => Expanded(
-      child: Semantics(
-        button: true,
-        selected: on,
-        label: label,
-        excludeSemantics: true,
-        onTap: on ? null : () => onTap(id),
-        child: GestureDetector(
-          key: V3CalendarDayPage.viewKey(id),
-          behavior: HitTestBehavior.opaque,
-          onTap: on ? null : () => onTap(id),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
-            alignment: Alignment.center,
-            decoration: on
-                ? CoveShape.decoration(
-                    V3Radius.chip,
-                    color: V3Colors.ink,
-                    smoothing: V3Radius.smoothing,
-                  )
-                : null,
-            child: Text(
-              label,
-              style: V3Text.pill.copyWith(
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                color: on ? V3Colors.paper : V3Colors.ink,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.all(V3Space.xs),
-      decoration: CoveShape.decoration(
-        V3Radius.sheet,
-        color: V3Colors.mist,
-        side: const BorderSide(color: V3Colors.line),
-        smoothing: V3Radius.smoothing,
-      ),
-      child: Row(
-        children: [
-          tab('day', 'Day', true),
-          tab('week', 'Week', false),
-          tab('month', 'Month', false),
-        ],
-      ),
-    );
-  }
-}
 
 class _WeekStrip extends ConsumerWidget {
   final PageController controller;
@@ -813,124 +638,6 @@ class _DayTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _WhoMenu extends StatelessWidget {
-  final Rect anchor;
-  final V3CalendarWho current;
-  final V3AvatarPerson viewer;
-  final V3AvatarPerson? partner;
-  final String partnerName;
-  final ValueChanged<V3CalendarWho> onPick;
-
-  const _WhoMenu({
-    required this.anchor,
-    required this.current,
-    required this.viewer,
-    required this.partner,
-    required this.partnerName,
-    required this.onPick,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    Widget option(V3CalendarWho who, String label, List<V3AvatarPerson> p) {
-      final on = who == current;
-      return Semantics(
-        button: true,
-        selected: on,
-        label: label,
-        excludeSemantics: true,
-        onTap: () => onPick(who),
-        child: GestureDetector(
-          key: V3CalendarDayPage.whoOptionKey(who),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onPick(who),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-            padding: const EdgeInsets.symmetric(horizontal: V3Space.gridGap),
-            decoration: on
-                ? CoveShape.decoration(
-                    V3Radius.menuItem,
-                    color: V3Colors.mist,
-                    smoothing: V3Radius.smoothing,
-                  )
-                : null,
-            child: Row(
-              children: [
-                V3AvatarStack(people: p, size: V3AvatarSize.s24),
-                const SizedBox(width: V3Space.sheetTopPadding),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: V3Text.rowTitle.copyWith(
-                      fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                      color: V3Colors.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final menuWidth = V3Size.whoMenuWidth.clamp(0.0, size.width - V3Space.lg);
-    return Stack(
-      children: [
-        Positioned(
-          top: anchor.bottom + V3Space.sm,
-          right: (size.width - anchor.right).clamp(
-            V3Space.sm,
-            size.width - menuWidth,
-          ),
-          width: menuWidth,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Container(
-              key: V3CalendarDayPage.whoMenuKey,
-              padding: const EdgeInsets.all(V3Space.navPadding),
-              decoration: CoveShape.decoration(
-                V3Radius.sheet,
-                color: V3Colors.paper,
-                smoothing: V3Radius.smoothing,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      V3Space.gridGap,
-                      V3Space.sheetTopPadding,
-                      V3Space.gridGap,
-                      V3Space.navPadding,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        'SHOW',
-                        style: V3Text.tinyCaps.copyWith(
-                          color: V3Colors.graphite,
-                        ),
-                      ),
-                    ),
-                  ),
-                  option(V3CalendarWho.both, 'Both of you', [viewer, ?partner]),
-                  option(V3CalendarWho.viewer, 'You', [viewer]),
-                  option(V3CalendarWho.partner, partnerName, [
-                    partner ?? viewer,
-                  ]),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

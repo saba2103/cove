@@ -16,11 +16,13 @@ final List<V3CalendarBill> kCalendarBills = [
     id: 'bill_ac',
     name: 'AC instalment',
     dueDay: DateTime.utc(2026, 10, 22),
+    amount: 8874,
   ),
   V3CalendarBill(
     id: 'bill_net',
     name: 'Internet',
     dueDay: DateTime.utc(2026, 10, 25),
+    amount: 44201,
   ),
 ];
 

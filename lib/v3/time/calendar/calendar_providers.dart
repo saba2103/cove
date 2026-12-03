@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/utils/cove_currency_formatter.dart';
+
 import '../../../features/calendar/calendar_controller.dart';
 import '../../commitments/commitment_providers.dart';
 import '../../home/home_headline.dart'
@@ -11,6 +13,7 @@ import '../../spends/spend_providers.dart' show v3AllDayToDaySpendsProvider;
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
 import 'calendar_day_data.dart';
+import 'calendar_range_data.dart';
 
 // Providers of the Calendar Day page (`V3.7d`).
 
@@ -130,6 +133,7 @@ final v3CalendarBillsProvider = Provider<List<V3CalendarBill>>((ref) {
           id: i.subscription.id,
           name: i.subscription.name,
           dueDay: civilDate(i.dueDate),
+          amount: i.amount,
         ),
   ];
 });
@@ -191,6 +195,66 @@ final v3CalendarWeekProvider = Provider.family<List<V3WeekStripDay>?, DateTime>(
     );
   },
 );
+
+/// Rupees as the calendar rows write them (`₹8,874`).
+String calendarAmount(double amount) => formatCoveAmount(amount, symbol: '₹');
+
+/// The Week page for the week holding [day] (`V3.7e`). Computed once per
+/// change of inputs, who or now; never while drawing.
+final v3CalendarWeekDataProvider =
+    Provider.family<AsyncValue<V3CalendarWeekData>, DateTime>((ref, day) {
+      final inputs = ref.watch(v3CalendarInputsProvider);
+      final who = ref.watch(v3CalendarWhoProvider);
+      final n = calendarNow(ref);
+      return inputs.whenData(
+        (i) => computeCalendarWeek(
+          inputs: i,
+          day: weekStartOf(civilDate(day)),
+          now: n.instant,
+          who: who,
+          amount: calendarAmount,
+          zone: n.zone,
+        ),
+      );
+    });
+
+/// The Month grid for the month holding [day] (`V3.7e`).
+final v3CalendarMonthDataProvider =
+    Provider.family<AsyncValue<V3CalendarMonthData>, DateTime>((ref, day) {
+      final inputs = ref.watch(v3CalendarInputsProvider);
+      final who = ref.watch(v3CalendarWhoProvider);
+      final today = ref.watch(v3CalendarTodayProvider);
+      final n = calendarNow(ref);
+      return inputs.whenData(
+        (i) => computeCalendarMonth(
+          inputs: i,
+          year: day.year,
+          month: day.month,
+          today: today,
+          who: who,
+          zone: n.zone,
+        ),
+      );
+    });
+
+/// One day as a row (the selected day under the month grid).
+final v3CalendarAgendaDayProvider =
+    Provider.family<AsyncValue<V3AgendaDay>, DateTime>((ref, day) {
+      final inputs = ref.watch(v3CalendarInputsProvider);
+      final who = ref.watch(v3CalendarWhoProvider);
+      final n = calendarNow(ref);
+      return inputs.whenData(
+        (i) => computeAgendaDays(
+          inputs: i,
+          from: civilDate(day),
+          days: 1,
+          now: n.instant,
+          who: who,
+          amount: calendarAmount,
+          zone: n.zone,
+        ).single,
+      );
+    });
 
 /// Puts a Fill the gaps job into a free window as a plan, and takes it back.
 abstract class V3GapPlanWriter {

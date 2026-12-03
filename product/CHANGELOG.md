@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7e`): Calendar Week and Month (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Week and Month are real pages now, beside Day, sharing its header, who pill and Day / Week / Month control. Switching keeps the day you had selected.
+    - Week: "This week" and its dates, "Rest of the week" with the free time left in one figure ("23h free together", "Most on Sunday: 10h") and a bar of half-hour lines per day (burnt letter for today, flat for days that are over). "Day by day" counts plans and what bills and EMIs fall due ("8 plans · ₹53,075 due"), then each day: its plans with their start time (tinted for both of you, grey for one person or once over), a gift row for a birthday, a "BIG DAY" label, and small lines ("All habits kept · ₹2,250 spent", "Due ₹8,874", "Both free after 7 PM", "1h free together tonight"). Tap a day to open it in Day; tap a plan to open it. Swipe to move a week.
+    - Month: the month and "2026 · 13 plans · 3 birthdays", the grid with dots (plans, over, big day, ₹ due) and a legend, arrows and a swipe to change month, and under it the selected day with its plans, its free and habit lines and "Open the day". A month with nothing says so in one line.
+    - With You or Ancy shown, both pages show that person: their plans, their own free time and their spend.
+  - *Under the Hood*:
+    - `lib/v3/time/calendar/`: `calendar_range_data.dart` (pure week, month and day-row model; free time worked out once per day), `calendar_agenda.dart` (plan cards, gift row and lines shared by both pages), `calendar_header.dart` (who pill and menu, view control, nav bar and `openCalendarView`, moved out of the Day page), `v3_calendar_week_page.dart`, `v3_calendar_month_page.dart`. New providers `v3CalendarWeekDataProvider`, `v3CalendarMonthDataProvider`, `v3CalendarAgendaDayProvider`. `V3CalendarBill` carries its amount. `computeStripDays` backs both the week strip and the month grid.
+    - Tests: `test/v3/time/v3_calendar_week_month_test.dart` (30), goldens `v3_calendar_{week,month}_{both,you}` at 320/411/840.
 - **Phase 7 (`V3.7d`): the Calendar Day page and who is shown (`Dec 3, 2026`)**:
   - *Outcome*:
     - Calendar opens on the Day page: the weekday and "21 Oct · today", a who pill (Both, You, Ancy) with its Show menu, Day / Week / Month (Week and Month still open the v2 views), and a week strip with dots for plans, big days and payments due. Tap a date to move to it; swipe the strip to move a week.

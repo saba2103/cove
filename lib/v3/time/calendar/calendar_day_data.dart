@@ -55,6 +55,9 @@ const List<String> _monthShort = <String>[
 /// `Wednesday`.
 String weekdayLong(DateTime day) => _weekdayLong[day.weekday - 1];
 
+/// `Oct`.
+String monthShort(int month) => _monthShort[month - 1];
+
 /// Who the calendar shows (the Who menu, 486:28780).
 enum V3CalendarWho { both, viewer, partner }
 
@@ -148,10 +151,14 @@ class V3CalendarBill {
   final String name;
   final DateTime dueDay;
 
+  /// What falls due, in rupees.
+  final double amount;
+
   const V3CalendarBill({
     required this.id,
     required this.name,
     required this.dueDay,
+    this.amount = 0,
   });
 }
 
@@ -180,14 +187,14 @@ class V3CalendarInputs {
 }
 
 /// Inputs parsed once: plans, routines and habits as plain values.
-class _Parsed {
+class CalendarParsed {
   final List<PlanInput> plans;
   final List<RoutineInput> routines;
   final List<HabitInput> habits;
   final Map<String, String?> whenKinds;
   final HabitKeeps keeps;
 
-  _Parsed(V3TimeSources s)
+  CalendarParsed(V3TimeSources s)
     : plans = [for (final p in s.plans) PlanInput.fromRow(p)],
       routines = _routines(s),
       habits = [
@@ -238,7 +245,7 @@ class V3WeekStripDay {
   /// "Wednesday 21 October, today. Plan, big day, payment due."
   String semanticsFor({required bool selected}) {
     final marks = <String>[
-      if (hasPlan) 'plans',
+      if (hasPlan) isPast ? 'plans that are over' : 'plans',
       if (hasBigDay) 'a big day',
       if (hasPaymentDue && !isPast) 'a payment due',
     ];
@@ -270,22 +277,44 @@ List<V3WeekStripDay> computeWeekStrip({
   required DateTime today,
   required V3CalendarWho who,
   CoveTimeZone zone = CoveTimeZone.device,
+}) => computeStripDays(
+  inputs: inputs,
+  from: monday,
+  days: 7,
+  today: today,
+  who: who,
+  zone: zone,
+);
+
+/// [days] days from [from] with their dots (the week strip, the month grid).
+List<V3WeekStripDay> computeStripDays({
+  required V3CalendarInputs inputs,
+  required DateTime from,
+  required int days,
+  required DateTime today,
+  required V3CalendarWho who,
+  CoveTimeZone zone = CoveTimeZone.device,
+  CalendarParsed? parsed,
 }) {
-  final parsed = _Parsed(inputs.sources);
-  final start = civilDate(monday);
+  final plans = (parsed ?? CalendarParsed(inputs.sources)).plans;
+  final start = civilDate(from);
   final occurrences = occurrencesBetween(
     from: start,
-    toExclusive: addDays(start, 7),
-    plans: parsed.plans,
+    toExclusive: addDays(start, days),
+    plans: plans,
     members: inputs.membersFor(who),
     zone: zone,
   );
+  final byDay = <DateTime, List<TimeOccurrence>>{};
+  for (final o in occurrences) {
+    (byDay[o.day] ??= <TimeOccurrence>[]).add(o);
+  }
   final dueDays = {for (final b in inputs.bills) civilDate(b.dueDay)};
   return [
-    for (var i = 0; i < 7; i++)
+    for (var i = 0; i < days; i++)
       () {
         final d = addDays(start, i);
-        final on = occurrences.where((o) => o.day == d);
+        final on = byDay[d] ?? const <TimeOccurrence>[];
         return V3WeekStripDay(
           day: d,
           isToday: d == today,
@@ -590,7 +619,7 @@ V3CalendarDayData computeCalendarDay({
   V3CalendarShow show = V3CalendarShow.all,
   CoveTimeZone zone = CoveTimeZone.device,
 }) {
-  final parsed = _Parsed(inputs.sources);
+  final parsed = CalendarParsed(inputs.sources);
   final people = inputs.people;
   final members = inputs.membersFor(who);
   final wallNow = zone.toWall(now);

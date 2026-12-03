@@ -1060,6 +1060,9 @@ void main() {
         'lib/v3/income/v3_income_sheets.dart|came in',
         'lib/v3/income/income_sheet_helpers.dart|came in',
         'lib/v3/bills/v3_bills_page.dart|kept',
+        // Phase 7: the Week frame's own habit line, "All habits kept"
+        // (486:27057; named in V3.7e). Habits, not money.
+        'lib/v3/time/calendar/calendar_range_data.dart|kept',
       };
       final hits = <String>[];
       final files = [
