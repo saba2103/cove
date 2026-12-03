@@ -318,6 +318,11 @@ RAW_V3_FIGMA_VALUES = [
     ('savings', 'ramp7', '#b6d093'),
     ('savings', 'ramp8', '#bcd39c'),
     ('savings', 'ramp9', '#cbddb2'),
+    ('mood', 'low', '#c75a55'),
+    ('mood', 'meh', '#c9846a'),
+    ('mood', 'okay', '#c2ae84'),
+    ('mood', 'good', '#56933a'),
+    ('mood', 'great', '#647f22'),
 ]
 
 for g, n, expected in RAW_V3_FIGMA_VALUES:

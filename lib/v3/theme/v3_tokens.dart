@@ -113,6 +113,24 @@ abstract final class V3Colors {
     savingsRamp8,
     savingsRamp9,
   ];
+  /// Mood level 1, Low (handoff mood.low). Mood marks only, never text; every mood mark also carries its level word.
+  static const Color moodLow = Color(0xFFC75A55);
+  /// Mood level 2, Meh (handoff mood.meh). Mood marks only, never text.
+  static const Color moodMeh = Color(0xFFC9846A);
+  /// Mood level 3, Okay (handoff mood.okay, 1.6:1 on bg). Decorative fill only; the mark carries the word Okay.
+  static const Color moodOkay = Color(0xFFC2AE84);
+  /// Mood level 4, Good (handoff mood.good, same as status.good, 3.04:1 on bg).
+  static const Color moodGood = Color(0xFF56933A);
+  /// Mood level 5, Great (handoff mood.great).
+  static const Color moodGreat = Color(0xFF647F22);
+  /// Mood levels 1 to 5 (Low, Meh, Okay, Good, Great), in order.
+  static const List<Color> moodLevels = [
+    moodLow,
+    moodMeh,
+    moodOkay,
+    moodGood,
+    moodGreat,
+  ];
 }
 
 /// Light-only device-scale tokens from design/tokens.v3.json (radius).

@@ -1,0 +1,1226 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/shape/cove_shape.dart';
+import '../../../features/app_shell.dart' show AppShell;
+import '../../../sync/db/app_database.dart';
+import '../../../sync/providers/active_home_provider.dart';
+import '../../../core/utils/uuid_generator.dart';
+import '../../../sync/providers/cove_sync_providers.dart'
+    show appDatabaseProvider;
+import '../../add/v3_add_picker_sheet.dart' show V3AddFlow;
+import '../../add/v3_inline_mono_text.dart';
+import '../../home/home_headline.dart' show homeClockNowProvider;
+import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
+import '../../shell/v3_nav.dart';
+import '../../shell/v3_shell.dart' show V3Shell;
+import '../../theme/v3_tokens.dart';
+import '../../theme/v3_type.dart';
+import '../../time/habits/habits_data.dart' show formatDayMonth;
+import '../../widgets/v3_widgets.dart';
+import '../more_files.dart';
+import '../more_page_providers.dart' show v3MoreShowUnshippedProvider;
+import '../more_writer.dart';
+import '../v3_more_page.dart' show V3MoreComingPage;
+import '../v3_todo_page.dart' show V3StepCard;
+import 'mood_data.dart';
+import 'mood_providers.dart';
+import 'mood_reminder.dart';
+import 'v3_mood_sheets.dart';
+import 'v3_mood_widgets.dart';
+
+/// Cove v3 **Mood**, the check-in (`V3.8e`, Figma 486:33228; day one
+/// 486:36124).
+///
+/// - One entry per person per day. Every change saves at once (words after a
+///   short pause in typing); there is no Save button.
+/// - A new entry is private. "only you" / "shared with Ancy" switches the
+///   whole entry, with Undo. A photo or voice note never leaves this phone.
+/// - A past day opens read-only.
+class V3MoodPage extends ConsumerStatefulWidget {
+  static const String routeName = '/v3/more/mood';
+  static const ValueKey<String> pageKey = ValueKey<String>('v3_mood_page');
+  static const ValueKey<String> backKey = ValueKey<String>('v3_mood_back');
+  static const ValueKey<String> dayOneKey = ValueKey<String>('v3_mood_day_one');
+  static const ValueKey<String> checkInKey = ValueKey<String>(
+    'v3_mood_check_in',
+  );
+  static const ValueKey<String> reminderKey = ValueKey<String>(
+    'v3_mood_reminder',
+  );
+  static const ValueKey<String> savedKey = ValueKey<String>('v3_mood_saved');
+  static const ValueKey<String> shareKey = ValueKey<String>('v3_mood_share');
+  static const ValueKey<String> partnerLineKey = ValueKey<String>(
+    'v3_mood_partner_line',
+  );
+  static const ValueKey<String> lineKey = ValueKey<String>('v3_mood_line');
+  static const ValueKey<String> photoKey = ValueKey<String>('v3_mood_photo');
+  static const ValueKey<String> voiceKey = ValueKey<String>('v3_mood_voice');
+  static const ValueKey<String> mostlyKey = ValueKey<String>('v3_mood_mostly');
+  static const ValueKey<String> insightsKey = ValueKey<String>(
+    'v3_mood_insights',
+  );
+  static const ValueKey<String> footKey = ValueKey<String>('v3_mood_foot');
+  static const ValueKey<String> photoAttachmentKey = ValueKey<String>(
+    'v3_mood_photo_attachment',
+  );
+  static const ValueKey<String> voiceAttachmentKey = ValueKey<String>(
+    'v3_mood_voice_attachment',
+  );
+  static const ValueKey<String> playKey = ValueKey<String>('v3_mood_play');
+  static const ValueKey<String> removePhotoKey = ValueKey<String>(
+    'v3_mood_remove_photo',
+  );
+  static const ValueKey<String> deleteVoiceKey = ValueKey<String>(
+    'v3_mood_delete_voice',
+  );
+  static ValueKey<String> feelingKey(String f) =>
+      ValueKey<String>('v3_mood_feeling_$f');
+  static ValueKey<String> goodKey(int position) =>
+      ValueKey<String>('v3_mood_good_$position');
+
+  /// The day to open (null: today). Any day before today is read-only.
+  final DateTime? date;
+  final bool hasBottomNav;
+  final ValueChanged<V3NavPlace>? onSelectNavPlace;
+
+  const V3MoodPage({
+    super.key,
+    this.date,
+    this.hasBottomNav = true,
+    this.onSelectNavPlace,
+  });
+
+  static Future<void> push(
+    BuildContext context, {
+    DateTime? date,
+    bool hasBottomNav = true,
+    ValueChanged<V3NavPlace>? onSelectNavPlace,
+  }) => Navigator.of(context).push<void>(
+    CupertinoPageRoute<void>(
+      settings: const RouteSettings(name: routeName),
+      builder: (_) => V3MoodPage(
+        date: date,
+        hasBottomNav: hasBottomNav,
+        onSelectNavPlace: onSelectNavPlace,
+      ),
+    ),
+  );
+
+  @override
+  ConsumerState<V3MoodPage> createState() => _V3MoodPageState();
+}
+
+class _V3MoodPageState extends ConsumerState<V3MoodPage> {
+  static const Duration _typingPause = Duration(milliseconds: 600);
+
+  final GlobalKey<V3ToastHostState> _localToastHost = GlobalKey();
+  final ScrollController _scroll = ScrollController();
+  final TextEditingController _line = TextEditingController();
+  final List<TextEditingController> _goods = List.generate(
+    3,
+    (_) => TextEditingController(),
+  );
+
+  late final MoreWriter _writer = ref.read(v3MoodWriterProvider);
+  late final V3MoodMedia _media = ref.read(v3MoodMediaProvider);
+  late final MoreFilesRoot _filesRoot = ref.read(v3MoodFilesRootProvider);
+
+  MoodDraft? _draft;
+  DateTime? _createdAt;
+  bool _exists = false;
+  bool _started = false;
+  String? _homeId;
+  String? _viewerId;
+  String? _dateKey;
+  Timer? _typing;
+  Future<void> _queue = Future<void>.value();
+
+  /// Files whose rows were removed; deleted when the page closes unless
+  /// Undo put the row back.
+  final Map<String, LocalMoodAttachment> _removed = {};
+  String? _playing;
+  StreamSubscription<void>? _playDone;
+
+  @override
+  void initState() {
+    super.initState();
+    _playDone = _media.playbackDone.listen((_) {
+      if (mounted) setState(() => _playing = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_typing?.isActive ?? false) {
+      _typing!.cancel();
+      _save(rebuild: false);
+    }
+    unawaited(_playDone?.cancel());
+    if (_playing != null) unawaited(_media.stopPlaying());
+    unawaited(_cleanRemoved());
+    _scroll.dispose();
+    _line.dispose();
+    for (final c in _goods) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _cleanRemoved() async {
+    if (_removed.isEmpty) return;
+    final root = await _filesRoot();
+    if (root == null) return;
+    for (final a in _removed.values) {
+      final rel = safeMoreRelativePath(a.localPath);
+      if (rel == null) continue;
+      try {
+        await moreFileAt(root, rel).delete();
+      } catch (_) {}
+    }
+  }
+
+  V3ToastHostState? get _toasts =>
+      V3ToastHost.maybeOf(context) ?? _localToastHost.currentState;
+
+  void _toast(String message, {VoidCallback? onUndo}) =>
+      _toasts?.show(CoveToastEntry(message: message, onUndo: onUndo));
+
+  // --- saving -------------------------------------------------------------
+
+  void _change(MoodDraft next, {bool typing = false}) {
+    setState(() => _draft = next);
+    _typing?.cancel();
+    if (typing) {
+      _typing = Timer(_typingPause, _save);
+    } else {
+      _save();
+    }
+  }
+
+  /// Writes the draft now, in order after any earlier write.
+  void _save({bool rebuild = true}) {
+    final draft = _draft;
+    final home = _homeId;
+    final me = _viewerId;
+    final key = _dateKey;
+    if (draft == null || home == null || me == null || key == null) return;
+    if (draft.isBlank && !_exists) return;
+    final now = DateTime.now().toUtc();
+    final first = !_exists;
+    _createdAt ??= now;
+    _exists = true;
+    final entry = draft.toEntry(
+      homeId: home,
+      memberId: me,
+      dateKey: key,
+      createdAt: _createdAt!,
+      now: now,
+    );
+    _queue = _queue.then((_) async {
+      try {
+        await _writer.saveMoodEntry(entry, goodThings: draft.goodThings);
+      } catch (_) {
+        // Never log the entry: it is private.
+      }
+    });
+    if (first) {
+      unawaited(_queue.then((_) => syncMoodReminderFromWidget(ref)));
+    }
+    if (rebuild && mounted) setState(() {});
+  }
+
+  void _toggleShare(String partnerName) {
+    final d = _draft;
+    if (d == null || !d.hasLevel) return;
+    final shared = !d.shared;
+    _change(d.copyWith(shared: shared));
+    _toast(
+      shared ? 'Shared with $partnerName' : 'Only you',
+      onUndo: () {
+        final now = _draft;
+        if (now == null || !mounted) return;
+        _change(now.copyWith(shared: !shared));
+      },
+    );
+  }
+
+  /// Makes sure today's entry exists (so an attachment has an entry id).
+  Future<String?> _ensureEntry() async {
+    final d = _draft;
+    final me = _viewerId;
+    final key = _dateKey;
+    if (d == null || me == null || key == null) return null;
+    if (!_exists) {
+      _exists = true;
+      _createdAt ??= DateTime.now().toUtc();
+      final home = _homeId!;
+      final entry = d.toEntry(
+        homeId: home,
+        memberId: me,
+        dateKey: key,
+        createdAt: _createdAt!,
+        now: DateTime.now().toUtc(),
+      );
+      _queue = _queue.then(
+        (_) => _writer.saveMoodEntry(entry, goodThings: d.goodThings),
+      );
+      setState(() {});
+    }
+    await _queue;
+    return moodEntryId(me, key);
+  }
+
+  // --- photo and voice ----------------------------------------------------
+
+  Future<void> _addPhoto() async {
+    final camera = await V3MoodPhotoSheet.show(context);
+    if (camera == null || !mounted) return;
+    List<int>? bytes;
+    try {
+      bytes = await _media.photo(camera: camera);
+    } catch (_) {
+      bytes = null;
+    }
+    if (bytes == null || !mounted) return;
+    final root = await _filesRoot();
+    final entryId = await _ensureEntry();
+    if (root == null || entryId == null) return;
+    final db = ref.read(appDatabaseProvider);
+    final old = await (db.select(
+      db.localMoodAttachments,
+    )..where((t) => t.entryId.equals(entryId) & t.kind.equals('photo'))).get();
+    final id = generateCoveUuid();
+    final rel = 'mood/$entryId/$id.jpg';
+    final file = moreFileAt(root, rel);
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+    await db.transaction(() async {
+      for (final o in old) {
+        _removed[o.id] = o;
+        await (db.delete(
+          db.localMoodAttachments,
+        )..where((t) => t.id.equals(o.id))).go();
+      }
+      await db
+          .into(db.localMoodAttachments)
+          .insert(
+            LocalMoodAttachment(
+              id: id,
+              entryId: entryId,
+              kind: 'photo',
+              localPath: rel,
+            ),
+          );
+    });
+    if (mounted) _toast('Photo added');
+  }
+
+  Future<void> _addVoice() async {
+    final root = await _filesRoot();
+    if (root == null || !mounted) return;
+    final me = _viewerId;
+    final key = _dateKey;
+    if (me == null || key == null) return;
+    final entryId = moodEntryId(me, key);
+    final id = generateCoveUuid();
+    final rel = 'mood/$entryId/$id.m4a';
+    final file = moreFileAt(root, rel);
+    await file.parent.create(recursive: true);
+    if (!mounted) return;
+    final done = await V3MoodVoiceSheet.show(
+      context,
+      media: _media,
+      path: file.path,
+    );
+    if (done != true || !mounted) {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+      return;
+    }
+    await _ensureEntry();
+    final db = ref.read(appDatabaseProvider);
+    final old = await (db.select(
+      db.localMoodAttachments,
+    )..where((t) => t.entryId.equals(entryId) & t.kind.equals('voice'))).get();
+    await db.transaction(() async {
+      for (final o in old) {
+        _removed[o.id] = o;
+        await (db.delete(
+          db.localMoodAttachments,
+        )..where((t) => t.id.equals(o.id))).go();
+      }
+      await db
+          .into(db.localMoodAttachments)
+          .insert(
+            LocalMoodAttachment(
+              id: id,
+              entryId: entryId,
+              kind: 'voice',
+              localPath: rel,
+            ),
+          );
+    });
+    if (mounted) _toast('Voice note added');
+  }
+
+  Future<void> _removeAttachment(LocalMoodAttachment a) async {
+    final db = ref.read(appDatabaseProvider);
+    if (_playing == a.id) {
+      await _media.stopPlaying();
+      _playing = null;
+    }
+    _removed[a.id] = a;
+    await (db.delete(
+      db.localMoodAttachments,
+    )..where((t) => t.id.equals(a.id))).go();
+    if (!mounted) return;
+    _toast(
+      a.kind == 'photo' ? 'Photo removed' : 'Voice note deleted',
+      onUndo: () async {
+        _removed.remove(a.id);
+        await db.into(db.localMoodAttachments).insertOnConflictUpdate(a);
+      },
+    );
+  }
+
+  Future<void> _togglePlay(LocalMoodAttachment a) async {
+    if (_playing == a.id) {
+      await _media.stopPlaying();
+      if (mounted) setState(() => _playing = null);
+      return;
+    }
+    final root = await _filesRoot();
+    final rel = safeMoreRelativePath(a.localPath);
+    if (root == null || rel == null) return;
+    setState(() => _playing = a.id);
+    try {
+      await _media.play(moreFileAt(root, rel).path);
+    } catch (_) {
+      if (mounted) setState(() => _playing = null);
+    }
+  }
+
+  // --- navigation ---------------------------------------------------------
+
+  void _handleNavSelect(BuildContext context, V3NavPlace place) {
+    final nav = Navigator.of(context);
+    if (place == V3NavPlace.more) {
+      if (_scroll.hasClients && _scroll.offset > 0) {
+        _scroll.jumpTo(0);
+        return;
+      }
+      if (nav.canPop()) {
+        nav.maybePop();
+      } else {
+        widget.onSelectNavPlace?.call(place);
+      }
+      return;
+    }
+    if (nav.canPop()) nav.popUntil((r) => r.isFirst);
+    if (widget.onSelectNavPlace != null) return widget.onSelectNavPlace!(place);
+    AppShell.maybeNavigateTo(context, switch (place) {
+      V3NavPlace.home => 'home',
+      V3NavPlace.money => 'money',
+      V3NavPlace.time => 'day',
+      V3NavPlace.more => 'more',
+    });
+  }
+
+  Widget? _bottomBar(BuildContext context) {
+    final insideShell =
+        context.findAncestorWidgetOfExactType<V3Shell>() != null;
+    if (!widget.hasBottomNav || insideShell) return null;
+    return Semantics(
+      sortKey: const OrdinalSortKey(20),
+      container: true,
+      explicitChildNodes: true,
+      child: Builder(
+        builder: (navContext) => V3Nav(
+          selected: V3NavPlace.more,
+          onSelect: (p) => _handleNavSelect(navContext, p),
+          onAdd: () => V3AddFlow.show(
+            navContext,
+            anchor: ref.read(homeClockNowProvider),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- build --------------------------------------------------------------
+
+  void _load(LocalMoodEntry? entry, List<LocalGoodThing> goods) {
+    final d = entry == null
+        ? const MoodDraft()
+        : MoodDraft.fromEntry(entry, goods);
+    _draft = d;
+    _exists = entry != null;
+    _createdAt = entry?.createdAt;
+    _line.text = d.line;
+    for (var i = 0; i < 3; i++) {
+      _goods[i].text = d.goodThings[i];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = _buildPage(context);
+    if (V3ToastHost.maybeOf(context) != null) return page;
+    return V3ToastHost(
+      key: _localToastHost,
+      aboveNavBar: widget.hasBottomNav,
+      child: page,
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
+    final people = ref.watch(v3MoodPeopleProvider);
+    final now = ref.watch(homeClockNowProvider);
+    final today = moodDay(now);
+    final day = moodDay(widget.date ?? today);
+    final readOnly = day.isBefore(today);
+    final key = moodDateKey(day);
+    _homeId = ref.watch(activeHomeIdProvider);
+    _viewerId = people.viewerId;
+    _dateKey = key;
+
+    final entriesAsync = ref.watch(v3MoodEntriesProvider);
+    final entries = entriesAsync.value;
+    final entryId = moodEntryId(people.viewerId, key);
+    final goodsAsync = ref.watch(v3MoodGoodThingsProvider(entryId));
+    final attachments =
+        ref.watch(v3MoodAttachmentsProvider(entryId)).value ?? const [];
+
+    final mine = entries
+        ?.where((e) => e.memberId == people.viewerId && e.date == key)
+        .firstOrNull;
+    if (entries != null &&
+        goodsAsync.hasValue &&
+        _draft == null) {
+      _load(mine, goodsAsync.value!);
+    }
+    final draft = _draft;
+
+    final back = V3SavingBackButton(
+      key: V3MoodPage.backKey,
+      onTap: () => Navigator.of(context).maybePop(),
+    );
+    final bottomBar = _bottomBar(context);
+
+    if (entries == null || draft == null) {
+      return V3Scaffold(
+        key: V3MoodPage.pageKey,
+        controller: _scroll,
+        hasBottomNav: widget.hasBottomNav,
+        topPadding: _topPadding(context),
+        bottomBar: bottomBar,
+        header: Align(alignment: Alignment.centerLeft, child: back),
+        body: const SizedBox.shrink(),
+      );
+    }
+
+    final hasAny = entries.any((e) => e.memberId == people.viewerId);
+    if (!readOnly && !_started && !hasAny && draft.isBlank) {
+      return _dayOne(context, bottomBar);
+    }
+
+    final partnerToday = people.hasPartner
+        ? entries
+              .where((e) => e.memberId == people.partnerId && e.date == key)
+              .firstOrNull
+        : null;
+    final partnerLine = moodPartnerLine(people.partnerName, partnerToday);
+    final week = buildMoodWeek(
+      entries: entries,
+      viewerId: people.viewerId,
+      partnerId: people.partnerId,
+      today: readOnly ? day : today,
+    );
+    final showInsights = ref.watch(v3MoreShowUnshippedProvider);
+
+    Widget sorted(double order, Widget child) => Semantics(
+      sortKey: OrdinalSortKey(order),
+      container: true,
+      explicitChildNodes: true,
+      child: child,
+    );
+
+    final header = sorted(
+      1,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(alignment: Alignment.centerLeft, child: back),
+          const SizedBox(height: V3Space.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Mood',
+                        style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                      ),
+                    ),
+                    const SizedBox(height: V3Space.xs),
+                    V3InlineMonoText(
+                      text: formatDayMonth(day),
+                      proseStyle: V3Text.small.copyWith(
+                        color: V3Colors.graphite,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              V3AvatarStack(
+                people: [people.viewer, ?people.partner],
+                size: V3AvatarSize.s32,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
+    final large = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
+
+    final saved = _savedLine(draft, people, readOnly: readOnly);
+    final howRow = large
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('HOW WAS TODAY?', style: caps),
+              ),
+              const SizedBox(height: V3Space.xs),
+              saved,
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('HOW WAS TODAY?', style: caps),
+                ),
+              ),
+              saved,
+            ],
+          );
+
+    final control = V3MoodControl(
+      level: draft.level,
+      fine: draft.fine,
+      onChanged: readOnly
+          ? null
+          : (l, f) => _change(draft.copyWith(level: l, fine: f)),
+    );
+
+    final chips = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final f in kMoodFeelings) ...[
+            V3Chip(
+              key: V3MoodPage.feelingKey(f),
+              label: f,
+              variant: V3ChipVariant.filter,
+              selected: draft.feelings.contains(f),
+              onSelected: readOnly
+                  ? null
+                  : (on) {
+                      final d = _draft!;
+                      final next = on
+                          ? orderedMoodFeelings([...d.feelings, f])
+                          : [
+                              for (final x in d.feelings)
+                                if (x != f) x,
+                            ];
+                      _change(d.copyWith(feelings: next));
+                    },
+            ),
+            const SizedBox(width: V3Space.sm),
+          ],
+        ],
+      ),
+    );
+
+    final line = _field(
+      key: V3MoodPage.lineKey,
+      controller: _line,
+      hint: 'Start writing',
+      label: 'Today in a line',
+      readOnly: readOnly,
+      onChanged: (v) => _change(_draft!.copyWith(line: v), typing: true),
+      leading: null,
+      trailing: readOnly
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _iconButton(
+                  key: V3MoodPage.photoKey,
+                  icon: V3IconKey.image,
+                  label: 'Add a photo',
+                  onTap: () => unawaited(_addPhoto()),
+                ),
+                _iconButton(
+                  key: V3MoodPage.voiceKey,
+                  icon: V3IconKey.mic,
+                  label: 'Record a voice note',
+                  onTap: () => unawaited(_addVoice()),
+                ),
+              ],
+            ),
+    );
+
+    final mono = V3Text.monoSmall.copyWith(
+      color: V3Colors.graphite,
+      fontWeight: FontWeight.w400,
+    );
+    final goods = [
+      for (var i = 0; i < 3; i++)
+        _field(
+          key: V3MoodPage.goodKey(i + 1),
+          controller: _goods[i],
+          hint: 'Add one',
+          label: 'Good thing ${i + 1}',
+          readOnly: readOnly,
+          leading: SizedBox(
+            width: V3Space.md,
+            child: Text('${i + 1}', style: mono),
+          ),
+          onChanged: (v) {
+            final g = [..._draft!.goodThings];
+            g[i] = v;
+            _change(_draft!.copyWith(goodThings: g), typing: true);
+          },
+        ),
+    ];
+
+    final todayShared = draft.shared && draft.hasLevel;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        sorted(2, howRow),
+        const SizedBox(height: V3Space.md),
+        sorted(3, control),
+        sorted(4, chips),
+        if (partnerLine != null) ...[
+          const SizedBox(height: V3Space.sm),
+          sorted(
+            5,
+            Row(
+              key: V3MoodPage.partnerLineKey,
+              children: [
+                V3AvatarStack(
+                  people: [people.partner!],
+                  size: V3AvatarSize.s20,
+                ),
+                const SizedBox(width: V3Space.sm),
+                Expanded(
+                  child: Text(
+                    partnerLine,
+                    style: V3Text.small.copyWith(color: V3Colors.graphite),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: V3Space.lg),
+        sorted(
+          6,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('TODAY IN A LINE', style: caps),
+              ),
+              line,
+              if (attachments.isNotEmpty) ...[
+                const SizedBox(height: V3Space.sm),
+                _attachments(attachments, readOnly: readOnly),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: V3Space.lg),
+        sorted(
+          7,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('THREE GOOD THINGS', style: caps),
+              ),
+              ...goods,
+            ],
+          ),
+        ),
+        const SizedBox(height: V3Space.pickerSectionTop),
+        sorted(
+          8,
+          V3Section(
+            label: 'This week',
+            trailing: week.mostly == null
+                ? null
+                : Text(
+                    'Mostly ${moodLevelName(week.mostly!).toLowerCase()}',
+                    key: V3MoodPage.mostlyKey,
+                    style: V3Text.small.copyWith(color: V3Colors.graphite),
+                  ),
+          ),
+        ),
+        sorted(
+          9,
+          V3MoodWeekView(
+            week: week,
+            viewer: people.viewer,
+            partner: people.partner,
+            onOpenDay: readOnly
+                ? null
+                : (d) => unawaited(
+                    V3MoodPage.push(
+                      context,
+                      date: d,
+                      hasBottomNav: widget.hasBottomNav,
+                      onSelectNavPlace: widget.onSelectNavPlace,
+                    ),
+                  ),
+          ),
+        ),
+        if (showInsights) ...[
+          const SizedBox(height: V3Space.xs),
+          sorted(
+            10,
+            Align(
+              alignment: Alignment.centerRight,
+              child: _link(
+                key: V3MoodPage.insightsKey,
+                label: 'Mood insights',
+                onTap: () => unawaited(
+                  V3MoreComingPage.push(context, title: 'Mood insights'),
+                ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: V3Space.sm),
+        sorted(
+          11,
+          Text(
+            people.hasPartner
+                ? moodFootLine(todayShared: todayShared)
+                : moodFootLine(todayShared: false),
+            key: V3MoodPage.footKey,
+            style: V3Text.small.copyWith(color: V3Colors.graphite),
+          ),
+        ),
+      ],
+    );
+
+    return V3Scaffold(
+      key: V3MoodPage.pageKey,
+      controller: _scroll,
+      hasBottomNav: widget.hasBottomNav,
+      topPadding: _topPadding(context),
+      headerGap: V3Space.lg,
+      bottomBar: bottomBar,
+      header: header,
+      body: body,
+    );
+  }
+
+  /// The back chevron's centre sits where the frame has it (y 75).
+  double _topPadding(BuildContext context) =>
+      V3Scaffold.topPaddingFor(context) - V3Space.gridGap;
+
+  Widget _savedLine(
+    MoodDraft draft,
+    V3MoodPeople people, {
+    required bool readOnly,
+  }) {
+    final small = V3Text.small.copyWith(color: V3Colors.graphite);
+    if (!_exists && draft.isBlank) {
+      return Text('Saves as you go', key: V3MoodPage.savedKey, style: small);
+    }
+    final shared = draft.shared && draft.hasLevel;
+    final words = moodShareWords(
+      shared: shared,
+      partnerName: people.partnerName,
+    );
+    final canToggle = !readOnly && people.hasPartner && draft.hasLevel;
+    final share = Semantics(
+      button: canToggle,
+      label: shared
+          ? 'Shared with ${people.partnerName}'
+          : 'Only you can see this entry',
+      hint: canToggle
+          ? (shared ? 'Double tap to keep it to yourself' : null)
+          : null,
+      onTap: canToggle ? () => _toggleShare(people.partnerName) : null,
+      excludeSemantics: true,
+      child: V3MinTapArea(
+        child: GestureDetector(
+          key: V3MoodPage.shareKey,
+          behavior: HitTestBehavior.opaque,
+          onTap: canToggle ? () => _toggleShare(people.partnerName) : null,
+          child: Text(' · $words', style: small),
+        ),
+      ),
+    );
+    return Row(
+      key: V3MoodPage.savedKey,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!readOnly) ...[
+          V3Icons.of(
+            V3IconKey.tick,
+            size: V3Size.linkArrow,
+            color: V3Colors.goodTextOnBg,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(width: V3Space.xs),
+          Text(
+            'Saved',
+            style: V3Text.small.copyWith(color: V3Colors.goodTextOnBg),
+          ),
+        ],
+        Flexible(child: share),
+      ],
+    );
+  }
+
+  Widget _field({
+    required Key key,
+    required TextEditingController controller,
+    required String hint,
+    required String label,
+    required bool readOnly,
+    required ValueChanged<String> onChanged,
+    Widget? leading,
+    Widget? trailing,
+  }) => Container(
+    // 44 (rule 6) where the frame's rows are 39 apart.
+    constraints: const BoxConstraints(minHeight: V3Size.sectionHeight),
+    decoration: const BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: V3Colors.line, width: V3Size.hairline),
+      ),
+    ),
+    child: Row(
+      children: [
+        ?leading,
+        Expanded(
+          child: TextField(
+            key: key,
+            controller: controller,
+            readOnly: readOnly,
+            onChanged: readOnly ? null : onChanged,
+            minLines: 1,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            style: V3Text.secondary.copyWith(color: V3Colors.ink),
+            cursorColor: V3Colors.burnt,
+            decoration: InputDecoration(
+              isDense: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              hintText: readOnly ? null : hint,
+              hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
+              semanticCounterText: null,
+              labelText: null,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: V3Space.sheetTopPadding,
+              ),
+            ),
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+
+  Widget _iconButton({
+    required Key key,
+    required V3IconKey icon,
+    required String label,
+    required VoidCallback onTap,
+  }) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: InkResponse(
+      key: key,
+      onTap: onTap,
+      radius: V3Size.minTapTarget / 2,
+      child: SizedBox(
+        width: V3Size.minTapTarget * 3 / 4,
+        height: V3Size.minTapTarget,
+        child: Center(
+          child: V3Icons.of(
+            icon,
+            size: V3Size.navIcon,
+            color: V3Colors.graphite,
+            excludeFromSemantics: true,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _link({
+    required Key key,
+    required String label,
+    required VoidCallback onTap,
+  }) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: V3MinTapArea(
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: V3Text.small.copyWith(color: V3Colors.graphite)),
+            const SizedBox(width: V3Space.sm),
+            V3Icons.of(
+              V3IconKey.arrowRight,
+              size: V3Size.linkArrow,
+              color: V3Colors.graphite,
+              excludeFromSemantics: true,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// The photo and voice note on the line (never synced).
+  // NO-FRAME: Mood line attachments (a photo thumbnail and a voice note
+  // play / delete pill), built from the chip and icon-button patterns.
+  Widget _attachments(
+    List<LocalMoodAttachment> list, {
+    required bool readOnly,
+  }) {
+    final photo = list.where((a) => a.kind == 'photo').firstOrNull;
+    final voice = list.where((a) => a.kind == 'voice').firstOrNull;
+    return Wrap(
+      spacing: V3Space.sm,
+      runSpacing: V3Space.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (photo != null)
+          Row(
+            key: V3MoodPage.photoAttachmentKey,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                image: true,
+                label: 'Photo',
+                child: _Thumb(attachment: photo, root: _filesRoot),
+              ),
+              if (!readOnly)
+                _iconButton(
+                  key: V3MoodPage.removePhotoKey,
+                  icon: V3IconKey.close,
+                  label: 'Remove the photo',
+                  onTap: () => unawaited(_removeAttachment(photo)),
+                ),
+            ],
+          ),
+        if (voice != null)
+          Row(
+            key: V3MoodPage.voiceAttachmentKey,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              V3Chip(
+                key: V3MoodPage.playKey,
+                label: _playing == voice.id ? 'Stop' : 'Play voice note',
+                variant: V3ChipVariant.filter,
+                selected: _playing == voice.id,
+                onSelected: (_) => unawaited(_togglePlay(voice)),
+              ),
+              if (!readOnly)
+                _iconButton(
+                  key: V3MoodPage.deleteVoiceKey,
+                  icon: V3IconKey.close,
+                  label: 'Delete the voice note',
+                  onTap: () => unawaited(_removeAttachment(voice)),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  // --- day one (486:36124) --------------------------------------------------
+
+  Widget _dayOne(BuildContext context, Widget? bottomBar) {
+    final reminder = ref.watch(v3MoodReminderProvider).value;
+    return V3Scaffold(
+      key: V3MoodPage.pageKey,
+      controller: _scroll,
+      hasBottomNav: widget.hasBottomNav,
+      topPadding: V3Scaffold.topPaddingFor(context),
+      headerGap: V3Space.md,
+      bottomBar: bottomBar,
+      header: Semantics(
+        header: true,
+        child: Text(
+          'Mood',
+          style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+        ),
+      ),
+      body: Column(
+        key: V3MoodPage.dayOneKey,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: V3Space.md),
+          // PHASE 9: mood illustration (486:36124) in place of this line
+          // icon; the slot keeps the illustration's height.
+          SizedBox(
+            height: V3Size.illustrationMedium,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: V3Icons.of(
+                V3IconKey.smile,
+                size: V3Size.illustrationSmall,
+                color: V3Colors.ink,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+          const SizedBox(height: V3Space.pageMargin),
+          Semantics(
+            header: true,
+            child: Text(
+              'How was today?',
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.navPadding),
+          Text(
+            'A face, a few words, three good things. Only you two see this.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.pickerSectionTop),
+          Semantics(
+            header: true,
+            child: Text(
+              'START HERE',
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            ),
+          ),
+          const SizedBox(height: V3Space.gridGap),
+          V3StepCard(
+            key: V3MoodPage.checkInKey,
+            title: 'Check in tonight',
+            subtitle: 'Takes a minute before bed.',
+            step: '01',
+            icon: V3IconKey.smile,
+            onTap: () => setState(() => _started = true),
+          ),
+          const SizedBox(height: V3Space.sheetTopPadding),
+          V3StepCard(
+            key: V3MoodPage.reminderKey,
+            title: 'Set a reminder',
+            subtitle: '9:30 PM works for most.',
+            step: '02',
+            // PHASE 9: the alarm-clock illustration.
+            icon: V3IconKey.clock,
+            onTap: () => unawaited(_setReminder(reminder)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setReminder(int? before) async {
+    await ref
+        .read(v3MoodReminderProvider.notifier)
+        .set(kMoodReminderDefaultMinutes);
+    if (!mounted) return;
+    _toast(
+      'Reminder set',
+      onUndo: () =>
+          unawaited(ref.read(v3MoodReminderProvider.notifier).set(before)),
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  final LocalMoodAttachment attachment;
+  final MoreFilesRoot root;
+  const _Thumb({required this.attachment, required this.root});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Directory?>(
+    future: root(),
+    builder: (context, snap) {
+      final dir = snap.data;
+      final rel = safeMoreRelativePath(attachment.localPath);
+      final size = V3Size.minTapTarget;
+      final placeholder = Container(
+        width: size,
+        height: size,
+        decoration: CoveShape.decoration(
+          V3Radius.iconPlate,
+          color: V3Colors.mist,
+          smoothing: V3Radius.smoothing,
+        ),
+        alignment: Alignment.center,
+        child: V3Icons.of(
+          V3IconKey.image,
+          size: V3Size.navIcon,
+          color: V3Colors.graphite,
+          excludeFromSemantics: true,
+        ),
+      );
+      if (dir == null || rel == null) return placeholder;
+      return CoveShape.clip(
+        V3Radius.iconPlate,
+        smoothing: V3Radius.smoothing,
+        Image.file(
+          moreFileAt(dir, rel),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+          errorBuilder: (_, _, _) => placeholder,
+        ),
+      );
+    },
+  );
+}

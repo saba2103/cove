@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/shape/cove_shape.dart';
 import '../../add/v3_inline_mono_text.dart';
 import '../../../sync/db/app_database.dart';
+import '../../more/mood/v3_mood_page.dart';
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
@@ -29,9 +30,9 @@ import 'habit_sticks.dart';
 import 'v3_habit_form.dart';
 import 'v3_habit_sticks_page.dart';
 
-/// The "End of day" row ("How was today? Three good things") opens Mood,
-/// which is Phase 8. Hidden until then (`V3.7k` item 2).
-const bool kHabitsShowEndOfDay = false;
+/// The "End of day" row ("How was today? Three good things") opens Mood
+/// (`V3.8e` item 9; hidden by `V3.7k` until Mood shipped).
+const bool kHabitsShowEndOfDay = true;
 
 /// Opens Add habit, or Edit habit over [existing] (`V3.7l`).
 Future<void> openAddHabit(BuildContext context, {LocalHabit? existing}) =>
@@ -55,6 +56,9 @@ class V3HabitsPage extends ConsumerStatefulWidget {
   static const ValueKey<String> bestKey = ValueKey<String>('v3_habits_best');
   static const ValueKey<String> leftKey = ValueKey<String>('v3_habits_left');
   static const ValueKey<String> restKey = ValueKey<String>('v3_habits_rest');
+  static const ValueKey<String> endOfDayKey = ValueKey<String>(
+    'v3_habits_end_of_day',
+  );
   static const ValueKey<String> emptyKey = ValueKey<String>('v3_habits_empty');
   static const ValueKey<String> emptyAddKey = ValueKey<String>(
     'v3_habits_empty_add',
@@ -456,6 +460,16 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
               onOpen: onOpen,
             ),
           ),
+        if (kHabitsShowEndOfDay && !viewingPartner) ...[
+          const SizedBox(height: V3Space.lg),
+          _sorted(
+            19,
+            _EndOfDayRow(
+              key: V3HabitsPage.endOfDayKey,
+              onTap: () => unawaited(V3MoodPage.push(context)),
+            ),
+          ),
+        ],
         if (data.stopped.isNotEmpty) ...[
           const SizedBox(height: V3Space.xl),
           _sorted(
@@ -596,6 +610,74 @@ class _LeftLine extends StatelessWidget {
       style: rest,
     );
   }
+}
+
+/// "End of day" (486:32157): opens Mood (`V3.8e`).
+class _EndOfDayRow extends StatelessWidget {
+  final VoidCallback onTap;
+  const _EndOfDayRow({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'End of day. How was today? Three good things',
+    excludeSemantics: true,
+    onTap: onTap,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: V3Colors.line)),
+        ),
+        padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+        constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+        child: Row(
+          children: [
+            Container(
+              width: V3Size.iconPlate,
+              height: V3Size.iconPlate,
+              decoration: CoveShape.decoration(
+                V3Radius.iconPlate,
+                color: V3Colors.paper,
+                smoothing: V3Radius.smoothing,
+              ),
+              alignment: Alignment.center,
+              child: V3Icons.of(
+                V3IconKey.smile,
+                size: V3Size.navIcon,
+                color: V3Colors.ink,
+                excludeFromSemantics: true,
+              ),
+            ),
+            const SizedBox(width: V3Space.gridGap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'End of day',
+                    style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+                  ),
+                  const SizedBox(height: V3Space.xxs),
+                  Text(
+                    'How was today? Three good things',
+                    style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                  ),
+                ],
+              ),
+            ),
+            V3Icons.of(
+              V3IconKey.chevronRight,
+              size: V3Size.chevron,
+              color: V3Colors.graphite,
+              excludeFromSemantics: true,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// "One miss is fine" (486:32157).

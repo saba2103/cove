@@ -19,6 +19,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'more_page_providers.dart';
+import 'mood/v3_mood_page.dart';
 import 'v3_todo_page.dart';
 
 /// The pages behind the More cards (`V3.8b` item 2).
@@ -58,6 +59,7 @@ class V3MorePage extends ConsumerWidget {
   /// Shipped doors (`V3.8c` to `V3.8j` add theirs here).
   static const Set<V3MoreDoor> shippedDoors = {
     V3MoreDoor.todo,
+    V3MoreDoor.mood,
     V3MoreDoor.accounts,
   };
 
@@ -86,6 +88,12 @@ class V3MorePage extends ConsumerWidget {
     if (door == V3MoreDoor.todo) {
       unawaited(
         V3TodoPage.push(context, onSelectNavPlace: onSelectNavPlace),
+      );
+      return;
+    }
+    if (door == V3MoreDoor.mood) {
+      unawaited(
+        V3MoodPage.push(context, onSelectNavPlace: onSelectNavPlace),
       );
       return;
     }

@@ -7,6 +7,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8e`): Mood, the check-in; End of day on (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Mood opens from its More card and from "End of day" at the foot of the Habits page. Pick one of five faces (Low, Meh, Okay, Good, Great) or slide the ruler under them; pick feelings; write today in a line; add up to three good things. Everything saves as you type; there is no Save button.
+    - A new entry is just yours. Tap "only you" next to Saved to share the whole entry with your partner, and tap again (or Undo) to take it back. The foot of the page says who can see it.
+    - When your partner shared today, a line says how they felt ("Ancy felt calm and grateful today."). "This week" shows both of you as seven dots with the day's level for screen readers, "Not shared" for days your partner kept to themselves, and what the week mostly was. Tap one of your past days to read it.
+    - Add a photo or a voice note (up to 60 seconds) to the line. Both stay on this phone; the camera and microphone are asked for only when you tap them.
+    - Day one: "Check in tonight" and "Set a reminder" (9:30 PM). The reminder only ever says "How was today?".
+  - *Under the Hood*:
+    - `lib/v3/more/mood/` (page, faces and ruler control, week view, photo and voice sheets, maths, providers, reminder). `V3MorePage.shippedDoors` includes Mood. `V3StepCard` (from the To-do page) is shared, takes an icon and renders digits in Space Mono Cove.
+    - Writes go through `MoreWriter`: private entries straight to the database, shared ones as `mood_entry_saved`, made-private as `mood_entry_withdrawn`. Attachments are local rows and files only. `kMoodNoLevel` (0) marks words saved before a face; never shared.
+    - `NotificationService.scheduleMoodReminder` / `cancelMoodReminder`, `composeMoodReminder`; synced on resume from `V3Shell`.
+    - New packages: `record` (BSD-3) and `audioplayers` (MIT). Android: `RECORD_AUDIO`, `CAMERA`. New icons `image`, `mic` (from the handoff). New tokens `mood.low..great`.
+    - `kHabitsShowEndOfDay` is true; the V3.7 test that hid the row now checks it opens Mood. Habits goldens updated for the row.
+    - Tests: `test/v3/v3_mood_test.dart` (maths, five states, save as you go, face and slider, sharing and Undo, week dots, empty week, past day, photo, voice, reminder, privacy, 200% text, 320 wide, reduce motion); goldens `test/golden/v3_mood_golden_test.dart` (the frame, a private day and day one at 393 and 320, 1x and 2x). Notes in [`MORE_V3.md`](./MORE_V3.md).
+
 - **Phase 8 (`V3.8d`): Add a to-do, to-dos in Fill the gaps (`Dec 4, 2026`)**:
   - *Outcome*:
     - "Add a to-do" is a small sheet: type it, pick the list (General, your lists, or "+ New list" named right there) and tap Add. It opens from the + picker's To-do tile, the + on the To-do page (on that list) and Home's To-do widget, and starts on the list you chose last on this phone.

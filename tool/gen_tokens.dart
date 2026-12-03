@@ -197,6 +197,14 @@ void _generateV3Tokens() {
     b.writeln('    $rk,');
   }
   b.writeln('  ];');
+  emitColorGroup('mood', prefix: 'mood');
+  b.writeln(
+      '  /// Mood levels 1 to 5 (Low, Meh, Okay, Good, Great), in order.');
+  b.writeln('  static const List<Color> moodLevels = [');
+  for (final mk in (j['mood'] as Map).keys.cast<String>()) {
+    b.writeln('    mood${_cap(mk)},');
+  }
+  b.writeln('  ];');
   b.writeln('}\n');
 
   void v3Scale(String cls, String grp) {

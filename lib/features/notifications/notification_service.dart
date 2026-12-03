@@ -20,6 +20,7 @@ import '../../v3/savings/saving_maths.dart';
 import '../../v3/savings/saving_models.dart';
 import '../../v3/savings/saving_put_in.dart';
 import '../../v3/savings/saving_reminders.dart';
+import '../../v3/more/mood/mood_reminder.dart' show kMoodReminderTag;
 import '../../v3/time/habits/habit_reminders.dart';
 import '../../v3/time/routines/routine_reminders.dart';
 import '../profile/preferences_controller.dart';
@@ -1301,6 +1302,40 @@ class NotificationService {
         debugPrint('[NotificationService] Error scheduling habit reminder: $e');
       }
     }
+  }
+
+  /// Schedules this phone's Mood check-in reminder at [at] (`V3.8e`),
+  /// replacing the one before. Its words are fixed ("How was today?") and its
+  /// tap payload is empty: no mood content ever reaches a notification.
+  Future<RenderedNotification?> scheduleMoodReminder({
+    required DateTime at,
+    String homeId = '',
+  }) async {
+    if (kIsWeb) return null;
+    try {
+      return await pipeline.scheduleLocalReminder(
+        copy: composeMoodReminder(homeId: homeId),
+        scheduledAt: at.toLocal(),
+        idOverride: kMoodReminderTag.hashCode & 0x7fffffff,
+        tag: kMoodReminderTag,
+        color: CoveTokens.light.accentFill,
+        payload: const <String, dynamic>{'open': 'mood'},
+      );
+    } catch (_) {
+      debugPrint('[NotificationService] Mood reminder not scheduled');
+      return null;
+    }
+  }
+
+  /// Cancels the Mood check-in reminder (`V3.8e`).
+  Future<void> cancelMoodReminder() async {
+    if (kIsWeb) return;
+    try {
+      await _sink.cancel(
+        id: kMoodReminderTag.hashCode & 0x7fffffff,
+        tag: kMoodReminderTag,
+      );
+    } catch (_) {}
   }
 
   /// Cancels the SIP-day, "Not yet" and "1 day before" reminders for one

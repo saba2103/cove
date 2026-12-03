@@ -1217,6 +1217,17 @@ NotificationCopy composeHabitReminder({
   );
 }
 
+/// The Mood check-in reminder (`V3.8e`, handoff 04-states-and-reminders:
+/// "End of day (set time, default 9:30 PM) · How was today? · each person").
+/// It never carries anything from a mood entry: the words are fixed.
+NotificationCopy composeMoodReminder({String homeId = ''}) => NotificationCopy(
+  title: 'End of day',
+  body: 'How was today?',
+  groupKey: NotificationModule.habits,
+  homeId: homeId,
+  eventType: 'mood_reminder',
+);
+
 NotificationCopy composeMonthReportReadyNotification({
   required String monthName,
   String homeName = 'Home',

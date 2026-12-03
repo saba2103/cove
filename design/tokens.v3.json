@@ -74,6 +74,14 @@
     "ramp9": {"$type":"color","$value":"#cbddb2","$description":"Savings ramp step 9 — palest green wash (1.18:1 on bg)."}
   },
 
+  "mood": {
+    "low":   {"$type":"color","$value":"#c75a55","$description":"Mood level 1, Low (handoff mood.low). Mood marks only, never text; every mood mark also carries its level word."},
+    "meh":   {"$type":"color","$value":"#c9846a","$description":"Mood level 2, Meh (handoff mood.meh). Mood marks only, never text."},
+    "okay":  {"$type":"color","$value":"#c2ae84","$description":"Mood level 3, Okay (handoff mood.okay, 1.6:1 on bg). Decorative fill only; the mark carries the word Okay."},
+    "good":  {"$type":"color","$value":"#56933a","$description":"Mood level 4, Good (handoff mood.good, same as status.good, 3.04:1 on bg)."},
+    "great": {"$type":"color","$value":"#647f22","$description":"Mood level 5, Great (handoff mood.great)."}
+  },
+
   "radius": {
     "growthBar":     {"$type":"dimension","$value":"1dp","$description":"Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809)."},
     "swatch":        {"$type":"dimension","$value":"3dp","$description":"12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843)."},

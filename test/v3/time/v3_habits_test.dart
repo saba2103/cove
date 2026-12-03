@@ -4,6 +4,9 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
+import 'package:cove/v3/more/mood/mood_providers.dart';
+import 'package:cove/v3/time/calendar/calendar_day_data.dart' show V3CalendarWho;
+import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/time/habit_maths.dart';
 import 'package:cove/v3/time/habits/habit_marks.dart';
@@ -594,11 +597,63 @@ void main() {
     });
   });
 
-  testWidgets('the End of day row is hidden until Phase 8', (tester) async {
-    expect(kHabitsShowEndOfDay, isFalse);
-    await _pump(tester);
-    expect(find.text('End of day'), findsNothing);
-    expect(_text('How was today? Three good things'), findsNothing);
+  testWidgets('the End of day row is on and opens Mood (V3.8e)', (
+    tester,
+  ) async {
+    expect(kHabitsShowEndOfDay, isTrue);
+    tester.view
+      ..physicalSize = const Size(411, 2400) * 2
+      ..devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await withClock(Clock.fixed(kTimePageNow), () async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...habitsOverrides(),
+            v3MoodEntriesProvider.overrideWithValue(
+              const AsyncData<List<LocalMoodEntry>>([]),
+            ),
+            v3MoodGoodThingsProvider.overrideWith(
+              (ref, id) => Stream.value(const <LocalGoodThing>[]),
+            ),
+            v3MoodAttachmentsProvider.overrideWith(
+              (ref, id) => Stream.value(const <LocalMoodAttachment>[]),
+            ),
+            v3MoodPeopleProvider.overrideWithValue(
+              const V3MoodPeople(
+                viewerId: kYou,
+                partnerId: null,
+                viewer: V3AvatarPerson(name: 'Saba'),
+                partner: null,
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: V3HabitsPage(hasBottomNav: false)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    expect(find.byKey(V3HabitsPage.endOfDayKey), findsOneWidget);
+    expect(find.text('End of day'), findsOneWidget);
+    expect(_text('How was today? Three good things'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('End of day. How was today? Three good things'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(V3HabitsPage.endOfDayKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(V3MoodPage), findsOneWidget);
+  });
+
+  testWidgets('End of day is not on Ancy\'s view', (tester) async {
+    await _pump(
+      tester,
+      home: const V3HabitsPage(
+        hasBottomNav: false,
+        initialWho: V3CalendarWho.partner,
+      ),
+    );
+    expect(find.byKey(V3HabitsPage.endOfDayKey), findsNothing);
   });
 
   testWidgets('One miss is fine opens the plain page', (tester) async {

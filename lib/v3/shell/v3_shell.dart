@@ -8,6 +8,7 @@ import '../commitments/commitment_providers.dart';
 import '../home/v3_home.dart';
 import '../home/v3_home_payday_reminder.dart';
 import '../money/v3_money_page.dart';
+import '../more/mood/mood_reminder.dart' show syncMoodReminderFromWidget;
 import '../more/v3_more_page.dart';
 import '../reports/report_providers.dart';
 import '../reports/v3_month_report_sheet.dart';
@@ -109,6 +110,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
       syncActiveHomeSavingReminders(ref);
       syncActiveHomeRoutineReminders(ref);
       syncActiveHomeHabitReminders(ref);
+      syncMoodReminderFromWidget(ref);
       syncPaydayGiveItAJobReminder(ref);
     }
   }

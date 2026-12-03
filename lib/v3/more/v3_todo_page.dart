@@ -1134,7 +1134,7 @@ class _V3TodoDayOne extends StatelessWidget {
         ),
       ),
       const SizedBox(height: V3Space.gridGap),
-      _V3TodoStepCard(
+      V3StepCard(
         key: V3TodoPage.dayOneStepKey(1),
         title: 'Add a to-do',
         subtitle: 'Type it, press enter. Done.',
@@ -1142,7 +1142,7 @@ class _V3TodoDayOne extends StatelessWidget {
         onTap: onAddTodo,
       ),
       const SizedBox(height: V3Space.sheetTopPadding),
-      _V3TodoStepCard(
+      V3StepCard(
         key: V3TodoPage.dayOneStepKey(2),
         title: 'Start a list',
         subtitle: 'Groceries, Goa packing.',
@@ -1154,25 +1154,31 @@ class _V3TodoDayOne extends StatelessWidget {
 }
 
 /// A day-one start row (the Accounts and cards step card, V3.5e).
-class _V3TodoStepCard extends StatelessWidget {
+/// A numbered "START HERE" card of a Day one page (To-do 486:36075, Mood
+/// 486:36124).
+class V3StepCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final String step;
   final VoidCallback onTap;
 
-  const _V3TodoStepCard({
+  /// The line icon in the illustration's place (Phase 9 ships the art).
+  final V3IconKey icon;
+
+  const V3StepCard({
     super.key,
     required this.title,
     required this.subtitle,
     required this.step,
     required this.onTap,
+    this.icon = V3IconKey.tasks,
   });
 
   @override
   Widget build(BuildContext context) {
     final stacked = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
     // PHASE 9: small to-do illustration in place of this line icon.
-    final icon = Container(
+    final plate = Container(
       width: V3Size.primaryIcon,
       height: V3Size.primaryIcon,
       decoration: CoveShape.decoration(
@@ -1182,7 +1188,7 @@ class _V3TodoStepCard extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: V3Icons.of(
-        V3IconKey.tasks,
+        icon,
         size: V3Size.fabIcon,
         color: V3Colors.ink,
         excludeFromSemantics: true,
@@ -1201,7 +1207,14 @@ class _V3TodoStepCard extends StatelessWidget {
       children: [
         Text(title, style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
         const SizedBox(height: V3Space.xxs),
-        Text(subtitle, style: V3Text.small.copyWith(color: V3Colors.graphite)),
+        V3InlineMonoText(
+          text: subtitle,
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoSmall.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
+        ),
       ],
     );
     return V3WidgetCard(
@@ -1214,14 +1227,14 @@ class _V3TodoStepCard extends StatelessWidget {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [icon, const Spacer(), badge]),
+                  Row(children: [plate, const Spacer(), badge]),
                   const SizedBox(height: V3Space.sm),
                   words,
                 ],
               )
             : Row(
                 children: [
-                  icon,
+                  plate,
                   const SizedBox(width: V3Space.cardPadding),
                   Expanded(child: words),
                   const SizedBox(width: V3Space.sm),

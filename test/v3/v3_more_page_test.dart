@@ -318,7 +318,6 @@ void main() {
     ) async {
       await _pump(tester, _overrides(accounts: V3AccountFixtures.today()));
       for (final door in [
-        V3MoreDoor.mood,
         V3MoreDoor.documents,
       ]) {
         await tester.tap(find.byKey(V3MorePage.doorKey(door)));
