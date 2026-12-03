@@ -1,0 +1,77 @@
+{
+  "doc": "product/PROMPTS-V3-PHASE6.md",
+  "docs": [
+    "product/PROMPTS-V3-PHASE6.md",
+    "product/PROMPTS-V3-PHASE5.md",
+    "product/PROMPTS-V3-PHASE4.md",
+    "product/PROMPTS-V3-PHASE3.md",
+    "product/PROMPTS-V3-PHASE2.md",
+    "product/PROMPTS-V3-PHASE0-1.md"
+  ],
+  "branch": "feature/v3",
+  "allow_dirty": [
+    "product/PROMPTS-V3-PHASE0-1.md",
+    "product/PROMPTS-V3-PHASE2.md",
+    "product/queue.json",
+    "tool/run_queue.py",
+    "docs/figma-v3/",
+    "product/PROMPTS-V3-PHASE3.md",
+    "product/PROMPTS-V3-PHASE4.md",
+    "product/PROMPTS-V3-PHASE5.md",
+    "product/PROMPTS-V3-PHASE6.md",
+    "tool/figma-mcp.json"
+  ],
+  "items": [
+    {
+      "id": "V3.6a",
+      "title": "Savings data: schema v19",
+      "needs_figma": false
+    },
+    {
+      "id": "V3.6b",
+      "title": "Savings maths",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6c",
+      "title": "Add a saving, add a goal, new kinds",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6d",
+      "title": "The Savings page",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6e",
+      "title": "A goal up close and one kind up close",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6f",
+      "title": "Did you put it in, missed saving, update values",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6g",
+      "title": "Bring in what you have",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6h",
+      "title": "Celebrations: goal reached and fund full",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6i",
+      "title": "Switch on what Phases 3 to 5 hid",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.6j",
+      "title": "Phase 6 hardening and alpha 6 release",
+      "needs_figma": true,
+      "pause_after": true
+    }
+  ]
+}
