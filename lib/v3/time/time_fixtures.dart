@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show immutable;
 
 import '../../sync/db/app_database.dart';
 import '../commitments/commitment_fixtures.dart';
+import 'time_page_data.dart' show V3TimeSources;
 
 /// Deterministic Time data for Phase 7 (`V3.7a` item 9), shaped like the
 /// frames: Calendar Day (486:26393), Routines (486:31291), Habits (486:32157),
@@ -437,6 +438,19 @@ class V3TimeFixture {
       bills: bills,
     );
   }
+
+  /// The rows the Time page reads (`V3.7c`).
+  V3TimeSources toSources() => V3TimeSources(
+        plans: plans,
+        routines: routines,
+        routineEvents: routineEvents,
+        ticks: ticks,
+        skips: skips,
+        ownerOverrides: ownerOverrides,
+        habits: habits,
+        checkins: checkins,
+        restDays: restDays,
+      );
 
   /// Writes every record into [db] (a test helper; the home row is not added).
   Future<void> seed(AppDatabase db) => db.batch((b) {

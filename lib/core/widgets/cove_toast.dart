@@ -13,11 +13,16 @@ class CoveToastEntry {
   final VoidCallback? onUndo;
   final VoidCallback? onMessageTap;
 
+  /// Overrides the default auto-dismiss time (v3 Time's routine tick keeps
+  /// its Undo for 5 seconds, `V3.7c`). Accessible navigation still extends it.
+  final Duration? duration;
+
   const CoveToastEntry({
     required this.message,
     this.undoLabel = 'Undo',
     this.onUndo,
     this.onMessageTap,
+    this.duration,
   });
 }
 

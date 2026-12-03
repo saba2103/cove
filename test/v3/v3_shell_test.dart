@@ -11,6 +11,7 @@ import 'package:cove/features/app_shell.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/calendar/calendar_screen.dart';
+import 'package:cove/v3/time/v3_time_page.dart';
 import 'package:cove/features/changelog/changelog_models.dart';
 import 'package:cove/features/expenses/expenses_screen.dart';
 import 'package:cove/features/habits/habits_screen.dart';
@@ -630,10 +631,11 @@ void main() {
           equals(Brightness.light),
         );
 
-        // 3. Time -> CalendarScreen (light mode).
+        // 3. Time -> V3TimePage (V3.7c).
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.time)));
         await tester.pumpAndSettle();
-        expect(find.byType(CalendarScreen), findsOneWidget);
+        expect(find.byType(V3TimePage), findsOneWidget);
+        expect(find.byType(CalendarScreen), findsNothing);
 
         // 4. More -> ProfileScreen (light mode).
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.more)));
@@ -851,12 +853,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ActivityScreen), findsOneWidget);
 
-        // Widget URI: cove://widget/arc -> CalendarScreen
+        // Widget URI: cove://widget/arc -> the Time page (V3.7c)
         fakeBridge.clickController.add(Uri.parse('cove://widget/arc'));
         await tester.pump();
         await tester.pumpAndSettle();
         expect(find.byType(ActivityScreen), findsNothing);
-        expect(find.byType(CalendarScreen), findsOneWidget);
+        expect(find.byType(V3TimePage), findsOneWidget);
 
         // Widget URI: cove://widget/sheet?kind=routine -> RoutineScreen
         fakeBridge.clickController.add(

@@ -46,12 +46,13 @@ class V3Toast extends StatefulWidget {
     required bool hasUndo,
     required bool accessibleNavigation,
     required bool hasFocus,
+    Duration? requested,
   }) {
     if (hasUndo && hasFocus) return null;
     if (hasUndo && accessibleNavigation) {
       return CoveToast.kAccessibleUndoDuration;
     }
-    return V3Motion.toast;
+    return requested ?? V3Motion.toast;
   }
 
   @override
@@ -317,6 +318,7 @@ class V3ToastHostState extends State<V3ToastHost> {
       hasUndo: entry.onUndo != null,
       accessibleNavigation: accessible,
       hasFocus: _hasFocus,
+      requested: entry.duration,
     );
     if (duration != null) {
       _timer = Timer(duration, dismiss);

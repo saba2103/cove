@@ -69,6 +69,9 @@ abstract final class V3Text {
   static const TextStyle monoAmountInput = V3TypeTokens.monoAmountInput;
 
   /// Standard Row trailing amount — SpaceMonoCove Regular `17/20`, `-2%` tracking (`486:7986`).
+  /// Time page next-up clock — SpaceMonoCove Regular `60`, tracking `-6%`.
+  static const TextStyle monoClock = V3TypeTokens.monoClock;
+
   static const TextStyle monoAmount = V3TypeTokens.monoAmount;
 
   /// Compact Spends ranked/stat amounts — SpaceMonoCove SemiBold `15/20`, `-2%` tracking (`486:8511`).
@@ -98,6 +101,7 @@ abstract final class V3Text {
     'monoCard': monoCard,
     'monoBig': monoBig,
     'monoAmountInput': monoAmountInput,
+    'monoClock': monoClock,
     'monoAmount': monoAmount,
     'monoRow': monoRow,
     'monoCaps': monoCaps,

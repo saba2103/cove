@@ -64,3 +64,12 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
   - Till it sticks: due days kept (not in a row), day habits only. "Habit sticks" shows on the day kept reaches 66.
   - Every habit kept: days on which every due day habit of yours was kept, or a rest day; days with none due are skipped. Week habits are left out.
   - Month grid: all, most (at least half), some (less than half), none, rest, no habits, future.
+
+## The Time page (`V3.7c`)
+- **Next up** is the next timed plan today that has not started, for either of you. With none left today it is the first timed plan in the next 60 days, labelled with its day ("Fri 23") in graphite, not burnt. All-day plans and big days are never Next up; the Calendar row names the next big day within a week.
+- **The strip** has one tick per 15 minutes from 6 AM to 11 PM (69 ticks, as the prototype). A tick is a plan if a plan for either of you covers it, a routine if a routine does, free together if it is inside a free window from the shared rule, otherwise quiet. Ticks before now are dimmed by the strip.
+- **The sentence** names each window's start: none "No free time together today." (no frame), one "Free together at 8:00.", two "… at 8:00 and 9:30.", more "… at 6:00, 7:30, 8:45 and 9:30.".
+- **Routines today** lists today's routines that nobody has ticked, by time (skipped ones are gone; "Just tonight" changes the owner shown). "N done earlier" counts those ticked today.
+- **The tick** writes `LocalRoutineTicks` for today with the tapper as the member, whoever owns the job. The row leaves at once; Undo (5 seconds) clears that same tick.
+- **The rows:** "N plans today" counts every plan today, all-day ones included; "N jobs at home" counts active routine jobs; Habits shows what is left for you today and your every-habit streak, "All done today" when nothing is left, "Start your first habit" with none.
+- **Day one** is no plans, no active routines and no habits.

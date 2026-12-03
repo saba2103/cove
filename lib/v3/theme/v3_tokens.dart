@@ -516,6 +516,15 @@ abstract final class V3TypeTokens {
     letterSpacing: -3.2,
     fontFeatures: [FontFeature.tabularFigures()],
   );
+  /// Time page next-up clock (SpaceMonoCove Regular 60/60, tracking -6%; 486:26286, prototype .w2-clock).
+  static const TextStyle monoClock = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 60.0,
+    fontWeight: FontWeight.w400,
+    height: 1.0,
+    letterSpacing: -3.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
   /// Standard Row trailing amount (SpaceMonoCove Regular 17/20, -2% tracking; 486:7986, 486:13524, handoff rowAmount).
   static const TextStyle monoAmount = TextStyle(
     fontFamily: 'SpaceMonoCove',

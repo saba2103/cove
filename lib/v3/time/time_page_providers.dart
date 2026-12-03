@@ -1,0 +1,267 @@
+import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/auth/auth_controller.dart';
+import '../../features/profile/partner_profile_controller.dart';
+import '../../sync/db/app_database.dart';
+import '../../sync/db/local_state_store_impl.dart';
+import '../../sync/local_state_store.dart';
+import '../../sync/providers/active_home_provider.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import '../home/home_headline.dart'
+    show homeClockNowProvider, homeTimeZoneOffsetProvider;
+import 'time_data.dart';
+import 'time_occurrences.dart';
+import 'time_page_data.dart';
+
+// Providers and the one write of the Time front page (`V3.7c`).
+
+Stream<List<T>> _watchHome<T>(
+  Ref ref,
+  Stream<List<T>> Function(AppDatabase db, String homeId) watch,
+) {
+  final homeId = ref.watch(activeHomeIdProvider);
+  if (homeId == null || homeId.isEmpty) return Stream.value(<T>[]);
+  return watch(ref.watch(appDatabaseProvider), homeId);
+}
+
+final v3TimeRoutinesProvider = StreamProvider<List<LocalRoutine>>(
+  (ref) => _watchHome(ref, (db, h) => db.watchRoutines(h)),
+);
+
+final v3TimeRoutineEventsProvider = StreamProvider<List<LocalRoutineEvent>>(
+  (ref) => _watchHome(ref, (db, h) => db.watchAllRoutineEvents(h)),
+);
+
+final v3TimeRoutineTicksProvider = StreamProvider<List<LocalRoutineTick>>(
+  (ref) => _watchHome(
+    ref,
+    (db, h) => (db.select(
+      db.localRoutineTicks,
+    )..where((t) => t.homeId.equals(h))).watch(),
+  ),
+);
+
+final v3TimeRoutineSkipsProvider = StreamProvider<List<LocalRoutineSkip>>(
+  (ref) => _watchHome(
+    ref,
+    (db, h) => (db.select(
+      db.localRoutineSkips,
+    )..where((t) => t.homeId.equals(h))).watch(),
+  ),
+);
+
+final v3TimeOwnerOverridesProvider =
+    StreamProvider<List<LocalRoutineOwnerOverride>>(
+      (ref) => _watchHome(
+        ref,
+        (db, h) => (db.select(
+          db.localRoutineOwnerOverrides,
+        )..where((t) => t.homeId.equals(h))).watch(),
+      ),
+    );
+
+final v3TimeRestDaysProvider = StreamProvider<List<LocalHabitRestDay>>(
+  (ref) => _watchHome(
+    ref,
+    (db, h) => (db.select(
+      db.localHabitRestDays,
+    )..where((t) => t.homeId.equals(h))).watch(),
+  ),
+);
+
+/// Every row the page reads, loading until all have arrived, an error if any
+/// stream fails. Tests override this with a fixture.
+final v3TimeSourcesProvider = Provider<AsyncValue<V3TimeSources>>((ref) {
+  final parts = <AsyncValue<List<Object?>>>[
+    ref.watch(activeHomeCalendarEventsProvider),
+    ref.watch(v3TimeRoutinesProvider),
+    ref.watch(v3TimeRoutineEventsProvider),
+    ref.watch(v3TimeRoutineTicksProvider),
+    ref.watch(v3TimeRoutineSkipsProvider),
+    ref.watch(v3TimeOwnerOverridesProvider),
+    ref.watch(activeHomeHabitsProvider),
+    ref.watch(activeHomeAllHabitCheckinsProvider),
+    ref.watch(v3TimeRestDaysProvider),
+  ];
+  for (final p in parts) {
+    if (p.hasError) return AsyncValue.error(p.error!, p.stackTrace!);
+  }
+  if (parts.any((p) => !p.hasValue)) return const AsyncValue.loading();
+  List<T> v<T>(int i) => parts[i].value!.cast<T>();
+  return AsyncValue.data(
+    V3TimeSources(
+      plans: v<LocalCalendarEvent>(0),
+      routines: v<LocalRoutine>(1),
+      routineEvents: v<LocalRoutineEvent>(2),
+      ticks: v<LocalRoutineTick>(3),
+      skips: v<LocalRoutineSkip>(4),
+      ownerOverrides: v<LocalRoutineOwnerOverride>(5),
+      habits: v<LocalHabit>(6),
+      checkins: v<LocalHabitCheckin>(7),
+      restDays: v<LocalHabitRestDay>(8),
+    ),
+  );
+});
+
+/// You and your partner, for the owner words and the tick.
+final v3TimePeopleProvider = Provider<V3TimePeople>((ref) {
+  final me = ref.watch(authProvider).value?.id ?? 'local_user';
+  final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+  final partner = ref.watch(partnerProfileProvider);
+  final name = partner.displayName.trim();
+  return V3TimePeople(
+    viewerId: me,
+    partnerId: hasPartner ? partner.userId : null,
+    partnerName: hasPartner && name.isNotEmpty ? name : null,
+  );
+});
+
+/// The page, from the sources.
+final v3TimePageDataProvider = Provider<AsyncValue<V3TimePageData>>((ref) {
+  final sources = ref.watch(v3TimeSourcesProvider);
+  final people = ref.watch(v3TimePeopleProvider);
+  final wall = ref.watch(homeClockNowProvider);
+  final offset = ref.watch(homeTimeZoneOffsetProvider);
+  final instant = offset == null ? wall : wall.subtract(offset);
+  final zone = offset == null
+      ? CoveTimeZone.device
+      : CoveTimeZone.fixed(offset);
+  return sources.whenData(
+    (s) =>
+        computeTimePage(sources: s, people: people, now: instant, zone: zone),
+  );
+});
+
+typedef V3TimeEmitFn =
+    Future<void> Function({
+      required String eventType,
+      required Map<String, dynamic> payload,
+      String? targetHomeId,
+    });
+
+/// Writes "Done for today" on a routine (`LocalRoutineTicks`).
+///
+/// The tick is always attributed to the person who tapped: ticking Ancy's or
+/// an unowned job records that you did it.
+class V3RoutineTickWriter {
+  final AppDatabase db;
+  final LocalStateStore localStateStore;
+  final String? Function() resolveHomeId;
+  final V3TimeEmitFn? emit;
+
+  /// Last time written per tick key, so a tick, its Undo and a tick again in
+  /// the same second still land in order (the projection compares seconds).
+  final Map<String, DateTime> _last = <String, DateTime>{};
+
+  V3RoutineTickWriter({
+    required this.db,
+    LocalStateStore? localStateStore,
+    required this.resolveHomeId,
+    this.emit,
+  }) : localStateStore = localStateStore ?? LocalStateStoreImpl(db);
+
+  String _home() {
+    final h = resolveHomeId()?.trim();
+    if (h == null || h.isEmpty) {
+      throw StateError('No active home selected for a routine tick.');
+    }
+    return h;
+  }
+
+  Future<void> _send(
+    String homeId,
+    String eventType,
+    Map<String, dynamic> payload,
+    DateTime at,
+    String actorId,
+  ) async {
+    if (emit != null) {
+      await emit!(eventType: eventType, payload: payload, targetHomeId: homeId);
+    }
+    // Apply locally too; applying a tick twice is harmless.
+    await localStateStore.applyEvent(
+      homeId: homeId,
+      eventType: eventType,
+      payload: payload,
+      timestamp: at,
+      authorId: actorId,
+    );
+  }
+
+  DateTime _after(String key, DateTime? at) {
+    var when = (at ?? clock.now()).toUtc();
+    final last = _last[key];
+    if (last != null && !when.isAfter(last.add(const Duration(seconds: 1)))) {
+      when = last.add(const Duration(seconds: 1));
+    }
+    _last[key] = when;
+    return when;
+  }
+
+  /// Ticks [routineEventId] done on [date] (`yyyy-MM-dd`) by [memberId].
+  Future<void> tick({
+    required String routineEventId,
+    required String date,
+    required String memberId,
+    DateTime? at,
+  }) {
+    final homeId = _home();
+    final when = _after('$routineEventId|$date|$memberId', at);
+    return _send(
+      homeId,
+      TimeEventTypes.routineTickSet,
+      TimePayloadCodec.encodeTick(
+        LocalRoutineTick(
+          homeId: homeId,
+          routineEventId: routineEventId,
+          date: date,
+          memberId: memberId,
+          doneAt: when,
+        ),
+      ),
+      when,
+      memberId,
+    );
+  }
+
+  /// Clears the tick (Undo).
+  Future<void> untick({
+    required String routineEventId,
+    required String date,
+    required String memberId,
+    DateTime? at,
+  }) {
+    final homeId = _home();
+    final when = _after('$routineEventId|$date|$memberId', at);
+    return _send(
+      homeId,
+      TimeEventTypes.routineTickCleared,
+      <String, dynamic>{
+        'routine_event_id': routineEventId,
+        'date': date,
+        'member_id': memberId,
+      },
+      when,
+      memberId,
+    );
+  }
+}
+
+final v3RoutineTickWriterProvider = Provider<V3RoutineTickWriter>((ref) {
+  return V3RoutineTickWriter(
+    db: ref.watch(appDatabaseProvider),
+    localStateStore: ref.watch(localStateStoreProvider),
+    resolveHomeId: () => ref.read(activeHomeIdProvider),
+    emit:
+        ({
+          required String eventType,
+          required Map<String, dynamic> payload,
+          String? targetHomeId,
+        }) => ref.read(coveEmitActionProvider)(
+          eventType: eventType,
+          payload: payload,
+          targetHomeId: targetHomeId,
+        ),
+  );
+});

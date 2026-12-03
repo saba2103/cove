@@ -252,29 +252,41 @@ class _FreeStripAxisPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final span = math.max(1, endHour - startHour);
+    final painters = [
+      for (final (_, text) in marks)
+        TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: textDirection,
+          textScaler: textScaler,
+          maxLines: 1,
+        )..layout(),
+    ];
+    // The last mark is pinned right; a middle mark that would touch either
+    // neighbour is dropped (large text on narrow screens).
+    final lastLeft = painters.isEmpty
+        ? size.width
+        : math.max(0.0, size.width - painters.last.width);
     var prevRight = -double.infinity;
 
     for (var i = 0; i < marks.length; i++) {
-      final (hour, text) = marks[i];
-      final tp = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: textDirection,
-        textScaler: textScaler,
-        maxLines: 1,
-      )..layout();
-
+      final hour = marks[i].$1;
+      final tp = painters[i];
+      final isLast = i == marks.length - 1;
       final fraction = ((hour - startHour) / span).clamp(0.0, 1.0);
       final double left;
       if (i == 0) {
         left = 0.0;
-      } else if (i == marks.length - 1) {
-        left = math.max(0.0, size.width - tp.width);
+      } else if (isLast) {
+        left = lastLeft;
       } else {
         left = (fraction * size.width - tp.width / 2.0)
             .clamp(0.0, math.max(0.0, size.width - tp.width));
       }
 
-      if (left < prevRight + V3Space.xs && i != marks.length - 1) {
+      if (!isLast &&
+          i != 0 &&
+          (left < prevRight + V3Space.xs ||
+              left + tp.width + V3Space.xs > lastLeft)) {
         continue;
       }
       tp.paint(canvas, Offset(left, 0.0));

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/calendar/calendar_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../accounts/account_providers.dart';
 import '../savings/saving_reminder_sync.dart';
@@ -16,6 +15,7 @@ import '../spends/spend_providers.dart';
 import '../spends/v3_budget_held_celebration_page.dart';
 import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
+import '../time/v3_time_page.dart';
 import '../widgets/v3_toast.dart';
 import 'v3_nav.dart';
 
@@ -27,7 +27,7 @@ export 'v3_shell_flag.dart';
 /// - [V3NavPlace.home] -> [V3Home]
 /// - [V3NavPlace.money] -> [V3MoneyPage] (with [V3SpendsPage] & `V3IncomePage`
 ///   inside Money)
-/// - [V3NavPlace.time] -> [CalendarScreen] (v2 in light mode until Phase 7, Time)
+/// - [V3NavPlace.time] -> [V3TimePage] (`V3.7c`)
 /// - [V3NavPlace.more] -> [ProfileScreen] (v2 in light mode until Phase 8, More)
 ///
 /// When a notification tap or Android home-screen widget URI deep-links to a
@@ -73,6 +73,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
     with WidgetsBindingObserver {
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _moneyScrollController = ScrollController();
+  final ScrollController _timeScrollController = ScrollController();
   BuildContext? _toastHostContext;
 
   @override
@@ -86,6 +87,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
     WidgetsBinding.instance.removeObserver(this);
     _homeScrollController.dispose();
     _moneyScrollController.dispose();
+    _timeScrollController.dispose();
     super.dispose();
   }
 
@@ -128,6 +130,9 @@ class _V3ShellState extends ConsumerState<V3Shell>
       } else if (place == V3NavPlace.money &&
           widget.selected == V3NavPlace.money) {
         _scrollToTopIfNeeded(context, _moneyScrollController);
+      } else if (place == V3NavPlace.time &&
+          widget.selected == V3NavPlace.time) {
+        _scrollToTopIfNeeded(context, _timeScrollController);
       }
     }
     widget.onSelect(place);
@@ -157,16 +162,10 @@ class _V3ShellState extends ConsumerState<V3Shell>
           onSelectNavPlace: (place) => _handleSelectPlace(context, place),
         );
       case V3NavPlace.time:
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: V3Shell._kLegacyV2ContainerMaxWidth,
-            ),
-            child: CalendarScreen(
-              initialSelectedDate: widget.selectedCalendarDate,
-              onSelectedDateChanged: widget.onSelectedCalendarDateChanged,
-            ),
-          ),
+        return V3TimePage(
+          scrollController: _timeScrollController,
+          selectedCalendarDate: widget.selectedCalendarDate,
+          onSelectedCalendarDateChanged: widget.onSelectedCalendarDateChanged,
         );
       case V3NavPlace.more:
         return Center(

@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7c`): the Time page (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - The Time tab is the new Time page: the date and your photo (Profile and settings), "Next up" with how long until it, today as a strip of plans, routines and free time together with "Free together at 8:00 and 9:30.", today's routines with a circle to tick each one done (Undo for 5 seconds), and doors to Calendar, Routines and Habits.
+    - With nothing left today, Next up shows the next plan and its day. With no plans, one calm line and Add a plan. On day one, three starter cards: Add a plan, Set up a routine, Start a habit.
+    - Calendar, Routines and Habits still open the v2 screens, inside a plain v3 page with a back button, until their v3 pages arrive.
+  - *Under the Hood*:
+    - `lib/v3/time/`: `time_page_data.dart` (pure page model and the free-together sentence), `time_page_providers.dart` (streams, `v3TimeSourcesProvider`, `V3RoutineTickWriter` writing `routine_tick_set` / `routine_tick_cleared`, always attributed to the tapper), `v3_time_page.dart`, `v3_time_stub_page.dart`. `V3Shell` shows `V3TimePage` for the Time tab, tapping Time again scrolls to top, and `selectedCalendarDate` passes on to the Calendar.
+    - `CoveToastEntry.duration` (optional) lets one toast keep its Undo longer. New type token `monoClock` (Space Mono Cove 60/60, −6%) for the next-up clock.
+    - `V3FreeStrip` drops a middle axis label that would touch the pinned last one (only at large text on narrow screens).
+    - Tests: `test/v3/time/v3_time_page_test.dart` (19), goldens `v3_time_page*` and `v3_time_page_day_one*` at 320/411/840, 1x and 2x.
 - **Phase 7 (`V3.7b`): time maths (`Dec 3, 2026`)**:
   - *Outcome*:
     - Nothing new on screen yet. Home's "Free together" line now stops at "Lights out" when you have that routine, the same rule every Time page will use.
