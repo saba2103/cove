@@ -184,8 +184,13 @@ class _AgendaMarkRow extends StatelessWidget {
         children: [
           if (!_stacked(context))
             const SizedBox(width: kAgendaTimeWidth + V3Space.sheetTopPadding),
-          SizedBox.square(
-            dimension: V3Size.avatarTiny,
+          // 20dp square; grows taller for the ₹ mark at large text.
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: V3Size.avatarTiny,
+              maxWidth: V3Size.avatarTiny,
+              minHeight: V3Size.avatarTiny,
+            ),
             child: Center(child: mark),
           ),
           const SizedBox(width: V3Space.sheetTopPadding),

@@ -284,10 +284,12 @@ class _FreeStripAxisPainter extends CustomPainter {
         );
       }
 
+      // The last mark only yields to its left neighbour (it used to test
+      // itself against lastLeft and vanish when it sat short of the end).
       if (!(isLast && fraction == 1.0) &&
           i != 0 &&
           (left < prevRight + V3Space.xs ||
-              left + tp.width + V3Space.xs > lastLeft)) {
+              (!isLast && left + tp.width + V3Space.xs > lastLeft))) {
         continue;
       }
       tp.paint(canvas, Offset(left, 0.0));

@@ -194,6 +194,12 @@ class CalendarParsed {
   final Map<String, String?> whenKinds;
   final HabitKeeps keeps;
 
+  /// The parse of [s], worked out once per sources value: the rows only
+  /// change when the database does, and the day, week strip, month, agenda
+  /// and clash maths all read the same parse (V3.7n item 6).
+  static CalendarParsed of(V3TimeSources s) => _parsed[s] ??= CalendarParsed(s);
+  static final Expando<CalendarParsed> _parsed = Expando<CalendarParsed>();
+
   CalendarParsed(V3TimeSources s)
     : plans = [for (final p in s.plans) PlanInput.fromRow(p)],
       routines = _routines(s),
@@ -296,7 +302,7 @@ List<V3WeekStripDay> computeStripDays({
   CoveTimeZone zone = CoveTimeZone.device,
   CalendarParsed? parsed,
 }) {
-  final plans = (parsed ?? CalendarParsed(inputs.sources)).plans;
+  final plans = (parsed ?? CalendarParsed.of(inputs.sources)).plans;
   final start = civilDate(from);
   final occurrences = occurrencesBetween(
     from: start,
@@ -619,7 +625,7 @@ V3CalendarDayData computeCalendarDay({
   V3CalendarShow show = V3CalendarShow.all,
   CoveTimeZone zone = CoveTimeZone.device,
 }) {
-  final parsed = CalendarParsed(inputs.sources);
+  final parsed = CalendarParsed.of(inputs.sources);
   final people = inputs.people;
   final members = inputs.membersFor(who);
   final wallNow = zone.toWall(now);
@@ -825,18 +831,28 @@ V3CalendarDayData computeCalendarDay({
     final marks = <V3FreeStripMark>[];
     final span = fd.dayEndMinute - fd.fromMinute;
     if (span > 0) {
-      for (
-        var m = fd.fromMinute;
-        m <= fd.dayEndMinute;
-        m += kCalendarStripStepMinutes
-      ) {
+      // A whole day (a later day, or early in the morning) at 5-minute ticks
+      // packs ~200 lines into the strip and they merge into blocks; use
+      // 15 minutes, as the Time page does, once the span passes 6 hours.
+      final step = span > 6 * 60
+          ? kCalendarStripStepMinutes * 3
+          : kCalendarStripStepMinutes;
+      for (var m = fd.fromMinute; m <= fd.dayEndMinute; m += step) {
         final isFree = fd.windows.any(
           (w) => m >= w.rawStartMinutes && m < w.rawEndMinutes,
         );
         slots.add(isFree ? V3TimeSlotKind.freeTogether : V3TimeSlotKind.busy);
       }
+      // Every hour on a short span; every third hour on a long one, so the
+      // labels do not crowd (and drop) at 393.
+      final every = span > 8 * 60 ? 3 : 1;
       final hours = [
-        for (var h = fd.fromMinute ~/ 60 + 1; h * 60 < fd.dayEndMinute; h++) h,
+        for (
+          var h = fd.fromMinute ~/ 60 + 1;
+          h * 60 < fd.dayEndMinute;
+          h += every
+        )
+          h,
       ];
       for (var i = 0; i < hours.length; i++) {
         final h = hours[i];

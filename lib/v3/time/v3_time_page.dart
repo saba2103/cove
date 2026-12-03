@@ -705,26 +705,28 @@ class _RoutineRow extends StatelessWidget {
     final when = formatClockWithMinutes(routine.startMinute);
     final sub = ownerWord == null ? when : '$when · $ownerWord';
     // The circle keeps a 44dp hit area, so the words start at 44dp, not the
-    // frame's 36dp (rule 6).
-    final circle = Semantics(
-      button: true,
-      label: '${routine.title}, $sub. Mark done for today',
-      onTap: onTick,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: V3TimePage.routineTickKey(routine.routineEventId),
-        behavior: HitTestBehavior.opaque,
+    // frame's 36dp (rule 6); V3MinTapArea grows the target to 48.
+    final circle = V3MinTapArea(
+      child: Semantics(
+        button: true,
+        label: '${routine.title}, $sub. Mark done for today',
         onTap: onTick,
-        child: SizedBox(
-          width: V3Size.minTapTarget - V3Space.xs,
-          height: V3Size.minTapTarget,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: V3Size.fabIcon,
-              height: V3Size.fabIcon,
-              decoration: const ShapeDecoration(
-                shape: CircleBorder(side: BorderSide(color: V3Colors.ink)),
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: V3TimePage.routineTickKey(routine.routineEventId),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTick,
+          child: SizedBox(
+            width: V3Size.minTapTarget - V3Space.xs,
+            height: V3Size.minTapTarget,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: V3Size.fabIcon,
+                height: V3Size.fabIcon,
+                decoration: const ShapeDecoration(
+                  shape: CircleBorder(side: BorderSide(color: V3Colors.ink)),
+                ),
               ),
             ),
           ),
@@ -743,22 +745,25 @@ class _RoutineRow extends StatelessWidget {
               children: [
                 circle,
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        routine.title,
-                        style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                      ),
-                      const SizedBox(height: V3Space.xxs),
-                      V3InlineMonoText(
-                        text: sub,
-                        proseStyle: V3Text.secondary.copyWith(
-                          color: V3Colors.graphite,
+                  // The circle's label already says the name and time.
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          routine.title,
+                          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: V3Space.xxs),
+                        V3InlineMonoText(
+                          text: sub,
+                          proseStyle: V3Text.secondary.copyWith(
+                            color: V3Colors.graphite,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (people != null) ...[

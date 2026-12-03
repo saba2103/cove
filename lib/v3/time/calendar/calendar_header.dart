@@ -381,32 +381,35 @@ class V3CalendarViewTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The tabs keep the frame's 36dp; V3MinTapArea grows the target to 48.
     Widget tab(V3CalendarView id, String label, bool on) => Expanded(
-      child: Semantics(
-        button: true,
-        selected: on,
-        label: label,
-        excludeSemantics: true,
-        onTap: on ? null : () => onTap(id),
-        child: GestureDetector(
-          key: V3CalendarKeys.view(id.name),
-          behavior: HitTestBehavior.opaque,
+      child: V3MinTapArea(
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: label,
+          excludeSemantics: true,
           onTap: on ? null : () => onTap(id),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
-            alignment: Alignment.center,
-            decoration: on
-                ? CoveShape.decoration(
-                    V3Radius.chip,
-                    color: V3Colors.ink,
-                    smoothing: V3Radius.smoothing,
-                  )
-                : null,
-            child: Text(
-              label,
-              style: V3Text.pill.copyWith(
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                color: on ? V3Colors.paper : V3Colors.ink,
+          child: GestureDetector(
+            key: V3CalendarKeys.view(id.name),
+            behavior: HitTestBehavior.opaque,
+            onTap: on ? null : () => onTap(id),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
+              alignment: Alignment.center,
+              decoration: on
+                  ? CoveShape.decoration(
+                      V3Radius.chip,
+                      color: V3Colors.ink,
+                      smoothing: V3Radius.smoothing,
+                    )
+                  : null,
+              child: Text(
+                label,
+                style: V3Text.pill.copyWith(
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                  color: on ? V3Colors.paper : V3Colors.graphite,
+                ),
               ),
             ),
           ),
@@ -417,7 +420,8 @@ class V3CalendarViewTabs extends StatelessWidget {
       padding: const EdgeInsets.all(V3Space.xs),
       decoration: CoveShape.decoration(
         V3Radius.sheet,
-        color: V3Colors.mist,
+        // The frames draw the track on the page grey, outlined (486:26393).
+        color: V3Colors.bg,
         side: const BorderSide(color: V3Colors.line),
         smoothing: V3Radius.smoothing,
       ),

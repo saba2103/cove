@@ -96,7 +96,22 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
       GlobalKey<V3ToastHostState>();
   final GlobalKey _pillKey = GlobalKey();
   late V3CalendarWho _who = widget.initialWho;
-  (int, int)? _month;
+
+  /// The grid's month (null: today's). The arrows change only the grid, so
+  /// they rebuild only the grid, not the whole page (V3.7n item 6).
+  final ValueNotifier<(int, int)?> _month = ValueNotifier<(int, int)?>(null);
+
+  /// The page maths, worked out once per change of rows, people, person or
+  /// day, not on every build.
+  Object? _dataKey;
+  HabitsPageData? _data;
+  final Map<(int, int), HabitMonth> _months = <(int, int), HabitMonth>{};
+
+  @override
+  void dispose() {
+    _month.dispose();
+    super.dispose();
+  }
 
   Widget _sorted(double order, Widget child) => Semantics(
     sortKey: OrdinalSortKey(order),
@@ -169,16 +184,26 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     final viewingPartner = _who == V3CalendarWho.partner && partner != null;
     final member = viewingPartner ? partner : people.viewerId;
 
-    final data = sources.value == null
-        ? null
-        : computeHabitsPage(
-            sources: sources.value!,
-            people: people,
-            member: member,
-            today: today,
-            year: _month?.$1,
-            month: _month?.$2,
-          );
+    final src = sources.value;
+    final dataKey = (
+      src,
+      people.viewerId,
+      people.partnerId,
+      people.partnerName,
+      member,
+      today,
+    );
+    if (src != null && dataKey != _dataKey) {
+      _dataKey = dataKey;
+      _months.clear();
+      _data = computeHabitsPage(
+        sources: src,
+        people: people,
+        member: member,
+        today: today,
+      );
+    }
+    final data = src == null ? null : _data;
 
     final count = data?.habitCount ?? 0;
     final digits = V3Text.small.copyWith(color: V3Colors.graphite);
@@ -194,9 +219,15 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
-                    'Habits',
-                    style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                  // One line: shrinks at large text, never "Ha / bits".
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Habits',
+                      style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                      maxLines: 1,
+                    ),
                   ),
                 ),
                 const SizedBox(height: V3Space.xs),
@@ -245,6 +276,13 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         context,
         data,
         people,
+        monthFor: (ym) => _months[ym] ??= computeHabitsMonth(
+          sources: src!,
+          member: member,
+          today: today,
+          year: ym.$1,
+          month: ym.$2,
+        ),
         viewingPartner: viewingPartner,
         partnerName: people.partnerName ?? 'Your partner',
         onKeep: viewingPartner
@@ -284,6 +322,7 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     BuildContext context,
     HabitsPageData data,
     V3TimePeople people, {
+    required HabitMonth Function((int, int) ym) monthFor,
     required bool viewingPartner,
     required String partnerName,
     required void Function(String id, bool kept)? onKeep,
@@ -296,8 +335,6 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
       (g) => g.$2.any((r) => !r.isWeek && !r.paused),
     );
     final leftLine = habitsLeftLine(data.left, anyDue: anyDue);
-    final m = data.month;
-
     final streak = Semantics(
       key: V3HabitsPage.streakKey,
       container: true,
@@ -360,16 +397,25 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         const SizedBox(height: V3Space.pickerGap),
         _sorted(
           3,
-          V3HabitMonthGrid(
-            month: m,
-            onPrev: () => setState(() {
-              final y = m.month == 1 ? m.year - 1 : m.year;
-              _month = (y, m.month == 1 ? 12 : m.month - 1);
-            }),
-            onNext: () => setState(() {
-              final y = m.month == 12 ? m.year + 1 : m.year;
-              _month = (y, m.month == 12 ? 1 : m.month + 1);
-            }),
+          ValueListenableBuilder<(int, int)?>(
+            valueListenable: _month,
+            builder: (context, ym, _) {
+              final current = data.month;
+              final m =
+                  ym == null ||
+                      (ym.$1 == current.year && ym.$2 == current.month)
+                  ? current
+                  : monthFor(ym);
+              return V3HabitMonthGrid(
+                month: m,
+                onPrev: () => _month.value = m.month == 1
+                    ? (m.year - 1, 12)
+                    : (m.year, m.month - 1),
+                onNext: () => _month.value = m.month == 12
+                    ? (m.year + 1, 1)
+                    : (m.year, m.month + 1),
+              );
+            },
           ),
         ),
         if (leftLine != null) ...[
@@ -696,22 +742,27 @@ class _HabitRowView extends StatelessWidget {
         : row.isWeek
         ? '${row.done} of ${row.target} this week'
         : 'not yet today';
-    final circle = Semantics(
-      button: canKeep,
-      checked: row.keptToday,
-      label: canKeep
-          ? (row.keptToday ? 'Undo ${row.name} for today' : 'Keep ${row.name}')
-          : '${row.name}, $state',
-      excludeSemantics: true,
-      onTap: canKeep ? onKeep : null,
-      child: GestureDetector(
-        key: V3HabitsPage.circleKey(row.id),
-        behavior: HitTestBehavior.opaque,
+    // A 44dp column (the frame); V3MinTapArea grows the target to 48.
+    final circle = V3MinTapArea(
+      child: Semantics(
+        button: canKeep,
+        checked: row.keptToday,
+        label: canKeep
+            ? (row.keptToday
+                  ? 'Undo ${row.name} for today'
+                  : 'Keep ${row.name}')
+            : '${row.name}, $state',
+        excludeSemantics: true,
         onTap: canKeep ? onKeep : null,
-        child: SizedBox(
-          width: V3Size.caretHeight,
-          height: V3Size.minTapTarget,
-          child: Align(alignment: Alignment.centerLeft, child: mark),
+        child: GestureDetector(
+          key: V3HabitsPage.circleKey(row.id),
+          behavior: HitTestBehavior.opaque,
+          onTap: canKeep ? onKeep : null,
+          child: SizedBox(
+            width: V3Size.caretHeight,
+            height: V3Size.minTapTarget,
+            child: Align(alignment: Alignment.centerLeft, child: mark),
+          ),
         ),
       ),
     );
@@ -749,7 +800,9 @@ class _HabitRowView extends StatelessWidget {
     );
     final open = Semantics(
       button: true,
-      label: '${row.name}. $line. $state. ${row.streak} ${row.streakUnit}.',
+      label:
+          '${row.name}. $line. $state. ${row.streak} ${row.streakUnit}. '
+          '${_stripWords(row.strip)}',
       excludeSemantics: true,
       onTap: onOpen,
       child: GestureDetector(
@@ -894,4 +947,13 @@ class _Empty extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The row's tick strip as a sentence, as the habit page says its strip
+/// ("Last 14 days: 12 kept, 1 rest day.").
+String _stripWords(List<HabitTick> ticks) {
+  final kept = ticks.where((t) => t == HabitTick.kept).length;
+  final rest = ticks.where((t) => t == HabitTick.rest).length;
+  return 'Last ${ticks.length} days: $kept kept'
+      '${rest > 0 ? ', $rest rest ${rest == 1 ? 'day' : 'days'}' : ''}.';
 }

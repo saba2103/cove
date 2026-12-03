@@ -11,11 +11,16 @@ class V3PageHeader extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
 
+  /// Shrinks a one-word title to one line at large text instead of breaking
+  /// it mid-word ("Wednesday" at 200% on 320).
+  final bool fitTitle;
+
   const V3PageHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.trailing,
+    this.fitTitle = false,
   });
 
   @override
@@ -27,10 +32,20 @@ class V3PageHeader extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(
-            title,
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
+          child: fitTitle
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                    maxLines: 1,
+                  ),
+                )
+              : Text(
+                  title,
+                  style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: V3Space.xs),
@@ -52,10 +67,7 @@ class V3PageHeader extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: V3Space.gridGap,
         runSpacing: V3Space.sm,
-        children: [
-          titleBlock,
-          trailing!,
-        ],
+        children: [titleBlock, trailing!],
       );
     }
 

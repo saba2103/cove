@@ -55,13 +55,14 @@ List<TimelinePlacement> layoutTimeline(
   required int startMinute,
   double hourHeight = kTimelineHourHeight,
   double scale = 1,
+  double Function(V3ScheduleItem item, int columns)? fit,
 }) {
   final perMinute = hourHeight / 60;
   final boxes = <({V3ScheduleItem item, double top, double height})>[];
   for (final i in items) {
     final top = (i.startMinute - startMinute) * perMinute + kTimelineCardInset;
     final span = (i.endMinute - i.startMinute) * perMinute;
-    final double height = switch (i.kind) {
+    final double drawn = switch (i.kind) {
       V3ScheduleKind.habit => kTimelineHabitHeight * scale,
       V3ScheduleKind.plan => math.max(
         kTimelinePlanMinHeight * scale,
@@ -72,7 +73,7 @@ List<TimelinePlacement> layoutTimeline(
         span - kTimelineCardInset * 2,
       ),
     };
-    boxes.add((item: i, top: top, height: height));
+    boxes.add((item: i, top: top, height: drawn));
   }
   boxes.sort((a, b) => a.top.compareTo(b.top));
   // Habits are moments: ones at the same time stack as rows (486:27468)
@@ -99,7 +100,10 @@ List<TimelinePlacement> layoutTimeline(
         TimelinePlacement(
           item: c.item,
           top: c.top,
-          height: c.height,
+          // A card grows to show its whole name (long names, large text).
+          height: fit == null
+              ? c.height
+              : math.max(c.height, fit(c.item, columns)),
           column: c.col,
           columns: columns,
         ),
@@ -124,6 +128,37 @@ List<TimelinePlacement> layoutTimeline(
     clusterEnd = math.max(clusterEnd, b.top + b.height);
   }
   flush();
+  if (fit == null) return out;
+  // A grown card pushes the cards under it down, so none covers another.
+  out.sort((a, b) => a.top.compareTo(b.top));
+  bool side(TimelinePlacement a, TimelinePlacement b) =>
+      a.column / a.columns < (b.column + 1) / b.columns &&
+      b.column / b.columns < (a.column + 1) / a.columns;
+  for (var k = 0; k < out.length; k++) {
+    final p = out[k];
+    var top = p.top;
+    var moved = true;
+    while (moved) {
+      moved = false;
+      for (var j = 0; j < k; j++) {
+        final a = out[j];
+        final aEnd = a.top + a.height + kTimelineCardInset;
+        if (side(a, p) && a.top < top + p.height && aEnd > top) {
+          top = aEnd;
+          moved = true;
+        }
+      }
+    }
+    if (top != p.top) {
+      out[k] = TimelinePlacement(
+        item: p.item,
+        top: top,
+        height: p.height,
+        column: p.column,
+        columns: p.columns,
+      );
+    }
+  }
   return out;
 }
 
@@ -205,6 +240,79 @@ class V3CalendarTimeline extends StatelessWidget {
     return '$kind, ${i.title}, $when, ${_who(i.owner)}$state';
   }
 
+  static double _textWidth(String text, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final w = painter.width;
+    painter.dispose();
+    return w;
+  }
+
+  static double _textHeight(
+    String text,
+    TextStyle style,
+    TextScaler scaler,
+    double width,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout(maxWidth: math.max(0, width));
+    final h = painter.height;
+    painter.dispose();
+    return h;
+  }
+
+  /// The height a card needs to show its whole name at [width].
+  double _fitHeight(
+    V3ScheduleItem i,
+    double width,
+    double scale,
+    TextScaler scaler,
+  ) {
+    final roomy = width >= kTimelineRoomyWidth * scale;
+    const avatars = V3Space.sm + V3Size.avatarTiny * 2 - V3Space.navPadding;
+    switch (i.kind) {
+      case V3ScheduleKind.plan:
+        final text =
+            width -
+            V3Space.gridGap * 2 -
+            V3Size.iconStroke * 2 -
+            (roomy ? avatars : 0) -
+            1;
+        return _textHeight(i.title, V3Text.cardTitle, scaler, text) +
+            V3Space.sm * 2 +
+            V3Size.iconStroke * 2;
+      case V3ScheduleKind.routine:
+        final time = roomy
+            ? V3Space.sm +
+                  _textWidth(
+                    timelineRange(i.startMinute, i.endMinute),
+                    V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400),
+                    scaler,
+                  )
+            : 0.0;
+        final people = roomy && i.owner != V3TimeOwner.both ? avatars : 0.0;
+        final text = width - V3Space.sheetTopPadding * 2 - time - people - 1;
+        return _textHeight(i.title, V3Text.small, scaler, text) +
+            V3Space.navPadding * 2;
+      case V3ScheduleKind.habit:
+        final text =
+            width -
+            V3Space.sheetTopPadding * 2 -
+            V3Size.avatarTiny -
+            (roomy ? avatars : 0) -
+            1;
+        return _textHeight(i.title, V3Text.cardTitle, scaler, text) +
+            V3Space.xs;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
@@ -216,23 +324,46 @@ class V3CalendarTimeline extends StatelessWidget {
     final labelHeight = MediaQuery.textScalerOf(
       context,
     ).scale(labelStyle.fontSize! * labelStyle.height!);
+    final scaler = MediaQuery.textScalerOf(context);
     final startMinute = startHour * 60;
-    final height = (endHour - startHour) * hourHeight + labelHeight;
-    final placements = layoutTimeline(
-      items,
-      startMinute: startMinute,
-      hourHeight: hourHeight,
-      scale: scale,
-    );
+    final nowText = nowMinute == null
+        ? null
+        : formatClock(nowMinute!, withPeriod: false).padMinutes();
+    // The label column keeps the frame's 48dp and only widens when the hour
+    // or "now" label would not fit (large text, "10:30").
+    final labelWidth = <double>[
+      kTimelineLabelWidth,
+      for (var h = startHour; h <= endHour; h++)
+        _textWidth(formatClock(h * 60), labelStyle, scaler) + V3Space.xs,
+      if (nowText != null)
+        _textWidth(nowText, labelStyle, scaler) + V3Space.sm + V3Space.xs,
+    ].reduce(math.max);
+    final gridHeight = (endHour - startHour) * hourHeight + labelHeight;
     final nowTop = nowMinute == null
         ? null
         : (nowMinute! - startMinute) * hourHeight / 60;
     final showNow =
-        nowTop != null && nowTop >= 0 && nowTop <= height - labelHeight;
+        nowTop != null && nowTop >= 0 && nowTop <= gridHeight - labelHeight;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cardsWidth = constraints.maxWidth - kTimelineLabelWidth;
+        final cardsWidth = constraints.maxWidth - labelWidth;
+        final placements = layoutTimeline(
+          items,
+          startMinute: startMinute,
+          hourHeight: hourHeight,
+          scale: scale,
+          fit: (i, columns) => _fitHeight(
+            i,
+            cardsWidth / columns - (columns > 1 ? V3Space.xs / 2 : 0),
+            scale,
+            scaler,
+          ),
+        );
+        final height = placements.fold<double>(
+          gridHeight,
+          (h, p) => math.max(h, p.top + p.height),
+        );
         return SizedBox(
           height: height,
           child: Stack(
@@ -240,7 +371,7 @@ class V3CalendarTimeline extends StatelessWidget {
             children: [
               for (var h = startHour; h <= endHour; h++) ...[
                 Positioned(
-                  left: kTimelineLabelWidth,
+                  left: labelWidth,
                   right: 0,
                   top: (h - startHour) * hourHeight,
                   child: Container(
@@ -254,7 +385,7 @@ class V3CalendarTimeline extends StatelessWidget {
                   Positioned(
                     key: hourKey(h),
                     left: 0,
-                    width: kTimelineLabelWidth,
+                    width: labelWidth,
                     top: (h - startHour) * hourHeight - labelHeight / 2,
                     child: ExcludeSemantics(
                       child: Text(
@@ -271,7 +402,7 @@ class V3CalendarTimeline extends StatelessWidget {
                 Positioned(
                   key: itemKey(p.item.id),
                   left:
-                      kTimelineLabelWidth +
+                      labelWidth +
                       cardsWidth * p.column / p.columns +
                       (p.column > 0 ? V3Space.xs / 2 : 0),
                   width:
@@ -328,12 +459,9 @@ class V3CalendarTimeline extends StatelessWidget {
                     child: Row(
                       children: [
                         SizedBox(
-                          width: kTimelineLabelWidth - V3Space.sm - V3Space.xs,
+                          width: labelWidth - V3Space.sm - V3Space.xs,
                           child: Text(
-                            formatClock(
-                              nowMinute!,
-                              withPeriod: false,
-                            ).padMinutes(),
+                            nowText!,
                             style: labelStyle.copyWith(color: V3Colors.burnt),
                             maxLines: 1,
                             softWrap: false,
@@ -411,8 +539,8 @@ class _PlanCard extends StatelessWidget {
                 style: V3Text.cardTitle.copyWith(
                   color: both ? V3Colors.ink : V3Colors.graphite,
                 ),
-                maxLines: tall ? 3 : 1,
-                overflow: TextOverflow.ellipsis,
+                // The card is sized to the whole name (_fitHeight).
+                overflow: TextOverflow.clip,
               ),
             ),
           ),
@@ -465,8 +593,6 @@ class _RoutineCard extends StatelessWidget {
                   child: Text(
                     item.title,
                     style: V3Text.small.copyWith(color: V3Colors.graphite),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
@@ -514,15 +640,27 @@ class _ShapeOutlinePainter extends CustomPainter {
 /// The routine hatch: 135° bands, 6dp of 3.5% ink every 12dp (prototype
 /// `.evt.ghost`, 486:26619).
 class V3HatchPainter extends CustomPainter {
-  const V3HatchPainter();
+  final Color? color;
+  final double step;
+  final double strokeWidth;
+
+  const V3HatchPainter()
+    : color = null,
+      step = V3Space.gridGap,
+      strokeWidth = V3Space.navPadding * math.sqrt1_2;
+
+  /// The small legend swatch: fine ghost lines every 4dp (486:26393 chips).
+  const V3HatchPainter.swatch()
+    : color = V3Colors.ghost,
+      step = V3Space.xs,
+      strokeWidth = V3Size.hairline;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = V3Colors.ink.withValues(alpha: 0.035)
-      ..strokeWidth = V3Space.navPadding * math.sqrt1_2
+      ..color = color ?? V3Colors.ink.withValues(alpha: 0.035)
+      ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke;
-    const step = V3Space.gridGap;
     for (var x = -size.height; x < size.width + size.height; x += step) {
       canvas.drawLine(
         Offset(x, size.height),
@@ -558,8 +696,6 @@ class _HabitRow extends StatelessWidget {
             child: Text(
               item.title,
               style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
           if (people != null) ...[

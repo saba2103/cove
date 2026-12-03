@@ -119,6 +119,7 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
       1,
       V3PageHeader(
         title: monthLong(day.month),
+        fitTitle: true,
         subtitle: month.value?.subtitle ?? '${day.year}',
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),

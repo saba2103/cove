@@ -638,6 +638,87 @@ require(
     3.0,
 )
 
+# Phase 7 (V3.7n) Time: Calendar Day / Week / Month, Routines, Habits, the
+# habit pages, Add plan, the ask and clash cards and the Home Time widgets.
+# - Plan cards: ink names on planTint (both of you) and on planSolo (one
+#   person), graphite names on planSolo (>= 4.5:1).
+# - Routine cards, hour labels and the now line: graphite small text on the
+#   bg hatch, midText hour labels on bg, the burnt "now" time on bg.
+# - Clash outline: burnt (>= 3:1 mark) on planTint and on bg; "1 clash" and
+#   the clash card words carry the meaning.
+# - Habit marks: the green kept circle and strip ticks (status.good) on bg
+#   and paper, the empty circle in midMark (>= 3:1); the burnt rest-day tick
+#   and ring on bg and paper. "1 rest day" / "1 missed" are in the words.
+# - Free strips: the green "free together" band on bg and paper (>= 3:1).
+# - Ghost strip ticks, the busy band and the line ticks (missed, off days)
+#   are decoration only: every one sits beside its count in words.
+plan_surfaces = {
+    'planTint': v3_rgb('color', 'planTint'),
+    'planSolo': v3_rgb('color', 'planSolo'),
+}
+for pn in ('planTint', 'planSolo'):
+    require(
+        f"v3 phase7 plan card name: color.ink on color.{pn}",
+        v3_rgb('color', 'ink'),
+        plan_surfaces[pn],
+        4.5,
+    )
+require(
+    "v3 phase7 one-person plan card name: color.graphite on color.planSolo",
+    v3_rgb('color', 'graphite'),
+    plan_surfaces['planSolo'],
+    4.5,
+)
+require(
+    "v3 phase7 clash outline: color.burnt on color.planTint",
+    v3_rgb('color', 'burnt'),
+    plan_surfaces['planTint'],
+    3.0,
+)
+require(
+    "v3 phase7 routine card text: color.graphite on color.bg",
+    v3_rgb('color', 'graphite'),
+    v3_surfaces['bg'],
+    4.5,
+)
+require(
+    "v3 phase7 hour labels: color.midText on color.bg",
+    v3_rgb('color', 'midText'),
+    v3_surfaces['bg'],
+    4.5,
+)
+require(
+    "v3 phase7 now time and line: color.burnt on color.bg",
+    v3_rgb('color', 'burnt'),
+    v3_surfaces['bg'],
+    4.5,
+)
+for sn in ('bg', 'paper'):
+    require(
+        f"v3 phase7 kept circle / strip tick / free-together band: status.good on color.{sn}",
+        v3_rgb('status', 'good'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase7 empty habit circle: color.midMark on color.{sn}",
+        v3_rgb('color', 'midMark'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase7 rest-day tick and clash outline: color.burnt on color.{sn}",
+        v3_rgb('color', 'burnt'),
+        v3_surfaces[sn],
+        3.0,
+    )
+require(
+    "v3 phase7 week dots and habit rows: color.ink on color.paper",
+    v3_rgb('color', 'ink'),
+    v3_surfaces['paper'],
+    4.5,
+)
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

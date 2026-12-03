@@ -113,10 +113,15 @@ class _V3GoalWidgetState extends State<V3GoalWidget> {
                 progress: goal.progress,
                 nextShare: goal.nextShare,
                 centerSemanticValue: putIn,
-                center: CoveAmount(
-                  amount: goal.putIn,
-                  style: V3Text.monoCard,
-                  color: V3Colors.ink,
+                // One line inside the arc; shrinks at large text on 320.
+                center: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CoveAmount(
+                    amount: goal.putIn,
+                    style: V3Text.monoCard,
+                    color: V3Colors.ink,
+                    maxLines: 1,
+                  ),
                 ),
                 leftLabel: 'Goal',
                 leftValue: target,

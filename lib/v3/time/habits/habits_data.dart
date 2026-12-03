@@ -101,10 +101,17 @@ HabitWhen habitWhenOf(LocalHabit h) {
   return HabitWhen.night;
 }
 
-/// "Every day", "Weekdays", "Weekends", "3 a week", "Mon, Wed and Fri".
+/// "Every day", "Weekdays", "Weekends", "3 a week", "Mon, Wed and Fri",
+/// "1 a week, Tue and Thu" (a v2 weekly habit with its days).
 String habitHowOften(HabitInput h) {
-  if (!h.isDayHabit) return '${h.timesAWeek} a week';
-  final d = h.days;
+  if (!h.isDayHabit) {
+    final n = '${h.timesAWeek} a week';
+    return h.days.length < 7 ? '$n, ${_dayNames(h.days)}' : n;
+  }
+  return _dayNames(h.days);
+}
+
+String _dayNames(Set<int> d) {
   if (d.length == 7) return 'Every day';
   if (d.length == 5 && d.containsAll(const [1, 2, 3, 4, 5])) {
     return 'Weekdays';
@@ -371,6 +378,53 @@ HabitRow _row(
   );
 }
 
+HabitMonth _habitMonth(
+  List<HabitInput> inputs,
+  String member,
+  DateTime t,
+  HabitKeeps keeps,
+  RestDays rest,
+  int y,
+  int m,
+) {
+  final earliest = inputs.isEmpty
+      ? t
+      : inputs.map((h) => h.startedOn).reduce((a, b) => a.isBefore(b) ? a : b);
+  return HabitMonth(
+    year: y,
+    month: m,
+    levels: monthGrid(
+      habits: inputs,
+      member: member,
+      year: y,
+      month: m,
+      today: t,
+      keeps: keeps,
+      rest: rest,
+    ),
+    todayIndex: (y == t.year && m == t.month) ? t.day - 1 : -1,
+    canGoBack: (y * 12 + m) > (earliest.year * 12 + earliest.month),
+    canGoForward: (y * 12 + m) < (t.year * 12 + t.month),
+  );
+}
+
+/// Only the Habits page's month grid, on [year] and [month]: the same as
+/// `computeHabitsPage(...).month`, for the grid's arrows, which change
+/// nothing else on the page (V3.7n item 6).
+HabitMonth computeHabitsMonth({
+  required V3TimeSources sources,
+  required String member,
+  required DateTime today,
+  required int year,
+  required int month,
+}) {
+  final t = civilDate(today);
+  final keeps = HabitKeeps.fromCheckins(sources.checkins);
+  final inputs = [for (final (_, h) in _habitsOf(sources, member)) h];
+  final rest = _restOf(sources, inputs, member, keeps, t);
+  return _habitMonth(inputs, member, t, keeps, rest, year, month);
+}
+
 /// The Habits page for [member], with the grid on [year] and [month]
 /// (defaults to today's month).
 HabitsPageData computeHabitsPage({
@@ -410,21 +464,6 @@ HabitsPageData computeHabitsPage({
         ),
   ];
 
-  final y = year ?? t.year;
-  final m = month ?? t.month;
-  final earliest = inputs.isEmpty
-      ? t
-      : inputs.map((h) => h.startedOn).reduce((a, b) => a.isBefore(b) ? a : b);
-  final grid = monthGrid(
-    habits: inputs,
-    member: member,
-    year: y,
-    month: m,
-    today: t,
-    keeps: keeps,
-    rest: rest,
-  );
-
   return HabitsPageData(
     today: t,
     member: member,
@@ -436,13 +475,14 @@ HabitsPageData computeHabitsPage({
       keeps: keeps,
       rest: rest,
     ),
-    month: HabitMonth(
-      year: y,
-      month: m,
-      levels: grid,
-      todayIndex: (y == t.year && m == t.month) ? t.day - 1 : -1,
-      canGoBack: (y * 12 + m) > (earliest.year * 12 + earliest.month),
-      canGoForward: (y * 12 + m) < (t.year * 12 + t.month),
+    month: _habitMonth(
+      inputs,
+      member,
+      t,
+      keeps,
+      rest,
+      year ?? t.year,
+      month ?? t.month,
     ),
     hasDayHabits: activeInputs.any((h) => h.isDayHabit),
     left: habitsLeftToday(

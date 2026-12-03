@@ -364,6 +364,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
       1,
       V3PageHeader(
         title: weekdayLong(day),
+        fitTitle: true,
         subtitle: calendarDaySubtitle(day, today),
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
@@ -634,8 +635,9 @@ class _DayTile extends StatelessWidget {
     );
     final dots = <Widget>[
       if (i != null && past && (i.hasPlan || i.hasBigDay)) dot(V3Colors.mid),
-      if (i != null && !past && i.hasPlan) dot(V3Colors.ink),
+      // Big day first, then plans (486:26393, Fri 23).
       if (i != null && !past && i.hasBigDay) dot(V3Colors.burnt),
+      if (i != null && !past && i.hasPlan) dot(V3Colors.ink),
       if (i != null && !past && i.hasPaymentDue)
         Text('₹', style: V3Text.monoCaps.copyWith(color: V3Colors.midText)),
     ];
@@ -657,8 +659,10 @@ class _DayTile extends StatelessWidget {
                   smoothing: V3Radius.smoothing,
                 )
               : null,
+          // The side padding keeps scaled-down dates apart at large text.
           padding: const EdgeInsets.symmetric(
             vertical: V3Space.sheetTopPadding,
+            horizontal: V3Space.xxs,
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1167,7 +1171,9 @@ class _Schedule extends StatelessWidget {
                 side: const BorderSide(color: V3Colors.ghost),
                 smoothing: V3Radius.smoothing,
               ),
-              child: const CustomPaint(painter: V3HatchPainter()),
+              child: const ClipRect(
+                child: CustomPaint(painter: V3HatchPainter.swatch()),
+              ),
             ),
             onTap: () => onChip(show.copyWith(routines: !show.routines)),
           ),

@@ -336,7 +336,12 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
               children: [
                 Row(
                   children: [
-                    Flexible(
+                    // Not Flexible: a loose share would leave BEST short of
+                    // the right edge (486:32418).
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width / 2,
+                      ),
                       child: Text(
                         d.isWeek ? 'WEEK STREAK' : 'DAY STREAK',
                         style: caps.copyWith(color: V3Colors.burnt),
@@ -565,14 +570,23 @@ class _DetailRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: V3Size.rowMinHeight),
+          // The sheets' detail-row height (52); the frame's rows are 50.
+          constraints: const BoxConstraints(
+            minHeight: V3Size.rowMinHeight - V3Space.xs,
+          ),
           padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: V3Colors.line)),
           ),
+          // The label takes its own width (up to half), so the value and
+          // chevron sit at the right edge (486:32418). A loose Flexible label
+          // left its unused share empty after the chevron.
           child: Row(
             children: [
-              Flexible(
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width / 2,
+                ),
                 child: Text(label, style: style.copyWith(color: V3Colors.ink)),
               ),
               const SizedBox(width: V3Space.sm),

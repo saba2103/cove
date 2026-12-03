@@ -83,7 +83,9 @@ class HabitInput {
   });
 
   /// Reads a stored habit. "Times a week" is cadence `times_a_week` with the
-  /// count in `targetDaysPerWeek` (confirmed). A v2 time in the cadence
+  /// count in `targetDaysPerWeek` (confirmed). Every v2 `weekly` and
+  /// `weekly:<days>` habit is 1 a week, keeping its days for display (Saba,
+  /// 4 Dec 2026). A v2 time in the cadence
   /// (`daily@07:00`) is used when `whenMinutes` is empty. Archived habits
   /// return null.
   static HabitInput? fromRow(LocalHabit h) {
@@ -109,11 +111,26 @@ class HabitInput {
     var kind = HabitKind.days;
     var days = <int>{1, 2, 3, 4, 5, 6, 7};
     final custom = _weekdays(h.customDaysJson);
+    var times = target;
     if (base == 'times_a_week') {
       kind = HabitKind.timesAWeek;
     } else if (custom.isNotEmpty) {
       days = custom;
-    } else if (base.startsWith('custom:') || base.startsWith('weekly:')) {
+    } else if (base == 'weekly' || base.startsWith('weekly:')) {
+      // A v2 weekly habit is 1 a week, as v2 counted it: any tick in the
+      // ISO week keeps the streak. It still shows its days (Saba, 4 Dec
+      // 2026, second decision).
+      kind = HabitKind.timesAWeek;
+      times = 1;
+      if (base.startsWith('weekly:')) {
+        final listed = <int>{
+          for (final s in base.split(':')[1].split(','))
+            if (int.tryParse(s.trim()) case final int d when d >= 1 && d <= 7)
+              d,
+        };
+        if (listed.isNotEmpty) days = listed;
+      }
+    } else if (base.startsWith('custom:')) {
       final listed = <int>{
         for (final s in base.split(':')[1].split(','))
           if (int.tryParse(s.trim()) case final int d when d >= 1 && d <= 7) d,
@@ -127,7 +144,7 @@ class HabitInput {
       withBoth: h.withBoth ?? false,
       kind: kind,
       days: days,
-      timesAWeek: kind == HabitKind.timesAWeek ? math.max(1, target) : 0,
+      timesAWeek: kind == HabitKind.timesAWeek ? math.max(1, times) : 0,
       whenMinutes: h.whenMinutes ?? at,
       startedOn: started,
       stoppedOn: stopped,
@@ -334,8 +351,13 @@ HabitDayStatus habitDayStatus({
   final d = civilDate(day);
   final t = civilDate(today);
   if (d.isAfter(t)) return HabitDayStatus.future;
+  // A tick on a day it is not due still counts as kept (Saba, 4 Dec 2026).
+  if (habit.isDayHabit &&
+      habit.isActiveOn(d) &&
+      keeps.kept(habit.id, member, d)) {
+    return HabitDayStatus.kept;
+  }
   if (!habit.isDueOn(d)) return HabitDayStatus.notDue;
-  if (keeps.kept(habit.id, member, d)) return HabitDayStatus.kept;
   if (isPausedOn(habit, member, d, keeps)) return HabitDayStatus.paused;
   if (d == t) return HabitDayStatus.pending;
   if (rest.contains(d)) return HabitDayStatus.rest;

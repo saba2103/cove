@@ -399,12 +399,8 @@ class _WeekDayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = Semantics(
-      button: true,
-      label: day.semantics,
-      hint: 'Opens the day',
-      excludeSemantics: true,
-      onTap: onOpenDay,
+    // The row is the button and says the day; the date is read with it.
+    final date = ExcludeSemantics(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onOpenDay,
@@ -438,8 +434,13 @@ class _WeekDayRow extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      button: true,
+      label: day.semantics,
+      hint: 'Opens the day',
+      onTap: onOpenDay,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
         onTap: onOpenDay,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: V3Space.md),

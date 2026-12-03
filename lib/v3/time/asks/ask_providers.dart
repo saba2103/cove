@@ -77,7 +77,7 @@ final v3AskCardsProvider = Provider<List<V3AskCardData>>((ref) {
   if (sources == null) return const [];
   final people = ref.watch(v3TimePeopleProvider);
   final n = calendarNow(ref);
-  final parsed = CalendarParsed(sources);
+  final parsed = CalendarParsed.of(sources);
   return [
     for (final a in asksWaitingFor(asks, people.viewerId, n.instant))
       ?computeAskCard(
@@ -102,7 +102,7 @@ final v3ClashCardProvider = Provider.family<V3ClashCardData?, DateTime>((
   final show = ref.watch(v3CalendarShowProvider);
   if (!show.plans) return null;
   final n = calendarNow(ref);
-  final parsed = CalendarParsed(inputs.sources);
+  final parsed = CalendarParsed.of(inputs.sources);
   final d = civilDate(day);
   final occurrences = occurrencesForDay(
     day: d,

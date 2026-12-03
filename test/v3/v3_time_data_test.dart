@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cove/features/backup/backup_crypto.dart';
+import 'package:cove/features/habits/habit_streak_calculator.dart';
 import 'package:cove/features/backup/backup_snapshot_service.dart';
 import 'package:cove/sync/crypto/sodium_crypto_service.dart';
 import 'package:cove/sync/db/app_database.dart';
@@ -9,6 +10,7 @@ import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/event_store_impl.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
+import 'package:cove/v3/time/habit_maths.dart';
 import 'package:cove/v3/time/time_data.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -944,6 +946,309 @@ void main() {
           .restore(payload);
       await _expectV20Values(target);
       expect(await target.select(target.localHabitCheckins).get(), hasLength(2));
+    });
+  });
+
+  group('V3.7n data safety', () {
+    // Wed 21 Oct 2026. A realistic v19 home: the streak table's v2 habits
+    // with their check-ins. Rules decided by Saba on 4 Dec 2026.
+    final today = DateTime.utc(2026, 10, 21);
+    DateTime d(int m, int day) => DateTime(2026, m, day);
+    List<DateTime> span(DateTime a, DateTime b, {int step = 1}) => [
+          for (var x = a; !x.isAfter(b); x = DateTime(x.year, x.month, x.day + step)) x,
+        ];
+    // id, cadence, target, created, ticks.
+    final table = <(String, String, int, DateTime, List<DateTime>)>[
+      ('A_weekly6_sundays', 'weekly:6', 1, d(8, 1), span(d(8, 2), d(10, 18), step: 7)),
+      ('C_custom135_everyday', 'custom:1,3,5', 3, d(10, 15), span(d(10, 15), d(10, 21))),
+      ('D_plain_weekly', 'weekly', 1, d(8, 1), span(d(8, 10), d(10, 19), step: 7)),
+      ('daily_everyday', 'daily@07:00', 7, d(9, 1), span(d(9, 1), d(10, 21))),
+      ('daily_gap', 'daily', 7, d(9, 1), [...span(d(9, 1), d(10, 10)), ...span(d(10, 12), d(10, 20))]),
+      ('weekly6_saturdays', 'weekly:6@09:00', 1, d(8, 1), span(d(8, 1), d(10, 17), step: 7)),
+      ('private_daily', 'daily', -7, d(9, 20), span(d(9, 20), d(10, 21))),
+    ];
+
+    void seedTable(dynamic raw) {
+      for (final (id, cadence, target, created, ticks) in table) {
+        raw.execute(
+          'INSERT INTO local_habits (id, home_id, name, cadence, target_days_per_week, '
+          'created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [id, _home, id, cadence, target, _sec(DateTime(created.year, created.month, created.day, 9)), _you],
+        );
+        for (final t in ticks) {
+          final iso = formatTimeDateKey(t);
+          raw.execute(
+            'INSERT INTO local_habit_checkins (id, home_id, habit_id, checkin_date, member_id, created_at) '
+            'VALUES (?, ?, ?, ?, ?, ?)',
+            ['$id-$iso-$_you', _home, id, iso, _you, _sec(DateTime(t.year, t.month, t.day, 8))],
+          );
+        }
+      }
+    }
+
+    test('a realistic v19 home upgrades to v20 with every row intact and every streak the same or larger',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp('cove_v37n_');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final file = File('${tempDir.path}/cove_db.sqlite');
+      final schema = await verifier.schemaAt(19);
+      _seedV2Rows(schema.rawDatabase);
+      seedTable(schema.rawDatabase);
+      final before = <String, int>{
+        for (final t in _v2Tables)
+          t: (schema.rawDatabase.select('SELECT COUNT(*) AS n FROM "$t";') as dynamic)
+              .first['n'] as int,
+      };
+      schema.rawDatabase.execute("VACUUM INTO '${file.path}';");
+      schema.rawDatabase.close();
+
+      final db = AppDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      final after = await _dump(db, _v2Tables);
+      for (final t in _v2Tables) {
+        expect(after[t], hasLength(before[t]), reason: t);
+      }
+      final habits = {for (final h in await db.select(db.localHabits).get()) h.id: h};
+      final checkins = await db.select(db.localHabitCheckins).get();
+      final keeps = HabitKeeps.fromCheckins(checkins);
+      final inputs = [
+        for (final h in habits.values)
+          if (HabitInput.fromRow(h) case final HabitInput i) i,
+      ];
+      final rest = resolveRestDays(habits: inputs, member: _you, keeps: keeps, today: today);
+      for (final (id, _, _, _, _) in table) {
+        final v2 = HabitStreakCalculator.calculate(
+          habit: habits[id]!,
+          checkins: checkins.where((c) => c.habitId == id).toList(),
+          referenceDate: DateTime(2026, 10, 21, 12),
+        );
+        final v3 = habitStreak(
+          habit: inputs.firstWhere((h) => h.id == id),
+          member: _you,
+          today: today,
+          keeps: keeps,
+          rest: rest,
+        );
+        expect(v2.currentStreak, greaterThan(0), reason: id);
+        expect(v3.current, greaterThanOrEqualTo(v2.currentStreak), reason: '$id current');
+        expect(v3.best, greaterThanOrEqualTo(v2.bestStreak), reason: '$id best');
+      }
+      // (d) rest days are derived, never written by the upgrade.
+      expect(await db.getHabitRestDays(_home), isEmpty);
+    });
+
+    for (var from = 15; from <= 18; from++) {
+      test('a v$from backup restores on v20 with every row and the back-fills', () async {
+        final schema = await verifier.schemaAt(from);
+        _seedV2Rows(schema.rawDatabase);
+        seedTable(schema.rawDatabase);
+        final raw = schema.rawDatabase as dynamic;
+        final names = [
+          for (final r in raw.select("SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%';") as Iterable)
+            (r as Map)['name'] as String,
+        ];
+        final tables = <String, dynamic>{
+          for (final n in names)
+            n: [
+              for (final r in raw.select('SELECT * FROM "$n";') as Iterable)
+                Map<String, Object?>.from(r as Map),
+            ],
+        };
+        final payload = {'payloadVersion': 1, 'schemaVersion': from, 'tables': tables};
+        schema.rawDatabase.close();
+        expect(names, isNot(contains('local_time_asks')));
+
+        final target = AppDatabase(NativeDatabase.memory());
+        addTearDown(target.close);
+        await BackupSnapshotService(db: target, keyStore: HomeKeyStore()).restore(payload);
+        for (final t in _v2Tables) {
+          expect(
+            await target.customSelect('SELECT * FROM "$t";').get(),
+            hasLength((tables[t] as List).length),
+            reason: 'v$from $t',
+          );
+        }
+        final routineEvents = {
+          for (final e in await target.select(target.localRoutineEvents).get()) e.id: e,
+        };
+        expect(routineEvents['e_daily']!.frequency, 'daily');
+        expect(routineEvents['e_one']!.frequency, 'weekly');
+        for (final h in await target.select(target.localHabits).get()) {
+          expect(h.startedOn, isNotNull, reason: h.id);
+        }
+        for (final t in _v20Tables) {
+          expect(await target.customSelect('SELECT * FROM "$t";').get(), isEmpty, reason: t);
+        }
+      });
+    }
+
+    test('two phones syncing plans, asks, ticks, rest days and a handed-over routine end the same',
+        () async {
+      final crypto = SodiumCryptoService();
+      final key = crypto.generateHomeKey();
+      final keys = HomeKeyStore();
+      await keys.saveKey(_home, key);
+      final saba = await _phone(userId: _you, keys: keys, crypto: crypto);
+      final ancy = await _phone(userId: _ancy, keys: keys, crypto: crypto);
+      addTearDown(saba.db.close);
+      addTearDown(ancy.db.close);
+      final toAncy = <String>{};
+      final toSaba = <String>{};
+      Future<void> sync() async {
+        await _relay(saba, ancy, crypto, key, toAncy);
+        await _relay(ancy, saba, crypto, key, toSaba);
+      }
+
+      // Plans from each phone, one a big day.
+      await saba.send('calendar_event_added', {
+        'id': 'plan_dinner',
+        'title': 'Dinner for both',
+        'start_time': DateTime(2026, 10, 23, 20).toIso8601String(),
+        'end_time': DateTime(2026, 10, 23, 22).toIso8601String(),
+        'owner': 'both',
+      });
+      await ancy.send('calendar_event_added', {
+        'id': 'plan_team',
+        'title': 'Team dinner',
+        'start_time': DateTime(2026, 10, 23, 19, 30).toIso8601String(),
+        'end_time': DateTime(2026, 10, 23, 22).toIso8601String(),
+        'owner': _ancy,
+        TimePayloadKeys.isBigDay: true,
+      });
+      // A routine of Saba's and a habit each.
+      await saba.send('routine_created', {'id': 'r_walk', 'name': 'Evening walk', 'days_json': '[]'});
+      await saba.send('routine_event_created', {
+        'id': 're_walk',
+        'routine_id': 'r_walk',
+        'title': 'Evening walk',
+        'start_minutes': 1260,
+        'end_minutes': 1290,
+        'owner': _you,
+        TimePayloadKeys.frequency: 'daily',
+      });
+      await saba.send('routine_event_created', {
+        'id': 're_bins',
+        'routine_id': 'r_walk',
+        'title': 'Bins out',
+        'start_minutes': 1320,
+        'end_minutes': 1325,
+        'owner': _you,
+        TimePayloadKeys.frequency: 'daily',
+      });
+      await saba.send('habit_created', {
+        'id': 'h_walk',
+        'name': 'Morning walk',
+        'cadence': 'daily',
+        'target_days_per_week': 7,
+        TimePayloadKeys.withBoth: true,
+        TimePayloadKeys.startedOn: '2026-10-01',
+      });
+      await sync();
+
+      // An ask from Saba, answered on Ancy's phone.
+      final ask = {
+        'id': 'ask_dinner',
+        'kind': 'plan',
+        'subject_id': 'plan_dinner',
+        'from_member': _you,
+        'to_member': _ancy,
+        'status': 'waiting',
+        'created_at': DateTime.utc(2026, 10, 21, 11).toIso8601String(),
+      };
+      await saba.send(TimeEventTypes.askCreated, ask);
+      await sync();
+      await ancy.send(TimeEventTypes.askAnswered, {
+        ...ask,
+        'status': 'accepted',
+        'answered_at': DateTime.utc(2026, 10, 21, 11, 20).toIso8601String(),
+      });
+
+      // Hand-overs: Bins from now on (owner changes), the walk just tonight.
+      final handover = {
+        'id': 'ask_bins',
+        'kind': 'handover',
+        'subject_id': 're_bins',
+        'from_member': _you,
+        'to_member': _ancy,
+        'scope': 'fromNowOn',
+        'status': 'waiting',
+        'created_at': DateTime.utc(2026, 10, 21, 12).toIso8601String(),
+      };
+      await saba.send(TimeEventTypes.askCreated, handover);
+      await sync();
+      await ancy.send(TimeEventTypes.askAnswered, {
+        ...handover,
+        'status': 'accepted',
+        'answered_at': DateTime.utc(2026, 10, 21, 12, 5).toIso8601String(),
+      });
+      await ancy.send('routine_event_updated', {
+        'id': 're_bins',
+        'routine_id': 'r_walk',
+        'title': 'Bins out',
+        'start_minutes': 1320,
+        'end_minutes': 1325,
+        'owner': _ancy,
+      });
+      await saba.send(TimeEventTypes.routineOwnerOverrideSet, {
+        'routine_event_id': 're_walk',
+        'date': '2026-10-21',
+        'member_id': _ancy,
+        'set_at': DateTime.utc(2026, 10, 21, 12, 10).toIso8601String(),
+      });
+
+      // Ticks on both phones, habit check-ins by both, a rest day.
+      await ancy.send(TimeEventTypes.routineTickSet, {
+        'routine_event_id': 're_walk',
+        'date': '2026-10-21',
+        'member_id': _ancy,
+        'done_at': DateTime.utc(2026, 10, 21, 15, 35).toIso8601String(),
+      });
+      await saba.send(TimeEventTypes.routineSkipSet, {
+        'routine_event_id': 're_bins',
+        'date': '2026-10-20',
+        'skipped_by': _you,
+        'skipped_at': DateTime.utc(2026, 10, 20, 11).toIso8601String(),
+      });
+      for (final p in [saba, ancy]) {
+        await p.send('habit_checkin_toggled', {'habit_id': 'h_walk', 'checkin_date': '2026-10-21', 'checked': true});
+      }
+      await ancy.send(TimeEventTypes.habitRestDayUsed, {
+        'habit_id': 'h_walk',
+        'member_id': _ancy,
+        'date': '2026-10-08',
+        'used_at': DateTime.utc(2026, 10, 8, 18, 35).toIso8601String(),
+      });
+      await sync();
+      await sync();
+
+      const synced = <String>[
+        'local_calendar_events',
+        'local_routines',
+        'local_routine_events',
+        'local_habits',
+        'local_habit_checkins',
+        ..._v20Tables,
+      ];
+      final a = await _dump(saba.db, synced);
+      final b = await _dump(ancy.db, synced);
+      for (final t in synced) {
+        expect(b[t], equals(a[t]), reason: t);
+      }
+      expect(a['local_calendar_events'], hasLength(2));
+      expect((await saba.db.getTimeAskById('ask_dinner'))!.status, 'accepted');
+      expect((await saba.db.getTimeAskById('ask_bins'))!.status, 'accepted');
+      final bins = (await saba.db.select(saba.db.localRoutineEvents).get())
+          .firstWhere((e) => e.id == 're_bins');
+      expect(bins.owner, _ancy);
+      expect((await saba.db.getRoutineOwnerOverrides(_home)).single.memberId, _ancy);
+      expect((await saba.db.getRoutineTicks(_home)).single.memberId, _ancy);
+      expect((await saba.db.getRoutineSkips(_home)).single.routineEventId, 're_bins');
+      expect(
+        (await saba.db.select(saba.db.localHabitCheckins).get()).map((c) => c.memberId).toSet(),
+        {_you, _ancy},
+      );
+      expect((await saba.db.getHabitRestDays(_home)).single.memberId, _ancy);
     });
   });
 

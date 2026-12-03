@@ -4,9 +4,36 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [Unreleased — Phase 7: Time]
+## [3.0.0-alpha.7] — 2026-12-03
+
+### Release Summary — `v3-alpha.7` (`3.0.0-alpha.7+9`, Phase 7: Time)
+- **Outcome**:
+  - **Time (schema v20).** The Time tab is new: Next up, today's strip of plans, routines and free time together, Routines today with a tick, and rows into Calendar, Routines and Habits. Cove still never reads a phone's own calendar.
+  - **Calendar.** Day, Week and Month, with who is shown (Both of you, You, Ancy, remembered on this phone), big days and birthdays, the "Rest of today" free-together figure, the Plans / Habits / Routine / Birthdays chips, Earlier today, and Fill the gaps.
+  - **Plans.** Add plan in two steps (what, then when), with the both-free windows, Pick a day, repeats that show as a routine, big days and reminders. The plan sheet has Move it and Cancel plan with Undo.
+  - **Asks and clashes.** "Ancy asked you" with I'm in / Not this time; "Ask Ancy" from Add plan and from the clash card; "Keep both". An ask never changes the other person's calendar until she says yes, and closes by itself when its time has passed.
+  - **Routines and hand-overs.** Jobs at home with one owner each (You, Ancy, Together), every day, some days, every week or every month. Done for today, Skip tonight (with the free time it gives back), and Hand it over: Just tonight or From now on.
+  - **Time bought.** A bill can buy time ("About 22 hours a month", typed by you). The Routines page sums it ("40h back every month, for ₹16,500 a month"); the bill sheet shows the TIME BOUGHT card. Money's totals do not change.
+  - **Habits and Habit sticks.** The streak of days with every habit kept, the month grid, two rest days a month per person ("One miss is fine"), day and week habits up close, Till it sticks (66 days), Add / Edit habit, Pause and Stop, and the silent Habit sticks page on day 66.
+  - **Switched on everywhere:** Home's Next plan, Habit and Big days widgets and the ask / clash state card; the headline's free-together time; Money's bill sheet card; notification taps for plans, asks, answers, routines and habits; home-screen widget taps open Time.
+  - **Still v2:** More, Profile and Documents.
+  - **Waits on later phases:** illustrations (Phase 9: Habit sticks uses a line icon for the alarm clock); Mood and the "End of day" row, To-do lists (and their estimates in Fill the gaps, the Add picker's To-do) and Documents (Phase 8).
+- **Under the Hood**:
+  - **Schema v20 (additive).** New columns on plans (big day, reminder, days), routine events (frequency, day of month, reminders, show on calendar, active), habits (when, reminder, with both, custom days, started, paused, stopped) and bills (time bought minutes). New tables `LocalTimeAsks`, `LocalRoutineTicks`, `LocalRoutineSkips`, `LocalRoutineOwnerOverrides`, `LocalHabitRestDays`. Two idempotent backfills (routine frequency, habit start). Nothing dropped or rewritten.
+  - **Maths in one place** (`lib/v3/time/`): occurrences, free together (one 30-minute constant; Home's headline uses it), clashes, fill the gaps, time bought and habit maths, all pure Dart with an injected clock.
+  - **Sync:** encrypted relay events for plans, asks, ticks, skips, overrides, rest days and habit fields. Migration file `supabase/migrations/20261204000000_v3_time_events.sql`, **not applied**. `notify-partner` needs a redeploy for `time_ask_created` and `time_ask_answered`.
+  - **Docs:** [`TIME_V3.md`](./TIME_V3.md); rollout in [`ROLLOUT_V3_ALPHA7.md`](./ROLLOUT_V3_ALPHA7.md); screens built without a design are listed in `build/reports/V3.7_unframed.md` for review.
 
 ### Added
+- **Phase 7 (`V3.7n`): hardening and the alpha.7 release (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - v2 habits keep their streaks on v3: every v2 weekly habit counts 1 a week, as v2 did (any tick in the week keeps it), and still shows its days ("1 a week, Tue and Thu"). A tick on a day a custom-days habit is not due counts as kept. Every streak in the v2 to v3 table is the same or larger.
+    - Screen reader names and order on every Phase 7 screen and sheet (strips and the month grid read as sentences), 48dp tap areas on view tabs and ticks, titles that no longer break mid-word at 200%, and words for clash, big day, rest day and missed week.
+    - Seven fixes against the Phase 7 frames: the Day/Week/Month control, week-strip dot order, routine swatch hatch, the free strip's last hour label, whole-day strip ticks, right-aligned habit details, 52-high detail rows. Habits month arrows are smoother.
+  - *Under the Hood*:
+    - `HabitInput.fromRow`: v2 `weekly` and `weekly:<days>` are 1 a week with their days; N = `targetDaysPerWeek` only for v3 `times_a_week`. `habitDayStatus` counts off-day ticks. Rest days stay derived and are never written to `LocalHabitRestDays` (Saba, 4 Dec 2026; [`TIME_V3.md`](./TIME_V3.md)).
+    - Tests: `test/v3/v3_streak_table_test.dart` (cases A to D, B2 and six more), "V3.7n data safety" in `v3_time_data_test.dart` (realistic v19 to v20, v15 to v18 backups on v20, two-phone sync), `v3_phase7_a11y_responsive_test.dart`, `v3_phase7_privacy_tone_test.dart`, `test/performance/v3_phase7_perf_test.dart`, `integration_test/v3_phase7_perf_test.dart`; 57 a11y surfaces, 14 contrast pairs, 28 text-scale goldens.
+    - `V3MinTapArea`, `V3PageHeader.fitTitle`, `CalendarParsed.of` (sources parsed once per data change), `time_perf_fixtures.dart`. Version `3.0.0-alpha.7+9`.
 - **Phase 7 (`V3.7m`): switch on Time across Home, Money and notifications (`Dec 3, 2026`)**:
   - *Outcome*:
     - Home's Next plan, Habit and "Show the streak for" now read the same plans, routines, habits, rest days and pauses as the Time pages, so the numbers match everywhere. Keeping a habit on Home is the same keep as on the Habits page. Tapping Next plan opens the Day page.

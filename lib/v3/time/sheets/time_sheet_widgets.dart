@@ -35,7 +35,7 @@ class V3TimeSheetTag extends StatelessWidget {
                 smoothing: 0,
               ),
               child: const ClipRect(
-                child: CustomPaint(painter: V3HatchPainter()),
+                child: CustomPaint(painter: V3HatchPainter.swatch()),
               ),
             )
           : DecoratedBox(

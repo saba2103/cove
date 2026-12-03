@@ -284,7 +284,7 @@ List<V3AgendaDay> computeAgendaDays({
   CoveTimeZone zone = CoveTimeZone.device,
   CalendarParsed? parsed,
 }) {
-  final p = parsed ?? CalendarParsed(inputs.sources);
+  final p = parsed ?? CalendarParsed.of(inputs.sources);
   final people = inputs.people;
   final members = inputs.membersFor(who);
   final wallNow = zone.toWall(now);
@@ -717,7 +717,7 @@ V3CalendarMonthData computeCalendarMonth({
   required V3CalendarWho who,
   CoveTimeZone zone = CoveTimeZone.device,
 }) {
-  final parsed = CalendarParsed(inputs.sources);
+  final parsed = CalendarParsed.of(inputs.sources);
   final first = DateTime.utc(year, month);
   final n = daysInMonth(year, month);
   final cells = computeStripDays(

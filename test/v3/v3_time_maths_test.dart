@@ -989,7 +989,7 @@ void main() {
       ('every day with a v2 time', row('daily@07:00'), HabitKind.days, {1, 2, 3, 4, 5, 6, 7}, 0, hm(7)),
       ('times a week', row('times_a_week', target: 3), HabitKind.timesAWeek, {1, 2, 3, 4, 5, 6, 7}, 3, null),
       ('custom days from the v3 column', row('custom:1,3,5@07:00', custom: '[1,3,5]'), HabitKind.days, {1, 3, 5}, 0, hm(7)),
-      ('v2 weekly on Saturday', row('weekly:6'), HabitKind.days, {6}, 0, null),
+      ('v2 weekly on Saturday is 1 a week (Saba, 4 Dec 2026)', row('weekly:6', target: 1), HabitKind.timesAWeek, {6}, 1, null),
       ('a private v2 habit (negative target)', row('times_a_week', target: -4), HabitKind.timesAWeek, {1, 2, 3, 4, 5, 6, 7}, 4, null),
       ('whenMinutes wins over the v2 time', row('daily@07:00', when: hm(8)), HabitKind.days, {1, 2, 3, 4, 5, 6, 7}, 0, hm(8)),
     ];
