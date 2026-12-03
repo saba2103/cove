@@ -170,11 +170,15 @@ class V3CalendarInputs {
   final List<V3CalendarBill> bills;
   final List<V3CalendarSpend> spends;
 
+  /// Every to-do in a shown list, for Fill the gaps (`V3.8d`).
+  final List<GapTodo> todos;
+
   const V3CalendarInputs({
     required this.sources,
     required this.people,
     this.bills = const [],
     this.spends = const [],
+    this.todos = const [],
   });
 
   /// The members a who choice covers (null: both of you).
@@ -910,6 +914,7 @@ V3CalendarDayData computeCalendarDay({
         zone: zone,
       ),
       tickedRoutineIds: ticked,
+      todos: inputs.todos,
     );
     gaps = fillTheGaps(
       jobs: jobs,

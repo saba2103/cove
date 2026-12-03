@@ -27,6 +27,7 @@ import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/more/v3_add_todo_sheet.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:flutter/material.dart';
@@ -998,7 +999,7 @@ void main() {
   });
 
   group('V3TodoWidget checkbox completion + undo, Add inline row & navigation', () {
-    testWidgets('caps visible rows at 2, completes item with V3Toast Undo, and opens AddFlow / ListsScreen', (tester) async {
+    testWidgets('caps visible rows at 2, completes item with V3Toast Undo, and opens Add a to-do', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -1106,10 +1107,17 @@ void main() {
           );
           expect(find.text('Dishwasher tablets'), findsOneWidget);
 
-          // Tap "Add to the list" -> opens AddFlow.
+          // Tap "Add to the list" -> opens Add a to-do (V3.8d) on General.
           await tester.tap(find.byKey(V3TodoWidget.addRowKey));
           await tester.pumpAndSettle();
-          expect(find.byType(AddFlow), findsOneWidget);
+          expect(find.byType(V3AddTodoSheet), findsOneWidget);
+          expect(find.byType(AddFlow), findsNothing);
+          expect(
+            tester
+                .widget<V3Chip>(find.byKey(V3AddTodoSheet.chipKey('list_home')))
+                .selected,
+            isTrue,
+          );
         });
       } finally {
         semanticsHandle.dispose();

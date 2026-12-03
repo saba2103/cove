@@ -6,8 +6,8 @@ import 'time_occurrences.dart';
 /// Fill the gaps (`V3.7b` item 4): small jobs matched to free windows.
 ///
 /// Candidates: a bill or EMI due soon (2 minutes), a routine job that is due
-/// and not yet done (its "takes"), and a to-do with a time estimate (to-dos
-/// get estimates in Phase 8, so that list is empty until then).
+/// and not yet done (its "takes"), and an open to-do with a time estimate
+/// (`V3.8d`: the To-do lists feed it).
 
 /// Minutes a bill or EMI takes to pay.
 const int kFillGapsBillMinutes = 2;
@@ -49,7 +49,7 @@ class GapBill {
   });
 }
 
-/// A to-do with an estimate (Phase 8).
+/// A to-do and its estimate (`V3.8d`); only open ones with one are offered.
 @immutable
 class GapTodo {
   final String id;
@@ -87,7 +87,7 @@ class GapMatch {
 ///   (overdue included).
 /// - Today's routine occurrences for [member] whose start has passed and that
 ///   nobody has ticked ([tickedRoutineIds]).
-/// - To-dos with an estimate.
+/// - Open to-dos with an estimate.
 List<GapJob> fillTheGapsCandidates({
   required DateTime today,
   required int nowMinute,

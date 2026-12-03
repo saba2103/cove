@@ -7,6 +7,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8d`): Add a to-do, to-dos in Fill the gaps (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - "Add a to-do" is a small sheet: type it, pick the list (General, your lists, or "+ New list" named right there) and tap Add. It opens from the + picker's To-do tile, the + on the To-do page (on that list) and Home's To-do widget, and starts on the list you chose last on this phone.
+    - Closing the sheet with something typed asks "Discard this?" first, so nothing is lost by a stray swipe.
+    - The Day page's Fill the gaps now offers open to-dos that have a time ("Fix the shelf, 45 min") in free time that fits. + makes it a plan for you, with Undo; ticking the to-do later keeps the plan.
+    - Home's To-do widget counts and lists the same to-dos, in the same order, as the To-do page.
+  - *Under the Hood*:
+    - `lib/v3/more/v3_add_todo_sheet.dart` (`V3AddTodoSheet`, plus the shared `V3TodoBox`, `V3TodoNewListChip`, `V3DashedPillPainter` moved from the page); `v3TodoLastListProvider` in `todo_providers.dart`.
+    - `V3AddFlow` routes To-do to the sheet; `V3LegacyAddFlowSheet` is removed (nothing in v3 hosts the v2 `AddFlow` now). `openV3AddListItem` opens the sheet.
+    - `V3CalendarInputs.todos` from `v3CalendarGapTodosProvider`; `fillTheGapsCandidates` already kept open, estimated to-dos.
+    - `v3TodoWidgetDataProvider` reads `v3TodoListsProvider` and `activeHomeAllListItemsProvider` through `buildTodoListViews`; `V3TodoWidgetData` drops `primaryListId` and `anchorDate`.
+    - Tests: `test/v3/v3_add_todo_test.dart`, Fill the gaps cases in `test/v3/time/v3_calendar_day_page_test.dart` and `test/v3/v3_time_maths_test.dart`; goldens `test/golden/v3_add_todo_golden_test.dart` (both frames at 393 and 320, 1x and 2x). Notes in [`MORE_V3.md`](./MORE_V3.md).
+
 - **Phase 8 (`V3.8c`): To-do lists (`Dec 4, 2026`)**:
   - *Outcome*:
     - With the new Cove on, To-do opens from its More card, the Home To-do widget, list notifications and the home-screen widget. The v2 Lists screen stays for the old Cove.

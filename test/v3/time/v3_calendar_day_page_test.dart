@@ -4,6 +4,7 @@ import 'package:cove/v3/charts/v3_free_strip.dart';
 import 'package:cove/v3/time/calendar/calendar_day_data.dart';
 import 'package:cove/v3/time/calendar/calendar_timeline.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
+import 'package:cove/v3/time/fill_the_gaps.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_page_data.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ Future<void> _pump(
   DateTime? day,
   AsyncValue<V3TimeSources>? sources,
   FakeGapPlanWriter? writer,
+  List<GapTodo> todos = const [],
   double textScale = 1,
   ValueChanged<V3ScheduleItem>? onOpenItem,
   ValueChanged<String>? onOpenView,
@@ -43,6 +45,7 @@ Future<void> _pump(
           now: now,
           sources: sources,
           writer: writer,
+          todos: todos,
         ),
         child: MaterialApp(
           home: MediaQuery(
@@ -454,6 +457,99 @@ void main() {
       await tester.pumpAndSettle();
       expect(writer.removed, ['gap_plan_1']);
       expect(_text('2 quick things'), findsOneWidget);
+    });
+
+    group('Fill the gaps to-dos (V3.8d)', () {
+      const shelf = GapTodo(
+        id: 'todo_shelf',
+        title: 'Fix the shelf',
+        estimateMinutes: 45,
+      );
+      List<String> offered(List<GapTodo> todos) => [
+        for (final g in computeCalendarDay(
+          inputs: calendarInputs(todos: todos),
+          day: DateTime.utc(2026, 10, 21),
+          now: _now,
+          who: V3CalendarWho.both,
+        ).gaps)
+          g.job.id,
+      ];
+
+      test('an open to-do with an estimate is offered in a gap that fits', () {
+        expect(offered(const [shelf]), contains('todo_shelf'));
+      });
+      test('no estimate: not offered', () {
+        expect(
+          offered(const [GapTodo(id: 'todo_none', title: 'Call the bank')]),
+          isNot(contains('todo_none')),
+        );
+      });
+      test('done: not offered', () {
+        expect(
+          offered(const [
+            GapTodo(
+              id: 'todo_done',
+              title: 'Fix the shelf',
+              estimateMinutes: 45,
+              isDone: true,
+            ),
+          ]),
+          isNot(contains('todo_done')),
+        );
+      });
+      test('too long for any gap today or tomorrow: not offered', () {
+        expect(
+          offered(const [
+            GapTodo(
+              id: 'todo_long',
+              title: 'Paint the room',
+              estimateMinutes: 600,
+            ),
+          ]),
+          isNot(contains('todo_long')),
+        );
+      });
+
+      testWidgets('+ makes it a plan for the tapper with Undo; ticking it '
+          'later keeps the plan', (tester) async {
+        final writer = FakeGapPlanWriter();
+        await _pump(tester, writer: writer, todos: const [shelf]);
+        await tester.tap(find.byKey(V3CalendarDayPage.gapAddKey('todo_shelf')));
+        await tester.pump();
+        expect(writer.added.single.title, 'Fix the shelf');
+        expect(writer.added.single.owner, V3TimeFixture.youId);
+        expect(
+          writer.added.single.end.difference(writer.added.single.start),
+          const Duration(minutes: 45),
+        );
+        expect(_text('Fix the shelf goes in tonight’s gap'), findsOneWidget);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(writer.removed, ['gap_plan_1']);
+
+        // Add again, then tick the to-do: it leaves Fill the gaps and the
+        // plan is not taken back.
+        await tester.tap(find.byKey(V3CalendarDayPage.gapAddKey('todo_shelf')));
+        await tester.pumpAndSettle(const Duration(seconds: 6));
+        await _pump(
+          tester,
+          writer: writer,
+          todos: const [
+            GapTodo(
+              id: 'todo_shelf',
+              title: 'Fix the shelf',
+              estimateMinutes: 45,
+              isDone: true,
+            ),
+          ],
+        );
+        expect(
+          find.byKey(V3CalendarDayPage.gapAddKey('todo_shelf')),
+          findsNothing,
+        );
+        expect(writer.added, hasLength(2));
+        expect(writer.removed, ['gap_plan_1']);
+      });
     });
 
     testWidgets('taps open the item, the habit, the spends and Week', (

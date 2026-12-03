@@ -10,6 +10,11 @@ import '../../home/home_headline.dart'
 import '../../spends/spend_maths.dart'
     show isDayToDaySpend, isSpendPaidByViewer;
 import '../../spends/spend_providers.dart' show v3AllDayToDaySpendsProvider;
+import '../../../sync/db/app_database.dart' show LocalList, LocalListItem;
+import '../../../sync/providers/cove_sync_providers.dart'
+    show activeHomeAllListItemsProvider;
+import '../../more/todo_providers.dart' show v3TodoListsProvider;
+import '../fill_the_gaps.dart' show GapTodo;
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
 import 'calendar_day_data.dart';
@@ -138,18 +143,40 @@ final v3CalendarBillsProvider = Provider<List<V3CalendarBill>>((ref) {
   ];
 });
 
+/// To-dos in the shown lists, for Fill the gaps (`V3.8d`). The maths keeps
+/// only open ones with an estimate.
+final v3CalendarGapTodosProvider = Provider<List<GapTodo>>((ref) {
+  final lists = ref.watch(v3TodoListsProvider).value ?? const <LocalList>[];
+  final items =
+      ref.watch(activeHomeAllListItemsProvider).value ??
+      const <LocalListItem>[];
+  final shown = {for (final l in lists) l.id};
+  return [
+    for (final i in items)
+      if (shown.contains(i.listId))
+        GapTodo(
+          id: i.id,
+          title: i.title,
+          estimateMinutes: i.estimateMinutes,
+          isDone: i.isCompleted,
+        ),
+  ];
+});
+
 /// Everything the Day, Week and Month pages read.
 final v3CalendarInputsProvider = Provider<AsyncValue<V3CalendarInputs>>((ref) {
   final sources = ref.watch(v3TimeSourcesProvider);
   final people = ref.watch(v3TimePeopleProvider);
   final bills = ref.watch(v3CalendarBillsProvider);
   final spends = ref.watch(v3CalendarSpendsProvider);
+  final todos = ref.watch(v3CalendarGapTodosProvider);
   return sources.whenData(
     (s) => V3CalendarInputs(
       sources: s,
       people: people,
       bills: bills,
       spends: spends,
+      todos: todos,
     ),
   );
 });

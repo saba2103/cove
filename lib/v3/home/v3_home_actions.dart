@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/cove_sheet.dart';
 import '../../core/widgets/cove_undo_toast.dart';
-import '../../features/add/add_draft.dart';
-import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
@@ -32,6 +30,7 @@ import '../time/habits/habit_writer.dart';
 import '../time/habits/v3_habit_form.dart';
 import '../time/habits/v3_habits_page.dart';
 import '../time/routines/v3_routines_page.dart';
+import '../more/v3_add_todo_sheet.dart';
 import '../more/v3_todo_page.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
@@ -173,19 +172,9 @@ void openV3EmiTracker(BuildContext context) {
   openV3Loans(context);
 }
 
-/// Opens the existing [AddFlow] directly on the task/list-item step.
-Future<void> openV3AddListItem(
-  BuildContext context, {
-  String? listId,
-  DateTime? anchor,
-}) async {
-  await AddFlow.show(
-    context,
-    kind: AddKind.task,
-    listId: listId,
-    anchor: anchor,
-  );
-}
+/// Opens the Add a to-do sheet (`V3.8d`), on [listId] or the list chosen last.
+Future<void> openV3AddListItem(BuildContext context, {String? listId}) =>
+    V3AddTodoSheet.show(context, listId: listId);
 
 /// Opens Add habit (`V3.7l`, [V3HabitForm]).
 Future<void> openV3AddHabit(BuildContext context, {DateTime? anchor}) =>

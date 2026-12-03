@@ -2,6 +2,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/time/calendar/calendar_day_data.dart';
 import 'package:cove/v3/time/calendar/calendar_providers.dart';
+import 'package:cove/v3/time/fill_the_gaps.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_page_data.dart';
 import 'package:cove/v3/time/time_page_providers.dart';
@@ -82,6 +83,7 @@ List<Override> calendarDayOverrides({
   List<V3CalendarBill>? bills,
   List<V3CalendarSpend>? spends,
   V3GapPlanWriter? writer,
+  List<GapTodo> todos = const [],
 }) => [
   v3TimeSourcesProvider.overrideWithValue(
     sources ?? AsyncValue.data(V3TimeFixture.today().toSources()),
@@ -92,12 +94,17 @@ List<Override> calendarDayOverrides({
   v3CalendarBillsProvider.overrideWithValue(bills ?? kCalendarBills),
   v3CalendarSpendsProvider.overrideWithValue(spends ?? kCalendarSpends),
   v3GapPlanWriterProvider.overrideWithValue(writer ?? FakeGapPlanWriter()),
+  v3CalendarGapTodosProvider.overrideWithValue(todos),
 ];
 
 /// The pure inputs, for maths tests.
-V3CalendarInputs calendarInputs({V3TimeSources? sources}) => V3CalendarInputs(
+V3CalendarInputs calendarInputs({
+  V3TimeSources? sources,
+  List<GapTodo> todos = const [],
+}) => V3CalendarInputs(
   sources: sources ?? V3TimeFixture.today().toSources(),
   people: kTimePagePeople,
   bills: kCalendarBills,
   spends: kCalendarSpends,
+  todos: todos,
 );

@@ -489,7 +489,6 @@ void main() {
         open: (ctx) => V3AddFlow.show(ctx, initialType: V3AddType.plan),
       );
       expect(find.byKey(V3AddPlanFlow.flowKey), findsOneWidget);
-      expect(find.byKey(V3LegacyAddFlowSheet.sheetKey), findsNothing);
     });
 
     testWidgets('opening Add from the Day page pre-fills the selected day', (

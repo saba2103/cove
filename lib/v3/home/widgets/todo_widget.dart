@@ -13,14 +13,14 @@ import '../v3_home_data.dart';
 
 /// Full-width Home `To-do` widget (`486:11172`, `486:11523`).
 ///
-/// - Header row (`TO-DO` + `"N OPEN"` / `"ALL DONE"` + chevron) opens [ListsScreen]
+/// - Header row (`TO-DO` + `"N OPEN"` / `"ALL DONE"` + chevron) opens the To-do page
 ///   and exposes the widget's single-sentence spoken summary with figures.
 /// - Shows up to the first two open items (`486:11180`, `486:11185`), each with
 ///   a `22×22dp` squircle checkbox (`48×48dp` hit target) and assignee
 ///   [V3AvatarStack]; tapping a checkbox completes the item via
 ///   [completeV3TodoItemWithUndo] with the `3.2s` Undo toast.
-/// - Bottom `"Add to the list"` inline row (`486:11190`) opens [AddFlow] directly
-///   on the list-item step.
+/// - Bottom `"Add to the list"` inline row (`486:11190`) opens the Add a to-do
+///   sheet (`V3.8d`) on the list chosen last on this phone.
 class V3TodoWidget extends ConsumerWidget {
   static const ValueKey<String> cardKey = ValueKey<String>('v3_todo_widget');
   static const ValueKey<String> headerButtonKey =
@@ -55,12 +55,7 @@ class V3TodoWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final handleOpenLists = onOpenLists ?? () => openV3Lists(context);
-    final handleAdd = onAddTap ??
-        () => openV3AddListItem(
-              context,
-              listId: data.primaryListId,
-              anchor: data.anchorDate,
-            );
+    final handleAdd = onAddTap ?? () => openV3AddListItem(context);
     final shownItems = data.items.take(2).toList(growable: false);
     final boldText = MediaQuery.boldTextOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);

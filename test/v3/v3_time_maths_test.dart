@@ -570,6 +570,7 @@ void main() {
         GapTodo(id: 'shelf', title: 'Fix the shelf', estimateMinutes: 45),
         GapTodo(id: 'none', title: 'No estimate'),
         GapTodo(id: 'big', title: 'Paint the room', estimateMinutes: 600),
+        GapTodo(id: 'done', title: 'Fixed', estimateMinutes: 5, isDone: true),
       ],
     );
 
@@ -584,6 +585,7 @@ void main() {
       ('a ticked routine is out', 'ticked', false),
       ('a to-do with an estimate is in', 'shelf', true),
       ('a to-do with no estimate is out', 'none', false),
+      ('a done to-do is out', 'done', false),
     ];
     for (final (name, id, expected) in cases) {
       test(name, () => expect(jobs.any((j) => j.id == id), expected));
@@ -598,6 +600,8 @@ void main() {
         ('shelf', true),
       ]);
       expect(matches.first.job.minutes, kFillGapsBillMinutes);
+      // V3.8d: a to-do longer than every gap is never offered.
+      expect(matches.any((m) => m.job.id == 'big'), isFalse);
     });
 
     test('nothing free today: everything says tomorrow', () {

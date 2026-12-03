@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/auth_controller.dart';
 import '../../sync/db/app_database.dart';
@@ -66,3 +67,36 @@ final v3TodoListsProvider = Provider<AsyncValue<List<LocalList>>>((ref) {
 final v3TodoViewerIdProvider = Provider<String>(
   (ref) => ref.watch(authProvider.select((a) => a.value?.id)) ?? 'local_user',
 );
+
+/// The list the Add a to-do sheet chose last, kept on this phone (`V3.8d`).
+/// Never synced; the sheet falls back to the first list when it is gone.
+class V3TodoLastListNotifier extends Notifier<String?> {
+  static const String prefsKey = 'v3_todo_last_list';
+
+  @override
+  String? build() {
+    _hydrate();
+    return null;
+  }
+
+  Future<void> _hydrate() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(prefsKey);
+      if (raw != null && ref.mounted) state = raw;
+    } catch (_) {}
+  }
+
+  Future<void> set(String listId) async {
+    state = listId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(prefsKey, listId);
+    } catch (_) {}
+  }
+}
+
+final v3TodoLastListProvider =
+    NotifierProvider<V3TodoLastListNotifier, String?>(
+      V3TodoLastListNotifier.new,
+    );

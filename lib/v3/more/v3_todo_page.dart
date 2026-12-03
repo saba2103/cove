@@ -22,6 +22,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'todo_data.dart';
 import 'todo_providers.dart';
+import 'v3_add_todo_sheet.dart';
 import 'v3_todo_sheets.dart';
 
 /// Cove v3 **To-do** page (`V3.8c`; Figma `486:33064` General, `486:33108`
@@ -427,7 +428,13 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
         countLine: countLine,
         onPlus: loading || dayOne
             ? null
-            : () => selected == null ? _newList(lists) : _focusAdd(),
+            : () => V3AddTodoSheet.show(
+                context,
+                listId: selected?.list.id,
+                toastHost:
+                    V3ToastHost.maybeOf(context) ??
+                    _localToastHost.currentState,
+              ),
       ),
     );
 
@@ -747,7 +754,10 @@ class _V3TodoChipStrip extends StatelessWidget {
           (V3Size.minTapTarget - V3Size.chipHeight),
     );
     final bleed = V3Scaffold.horizontalMarginFor(context);
-    final newList = _V3TodoNewListChip(onTap: onNewList);
+    final newList = V3TodoNewListChip(
+      key: V3TodoPage.newListChipKey,
+      onTap: onNewList,
+    );
     return LayoutBuilder(
       builder: (context, c) => SizedBox(
         height: height,
@@ -787,75 +797,6 @@ class _V3TodoChipStrip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The dashed "+ New list" chip (`486:33123`).
-class _V3TodoNewListChip extends StatelessWidget {
-  final VoidCallback onTap;
-  const _V3TodoNewListChip({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'New list',
-    onTap: onTap,
-    excludeSemantics: true,
-    child: GestureDetector(
-      key: V3TodoPage.newListChipKey,
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-        child: Center(
-          widthFactor: 1,
-          child: CustomPaint(
-            foregroundPainter: const _DashedPillPainter(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: V3Space.md),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    '+ New list',
-                    style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _DashedPillPainter extends CustomPainter {
-  const _DashedPillPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const w = V3Size.hairline;
-    final rect = Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w);
-    final path = smoothCornerPath(
-      rect,
-      radius: math.min(V3Radius.chip, rect.height / 2),
-      smoothing: V3Radius.smoothing,
-    );
-    final paint = Paint()
-      ..color = V3Colors.midMark
-      ..strokeWidth = w
-      ..style = PaintingStyle.stroke;
-    const dash = V3Space.xs, gap = V3Space.xs;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += dash + gap) {
-        canvas.drawPath(m.extractPath(d, math.min(d + dash, m.length)), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedPillPainter oldDelegate) => false;
 }
 
 /// The segment bar (`486:33128`): one segment a to-do, green when done.
@@ -905,38 +846,6 @@ class _V3TodoProgressBar extends StatelessWidget {
 }
 
 /// The 22 round-cornered tick box (`486:33135`).
-class _V3TodoBox extends StatelessWidget {
-  final bool on;
-  final bool ghost;
-  const _V3TodoBox({this.on = false, this.ghost = false});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: V3Size.navIcon,
-    height: V3Size.navIcon,
-    decoration: CoveShape.decoration(
-      V3Space.navPadding,
-      color: on ? V3Colors.ink : Colors.transparent,
-      side: on
-          ? BorderSide.none
-          : BorderSide(
-              color: ghost ? V3Colors.ghost : V3Colors.ink,
-              width: V3Size.iconStroke,
-            ),
-      smoothing: V3Radius.smoothing,
-    ),
-    alignment: Alignment.center,
-    child: on
-        ? V3Icons.of(
-            V3IconKey.check,
-            size: V3Size.addHeaderChevron,
-            color: V3Colors.paper,
-            excludeFromSemantics: true,
-          )
-        : null,
-  );
-}
-
 /// One to-do (`486:33134`): tick box, title, estimate line, owner.
 /// Ticking slides it off softly (none with reduce motion) before it moves.
 class _V3TodoRow extends StatefulWidget {
@@ -1001,7 +910,7 @@ class _V3TodoRowState extends State<_V3TodoRow> {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: V3Space.xxs / 2),
-          child: _V3TodoBox(on: shownOn),
+          child: V3TodoBox(on: shownOn),
         ),
         const SizedBox(width: V3Space.gridGap),
         Expanded(
@@ -1136,7 +1045,7 @@ class _V3TodoAddRow extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
     child: Row(
       children: [
-        const _V3TodoBox(ghost: true),
+        const V3TodoBox(ghost: true),
         const SizedBox(width: V3Space.gridGap),
         Expanded(
           child: TextField(

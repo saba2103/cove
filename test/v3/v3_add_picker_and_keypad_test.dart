@@ -7,6 +7,7 @@ import 'package:cove/features/routines/routine_controller.dart';
 import 'package:cove/features/routines/routine_models.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
+import 'package:cove/v3/more/v3_add_todo_sheet.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/spends/spend_fixtures.dart';
@@ -416,7 +417,7 @@ void main() {
       });
     });
 
-    testWidgets('Saving opens V3SavingSheet, Plan opens V3AddPlanFlow (V3.7g), To-do opens existing v2 AddFlow inside V3AddSheetFrame with back and discard guard', (tester) async {
+    testWidgets('Saving opens V3SavingSheet, Plan opens V3AddPlanFlow (V3.7g), To-do opens the v3 Add a to-do sheet with the discard guard', (tester) async {
       await loadV3GoldenAssets(tester);
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -454,15 +455,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('What are you adding?'), findsOneWidget);
 
-        // 3. To-do -> v2 Task flow inside V3AddSheetFrame + Discard guard when text is typed.
+        // 3. To-do -> v3 Add a to-do (V3.8d) + Discard guard when text is typed.
         await tester.tap(find.byKey(V3AddType.todo.tileKey));
         await tester.pumpAndSettle();
-        expect(find.byType(V3AddSheetFrame), findsOneWidget);
-        expect(find.byType(AddFlow), findsOneWidget);
-        expect(find.textContaining('New to-do'), findsOneWidget);
+        expect(find.byType(V3AddTodoSheet), findsOneWidget);
+        expect(find.byType(AddFlow), findsNothing);
 
         await tester.enterText(
-          find.byKey(const ValueKey('add_flow_text_input')),
+          find.byKey(V3AddTodoSheet.fieldKey),
           'Buy coffee beans',
         );
         await tester.pumpAndSettle();
@@ -473,7 +473,7 @@ void main() {
 
         await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
         await tester.pumpAndSettle();
-        expect(find.byType(V3AddSheetFrame), findsNothing);
+        expect(find.byType(V3AddTodoSheet), findsNothing);
       });
     });
 

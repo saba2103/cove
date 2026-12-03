@@ -69,4 +69,14 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - Archive: v2's `list_archived` deletes the list and its items on arrival, so v3 sends `list_updated { id, is_archived }` instead (silent). A v20 phone ignores it. There is no place yet to see archived lists; Undo is the only way back (Saba to decide).
 - Move: `list_item_updated` may carry `list_id`; it applies only when that list exists and is not tombstoned.
 - Delete a list: hidden at once, committed after the Undo window (`PendingDeleteService.defaultToastDuration`, 5 s) through `ListController.deleteList`. Delete an item: `PendingDeleteService` as in v2.
-- The + in the header puts the caret in "Add to <list>" until V3.8d brings the Add a to-do sheet.
+- The + in the header opens the Add a to-do sheet on the selected list (V3.8d).
+
+## Add a to-do and Fill the gaps (V3.8d, frames 486:33171, 486:33197)
+- `lib/v3/more/v3_add_todo_sheet.dart` (`V3AddTodoSheet`) is the one way to add a to-do in v3 outside the page's inline row. It opens from the Add picker's To-do tile (inside `V3AddFlow`, so back with nothing typed returns to the picker), the To-do page's + (on the selected list) and Home's To-do widget ("Add to the list"). The legacy v2 `AddFlow` host (`V3LegacyAddFlowSheet`) is gone from v3; v2 with the flag off is untouched.
+- Which list: the chip tapped in the sheet, else the list it was opened on (page +), else the list chosen last on this phone (`v3TodoLastListProvider`, SharedPreferences `v3_todo_last_list`, per phone, never synced), else the first list. Tapping a chip or adding stores it. A remembered list that is gone falls back to the first.
+- No lists yet: a "General" chip shows chosen and the first Add makes a list named General, then adds to it (the frame's first chip; flagged).
+- "+ New list" turns into a name field in the chip row; enter makes the list (last in order) and selects it; an empty name puts the chip back; a name that matches a list selects that list.
+- "Add" with nothing typed says "Type what needs doing" (prototype). Closing with text typed (drag, handle, scrim, back) asks "Discard this?"; Keep it leaves the text as it was.
+- Fill the gaps: `v3CalendarGapTodosProvider` hands every to-do in a shown list to the Day page's maths, which offers open ones with an estimate in the first gap that fits (today, else tomorrow). The + writes a plan for the person who tapped, with Undo (as for bills and routines). The plan and the to-do are not linked: ticking the to-do later marks it done and it leaves Fill the gaps; the plan stays.
+- Home's To-do widget now reads the page's lists (`v3TodoListsProvider`, ordered by `sortOrder`, lists being deleted left out) and owners from `owner` only, like the page; its open count covers every shown list.
+- "End of day" on the Time page stays hidden until V3.8e.

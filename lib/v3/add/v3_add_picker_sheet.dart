@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
-import '../../features/add/add_draft.dart';
-import '../../features/add/add_flow.dart';
 import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../home/v3_home_data.dart';
@@ -23,9 +21,9 @@ import '../widgets/v3_section.dart';
 import '../widgets/v3_sheet.dart';
 import '../widgets/v3_toast.dart';
 import 'v3_add_again_spend_sheet.dart';
-import 'v3_add_sheet_frame.dart';
 import 'v3_add_spend_step1_sheet.dart';
 import 'v3_add_spend_step2_sheet.dart';
+import '../more/v3_add_todo_sheet.dart';
 import 'v3_inline_mono_text.dart';
 
 /// Maximum number of deduplicated recent spends shown under `"Add again"` on
@@ -554,110 +552,6 @@ class _V3AddAgainSavingPickerRow extends StatelessWidget {
 /// Backwards-compatible alias for [V3AddSpendStep1Sheet] (`V3.2c` -> `V3.2d`).
 typedef V3AddSpendStep1Shell = V3AddSpendStep1Sheet;
 
-/// Hosts the existing v2 [AddFlow] (`Saving` -> `commitment`, `Plan` -> `event`,
-/// `To-do` -> `task`) inside [V3AddSheetFrame] until their respective v3 phases
-/// (`V3.2c` item 1).
-class V3LegacyAddFlowSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_legacy_add_flow_sheet');
-
-  final V3AddType type;
-  final DateTime? anchor;
-  final VoidCallback? onBackToPicker;
-  final VoidCallback? onClose;
-
-  const V3LegacyAddFlowSheet({
-    super.key,
-    required this.type,
-    this.anchor,
-    this.onBackToPicker,
-    this.onClose,
-  });
-
-  static AddKind legacyKindFor(V3AddType type) {
-    return switch (type) {
-      V3AddType.saving => AddKind.commitment,
-      V3AddType.plan => AddKind.event,
-      V3AddType.todo => AddKind.task,
-      V3AddType.spend => AddKind.expense,
-    };
-  }
-
-  @override
-  State<V3LegacyAddFlowSheet> createState() => _V3LegacyAddFlowSheetState();
-}
-
-class _V3LegacyAddFlowSheetState extends State<V3LegacyAddFlowSheet> {
-  final V3EmbeddedAddFlowController _embeddedController =
-      V3EmbeddedAddFlowController();
-  bool _isDirty = false;
-  int _stepNumber = 1;
-  int _totalSteps = 1;
-  bool _canStepBackInside = false;
-
-  void _handleEmbeddedState({
-    required bool isDirty,
-    required int stepNumber,
-    required int totalSteps,
-    required bool canStepBackInside,
-  }) {
-    if (_isDirty == isDirty &&
-        _stepNumber == stepNumber &&
-        _totalSteps == totalSteps &&
-        _canStepBackInside == canStepBackInside) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        _isDirty = isDirty;
-        _stepNumber = stepNumber;
-        _totalSteps = totalSteps;
-        _canStepBackInside = canStepBackInside;
-      });
-    });
-  }
-
-  void _handleHeaderBack() {
-    if (_canStepBackInside && _embeddedController.goBack()) {
-      return;
-    }
-    if (widget.onBackToPicker != null) {
-      widget.onBackToPicker!();
-    } else if (widget.onClose != null) {
-      widget.onClose!();
-    } else {
-      Navigator.of(context).pop();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final stepReadout =
-        _totalSteps > 1 ? '$_stepNumber/$_totalSteps' : null;
-
-    return V3AddSheetFrame(
-      key: V3LegacyAddFlowSheet.sheetKey,
-      typeIcon: widget.type.primaryIcon,
-      headerTitle: widget.type.headerTitle,
-      stepLabel: stepReadout,
-      hasUnsavedInput: _isDirty,
-      onBack: _handleHeaderBack,
-      onTryStepBack: () =>
-          _canStepBackInside && _embeddedController.goBack(),
-      onCloseConfirmed: widget.onClose,
-      child: AddFlow(
-        initialKind: V3LegacyAddFlowSheet.legacyKindFor(widget.type),
-        anchor: widget.anchor,
-        embeddedInV3Frame: true,
-        embeddedController: _embeddedController,
-        onEmbeddedBackFromRoot: widget.onBackToPicker,
-        onEmbeddedStateChanged: _handleEmbeddedState,
-      ),
-    );
-  }
-}
-
 enum _V3AddRoutePage {
   picker,
   spendStep1,
@@ -665,7 +559,7 @@ enum _V3AddRoutePage {
   addAgainSpend,
   saving,
   plan,
-  legacyV2,
+  todo,
 }
 
 /// Top-level v3 `+` modal sheet flow (`V3.2c` – `V3.2e`) replacing `AddFlow.show`
@@ -728,7 +622,6 @@ class V3AddFlow extends StatefulWidget {
 
 class _V3AddFlowState extends State<V3AddFlow> {
   late _V3AddRoutePage _page;
-  V3AddType? _selectedType;
   LocalExpense? _repeatExpense;
   V3SavingTab _savingTab = V3SavingTab.sip;
   V3AddSavingDraft? _savingDraft;
@@ -743,12 +636,11 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _page = _V3AddRoutePage.addAgainSpend;
       _repeatExpense = widget.initialRepeatExpense;
     } else if (widget.initialType != null) {
-      _selectedType = widget.initialType;
       _page = switch (widget.initialType!) {
         V3AddType.spend => _V3AddRoutePage.spendStep1,
         V3AddType.saving => _V3AddRoutePage.saving,
         V3AddType.plan => _V3AddRoutePage.plan,
-        V3AddType.todo => _V3AddRoutePage.legacyV2,
+        V3AddType.todo => _V3AddRoutePage.todo,
       };
     } else {
       _page = _V3AddRoutePage.picker;
@@ -761,7 +653,6 @@ class _V3AddFlowState extends State<V3AddFlow> {
   void _returnToPicker() {
     setState(() {
       _page = _V3AddRoutePage.picker;
-      _selectedType = null;
       _repeatExpense = null;
       _savingTab = V3SavingTab.sip;
       _savingDraft = null;
@@ -772,7 +663,6 @@ class _V3AddFlowState extends State<V3AddFlow> {
 
   void _selectType(V3AddType type) {
     setState(() {
-      _selectedType = type;
       _savingTab = V3SavingTab.sip;
       _savingDraft = null;
       _spendDraft = null;
@@ -781,7 +671,7 @@ class _V3AddFlowState extends State<V3AddFlow> {
         V3AddType.spend => _V3AddRoutePage.spendStep1,
         V3AddType.saving => _V3AddRoutePage.saving,
         V3AddType.plan => _V3AddRoutePage.plan,
-        V3AddType.todo => _V3AddRoutePage.legacyV2,
+        V3AddType.todo => _V3AddRoutePage.todo,
       };
     });
   }
@@ -808,7 +698,6 @@ class _V3AddFlowState extends State<V3AddFlow> {
 
   void _selectRepeatSaving(LocalSavingEntry entry) {
     setState(() {
-      _selectedType = V3AddType.saving;
       _savingTab = V3SavingTab.oneTime;
       _savingDraft = V3AddSavingDraft(
         kindKey: entry.kindKey,
@@ -877,12 +766,11 @@ class _V3AddFlowState extends State<V3AddFlow> {
           toastHost: widget.toastHost,
           onClose: _closeDialog,
         );
-      case _V3AddRoutePage.legacyV2:
-        return V3LegacyAddFlowSheet(
-          type: _selectedType!,
-          anchor: widget.anchor,
-          onBackToPicker: _openedAtPicker ? _returnToPicker : null,
+      case _V3AddRoutePage.todo:
+        return V3AddTodoSheet(
+          onBack: _openedAtPicker ? _returnToPicker : null,
           onClose: _closeDialog,
+          toastHost: widget.toastHost,
         );
     }
   }

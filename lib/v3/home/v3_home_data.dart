@@ -13,6 +13,8 @@ import '../../features/routines/routine_controller.dart';
 import '../../features/routines/routine_models.dart';
 import '../../features/today/today_controller.dart';
 import '../../features/today/today_models.dart';
+import '../more/todo_data.dart' show buildTodoListViews, todoOwnerPeople;
+import '../more/todo_providers.dart' show v3TodoListsProvider;
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
@@ -292,14 +294,10 @@ class V3TodoItemEntry {
 class V3TodoWidgetData {
   final int openCount;
   final List<V3TodoItemEntry> items;
-  final String? primaryListId;
-  final DateTime? anchorDate;
 
   const V3TodoWidgetData({
     required this.openCount,
     required this.items,
-    this.primaryListId,
-    this.anchorDate,
   });
 
   @override
@@ -307,17 +305,10 @@ class V3TodoWidgetData {
       identical(this, other) ||
       (other is V3TodoWidgetData &&
           other.openCount == openCount &&
-          listEquals(other.items, items) &&
-          other.primaryListId == primaryListId &&
-          other.anchorDate == anchorDate);
+          listEquals(other.items, items));
 
   @override
-  int get hashCode => Object.hash(
-        openCount,
-        Object.hashAll(items),
-        primaryListId,
-        anchorDate,
-      );
+  int get hashCode => Object.hash(openCount, Object.hashAll(items));
 }
 
 /// Single habit option entry for `Widget/Habits` and `Sheet · Show the streak for`
@@ -1652,36 +1643,34 @@ final v3BigDaysWidgetDataProvider = Provider<V3BigDaysWidgetData?>((ref) {
 /// Uses value equality on [V3TodoWidgetData] so unrelated changes in
 /// `todayDataProvider` (such as expenses or plans) do not notify listeners.
 final v3TodoWidgetDataProvider = Provider<V3TodoWidgetData>((ref) {
-  final now = ref.watch(homeClockNowProvider);
   final header = ref.watch(v3HomeHeaderProvider);
-  final todayData = ref.watch(todayDataProvider);
-
-  final todoEntries = todayData.focusTasks
-      .where((t) => !t.isCompleted)
-      .take(2)
-      .map(
-        (t) => V3TodoItemEntry(
-          id: t.id,
-          title: t.title,
-          listId: t.listId,
-          listName: t.listName,
-          people: resolveV3OwnerPeople(
-            rawOwner: t.item.owner,
-            fallbackCreatorId: t.item.createdBy,
-            currentUserId: header.currentUserId,
-            partnerUserId: header.partnerUserId,
+  final lists = ref.watch(v3TodoListsProvider).value ?? const <LocalList>[];
+  final items =
+      ref.watch(activeHomeAllListItemsProvider).value ??
+      const <LocalListItem>[];
+  final views = buildTodoListViews(lists, items);
+  final open = [
+    for (final v in views)
+      for (final i in v.open) (item: i, list: v.list),
+  ];
+  return V3TodoWidgetData(
+    openCount: open.length,
+    items: [
+      for (final o in open.take(2))
+        V3TodoItemEntry(
+          id: o.item.id,
+          title: o.item.title,
+          listId: o.list.id,
+          listName: o.list.name,
+          people: todoOwnerPeople(
+            owner: o.item.owner,
+            viewerId: header.currentUserId ?? '',
+            partnerId: header.partnerUserId,
             viewer: header.viewer,
             partner: header.partner,
           ),
         ),
-      )
-      .toList(growable: false);
-
-  return V3TodoWidgetData(
-    openCount: todayData.openTasksCount,
-    items: todoEntries,
-    primaryListId: todayData.listsSummary.firstOrNull?.listId,
-    anchorDate: now,
+    ],
   );
 });
 
