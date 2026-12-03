@@ -1,6 +1,6 @@
 # Cove v3 — Phase 0 (Foundation) and Phase 1 (Shell and Home): prompts for Antigravity
 
-*24 Nov 2026.* Design source: Figma file `mElI3UntWaY9jLoFjymoA8`, page "Ancy's Cove" (`437:33077`), final. Plan: `claude/cove-v3-poa.md` (in the Cove project). Run one prompt at a time, in order. Each ends with `tool/check.sh` green and a commit.
+*24 Nov 2026.* Design source: Figma file `mElI3UntWaY9jLoFjymoA8`, page "Ancy's Cove" (`437:33077`), final. Link: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=437-33077 (a frame link is the file link plus `?node-id=486-11462`, with a dash for the colon). The Figma MCP is connected in Antigravity; you may open the file yourself whenever a frame, measurement or state is unclear, and you must say which node you looked at. Plan: `claude/cove-v3-poa.md` (in the Cove project). Run one prompt at a time, in order. Each ends with `tool/check.sh` green and a commit.
 
 ## Decisions these prompts rely on (Saba, 24 Nov 2026)
 - The new design is final and complete. The whole app is rebuilt to match it.
@@ -25,6 +25,7 @@ Already done (Claude, 24 Nov 2026, untracked files in the working tree; they car
    - `up`, `down` (the green arrows) and `tick` are separate vectors in the design and were not exported. V3.0f draws them in code.
 Still yours:
 2b. **Handoff pack.** Unzip `cove-v2-handoff.zip` into the repo at `docs/cove-v2-handoff/`, then delete its `04-data-move/` folder, its `05-build-plan/` folder and its own `AGENTS.md` / `CLAUDE.md` (they describe the Drive build and would conflict with this repo's AGENTS.md). Keep `01-spec/`, `02-design/`, `03-prototype/`, `screens/`, `README.md`. Do not commit the 18 MB `screens/` folder if the repo size matters; add it to `.gitignore` and keep it local.
+2c. **Figma access for Antigravity.** Add the Figma MCP server in Antigravity's MCP settings and sign in with the account that can open file `mElI3UntWaY9jLoFjymoA8` (Figma's "MCP server" help page has the current steps). The exported frames in `docs/figma-v3/` are the fallback if it is not connected, and the prototype opens from `docs/cove-v2-handoff/03-prototype/index.html`. Rules 9 and 10 below make Antigravity look at both before and after it builds.
 3. **Phones.** Tap Back up now on both before installing alpha.1 (schema goes to v13).
 4. **Branch.** V3.0a creates `feature/v3` from `main`.
 
@@ -44,7 +45,29 @@ Where to look: Figma (`mElI3UntWaY9jLoFjymoA8`) is the source for layout and col
 5. Every page works in five states: Today, Day one, Missed a payment, Over budget, Month end (`04-states-and-reminders.md`). Each page prompt builds the five states as fixtures and tests them.
 6. Behaviour: every add, edit and delete shows a toast (3.2 s), delete and Auto marks have Undo; closing an add sheet with something typed asks "Discard this?"; back, swipe back and drag-down-to-close work; tapping the current tab scrolls to top; tap targets at least 44 × 44; chips 36 tall; cards radius 14; sheets radius 24 on top.
 7. Privacy: the mood line, the journal line and any paper marked "just me" never reach the relay. No full card or account numbers anywhere.
-8. Before you report done, run the QA checklist (`docs/cove-v2-handoff/05-build-plan/qa-checklist.md` if you kept it, otherwise rules 1 to 7 here) and compare each new screen with its `screens/` image at 393 wide. List anything that does not match.
+8. Before you report done, check your work against rules 1 to 7 and list anything that breaks one.
+9. LOOK FIRST. Before writing code for a prompt, open the frames it names (see "Frame map"): (a) the exported PNG in `docs/figma-v3/`, (b) the live frame through the Figma MCP (file `mElI3UntWaY9jLoFjymoA8`, link at the top of this doc; if something is not in the PNGs, find it in the file yourself rather than guessing, use get_design_context and get_screenshot on the node id; node ids are 486:..., older notes that say 481:... mean the same frame +33), and (c) the matching page in the prototype: open `docs/cove-v2-handoff/03-prototype/index.html` in a browser, pick the state in the Scenarios panel and the flow under Try, and use it for behaviour, motion and maths. Start your reply to the prompt with 5 to 10 lines saying what you see (layout, sizes, weights, colours, states, interactions), so a mismatch shows up before code does.
+10. COMPARE AFTER. When the code runs, render each new screen or component at 393 wide (a golden or a screenshot from the emulator) and put it next to its frame PNG. List every visible difference (spacing, size, weight, alignment, colour, radius, copy, missing state) and fix them all before you commit. If a difference is deliberate (contrast substitution, type snap, Space Mono Cove), say so in the report. Save the side-by-side images in `build/compare/` (not committed).
+11. WRITE THE REPORT TO A FILE. Your final report goes to `build/reports/<prompt id>.md` (not committed), for example `build/reports/V3.1h.md`. Its first four lines are exactly these, then a blank line, then the full report:
+    `STATUS: green` or `STATUS: red`
+    `COMMIT: <short hash, or none>`
+    `TESTS: <number of passing tests>`
+    `NOTES: <one line: anything Saba must decide or look at, or none>`
+    Say STATUS: green only when `tool/check.sh` exited 0 and the commit is made. The queue runner reads these lines. Never push to a remote.
+
+## Frame map (Figma file `mElI3UntWaY9jLoFjymoA8`, page "Ancy's Cove")
+Exports are in `docs/figma-v3/` (1x, 393 wide). Node ids are 486:...
+| Used by | Node | PNG | What it is |
+|---|---|---|---|
+| V3.0c, V3.0e | 486:7974 | `486-7974-components.png` | Components: avatars, row, section, the four nav states, tick bars, door rows, see all |
+| V3.0c | 486:11897, 486:14073 | `486-11897-add-picker.png`, `486-14073-spends-edit-spend-sheet.png` | sheet, buttons and chips in use |
+| V3.0d | 486:10496 | `486-10496-charts-and-widgets-kit.png` | charts and widgets kit (2900 wide; zoom into each cell) |
+| V3.1a to V3.1d | 486:11462 | `486-11462-home.png` | Home with every widget |
+| V3.1b | 486:11536 | `486-11536-home-headline-through-the-day.png` | the headline in each moment |
+| V3.1e | 486:11595, 486:11634 | `486-11595-home-edit.png`, `486-11634-home-add-a-widget.png` | Edit Home, Add a widget |
+| V3.1f | 486:11689, 486:11744, 486:11813, 486:35617 | `486-11689-home-missed-a-payment.png`, `486-11744-home-month-end.png`, `486-11813-home-payday-after-report.png`, `486-35617-home-day-one.png` | state cards and empty states |
+Frame links: `https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=` plus the node id with a dash (486:11462 becomes 486-11462).
+Prototype links: `docs/cove-v2-handoff/03-prototype/index.html` followed by `#today`, `#dayone`, `#missed`, `#over` or `#monthend` opens that day (Today, Day one, Missed a payment, Over budget, Month end). Pages inside a day open with the Try buttons in the left panel (the label is named in each prompt); there are no deeper links. It loads Google Fonts from the web, so it needs a connection.
 
 ---
 
@@ -164,18 +187,58 @@ Add a widget test per interactive piece for tap, semantics and min target size.
 tool/check.sh exit 0. Commit: feat(v3): core surfaces.
 ````
 
+## V3.0c-check — Compare a, b and c with Figma (run after V3.0c, before V3.0d)
+
+````
+Do prompt V3.0c-check from product/PROMPTS-V3-PHASE0-1.md.
+
+Why: V3.0a to V3.0c were built from the prompt text without looking at the frames. This prompt
+looks, compares and fixes. Follow rules 9 and 10 in "Rules for every prompt" and the Frame map.
+Do not add new features.
+
+1. Look. Figma (open each through the MCP or the link):
+  - Components: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-7974 (PNG docs/figma-v3/486-7974-components.png)
+  - Add picker (sheet, chips, buttons): https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11897 (PNG 486-11897-add-picker.png)
+  - Edit spend sheet: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-14073 (PNG 486-14073-spends-edit-spend-sheet.png)
+  - Home: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11462 (PNG 486-11462-home.png)
+  Prototype (open docs/cove-v2-handoff/03-prototype/index.html#today in a browser): tap the four tabs (nav glide), tap + (sheet), then Try: "Add a spend and watch the budget move" (chips, buttons, toast) and "Open a category, then a spend". Describe what you see first.
+2. Measure from Figma with get_design_context (not from memory or from this doc): button height
+   and radius (the handoff says 54 / 44 / radius 27; V3.0c used 48), chip height (36), row height
+   (56) and icon plate, section header, card radius (14), sheet top radius (24) and scrim, toast
+   position and length, avatar sizes, nav bar and indicator sizes, the type size, weight and
+   tracking of every text style in V3.0b. Make a table: item, Figma value, handoff value, what the
+   code has. Where Figma and the handoff disagree, Figma wins for layout and colour, the handoff
+   wins for type steps and behaviour. Tap targets stay at least 44 x 44 whatever the visual size.
+3. Build a temporary debug screen (not committed, or behind kDebugMode and removed at the end of
+   this prompt) that shows the V3.0b styles and V3.0c components with the same sample content as
+   the Components frame. Render it at 393 wide and put it next to
+   docs/figma-v3/486-7974-components.png.
+4. Fix every difference in code (never in the Figma export). Update the golden files that change,
+   and say which and why. Keep the contrast substitutions from V3.0a and the type snap from
+   V3.0b, and list them as deliberate.
+5. Report: the table from step 2 (with what you changed), the side-by-side image paths, and
+   anything you could not match and why.
+tool/check.sh exit 0. Commit: fix(v3): align a-c with Figma.
+````
+
 ## V3.0d — Charts kit
 
 ````
 Do prompt V3.0d from product/PROMPTS-V3-PHASE0-1.md.
+
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Charts and widgets kit: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-10496  (PNG docs/figma-v3/486-10496-charts-and-widgets-kit.png)
+  - Home, where the charts sit in widgets: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11462  (PNG docs/figma-v3/486-11462-home.png)
+  - Money, for the income split: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-12083  (PNG docs/figma-v3/(no PNG: open it through the Figma MCP))
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html then Try: "Design kit: charts and widgets".
 
 Pure widgets in lib/v3/charts/, no data access, parameters only, each with goldens at 320/411/840
 and a semantics label that states the figures in words:
 1. V3TickBar: a row of 1dp vertical hairlines, 4dp apart; params: count, filled share, colour,
    height. Used for the spend track, loan progress, income split. Faint (ghost) vs filled (ink).
 2. V3SplitBars: the "where the income went" layout: stacked rules with a mono caption and caps
-   label each, staircase offsets as in the Money frame (481:12050).
-3. V3ArcGauge: half-circle arc with a filled part, label left and right (Goals widget, 481:11429).
+   label each, staircase offsets as in the Money frame (486:12083) and the charts kit (486:10496).
+3. V3ArcGauge: half-circle arc with a filled part, label left and right (Goals widget, inside the Home frame 486:11462; the arc is in the charts kit 486:10496).
 4. V3TimeStrip: 6 PM to 11 PM ticks with a pin and a black time bubble (Next plan widget).
 5. V3DayRing: ring track with time-left arc and a flame glyph; done state (burnt/green) and
    not-yet state (grey).
@@ -194,14 +257,19 @@ tool/check.sh exit 0. Commit: feat(v3): charts kit.
 ````
 Do prompt V3.0e from product/PROMPTS-V3-PHASE0-1.md.
 
-Build V3Nav in lib/v3/shell/ from the design (Figma node 481:7983, nav component 481:7963):
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Components, the four nav states: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-7974  (PNG docs/figma-v3/486-7974-components.png)
+  - Nav component frame: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-7996  (PNG docs/figma-v3/(inside the Components PNG))
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today, tap Home, Money, Time and More to see the glide (0.45s cubic-bezier(.22,1,.36,1)) and the page slide; tap + for the Add sheet.
+
+Build V3Nav in lib/v3/shell/ from the design (Figma: Nav component frame 486:7996 inside Components 486:7974; the four selected states are the variants Active=Home / Money / Time / More):
 - White pill bar (radius 32, height 64, padding 6, shadow from tokens) with four places: Home,
   Money, Time, More. Only the active place shows its label inside a black (ink) pill 52 high
   (radius 26) with white SemiBold 15 text; inactive places are icons only (22dp).
 - A separate burnt 64dp circle with a plus icon to the right (gap 12), which opens Add. It is not
   part of the bar. The plus glyph is white on the burnt circle (assets/v3/icons/plus.svg is
   exported in ink; recolour it with the icon filter).
-- The indicator animates between places (200ms ease). Reduce Motion: no animation.
+- The indicator glides between places in 450ms with cubic-bezier(.22,1,.36,1) (V3Motion.nav, already set in the tokens by V3.0c-check; the old 200ms value was wrong). Reduce Motion: no animation.
 - Accessibility: each place has a Semantics label and "selected" state and a 48dp minimum tap
   target; the add button reads "Add".
 - Position: bottom, 20 margin; content never hides behind it (V3Scaffold bottom clearance).
@@ -217,6 +285,11 @@ tool/check.sh exit 0. Commit: feat(v3): nav bar.
 
 ````
 Do prompt V3.0f from product/PROMPTS-V3-PHASE0-1.md.
+
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Icons: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-8639  (PNG docs/figma-v3/(no PNG: open it through the Figma MCP))
+  - Isometric icons (draft): https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-34425  (PNG docs/figma-v3/(no PNG))
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today, look at the icons in the tab bar, rows and widgets.
 
 1. V3Icons: a typed map of every SVG in assets/v3/icons, with a required semanticLabel (or
    excludeFromSemantics: true for decorative use). Colour: the exported SVGs have their design
@@ -270,8 +343,9 @@ sheet path. Then run tool/check.sh and paste the last 15 lines.
 
 # PHASE 1 — Shell and Home
 
-Shared note for every Phase 1 prompt: the Home frames are 481:11429 (Home), 481:11503 (headline
-rules), 481:11562 (Edit), 481:11601 (Add a widget), 481:11656 (Missed a payment). Their numbers
+Shared note for every Phase 1 prompt: the Home frames are 486:11462 (Home), 486:11536 (headline
+through the day), 486:11595 (Edit), 486:11634 (Add a widget), 486:11689 (Missed a payment),
+486:11744 (Month end), 486:11813 (Payday, after the report), 486:35617 (Day one). Their numbers
 are placeholder. Real values come from the user's records.
 
 ## V3.1a — The v3 shell behind a flag
@@ -279,6 +353,16 @@ are placeholder. Real values come from the user's records.
 ````
 Do prompt V3.1a from product/PROMPTS-V3-PHASE0-1.md.
 
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Home: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11462  (PNG docs/figma-v3/486-11462-home.png)
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today (tab bar, page slide, Home).
+
+0. Phase 0 leftover. assets/v3/icons/check.svg draws its tick inside the top-left 12 x 12 of a
+   24 x 24 canvas, so it renders off-centre and small. Look at the Icons frame (486:8639) and at
+   the places that use a check (the "Show the streak for" sheet row, selected rows), then fix the
+   SVG so the tick is centred at the size the design uses, update the golden that shows it, and say
+   what you changed. In the same step confirm every icon called without a colour gets a sensible
+   default from V3IconTheme (ink, or graphite for chevron-up, rest, refresh as drawn in Figma).
 1. A persisted flag v3Shell (default off in release builds, on in debug), shown as a row
    "Try the new Cove" at the bottom of the existing Profile screen (v2 style, temporary). Turning
    it on force-sets ThemeMode.light for the whole app and swaps lib/features/app_shell.dart's
@@ -300,6 +384,10 @@ tool/check.sh exit 0. Commit: feat(v3): shell behind the v3Shell flag.
 ````
 Do prompt V3.1b from product/PROMPTS-V3-PHASE0-1.md.
 
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Home, the headline through the day: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11536  (PNG docs/figma-v3/486-11536-home-headline-through-the-day.png)
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today, then Try: "Home in the morning", "Home in the afternoon", "Home in the evening", "Home at night"; and #dayone, #missed, #over, #monthend for the priority cases.
+
 Pure logic first. lib/v3/home/home_headline.dart:
   HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now)
 with HomeHeadline = (line1, line2). Rules from the "Home · the headline through the day" frame,
@@ -307,16 +395,17 @@ priority order, first match wins:
   1. A payment slipped (a due commitment/EMI whose date passed and is not marked paid):
      "One EMI slipped by." / "Sort it today."  (use "One payment slipped by." when the item is
      not an EMI; use a count when more than one: "Two EMIs slipped by.")
-  2. The 1st of the month: "Payday! A fresh month." / "Plan it together today."
-  3. Over budget this month: "<Month> ran over budget." / "Go slow till payday."
-  4. Day one (no records of any kind yet): "Welcome home, <name>." / "Let's set up money first."
+  2. Day one (no records of any kind yet): "Welcome home, <name>." / "Let’s set up money first."
+  3. The 1st of the month: "Payday! A fresh month." / "Plan it together today."
+  4. Over budget this month: "<Month> ran over budget." / "Go slow till payday."
   5. By the clock: morning 5-12: "A full day ahead." / "Free together from <time>." ; afternoon
      12-17: spends on track: "Spends are on track." / "Nice. Keep it going." ; spends running
      ahead: "Spends are a bit speedy." / "One less takeaway?" ; evening 17-22: "Free at <time>."
      / "Movie night?" ; night 22-5: "One habit left." / "<habit name>?" and, when every habit is
      done, "All done for today." / "Sleep well, you two."
-Day one sits before the clock rules on purpose: the clock rules always match, so anything after
-them would never run. Wording is verbatim from the frame. Put every string in lib/v3/home/home_headline_copy.dart so
+Day one sits above Payday and the clock rules on purpose: with no records there is nothing to
+plan or to go slow on, and the clock rules always match, so anything after them would never run.
+(Corrected after V3.1b: the first build had Payday above Day one; V3.1b-fix reorders it.) Wording is verbatim from the frame. Put every string in lib/v3/home/home_headline_copy.dart so
 Saba can edit them in one place. Where the frame has no state (for example morning with no free
 window), fall back to the next rule and list those gaps in your report.
 HomeSignals comes from existing data only: commitments/EMIs paid state (subscriptions), the
@@ -335,6 +424,12 @@ tool/check.sh exit 0. Commit: feat(v3): home headline engine.
 
 ````
 Do prompt V3.1c from product/PROMPTS-V3-PHASE0-1.md.
+
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Home: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11462  (PNG docs/figma-v3/486-11462-home.png)
+  - Home, missed a payment: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11689  (PNG docs/figma-v3/486-11689-home-missed-a-payment.png)
+  - Home, day one: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-35617  (PNG docs/figma-v3/486-35617-home-day-one.png)
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today, docs/cove-v2-handoff/03-prototype/index.html#dayone, docs/cove-v2-handoff/03-prototype/index.html#missed.
 
 lib/v3/home/: the page, the grid, the widget registry and four widgets.
 1. HomeWidgetKind enum: spent, bills, nextPlan, habit, todo, bigDays, goal, loanFree, savings,
@@ -369,6 +464,16 @@ tool/check.sh exit 0. Commit: feat(v3): home grid and first widgets.
 ````
 Do prompt V3.1d from product/PROMPTS-V3-PHASE0-1.md.
 
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Home (Habit, Loan-free, Photo, Big days): https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11462  (PNG docs/figma-v3/486-11462-home.png)
+  - Charts and widgets kit: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-10496  (PNG docs/figma-v3/486-10496-charts-and-widgets-kit.png)
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today then Try: "Tick tonight's habits", "Open a habit".
+
+0. Carry-over from V3.1c compare: in the Next plan card the V3TimeStrip axis labels (6 PM, 7, 8 ...
+   11) render heavier and darker than Figma, and the ticks look longer. Open the strip in 486:10496
+   and in Home 486:11462, match label font (mono or Urbanist as drawn), weight, size (12 floor) and
+   colour (use the accessible grey token), and tick height. Update the V3TimeStrip goldens that
+   change and list them.
 1. Habit (half, tall): a chosen habit (dropdown at the top, default the first due habit),
    V3DayRing showing time left today, "DAY n" with the real streak, V3WeekDots for the current
    week, flame glyph grey until the habit is done today. The streak rule stays the existing
@@ -394,6 +499,11 @@ tool/check.sh exit 0. Commit: feat(v3): habit, loan-free and photo widgets.
 ````
 Do prompt V3.1e from product/PROMPTS-V3-PHASE0-1.md.
 
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Home, edit: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11595  (PNG docs/figma-v3/486-11595-home-edit.png)
+  - Home, add a widget: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11634  (PNG docs/figma-v3/486-11634-home-add-a-widget.png)
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#today then Try: "Edit Home: move, take off, add".
+
 Schema v13 (additive only, follow product/ENGINEERING_PRACTICES.md, snapshot into drift_schemas/,
 migration test v12 -> v13).
 1. Table LocalHomeLayouts: id, homeId, memberId, layoutJson (ordered list of {kind, size,
@@ -404,13 +514,13 @@ migration test v12 -> v13).
 2. Default layout when no row exists: Spent, Bills, Next plan, Habit, To-do, Loan-free, then any
    other available kind; kinds with no data are skipped, and appear in the layout once their data
    exists and the person has not removed them.
-3. Edit Home (frame 481:11562): "Edit Home" title, "Hold and drag to move. Tap – to take one
+3. Edit Home (frame 486:11595): "Edit Home" title, "Hold and drag to move. Tap – to take one
    off." text, Done pill; a "−" badge on each widget; drag to reorder with a drop indicator; a
    dashed "Add a widget" tile at the end.
    NON-DRAG ALTERNATIVE (WCAG 2.5.7): tapping a widget body in Edit mode opens a small sheet
    "Move earlier / Move later / Remove"; and each widget exposes the same as Semantics custom
    actions. Haptic: selection tick only.
-4. Add a widget sheet (frame 481:11601): "YOUR HOME" caps, "Add a widget", "Tap one to add it.
+4. Add a widget sheet (frame 486:11634): "YOUR HOME" caps, "Add a widget", "Tap one to add it.
    <Partner name>'s Home stays as she/he set it." (use the partner's name; avoid pronouns: write
    "<Name>'s Home stays as it is."), a live preview of each available widget not on the Home, and
    the foot line "More come with Routines, Mood and Documents." Tapping one adds it at the end and
@@ -425,7 +535,19 @@ tool/check.sh exit 0. Commit: feat(v3): edit home, add a widget, layout storage 
 ````
 Do prompt V3.1f from product/PROMPTS-V3-PHASE0-1.md.
 
-1. Missed-payment card (frame 481:11656), pinned above the grid when V3.1b rule 1 applies:
+LOOK FIRST (rule 9). Figma frames, open each through the MCP or the link:
+  - Missed a payment: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11689  (PNG docs/figma-v3/486-11689-home-missed-a-payment.png)
+  - Month end: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11744  (PNG docs/figma-v3/486-11744-home-month-end.png)
+  - Payday, after the report: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-11813  (PNG docs/figma-v3/486-11813-home-payday-after-report.png)
+  - Day one: https://www.figma.com/design/mElI3UntWaY9jLoFjymoA8/Cove?node-id=486-35617  (PNG docs/figma-v3/486-35617-home-day-one.png)
+Prototype (open in a browser; the #name picks the day, Try buttons are in the left panel): docs/cove-v2-handoff/03-prototype/index.html#missed, docs/cove-v2-handoff/03-prototype/index.html#monthend (the report opens by itself), docs/cove-v2-handoff/03-prototype/index.html#dayone, and Try: "Give your pay a job".
+
+0. Carry-over from V3.1d, where my prompt text overrode the frames. (a) Loan-free shows the month
+   and year as "Aug ’29" as in the Home frame 486:11525 (it fits the half card; "Aug 2029" was my
+   wording from the kit). (b) The empty Photo widget follows frame 486:11275: its card and its
+   words "Add a photo of you two", not my "Add a photo of the two of you" dashed tile. Keep Replace
+   and Remove in Edit mode. Update the goldens that change and list them.
+1. Missed-payment card (frame 486:11689), pinned above the grid when V3.1b rule 1 applies:
    a white card with a dashed burnt circle, "Missed ₹<amount> for <name>", "Due <weekday> <day>
    <month>. Pay it today, then mark it paid.", buttons "Mark it paid" (primary) and "Remind me
    tonight" (secondary). Mark it paid uses the EXISTING mark-paid flow with its undo. Remind me
@@ -433,11 +555,14 @@ Do prompt V3.1f from product/PROMPTS-V3-PHASE0-1.md.
    pipeline with copy in notification_copy.dart (calm: no "overdue", no red). With several missed
    items the card shows the oldest and a count.
 2. The Bills widget's all-paid and nothing-due states, and the Spent widget's day-one state
-   (empty track, ₹0, no budget pill) as in frames 481:11711 and 481:11780.
+   (empty track, ₹0, no budget pill) as in frames 486:11744 (Month end: all bills paid) and 486:35617 (Day one).
 3. Reserve slots (not rendered yet, tested to be absent): the "<Month> report is ready" card and
    the payday "Give it a job" card. They arrive in Phase 3 when Income and reports exist.
 4. Day one: a home with no records shows the day-one headline, empty widgets, and nothing else.
-   No illustrations yet.
+   No illustrations yet. Use the day-one copy from frame 486:35617 and the handoff (the
+   prototype's Day one Home says "Add a few things and Home fills in." where the populated Home
+   shows "Two lives. One calm home."); V3.1c kept the populated foot line on an empty home, so
+   switch it here if the frame says so.
 5. Goldens for each state at 320/411/840. Notification copy test.
 tool/check.sh exit 0. Commit: feat(v3): home state cards and empty states.
 ````
@@ -446,6 +571,8 @@ tool/check.sh exit 0. Commit: feat(v3): home state cards and empty states.
 
 ````
 Do prompt V3.1g from product/PROMPTS-V3-PHASE0-1.md.
+
+Compare after (rule 10) at 393, 320 and 840 for every Home state, each against its frame: 486:11462, 486:11536, 486:11595, 486:11634, 486:11689, 486:11744, 486:11813, 486:35617 (links in the Frame map).
 
 1. Text at 200%: every Home state reflows without clipping (the repo already has the pattern from
    Phase 5.2; follow it). Mono figures may scale down with FittedBox only down to a floor and then
@@ -462,11 +589,55 @@ Do prompt V3.1g from product/PROMPTS-V3-PHASE0-1.md.
 tool/check.sh exit 0. Commit: feat(v3): home accessibility and responsiveness.
 ````
 
+## V3.1g-fix — Make the phone benchmark meaningful (run after V3.1g, before V3.1h)
+
+````
+Do prompt V3.1g-fix from product/PROMPTS-V3-PHASE0-1.md.
+
+No visual change in this prompt: rules 9 and 10 do not apply. Rule 11 does.
+
+Why: the first run of integration_test/v3_home_perf_test.dart on Saba's phone (Samsung SM-F966B,
+Android 17, Adreno GPU, profile build, over wireless adb, `flutter drive --no-dds`) gave:
+  home_scroll, 294 frames: total p50 4.59ms, p90 6.23ms, worst 62.73ms (the worst is raster, 62.42ms)
+  nav_indicator, 112 frames: total p50 4.64ms, p90 5.33ms, worst 8.03ms
+Typical frames are fast. One raster frame took 62ms, which failed the "worst < 16ms" assertion. The
+log also shows, at the first frame: "AdrenoVK-0: Shader compilation failed for shaderType: 0" and
+"Pipeline create failed".
+
+1. Make the benchmark informative. Before measuring, do a warm-up pass (scroll Home to the bottom
+   and back once, glide the nav through all four places once) and discard those frames. While
+   measuring, keep every frame's timings with its index. Print: frame count, p50, p90, p99 and worst
+   for build, raster and total; the number of frames over 16.7ms and over 8.3ms; and the index and
+   phase (scroll or nav) of every frame over 16ms.
+2. Assertion: after warm-up, p99 total under 16ms, and frames over 16.7ms under 1 percent. A single
+   worst frame prints but does not fail the test.
+3. Investigate the 62ms frame. Run the benchmark three times and say whether a slow raster frame
+   shows up again, and where (first scroll, same position each time, or random). If it repeats at
+   the same place, find what is drawn there (blur, shadow, saveLayer, ColorFilter on SVG icons,
+   photo decode, anything new in lib/v3) and fix it if it is ours, without changing how it looks.
+   If it only happens in the first run or before warm-up, say so and leave the code alone.
+4. Say where the two Adreno lines come from (our code, a plugin, or the engine). Do not suppress them.
+5. The phone is connected over wireless adb as 192.168.88.3:39291 (if that id no longer works, run
+   `adb devices` and `flutter devices`). The command is: flutter drive --no-dds
+   --driver=test_driver/perf_driver.dart --target=integration_test/v3_home_perf_test.dart --profile
+   -d <id>. If the phone is not reachable from here, still make the code changes and report the exact
+   command for Saba to run. Do not install the app on any other device.
+6. Report the three runs side by side in build/reports/V3.1g-fix.md (rule 11).
+tool/check.sh exit 0. Commit: fix(v3): home profile benchmark warm-up and janky-frame budget.
+````
+
 ## V3.1h — Alpha 1 release
 
 ````
 Do prompt V3.1h from product/PROMPTS-V3-PHASE0-1.md.
 
+Compare after (rule 10): a final side-by-side of every Home frame in the Frame map; list what still differs.
+
+0. Carry-over from V3.1f: "Remind me tonight" on the missed-payment card schedules its notification
+   at 9 PM today (21:00), not 20:00. The prototype says 9 PM and Saba confirmed it. Change it in one
+   constant, update the notification copy test and any golden or test that names the time, and list
+   what changed. Make this its own commit first: fix(v3): remind me tonight at 9 PM. The release
+   commit comes after it.
 1. Finish the 3.0.0-alpha.1 changelog entry (Outcome and Under the Hood), including: schema v13,
    the v3Shell flag, light-only, device-local photos, the contrast substitution table.
 2. product/: record the decisions of 24 Nov 2026 listed at the top of the prompt doc.
