@@ -92,6 +92,7 @@ void main() {
     V3BudgetHeldCelebrationGate.resetTestState();
     V3ReportAutoOpenDismissedNotifier.resetTestState();
     V3DismissedReportSuggestionNotifier.resetTestState();
+    V3ReportLeftOverHandledNotifier.resetTestState();
     V3MonthReportAutoOpenGate.resetTestState();
   });
 
@@ -110,7 +111,7 @@ void main() {
   );
 
   testWidgets(
-    '2. September report (486:15058 — held) full scroll in 4 pieces at 320/411/840',
+    '2. September report (486:15058 — held, with the "Put it in" card) full scroll in 4 pieces at 320/411/840',
     (tester) async {
       final fixture = V3ReportFixtures.septemberHeld(
         includePhase6SavingsAndGoals: true,

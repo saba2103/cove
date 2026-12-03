@@ -64,10 +64,10 @@ abstract final class V3AccountPageHelpers {
   /// Formats the subline beneath the `"KEEP IN <BANK>"` hero amount on
   /// `Accounts and cards` (`486:33997` & `V3.5e` item 1):
   /// - Covered (`summary.isCovered` with an income landing on or before the
-  ///   first auto-debit): `"17 auto-debits. Your salary lands on 1 Nov, so
+  ///   first auto-debit): `"19 auto-debits. Your salary lands on 1 Nov, so
   ///   you’re covered."` (or `"Ancy’s salary..."` / `"`Name` lands on..."`).
   /// - No income into it (or income lands after the first auto-debit): neutral
-  ///   line `"17 auto-debits. First one on 1 Nov."` (flagged in `V3.5e` report
+  ///   line `"19 auto-debits. First one on 1 Nov."` (flagged in `V3.5e` report
   ///   for Saba/Ancy confirmation).
   static String formatAccountsHeroSubline({
     required BankMonthAutoDebitsSummary summary,

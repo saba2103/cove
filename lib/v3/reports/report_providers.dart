@@ -214,3 +214,79 @@ final v3DismissedReportSuggestionMonthsProvider =
     NotifierProvider<V3DismissedReportSuggestionNotifier, Set<String>>(
   V3DismissedReportSuggestionNotifier.new,
 );
+
+/// Report months whose left-over `"Put it in"` card was acted on (`"Put it in"`
+/// or `"Not now"`) on this device, per home (`V3.6i` item 3): the card shows
+/// once per report. Undo of `"Put it in"` calls [restore].
+class V3ReportLeftOverHandledNotifier extends Notifier<Set<String>> {
+  static const String _kPrefPrefix = 'v3_report_left_over_handled_';
+  static final Map<String, Set<String>> _memoryCache = <String, Set<String>>{};
+
+  /// Clears in-memory state between isolated tests.
+  static void resetTestState() {
+    _memoryCache.clear();
+  }
+
+  String _currentHomeKey() => ref.read(activeHomeIdProvider) ?? 'default';
+
+  @override
+  Set<String> build() {
+    final homeKey = ref.watch(activeHomeIdProvider) ?? 'default';
+    final cached = _memoryCache[homeKey];
+    ensureHydrated();
+    return cached != null ? Set<String>.unmodifiable(cached) : const <String>{};
+  }
+
+  Future<Set<String>> ensureHydrated() async {
+    final homeKey = _currentHomeKey();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getStringList('$_kPrefPrefix$homeKey');
+      final merged = <String>{
+        ...?_memoryCache[homeKey],
+        if (stored != null) ...stored.where(isValidBudgetMonthKey),
+      };
+      _memoryCache[homeKey] = merged;
+      if (ref.mounted &&
+          (merged.length != state.length || !state.containsAll(merged))) {
+        state = Set<String>.unmodifiable(merged);
+      }
+      return merged;
+    } catch (_) {
+      return state;
+    }
+  }
+
+  Future<void> handle(String reportMonth) =>
+      _write(reportMonth, handled: true);
+
+  Future<void> restore(String reportMonth) =>
+      _write(reportMonth, handled: false);
+
+  Future<void> _write(String reportMonth, {required bool handled}) async {
+    if (!isValidBudgetMonthKey(reportMonth)) return;
+    final homeKey = _currentHomeKey();
+    final updated = <String>{...?_memoryCache[homeKey], ...state};
+    if (handled) {
+      updated.add(reportMonth);
+    } else {
+      updated.remove(reportMonth);
+    }
+    _memoryCache[homeKey] = updated;
+    if (ref.mounted) {
+      state = Set<String>.unmodifiable(updated);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = updated.toList()..sort();
+      await prefs.setStringList('$_kPrefPrefix$homeKey', sorted);
+    } catch (_) {
+      // Ignore storage errors in pure widget tests.
+    }
+  }
+}
+
+final v3ReportLeftOverHandledMonthsProvider =
+    NotifierProvider<V3ReportLeftOverHandledNotifier, Set<String>>(
+  V3ReportLeftOverHandledNotifier.new,
+);

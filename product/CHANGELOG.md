@@ -7,6 +7,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 6: Savings]
 
 ### Added
+- **Phase 6 (`V3.6i`) — Savings Switched On Across Money, Income, Home and Loans (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - Money shows `"Saved"`, the Savings bar and `"Saved so far"` from real savings, and `"Saved so far"` opens Savings. With no savings the page looks as before.
+    - Income: one-time income can put money into a goal (`"Put some aside? · Optional"`); the payday `"Give it a job"` sheet lists Savings first (`01..04`); a raise offers `"Yes, save half"`, which opens a SIP with half the raise and saves nothing until you save it.
+    - A past month's report offers `"₹3,820 left over."` with `"Put it in"` / `"Not now"`, once per report, with Undo.
+    - Home gains the Savings and Goal widgets and the missed-saving card; the payday card and notification appear only once a goal exists.
+    - The loan-free celebration's `"Save half"` opens a SIP with half the freed EMI; `"Decide on payday"` sets the payday reminder.
+    - The bank page counts auto-debit SIPs again: Bank ··7781 shows 19 auto-debits and ₹1,14,459, and the accounts list and top-up reminder agree. SIPs still never appear in Bills, Subscriptions or Loans.
+  - *Under the Hood*:
+    - New `saving_quick_put_in.dart` (`putOneTimeSavingIntoGoal`, `resolveQuickPutInKindKey`); incomes keep `goal_ref` on every write.
+    - Home: `v3_home_savings_data.dart`, `savings_widget.dart`, `goal_widget.dart`, `v3_home_payday_reminder.dart`, the `missedSaving` top card, `HomeWidgetRegistry.notInAddAWidget`; the payday notification has its own id and tag.
+    - Reports: `ReportLeftOverCardData.bodyForGoal`, `v3ReportLeftOverHandledMonthsProvider`, the left-over card.
+    - Accounts: `computeBankAutoDebitsForMonth` includes auto-debit SIPs (`savingPlans`, goal names); `BankAutoDebitItem` gains `title`, `goalRef`, `isSip`.
+    - Documented in [`SAVINGS_V3.md`](./SAVINGS_V3.md) §11.
+    - Tests: `v3_savings_switch_on_money_home_test`, `v3_savings_switch_on_income_test`, `v3_savings_switch_on_reports_loans_test`, `v3_savings_never_bills_test`, `v3_saving_quick_put_in_test`, a v2 flag-off SIP test in `subscriptions_test`; goldens for Money, Income, Home, the September report and Bank ··7781 at 320/411/840. Phase 5 bank tests updated to the SIP-inclusive totals.
 - **Phase 6 (`V3.6h`) — Savings Celebrations: Goal Reached and Fund Full (`Dec 3, 2026`)**:
   - *Outcome*:
     - When a put in takes a goal to its amount, a quiet whole page opens once, from the page you were on:

@@ -182,13 +182,15 @@ class HomeLayoutState {
     return HomeWidgetRegistry.resolveAvailableKinds(data, order: orderedKinds);
   }
 
-  /// Available widgets currently NOT on the person's Home (`Add a widget` sheet).
+  /// Available widgets currently NOT on the person's Home (`Add a widget` sheet),
+  /// minus [HomeWidgetRegistry.notInAddAWidget].
   List<HomeWidgetKind> addableKindsFor(V3HomeData data) {
     final placed = orderedKinds.toSet();
     return HomeWidgetRegistry.defaultOrder
         .where(
           (kind) =>
               !placed.contains(kind) &&
+              !HomeWidgetRegistry.notInAddAWidget.contains(kind) &&
               HomeWidgetRegistry.specFor(kind).isAvailable(data),
         )
         .toList(growable: false);

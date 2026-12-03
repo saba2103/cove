@@ -29,8 +29,10 @@ export 'v3_home_edit_sheets.dart';
 export 'v3_home_grid.dart';
 export 'v3_home_layout_controller.dart';
 export 'v3_home_photo_controller.dart';
+export 'v3_home_savings_data.dart';
 export 'v3_home_state_card.dart';
 export 'widgets/bills_widget.dart';
+export 'widgets/goal_widget.dart';
 export 'widgets/habit_streak_sheet.dart';
 export 'widgets/habit_widget.dart';
 export 'widgets/home_day_one_body.dart';
@@ -40,6 +42,7 @@ export 'widgets/month_report_ready_card.dart';
 export 'widgets/next_plan_widget.dart';
 export 'widgets/payday_give_it_a_job_card.dart';
 export 'widgets/photo_widget.dart';
+export 'widgets/savings_widget.dart';
 export 'widgets/spent_widget.dart';
 export 'widgets/todo_widget.dart';
 

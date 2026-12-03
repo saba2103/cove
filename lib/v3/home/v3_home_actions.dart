@@ -25,6 +25,8 @@ import '../../sync/providers/active_home_provider.dart';
 import '../bills/v3_bills_page.dart';
 import '../commitments/v3_did_you_pay_sheet.dart';
 import '../loans/v3_loans_page.dart';
+import '../savings/v3_goal_page.dart';
+import '../savings/v3_savings_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
 import '../widgets/v3_toast.dart';
@@ -126,6 +128,19 @@ void openV3Habits(BuildContext context) {
 void openV3Loans(BuildContext context) {
   if (AppShell.maybeNavigateTo(context, 'loans')) return;
   unawaited(V3LoansPage.push(context, hasBottomNav: false));
+}
+
+/// Opens the v3 Savings page (`V3.6d`) from Home's Savings widget
+/// (`V3.6i` item 4): switches to the Money tab and pushes it when the app
+/// shell is mounted, else pushes it directly.
+void openV3Savings(BuildContext context) {
+  if (AppShell.maybeNavigateTo(context, 'savings')) return;
+  unawaited(V3SavingsPage.push(context, hasBottomNav: false));
+}
+
+/// Opens one goal's page (`V3.6e`) from Home's Goal widget (`V3.6i` item 4).
+void openV3Goal(BuildContext context, String goalId) {
+  unawaited(V3GoalPage.push(context, goalId: goalId, hasBottomNav: false));
 }
 
 /// Backwards-compatible alias for [openV3Loans].

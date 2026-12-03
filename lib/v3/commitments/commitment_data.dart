@@ -193,7 +193,7 @@ bool shouldCommitmentDeleteApply({
 // =============================================================================
 
 /// Resolves the effective [CommitmentKind] of [subscription], returning `null`
-/// for savings / SIP commitments (`Phase 6`) so they never appear as bills,
+/// for savings / SIP commitments (Savings' SIPs, `V3.6a`) so they never appear as bills,
 /// subscriptions, or loans.
 CommitmentKind? resolveEffectiveCommitmentKind(
   LocalSubscription subscription, {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
@@ -16,6 +17,15 @@ import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../money/money_maths.dart';
+import '../money/money_providers.dart';
+import '../money/money_sources.dart';
+import '../reports/report_data.dart';
+import '../savings/saving_data.dart' show SavingMutationResult;
+import '../savings/saving_quick_put_in.dart';
+import '../savings/saving_sheet_helpers.dart';
+import '../savings/v3_saving_celebration_page.dart';
+import '../savings/v3_saving_pickers.dart' show V3DashedSavingChip;
+import '../savings/v3_saving_sheets.dart';
 import '../spends/spend_maths.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -252,8 +262,12 @@ Future<bool> openEditIncome(
 ///   `<Partner> sees` (`The amount` / `Only the total`, monthly only) + helper
 ///   line, `OPTIONAL` / `Note: Add`, and `"Save income"`.
 /// - Includes `"GOES INTO"` ([V3AccountChips] with bank accounts and
-///   `"+ Add account"`, written to `accountRef`, `V3.5d` item 5) while omitting
-///   `"Put some aside? Optional"` / goal chips (Phase 6).
+///   `"+ Add account"`, written to `accountRef`, `V3.5d` item 5).
+/// - One-time only, when at least one savings goal exists (`V3.6i`): the
+///   `"PUT SOME ASIDE? · OPTIONAL"` goal chips (each goal, `"No goal"`,
+///   `"+ New goal"`). Saving with a goal writes the income's `goalRef`, a pay
+///   allocation for that goal, and a one-time saving of the whole amount into
+///   the goal; the one Undo reverses all three.
 class V3AddIncomeSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_add_income_sheet');
@@ -287,6 +301,17 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_add_income_note_row');
   static const ValueKey<String> saveButtonKey =
       ValueKey<String>('v3_add_income_save_button');
+  static const ValueKey<String> putAsideHeaderKey =
+      ValueKey<String>('v3_add_income_put_aside_header');
+  static const ValueKey<String> putAsideHelperKey =
+      ValueKey<String>('v3_add_income_put_aside_helper');
+  static const ValueKey<String> noGoalChipKey =
+      ValueKey<String>('v3_add_income_no_goal');
+  static const ValueKey<String> newGoalChipKey =
+      ValueKey<String>('v3_add_income_new_goal');
+
+  static ValueKey<String> goalChipKey(String goalId) =>
+      ValueKey<String>('v3_add_income_goal_$goalId');
 
   static ValueKey<String> whoseChipKey(V3IncomeWhose whose) =>
       ValueKey<String>('v3_add_income_whose_${whose.name}');
@@ -314,9 +339,9 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
     IncomeKind initialKind = IncomeKind.monthly,
     V3AddIncomeDraft? initialDraft,
     V3ToastHostState? toastHost,
-  }) {
+  }) async {
     final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
-    return V3Sheet.show<String>(
+    final savedId = await V3Sheet.show<String>(
       context: context,
       barrierDismissible: false,
       barrierLabel: 'Dismiss new income',
@@ -332,6 +357,14 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
         ),
       ),
     );
+    // A one-time income put aside for a goal can reach it (`V3.6h`).
+    if (context.mounted) {
+      V3SavingCelebrations.presentPending(
+        context,
+        toastHost: resolvedToastHost,
+      );
+    }
+    return savedId;
   }
 
   @override
@@ -365,6 +398,9 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
   bool _whoseExpanded = false;
   bool _visibilityExpanded = false;
   bool _saving = false;
+
+  /// The goal chosen under `"PUT SOME ASIDE?"` (one-time only, `V3.6i`).
+  String? _putAsideGoalId;
 
   @override
   void initState() {
@@ -435,6 +471,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
     }
     if (_noteDraft.trim() != (draft?.note.trim() ?? '')) return true;
     if (_accountRef != _initialAccountRef) return true;
+    if (_putAsideGoalId != null) return true;
     if (_customCategoryTyping.trim().isNotEmpty) return true;
     if (_localCustomCategories.isNotEmpty) return true;
     return false;
@@ -583,6 +620,26 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
     setState(() => _noteDraft = result);
   }
 
+  Future<void> _handleAddGoalTap() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final goalId = await openAddGoal(
+      context,
+      showSipFollowUp: false,
+      toastHost: widget.toastHost,
+    );
+    if (!mounted || goalId == null || goalId.isEmpty) return;
+    setState(() => _putAsideGoalId = goalId);
+  }
+
+  /// The chosen goal, when it is still open (one-time income only).
+  MoneyGoalSummary? _resolvePutAsideGoal() {
+    if (_isMonthly || _putAsideGoalId == null) return null;
+    for (final g in ref.read(v3SavingsGoalsProvider)) {
+      if (g.id == _putAsideGoalId) return g;
+    }
+    return null;
+  }
+
   Future<void> _handleSave() async {
     if (!_canSave) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -618,18 +675,55 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
           nowOverride: today,
         );
       } else {
-        result = await controller.addOneTimeIncome(
+        final goal = _resolvePutAsideGoal();
+        final receivedOn = _effectiveReceivedOn(today);
+        final incomeRes = await controller.addOneTimeIncome(
           name: cleanName.isNotEmpty ? cleanName : null,
           category: _category,
           source: cleanFrom,
           whoUserId: whoUserId,
           amount: amt,
-          receivedOn: formatIncomeDateKey(_effectiveReceivedOn(today)),
+          receivedOn: formatIncomeDateKey(receivedOn),
           visibility: _visibility,
           accountRef: _accountRef,
+          goalRef: goal?.id,
           note: cleanNote.isNotEmpty ? cleanNote : null,
           nowOverride: today,
         );
+        if (goal == null) {
+          result = incomeRes;
+        } else {
+          // `V3.6i`: the allocation records where this one-time money went.
+          // It is written `ended` because allocations repeat every month from
+          // their start month and this money arrives once; an `ended` row
+          // never counts in a month's pay plan.
+          final allocRes =
+              await ref.read(payAllocationsControllerProvider).addAllocation(
+                    month: formatIncomeMonthKey(receivedOn),
+                    label: goal.name,
+                    amountPerMonth: amt,
+                    goalRef: goal.id,
+                    status: PayAllocationStatus.ended,
+                    nowOverride: today,
+                  );
+          SavingMutationResult? savingRes;
+          if (mounted) {
+            savingRes = await putOneTimeSavingIntoGoal(
+              ref: ref,
+              goalId: goal.id,
+              amount: amt,
+              accountRef: _accountRef,
+            );
+          }
+          result = IncomeMutationResult(
+            incomeId: incomeRes.incomeId,
+            onUndo: () async {
+              await savingRes?.undo();
+              await allocRes.undo();
+              await incomeRes.undo();
+            },
+          );
+        }
       }
 
       if (!mounted) return;
@@ -659,6 +753,14 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
       ],
     );
 
+    // Goals are read only for one-time income (the only place the chips show).
+    final goals = _isMonthly
+        ? const <MoneyGoalSummary>[]
+        : ref.watch(v3SavingsGoalsProvider);
+    final chipRunSpacing =
+        MediaQuery.textScalerOf(context).scale(1.0) > 1.2
+            ? V3Space.navPadding
+            : 0.0;
     final title = _isMonthly ? 'New income' : 'One-time income';
     final subtitle = _isMonthly
         ? 'Add it once. Cove does the rest.'
@@ -907,8 +1009,50 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
               ),
             ),
           ],
-          // Note (`V3.3c` item 2): "Put some aside? Optional" and goal chips
-          // (Phase 6) are intentionally omitted here.
+          if (!_isMonthly && goals.isNotEmpty) ...[
+            const SizedBox(height: V3Space.pickerSectionTop),
+            Text(
+              'PUT SOME ASIDE? · OPTIONAL',
+              key: V3AddIncomeSheet.putAsideHeaderKey,
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: chipRunSpacing,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final goal in goals)
+                  V3Chip(
+                    key: V3AddIncomeSheet.goalChipKey(goal.id),
+                    label: goal.name,
+                    selected: _putAsideGoalId == goal.id,
+                    onSelected: (_) => setState(() {
+                      _putAsideGoalId =
+                          _putAsideGoalId == goal.id ? null : goal.id;
+                    }),
+                  ),
+                V3Chip(
+                  key: V3AddIncomeSheet.noGoalChipKey,
+                  label: 'No goal',
+                  selected: _putAsideGoalId == null,
+                  onSelected: (_) => setState(() => _putAsideGoalId = null),
+                ),
+                V3DashedSavingChip(
+                  key: V3AddIncomeSheet.newGoalChipKey,
+                  label: '+ New goal',
+                  semanticLabel: 'Add new goal',
+                  onTap: _handleAddGoalTap,
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.sm),
+            Text(
+              'Pick a goal and Cove adds a one-time saving for it too.',
+              key: V3AddIncomeSheet.putAsideHelperKey,
+              style: V3Text.small.copyWith(color: V3Colors.graphite),
+            ),
+          ],
           const SizedBox(height: V3Space.pickerSectionTop),
           Text(
             'OPTIONAL',
@@ -948,15 +1092,29 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 /// - Helper line built from real previous month & scheduled amount:
 ///   `"October stays ₹3.2L. Past months keep their income."`
 /// - Includes `"GOES INTO"` ([V3AccountChips] with bank accounts and
-///   `"+ Add account"`, written to `accountRef`, `V3.5d` item 5), while omitting
-///   the SIP raise offer card (`"Your pay goes up ₹20K ... Put half, ₹10K, into
-///   a SIP"`, Phase 6), and saving raises as a new dated [LocalIncomeAmounts]
-///   row so past months stay untouched.
+///   `"+ Add account"`, written to `accountRef`, `V3.5d` item 5), and saves
+///   raises as a new dated [LocalIncomeAmounts] row so past months stay
+///   untouched.
+/// - The raise card (`486:13026`, `V3.6i`), shown when a savings goal exists
+///   and the new amount is higher: `"Your pay goes up ₹20K"`, `"Put half, ₹10K,
+///   into a SIP from 1 Nov? You won’t miss what you never had."` and the
+///   `"Yes, save half"` / `"Not this time"` switch (on by default, as in the
+///   frame). With it on, `"Save changes"` saves the salary, then opens the SIP
+///   sheet with half the raise prefilled; no SIP is written unless that sheet
+///   is saved.
 /// - Primary `"Save changes"` button + `"Stop this salary"` burnt text button
 ///   with `"Stop this salary?"` confirmation and `3.2 s` `Undo` toast.
 class V3EditSalarySheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_edit_salary_sheet');
+  static const ValueKey<String> raiseCardKey =
+      ValueKey<String>('v3_edit_salary_raise_card');
+  static const ValueKey<String> raiseTitleKey =
+      ValueKey<String>('v3_edit_salary_raise_title');
+  static const ValueKey<String> raiseBodyKey =
+      ValueKey<String>('v3_edit_salary_raise_body');
+  static const ValueKey<String> raiseToggleKey =
+      ValueKey<String>('v3_edit_salary_raise_toggle');
   static const ValueKey<String> titleKey =
       ValueKey<String>('v3_edit_salary_title');
   static const ValueKey<String> nameInputKey =
@@ -1006,6 +1164,11 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
   final V3ToastHostState? toastHost;
   final ValueChanged<bool>? onClose;
 
+  /// Called after `"Save changes"` with the raise card's switch on, with the
+  /// SIP draft (half the raise); [show] opens the SIP sheet with it once this
+  /// sheet has closed (`V3.6i`).
+  final ValueChanged<V3AddSavingDraft>? onSaveHalf;
+
   const V3EditSalarySheet({
     super.key,
     required this.income,
@@ -1014,6 +1177,7 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
     this.hostContext,
     this.toastHost,
     this.onClose,
+    this.onSaveHalf,
   });
 
   static Future<bool> show({
@@ -1023,6 +1187,7 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
     V3ToastHostState? toastHost,
   }) async {
     final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
+    V3AddSavingDraft? saveHalfDraft;
     final result = await V3Sheet.show<bool>(
       context: context,
       barrierDismissible: false,
@@ -1036,9 +1201,19 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
           hostContext: context,
           toastHost: resolvedToastHost,
           onClose: (changed) => Navigator.of(dialogContext).pop(changed),
+          onSaveHalf: (draft) => saveHalfDraft = draft,
         ),
       ),
     );
+    final draft = saveHalfDraft;
+    if (draft != null && context.mounted) {
+      await openAddSaving(
+        context,
+        tab: V3SavingTab.sip,
+        initialDraft: draft,
+        toastHost: resolvedToastHost,
+      );
+    }
     return result == true;
   }
 
@@ -1071,6 +1246,9 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
   bool _whoseExpanded = false;
   bool _visibilityExpanded = false;
   bool _saving = false;
+
+  /// The raise card's `"Yes, save half"` switch (on by default, `486:13026`).
+  bool _saveHalf = true;
 
   @override
   void initState() {
@@ -1131,6 +1309,16 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
   bool get _canSave =>
       !_saving && _hasPositiveAmount && isValidIncomeDayOfMonth(_dayOfMonth);
+
+  /// How much the pay goes up (`0` when it does not).
+  double get _raise {
+    final paise = moneyAmountInPaise(_amount) -
+        moneyAmountInPaise(_initialScheduledAmount);
+    return paise > 0 ? paiseToRupees(paise) : 0.0;
+  }
+
+  bool _showRaiseCard(bool hasGoals) =>
+      hasGoals && moneyAmountInPaise(_raise) > 0;
 
   V3IncomeWhose _initialWhose({
     required String viewerUserId,
@@ -1333,7 +1521,29 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
         message: toastMsg,
         onUndo: () => unawaited(result.undo()),
       );
+      final saveHalfDraft =
+          _saveHalf && _showRaiseCard(ref.read(v3HasSavingsGoalsProvider))
+              ? buildRaiseSaveHalfSipDraft(
+                  raise: _raise,
+                  startsOn: effectiveFromDate,
+                )
+              : null;
       _closeSheet(true);
+      if (saveHalfDraft != null) {
+        final host = widget.hostContext;
+        if (widget.onSaveHalf != null) {
+          widget.onSaveHalf!(saveHalfDraft);
+        } else if (host != null && host.mounted) {
+          unawaited(
+            openAddSaving(
+              host,
+              tab: V3SavingTab.sip,
+              initialDraft: saveHalfDraft,
+              toastHost: widget.toastHost,
+            ),
+          );
+        }
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1477,8 +1687,18 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             largeFigure: false,
             onChanged: (_) => setState(() {}),
           ),
-          // Note (`V3.3c` item 3): The SIP raise card ("Your pay goes up ₹20K ...
-          // Put half, ₹10K, into a SIP") is deferred to Phase 6 and omitted here.
+          // Goals are read only once the pay goes up.
+          if (moneyAmountInPaise(_raise) > 0 &&
+              _showRaiseCard(ref.watch(v3HasSavingsGoalsProvider))) ...[
+            const SizedBox(height: V3Space.md),
+            V3IncomeRaiseCard(
+              raise: _raise,
+              startsOn: _effectiveNewAmountFrom(today),
+              referenceYear: today.year,
+              saveHalf: _saveHalf,
+              onToggle: () => setState(() => _saveHalf = !_saveHalf),
+            ),
+          ],
           const SizedBox(height: V3Space.sm),
           V3IncomeActionRow(
             rowKey: V3EditSalarySheet.comesInOnRowKey,
@@ -1715,6 +1935,8 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 ///   (writes `LocalDeletedTombstones` via `IncomeController.deleteOneTimeIncome`
 ///   with `3.2 s` `Undo` toast).
 class V3EditOneTimeIncomeSheet extends ConsumerStatefulWidget {
+  static const ValueKey<String> putAsideGoalChipKey =
+      ValueKey<String>('v3_edit_one_time_put_aside_goal');
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_edit_one_time_income_sheet');
   static const ValueKey<String> topMetaKey =
@@ -1952,6 +2174,13 @@ class _V3EditOneTimeIncomeSheetState
       _selectedDate,
       referenceYear: today.year,
     );
+    final goalRef = widget.income.goalRef;
+    MoneyGoalSummary? putAsideGoal;
+    if (goalRef != null) {
+      for (final g in ref.watch(v3SavingsGoalsProvider)) {
+        if (g.id == goalRef) putAsideGoal = g;
+      }
+    }
 
     return V3IncomeSheetShell(
       key: V3EditOneTimeIncomeSheet.sheetKey,
@@ -2049,6 +2278,26 @@ class _V3EditOneTimeIncomeSheetState
                 );
               },
             ),
+          // `V3.6i`: the goal this income put some aside for stays visible
+          // (read only; the one-time saving it wrote is edited in Savings).
+          if (putAsideGoal != null) ...[
+            const SizedBox(height: V3Space.pickerSectionTop),
+            Text(
+              'PUT SOME ASIDE? · OPTIONAL',
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            Wrap(
+              children: [
+                V3Chip(
+                  key: V3EditOneTimeIncomeSheet.putAsideGoalChipKey,
+                  label: putAsideGoal.name,
+                  selected: true,
+                  onSelected: (_) {},
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: V3Space.xl),
           V3Button.primary(
             key: V3EditOneTimeIncomeSheet.saveButtonKey,
@@ -2063,6 +2312,176 @@ class _V3EditOneTimeIncomeSheetState
             onPressed: _saving ? null : _handleDeleteIncome,
           ),
         ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// RAISE CARD (`V3.6i`; Figma `486:13026`, `wave1.js:430-438`)
+// =============================================================================
+
+/// Half of a raise, in whole rupees (`₹20K` raise -> `₹10K`).
+double raiseSaveHalfAmount(double raise) =>
+    moneyAmountInPaise(raise) <= 0 ? 0.0 : (raise / 2).roundToDouble();
+
+/// `"Your pay goes up ₹20K"`.
+String formatRaiseCardTitle(double raise) =>
+    'Your pay goes up ${formatCoveCurrency(raise, '₹', compact: true)}';
+
+/// `"Put half, ₹10K, into a SIP from 1 Nov? You won’t miss what you never had."`.
+String formatRaiseCardBody({
+  required double raise,
+  required DateTime startsOn,
+  required int referenceYear,
+}) {
+  final half = formatCoveCurrency(
+    raiseSaveHalfAmount(raise),
+    '₹',
+    compact: true,
+  );
+  final from = formatIncomeDayMon(startsOn, referenceYear: referenceYear);
+  return 'Put half, $half, into a SIP from $from? '
+      'You won’t miss what you never had.';
+}
+
+/// The SIP sheet draft for `"Yes, save half"`: half the raise, starting on
+/// the day the new amount starts and due on that day of the month.
+V3AddSavingDraft buildRaiseSaveHalfSipDraft({
+  required double raise,
+  required DateTime startsOn,
+}) {
+  final day = startsOn.day;
+  return V3AddSavingDraft(
+    rawAmount: raiseSaveHalfAmount(raise).round().toString(),
+    dueDay: day <= 28 ? day : kDefaultSipDueDay,
+    startsOn: formatIncomeDateKey(startsOn),
+  );
+}
+
+/// The white raise card on Edit salary (`486:13026`).
+class V3IncomeRaiseCard extends StatelessWidget {
+  final double raise;
+  final DateTime startsOn;
+  final int referenceYear;
+  final bool saveHalf;
+  final VoidCallback onToggle;
+
+  const V3IncomeRaiseCard({
+    super.key,
+    required this.raise,
+    required this.startsOn,
+    required this.referenceYear,
+    required this.saveHalf,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = saveHalf ? 'Yes, save half' : 'Not this time';
+    return DecoratedBox(
+      key: V3EditSalarySheet.raiseCardKey,
+      decoration: CoveShape.decoration(
+        V3Radius.card,
+        color: V3Colors.paper,
+        smoothing: V3Radius.smoothing,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          V3Space.md,
+          V3Space.md,
+          V3Space.md,
+          V3Space.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            V3InlineMonoText(
+              key: V3EditSalarySheet.raiseTitleKey,
+              text: formatRaiseCardTitle(raise),
+              proseStyle: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+              monoStyle: V3Text.monoRow.copyWith(color: V3Colors.ink),
+            ),
+            const SizedBox(height: V3Space.xxs),
+            V3InlineMonoText(
+              key: V3EditSalarySheet.raiseBodyKey,
+              text: formatRaiseCardBody(
+                raise: raise,
+                startsOn: startsOn,
+                referenceYear: referenceYear,
+              ),
+              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoSmall.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
+              ),
+            ),
+            Semantics(
+              toggled: saveHalf,
+              button: true,
+              label: label,
+              excludeSemantics: true,
+              onTap: onToggle,
+              child: InkWell(
+                key: V3EditSalarySheet.raiseToggleKey,
+                onTap: onToggle,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: V3Size.minTapTarget,
+                  ),
+                  child: Row(
+                    children: [
+                      _V3RaiseSwitch(on: saveHalf),
+                      const SizedBox(width: V3Space.sm),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: V3Text.pill.copyWith(color: V3Colors.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The small green switch on the raise card (`486:13026`): a 42×24 pill, good
+/// green with a white knob on the right when on, a line outline when off.
+class _V3RaiseSwitch extends StatelessWidget {
+  final bool on;
+
+  const _V3RaiseSwitch({required this.on});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 42,
+      height: 24,
+      padding: const EdgeInsets.all(3),
+      decoration: ShapeDecoration(
+        color: on ? V3Colors.good : V3Colors.paper,
+        shape: CoveShape.border(
+          V3Radius.pill,
+          side: on
+              ? BorderSide.none
+              : const BorderSide(color: V3Colors.midMark),
+          smoothing: 0,
+        ),
+      ),
+      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(
+          color: on ? V3Colors.paper : V3Colors.midMark,
+          shape: BoxShape.circle,
+        ),
       ),
     );
   }

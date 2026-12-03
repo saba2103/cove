@@ -409,7 +409,7 @@ class ReportIncomeAndExpenses {
   final double bills;
   final double loans;
 
-  /// Saved in the month (`₹19,000` in Figma; `₹0` in Phase 3 until Phase 6).
+  /// Saved in the month (`₹19,000` in Figma; from the savings source, `₹0` with no savings).
   final double saved;
 
   final bool hasSavedData;
@@ -1153,8 +1153,10 @@ class ReportNextMonthSuggestion {
 
 /// Left-over budget card model (`486:15058` `"FROM SEPTEMBER · ₹3,820 left over."`).
 ///
-/// Per `V3.3f` item 2, the report model always computes and returns [amount],
-/// while [isVisible] stays `false` until Phase 6 goals exist (`hasGoals == true`).
+/// Per `V3.3f` item 2, the report model always computes and returns [amount];
+/// [isVisible] is `true` only when at least one savings goal exists (`V3.6i`
+/// item 3). [body] names the first goal; the report sheet re-words it with
+/// [bodyForGoal] for the goal the person picks (emergency fund first).
 @immutable
 class ReportLeftOverCardData {
   final double amount;
@@ -1174,6 +1176,10 @@ class ReportLeftOverCardData {
     required this.secondaryCtaLabel,
     required this.isVisible,
   });
+
+  /// `"Put it into <goal> before it blends into the next month."` (`486:15058`).
+  static String bodyForGoal(String goalName) =>
+      'Put it into ${goalName.trim()} before it blends into the next month.';
 
   @override
   bool operator ==(Object other) =>
@@ -1320,7 +1326,7 @@ class MonthReport {
   /// month held its budget (`₹3,820` in September `486:15058`; `0.0` otherwise).
   final double leftOverAmount;
 
-  /// Optional Phase-6-gated `"₹X left over."` card (`isVisible == hasGoals`).
+  /// Optional goals-gated `"₹X left over."` card (`isVisible == hasGoals`).
   final ReportLeftOverCardData? leftOverCard;
 
   final ReportMoneyDateStatus moneyDate;
@@ -2278,7 +2284,7 @@ MonthReport reportFor({
     allBudgetedItems: categoryBudgets.allBudgetedItems,
   );
 
-  // --- 8. LEFT-OVER CARD (Phase 6 goals-gated) ---
+  // --- 8. LEFT-OVER CARD (shown only when savings goals exist, `V3.6i`) ---
   final leftOverAmount = isBudgetHeld ? underByRupees : 0.0;
   final hasGoals = goals.isNotEmpty;
   final ReportLeftOverCardData? leftOverCard;
@@ -2287,7 +2293,9 @@ MonthReport reportFor({
       amount: leftOverAmount,
       eyebrow: 'FROM ${spendTotals.monthName.toUpperCase()}',
       title: '₹${formatCoveAmount(leftOverAmount)} left over.',
-      body: 'Put it into Emergency fund before it blends into the next month.',
+      body: ReportLeftOverCardData.bodyForGoal(
+        hasGoals ? goals.first.name : 'Emergency fund',
+      ),
       primaryCtaLabel: 'Put it in',
       secondaryCtaLabel: 'Not now',
       isVisible: hasGoals,

@@ -170,12 +170,12 @@ Future<void> openAccountsFromNotification(
 ///     `"Accounts and cards"`, `"Only what Cove needs. Never your bank login."`.
 ///   - Top hero block (`"KEEP IN BANK ··7781"` / `"FOR NOVEMBER"`): shown for
 ///     the active bank account with the most auto-debits (`> 0`), with full
-///     hero amount and `"17 auto-debits. Your salary lands on 1 Nov, so you’re
-///     covered."` (or neutral `"17 auto-debits. First one on 1 Nov."` when no
+///     hero amount and `"19 auto-debits. Your salary lands on 1 Nov, so you’re
+///     covered."` (or neutral `"19 auto-debits. First one on 1 Nov."` when no
 ///     covering income lands into it; omitted entirely when no bank has
 ///     auto-debits).
 ///   - `"Accounts"` section with count and [SliverList.builder] rows
-///     (`V3IconKey.bank`, `"Bank ··7781"`, `"Yours · 17 auto-debits"`,
+///     (`V3IconKey.bank`, `"Bank ··7781"`, `"Yours · 19 auto-debits"`,
 ///     `"Bank ··2290"`, `"Ancy’s · 1 auto-debit · ₹16,511"`).
 ///   - `"Cards"` section with count, [SliverList.builder] rows (owner
 ///     [V3AvatarStack], nickname, `"Statement 12 Nov"`, cycle total in mono or

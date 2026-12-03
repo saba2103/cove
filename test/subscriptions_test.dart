@@ -20,6 +20,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -1555,8 +1556,110 @@ void main() {
         expect(find.text('Renews 15 Oct 2026'), findsOneWidget);
       },
     );
+
+    // V3.6i item 8: with the v3 flag off, v2 is untouched. SIP rows that
+    // gained V3.6a detail rows (LocalSavingPlans, a goal) still list under
+    // v2's Savings segment, open their detail sheet and their edit form, and
+    // none of the v3 savings providers are needed.
+    testWidgets(
+      'v3 flag off: v2 Savings lists SIP rows that have V3.6a plans and goals, and opens them',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final now = DateTime.now();
+        final today = now.toIso8601String().substring(0, 10);
+
+        await db.into(db.localSavingGoals).insert(
+              LocalSavingGoalsCompanion.insert(
+                id: 'g_emergency',
+                homeId: 'home_1',
+                name: 'Emergency fund',
+                targetAmount: 300000,
+                isEmergencyFund: const drift.Value(true),
+                startedOn: today,
+                createdAt: now,
+                createdBy: 'user_alex',
+                updatedAt: now,
+              ),
+            );
+        for (final (id, name, amount, category)
+            in <(String, String, double, String)>[
+          ('sav_1', 'Emergency SIP', 15000, 'SIP'),
+          ('sav_2', 'Nifty 50 Mutual Fund', 10000, 'Mutual_Funds'),
+          ('sav_3', 'Gold SIP', 4000, 'Savings'),
+        ]) {
+          await db.into(db.localSubscriptions).insert(
+                LocalSubscriptionsCompanion.insert(
+                  id: id,
+                  homeId: 'home_1',
+                  name: name,
+                  amount: amount,
+                  currency: const drift.Value('INR'),
+                  billingCycle: const drift.Value('monthly'),
+                  nextBillingDate: now.add(const Duration(days: 10)),
+                  category: drift.Value(category),
+                  isActive: const drift.Value(true),
+                  isPrivate: const drift.Value(false),
+                  createdBy: const drift.Value('user_alex'),
+                  createdAt: now,
+                  markedHow: const drift.Value('auto'),
+                  dueDay: const drift.Value(25),
+                ),
+              );
+          await db.into(db.localSavingPlans).insert(
+                LocalSavingPlansCompanion.insert(
+                  subscriptionId: id,
+                  kindKey: id == 'sav_3' ? 'gold' : 'mutual_funds',
+                  goalRef: drift.Value(id == 'sav_1' ? 'g_emergency' : null),
+                  startsOn: today,
+                  folio: const drift.Value('4829'),
+                ),
+              );
+        }
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: createOverrides(),
+            child: MaterialApp(
+              theme: CoveTheme.darkTheme,
+              home: const SubscriptionsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SubscriptionsScreen)),
+        );
+        expect(container.read(v3ShellProvider), isFalse);
+
+        await tester.tap(find.text('Savings').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Emergency SIP'), findsOneWidget);
+        expect(find.text('Nifty 50 Mutual Fund'), findsOneWidget);
+        expect(find.text('Gold SIP'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Emergency SIP'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CommitmentDetailSheet), findsOneWidget);
+        expect(find.text('Edit'), findsOneWidget);
+        await tester.tap(find.text('Edit'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SubscriptionFormSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // The V3.6a detail rows are left as they were.
+        final plans = await db.select(db.localSavingPlans).get();
+        expect(plans, hasLength(3));
+        expect(
+          plans.singleWhere((p) => p.subscriptionId == 'sav_1').goalRef,
+          'g_emergency',
+        );
+      },
+    );
   });
 }
+
 
 class FakeAuthNotifier extends Notifier<AsyncValue<CoveUser?>>
     implements AuthNotifier {

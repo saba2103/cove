@@ -1202,7 +1202,7 @@ void main() {
   // ===========================================================================
   group('6. Income sheets GOES INTO account chips (V3.5d item 5)', () {
     testWidgets(
-        'monthly, one-time, edit salary (with raise), and edit one-time show banks-only GOES INTO chips, save/edit/clear accountRef + Undo, and keep Phase 6 omitted',
+        'monthly, one-time, edit salary (with raise), and edit one-time show banks-only GOES INTO chips, save/edit/clear accountRef + Undo, and keep the savings parts out with no goals',
         (tester) async {
       final env = await _LiveV35dEnv.create(seedCommitments: false);
 
@@ -1237,7 +1237,7 @@ void main() {
         // Cards and unstored `Cash` chip MUST be absent on Income:
         expect(find.byKey(regaliaChip), findsNothing);
         expect(find.text('Cash'), findsNothing);
-        // Phase 6 goal chips stay absent:
+        // No savings goals, so the goal chips stay absent (V3.6i):
         expect(find.text('PUT SOME ASIDE? · OPTIONAL'), findsNothing);
         expect(find.text('+ New goal'), findsNothing);
 
@@ -1303,7 +1303,7 @@ void main() {
           '3,40,000',
         );
         await tester.pump();
-        // Phase 6 SIP raise card stays absent:
+        // No savings goals, so the raise card stays absent (V3.6i):
         expect(find.textContaining('Your pay goes up'), findsNothing);
         expect(find.text('Yes, save half'), findsNothing);
 

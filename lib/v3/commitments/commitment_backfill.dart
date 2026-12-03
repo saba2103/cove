@@ -40,7 +40,8 @@ const int kCommitmentLastDayOfMonth = 31;
 /// Stored commitment kind (`LocalSubscriptions.kind`, schema v17).
 ///
 /// Savings / SIP commitments (`isLegacySavingsCommitment`) keep `kind == null`
-/// until Phase 6 so they never appear as bills, subscriptions, or loans.
+/// so they never appear as bills, subscriptions, or loans; Savings reads them
+/// as SIPs (`V3.6a`).
 enum CommitmentKind {
   bill('bill'),
   subscription('subscription'),
@@ -378,7 +379,7 @@ DateTime resolveCommitmentDueDate({
 // =============================================================================
 
 /// Returns `true` when raw v2 subscription fields represent a savings / SIP
-/// commitment (`Phase 6`), matching `isSavingsCommitment` in
+/// commitment (a SIP, read by Savings, `V3.6a`), matching `isSavingsCommitment` in
 /// `subscription_controller.dart`.
 bool isLegacySavingsCommitmentFields({
   required String name,

@@ -11,7 +11,15 @@ import '../../features/auth/auth_controller.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../charts/v3_chart_motion.dart';
+import '../home/home_headline.dart' show homeClockNowProvider;
 import '../home/v3_home_data.dart';
+import '../money/money_providers.dart' show v3SavingsGoalsProvider;
+import '../money/money_sources.dart' show MoneyGoalSummary;
+import '../savings/saving_providers.dart'
+    show v3ActiveSavingGoalReadModelsProvider;
+import '../savings/saving_quick_put_in.dart';
+import '../savings/saving_sheet_helpers.dart'
+    show V3SavingTab, formatSavingSavedToastMessage;
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -132,8 +140,13 @@ abstract final class V3MonthReportAutoOpenGate {
 /// 8. `"Over budget"` or `"Budgets"` (`All N held`) per-category 2-part bars.
 /// 9. `"FOR <NEXT MONTH>"` suggestion card (`"Set <Month> budget"` opening
 ///    prefilled [V3BudgetSetupSheet], `"Keep it as is"` dismissing the card for
-///    the month). Note: the left-over `"Put it in"` card (`486:15359`) is
-///    intentionally omitted until Phase 6 goals ship (`V3.3g` item 3).
+///    the month).
+/// 9b. The left-over `"Put it in"` card (`486:15359`, `V3.6i` item 3) on a
+///    past month held under budget, only when savings goals exist: goal chips
+///    when there are several (emergency fund first), `"Put it in"` writes a
+///    one-time saving dated today with Undo, `"Not now"` closes it; either
+///    way it shows once per report. While the suggestion card is up it waits,
+///    so the report keeps one burnt button.
 /// 10. `"Money date"` (`"Ten minutes, both of you"`, `You` & partner avatars
 ///     with `"Not yet"` or green tick `"Seen"`, and white `"Mark as seen"`
 ///     button writing `LocalMoneyDateMarks` + `3.2s` toast + `Undo`).
@@ -176,6 +189,16 @@ class V3MonthReportSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_month_report_set_budget_button');
   static const ValueKey<String> suggestionKeepAsIsButtonKey =
       ValueKey<String>('v3_month_report_keep_as_is_button');
+  static const ValueKey<String> leftOverCardKey =
+      ValueKey<String>('v3_month_report_left_over_card');
+  static const ValueKey<String> leftOverBodyKey =
+      ValueKey<String>('v3_month_report_left_over_body');
+  static const ValueKey<String> leftOverPutInButtonKey =
+      ValueKey<String>('v3_month_report_left_over_put_in_button');
+  static const ValueKey<String> leftOverNotNowButtonKey =
+      ValueKey<String>('v3_month_report_left_over_not_now_button');
+  static ValueKey<String> leftOverGoalChipKey(String goalId) =>
+      ValueKey<String>('v3_month_report_left_over_goal_$goalId');
   static const ValueKey<String> moneyDateSectionKey =
       ValueKey<String>('v3_month_report_money_date');
   static const ValueKey<String> markAsSeenButtonKey =
@@ -277,6 +300,8 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
   static const int _kFullMountStage = 4;
 
   bool _markingSeen = false;
+  bool _puttingLeftOverIn = false;
+  String? _leftOverGoalId;
   late int _mountStage;
 
   @override
@@ -322,6 +347,50 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
         .dismiss(reportMonth);
   }
 
+  V3ToastHostState? _toastHostFor(BuildContext context) =>
+      V3ToastHost.maybeOf(context) ??
+      (widget.hostContext != null && widget.hostContext!.mounted
+          ? V3ToastHost.maybeOf(widget.hostContext!)
+          : null);
+
+  Future<void> _handlePutLeftOverIn(
+    BuildContext context, {
+    required String reportMonth,
+    required double amount,
+    required MoneyGoalSummary goal,
+  }) async {
+    if (_puttingLeftOverIn) return;
+    setState(() => _puttingLeftOverIn = true);
+    try {
+      final handled = ref.read(v3ReportLeftOverHandledMonthsProvider.notifier);
+      final toastHost = _toastHostFor(context);
+      final result = await putOneTimeSavingIntoGoal(
+        ref: ref,
+        goalId: goal.id,
+        amount: amount,
+      );
+      if (result == null) return;
+      await handled.handle(reportMonth);
+      toastHost?.show(
+        CoveToastEntry(
+          message: formatSavingSavedToastMessage(
+            tab: V3SavingTab.oneTime,
+            isEdit: false,
+          ),
+          undoLabel: 'Undo',
+          onUndo: () {
+            unawaited(() async {
+              await result.undo();
+              await handled.restore(reportMonth);
+            }());
+          },
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _puttingLeftOverIn = false);
+    }
+  }
+
   Future<void> _handleMarkAsSeen(
     BuildContext context,
     MonthReport report,
@@ -340,10 +409,7 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
           ? 'Seen. ${partner.label} gets a nudge tonight'
           : 'Marked as seen';
 
-      final toastHost = V3ToastHost.maybeOf(context) ??
-          (widget.hostContext != null && widget.hostContext!.mounted
-              ? V3ToastHost.maybeOf(widget.hostContext!)
-              : null);
+      final toastHost = _toastHostFor(context);
       toastHost?.show(
         CoveToastEntry(
           message: toastMessage,
@@ -371,6 +437,32 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
 
     final showSuggestionCard = report.nextMonthSuggestion != null &&
         !dismissedSuggestions.contains(report.month);
+
+    // Left-over "Put it in" card (`V3.6i` item 3).
+    final goals = ref.watch(v3SavingsGoalsProvider);
+    final handledLeftOver = ref.watch(v3ReportLeftOverHandledMonthsProvider);
+    final currentMonth = formatBudgetMonthKey(ref.watch(homeClockNowProvider));
+    final leftOver = report.leftOverCard;
+    final showLeftOverCard = leftOver != null &&
+        leftOver.isVisible &&
+        goals.isNotEmpty &&
+        report.month.compareTo(currentMonth) < 0 &&
+        !handledLeftOver.contains(report.month) &&
+        !showSuggestionCard;
+    MoneyGoalSummary? leftOverGoal;
+    if (showLeftOverCard) {
+      final emergencyIds = <String>{
+        for (final g in ref.watch(v3ActiveSavingGoalReadModelsProvider))
+          if (g.isEmergencyFund) g.id,
+      };
+      leftOverGoal = goals.firstWhere(
+        (g) => g.id == _leftOverGoalId,
+        orElse: () => goals.firstWhere(
+          (g) => emergencyIds.contains(g.id),
+          orElse: () => goals.first,
+        ),
+      );
+    }
 
     return V3Sheet(
       key: V3MonthReportSheet.sheetKey,
@@ -486,8 +578,6 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
               ),
 
             // 9. "FOR <NEXT MONTH>" suggestion card (`OrdinalSortKey(9.0)`).
-            //    Note: Left-over "Put it in" card (`report.leftOverCard`) stays
-            //    out until Phase 6 goals ship (`V3.3g` item 3).
             if (showSuggestionCard) ...[
               const SizedBox(height: V3Space.lg),
               RepaintBoundary(
@@ -503,6 +593,37 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
                         report.nextMonthSuggestion!,
                       ),
                       onKeepAsIs: () => _handleKeepBudgetAsIs(report.month),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+
+            // 9b. Left-over "Put it in" card (`OrdinalSortKey(9.5)`).
+            if (showLeftOverCard && leftOverGoal != null) ...[
+              const SizedBox(height: V3Space.lg),
+              RepaintBoundary(
+                child: Semantics(
+                  sortKey: const OrdinalSortKey(9.5),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Builder(
+                    builder: (cardCtx) => _ReportLeftOverCard(
+                      card: leftOver,
+                      goals: goals,
+                      selectedGoal: leftOverGoal!,
+                      busy: _puttingLeftOverIn,
+                      onSelectGoal: (id) =>
+                          setState(() => _leftOverGoalId = id),
+                      onPutIn: () => _handlePutLeftOverIn(
+                        cardCtx,
+                        reportMonth: report.month,
+                        amount: leftOver.amount,
+                        goal: leftOverGoal!,
+                      ),
+                      onNotNow: () => ref
+                          .read(v3ReportLeftOverHandledMonthsProvider.notifier)
+                          .handle(report.month),
                     ),
                   ),
                 ),
@@ -1852,6 +1973,98 @@ class _ReportSuggestionCard extends StatelessWidget {
                 size: V3ButtonSize.small,
                 foregroundColor: V3Colors.ink,
                 onPressed: onKeepAsIs,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// 9b. LEFT-OVER "PUT IT IN" CARD (`486:15359`, `V3.6i` item 3)
+// =============================================================================
+
+class _ReportLeftOverCard extends StatelessWidget {
+  final ReportLeftOverCardData card;
+  final List<MoneyGoalSummary> goals;
+  final MoneyGoalSummary selectedGoal;
+  final bool busy;
+  final ValueChanged<String> onSelectGoal;
+  final VoidCallback onPutIn;
+  final VoidCallback onNotNow;
+
+  const _ReportLeftOverCard({
+    required this.card,
+    required this.goals,
+    required this.selectedGoal,
+    required this.busy,
+    required this.onSelectGoal,
+    required this.onPutIn,
+    required this.onNotNow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return V3WidgetCard(
+      key: V3MonthReportSheet.leftOverCardKey,
+      variant: V3CardVariant.paper,
+      padding: const EdgeInsets.all(V3Space.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            card.eyebrow,
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.sm),
+          V3InlineMonoText(
+            text: card.title,
+            proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+            monoStyle: V3Text.monoRow.copyWith(color: V3Colors.ink),
+          ),
+          const SizedBox(height: V3Space.xs),
+          Text(
+            ReportLeftOverCardData.bodyForGoal(selectedGoal.name),
+            key: V3MonthReportSheet.leftOverBodyKey,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          if (goals.length > 1) ...[
+            const SizedBox(height: V3Space.sm),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: V3Space.sm,
+              children: [
+                for (final g in goals)
+                  V3Chip(
+                    key: V3MonthReportSheet.leftOverGoalChipKey(g.id),
+                    label: g.name,
+                    selected: g.id == selectedGoal.id,
+                    onSelected: (_) => onSelectGoal(g.id),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: V3Space.gridGap),
+          Wrap(
+            spacing: V3Space.md,
+            runSpacing: V3Space.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              V3Button.primary(
+                key: V3MonthReportSheet.leftOverPutInButtonKey,
+                label: card.primaryCtaLabel,
+                size: V3ButtonSize.small,
+                onPressed: busy ? null : onPutIn,
+              ),
+              V3Button.quiet(
+                key: V3MonthReportSheet.leftOverNotNowButtonKey,
+                label: card.secondaryCtaLabel,
+                size: V3ButtonSize.small,
+                foregroundColor: V3Colors.ink,
+                onPressed: busy ? null : onNotNow,
               ),
             ],
           ),

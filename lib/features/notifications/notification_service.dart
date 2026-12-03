@@ -905,6 +905,7 @@ class NotificationService {
     Iterable<LocalSubscription> subscriptions = const <LocalSubscription>[],
     Iterable<LocalCommitmentPayment> payments =
         const <LocalCommitmentPayment>[],
+    Iterable<LocalSavingPlan> savingPlans = const <LocalSavingPlan>[],
     required String viewerUserId,
     String? partnerUserId,
     String? homeCreatorId,
@@ -930,6 +931,7 @@ class NotificationService {
       expenses: expenses,
       subscriptions: subscriptions,
       payments: payments,
+      savingPlans: savingPlans,
       now: now,
       viewerUserId: viewerUserId,
       partnerUserId: partnerUserId,
@@ -1214,7 +1216,8 @@ class NotificationService {
       return await pipeline.scheduleLocalReminder(
         copy: copy,
         scheduledAt: scheduledAt,
-        tag: 'cove_payday_job_$monthKey',
+        idOverride: paydayGiveItAJobNotificationId(monthKey),
+        tag: paydayGiveItAJobNotificationTag(monthKey),
         color: CoveTokens.light.accentFill,
         payload: <String, dynamic>{
           'month_key': monthKey,
@@ -1227,6 +1230,27 @@ class NotificationService {
         '[NotificationService] Error scheduling payday reminder: $e',
       );
       return null;
+    }
+  }
+
+  /// Cancels the payday `"Give it a job"` notification for [monthKey]
+  /// (`V3.6i`: no goals left, or the pay already has a job).
+  Future<void> cancelPaydayGiveItAJobNotification({
+    required String monthKey,
+  }) async {
+    if (kIsWeb ||
+        (notificationSink == null && !_localNotificationsInitialized)) {
+      return;
+    }
+    try {
+      await _sink.cancel(
+        id: paydayGiveItAJobNotificationId(monthKey),
+        tag: paydayGiveItAJobNotificationTag(monthKey),
+      );
+    } catch (e) {
+      debugPrint(
+        '[NotificationService] Error cancelling payday reminder: $e',
+      );
     }
   }
 
@@ -1459,3 +1483,12 @@ class NotificationService {
     _navigationPayloadStreamController.close();
   }
 }
+
+/// Tag of the payday `"Give it a job"` notification for [monthKey].
+String paydayGiveItAJobNotificationTag(String monthKey) =>
+    'cove_payday_job_$monthKey';
+
+/// Stable id of the payday `"Give it a job"` notification for [monthKey], kept
+/// apart from the month report's id (both copies use the month as event id).
+int paydayGiveItAJobNotificationId(String monthKey) =>
+    paydayGiveItAJobNotificationTag(monthKey).hashCode & 0x7fffffff;

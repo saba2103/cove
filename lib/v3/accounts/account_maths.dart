@@ -10,6 +10,7 @@ import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../income/income_data.dart';
 import '../money/money_maths.dart';
+import '../savings/saving_models.dart' show resolveSavingSip;
 import 'account_label_format.dart';
 
 export 'account_label_format.dart';
@@ -1176,7 +1177,9 @@ CardCycleSummary computeCardCycleSummary({
 @immutable
 class BankAutoDebitItem {
   final LocalSubscription subscription;
-  final CommitmentKind kind;
+
+  /// The bill, subscription or loan kind; `null` for a SIP ([isSip]).
+  final CommitmentKind? kind;
   final String dueOn;
   final DateTime dueDate;
   final int dayOfMonth;
@@ -1187,7 +1190,14 @@ class BankAutoDebitItem {
 
   final int amountPaise;
 
-  const BankAutoDebitItem({
+  /// Row title: the commitment name, or for a SIP its goal's name when it has
+  /// one (`"Emergency fund"`, `486:34200`).
+  final String title;
+
+  /// The SIP's goal id, when it has one (`V3.6i`).
+  final String? goalRef;
+
+  BankAutoDebitItem({
     required this.subscription,
     required this.kind,
     required this.dueOn,
@@ -1195,9 +1205,15 @@ class BankAutoDebitItem {
     required this.dayOfMonth,
     required this.subtitle,
     required this.amountPaise,
-  });
+    String? title,
+    this.goalRef,
+  }) : title = title ?? subscription.name;
 
   double get amount => paiseToRupees(amountPaise);
+
+  /// `true` for a savings commitment (SIP) that leaves this account by
+  /// auto-debit (`V3.6i` item 6).
+  bool get isSip => kind == null;
 
   @override
   bool operator ==(Object other) =>
@@ -1208,7 +1224,9 @@ class BankAutoDebitItem {
           dueOn == other.dueOn &&
           dayOfMonth == other.dayOfMonth &&
           subtitle == other.subtitle &&
-          amountPaise == other.amountPaise;
+          amountPaise == other.amountPaise &&
+          title == other.title &&
+          goalRef == other.goalRef;
 
   @override
   int get hashCode => Object.hash(
@@ -1218,6 +1236,8 @@ class BankAutoDebitItem {
         dayOfMonth,
         subtitle,
         amountPaise,
+        title,
+        goalRef,
       );
 }
 
@@ -1416,8 +1436,13 @@ class BankMonthAutoDebitsSummary {
 ///
 /// - Sums only `'auto'` bills, `'auto'` subscriptions, and `'auto'` bank/merchant
 ///   EMIs linked to `account.id` that fall due (and are not skipped) in [month].
-/// - Strictly **excludes** savings / SIP commitments (`resolveEffectiveCommitmentKind == null`),
-///   manual ("by-you") bills/loans, and card EMIs.
+/// - Also sums auto-debit SIPs (savings commitments, `V3.6i` item 6; frame
+///   `486:34200` "Emergency fund · SIP"), read through `resolveSavingSip` with
+///   their [savingPlans] row (how it goes in, starts on, goal). Legacy SIPs with
+///   no plan use the commitment's `markedHow`. They respect the start date,
+///   skipped months and stopped SIPs, and are titled by [savingGoalNames]
+///   (goal id to name) when they have a goal. SIPs are never bills or loans.
+/// - Excludes manual ("by-you") bills/loans/SIPs and card EMIs.
 /// - Orders auto-debits by calendar `dueOn` ascending (breaking same-day ties by
 ///   amount descending, then name/id, matching `486:34200`).
 /// - Marks `isCovered == true` when at least one active non-skipped income with
@@ -1434,8 +1459,13 @@ BankMonthAutoDebitsSummary computeBankAutoDebitsForMonth({
   required DateTime today,
   Duration? timeZoneOffset,
   String? homeCreatorId,
+  Iterable<LocalSavingPlan> savingPlans = const <LocalSavingPlan>[],
+  Map<String, String> savingGoalNames = const <String, String>{},
 }) {
   final parsedMonth = parseAccountMonthKey(month);
+  final plansBySubId = <String, LocalSavingPlan>{
+    for (final p in savingPlans) p.subscriptionId: p,
+  };
   final todayDate = resolveCommitmentToday(
     today,
     timeZoneOffset: timeZoneOffset,
@@ -1454,12 +1484,55 @@ BankMonthAutoDebitsSummary computeBankAutoDebitsForMonth({
   for (final sub in subscriptions) {
     if (sub.accountRef != account.id) continue;
 
-    // Savings commitments (`kind == null`, Phase 6) NEVER count.
     final kind = resolveEffectiveCommitmentKind(
       sub,
       homeCreatorId: homeCreatorId,
     );
-    if (kind == null) continue;
+    if (kind == null) {
+      // Savings commitments (SIPs): only auto-debit ones leave this account.
+      final sip = resolveSavingSip(
+        subscription: sub,
+        plan: plansBySubId[sub.id],
+        homeCreatorId: homeCreatorId,
+      );
+      if (sip == null || !sip.isAutoDebit || !sip.isScheduledInMonth(month)) {
+        continue;
+      }
+      final dueOn =
+          resolveCommitmentDueDateKey(month: month, dueDay: sip.dueDay);
+      LocalCommitmentPayment? payment;
+      for (final p in paymentsBySubId[sub.id] ??
+          const <LocalCommitmentPayment>[]) {
+        if (p.dueOn == dueOn) payment = p;
+      }
+      if (payment?.state == CommitmentPaymentState.skipped.wireValue) {
+        continue;
+      }
+      final paid = payment?.state == CommitmentPaymentState.paid.wireValue
+          ? payment?.amount
+          : null;
+      final sipPaise = moneyAmountInPaise(paid ?? sub.amount);
+      if (sipPaise <= 0) continue;
+      final dueDate = parseAccountDateKey(dueOn);
+      final goalName = sip.goalRef == null
+          ? null
+          : savingGoalNames[sip.goalRef!]?.trim();
+      keepSumPaise += sipPaise;
+      items.add(
+        BankAutoDebitItem(
+          subscription: sub,
+          kind: null,
+          dueOn: dueOn,
+          dueDate: dueDate,
+          dayOfMonth: dueDate.day,
+          subtitle: 'SIP',
+          amountPaise: sipPaise,
+          title: (goalName != null && goalName.isNotEmpty) ? goalName : null,
+          goalRef: sip.goalRef,
+        ),
+      );
+      continue;
+    }
 
     final markedHow = resolveEffectiveMarkedHow(sub);
     if (markedHow != CommitmentMarkedHow.auto) continue;
@@ -1523,7 +1596,7 @@ BankMonthAutoDebitsSummary computeBankAutoDebitsForMonth({
     if (dueCmp != 0) return dueCmp;
     final amtCmp = b.amountPaise.compareTo(a.amountPaise);
     if (amtCmp != 0) return amtCmp;
-    final nameCmp = a.subscription.name.compareTo(b.subscription.name);
+    final nameCmp = a.title.compareTo(b.title);
     if (nameCmp != 0) return nameCmp;
     return a.subscription.id.compareTo(b.subscription.id);
   });
@@ -1670,6 +1743,7 @@ String resolveBankPlanningMonth({
   required DateTime today,
   Duration? timeZoneOffset,
   String? homeCreatorId,
+  Iterable<LocalSavingPlan> savingPlans = const <LocalSavingPlan>[],
 }) {
   final todayDate = resolveCommitmentToday(
     today,
@@ -1686,6 +1760,7 @@ String resolveBankPlanningMonth({
     today: todayDate,
     timeZoneOffset: timeZoneOffset,
     homeCreatorId: homeCreatorId,
+    savingPlans: savingPlans,
   );
 
   final firstThisMonthKey = currentSummary.firstAutoDebitDateKey;
@@ -1706,6 +1781,7 @@ String resolveBankPlanningMonth({
     today: todayDate,
     timeZoneOffset: timeZoneOffset,
     homeCreatorId: homeCreatorId,
+    savingPlans: savingPlans,
   );
   return nextSummary.hasAutoDebits ? nextMonth : currentMonth;
 }

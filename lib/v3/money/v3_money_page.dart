@@ -19,6 +19,7 @@ import '../income/v3_income_page.dart';
 import '../income/v3_income_sheets.dart';
 import '../loans/v3_loan_sheet.dart';
 import '../loans/v3_loans_page.dart';
+import '../savings/v3_savings_page.dart' show openV3SavingsPage;
 import '../shell/v3_shell.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
@@ -42,8 +43,9 @@ import 'money_sources.dart';
 ///   [V3IncomePage] from `V3.3d`), `"PAYDAY IN"` + `"11 days"` on the right,
 ///   the hero amount in full Indian grouping ([CoveAmount]), the count line,
 ///   and [V3SplitBars] (`Left`, `Saved`, `Others`, `Loans`, `Bills` from
-///   `V3.3b`). `Saved` is omitted while [v3MoneySavingsSourceProvider] returns
-///   `"no data"` (until Phase 6), closing up the staircase to four bars.
+///   `V3.3b`). `Saved` (this month's SIPs, `V3.6b` item 9) is omitted while
+///   [v3MoneySavingsSourceProvider] returns `"no data"` (a home with no savings
+///   records), closing up the staircase to four bars.
 /// - **Expenses block (`486:12207`)**: `"EXPENSES"` caps label, full
 ///   Indian-grouped hero amount, and three cumulative share rows on the right
 ///   (`BILLS`, `LOANS`, `OTHER`) with `2dp` bars and largest-remainder percents.
@@ -58,9 +60,10 @@ import 'money_sources.dart';
 ///      [V3BillsPage]).
 ///   3. `"LOAN-FREE IN"` (month & year + `"34 EMIs to go"`, tap opens
 ///      [V3LoansPage]).
-///   4. `"SAVED SO FAR"` (`+₹19K this month` with green `up` arrow — omitted
-///      until Phase 6 supplies savings data, letting the grid reflow cleanly to
-///      three cards).
+///   4. `"SAVED SO FAR"` (put in so far, `V3.6b` item 9, with `+₹19K this
+///      month` and the green `up` arrow; tap opens the Savings page, `V3.6i`).
+///      Omitted when the home has no savings records, letting the grid reflow
+///      cleanly to three cards.
 /// - **Day one (`486:35677`)**: `"One look at your month"`, `"Add your pay and
 ///   what goes out. Cove shows where it all goes."`, `"START HERE"` with
 ///   `"Add your income"` (opens New income), `"Add your bills"` (opens the v3
@@ -261,6 +264,17 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
     await V3LoansPage.push(
       context,
       hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
+  }
+
+  Future<void> _openSavingsPage(BuildContext context) async {
+    if (widget.onOpenSavings != null) {
+      widget.onOpenSavings!();
+      return;
+    }
+    await openV3SavingsPage(
+      context,
       onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
@@ -479,7 +493,7 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
                     onTapLeftToSpend: () => _openSpendsPage(bodyContext),
                     onTapBillsLeft: () => _openBillsScreen(bodyContext),
                     onTapLoanFree: () => _openLoansScreen(bodyContext),
-                    onTapSavedSoFar: widget.onOpenSavings,
+                    onTapSavedSoFar: () => _openSavingsPage(bodyContext),
                   ),
                 ),
               ),

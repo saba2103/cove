@@ -752,12 +752,12 @@ void main() {
           'Only what Cove needs. Never your bank login.',
           'KEEP IN BANK ··7781',
           'FOR NOVEMBER',
-          '₹89,459',
-          '17 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+          '₹1,14,459',
+          '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
           'Accounts',
           '2',
           'Bank ··7781',
-          'Yours · 17 auto-debits',
+          'Yours · 19 auto-debits',
           'Bank ··2290',
           'Ancy’s · 1 auto-debit · ₹16,511',
           'Cards',
@@ -801,8 +801,8 @@ void main() {
           'Yours · salary lands here on the 1st',
           'KEEP IN HERE',
           'BY 1 NOV',
-          '₹89,459',
-          'for 17 auto-debits in November',
+          '₹1,14,459',
+          'for 19 auto-debits in November',
           'Dark days: money leaves this account.',
           'Auto-debits',
           'Personal loan',
@@ -811,10 +811,11 @@ void main() {
         ],
         'Bank ··7781 (Today)',
       );
-      // Phase 6 SIPs stay hidden:
-      _expectNoWords(
+      // Auto-debit SIPs are listed since V3.6i (the account fixture has no
+      // plan rows, so they keep their own names):
+      _expectWords(
         bankWords,
-        <String>['Emergency fund', 'Goa trip', 'SIP'],
+        <String>['Emergency SIP', 'Nifty 50 Mutual Fund', 'SIP'],
         'Bank ··7781 (Today)',
       );
       _expectCopyRules(bankWords, 'Bank ··7781 (Today)');
@@ -883,8 +884,8 @@ void main() {
           'Accounts and cards',
           'KEEP IN BANK ··7781',
           'FOR NOVEMBER',
-          '₹89,459',
-          '17 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+          '₹1,14,459',
+          '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
           'Accounts',
           '2',
           'Cards',
@@ -926,7 +927,7 @@ void main() {
           'Accounts and cards',
           'KEEP IN BANK ··7781',
           'FOR NOVEMBER',
-          '₹89,459',
+          '₹1,14,459',
           'Bank ··2290',
           'Ancy’s · 1 auto-debit · ₹16,511',
           'HDFC Regalia',
@@ -956,8 +957,8 @@ void main() {
           'Accounts and cards',
           'KEEP IN BANK ··7781',
           'FOR NOVEMBER',
-          '₹89,459',
-          '17 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+          '₹1,14,459',
+          '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
           'HDFC Regalia',
           'Statement 12 Nov',
           'HDFC Millennia',
@@ -1145,7 +1146,8 @@ void main() {
         // 2. Bank "Keep in here" equals:
         //    (a) sum of auto-debits listed on V3BankAccountPage, AND
         //    (b) sum of auto bills/subscriptions on V3BillsPage + auto-debit
-        //        loans on V3LoansPage pointing at that bank!
+        //        loans on V3LoansPage pointing at that bank, plus its
+        //        auto-debit SIPs (V3.6i)!
         final todayFix = V3AccountFixtures.today();
         await withClock(Clock.fixed(todayFix.now), () async {
           final container = ProviderContainer(
@@ -1203,10 +1205,20 @@ void main() {
                   (sum, l) => sum + moneyAmountInPaise(l.installmentAmount),
                 );
 
+            // Auto-debit SIPs on that bank (V3.6i item 6), which Bills and
+            // Loans never list:
+            final autoSipsPaise = bankSummary.autoDebits
+                .where((i) => i.isSip)
+                .fold<int>(0, (sum, i) => sum + i.amountPaise);
+            expect(
+              allNovBillItems.any((b) => b.subscription.id.startsWith('sav_')),
+              isFalse,
+            );
             expect(
               bankSummary.keepInHerePaise,
-              autoBillsPaise + autoLoansPaise,
-              reason: '$bankId Keep in here must equal Bills auto + Loans auto',
+              autoBillsPaise + autoLoansPaise + autoSipsPaise,
+              reason:
+                  '$bankId Keep in here must equal Bills auto + Loans auto + auto-debit SIPs',
             );
           }
         });

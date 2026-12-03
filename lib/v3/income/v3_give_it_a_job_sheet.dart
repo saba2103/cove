@@ -15,11 +15,14 @@ import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../money/money_sources.dart';
 import '../reports/report_data.dart';
+import '../savings/saving_models.dart' show ResolvedSavingSip;
+import '../savings/saving_providers.dart' show v3SavingSipsProvider;
 import '../spends/spend_maths.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
+import 'income_sheet_helpers.dart' show formatIncomeOrdinal;
 
 /// Destination target option in [V3GiveItAJobSheet] (`Figma 486:12770`).
 @immutable
@@ -158,10 +161,26 @@ String computeGiveItAJobProjectionLine({
   return '${formatCoveCurrency(monthlyExtra, '₹', compact: true)} extra goes to loans every month.';
 }
 
+/// `"SIPs on the 25th"` when every active SIP scheduled in [month] falls on one
+/// day (`486:12744`), else `"SIPs this month"` (`V3.6i`).
+String formatGiveItAJobSavingsSubline({
+  required String month,
+  required Iterable<ResolvedSavingSip> sips,
+}) {
+  final days = <int>{
+    for (final sip in sips)
+      if (sip.isActive && sip.isScheduledInMonth(month)) sip.dueDay,
+  };
+  if (days.length == 1) {
+    return 'SIPs on the ${formatIncomeOrdinal(days.single)}';
+  }
+  return 'SIPs this month';
+}
+
 /// Builds the numbered pay-breakdown rows (`Figma 486:12744..12765`):
-/// - `Savings` is omitted until Phase 6 supplies savings data
-///   (`savingsSnapshot.hasData == true`), and the visible rows are numbered
-///   sequentially (`01..03` today, `01..04` with Phase 6 data).
+/// - `Savings` shows only when the home has savings records
+///   (`savingsSnapshot.hasData == true`, `V3.6i`), and the visible rows are
+///   numbered sequentially (`01..03` without savings, `01..04` with them).
 List<GiveItAJobBreakdownRow> buildGiveItAJobBreakdownRows({
   required String month,
   required PayPlan payPlan,
@@ -271,10 +290,9 @@ String formatGiveItAJobPaydayStamp({
 /// Payday `"Give it a job"` bottom sheet (`V3.3h` Part 1; Figma `486:12632`
 /// `Cove · Income · Payday, give it a job (Sun 1 Nov)` & `wave1.js:407-429`).
 ///
-/// Built and tested from fixtures today, and gated behind
-/// [v3HasSavingsGoalsProvider] so entry points (`V3GiveItAJobSheet.show`,
-/// `V3IncomePage`, Home's payday card, and payday notifications) stay dormant
-/// until Phase 6 populates `v3SavingsGoalsProvider`.
+/// Gated behind [v3HasSavingsGoalsProvider]: entry points
+/// (`V3GiveItAJobSheet.show`, `V3IncomePage`, Home's payday card, and payday
+/// notifications) open it only when at least one savings goal exists.
 class V3GiveItAJobSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_give_it_a_job_sheet');
@@ -320,7 +338,8 @@ class V3GiveItAJobSheet extends ConsumerStatefulWidget {
   /// toast survives sheet dismissal.
   final V3ToastHostState? toastHost;
 
-  /// Optional override for the savings subline when Phase 6 data is present.
+  /// Optional override for the savings subline (defaults to
+  /// [formatGiveItAJobSavingsSubline]).
   final String? savingsSublineOverride;
 
   const V3GiveItAJobSheet({
@@ -335,7 +354,7 @@ class V3GiveItAJobSheet extends ConsumerStatefulWidget {
   /// Opens [V3GiveItAJobSheet] inside [V3Sheet.show] **only** when
   /// [v3HasSavingsGoalsProvider] is `true` and the target month has unplanned
   /// regular pay (`noJobYet > 0`). Returns `true` if presented, `false` when
-  /// gated off (e.g. today while `v3SavingsGoalsProvider` is empty until Phase 6).
+  /// gated off (no savings goal yet, or no unplanned pay).
   static Future<bool> show({
     required BuildContext context,
     String? monthOverride,
@@ -500,7 +519,11 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
       savingsSnapshot: savingsSnapshot,
       loansSnapshot: loansSnapshot,
       billsSnapshot: billsSnapshot,
-      savingsSublineOverride: widget.savingsSublineOverride,
+      savingsSublineOverride: widget.savingsSublineOverride ??
+          formatGiveItAJobSavingsSubline(
+            month: month,
+            sips: ref.watch(v3SavingSipsProvider),
+          ),
     );
 
     final targets = _buildTargets(goals, loansSnapshot);

@@ -2102,7 +2102,7 @@ abstract final class V3CommitmentFixtures {
     }
 
     if (includeSavingsCommitments) {
-      // Phase 6 savings commitments (`kind == null`) — must NEVER count as bills or loans.
+      // Savings commitments (SIPs, `kind == null`): never bills, subscriptions or loans.
       const savingsSpecs = <(String, String, double, int, String)>[
         ('sav_1', 'Emergency SIP', 15000, 25, 'SIP'),
         ('sav_2', 'Nifty 50 Mutual Fund', 10000, 25, 'Mutual_Funds'),

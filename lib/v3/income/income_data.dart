@@ -1086,6 +1086,7 @@ class IncomeController {
     required String? note,
     String? accountRef,
     bool accountRefCleared = false,
+    String? goalRef,
     required DateTime createdAtUtc,
     required String createdBy,
     required DateTime updatedAtUtc,
@@ -1109,10 +1110,11 @@ class IncomeController {
       'received_on': receivedOn,
       'visibility': visibility.wireValue,
       'note': note,
-      // Phase 5 (`V3.5a`) `account_ref` + reserved Phase 6 `goal_ref`:
+      // Phase 5 (`V3.5a`) `account_ref` + Phase 6 (`V3.6i`) `goal_ref` (the
+      // goal a one-time income put some aside for):
       'account_ref': accountRef,
       if (accountRef == null && accountRefCleared) 'account_ref_cleared': true,
-      'goal_ref': null,
+      'goal_ref': goalRef,
       'created_at': createdAtUtc.toIso8601String(),
       'created_by': createdBy,
       'updated_at': updatedAtUtc.toIso8601String(),
@@ -1259,6 +1261,7 @@ class IncomeController {
     IncomeVisibility visibility = IncomeVisibility.amount,
     String? note,
     String? accountRef,
+    String? goalRef,
     DateTime? nowOverride,
   }) async {
     if (!amount.isFinite || amount <= 0) {
@@ -1306,6 +1309,9 @@ class IncomeController {
         (accountRef != null && accountRef.trim().isNotEmpty)
             ? accountRef.trim()
             : null;
+    final cleanGoalRef = (goalRef != null && goalRef.trim().isNotEmpty)
+        ? goalRef.trim()
+        : null;
 
     final payload = _encodeIncomePayload(
       id: incomeId,
@@ -1323,6 +1329,7 @@ class IncomeController {
       visibility: visibility,
       note: cleanNote,
       accountRef: cleanAccountRef,
+      goalRef: cleanGoalRef,
       createdAtUtc: nowUtc,
       createdBy: actorId,
       updatedAtUtc: nowUtc,
@@ -1525,6 +1532,7 @@ class IncomeController {
 
     final payload = _encodeIncomePayload(
       id: existing.id,
+      goalRef: existing.goalRef,
       homeId: homeId,
       name: nextName,
       kind: IncomeKind.monthly,
@@ -1587,6 +1595,7 @@ class IncomeController {
 
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
+          goalRef: existing.goalRef,
           homeId: existing.homeId,
           name: existing.name,
           kind: IncomeKind.monthly,
@@ -1741,6 +1750,7 @@ class IncomeController {
 
     final payload = _encodeIncomePayload(
       id: existing.id,
+      goalRef: existing.goalRef,
       homeId: homeId,
       name: nextName,
       kind: IncomeKind.oneTime,
@@ -1796,6 +1806,7 @@ class IncomeController {
         final prevDate = existing.receivedOn ?? nextReceivedOn;
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
+          goalRef: existing.goalRef,
           homeId: existing.homeId,
           name: existing.name,
           kind: IncomeKind.oneTime,
@@ -1872,6 +1883,7 @@ class IncomeController {
 
     final payload = _encodeIncomePayload(
       id: existing.id,
+      goalRef: existing.goalRef,
       homeId: homeId,
       name: existing.name,
       kind: kind,
@@ -1910,6 +1922,7 @@ class IncomeController {
         final undoActor = _resolveActorId();
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
+          goalRef: existing.goalRef,
           homeId: homeId,
           name: existing.name,
           kind: kind,
@@ -1977,6 +1990,7 @@ class IncomeController {
 
     final payload = _encodeIncomePayload(
       id: existing.id,
+      goalRef: existing.goalRef,
       homeId: homeId,
       name: existing.name,
       kind: IncomeKind.monthly,
@@ -2014,6 +2028,7 @@ class IncomeController {
         final undoActor = _resolveActorId();
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
+          goalRef: existing.goalRef,
           homeId: homeId,
           name: existing.name,
           kind: IncomeKind.monthly,
@@ -2116,6 +2131,7 @@ class IncomeController {
         final kind = IncomeKind.tryFromWire(existing.kind) ?? IncomeKind.oneTime;
         final restorePayload = _encodeIncomePayload(
           id: existing.id,
+          goalRef: existing.goalRef,
           homeId: existing.homeId,
           name: existing.name,
           kind: kind,

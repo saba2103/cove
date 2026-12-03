@@ -2,10 +2,12 @@ import 'package:flutter/widgets.dart';
 
 import 'v3_home_data.dart';
 import 'widgets/bills_widget.dart';
+import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
+import 'widgets/savings_widget.dart';
 import 'widgets/spent_widget.dart';
 import 'widgets/todo_widget.dart';
 
@@ -72,13 +74,18 @@ bool _loanFreeAvailable(V3HomeData data) => data.loanFree != null;
 
 bool _unavailableUntilFuturePhase(V3HomeData _) => false;
 
+bool _goalAvailable(V3HomeData data) => data.goals != null;
+
+bool _savingsAvailable(V3HomeData data) => data.savings != null;
+
 Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
     const SizedBox.shrink();
 
 /// Central registry for all 11 [HomeWidgetKind] entries (`V3.1c`–`V3.1d`).
 ///
-/// - Kinds whose data layer does not exist yet (`bigDays`, `goal`, `savings`,
-///   `moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
+/// - `goal` and `savings` (`V3.6i`) are available only when the home has an
+///   open goal / savings records.
+/// - Kinds whose data layer does not exist yet (`bigDays`, `moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
 ///   (both in [V3HomeGrid] and in `V3.1e`'s `Add a widget` sheet) until their
 ///   phase lands.
 /// - `loanFree` reports `isAvailable(data) == (data.loanFree != null)` so it is
@@ -86,19 +93,28 @@ Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
 abstract final class HomeWidgetRegistry {
   /// Default Home placement order when no `LocalHomeLayouts` row exists (`V3.1e` Step 2):
   /// `Spent, Bills, Next plan, Habit, To-do, Loan-free`, then any other available kind.
+  /// `Goal` sits before `To-do` and `Savings` after `Loan-free` as in
+  /// `486:11462` (`V3.6i`); both are left out with no savings, so the order
+  /// of everything else is unchanged.
   static const List<HomeWidgetKind> defaultOrder = <HomeWidgetKind>[
     HomeWidgetKind.spent,
     HomeWidgetKind.bills,
     HomeWidgetKind.nextPlan,
     HomeWidgetKind.habit,
+    HomeWidgetKind.goal,
     HomeWidgetKind.todo,
     HomeWidgetKind.loanFree,
+    HomeWidgetKind.savings,
     HomeWidgetKind.photo,
     HomeWidgetKind.bigDays,
-    HomeWidgetKind.goal,
-    HomeWidgetKind.savings,
     HomeWidgetKind.moneyLeft,
   ];
+
+  /// Kinds that never appear in `Add a widget` (`486:11634` lists Savings and
+  /// Money left, not Goal; `V3.6i`).
+  static const Set<HomeWidgetKind> notInAddAWidget = <HomeWidgetKind>{
+    HomeWidgetKind.goal,
+  };
 
   /// Complete map from every [HomeWidgetKind] to its [HomeWidgetSpec].
   static final Map<HomeWidgetKind, HomeWidgetSpec> entries =
@@ -147,12 +163,14 @@ abstract final class HomeWidgetRegistry {
         isAvailable: _unavailableUntilFuturePhase,
         builder: _unbuiltPlaceholder,
       ),
-      HomeWidgetKind.goal: const HomeWidgetSpec(
+      HomeWidgetKind.goal: HomeWidgetSpec(
         kind: HomeWidgetKind.goal,
         displayName: 'Goals',
         size: HomeWidgetSize.wide,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _goalAvailable,
+        builder: (context, data) => data.goals == null
+            ? const SizedBox.shrink()
+            : V3GoalWidget(data: data.goals!),
       ),
       HomeWidgetKind.loanFree: HomeWidgetSpec(
         kind: HomeWidgetKind.loanFree,
@@ -163,12 +181,14 @@ abstract final class HomeWidgetRegistry {
             ? const SizedBox.shrink()
             : V3LoanFreeWidget(data: data.loanFree!),
       ),
-      HomeWidgetKind.savings: const HomeWidgetSpec(
+      HomeWidgetKind.savings: HomeWidgetSpec(
         kind: HomeWidgetKind.savings,
         displayName: 'Savings',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _savingsAvailable,
+        builder: (context, data) => data.savings == null
+            ? const SizedBox.shrink()
+            : V3SavingsWidget(data: data.savings!),
       ),
       HomeWidgetKind.moneyLeft: const HomeWidgetSpec(
         kind: HomeWidgetKind.moneyLeft,

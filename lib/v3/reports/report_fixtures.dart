@@ -80,7 +80,7 @@ class HistoricalFixtureLoansSource implements MoneyLoansSource {
 }
 
 /// Deterministic month-aware [MoneySavingsSource] matching Figma `486:14738` &
-/// `486:15058` (`wave1.js:448`) for verifying full Phase 6 savings integration
+/// `486:15058` (`wave1.js:448`) for verifying the savings figures on reports
 /// alongside the default Phase 3 `ZeroMoneySavingsSource`:
 /// - `2026-10`: `savedThisMonth = ₹19,000`, `savedSoFar = ₹6,48,500` (`₹6.49L`,
 ///   `+₹47,500` vs Sep `₹6,01,000`)

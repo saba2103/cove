@@ -6,6 +6,7 @@ export 'saving_maths.dart';
 export 'saving_models.dart';
 export 'saving_providers.dart';
 export 'saving_put_in.dart';
+export 'saving_quick_put_in.dart';
 export 'saving_reminders.dart';
 export 'saving_sheet_helpers.dart';
 export 'v3_bring_in_sheet.dart';

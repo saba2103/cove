@@ -221,14 +221,15 @@ abstract interface class MoneyLoansSource {
 }
 
 // =============================================================================
-// 3. SAVINGS SOURCE (`V3.3b` item 1 — swapped out in Phase 6)
+// 3. SAVINGS SOURCE (`V3.3b` item 1; the live source is `V3SavingsMoneySource`)
 // =============================================================================
 
 /// Monthly and cumulative savings snapshot returned by [MoneySavingsSource]
 /// (`V3.3b` item 1).
 ///
-/// Until Phase 6 introduces Savings goals, SIPs, and Holdings, [ZeroMoneySavingsSource]
-/// returns [MoneySavingsSnapshot.noData] (`savedThisMonth == 0`, `savedSoFar == 0`,
+/// The live source is `V3SavingsMoneySource` (`V3.6a`/`V3.6b`, wired in
+/// `money_providers.dart`). For a home with no savings records it, like
+/// [ZeroMoneySavingsSource], returns [MoneySavingsSnapshot.noData] (`savedThisMonth == 0`, `savedSoFar == 0`,
 /// `hasData == false`) so Money overview, Income, and Give it a job omit the
 /// `Saved` / `Savings` rows and `Saved so far` card cleanly rather than faking data.
 @immutable
@@ -239,7 +240,7 @@ class MoneySavingsSnapshot {
   /// Total portfolio / goals worth so far (`₹6,48,500` / `₹6.49L` in Figma `486:12083`, `₹0` in Phase 3).
   final double savedSoFar;
 
-  /// `false` (`"no data"`) until Phase 6 supplies real savings records.
+  /// `false` (`"no data"`) when the home has no savings records.
   final bool hasData;
 
   const MoneySavingsSnapshot({
@@ -271,8 +272,8 @@ class MoneySavingsSnapshot {
       );
 }
 
-/// Abstract savings source (`V3.3b` item 1) so Phase 6 can replace the Phase 3
-/// zero-and-no-data stub without touching Money, Pay-plan, or Add-keypad maths.
+/// Abstract savings source (`V3.3b` item 1) so the savings tables (`V3.6a`)
+/// replace the Phase 3 zero-and-no-data stub without touching Money, Pay-plan, or Add-keypad maths.
 abstract interface class MoneySavingsSource {
   MoneySavingsSnapshot savingsForMonth({
     required String month,
@@ -297,12 +298,12 @@ class ZeroMoneySavingsSource implements MoneySavingsSource {
 }
 
 // =============================================================================
-// 4. SAVINGS GOALS STUB (`V3.3d` item 4 & `V3.3h` — swapped out in Phase 6)
+// 4. SAVINGS GOAL SUMMARY (`V3.3d` item 4 & `V3.3h`; fed by `V3.6a` goals)
 // =============================================================================
 
 /// Lightweight savings-goal summary used to gate `"Give it a job"` on the
 /// Income page (`V3.3d` item 4), Home payday card, and `V3GiveItAJobSheet`
-/// (`V3.3h`) until Phase 6 introduces the dedicated Goals table.
+/// (`V3.3h`). Built from the `LocalSavingGoals` read models (`V3.6a`).
 @immutable
 class MoneyGoalSummary {
   final String id;

@@ -182,9 +182,10 @@ abstract final class V3AccountFixtures {
   ///   `IndusInd ··6631` (`₹0` `"Nothing yet"`), summing to `₹39,300` so far.
   /// - `19` rows in `LocalSubscriptions` linked to `Bank ··7781`: `17` non-SIP
   ///   auto-debits (`5` bank loans `₹56,380` + `7` bills `₹28,734` + `5`
-  ///   subscriptions `₹4,345` = `₹89,459` across `14` dark days) plus `2` Phase
-  ///   6 SIPs (`sav_1 ₹15,000`, `sav_2 ₹10,000` on day `25`, excluded from
-  ///   `"Keep in here"` per `V3.5a` item 2), plus `1` auto-debit (`e17`
+  ///   subscriptions `₹4,345` = `₹89,459`) plus `2` auto-debit SIPs (`sav_1
+  ///   ₹15,000`, `sav_2 ₹10,000` on day `25`, counted in `"Keep in here"` since
+  ///   `V3.6i` item 6): `19` auto-debits, `₹1,14,459`, `15` dark days, plus
+  ///   `1` auto-debit (`e17`
   ///   `Education loan ₹16,511`) on Ancy's `Bank ··2290`.
   /// - `HDFC Regalia` `12 Oct` statement (`13 Sep to 12 Oct`) has no check
   ///   recorded -> `isStatementIn == true` (`₹26,872`, `11 spends and 2 EMIs.`).
@@ -300,7 +301,7 @@ abstract final class V3AccountFixtures {
   }
 
   /// 8. **One bank only** (`V3.5a` item 6): household tracks only `Bank ··7781`
-  /// (`17` non-SIP auto-debits = `₹89,459` + salary `i1`), zero cards.
+  /// (`19` auto-debits with the two SIPs = `₹1,14,459` + salary `i1`), zero cards.
   static V3AccountFixture oneBankOnly() {
     final full = today();
     final bank = full.accountById(V3AccountFixture.bank7781Id)!;
@@ -477,7 +478,7 @@ abstract final class V3AccountFixtures {
   }
 
   /// 13. **Bank without income** (`V3.5e` items 1 & 3): `Bank ··7781` has its
-  /// `17` non-SIP auto-debits (`₹89,459`) and zero linked incomes (`isCovered == false`),
+  /// `19` auto-debits (`₹1,14,459`) and zero linked incomes (`isCovered == false`),
   /// exercising the neutral hero subline on `Accounts and cards` and omitting
   /// the salary subtitle on `Bank ··7781`.
   static V3AccountFixture bankWithoutIncome() {
@@ -530,10 +531,10 @@ abstract final class V3AccountFixtures {
   /// 15. **Heavy performance fixture** (`V3.5e` item 7 & `V3.5g` items 5–6):
   /// `15` accounts and cards (`5` bank accounts + `10` cards), `400` spends
   /// inside `HDFC Regalia`'s active `13 Oct .. 12 Nov` cycle, `60` card EMIs
-  /// linked to `HDFC Regalia`, and configurable [bankAutoDebits] (`17` by
+  /// linked to `HDFC Regalia`, and configurable [bankAutoDebits] (`19` by
   /// default; `25` or `40` for `V3.5g` responsive & benchmark suites) on
   /// `Bank ··7781`.
-  static V3AccountFixture heavyPerformance({int bankAutoDebits = 17}) {
+  static V3AccountFixture heavyPerformance({int bankAutoDebits = 19}) {
     final full = today();
     final createdUtc = DateTime.utc(2026, 6, 1, 9, 0);
 
@@ -648,7 +649,8 @@ abstract final class V3AccountFixtures {
       );
     }, growable: false);
 
-    final extraBankCount = (bankAutoDebits - 17).clamp(0, 200);
+    // Today's Bank ··7781 has 19 auto-debits (17 bills/loans + 2 SIPs, V3.6i).
+    final extraBankCount = (bankAutoDebits - 19).clamp(0, 200);
     final extraBankSubs = List<LocalSubscription>.generate(
       extraBankCount,
       (index) {
@@ -710,7 +712,8 @@ abstract final class V3AccountFixtures {
   static V3AccountFixture bankWithAutoDebits(int count) {
     final full = today();
     final createdUtc = DateTime.utc(2026, 6, 1, 9, 0);
-    final extraCount = (count - 17).clamp(0, 200);
+    // Today's Bank ··7781 has 19 auto-debits (17 bills/loans + 2 SIPs, V3.6i).
+    final extraCount = (count - 19).clamp(0, 200);
     final extraSubs = List<LocalSubscription>.generate(
       extraCount,
       (index) {
@@ -905,7 +908,7 @@ abstract final class V3AccountFixtures {
     ];
 
     // Map commitment IDs to their linked account/card:
-    // - 17 non-SIP auto-debits + 2 SIPs (`sav_1`, `sav_2`) = 19 rows on `bank_7781`
+    // - 17 bill/loan auto-debits + 2 auto-debit SIPs (`sav_1`, `sav_2`) = 19 rows on `bank_7781`
     // - `e17` (`Education loan`, Ancy) = 1 row on `bank_2290`
     // - 8 card EMIs across `k1..k5`
     const subscriptionAccountLinks = <String, String>{
@@ -929,7 +932,7 @@ abstract final class V3AccountFixtures {
       'u15': V3AccountFixture.bank7781Id,
       'u18': V3AccountFixture.bank7781Id,
       'u19': V3AccountFixture.bank7781Id,
-      // Bank ··7781 Phase 6 SIPs (`2` = ₹25,000, excluded from "Keep in here"):
+      // Bank ··7781 auto-debit SIPs (`2` = ₹25,000, in "Keep in here" since V3.6i):
       'sav_1': V3AccountFixture.bank7781Id,
       'sav_2': V3AccountFixture.bank7781Id,
       // Bank ··2290 (Ancy's) auto bank loan (`1` = ₹16,511):

@@ -11,11 +11,14 @@ import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
 import 'v3_home_edit_sheets.dart';
 import 'v3_home_photo_controller.dart';
+import 'v3_home_savings_data.dart';
 import 'widgets/bills_widget.dart';
+import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
+import 'widgets/savings_widget.dart';
 import 'widgets/spent_widget.dart';
 import 'widgets/todo_widget.dart';
 
@@ -314,9 +317,15 @@ class _LiveHomeWidgetSlot extends ConsumerWidget {
           state: ref.watch(v3HomePhotoProvider),
           isEditing: isEditing,
         );
-      case HomeWidgetKind.bigDays:
       case HomeWidgetKind.goal:
+        final goals = ref.watch(v3GoalWidgetDataProvider);
+        if (goals == null) return const SizedBox.shrink();
+        return V3GoalWidget(data: goals);
       case HomeWidgetKind.savings:
+        final savings = ref.watch(v3SavingsWidgetDataProvider);
+        if (savings == null) return const SizedBox.shrink();
+        return V3SavingsWidget(data: savings);
+      case HomeWidgetKind.bigDays:
       case HomeWidgetKind.moneyLeft:
         return const SizedBox.shrink();
     }

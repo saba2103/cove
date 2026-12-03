@@ -1137,8 +1137,8 @@ class MoneyOverviewSplit {
   /// Largest-remainder share (`0..100`) of [expenses] for `Other` (`12%` in `486:12083`).
   final int otherSharePercent;
 
-  /// `false` until Phase 6 gives `MoneySavingsSource` data (so `V3.3e` omits
-  /// the `Saved` row and closes up the staircase).
+  /// `false` when `MoneySavingsSource` has no savings records (so `V3.3e`
+  /// omits the `Saved` row and closes up the staircase).
   final bool hasSavedData;
 
   /// All five staircase slices in exact left-to-right frame order:
@@ -1401,7 +1401,7 @@ class PayPlan {
   final int loansSharePercent;
   final int billsSharePercent;
 
-  /// `false` until Phase 6 gives `MoneySavingsSource` data (so `V3.3d` and
+  /// `false` when `MoneySavingsSource` has no savings records (so `V3.3d` and
   /// `V3.3h` omit the `Savings` row cleanly).
   final bool hasSavingsData;
 

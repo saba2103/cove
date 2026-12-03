@@ -234,6 +234,13 @@ Widget _buildLauncherApp({
   );
 }
 
+/// Disposes the tree inside fake time so drift's stream-close timers flush
+/// (the sheets read savings goals from SQLite since V3.6i).
+Future<void> _unmountLive(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(milliseconds: 10));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -498,6 +505,7 @@ void main() {
         expect(find.text('Saved ₹3,20,000 income'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('Saved ₹3,20,000 income'), findsNothing);
+        await _unmountLive(tester);
       });
     });
 
@@ -592,6 +600,7 @@ void main() {
           await harness.db.isTombstoned(incomeTombstoneId(savedId!)),
           isTrue,
         );
+        await _unmountLive(tester);
       });
     });
 
@@ -636,7 +645,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Phase 6 SIP raise offer card must remain absent even when raised!
+        // With no savings goals the raise card stays out even when raised (V3.6i).
         expect(find.textContaining('Your pay goes up'), findsNothing);
         expect(find.textContaining('Put half'), findsNothing);
 
@@ -698,6 +707,7 @@ void main() {
         final restoredAmounts = await harness.db.getIncomeAmounts('i1');
         expect(restoredAmounts, hasLength(1));
         expect(restoredAmounts.single.amount, 320000.0);
+        await _unmountLive(tester);
       });
     });
 
@@ -777,6 +787,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect((await harness.db.getIncome('i1'))!.stoppedOn, isNull);
+        await _unmountLive(tester);
       });
     });
 
@@ -863,13 +874,14 @@ void main() {
         final restoredAmts = await harness.db.getIncomeAmounts('i3');
         expect(restoredAmts, hasLength(1));
         expect(restoredAmts.single.amount, 45000.0);
+        await _unmountLive(tester);
       });
     });
   });
 
   group('V3.3c — Phase-gated sections absent, validation, Discard guard & + picker', () {
     testWidgets(
-        'Phase 5 ("GOES INTO" / "+ Add account") is enabled while Phase 6 ("Put some aside? Optional" / goal chips / raise SIP card) stays absent everywhere, and + picker stays at 4 types',
+        'Phase 5 ("GOES INTO" / "+ Add account") is enabled while, with no savings goals, "Put some aside? Optional" / goal chips / raise SIP card stay absent everywhere, and + picker stays at 4 types',
         (tester) async {
       await loadV3GoldenAssets(tester);
       final fixture = V3MoneyFixtures.today();

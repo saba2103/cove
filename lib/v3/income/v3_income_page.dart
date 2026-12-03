@@ -73,10 +73,12 @@ abstract final class V3DebugIncome {
 ///   so the withheld rupee figure cannot be inspected via the edit sheet.
 /// - **`"WHERE THE PAY GOES"` (`486:12926`)**: `"₹5.1L salaries a month"` and
 ///   [V3SplitBars] (`No job yet`, `Savings`, `Spend budget`, `Loans`, `Bills`),
-///   omitting `Savings` until Phase 6 supplies data so the staircase closes up.
-///   `"Give it a job"` appears only when [v3HasSavingsGoalsProvider] is `true`
-///   (Phase 6); until then `"Change budget"` is the sole action and uses the
-///   primary `burnt` pill (opening [V3BudgetSetupSheet] from `V3.2k`).
+///   omitting `Savings` when the home has no savings records so the staircase
+///   closes up. `"Give it a job"` (burnt, opening [V3GiveItAJobSheet]) appears
+///   only when [v3HasSavingsGoalsProvider] is `true` and pay is unplanned, with
+///   `"Change budget"` as the other choice (`V3.6i`); with no goals
+///   `"Change budget"` is the sole action and uses the primary `burnt` pill
+///   (opening [V3BudgetSetupSheet] from `V3.2k`).
 /// - **Day one (`486:35726`)**: `"Your pay plans the month"`, `"A fixed salary
 ///   or money that varies. Cove plans around both."`, `"START HERE"`, and the
 ///   three white `r14` cards using v3 line icons (`V3Icons`) with the `140×140dp`

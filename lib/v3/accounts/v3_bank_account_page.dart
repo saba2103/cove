@@ -20,6 +20,8 @@ import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
 import '../loans/v3_loan_page.dart';
+import '../savings/v3_goal_page.dart';
+import '../savings/v3_savings_page.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
@@ -43,15 +45,16 @@ import 'v3_account_sheets.dart';
 ///   active income goes into this account, or `"Yours · Stopped"` when stopped).
 /// - **`"KEEP IN HERE"` + Day-Dot Calendar (`486:34209`..`486:34268`)**:
 ///   `"KEEP IN HERE"` and `"BY 1 NOV"`, full Indian-grouped hero amount
-///   ([CoveAmount]), `"for 17 auto-debits in November"`, Monday-first
+///   ([CoveAmount]), `"for 19 auto-debits in November"`, Monday-first
 ///   `M T W T F S S` day-dot calendar (`26dp` black filled circle with white
 ///   date for dark days where money leaves, `6dp` grey dot otherwise), and
 ///   `"Dark days: money leaves this account."`.
 /// - **`"Auto-debits"` (`486:34269`..`486:34404`)**: total in mono on the
 ///   section header, followed by a lazy [SliverList.builder] with day + month on
 ///   the left, commitment name, `"Bill"` / `"Subscription"` / lender, and full
-///   mono amount on the right. Phase 6 SIP rows are strictly excluded (`V3.5a`
-///   item 2 & `V3.5e` item 3).
+///   mono amount on the right. Auto-debit SIPs are listed too, titled by their
+///   goal with `"SIP"` under it (`V3.6i` item 6); tapping one opens its goal,
+///   or Savings when it has no goal.
 /// - **Footer (`486:34405`)**: `"Cove can’t see the balance. It reminds you to
 ///   top up on the 28th."` using the account's own `topUpDay`.
 /// - **Stopped state (`V3.5e` item 6)**: read-only page (no `"Edit"`, no totals,
@@ -285,6 +288,24 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
   ) async {
     if (widget.onOpenAutoDebit != null) {
       widget.onOpenAutoDebit!(item);
+      return;
+    }
+    if (item.isSip) {
+      final goalId = item.goalRef;
+      if (goalId != null) {
+        await V3GoalPage.push(
+          context,
+          goalId: goalId,
+          hasBottomNav: widget.hasBottomNav,
+          onSelectNavPlace: widget.onSelectNavPlace,
+        );
+      } else {
+        await V3SavingsPage.push(
+          context,
+          hasBottomNav: widget.hasBottomNav,
+          onSelectNavPlace: widget.onSelectNavPlace,
+        );
+      }
       return;
     }
     if (item.kind == CommitmentKind.loan) {
@@ -1005,7 +1026,7 @@ class _V3BankAutoDebitRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         V3InlineMonoText(
-          text: item.subscription.name,
+          text: item.title,
           proseStyle: V3Text.rowTitle.copyWith(color: titleColor),
           monoStyle: V3Text.monoAmount.copyWith(
             fontWeight: FontWeight.w600,
@@ -1075,7 +1096,7 @@ class _V3BankAutoDebitRow extends StatelessWidget {
     );
 
     final semanticText =
-        '${item.dayOfMonth} $monthShort, ${item.subscription.name}, '
+        '${item.dayOfMonth} $monthShort, ${item.title}, '
         '${item.subtitle}, ${formatAccountRupees(item.amount, compact: false)}';
 
     if (onTap == null) {

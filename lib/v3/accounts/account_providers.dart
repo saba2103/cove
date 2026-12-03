@@ -13,6 +13,8 @@ import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
+import '../savings/saving_providers.dart'
+    show v3FilteredSavingGoalRowsProvider, v3FilteredSavingPlansProvider;
 import 'account_maths.dart';
 import 'account_reminders.dart';
 
@@ -328,8 +330,17 @@ bool isPartnerOwnedAccount({
   return false;
 }
 
+/// Goal id to goal name, so a bank's SIP rows read as their goal
+/// (`"Emergency fund · SIP"`, `486:34200`, `V3.6i` item 6).
+final v3BankSavingGoalNamesProvider = Provider<Map<String, String>>((ref) {
+  final goals = ref.watch(v3FilteredSavingGoalRowsProvider);
+  return <String, String>{for (final g in goals) g.id: g.name};
+});
+
 /// Full [V3AccountsOverview] for the active home.
 final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
+  final savingPlans = ref.watch(v3FilteredSavingPlansProvider);
+  final savingGoalNames = ref.watch(v3BankSavingGoalNamesProvider);
   final accounts = ref.watch(v3FilteredAccountsProvider);
   final checks = ref.watch(v3FilteredStatementChecksProvider);
   final expenses = ref.watch(_v3AccountsFilteredExpensesProvider);
@@ -475,6 +486,7 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
         today: now,
         timeZoneOffset: tzOffset,
         homeCreatorId: homeCreatorId,
+        savingPlans: savingPlans,
       );
       final bankSummary = computeBankAutoDebitsForMonth(
         account: acc,
@@ -487,6 +499,8 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
         today: now,
         timeZoneOffset: tzOffset,
         homeCreatorId: homeCreatorId,
+        savingPlans: savingPlans,
+        savingGoalNames: savingGoalNames,
       );
       entry = V3AccountListEntry(
         account: acc,
@@ -678,6 +692,7 @@ final v3BankAutoDebitsProvider =
       .toList(growable: false);
   final bankIncomes =
       incomes.where((i) => i.accountRef == bank.id).toList(growable: false);
+  final savingPlans = ref.watch(v3FilteredSavingPlansProvider);
   final planMonth = resolveBankPlanningMonth(
     account: bank,
     subscriptions: bankSubs,
@@ -685,6 +700,7 @@ final v3BankAutoDebitsProvider =
     today: now,
     timeZoneOffset: tzOffset,
     homeCreatorId: homeCreatorId,
+    savingPlans: savingPlans,
   );
   return computeBankAutoDebitsForMonth(
     account: bank,
@@ -697,6 +713,8 @@ final v3BankAutoDebitsProvider =
     today: now,
     timeZoneOffset: tzOffset,
     homeCreatorId: homeCreatorId,
+    savingPlans: savingPlans,
+    savingGoalNames: ref.watch(v3BankSavingGoalNamesProvider),
   );
 });
 
@@ -734,6 +752,8 @@ final v3BankAutoDebitsForMonthProvider = Provider.family<
     today: now,
     timeZoneOffset: tzOffset,
     homeCreatorId: homeCreatorId,
+    savingPlans: ref.watch(v3FilteredSavingPlansProvider),
+    savingGoalNames: ref.watch(v3BankSavingGoalNamesProvider),
   );
 });
 
@@ -774,6 +794,7 @@ Future<void> syncActiveHomeAccountReminders(WidgetRef ref) async {
           expenses: ref.read(_v3AccountsFilteredExpensesProvider),
           subscriptions: ref.read(v3FilteredSubscriptionsProvider),
           payments: ref.read(v3FilteredCommitmentPaymentsProvider),
+          savingPlans: ref.read(v3FilteredSavingPlansProvider),
           viewerUserId: viewerUserId,
           partnerUserId: partnerUserId,
           homeCreatorId: creatorId,

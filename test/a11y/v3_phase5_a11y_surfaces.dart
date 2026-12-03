@@ -168,7 +168,7 @@ List<A11ySurface> buildV3Phase5ScreenA11ySurfaces() {
     ),
     screen(
       id: 'v3_bank_account_page',
-      title: 'V3BankAccountPage (Bank ··7781 · calendar + 17 auto-debits)',
+      title: 'V3BankAccountPage (Bank ··7781 · calendar + 19 auto-debits)',
       fixture: today,
       build: () =>
           const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),

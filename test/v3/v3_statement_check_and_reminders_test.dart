@@ -1035,8 +1035,9 @@ void main() {
       expect(dueCopy.eventType, AccountReminderKind.cardBillDue.eventType);
       _assertCalmCopy(dueCopy.body);
 
-      // 3. Bank top-up reminder (both prompt illustrative 19 / ₹1,14,459 and
-      //    Phase 5 SIP-excluded 17 / ₹89,459 + singular 1 auto-debit):
+      // 3. Bank top-up reminder (the frame's 19 / ₹1,14,459, which the fixture
+      //    reaches since V3.6i counts auto-debit SIPs, the old Phase 5
+      //    17 / ₹89,459 copy, and the singular 1 auto-debit):
       final promptTopUp = composeBankTopUpReminder(
         accountLabel: 'Bank ··7781',
         monthName: 'November',
@@ -1160,13 +1161,14 @@ void main() {
       expect(forNonOwner, isNull);
     });
 
-    test('evaluateAccountRemindersForViewer enforces owner routing, SIP exclusion, explicit vs inferred due day, zero-amount omission, and checked-statement suppression', () {
+    test('evaluateAccountRemindersForViewer enforces owner routing, auto-debit SIPs in the top-up (V3.6i), explicit vs inferred due day, zero-amount omission, and checked-statement suppression', () {
       final fixture = V3AccountFixtures.today();
 
       // 1. On 13 Oct (day after `HDFC Regalia`'s `12 Oct` statement day),
       //    `You` gets `HDFC Regalia`'s statement-in reminder (`₹26,872`), `1 Nov`
       //    bill-due reminder (`₹26,872`), and `28 Oct` `Bank ··7781` top-up
-      //    reminder (`17 auto-debits · ₹89,459`, SIPs excluded):
+      //    reminder (`19 auto-debits · ₹1,14,459`, the two auto-debit SIPs
+      //    included since V3.6i; Phase 5 said 17 · ₹89,459):
       final youPlansOct13 = evaluateAccountRemindersForViewer(
         accounts: fixture.accounts,
         checks: fixture.statementChecks,
@@ -1222,11 +1224,11 @@ void main() {
             p.referenceKey == '2026-11',
       );
       expect(bank7781TopUpPlan.scheduledAt, DateTime(2026, 10, 28, 9));
-      expect(bank7781TopUpPlan.autoDebitCount, 17);
-      expect(bank7781TopUpPlan.amount, 89459.0);
+      expect(bank7781TopUpPlan.autoDebitCount, 19);
+      expect(bank7781TopUpPlan.amount, 114459.0);
       expect(
         bank7781TopUpPlan.copy.body,
-        "Top up Bank ··7781 for November's 17 auto-debits · ₹89,459",
+        "Top up Bank ··7781 for November's 19 auto-debits · ₹1,14,459",
       );
 
       // `IndusInd ··6631` has ₹0 in cycle -> zero reminders!
@@ -1304,19 +1306,40 @@ void main() {
         isEmpty,
       );
 
-      // 4. Bank with ONLY Phase 6 SIPs (`kind: 'savings'`) and no bills/loans ->
-      //    zero bank top-up reminders (`none when the amount is zero`):
-      final sipOnlyBankPlans = evaluateAccountRemindersForViewer(
+      // 4. Bank with ONLY savings commitments (SIPs) and no bills/loans:
+      //    by-you SIPs never leave by auto-debit -> zero top-up reminders
+      //    (`none when the amount is zero`); auto-debit SIPs -> one top-up for
+      //    the two of them (`₹25,000`, V3.6i).
+      final sipRows = fixture.subscriptions
+          .where((s) => s.kind == null && s.accountRef == V3AccountFixture.bank7781Id)
+          .toList(growable: false);
+      expect(sipRows.map((s) => s.id).toSet(), <String>{'sav_1', 'sav_2'});
+      final byYouSipBankPlans = evaluateAccountRemindersForViewer(
         accounts: <LocalAccount>[
           fixture.accountById(V3AccountFixture.bank7781Id)!,
         ],
-        subscriptions: fixture.subscriptions
-            .where((s) => s.kind == 'savings')
+        subscriptions: sipRows
+            .map((s) => s.copyWith(markedHow: const Value<String?>('manual')))
             .toList(growable: false),
         now: DateTime(2026, 10, 21, 8),
         viewerUserId: V3AccountFixture.viewerUserId,
       );
-      expect(sipOnlyBankPlans, isEmpty);
+      expect(byYouSipBankPlans, isEmpty);
+      final autoSipBankPlans = evaluateAccountRemindersForViewer(
+        accounts: <LocalAccount>[
+          fixture.accountById(V3AccountFixture.bank7781Id)!,
+        ],
+        subscriptions: sipRows,
+        now: DateTime(2026, 10, 21, 8),
+        viewerUserId: V3AccountFixture.viewerUserId,
+      );
+      final sipTopUp = autoSipBankPlans.singleWhere(
+        (p) =>
+            p.reminderKind == AccountReminderKind.bankTopUp &&
+            p.referenceKey == '2026-11',
+      );
+      expect(sipTopUp.autoDebitCount, 2);
+      expect(sipTopUp.amount, 25000.0);
 
       // 5. Once `2026-10-12` has a `'matches'` check, its `cardStatementIn`
       //    reminder on `13 Oct` is omitted:

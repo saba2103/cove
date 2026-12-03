@@ -3973,7 +3973,7 @@ void main() {
       );
       for (final s in rows) {
         out.writeln(
-          '${s.id} | ${s.name} | ${s.kind ?? 'none (savings, Phase 6)'} | '
+          '${s.id} | ${s.name} | ${s.kind ?? 'none (savings SIP)'} | '
           '${s.loanType ?? '-'} | ${s.lender ?? s.financedThrough ?? '-'} | '
           '${s.whoPays ?? '-'} | '
           '${audit.guessedRows.any((p) => p.id == s.id) ? 'guessed' : '-'}',

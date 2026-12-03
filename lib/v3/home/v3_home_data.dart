@@ -27,12 +27,14 @@ import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../reports/report_data.dart';
 import '../reports/report_maths.dart';
+import '../savings/saving_maths.dart' show V3ComingUpSipItem;
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
 import '../widgets/v3_avatar_stack.dart';
 import 'home_headline.dart';
 import 'home_widget_registry.dart';
+import 'v3_home_savings_data.dart';
 import 'v3_home_layout_controller.dart';
 import 'v3_home_photo_controller.dart';
 
@@ -726,6 +728,15 @@ class V3HomeData {
   final V3TodoWidgetData todo;
   final V3LoanFreeWidgetData? loanFree;
   final V3HomePhotoState photo;
+
+  /// Home `Savings` widget (`V3.6i`); `null` with no savings records.
+  final V3SavingsWidgetData? savings;
+
+  /// Home `Goal` widget (`V3.6i`); `null` with no open goal.
+  final V3GoalWidgetData? goals;
+
+  /// First missed by-you SIP (`V3.6f`), the second top card in rule 5 order.
+  final V3ComingUpSipItem? missedSaving;
   final bool isDayOne;
   final bool isEditing;
 
@@ -743,6 +754,9 @@ class V3HomeData {
     required this.todo,
     this.loanFree,
     this.photo = const V3HomePhotoState(),
+    this.savings,
+    this.goals,
+    this.missedSaving,
     this.isDayOne = false,
     this.isEditing = false,
   }) : habit = habit ?? V3HabitWidgetData(now: nextPlan.now);
@@ -772,6 +786,10 @@ class V3HomeData {
     V3TodoWidgetData? todo,
     V3LoanFreeWidgetData? loanFree,
     V3HomePhotoState? photo,
+    V3SavingsWidgetData? savings,
+    V3GoalWidgetData? goals,
+    V3ComingUpSipItem? missedSaving,
+    bool clearMissedSaving = false,
     bool? isDayOne,
     bool? isEditing,
   }) {
@@ -795,6 +813,10 @@ class V3HomeData {
       todo: todo ?? this.todo,
       loanFree: loanFree ?? this.loanFree,
       photo: photo ?? this.photo,
+      savings: savings ?? this.savings,
+      goals: goals ?? this.goals,
+      missedSaving:
+          clearMissedSaving ? null : (missedSaving ?? this.missedSaving),
       isDayOne: isDayOne ?? this.isDayOne,
       isEditing: isEditing ?? this.isEditing,
     );
@@ -1665,9 +1687,11 @@ final v3HomeWidgetAvailableProvider =
       return true;
     case HomeWidgetKind.loanFree:
       return ref.watch(v3LoanFreeWidgetDataProvider.select((d) => d != null));
-    case HomeWidgetKind.bigDays:
     case HomeWidgetKind.goal:
+      return ref.watch(v3GoalWidgetDataProvider.select((d) => d != null));
     case HomeWidgetKind.savings:
+      return ref.watch(v3SavingsWidgetDataProvider.select((d) => d != null));
+    case HomeWidgetKind.bigDays:
     case HomeWidgetKind.moneyLeft:
       return false;
   }
@@ -1693,6 +1717,9 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final todo = ref.watch(v3TodoWidgetDataProvider);
   final loanFree = ref.watch(v3LoanFreeWidgetDataProvider);
   final photoState = ref.watch(v3HomePhotoProvider);
+  final savings = ref.watch(v3SavingsWidgetDataProvider);
+  final goals = ref.watch(v3GoalWidgetDataProvider);
+  final missedSaving = ref.watch(v3HomeMissedSavingProvider);
   final isDayOne = ref.watch(v3HomeIsDayOneProvider);
   final isEditing = ref.watch(v3HomeEditingProvider);
 
@@ -1710,6 +1737,9 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     todo: todo,
     loanFree: loanFree,
     photo: photoState,
+    savings: savings,
+    goals: goals,
+    missedSaving: missedSaving,
     isDayOne: isDayOne,
     isEditing: isEditing,
   );

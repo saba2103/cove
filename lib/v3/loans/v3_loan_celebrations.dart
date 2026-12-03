@@ -21,8 +21,11 @@ import '../commitments/commitment_providers.dart';
 import '../commitments/loans_maths.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
-import '../income/v3_give_it_a_job_sheet.dart';
+import '../home/v3_home_payday_reminder.dart';
 import '../money/money_providers.dart';
+import '../savings/saving_sheet_helpers.dart'
+    show V3AddSavingDraft, V3SavingTab;
+import '../savings/v3_saving_sheets.dart' show openAddSaving;
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
@@ -100,7 +103,7 @@ abstract final class V3LoanCelebrationPresenter {
           ? headerPartner
           : (profilePartner.isNotEmpty ? profilePartner : 'Ancy');
       final currencySymbol = container.read(currencyPreferenceProvider).symbol;
-      final hasGoals = container.read(v3SavingsGoalsProvider).isNotEmpty;
+      final hasGoals = container.read(v3HasSavingsGoalsProvider);
 
       // Read fresh rows directly from SQLite when available so stream lag never
       // causes stale pre-close counts; fall back to provider snapshots in Fake-DB tests.
@@ -635,10 +638,12 @@ class _V3LoanClosedCelebrationPageState
 /// - `"LOAN-FREE · AUG 2029"` (`[V3Colors.goodTextOnBg]`)
 /// - `"You’re loan-free"` (`[V3Text.pageTitle]`)
 /// - `"All 19 loans paid off. ₹1,39,310 a month is yours again."`
-/// - When Phase 6 savings goals exist (`[LoanFreeCelebrationData.hasGoals]` is
-///   `true`), renders the white `"Give it a job"` card (`"Put half, ₹69,655,
-///   into savings. In five years that’s about ₹51.2L."`, burnt `"Save half"`
-///   opening [V3GiveItAJobSheet], and outlined `"Decide on payday"`). When no
+/// - When savings goals exist ([v3HasSavingsGoalsProvider], `V3.6i` item 5),
+///   renders the white `"Give it a job"` card (`"Put half, ₹69,655, into
+///   savings. In five years that’s about ₹51.2L."`, burnt `"Save half"`
+///   opening the SIP sheet prefilled with half the freed EMI (nothing is saved
+///   until the person saves it), and outlined `"Decide on payday"` setting the
+///   payday `"Give it a job"` reminder). When no
 ///   goals exist yet (`hasGoals == false`), the `"Give it a job"` action card is
 ///   left out cleanly (`V3.4j` item 5).
 /// - `"Ancy sees this too."` when `hasPartner` is `true`.
@@ -668,7 +673,7 @@ class V3LoanFreeCelebrationPage extends ConsumerStatefulWidget {
 
   final LoanFreeCelebrationData data;
   final bool hasBottomNav;
-  final VoidCallback? onOpenGiveItAJob;
+  final VoidCallback? onSaveHalf;
   final VoidCallback? onDecideOnPayday;
   final VoidCallback? onDismissed;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
@@ -677,7 +682,7 @@ class V3LoanFreeCelebrationPage extends ConsumerStatefulWidget {
     super.key,
     required this.data,
     this.hasBottomNav = true,
-    this.onOpenGiveItAJob,
+    this.onSaveHalf,
     this.onDecideOnPayday,
     this.onDismissed,
     this.onSelectNavPlace,
@@ -687,7 +692,7 @@ class V3LoanFreeCelebrationPage extends ConsumerStatefulWidget {
     BuildContext context, {
     required LoanFreeCelebrationData data,
     bool hasBottomNav = true,
-    VoidCallback? onOpenGiveItAJob,
+    VoidCallback? onSaveHalf,
     VoidCallback? onDecideOnPayday,
     VoidCallback? onDismissed,
     ValueChanged<V3NavPlace>? onSelectNavPlace,
@@ -701,7 +706,7 @@ class V3LoanFreeCelebrationPage extends ConsumerStatefulWidget {
           pageBuilder: (_, _, _) => V3LoanFreeCelebrationPage(
             data: data,
             hasBottomNav: hasBottomNav,
-            onOpenGiveItAJob: onOpenGiveItAJob,
+            onSaveHalf: onSaveHalf,
             onDecideOnPayday: onDecideOnPayday,
             onDismissed: onDismissed,
             onSelectNavPlace: onSelectNavPlace,
@@ -714,7 +719,7 @@ class V3LoanFreeCelebrationPage extends ConsumerStatefulWidget {
         builder: (_) => V3LoanFreeCelebrationPage(
           data: data,
           hasBottomNav: hasBottomNav,
-          onOpenGiveItAJob: onOpenGiveItAJob,
+          onSaveHalf: onSaveHalf,
           onDecideOnPayday: onDecideOnPayday,
           onDismissed: onDismissed,
           onSelectNavPlace: onSelectNavPlace,
@@ -746,7 +751,11 @@ class _V3LoanFreeCelebrationPageState
   void _dismissPage({bool isDecideOnPayday = false}) {
     _markSeenOnce();
     if (isDecideOnPayday) {
-      widget.onDecideOnPayday?.call();
+      if (widget.onDecideOnPayday != null) {
+        widget.onDecideOnPayday!.call();
+      } else {
+        unawaited(syncPaydayGiveItAJobReminder(ref));
+      }
     }
     final nav = Navigator.maybeOf(context);
     if (nav != null && nav.canPop()) {
@@ -756,8 +765,8 @@ class _V3LoanFreeCelebrationPageState
 
   Future<void> _handleSaveHalf() async {
     _markSeenOnce();
-    if (widget.onOpenGiveItAJob != null) {
-      widget.onOpenGiveItAJob!();
+    if (widget.onSaveHalf != null) {
+      widget.onSaveHalf!();
       return;
     }
     final nav = Navigator.maybeOf(context);
@@ -766,9 +775,12 @@ class _V3LoanFreeCelebrationPageState
       nav.pop();
     }
     if (rootCtx.mounted) {
-      await V3GiveItAJobSheet.show(
-        context: rootCtx,
-        monthOverride: widget.data.closedMonth,
+      await openAddSaving(
+        rootCtx,
+        tab: V3SavingTab.sip,
+        initialDraft: V3AddSavingDraft(
+          rawAmount: widget.data.halfMonthlyAmount.round().toString(),
+        ),
       );
     }
   }

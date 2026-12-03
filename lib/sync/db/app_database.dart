@@ -377,8 +377,9 @@ class LocalBudgetMonths extends Table {
 /// Synced in full across paired devices via [LocalOutboxEvents],
 /// [LocalAppliedEvents], and [LocalDeletedTombstones]; `visibility`
 /// (`'amount' | 'total'`) is a UI display preference read by V3.3b–V3.3d,
-/// not a cryptographic boundary. `accountRef` (Phase 5) and `goalRef`
-/// (Phase 6) are reserved nullable columns and remain unused in Phase 3.
+/// not a cryptographic boundary. `accountRef` (Phase 5) is the account the
+/// pay goes into; `goalRef` (`V3.6i`) is the goal a one-time income put some
+/// aside for ("Put some aside? Optional").
 @TableIndex(
   name: 'idx_local_incomes_home',
   columns: {#homeId},
@@ -406,7 +407,7 @@ class LocalIncomes extends Table {
   TextColumn get accountRef =>
       text().nullable()(); // Phase 5 (`V3.5a`, schema v18): LocalAccounts.id
   TextColumn get goalRef =>
-      text().nullable()(); // reserved for Phase 6 (unused)
+      text().nullable()(); // V3.6i: LocalSavingGoals.id ("Put some aside")
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get createdBy => text()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -469,8 +470,8 @@ class LocalMoneyDateMarks extends Table {
 /// Monthly payday allocations ("Give it a job", `V3.3f`, schema v16).
 ///
 /// Tracks monthly amounts set aside from unplanned regular pay (`status`:
-/// `'active' | 'ended'`). `goalRef` remains nullable until Phase 6 introduces
-/// Goal IDs. Built in `V3.3f`, written by `V3.3h`, and read by `computePayPlan`
+/// `'active' | 'ended'`). `goalRef` is the savings goal the money went to
+/// (`LocalSavingGoals.id`, `V3.6i`), `null` for "Pay loans faster". Built in `V3.3f`, written by `V3.3h`, and read by `computePayPlan`
 /// / `v3PayPlanForMonthProvider`. Synced via `LocalOutboxEvents`
 /// (`pay_allocation_*`) and included in `.covebackup` snapshots.
 @TableIndex(
@@ -482,7 +483,7 @@ class LocalPayAllocations extends Table {
   TextColumn get homeId => text()();
   TextColumn get month => text()(); // 'YYYY-MM' start month
   TextColumn get goalRef =>
-      text().nullable()(); // nullable until Phase 6 gives goals ids
+      text().nullable()(); // LocalSavingGoals.id, null for "Pay loans faster"
   TextColumn get label => text()();
   RealColumn get amountPerMonth => real()();
   TextColumn get status =>

@@ -2477,9 +2477,9 @@ class LoanFreeCelebrationData {
   /// (`₹51,18,030` -> `₹51.2L` on `486:23660`).
   final double fiveYearProjectionAmount;
 
-  /// `true` when Phase 6 savings goals exist (`v3SavingsGoalsProvider.isNotEmpty`),
-  /// showing the `"Give it a job"` card; `false` in Phase 4 when no goals exist
-  /// yet, omitting the card cleanly (`V3.4j` item 5).
+  /// `true` when at least one savings goal exists (`v3HasSavingsGoalsProvider`,
+  /// `V3.6i` item 5), showing the `"Give it a job"` card; `false` leaves the
+  /// card out cleanly (`V3.4j` item 5).
   final bool hasGoals;
 
   final bool hasPartner;

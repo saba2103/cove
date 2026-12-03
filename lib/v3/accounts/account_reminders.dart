@@ -21,7 +21,7 @@ enum AccountReminderKind {
 
   /// Bank account's `topUpDay` (`1..31`, clamped in short months, at `09:00`
   /// local):
-  /// `"Top up Bank ··7781 for November's 17 auto-debits · ₹89,459"`
+  /// `"Top up Bank ··7781 for November's 19 auto-debits · ₹1,14,459"`
   bankTopUp('bank_top_up_reminder');
 
   final String eventType;
@@ -298,9 +298,10 @@ class AccountReminderPlan {
 ///      `allowInferredDueDay: false` to restrict to explicit `dueDay != null`).
 ///    - Omitted when the statement cycle total is `₹0`.
 /// 3. **Bank top-up** (`topUpDay` at `09:00` local):
-///    `"Top up Bank ··7781 for November's 17 auto-debits · ₹89,459"`
+///    `"Top up Bank ··7781 for November's 19 auto-debits · ₹1,14,459"`
 ///    - Sent strictly to the bank account's owner using `V3.5a`'s
-///      [computeBankAutoDebitsForMonth] (Phase 6 SIPs excluded).
+///      [computeBankAutoDebitsForMonth], auto-debit SIPs included through
+///      [savingPlans] (`V3.6i` item 6).
 ///    - Omitted when `autoDebitCount == 0` or `keepInHere == ₹0`.
 /// 4. **Settings gating**: returns empty when [remindersEnabled] is `false` or
 ///    [commitmentsNotificationsMuted] is `true`, and respects individual
@@ -311,6 +312,7 @@ List<AccountReminderPlan> evaluateAccountRemindersForViewer({
   Iterable<LocalExpense> expenses = const <LocalExpense>[],
   Iterable<LocalSubscription> subscriptions = const <LocalSubscription>[],
   Iterable<LocalCommitmentPayment> payments = const <LocalCommitmentPayment>[],
+  Iterable<LocalSavingPlan> savingPlans = const <LocalSavingPlan>[],
   required DateTime now,
   required String viewerUserId,
   String? partnerUserId,
@@ -590,6 +592,7 @@ List<AccountReminderPlan> evaluateAccountRemindersForViewer({
           today: topUpDate,
           timeZoneOffset: timeZoneOffset,
           homeCreatorId: homeCreatorId,
+          savingPlans: savingPlans,
         );
         if (!seenMonths.add(planMonth)) continue;
 
@@ -601,6 +604,7 @@ List<AccountReminderPlan> evaluateAccountRemindersForViewer({
           today: topUpDate,
           timeZoneOffset: timeZoneOffset,
           homeCreatorId: homeCreatorId,
+          savingPlans: savingPlans,
         );
         if (bankSummary.autoDebitCount <= 0 ||
             bankSummary.keepInHerePaise <= 0) {

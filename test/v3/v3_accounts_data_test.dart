@@ -758,13 +758,13 @@ void main() {
       expect(indusSummary.countsLabel, 'Nothing yet.');
     });
 
-    test('bank "Keep in here" sums auto bills & auto-debit EMIs, excludes savings commitments (SIPs) & manual bills, orders by date, computes dark days, and evaluates covered', () {
+    test('bank "Keep in here" sums auto bills, auto-debit EMIs and auto-debit SIPs (V3.6i), excludes manual bills, orders by date, computes dark days, and evaluates covered', () {
       final fixture = V3AccountFixtures.today();
       final bank7781 = fixture.accountById(V3AccountFixture.bank7781Id)!;
 
       // Verify all 19 LocalSubscriptions rows (`17` auto bills/subs/loans + `2` SIPs)
-      // are linked to `bank_7781`, and `computeBankAutoDebitsForMonth` strictly
-      // excludes the 2 savings commitments (`sav_1 ₹15,000`, `sav_2 ₹10,000`):
+      // are linked to `bank_7781`, and since V3.6i `computeBankAutoDebitsForMonth`
+      // also counts the 2 auto-debit SIPs (`sav_1 ₹15,000`, `sav_2 ₹10,000`):
       final linkedRowsCount = fixture.subscriptions
           .where((s) => s.accountRef == bank7781.id)
           .length;
@@ -791,18 +791,23 @@ void main() {
         homeCreatorId: fixture.home.createdBy,
       );
 
-      // 5 bank loans (₹56,380) + 7 auto bills (₹28,734) + 5 auto subs (₹4,345) = ₹89,459:
-      expect(novSummary.autoDebitCount, 17);
-      expect(novSummary.keepInHerePaise, 8945900);
-      expect(novSummary.keepInHere, 89459.0);
+      // 5 bank loans (₹56,380) + 7 auto bills (₹28,734) + 5 auto subs (₹4,345)
+      // + 2 auto-debit SIPs (₹25,000) = ₹1,14,459 across 19 auto-debits (486:34200):
+      expect(novSummary.autoDebitCount, 19);
+      expect(novSummary.keepInHerePaise, 11445900);
+      expect(novSummary.keepInHere, 114459.0);
       expect(novSummary.firstAutoDebitDateKey, '2026-11-01');
       expect(novSummary.byFirstAutoDebitLabel, 'By 1 Nov');
+      final sipRows = novSummary.autoDebits
+          .where((i) => i.isSip)
+          .toList(growable: false);
       expect(
-        novSummary.autoDebits.any(
-          (i) => i.subscription.id == 'sav_1' || i.subscription.id == 'sav_2',
-        ),
-        isFalse,
+        sipRows.map((i) => i.subscription.id),
+        <String>['sav_1', 'sav_2'],
       );
+      expect(sipRows.every((i) => i.subtitle == 'SIP'), isTrue);
+      expect(sipRows.every((i) => i.dueOn == '2026-11-25'), isTrue);
+      expect(novSummary.autoDebits.last.subscription.id, 'sav_2');
 
       // Date order ascending, same-day ties broken by amount descending:
       expect(novSummary.autoDebits[0].subscription.name, 'Personal loan'); // 1 Nov, ₹12,350
@@ -818,12 +823,12 @@ void main() {
       }
 
       // Dark days & Monday-first calendar grid (`1 Nov 2026` is Sunday -> 6 empty cells;
-      // day 25 SIP day is NOT a dark day):
+      // day 25, the SIP day, is a dark day since V3.6i):
       expect(
         novSummary.darkDays,
-        <int>[1, 2, 3, 4, 7, 9, 10, 11, 13, 14, 16, 19, 20, 22],
+        <int>[1, 2, 3, 4, 7, 9, 10, 11, 13, 14, 16, 19, 20, 22, 25],
       );
-      expect(novSummary.darkDays.contains(25), isFalse);
+      expect(novSummary.calendar.days[24].totalPaise, 2500000); // ₹25,000
       expect(novSummary.calendar.daysInMonth, 30);
       expect(novSummary.calendar.leadingEmptyCells, 6);
       expect(novSummary.calendar.days[1].day, 2);
@@ -2265,8 +2270,9 @@ void main() {
       final bank7781Debits = container
           .read(v3BankAutoDebitsProvider(V3AccountFixture.bank7781Id))!;
       expect(bank7781Debits.month, '2026-11');
-      expect(bank7781Debits.autoDebitCount, 17);
-      expect(bank7781Debits.keepInHerePaise, 8945900);
+      // 17 bills/loans + 2 auto-debit SIPs since V3.6i (was 17 / ₹89,459):
+      expect(bank7781Debits.autoDebitCount, 19);
+      expect(bank7781Debits.keepInHerePaise, 11445900);
       expect(bank7781Debits.isCovered, isTrue);
 
       final bank2290Entry =

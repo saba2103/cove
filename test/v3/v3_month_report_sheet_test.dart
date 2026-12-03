@@ -316,6 +316,7 @@ void main() {
     V3BudgetHeldCelebrationGate.resetTestState();
     V3ReportAutoOpenDismissedNotifier.resetTestState();
     V3DismissedReportSuggestionNotifier.resetTestState();
+    V3ReportLeftOverHandledNotifier.resetTestState();
     V3MonthReportAutoOpenGate.resetTestState();
   });
 
@@ -508,7 +509,7 @@ void main() {
     );
 
     testWidgets(
-      '2. September report (486:15058, month held) + unmapped category bar uses midMark, and Phase 6 Put it in left-over card stays omitted',
+      '2. September report (486:15058, month held) + unmapped category bar uses midMark, and the Put it in left-over card shows with goals (V3.6i)',
       (tester) async {
         final base = V3ReportFixtures.septemberHeld(
           includePhase6SavingsAndGoals: true,
@@ -570,12 +571,12 @@ void main() {
           findsOneWidget,
         );
 
-        // Phase 6 left-over "Put it in" card is omitted (V3.3g item 3).
-        expect(find.text('FROM SEPTEMBER'), findsNothing);
-        expect(find.text('Put it in'), findsNothing);
+        // Goals exist, so the left-over "Put it in" card shows (V3.6i item 3).
+        expect(find.text('FROM SEPTEMBER'), findsOneWidget);
+        expect(find.text('Put it in'), findsOneWidget);
         expect(
-          find.textContaining('left over.', findRichText: true),
-          findsNothing,
+          find.textContaining('₹3,820 left over.', findRichText: true),
+          findsOneWidget,
         );
         expect(find.byKey(V3MonthReportSheet.suggestionCardKey), findsNothing);
 

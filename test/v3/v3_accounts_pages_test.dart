@@ -417,8 +417,8 @@ void main() {
         overview.activeBankEntries,
       );
       expect(topBank?.id, V3AccountFixture.bank7781Id);
-      expect(topBank!.bankAutoDebits!.autoDebitCount, 17);
-      expect(topBank.bankAutoDebits!.keepInHere, 89459.0);
+      expect(topBank!.bankAutoDebits!.autoDebitCount, 19);
+      expect(topBank.bankAutoDebits!.keepInHere, 114459.0);
 
       final coveredLine = V3AccountPageHelpers.formatAccountsHeroSubline(
         summary: topBank.bankAutoDebits!,
@@ -429,7 +429,7 @@ void main() {
       );
       expect(
         coveredLine,
-        '17 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+        '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
       );
 
       // Bank without income uses the neutral line:
@@ -449,7 +449,7 @@ void main() {
           partnerUserId: V3AccountFixture.partnerUserId,
           homeCreatorId: V3AccountFixture.viewerUserId,
         ),
-        '17 auto-debits. First one on 1 Nov.',
+        '19 auto-debits. First one on 1 Nov.',
       );
 
       // Bank without auto-debits returns null so hero block is omitted:
@@ -480,7 +480,7 @@ void main() {
           entry: bank7781,
           isTopHeroBank: true,
         ),
-        'Yours · 17 auto-debits',
+        'Yours · 19 auto-debits',
       );
       expect(
         V3AccountPageHelpers.formatBankListRowSubtitle(
@@ -572,10 +572,10 @@ void main() {
           find.byKey(V3AccountsAndCardsPage.heroAmountKey),
         );
         expect(heroAmt.amount, expectedBankSummary.keepInHere);
-        expect(heroAmt.amount, 89459.0);
+        expect(heroAmt.amount, 114459.0);
         expect(
           find.text(
-            '17 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+            '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
             findRichText: true,
           ),
           findsOneWidget,
@@ -586,7 +586,7 @@ void main() {
         expect(find.text('2'), findsOneWidget);
         expect(find.text('Bank ··7781', findRichText: true), findsOneWidget);
         expect(
-          find.text('Yours · 17 auto-debits', findRichText: true),
+          find.text('Yours · 19 auto-debits', findRichText: true),
           findsOneWidget,
         );
         expect(find.text('Bank ··2290', findRichText: true), findsOneWidget);
@@ -770,7 +770,7 @@ void main() {
     });
 
     testWidgets(
-        '3. Bank account page renders salary subtitle, Keep in here, day-dot calendar, Auto-debits excluding Phase 6 SIPs, and custom top-up day footer',
+        '3. Bank account page renders salary subtitle, Keep in here, day-dot calendar, Auto-debits including auto-debit SIPs (V3.6i), and custom top-up day footer',
         (tester) async {
       final fixture = V3AccountFixtures.today();
       await withClock(Clock.fixed(fixture.now), () async {
@@ -796,10 +796,10 @@ void main() {
         final sectionTotal = tester.widget<CoveAmount>(
           find.byKey(V3BankAccountPage.autoDebitsTotalKey),
         );
-        expect(hero.amount, 89459.0);
-        expect(sectionTotal.amount, 89459.0);
+        expect(hero.amount, 114459.0);
+        expect(sectionTotal.amount, 114459.0);
         expect(
-          find.text('for 17 auto-debits in November', findRichText: true),
+          find.text('for 19 auto-debits in November', findRichText: true),
           findsOneWidget,
         );
 
@@ -816,7 +816,8 @@ void main() {
           );
         }
 
-        // Non-SIP auto-debits are present; Phase 6 SIPs (`sav_1`, `sav_2`) are excluded:
+        // Bill and loan auto-debits are present, and since V3.6i the two
+        // auto-debit SIPs (`sav_1`, `sav_2`) are listed as "SIP" rows too:
         expect(
           find.byKey(V3BankAccountPage.autoDebitRowKey('e6')),
           findsOneWidget,
@@ -824,16 +825,22 @@ void main() {
         expect(find.text('Personal loan', findRichText: true), findsOneWidget);
         expect(find.text('Car parking', findRichText: true), findsOneWidget);
         expect(find.text('Cult gym', findRichText: true), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byKey(V3BankAccountPage.autoDebitRowKey('sav_2')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(
           find.byKey(V3BankAccountPage.autoDebitRowKey('sav_1')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.byKey(V3BankAccountPage.autoDebitRowKey('sav_2')),
-          findsNothing,
+          findsOneWidget,
         );
-        expect(find.text('Emergency fund', findRichText: true), findsNothing);
-        expect(find.text('Goa trip', findRichText: true), findsNothing);
+        // No plan rows in the account fixture, so the rows keep their names:
+        expect(find.text('Emergency SIP', findRichText: true), findsOneWidget);
+        expect(find.text('SIP'), findsNWidgets(2));
 
         expect(
           find.text(
@@ -1007,7 +1014,7 @@ void main() {
           home: const V3AccountsAndCardsPage(),
         );
         expect(
-          find.text('17 auto-debits. First one on 1 Nov.', findRichText: true),
+          find.text('19 auto-debits. First one on 1 Nov.', findRichText: true),
           findsOneWidget,
         );
 
@@ -1089,7 +1096,7 @@ void main() {
             tester
                 .widget<CoveAmount>(find.byKey(V3BankAccountPage.heroAmountKey))
                 .amount,
-            89459.0,
+            114459.0,
           );
         });
       }

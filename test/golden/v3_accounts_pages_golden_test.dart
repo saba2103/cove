@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
+import 'package:cove/v3/savings/saving_fixtures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,6 +61,19 @@ void main() {
       tester,
       'v3_accounts_day_one',
       const V3AccountsAndCardsPage(),
+      overrides: fixture.providerOverrides(),
+      clock: Clock.fixed(fixture.now),
+    );
+  });
+
+  testWidgets(
+      '5. Bank account with SIP rows by goal (486:34200, V3.6i) at 320/411/840 (1x + 2x light)',
+      (tester) async {
+    final fixture = V3SavingsFixtures.forScenario(V3SavingsScenario.today);
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_accounts_bank_7781_with_sips',
+      const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

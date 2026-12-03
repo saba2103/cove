@@ -497,11 +497,11 @@ void main() {
     );
 
     testWidgets(
-      'renders exact 486:12632 copy & figures from fixtures, omits Savings today vs shows it with Phase 6 data, and updates split + completion line live',
+      'renders exact 486:12632 copy & figures from fixtures, omits Savings with no savings data vs shows it with savings data, and updates split + completion line live',
       (tester) async {
         final monthEnd = V3MoneyFixtures.monthEnd();
 
-        // 1. Today (Phase 3, no Phase 6 savings source yet): Savings row omitted -> 01 Loans, 02 Bills, 03 Spend budget.
+        // 1. No savings data: Savings row omitted -> 01 Loans, 02 Bills, 03 Spend budget.
         await _pumpTestApp(
           tester,
           now: monthEnd.now,
@@ -544,7 +544,7 @@ void main() {
         expect(find.text('₹1.7K a day', findRichText: true), findsOneWidget);
         expect(find.text('₹50,000', findRichText: true), findsOneWidget);
 
-        // 2. With Phase 6 savings source (₹19,000 SIPs): matches 486:12632 to the rupee (`₹1,55,783`, `30% OF PAY`).
+        // 2. With savings data (₹19,000 SIPs): matches 486:12632 to the rupee (`₹1,55,783`, `30% OF PAY`).
         await _pumpTestApp(
           tester,
           now: monthEnd.now,

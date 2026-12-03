@@ -8,6 +8,7 @@ import '../accounts/account_providers.dart';
 import '../savings/saving_reminder_sync.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/v3_home.dart';
+import '../home/v3_home_payday_reminder.dart';
 import '../money/v3_money_page.dart';
 import '../reports/report_providers.dart';
 import '../reports/v3_month_report_sheet.dart';
@@ -26,8 +27,8 @@ export 'v3_shell_flag.dart';
 /// - [V3NavPlace.home] -> [V3Home]
 /// - [V3NavPlace.money] -> [V3MoneyPage] (with [V3SpendsPage] & `V3IncomePage`
 ///   inside Money)
-/// - [V3NavPlace.time] -> [CalendarScreen] (v2 in light mode until Phase 6)
-/// - [V3NavPlace.more] -> [ProfileScreen] (v2 in light mode until Phase 7)
+/// - [V3NavPlace.time] -> [CalendarScreen] (v2 in light mode until Phase 7, Time)
+/// - [V3NavPlace.more] -> [ProfileScreen] (v2 in light mode until Phase 8, More)
 ///
 /// When a notification tap or Android home-screen widget URI deep-links to a
 /// v2 module that does not have its own top-level v3 tab yet (such as
@@ -100,6 +101,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
       }
       syncActiveHomeAccountReminders(ref);
       syncActiveHomeSavingReminders(ref);
+      syncPaydayGiveItAJobReminder(ref);
     }
   }
 
