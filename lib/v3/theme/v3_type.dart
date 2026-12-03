@@ -77,6 +77,9 @@ abstract final class V3Text {
   /// Calendar Day free-together figure — SpaceMonoCove Regular `72`, tracking `-6%`.
   static const TextStyle monoFree = V3TypeTokens.monoFree;
 
+  /// Habits streak figure — SpaceMonoCove Medium `85/88`, tracking `-7%`.
+  static const TextStyle monoStreak = V3TypeTokens.monoStreak;
+
   /// Calendar week strip date — SpaceMonoCove Regular `22/24`.
   static const TextStyle monoDate = V3TypeTokens.monoDate;
 
@@ -110,6 +113,7 @@ abstract final class V3Text {
     'monoClock': monoClock,
     'monoAmount': monoAmount,
     'monoFree': monoFree,
+    'monoStreak': monoStreak,
     'monoDate': monoDate,
     'monoRow': monoRow,
     'monoCaps': monoCaps,

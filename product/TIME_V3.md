@@ -136,3 +136,12 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Hints** (22 hours for a name with "cook", 18 for "house help" or "maid") are chips the person taps; the field always starts empty.
 - **Card wording.** "back to you both." when the bill is shared (not private and paid by both); otherwise "back to you.". The "With the …" line shows only when other bills buy time too, and names them.
 - **Amounts** in the block and card are full (₹9,000, ₹16,500), as the frames show, so the block never mixes full and short.
+
+## Habits (`V3.7k`)
+- One person at a time on the Habits page (You by default). The choice is page state on this phone and is never stored or synced.
+- A keep is attributed to the person who tapped. A habit "with Ancy" keeps a tick for each of you (the apply step accepts either person's keep); a habit that is yours alone accepts only yours. You never keep for the other person, and their page is read only.
+- Month grid levels come from `habitDayLevel`: none is paper; some, most and all step up the savings ramp (5, 6, 8). A past miss with a rest day left shows as a rest day (outlined, with the rest mark), never as some or most. The grid reads "<n> of <m> days all kept" to a screen reader.
+- Rest days are worked out from the check-ins every time (`resolveRestDays`); none are written yet, so a late keep from the other phone can never leave a stale rest day behind.
+- Pause writes `paused_until` (the day it counts again); the toast and the row say the last paused day ("Paused till Fri 23 Oct"). Stop writes `stopped_at`; Undo clears it. Both go through `habit_updated`, so both phones see them.
+- "End of day" stays hidden (`kHabitsShowEndOfDay = false`) until Mood lands in Phase 8.
+

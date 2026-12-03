@@ -1063,6 +1063,12 @@ void main() {
         // Phase 7: the Week frame's own habit line, "All habits kept"
         // (486:27057; named in V3.7e). Habits, not money.
         'lib/v3/time/calendar/calendar_range_data.dart|kept',
+        // Phase 7: the Habits frames' own copy, "every habit kept",
+        // "KEPT IN OCTOBER", "59 of 66 days kept" (486:32157, 486:32418,
+        // 486:32590; V3.7k). Habits, not money.
+        'lib/v3/time/habits/v3_habits_page.dart|kept',
+        'lib/v3/time/habits/v3_habit_page.dart|kept',
+        'lib/v3/time/habits/habit_marks.dart|kept',
       };
       final hits = <String>[];
       final files = [

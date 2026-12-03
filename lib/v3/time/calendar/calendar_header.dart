@@ -135,20 +135,13 @@ class _V3CalendarWhoPillState extends ConsumerState<V3CalendarWhoPill> {
     final header = ref.read(v3HomeHeaderProvider);
     final people = ref.read(v3TimePeopleProvider);
     final current = ref.read(v3CalendarWhoProvider);
-    final picked = await showGeneralDialog<V3CalendarWho>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Close',
-      barrierColor: V3Colors.scrim,
-      transitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (dialogContext, _, _) => _WhoMenu(
-        anchor: rect,
-        current: current,
-        viewer: header.viewer,
-        partner: header.partner,
-        partnerName: people.partnerName ?? 'Your partner',
-        onPick: (w) => Navigator.of(dialogContext).pop(w),
-      ),
+    final picked = await showV3WhoMenu(
+      context,
+      anchor: rect,
+      current: current,
+      viewer: header.viewer,
+      partner: header.partner,
+      partnerName: people.partnerName ?? 'Your partner',
     );
     if (picked != null && picked != current) {
       await ref.read(v3CalendarWhoProvider.notifier).set(picked);
@@ -226,7 +219,35 @@ class _V3CalendarWhoPillState extends ConsumerState<V3CalendarWhoPill> {
   }
 }
 
+/// The who menu under [anchor]. Without [includeBoth] it offers one person
+/// at a time (the Habits page, `V3.7k`).
+Future<V3CalendarWho?> showV3WhoMenu(
+  BuildContext context, {
+  required Rect anchor,
+  required V3CalendarWho current,
+  required V3AvatarPerson viewer,
+  required V3AvatarPerson? partner,
+  required String partnerName,
+  bool includeBoth = true,
+}) => showGeneralDialog<V3CalendarWho>(
+  context: context,
+  barrierDismissible: true,
+  barrierLabel: 'Close',
+  barrierColor: V3Colors.scrim,
+  transitionDuration: const Duration(milliseconds: 160),
+  pageBuilder: (dialogContext, _, _) => _WhoMenu(
+    anchor: anchor,
+    current: current,
+    viewer: viewer,
+    partner: partner,
+    partnerName: partnerName,
+    includeBoth: includeBoth,
+    onPick: (w) => Navigator.of(dialogContext).pop(w),
+  ),
+);
+
 class _WhoMenu extends StatelessWidget {
+  final bool includeBoth;
   final Rect anchor;
   final V3CalendarWho current;
   final V3AvatarPerson viewer;
@@ -241,6 +262,7 @@ class _WhoMenu extends StatelessWidget {
     required this.partner,
     required this.partnerName,
     required this.onPick,
+    this.includeBoth = true,
   });
 
   @override
@@ -329,7 +351,11 @@ class _WhoMenu extends StatelessWidget {
                       ),
                     ),
                   ),
-                  option(V3CalendarWho.both, 'Both of you', [viewer, ?partner]),
+                  if (includeBoth)
+                    option(V3CalendarWho.both, 'Both of you', [
+                      viewer,
+                      ?partner,
+                    ]),
                   option(V3CalendarWho.viewer, 'You', [viewer]),
                   option(V3CalendarWho.partner, partnerName, [
                     partner ?? viewer,

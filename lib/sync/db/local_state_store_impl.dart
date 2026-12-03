@@ -1009,7 +1009,9 @@ class LocalStateStoreImpl implements LocalStateStore {
               .get();
           if (habitList.isNotEmpty) {
             final habit = habitList.first;
-            if (habit.createdBy != authorId) {
+            // V3.7k: a habit done together ("With Ancy") keeps a tick for
+            // each of you, so the other person may keep it too.
+            if (habit.createdBy != authorId && habit.withBoth != true) {
               // Actor is NOT the habit owner. Drop/reject the check-in event.
               break;
             }

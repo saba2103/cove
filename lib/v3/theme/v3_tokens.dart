@@ -556,6 +556,15 @@ abstract final class V3TypeTokens {
     letterSpacing: -4.32,
     fontFeatures: [FontFeature.tabularFigures()],
   );
+  /// Habits streak figure (SpaceMonoCove Medium 85/88, tracking -7%; 486:32157, 486:32418, 486:32590, prototype 85px).
+  static const TextStyle monoStreak = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 85.0,
+    fontWeight: FontWeight.w500,
+    height: 1.035294,
+    letterSpacing: -5.95,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
   /// Calendar week strip date (SpaceMonoCove Regular 22/24; 486:26417, prototype .wn).
   static const TextStyle monoDate = TextStyle(
     fontFamily: 'SpaceMonoCove',

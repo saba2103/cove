@@ -26,6 +26,7 @@ import '../time_page_data.dart' show joinWithAnd, V3TimeOwner;
 import '../time_page_providers.dart';
 import '../sheets/v3_plan_sheet.dart';
 import '../sheets/v3_routine_sheet.dart';
+import '../habits/v3_habit_page.dart';
 import '../v3_time_stub_page.dart';
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
@@ -253,7 +254,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
 
   void _openHabit(BuildContext context, String habitId) {
     if (widget.onOpenHabit != null) return widget.onOpenHabit!(habitId);
-    unawaited(V3TimeStubPage.pushHabits(context));
+    unawaited(V3HabitPage.push(context, habitId: habitId));
   }
 
   void _openSpends(BuildContext context, DateTime day) {

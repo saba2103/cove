@@ -1,0 +1,757 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show immutable;
+
+import '../../../sync/db/app_database.dart';
+import '../habit_maths.dart';
+import '../time_format.dart';
+import '../time_occurrences.dart';
+import '../time_page_data.dart';
+
+// The Habits page and one habit up close (`V3.7k`, Figma 486:32157,
+// 486:32418, 486:32590) as plain values, from V3.7b's habit maths. Pure: the
+// pages pass rows in and draw this.
+
+const List<String> _monthLong = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const List<String> _monthShort = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const List<String> _weekdayShort = <String>[
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+/// Days in the habit row's strip (486:32157 "Last 14 days").
+const int kHabitRowStripDays = 14;
+
+/// Days in one habit's strip (486:32418 "Last 30 days").
+const int kHabitDayStripDays = 30;
+
+/// Weeks in a week habit's bars (486:32590 "Last 10 weeks").
+const int kHabitWeekBars = 10;
+
+String monthName(int month) => _monthLong[month - 1];
+
+/// `Wed 21 Oct`.
+String formatDayMonth(DateTime d) =>
+    '${_weekdayShort[d.weekday - 1]} ${d.day} ${_monthShort[d.month - 1]}';
+
+/// `22 SEP`.
+String formatTickDate(DateTime d) =>
+    '${d.day} ${_monthShort[d.month - 1].toUpperCase()}';
+
+/// The four groups of the Today list, in order.
+enum HabitWhen { morning, evening, night, anytime }
+
+String habitWhenLabel(HabitWhen w) => switch (w) {
+  HabitWhen.morning => 'Morning',
+  HabitWhen.evening => 'Evening',
+  HabitWhen.night => 'Night',
+  HabitWhen.anytime => 'Anytime',
+};
+
+/// The stored `whenKind`, or one read from a v2 time (before noon morning,
+/// before 9 PM evening, later night), or Anytime.
+HabitWhen habitWhenOf(LocalHabit h) {
+  switch (h.whenKind) {
+    case 'morning':
+      return HabitWhen.morning;
+    case 'evening':
+      return HabitWhen.evening;
+    case 'night':
+      return HabitWhen.night;
+    case 'anytime':
+      return HabitWhen.anytime;
+  }
+  final m = HabitInput.fromRow(h)?.whenMinutes;
+  if (m == null) return HabitWhen.anytime;
+  if (m < 12 * 60) return HabitWhen.morning;
+  if (m < 21 * 60) return HabitWhen.evening;
+  return HabitWhen.night;
+}
+
+/// "Every day", "Weekdays", "Weekends", "3 a week", "Mon, Wed and Fri".
+String habitHowOften(HabitInput h) {
+  if (!h.isDayHabit) return '${h.timesAWeek} a week';
+  final d = h.days;
+  if (d.length == 7) return 'Every day';
+  if (d.length == 5 && d.containsAll(const [1, 2, 3, 4, 5])) {
+    return 'Weekdays';
+  }
+  if (d.length == 2 && d.containsAll(const [6, 7])) return 'Weekends';
+  final names = [for (final n in d.toList()..sort()) _weekdayShort[n - 1]];
+  if (names.length == 1) return names.single;
+  return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+}
+
+/// "Morning, 7:00 AM" or "Evening, any time".
+String habitWhenLine(HabitWhen when, int? minutes) {
+  final label = habitWhenLabel(when);
+  if (minutes == null) return '$label, any time';
+  return '$label, ${formatClockFull(minutes)}';
+}
+
+/// "At 7:00 AM", "Off", "10 min before", "1 hour before".
+String habitRemindLine(int? reminderMinutes, int? whenMinutes) {
+  if (reminderMinutes == null || whenMinutes == null) return 'Off';
+  if (reminderMinutes == 0) return 'At ${formatClockFull(whenMinutes)}';
+  if (reminderMinutes % 60 == 0) {
+    final h = reminderMinutes ~/ 60;
+    return '$h ${h == 1 ? 'hour' : 'hours'} before';
+  }
+  return '$reminderMinutes min before';
+}
+
+/// What the habit's circle shows today.
+enum HabitCircle { kept, ring, empty }
+
+/// One tick of a strip.
+enum HabitTick { kept, rest, missed, open, off }
+
+HabitTick _tickOf(HabitDayStatus s) => switch (s) {
+  HabitDayStatus.kept => HabitTick.kept,
+  HabitDayStatus.rest => HabitTick.rest,
+  HabitDayStatus.missed => HabitTick.missed,
+  HabitDayStatus.pending => HabitTick.open,
+  _ => HabitTick.off,
+};
+
+/// Tick of a week habit on [day]: kept or not.
+HabitTick _weekHabitTick(
+  HabitInput h,
+  String member,
+  DateTime day,
+  DateTime today,
+  HabitKeeps keeps,
+) {
+  if (keeps.kept(h.id, member, day)) return HabitTick.kept;
+  if (day == today) return HabitTick.open;
+  return HabitTick.off;
+}
+
+List<HabitTick> _strip(
+  HabitInput h,
+  String member,
+  DateTime today,
+  HabitKeeps keeps,
+  RestDays rest,
+  int days,
+) => <HabitTick>[
+  for (var i = days - 1; i >= 0; i--)
+    h.isDayHabit
+        ? _tickOf(
+            habitDayStatus(
+              habit: h,
+              member: member,
+              day: addDays(today, -i),
+              today: today,
+              keeps: keeps,
+              rest: rest,
+            ),
+          )
+        : _weekHabitTick(h, member, addDays(today, -i), today, keeps),
+];
+
+/// One row of the Today list.
+@immutable
+class HabitRow {
+  final String id;
+  final String name;
+  final HabitWhen when;
+  final int? whenMinutes;
+
+  /// "Every day · with Ancy", "3 a week".
+  final String line;
+  final HabitCircle circle;
+
+  /// Sessions this week and the target, for the ring.
+  final int done;
+  final int target;
+  final List<HabitTick> strip;
+  final int streak;
+  final bool isWeek;
+  final bool paused;
+
+  /// Civil date it counts again, while paused.
+  final DateTime? pausedUntil;
+  final bool keptToday;
+
+  const HabitRow({
+    required this.id,
+    required this.name,
+    required this.when,
+    required this.whenMinutes,
+    required this.line,
+    required this.circle,
+    required this.done,
+    required this.target,
+    required this.strip,
+    required this.streak,
+    required this.isWeek,
+    required this.paused,
+    required this.pausedUntil,
+    required this.keptToday,
+  });
+
+  /// "23 day streak".
+  String get streakUnit => isWeek ? 'week streak' : 'day streak';
+}
+
+/// A month of the grid.
+@immutable
+class HabitMonth {
+  final int year;
+  final int month;
+  final List<HabitDayLevel> levels;
+
+  /// Index of today in [levels], or -1.
+  final int todayIndex;
+  final bool canGoBack;
+  final bool canGoForward;
+
+  const HabitMonth({
+    required this.year,
+    required this.month,
+    required this.levels,
+    required this.todayIndex,
+    required this.canGoBack,
+    required this.canGoForward,
+  });
+
+  /// Monday-first blank tiles before day 1.
+  int get leadingBlanks => DateTime.utc(year, month).weekday - 1;
+
+  /// Days on which every habit was kept, out of days with something due,
+  /// up to today ("17 of 21 days all kept").
+  int get allKept => levels.where((l) => l == HabitDayLevel.all).length;
+  int get counted => levels
+      .where((l) => l != HabitDayLevel.noHabits && l != HabitDayLevel.future)
+      .length;
+  int get restDays => levels.where((l) => l == HabitDayLevel.rest).length;
+}
+
+/// The Habits page for one person.
+@immutable
+class HabitsPageData {
+  final DateTime today;
+  final String member;
+  final int habitCount;
+  final HabitStreak streak;
+  final HabitMonth month;
+  final bool hasDayHabits;
+
+  /// Day habits still open today, by time.
+  final List<HabitInput> left;
+  final int restDaysLeft;
+  final List<(HabitWhen, List<HabitRow>)> groups;
+  final List<HabitRow> stopped;
+
+  const HabitsPageData({
+    required this.today,
+    required this.member,
+    required this.habitCount,
+    required this.streak,
+    required this.month,
+    required this.hasDayHabits,
+    required this.left,
+    required this.restDaysLeft,
+    required this.groups,
+    required this.stopped,
+  });
+
+  bool get isEmpty => habitCount == 0 && stopped.isEmpty;
+}
+
+/// Habits of [member]: theirs and the ones done together.
+List<(LocalHabit, HabitInput)> _habitsOf(V3TimeSources s, String member) => [
+  for (final h in s.habits)
+    if (HabitInput.fromRow(h) case final HabitInput hi when hi.isFor(member))
+      (h, hi),
+];
+
+RestDays _restOf(
+  V3TimeSources s,
+  List<HabitInput> habits,
+  String member,
+  HabitKeeps keeps,
+  DateTime today,
+) => resolveRestDays(
+  habits: habits,
+  member: member,
+  keeps: keeps,
+  today: today,
+  recorded: [
+    for (final r in s.restDays)
+      if (r.memberId == member) r.date,
+  ],
+);
+
+bool _isStopped(HabitInput h, DateTime today) =>
+    h.stoppedOn != null && !today.isBefore(h.stoppedOn!);
+
+String _withLine(HabitInput h, V3TimePeople people, String member) {
+  if (!h.withBoth) return '';
+  final other = member == people.viewerId ? people.partnerName : 'you';
+  if (other == null) return '';
+  return ' · with $other';
+}
+
+HabitRow _row(
+  LocalHabit row,
+  HabitInput h,
+  String member,
+  V3TimePeople people,
+  DateTime today,
+  HabitKeeps keeps,
+  RestDays rest,
+) {
+  final keptToday = keeps.kept(h.id, member, today);
+  final paused = isPausedOn(h, member, today, keeps) && !keptToday;
+  final streak = habitStreak(
+    habit: h,
+    member: member,
+    today: today,
+    keeps: keeps,
+    rest: rest,
+  ).current;
+  var done = 0;
+  var circle = keptToday ? HabitCircle.kept : HabitCircle.empty;
+  if (!h.isDayHabit) {
+    done = sessionsInWeek(h, member, weekStartOf(today), today, keeps);
+    circle = keptToday || done >= h.timesAWeek
+        ? HabitCircle.kept
+        : HabitCircle.ring;
+  }
+  return HabitRow(
+    id: h.id,
+    name: h.name,
+    when: habitWhenOf(row),
+    whenMinutes: h.whenMinutes,
+    line: '${habitHowOften(h)}${_withLine(h, people, member)}',
+    circle: circle,
+    done: done,
+    target: h.timesAWeek,
+    strip: _strip(h, member, today, keeps, rest, kHabitRowStripDays),
+    streak: streak,
+    isWeek: !h.isDayHabit,
+    paused: paused,
+    pausedUntil: paused ? parseIsoDate(row.pausedUntil) : null,
+    keptToday: keptToday,
+  );
+}
+
+/// The Habits page for [member], with the grid on [year] and [month]
+/// (defaults to today's month).
+HabitsPageData computeHabitsPage({
+  required V3TimeSources sources,
+  required V3TimePeople people,
+  required String member,
+  required DateTime today,
+  int? year,
+  int? month,
+}) {
+  final t = civilDate(today);
+  final keeps = HabitKeeps.fromCheckins(sources.checkins);
+  final all = _habitsOf(sources, member);
+  final inputs = [for (final (_, h) in all) h];
+  final rest = _restOf(sources, inputs, member, keeps, t);
+  final active = [
+    for (final p in all)
+      if (!_isStopped(p.$2, t)) p,
+  ];
+  final activeInputs = [for (final (_, h) in active) h];
+
+  final rows = [
+    for (final (r, h) in active) _row(r, h, member, people, t, keeps, rest),
+  ];
+  final groups = <(HabitWhen, List<HabitRow>)>[
+    for (final w in HabitWhen.values)
+      if (rows.where((r) => r.when == w).toList() case final List<HabitRow> l
+          when l.isNotEmpty)
+        (
+          w,
+          l..sort((a, b) {
+            final c = (a.whenMinutes ?? 1 << 20).compareTo(
+              b.whenMinutes ?? 1 << 20,
+            );
+            return c != 0 ? c : a.name.compareTo(b.name);
+          }),
+        ),
+  ];
+
+  final y = year ?? t.year;
+  final m = month ?? t.month;
+  final earliest = inputs.isEmpty
+      ? t
+      : inputs.map((h) => h.startedOn).reduce((a, b) => a.isBefore(b) ? a : b);
+  final grid = monthGrid(
+    habits: inputs,
+    member: member,
+    year: y,
+    month: m,
+    today: t,
+    keeps: keeps,
+    rest: rest,
+  );
+
+  return HabitsPageData(
+    today: t,
+    member: member,
+    habitCount: active.length,
+    streak: everyHabitStreak(
+      habits: inputs,
+      member: member,
+      today: t,
+      keeps: keeps,
+      rest: rest,
+    ),
+    month: HabitMonth(
+      year: y,
+      month: m,
+      levels: grid,
+      todayIndex: (y == t.year && m == t.month) ? t.day - 1 : -1,
+      canGoBack: (y * 12 + m) > (earliest.year * 12 + earliest.month),
+      canGoForward: (y * 12 + m) < (t.year * 12 + t.month),
+    ),
+    hasDayHabits: activeInputs.any((h) => h.isDayHabit),
+    left: habitsLeftToday(
+      habits: activeInputs,
+      member: member,
+      today: t,
+      keeps: keeps,
+    ),
+    restDaysLeft: rest.leftIn(t.year, t.month),
+    groups: groups,
+    stopped: [
+      for (final (r, h) in all)
+        if (_isStopped(h, t)) _row(r, h, member, people, t, keeps, rest),
+    ],
+  );
+}
+
+/// "1 left: Read before bed at 10 PM keeps it going." (one left, V3.7b), the
+/// prototype's "2 left: Morning walk, Read before bed keeps it going." for
+/// more, and "All done today. The streak goes on." when nothing is left.
+String? habitsLeftLine(List<HabitInput> left, {required bool anyDue}) {
+  if (left.isEmpty) {
+    return anyDue ? 'All done today. The streak goes on.' : null;
+  }
+  return oneLeftLine(left) ??
+      '${left.length} left: ${left.map((h) => h.name).join(', ')} keeps it going.';
+}
+
+/// "2 rest days left in October. The streak stays."
+String restDaysLine(int left, int month) {
+  final name = monthName(month);
+  if (left <= 0) return 'No rest days left in $name.';
+  return '$left rest ${left == 1 ? 'day' : 'days'} left in $name. '
+      'The streak stays.';
+}
+
+// ---------------------------------------------------------------------------
+// One habit
+// ---------------------------------------------------------------------------
+
+/// One week of a week habit's bars.
+enum HabitWeekBar { met, missed, current, before }
+
+@immutable
+class HabitWeekBarData {
+  final HabitWeekBar kind;
+
+  /// Share of the target, 0 to 1.
+  final double share;
+  const HabitWeekBarData(this.kind, this.share);
+}
+
+/// A day of "This week".
+enum HabitWeekDay { done, rest, today, open, missed, off }
+
+/// One habit up close.
+@immutable
+class HabitDetailData {
+  final LocalHabit row;
+  final HabitInput habit;
+  final String member;
+  final DateTime today;
+  final HabitStreak streak;
+  final bool isWeek;
+
+  /// Day habits: the last [kHabitDayStripDays] days.
+  final List<HabitTick> dayStrip;
+  final DateTime stripFrom;
+
+  /// Week habits: the last [kHabitWeekBars] weeks, oldest first.
+  final List<HabitWeekBarData> weekBars;
+  final DateTime barsFrom;
+
+  // Stats.
+  final KeptCount? keptThisMonth;
+  final KeptCount? keptTogether;
+  final int sessionsThisMonth;
+  final bool everyWeekOnPlan;
+  final int sessionsLast10Weeks;
+
+  final HabitSticks? sticks;
+
+  /// "3 of 3 so far", "1 more by Sun", "Done for the week".
+  final String weekReadout;
+  final List<HabitWeekDay> week;
+
+  final String howOften;
+  final String when;
+  final String remind;
+  final String withWho;
+  final String started;
+
+  final bool paused;
+  final DateTime? pausedUntil;
+  final bool stopped;
+
+  const HabitDetailData({
+    required this.row,
+    required this.habit,
+    required this.member,
+    required this.today,
+    required this.streak,
+    required this.isWeek,
+    required this.dayStrip,
+    required this.stripFrom,
+    required this.weekBars,
+    required this.barsFrom,
+    required this.keptThisMonth,
+    required this.keptTogether,
+    required this.sessionsThisMonth,
+    required this.everyWeekOnPlan,
+    required this.sessionsLast10Weeks,
+    required this.sticks,
+    required this.weekReadout,
+    required this.week,
+    required this.howOften,
+    required this.when,
+    required this.remind,
+    required this.withWho,
+    required this.started,
+    required this.paused,
+    required this.pausedUntil,
+    required this.stopped,
+  });
+
+  String get monthName => _monthLong[today.month - 1];
+}
+
+/// [habitId] for [member], or null when it is gone.
+HabitDetailData? computeHabitDetail({
+  required V3TimeSources sources,
+  required V3TimePeople people,
+  required String habitId,
+  required String member,
+  required DateTime today,
+}) {
+  final t = civilDate(today);
+  LocalHabit? row;
+  for (final h in sources.habits) {
+    if (h.id == habitId) row = h;
+  }
+  if (row == null) return null;
+  final habit = HabitInput.fromRow(row);
+  if (habit == null) return null;
+  final keeps = HabitKeeps.fromCheckins(sources.checkins);
+  final mine = [for (final (_, h) in _habitsOf(sources, member)) h];
+  final rest = _restOf(sources, mine, member, keeps, t);
+  final streak = habitStreak(
+    habit: habit,
+    member: member,
+    today: t,
+    keeps: keeps,
+    rest: rest,
+  );
+  final isWeek = !habit.isDayHabit;
+  final partner = member == people.viewerId
+      ? people.partnerId
+      : people.viewerId;
+
+  // Week bars.
+  final thisMonday = weekStartOf(t);
+  final barsFrom = addDays(thisMonday, -7 * (kHabitWeekBars - 1));
+  final bars = <HabitWeekBarData>[];
+  var everyWeek = true;
+  if (isWeek) {
+    for (var i = 0; i < kHabitWeekBars; i++) {
+      final monday = addDays(barsFrom, 7 * i);
+      final n = sessionsInWeek(habit, member, monday, t, keeps);
+      final share = math.min(1.0, n / math.max(1, habit.timesAWeek));
+      final status = habitWeekStatus(
+        habit: habit,
+        member: member,
+        monday: monday,
+        today: t,
+        keeps: keeps,
+      );
+      bars.add(
+        HabitWeekBarData(switch (status) {
+          HabitWeekStatus.notStarted => HabitWeekBar.before,
+          HabitWeekStatus.inProgress => HabitWeekBar.current,
+          HabitWeekStatus.met => HabitWeekBar.met,
+          HabitWeekStatus.missed => HabitWeekBar.missed,
+          HabitWeekStatus.skipped => HabitWeekBar.before,
+        }, share),
+      );
+    }
+    // "On plan every week" in this month: every finished week that overlaps
+    // the month was met.
+    for (
+      var monday = weekStartOf(DateTime.utc(t.year, t.month));
+      monday.isBefore(thisMonday);
+      monday = addDays(monday, 7)
+    ) {
+      final s = habitWeekStatus(
+        habit: habit,
+        member: member,
+        monday: monday,
+        today: t,
+        keeps: keeps,
+      );
+      if (s == HabitWeekStatus.missed) everyWeek = false;
+    }
+  }
+
+  // This week.
+  final week = <HabitWeekDay>[];
+  for (var i = 0; i < 7; i++) {
+    final d = addDays(thisMonday, i);
+    final kept = keeps.kept(habit.id, member, d);
+    if (kept) {
+      week.add(HabitWeekDay.done);
+    } else if (d == t) {
+      week.add(HabitWeekDay.today);
+    } else if (d.isAfter(t)) {
+      week.add(HabitWeekDay.open);
+    } else if (!isWeek) {
+      final s = habitDayStatus(
+        habit: habit,
+        member: member,
+        day: d,
+        today: t,
+        keeps: keeps,
+        rest: rest,
+      );
+      week.add(switch (s) {
+        HabitDayStatus.rest => HabitWeekDay.rest,
+        HabitDayStatus.missed => HabitWeekDay.missed,
+        _ => HabitWeekDay.off,
+      });
+    } else {
+      week.add(HabitWeekDay.off);
+    }
+  }
+  String weekReadout;
+  if (isWeek) {
+    final left = sessionsLeftThisWeek(
+      habit: habit,
+      member: member,
+      today: t,
+      keeps: keeps,
+    );
+    weekReadout = left == 0 ? 'Done for the week' : '$left more by Sun';
+  } else {
+    final k = keptThisWeek(
+      habit: habit,
+      member: member,
+      today: t,
+      keeps: keeps,
+    );
+    weekReadout = '$k so far';
+  }
+
+  final keptToday = keeps.kept(habit.id, member, t);
+  final paused = isPausedOn(habit, member, t, keeps) && !keptToday;
+  final withName = member == people.viewerId ? people.partnerName : 'You';
+
+  return HabitDetailData(
+    row: row,
+    habit: habit,
+    member: member,
+    today: t,
+    streak: streak,
+    isWeek: isWeek,
+    dayStrip: isWeek
+        ? const []
+        : _strip(habit, member, t, keeps, rest, kHabitDayStripDays),
+    stripFrom: addDays(t, -(kHabitDayStripDays - 1)),
+    weekBars: bars,
+    barsFrom: barsFrom,
+    keptThisMonth: isWeek
+        ? null
+        : keptThisMonth(habit: habit, member: member, today: t, keeps: keeps),
+    keptTogether: (isWeek || !habit.withBoth || partner == null)
+        ? null
+        : keptTogetherThisMonth(
+            habit: habit,
+            member: member,
+            partner: partner,
+            today: t,
+            keeps: keeps,
+          ),
+    sessionsThisMonth: isWeek
+        ? sessionsThisMonth(
+            habit: habit,
+            member: member,
+            today: t,
+            keeps: keeps,
+          )
+        : 0,
+    everyWeekOnPlan: everyWeek,
+    sessionsLast10Weeks: isWeek
+        ? sessionsInLastWeeks(
+            habit: habit,
+            member: member,
+            today: t,
+            keeps: keeps,
+            weeks: kHabitWeekBars,
+          )
+        : 0,
+    sticks: habitSticks(habit: habit, member: member, today: t, keeps: keeps),
+    weekReadout: weekReadout,
+    week: week,
+    howOften: habitHowOften(habit),
+    when: habitWhenLine(habitWhenOf(row), habit.whenMinutes),
+    remind: habitRemindLine(row.reminderMinutes, habit.whenMinutes),
+    withWho: habit.withBoth && withName != null ? withName : 'Just you',
+    started: formatDayMonth(habit.startedOn),
+    paused: paused,
+    pausedUntil: paused ? parseIsoDate(row.pausedUntil) : null,
+    stopped: _isStopped(habit, t),
+  );
+}
