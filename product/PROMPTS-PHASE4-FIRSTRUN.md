@@ -10,7 +10,7 @@ Before them, one small fix left over from 4.1.
 ## 4.2-pre — habit menu tap target
 
 ````
-The overflow fix in 217c2c6 gave the habit row's ⋯ PopupMenuButton
+The overflow fix in 06a5aad gave the habit row's ⋯ PopupMenuButton
 `tapTargetSize: shrinkWrap` and zero padding, on top of its 24×24 constraints. Its tap
 target is now 24dp, and the minimum is 48. Keep the icon at its visual size but restore a
 48×48 hit area (CoveSize.hit), without bringing the overflow back at 320dp. Add a test that

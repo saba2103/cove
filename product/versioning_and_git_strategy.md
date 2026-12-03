@@ -90,7 +90,7 @@ v0.1-alpha ──> v0.2-alpha ──> v0.3-alpha ──> v0.4-alpha ──> v0.5
 | **`v0.5-alpha`** | Sep 17, 2026 | **Domestic Ergonomics & Sync Hardening**: Partner activity attribution, silent background sync, soft-delete tombstone ledger, self-healing symmetric keys. |
 | **`v0.6-alpha`** | Sep 17, 2026 | **Commitments Helicopter View & Profile Studio**: 12-month commitment projections, smart decimal rendering, custom avatar presets, user initials badge. |
 | **`v1.0-alpha.1`** | Sep 19, 2026 | **Calendar-First Sanctuary Architecture**: Replaced standalone dashboard with calendar agenda hub, Today morning briefing, EMI Tracker with loan foreclosure and multi-select burden simulation, persistent delivery reconciliation, and direct push notification routing. |
-| **`v1.0-alpha.2`** | Oct 22, 2026 | **Encrypted Drive Backup**: End-to-end encrypted household snapshot backup (`726c3b0`, `73f7fcc`) with Argon2id passphrase-derived keys (AES-256-GCM envelope), Google Drive `appDataFolder` storage, atomic SQLite + key + preference restore with post-restore Supabase log catch-up, and nightly automatic WorkManager backup schedule. |
+| **`v1.0-alpha.2`** | Oct 22, 2026 | **Encrypted Drive Backup**: End-to-end encrypted household snapshot backup (`68d4922`, `6a02109`) with Argon2id passphrase-derived keys (AES-256-GCM envelope), Google Drive `appDataFolder` storage, atomic SQLite + key + preference restore with post-restore Supabase log catch-up, and nightly automatic WorkManager backup schedule. |
 | **`v2.0-alpha.1`** | Oct 28, 2026 | **The Design System**: W3C DTCG design token pipeline (`design/tokens.json` → generated `cove_tokens.dart`), WCAG AA contrast across light and dark modes, `PlusJakartaSans` & `LibreBodoni` (native `₹`), paper-and-ink slips (`CoveTicket`, `CoveReceipt`, `CoveVoucher`, `CoveBand`, `CoveHabitCard`, `CoveNote`, `CoveDial`), 17 screens rebuilt on `CovePage`/`CoveSheet`/`CoveDetailSheet`/`CoveFloatingBar` with deterministic `CoveLetterComposer`, one-question-at-a-time `AddFlow` with `LastAddStore`, `CoveShape` 100% squircles with `SquirclePathCache`, `CoveNotificationDescriber` & 60s list coalescing, 4 Android home-screen widgets (`Day Arc`, `Slip`, `Ledger`, `Day Sheet`) with durable `WidgetTickIntentLog` & single-transaction outbox commits, `PendingDeleteService` deferred undo, Drift v12 schema (event/task/routine owners, two-lane `RoutineScreen`, `local_pets` & `local_pet_tags`), and automated quality gates. |
 | **`v3-alpha.1`** (`3.0.0-alpha.1+3`, `feature/v3`) | Nov 26, 2026 | **Ancy's Cove (v3 Light-Only Rebuild — Phases 0 & 1: Foundation, Shell & Home)**: Light-only v3 token pipeline (`design/tokens.v3.json` → `lib/v3/theme/v3_tokens.dart`), `Urbanist` + custom `SpaceMonoCove` (native `₹`), WCAG 2.2 AA contrast substitution table (`product/design_system_v3.md`), zero-tolerance `lib/v3/**` style gate, core squircle surfaces + 9 pure charts + 46 `V3Icons` + `V3Illustration`, `V3Shell` + `V3Nav` behind the persisted `v3Shell` (`"Try the new Cove"`) flag, `V3Home` (`composeHomeHeadline`, 7 live widgets, device-local `Photo` widget, pinned `V3MissedPaymentCard` with `9 PM` / `21:00` tonight reminder), Edit Home + Add a widget backed by local-only Drift **schema v13** (`LocalHomeLayouts`, included in encrypted backups), `200%` text reflow, and `< 16ms` profile frame times (`product/V3_DECISIONS.md`, `product/ROLLOUT_V3_ALPHA1.md`). |
 | **`v3-alpha.2`** (`3.0.0-alpha.2+4`, `feature/v3`) | Nov 27, 2026 | **Ancy's Cove (Phase 2: Budgets, Add a Spend & Spends)**: Additive Drift **schema v14** (`LocalBudgetMonths`) for per-month and per-category budgets with carry-forward and untouched historical months, encrypted `budget_month_*` relay sync + `.covebackup` support, `V3AddFlow` (`+` picker, `Add again`, two-step `Add a spend` with `V3Keypad`, live budget notes, `When` & `Note` sheets, `"Discard this?"`, and `"Added already?"` same-spend guard), `V3SpendsPage` (`V3ArcGauge.spend`, `Who spent`, `Categories` / `Daily` / lazy `All` tabs, `Category detail`, `Day sheet`, `Spend detail`, single-sheet `Edit spend`, deferred `Delete` with `3.2s` `Undo`, local debounced `Search`, `Filter`, `Month picker`, `Budget setup`, Day-one onboarding, and one-shot `Budget held` celebration), accessibility/contrast/`200%` text-scale/`320–840dp` hardening, and `< 16ms` `400`-spend performance (`product/BUDGETS_V3.md`, `product/SPENDS_V3.md`, `product/ROLLOUT_V3_ALPHA2.md`). |
@@ -109,7 +109,7 @@ When undergoing architectural transformations (such as replacing the v0.6 Dashbo
 ---
 
 ### 3.2 The Pre-Overhaul Snapshot Artifacts
-Before executing the Calendar-First restructure at commit `264d5ee`:
+Before executing the Calendar-First restructure at commit `d708e56`:
 
 1. **Git Tag**:
    ```bash
@@ -119,7 +119,7 @@ Before executing the Calendar-First restructure at commit `264d5ee`:
 
 2. **Archive Branch**:
    ```bash
-   git branch archive/00-v0-dashboard 264d5ee
+   git branch archive/00-v0-dashboard d708e56
    ```
    - **Purpose**: Preserves the complete, buildable pre-restructure application tree in an isolated named branch.
 
@@ -144,18 +144,18 @@ archive/02-v2-...
 
 ```mermaid
 gitGraph
-    commit id: "281c836 (v0.5)"
-    commit id: "264d5ee (v0.6)" tag: "v0.6-alpha-dashboard"
+    commit id: "c1f45eb (v0.5)"
+    commit id: "d708e56 (v0.6)" tag: "v0.6-alpha-dashboard"
     branch archive/00-v0-dashboard
     checkout main
     branch feature/v1-calendar-first-restructure
-    commit id: "6224f4b (v1-arch)"
-    commit id: "d36ab47 (emi-overview)"
-    commit id: "eb5a2a8 (emi-foreclosure)"
-    commit id: "a97f7b4 (two-tick-sync)"
-    commit id: "79053d1 (notif-routing)"
+    commit id: "53e7f79 (v1-arch)"
+    commit id: "326992d (emi-overview)"
+    commit id: "2934a21 (emi-foreclosure)"
+    commit id: "af8f80d (two-tick-sync)"
+    commit id: "439bb13 (notif-routing)"
     checkout main
-    merge feature/v1-calendar-first-restructure id: "79053d1 (main)"
+    merge feature/v1-calendar-first-restructure id: "439bb13 (main)"
 ```
 
 - **`main`**: The single source of truth for production-ready code. Pushing to `origin/main` normally triggers Vercel to build and publish Flutter Web (`./build.sh`); as of `v2.0-alpha.1` (Oct 28, 2026), web deploys on `main` are paused via `"git": { "deploymentEnabled": { "main": false } }` in `vercel.json` until the web redesign pass.
