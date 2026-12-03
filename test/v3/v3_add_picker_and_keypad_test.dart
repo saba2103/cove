@@ -1,3 +1,4 @@
+import 'package:cove/v3/time/add_plan/v3_add_plan_flow.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/add/add_flow.dart';
@@ -415,7 +416,7 @@ void main() {
       });
     });
 
-    testWidgets('Saving opens V3SavingSheet while Plan and To-do open existing v2 AddFlow inside V3AddSheetFrame with back and discard guard', (tester) async {
+    testWidgets('Saving opens V3SavingSheet, Plan opens V3AddPlanFlow (V3.7g), To-do opens existing v2 AddFlow inside V3AddSheetFrame with back and discard guard', (tester) async {
       await loadV3GoldenAssets(tester);
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -438,14 +439,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('What are you adding?'), findsOneWidget);
 
-        // 2. Plan -> v2 Event flow inside V3AddSheetFrame.
+        // 2. Plan -> v3 Add plan (V3.7g); back on its step 1 closes the sheet.
         await tester.tap(find.byKey(V3AddType.plan.tileKey));
         await tester.pumpAndSettle();
-        expect(find.byType(V3AddSheetFrame), findsOneWidget);
-        expect(find.byType(AddFlow), findsOneWidget);
-        expect(find.textContaining('New plan'), findsOneWidget);
+        expect(find.byType(V3AddPlanFlow), findsOneWidget);
+        expect(find.byType(AddFlow), findsNothing);
+        expect(find.text('New plan'), findsOneWidget);
 
         await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3AddPlanFlow), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('test_open_v3_add')));
         await tester.pumpAndSettle();
         expect(find.text('What are you adding?'), findsOneWidget);
 

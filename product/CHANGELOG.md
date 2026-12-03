@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 7: Time]
 
 ### Added
+- **Phase 7 (`V3.7g`): add a plan (`Dec 3, 2026`)**:
+  - *Outcome*:
+    - The Add sheet's Plan tile opens the new two-step flow (v3 only; the v2 flow stays when v3 is off). Step 1, "What's the plan?": the name, Who (Both of you, You, Ancy), Repeats (Once, Every day, Weekdays, Weekly), "Big day", Next. Next without a name says "Name the plan first".
+    - Step 2 for a once plan: "When?", the times you are both free (or "You're free" / "Ancy's free") over the next days, "Any day, any time" (Pick a day: the month with green dots on free days, Starts and Ends, and "Ancy has Gym till 7:30 PM. You can still add it." when someone is busy), Time, Remind me (None to 1 day before), Save plan.
+    - Step 2 for a plan that repeats: the day circles (Weekly asks for the day), Time, Remind me, and "45 min a week. Shows as a routine on Sundays.".
+    - Saving a time that clashes shows "You're both busy then." with what it clashes with, free times nearby, "Move it to 5:30 PM" and "Add it anyway". A plan can end after midnight; an end before the start is refused. Saved plans say "<name> is on the calendar".
+    - Opening Add from the Day page starts the plan on the day you were looking at.
+  - *Under the Hood*:
+    - `lib/v3/time/add_plan/`: `add_plan_data.dart` (pure words and maths over the V3.7b free-together and clash rules), `add_plan_writer.dart` (`calendar_event_added` with the v20 fields `is_big_day`, `reminder_minutes`, `days_json`; reminder scheduled on this phone through `NotificationService.schedulePlanReminder`), `v3_add_plan_flow.dart`, `v3_pick_a_day_sheet.dart`.
+    - `V3AddFlow` routes Plan to `V3AddPlanFlow`. `V3AddSheetFrame.stepAtEnd` puts "1/2" on the right. `V3DayCircles.ringed`. `composePlanReminder` in `notification_copy.dart`.
+    - Tests: `test/v3/time/v3_add_plan_test.dart` (36), goldens `v3_add_plan_{what,when_once,when_repeats,pick_a_day,clash}` at 320/411/840.
 - **Phase 7 (`V3.7f`): the plan sheet and the routine sheet (`Dec 3, 2026`)**:
   - *Outcome*:
     - Tapping a plan on Day, Week or Month opens its sheet: "PLAN", the title (and "BIG DAY" on a big day), Time, Repeats, Who and Reminder, each opening a small picker, then "Move it" and "Cancel plan" and "Cancel it and you both get 1h 30 min free tonight." ("you get" for a plan that is yours alone). Cancel asks once and keeps an Undo for 5 seconds. Each change says "Saved", with Undo.

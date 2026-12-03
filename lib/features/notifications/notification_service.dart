@@ -1130,6 +1130,42 @@ class NotificationService {
     }
   }
 
+  /// Schedules a plan's reminder [minutesBefore] its [start] (`V3.7g`).
+  /// Nothing when the time has passed or calendar notifications are muted.
+  Future<RenderedNotification?> schedulePlanReminder({
+    required String planId,
+    required String title,
+    required DateTime start,
+    required int minutesBefore,
+    required String startLabel,
+    String homeId = '',
+    DateTime? now,
+  }) async {
+    if (kIsWeb) return null;
+    final at = start.subtract(Duration(minutes: minutesBefore));
+    if (!at.isAfter(now ?? clock.now())) return null;
+    final tag = 'plan_reminder:$planId';
+    try {
+      return await pipeline.scheduleLocalReminder(
+        copy: composePlanReminder(
+          title: title,
+          minutesBefore: minutesBefore,
+          startLabel: startLabel,
+          homeId: homeId,
+          planId: planId,
+        ),
+        scheduledAt: at.toLocal(),
+        idOverride: tag.hashCode & 0x7fffffff,
+        tag: tag,
+        color: CoveTokens.light.accentFill,
+        payload: <String, dynamic>{'plan_id': planId},
+      );
+    } catch (e) {
+      debugPrint('[NotificationService] Error scheduling plan reminder: $e');
+      return null;
+    }
+  }
+
   /// Cancels the SIP-day, "Not yet" and "1 day before" reminders for one
   /// instalment once it is put in or skipped.
   Future<void> cancelSavingRemindersForCycle({

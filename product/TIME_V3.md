@@ -102,3 +102,12 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Ask Ancy / Can you take this?** (until V3.7j) writes a waiting handover ask with scope "tonight" for the tapped date and toasts "Asked Ancy to take it tonight". Only on your own routines.
 - **List variant** shows Done for today to anyone (a tick is the tapper's, as on the Time page), Can you take this? on your own, Edit routine to whoever may change it (the v2 Routines page until V3.7i passes `onEdit`).
 - **Repeats** on a routine edits the parent's weekdays and the frequency (seven days daily, otherwise some days; one day stays weekly if it was). A monthly routine shows "On the 1st" and is edited in the routine form.
+
+## Add a plan (`V3.7g`)
+- **Who.** Both of you is first and the default; with no partner only You shows. A plan for both is on both calendars; a plan for Ancy alone says "Ancy will see it." and asks nothing (asking is V3.7h).
+- **Suggested windows.** The shared free-together rule for the plan's people, from now, over 14 days: the longest window of each day, the first four days that have one. Picking one takes its start and two hours (the prototype's length), cut to the window's end.
+- **Opening day.** From the Day page on another day the plan starts there: that day's window if there is one, otherwise 7 to 9 PM (frame 3). Otherwise the first suggested window, or 7 to 9 PM today.
+- **Pick a day.** Green dot: the plan's people have a free window that day. Past days cannot be picked. Moving Starts keeps the length; Ends may pass midnight (up to a day after the start). An end at or before the start disables Done and Save with "Ends before it starts.". The burnt line names the first plan or routine of the plan's people that overlaps.
+- **Repeats.** Every day stores `daily`; Weekdays `weekly` with Monday to Friday; Weekly `weekly` with the picked day. The plan starts on the first such day from the opening day. The clash step runs for once plans only.
+- **Clash.** V3.7b's `checkProposedPlan` on Save. "Move it to" takes the picked window's start and keeps the plan's length ("Move it to Sat 24" on another day, as the prototype words it). "Add it anyway" saves as it is. Nothing blocks saving.
+- **Reminder.** Default 1 hour before (frame 2). Scheduled on the saving phone when the plan includes the viewer and the time is ahead. The other phone schedules nothing yet.

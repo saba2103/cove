@@ -146,6 +146,10 @@ class V3AddSheetFrame extends StatefulWidget {
   /// pass `0` when [child] renders full-bleed horizontal strips).
   final double bodyHorizontalPadding;
 
+  /// Puts [stepLabel] at the right of the header instead of after the title
+  /// (`"New plan"` ... `"1/2"`, 486:29793).
+  final bool stepAtEnd;
+
   final Widget child;
 
   const V3AddSheetFrame({
@@ -159,6 +163,7 @@ class V3AddSheetFrame extends StatefulWidget {
     this.interceptSystemBack = true,
     this.onTryStepBack,
     this.bodyHorizontalPadding = V3Space.pageMargin,
+    this.stepAtEnd = false,
     required this.child,
   });
 
@@ -250,7 +255,9 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
       TextSpan(
         children: [
           TextSpan(text: widget.headerTitle),
-          if (widget.stepLabel != null && widget.stepLabel!.isNotEmpty) ...[
+          if (!widget.stepAtEnd &&
+              widget.stepLabel != null &&
+              widget.stepLabel!.isNotEmpty) ...[
             const TextSpan(text: ' · '),
             TextSpan(text: widget.stepLabel!, style: stepStyle),
           ],
@@ -288,7 +295,17 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
               child: centreGroup,
             ),
           ),
-          if (textScale <= 1.35)
+          if (widget.stepAtEnd && widget.stepLabel != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: V3Size.minTapTarget),
+              child: Text(
+                widget.stepLabel!,
+                textAlign: TextAlign.right,
+                semanticsLabel: 'Step ${widget.stepLabel!.replaceAll('/', ' of ')}',
+                style: stepStyle.copyWith(color: V3Colors.graphite),
+              ),
+            )
+          else if (textScale <= 1.35)
             const SizedBox(width: V3Size.minTapTarget),
         ],
       ),

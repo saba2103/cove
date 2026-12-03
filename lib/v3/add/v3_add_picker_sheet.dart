@@ -1,3 +1,4 @@
+import '../time/add_plan/v3_add_plan_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -663,6 +664,7 @@ enum _V3AddRoutePage {
   spendStep2,
   addAgainSpend,
   saving,
+  plan,
   legacyV2,
 }
 
@@ -745,7 +747,8 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _page = switch (widget.initialType!) {
         V3AddType.spend => _V3AddRoutePage.spendStep1,
         V3AddType.saving => _V3AddRoutePage.saving,
-        V3AddType.plan || V3AddType.todo => _V3AddRoutePage.legacyV2,
+        V3AddType.plan => _V3AddRoutePage.plan,
+        V3AddType.todo => _V3AddRoutePage.legacyV2,
       };
     } else {
       _page = _V3AddRoutePage.picker;
@@ -777,7 +780,8 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _page = switch (type) {
         V3AddType.spend => _V3AddRoutePage.spendStep1,
         V3AddType.saving => _V3AddRoutePage.saving,
-        V3AddType.plan || V3AddType.todo => _V3AddRoutePage.legacyV2,
+        V3AddType.plan => _V3AddRoutePage.plan,
+        V3AddType.todo => _V3AddRoutePage.legacyV2,
       };
     });
   }
@@ -866,6 +870,12 @@ class _V3AddFlowState extends State<V3AddFlow> {
           onBack: _openedAtPicker ? _returnToPicker : null,
           toastHost: widget.toastHost,
           onAddCompleted: _closeDialog,
+        );
+      case _V3AddRoutePage.plan:
+        return V3AddPlanFlow(
+          initialDay: widget.anchor,
+          toastHost: widget.toastHost,
+          onClose: _closeDialog,
         );
       case _V3AddRoutePage.legacyV2:
         return V3LegacyAddFlowSheet(

@@ -244,11 +244,16 @@ class V3DayCircles extends StatelessWidget {
   final ValueChanged<int>? onToggle;
   final double size;
 
+  /// Picked days get a paper fill and an ink ring (Add plan, 486:30093)
+  /// instead of the ink fill.
+  final bool ringed;
+
   const V3DayCircles({
     super.key,
     required this.on,
     this.onToggle,
     this.size = V3Size.dayCircle,
+    this.ringed = false,
   });
 
   static ValueKey<String> dayKey(int day) => ValueKey<String>('v3_day_$day');
@@ -262,10 +267,17 @@ class V3DayCircles extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: ShapeDecoration(
-          color: filled ? V3Colors.ink : V3Colors.bg,
+          color: filled
+              ? (ringed ? V3Colors.paper : V3Colors.ink)
+              : V3Colors.bg,
           shape: CircleBorder(
             side: filled
-                ? BorderSide.none
+                ? (ringed
+                      ? const BorderSide(
+                          color: V3Colors.ink,
+                          width: V3Size.iconStroke,
+                        )
+                      : BorderSide.none)
                 : const BorderSide(color: V3Colors.midMark),
           ),
         ),
@@ -274,7 +286,9 @@ class V3DayCircles extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           style: V3Text.small.copyWith(
             fontWeight: FontWeight.w700,
-            color: filled ? V3Colors.paper : V3Colors.graphite,
+            color: filled
+                ? (ringed ? V3Colors.ink : V3Colors.paper)
+                : V3Colors.graphite,
           ),
         ),
       );

@@ -1010,6 +1010,36 @@ NotificationCopy composeMissedPaymentTonightReminder({
 /// `04-states-and-reminders.md`: sent to **both** people).
 ///
 /// Copy verbatim: `"<Month>'s report is ready. Ten minutes, both of you."`
+/// A plan's reminder (`V3.7g`): `Coffee with Meera in 1 hour`, `... in
+/// 10 minutes`, `... tomorrow at 4 PM`. New wording: Ancy confirms it.
+// NO-FRAME: the plan reminder notification text.
+NotificationCopy composePlanReminder({
+  required String title,
+  required int minutesBefore,
+  required String startLabel,
+  String homeId = '',
+  String planId = '',
+}) {
+  final name = title.trim().isEmpty ? 'Plan' : title.trim();
+  final String when;
+  if (minutesBefore >= 1440) {
+    when = 'tomorrow at $startLabel';
+  } else if (minutesBefore >= 60 && minutesBefore % 60 == 0) {
+    final h = minutesBefore ~/ 60;
+    when = 'in $h ${h == 1 ? 'hour' : 'hours'}';
+  } else {
+    when = 'in $minutesBefore minutes';
+  }
+  return NotificationCopy(
+    title: name,
+    body: '$name $when',
+    groupKey: NotificationModule.calendar,
+    eventId: planId,
+    homeId: homeId,
+    eventType: 'plan_reminder',
+  );
+}
+
 NotificationCopy composeMonthReportReadyNotification({
   required String monthName,
   String homeName = 'Home',
