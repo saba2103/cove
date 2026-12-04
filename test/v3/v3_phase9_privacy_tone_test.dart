@@ -115,6 +115,8 @@ void main() {
       ..._dartFiles('lib/features/backup'),
       File('lib/core/storage/app_file_stores.dart'),
       File('lib/features/profile/delete_data_dialog.dart'),
+      // V3.10f: the full-screen photo.
+      File('lib/v3/widgets/v3_photo_viewer.dart'),
     };
     final interp = RegExp(r'\$\{([^}]*)\}|\$(\w+)');
     final sensitive = RegExp(

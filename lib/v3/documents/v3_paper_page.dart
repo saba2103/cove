@@ -6,7 +6,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdfrx/pdfrx.dart' show PdfViewer;
+import 'package:pdfrx/pdfrx.dart' show PdfDocumentRefData, PdfDocumentViewBuilder, PdfPageView, PdfViewer;
 
 import '../../core/shape/cove_shape.dart';
 import '../../sync/db/app_database.dart';
@@ -16,6 +16,7 @@ import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_photo_viewer.dart';
 import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
@@ -38,6 +39,15 @@ class V3PaperPage extends ConsumerStatefulWidget {
   static const ValueKey<String> editKey = ValueKey('v3_paper_edit');
   static const ValueKey<String> subtitleKey = ValueKey('v3_paper_subtitle');
   static const ValueKey<String> fileCardKey = ValueKey('v3_paper_file_card');
+  static const ValueKey<String> photoPreviewKey = ValueKey('v3_paper_photo_preview');
+  static const ValueKey<String> pdfCardKey = ValueKey('v3_paper_pdf_card');
+  static const ValueKey<String> pdfPreviewKey = ValueKey('v3_paper_pdf_preview');
+  static const ValueKey<String> pageCounterKey = ValueKey('v3_paper_page_counter');
+  static const ValueKey<String> dotsKey = ValueKey('v3_paper_page_dots');
+  static const ValueKey<String> loadingKey = ValueKey('v3_paper_preview_loading');
+  static const ValueKey<String> cannotOpenKey = ValueKey('v3_paper_preview_cannot_open');
+  static const ValueKey<String> retryKey = ValueKey('v3_paper_preview_retry');
+  static ValueKey<String> previewPageKey(int i) => ValueKey('v3_paper_preview_page_$i');
   static const ValueKey<String> fileElsewhereKey = ValueKey('v3_paper_file_elsewhere');
   static const ValueKey<String> dateBlockKey = ValueKey('v3_paper_date_block');
   static const ValueKey<String> daysKey = ValueKey('v3_paper_days');
@@ -73,9 +83,22 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
   final GlobalKey<V3ToastHostState> _localToastHost = GlobalKey();
   final ScrollController _scroll = ScrollController();
 
+  /// Decrypted files, in memory only, for this page's life (`V3.10f`):
+  /// the preview and the full-screen viewer share them; they go when the
+  /// page closes.
+  final Map<String, Future<Uint8List?>> _reads = {};
+
+  Future<Uint8List?> _readFile(LocalPaperFile f, String homeId) => _reads[f.id] ??= ref
+      .read(v3PaperFileStoreProvider)
+      .read(f, homeId: homeId)
+      .then<Uint8List?>((b) => b, onError: (Object _) => null);
+
+  void _forget(LocalPaperFile f) => _reads.remove(f.id);
+
   @override
   void dispose() {
     _scroll.dispose();
+    _reads.clear();
     super.dispose();
   }
 
@@ -301,10 +324,32 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
         ],
       );
     } else if (files.isNotEmpty && current != null) {
-      fileBlock = _FileCard(
-        label: paperFileLabel(files, insurance: (folder?.id ?? '').endsWith(':insurance')),
-        onTap: () => _openViewer(current.id, p.homeId),
-      );
+      final insurance = (folder?.id ?? '').endsWith(':insurance');
+      final pdf = files.where((f) => f.mime == PaperFileLimits.pdf).firstOrNull;
+      if (pdf != null) {
+        fileBlock = _PdfCard(
+          files: files,
+          insurance: insurance,
+          read: () => _readFile(pdf, p.homeId),
+          readId: pdf.id,
+          renderer: ref.watch(v3PaperPdfRendererProvider),
+          onTap: () => _openViewer(current.id, p.homeId),
+        );
+      } else {
+        fileBlock = _PhotoStrip(
+          files: files,
+          label: paperFileLabel(files, insurance: insurance),
+          read: (f) => _readFile(f, p.homeId),
+          forget: _forget,
+          onOpen: (i) => unawaited(V3PhotoViewerPage.push(
+            context,
+            title: p.name,
+            initialPage: i,
+            pages: [for (final f in files) () => _readFile(f, p.homeId)],
+          )),
+        );
+      }
+      fileBlock = KeyedSubtree(key: V3PaperPage.fileCardKey, child: fileBlock);
     }
 
     Widget? dateBlock;
@@ -471,49 +516,346 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
   }
 }
 
-/// The dashed file card (486:33719).
-class _FileCard extends StatelessWidget {
+/// A photo paper's pages on the page itself (`V3.10f` item 2): fitted on
+/// a white card; several pages swipe, with "Page 1 of 3" and dots. A tap
+/// opens the full-screen viewer at that page.
+// NO-FRAME: the inline photo preview replaces the dashed "Tap to open" box
+// of 486:33719 for photos (V3.10f).
+class _PhotoStrip extends StatefulWidget {
+  final List<LocalPaperFile> files;
   final String label;
-  final VoidCallback onTap;
-  const _FileCard({required this.label, required this.onTap});
+  final Future<Uint8List?> Function(LocalPaperFile) read;
+  final void Function(LocalPaperFile) forget;
+  final ValueChanged<int> onOpen;
+  const _PhotoStrip({
+    required this.files,
+    required this.label,
+    required this.read,
+    required this.forget,
+    required this.onOpen,
+  });
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        key: V3PaperPage.fileCardKey,
-        button: true,
-        label: '$label. Tap to open',
-        onTap: onTap,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: CustomPaint(
-            foregroundPainter: const _DashedCardPainter(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: V3Size.illustrationMedium),
-              child: Padding(
-                padding: const EdgeInsets.all(V3Space.md),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Decorative (the label names the file): the frame's 28 mid icon.
-                    V3Icons.of(V3IconKey.doc, size: V3Size.avatar, color: V3Colors.mid, excludeFromSemantics: true),
-                    const SizedBox(height: V3Space.gridGap),
-                    V3InlineMonoText(
-                      text: label,
-                      textAlign: TextAlign.center,
-                      proseStyle: V3Text.pill.copyWith(color: V3Colors.ink),
-                      monoStyle: V3Text.monoRow.copyWith(color: V3Colors.ink),
-                    ),
-                    const SizedBox(height: V3Space.sm),
-                    Text('Tap to open', style: V3Text.small.copyWith(color: V3Colors.graphite)),
-                  ],
-                ),
+  State<_PhotoStrip> createState() => _PhotoStripState();
+}
+
+class _PhotoStripState extends State<_PhotoStrip> {
+  final PageController _pages = PageController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.files.length;
+    final strip = AspectRatio(
+      aspectRatio: 4 / 3,
+      child: CoveShape.clip(
+        V3Radius.card,
+        smoothing: V3Radius.smoothing,
+        ColoredBox(
+          color: V3Colors.paper,
+          child: V3HiddenWhenAway(
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: n,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (context, i) => _PreviewPage(
+                key: V3PaperPage.previewPageKey(i),
+                file: widget.files[i],
+                read: widget.read,
+                forget: widget.forget,
+                semanticLabel: n > 1 ? '${widget.label}, page ${i + 1} of $n. Tap to open' : '${widget.label}. Tap to open',
+                onOpen: () => widget.onOpen(i),
               ),
             ),
           ),
         ),
+      ),
+    );
+    return Column(
+      key: V3PaperPage.photoPreviewKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        strip,
+        if (n > 1) ...[
+          const SizedBox(height: V3Space.sm),
+          Row(
+            children: [
+              Expanded(
+                child: V3InlineMonoText(
+                  key: V3PaperPage.pageCounterKey,
+                  text: 'Page ${_index + 1} of $n',
+                  proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                  monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+                ),
+              ),
+              ExcludeSemantics(
+                child: Row(
+                  key: V3PaperPage.dotsKey,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < n; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(left: V3Space.xs),
+                        child: AnimatedContainer(
+                          duration: V3Motion.resolve(context, V3Motion.quick),
+                          width: V3Space.sm,
+                          height: V3Space.sm,
+                          decoration: CoveShape.decoration(
+                            V3Radius.pill,
+                            color: i == _index ? V3Colors.ink : V3Colors.ghost,
+                            smoothing: V3Radius.smoothing,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One page of the strip: decrypting, the picture (decoded at the strip's
+/// size, released when it leaves), or "Can't open this file" with Try again.
+class _PreviewPage extends StatefulWidget {
+  final LocalPaperFile file;
+  final Future<Uint8List?> Function(LocalPaperFile) read;
+  final void Function(LocalPaperFile) forget;
+  final String semanticLabel;
+  final VoidCallback onOpen;
+  const _PreviewPage({
+    super.key,
+    required this.file,
+    required this.read,
+    required this.forget,
+    required this.semanticLabel,
+    required this.onOpen,
+  });
+
+  @override
+  State<_PreviewPage> createState() => _PreviewPageState();
+}
+
+class _PreviewPageState extends State<_PreviewPage> {
+  late Future<Uint8List?> _bytes = widget.read(widget.file);
+  ImageProvider? _image;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    unawaited(_image?.evict());
+    super.dispose();
+  }
+
+  void _retry() => setState(() {
+        widget.forget(widget.file);
+        unawaited(_image?.evict());
+        _image = null;
+        _failed = false;
+        _bytes = widget.read(widget.file);
+      });
+
+  Widget _cannotOpen() => Center(
+        key: V3PaperPage.cannotOpenKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(V3Space.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(kV3PhotoCannotOpen, textAlign: TextAlign.center, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
+              const SizedBox(height: V3Space.sm),
+              V3Button.secondary(key: V3PaperPage.retryKey, label: 'Try again', onPressed: _retry),
+            ],
+          ),
+        ),
       );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+        future: _bytes,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            // Still decrypting: a still picture mark, no spinner (Reduce Motion).
+            return ExcludeSemantics(
+              key: V3PaperPage.loadingKey,
+              child: Center(
+                child: V3Icons.of(V3IconKey.image, size: V3Size.avatar, color: V3Colors.mid, excludeFromSemantics: true),
+              ),
+            );
+          }
+          final bytes = snap.data;
+          if (bytes == null || _failed) return _cannotOpen();
+          return LayoutBuilder(builder: (context, c) {
+            _image ??= v3PhotoProvider(bytes, v3PhotoDecodeBox(c.biggest, MediaQuery.devicePixelRatioOf(context)));
+            return Semantics(
+              button: true,
+              image: true,
+              label: widget.semanticLabel,
+              onTap: widget.onOpen,
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpen,
+                child: Image(
+                  image: _image!,
+                  fit: BoxFit.contain,
+                  width: c.maxWidth,
+                  height: c.maxHeight,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) {
+                    if (!_failed) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _failed = true);
+                      });
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            );
+          });
+        },
+      );
+}
+
+/// Draws a PDF's first page from bytes in memory, and says how many pages
+/// it has. Null when the app has no PDF renderer (tests inject a fake).
+abstract class PaperPdfRenderer {
+  const PaperPdfRenderer();
+  Widget firstPage(Uint8List bytes, String id, Widget Function(Widget? page, int? pageCount) builder);
+}
+
+/// `pdfrx` (already in the app for the viewer): pdfium reads the bytes in
+/// memory, nothing decrypted touches the disk.
+class _PdfrxRenderer extends PaperPdfRenderer {
+  const _PdfrxRenderer();
+
+  @override
+  Widget firstPage(Uint8List bytes, String id, Widget Function(Widget? page, int? pageCount) builder) =>
+      PdfDocumentViewBuilder(
+        documentRef: PdfDocumentRefData(bytes, sourceName: 'paper-preview-$id'),
+        builder: (context, doc) => builder(
+          doc == null ? null : PdfPageView(document: doc, pageNumber: 1, maximumDpi: 96),
+          doc?.pages.length,
+        ),
+        errorBuilder: (context, _, _) => builder(null, null),
+      );
+}
+
+final v3PaperPdfRendererProvider = Provider<PaperPdfRenderer?>((ref) => const _PdfrxRenderer());
+
+/// A PDF paper's card (`V3.10f` item 2): "Policy PDF", its pages and size,
+/// and the first page when the app can draw it. The picked file's own name
+/// is not kept (only the paper's name, already the page title). A tap opens the
+/// viewer as before.
+// NO-FRAME: the PDF card replaces the dashed box of 486:33719 (V3.10f); the
+// size words ("1.2 MB").
+class _PdfCard extends StatefulWidget {
+  final List<LocalPaperFile> files;
+  final bool insurance;
+  final Future<Uint8List?> Function() read;
+  final String readId;
+  final PaperPdfRenderer? renderer;
+  final VoidCallback onTap;
+  const _PdfCard({
+    required this.files,
+    required this.insurance,
+    required this.read,
+    required this.readId,
+    required this.renderer,
+    required this.onTap,
+  });
+
+  @override
+  State<_PdfCard> createState() => _PdfCardState();
+}
+
+class _PdfCardState extends State<_PdfCard> {
+  Future<Uint8List?>? _bytes;
+
+  Widget _card(Widget thumb, int? pageCount) {
+    final title = paperPdfTitle(insurance: widget.insurance);
+    final line = paperPdfLine(widget.files, pageCount: pageCount);
+    return Semantics(
+      key: V3PaperPage.pdfCardKey,
+      button: true,
+      label: '$title, $line. Tap to open',
+      onTap: widget.onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          decoration: CoveShape.decoration(V3Radius.card, color: V3Colors.paper, smoothing: V3Radius.smoothing),
+          padding: const EdgeInsets.all(V3Space.cardPadding),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: V3Size.illustrationSmall,
+                child: AspectRatio(
+                  aspectRatio: 3 / 4,
+                  child: CoveShape.clip(
+                    V3Radius.iconPlate,
+                    smoothing: V3Radius.smoothing,
+                    ColoredBox(color: V3Colors.mist, child: V3HiddenWhenAway(child: thumb)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: V3Space.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: V3Text.cardTitle.copyWith(color: V3Colors.ink)),
+                    const SizedBox(height: V3Space.xs),
+                    V3InlineMonoText(
+                      text: line,
+                      proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                      monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+                    ),
+                    const SizedBox(height: V3Space.xs),
+                    Text('Tap to open', style: V3Text.small.copyWith(color: V3Colors.graphite)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Center(
+      child: V3Icons.of(V3IconKey.doc, size: V3Size.avatar, color: V3Colors.mid, excludeFromSemantics: true),
+    );
+    final renderer = widget.renderer;
+    if (renderer == null) return _card(icon, null);
+    final bytes = _bytes ??= widget.read();
+    return FutureBuilder<Uint8List?>(
+      future: bytes,
+      builder: (context, snap) {
+        final b = snap.data;
+        if (b == null) return _card(icon, null);
+        return renderer.firstPage(
+          b,
+          widget.readId,
+          (page, count) => _card(page == null ? icon : KeyedSubtree(key: V3PaperPage.pdfPreviewKey, child: page), count),
+        );
+      },
+    );
+  }
 }
 
 /// One earlier version in History.
@@ -643,8 +985,13 @@ class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
                           key: V3PaperViewerPage.imageKey(i),
                           maxScale: 5,
                           child: Center(
-                            child: Image.memory(
-                              bytes,
+                            // Decoded at the screen's size (twice, for zoom), not
+                            // the file's full size (V3.10f item 3).
+                            child: Image(
+                              image: v3PhotoProvider(
+                                bytes,
+                                v3PhotoDecodeBox(MediaQuery.sizeOf(context), MediaQuery.devicePixelRatioOf(context), zoom: 2),
+                              ),
                               semanticLabel: 'Page ${i + 1}',
                               gaplessPlayback: true,
                             ),
@@ -661,29 +1008,4 @@ class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
       },
     );
   }
-}
-
-/// A dashed rounded rectangle in mid grey (the file card, 486:33719).
-class _DashedCardPainter extends CustomPainter {
-  const _DashedCardPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const w = V3Size.hairline;
-    final rect = Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w);
-    final path = smoothCornerPath(rect, radius: V3Radius.card, smoothing: V3Radius.smoothing);
-    final paint = Paint()
-      ..color = V3Colors.midMark
-      ..strokeWidth = w
-      ..style = PaintingStyle.stroke;
-    const dash = V3Space.xs, gap = V3Space.xs;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += dash + gap) {
-        canvas.drawPath(m.extractPath(d, math.min(d + dash, m.length)), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedCardPainter oldDelegate) => false;
 }

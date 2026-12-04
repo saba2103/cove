@@ -569,7 +569,7 @@ void main() {
         _is('Back'),
         _is('Rename Car insurance'),
         _is('Car insurance'),
-        _starts('Policy PDF · 3 pages.'),
+        _starts('Policy PDF, 3 pages · 704\u00A0KB. Tap to open'),
         _is('Renews 22 Nov 2026, in 32 days'),
         _is('Details'),
         _is('Insurer, ACKO'),

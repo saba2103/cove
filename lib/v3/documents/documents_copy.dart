@@ -166,6 +166,28 @@ String paperFileLabel(List<LocalPaperFile> files, {required bool insurance}) {
   return n > 1 ? 'Photos · $n pages' : 'Photo'; // NO-FRAME: "Photos · N pages"
 }
 
+/// A file size: "860 KB", "1.2 MB" (`V3.10f`), with a no-break space so
+/// the unit never wraps away from its number. NO-FRAME.
+String paperSizeLabel(int bytes) {
+  const kb = 1024, mb = 1024 * 1024;
+  if (bytes < mb) return '${(bytes / kb).ceil()}\u00A0KB';
+  final tenths = (bytes * 10 / mb).round();
+  final whole = tenths ~/ 10, frac = tenths % 10;
+  return frac == 0 ? '$whole\u00A0MB' : '$whole.$frac\u00A0MB';
+}
+
+/// The PDF card's title (`V3.10f` item 2): "Policy PDF" in Insurance.
+String paperPdfTitle({required bool insurance}) => insurance ? 'Policy PDF' : 'PDF';
+
+/// The PDF card's line under it: "3 pages · 704 KB". [pageCount] is the
+/// PDF's own page count when the app can read it (one file); otherwise the
+/// count is the number of files. NO-FRAME.
+String paperPdfLine(List<LocalPaperFile> files, {int? pageCount}) {
+  final n = files.length == 1 && pageCount != null ? pageCount : files.length;
+  final size = paperSizeLabel(files.fold<int>(0, (a, f) => a + f.bytes));
+  return n > 1 ? '$n pages · $size' : size;
+}
+
 /// "Remind me" choices. NO-FRAME except "2 weeks before" (486:33719).
 const List<(List<int>, String)> kPaperRemindChoices = [
   ([30, 7], '30 and 7 days before'),

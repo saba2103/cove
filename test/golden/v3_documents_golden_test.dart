@@ -6,6 +6,7 @@ import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/v3/documents/documents_providers.dart';
+import 'package:cove/v3/documents/paper_file_store.dart';
 import 'package:cove/v3/documents/paper_lock.dart';
 import 'package:cove/v3/documents/paper_media.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
@@ -21,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../v3/time/time_sheets_harness.dart';
@@ -48,6 +50,8 @@ class DocumentsUnlocked extends PaperLockController {
 List<Override> documentsGoldenOverrides(
   V3MoreFixture f, {
   String viewerId = V3MoreFixture.youId,
+  String? filesMime,
+  PaperPdfRenderer? pdfRenderer,
 }) {
   final you = viewerId == V3MoreFixture.youId;
   return [
@@ -63,6 +67,10 @@ List<Override> documentsGoldenOverrides(
       ),
     ),
     paperLockProvider.overrideWith(DocumentsUnlocked.new),
+    // No PDF renderer unless a test injects one (pdfium is not in tests).
+    v3PaperPdfRendererProvider.overrideWithValue(pdfRenderer),
+    // V3.10f: pages decrypt to a drawn document photo.
+    v3PaperFileStoreProvider.overrideWithValue(_GoldenStore()),
     // Ancy's phone never holds Saba's private papers (they never sync).
     v3MorePapersProvider.overrideWithValue(
       AsyncData<List<LocalPaper>>([
@@ -80,10 +88,51 @@ List<Override> documentsGoldenOverrides(
     v3PaperVersionFilesProvider.overrideWith(
       (ref, id) => Stream.value([
         for (final file in f.paperFiles)
-          if (file.versionId == id) file,
+          if (file.versionId == id) filesMime == null ? file : file.copyWith(mime: filesMime),
       ]),
     ),
   ];
+}
+
+/// A photo of a page: white paper, a heading bar and lines of text.
+final Uint8List _pagePhoto = () {
+  final i = img.Image(width: 900, height: 1200);
+  img.fill(i, color: img.ColorRgb8(236, 234, 228));
+  img.fillRect(i, x1: 70, y1: 60, x2: 830, y2: 1140, color: img.ColorRgb8(255, 255, 255));
+  img.fillRect(i, x1: 130, y1: 130, x2: 560, y2: 175, color: img.ColorRgb8(40, 40, 40));
+  for (var y = 240; y < 1080; y += 52) {
+    img.fillRect(i, x1: 130, y1: y, x2: y % 3 == 0 ? 620 : 770, y2: y + 16, color: img.ColorRgb8(150, 150, 146));
+  }
+  return Uint8List.fromList(img.encodePng(i));
+}();
+
+class _GoldenStore implements PaperFileStore {
+  @override
+  Future<Uint8List> read(LocalPaperFile file, {required String homeId}) async => _pagePhoto;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A first page drawn by a fake PDF renderer.
+class _GoldenPdf extends PaperPdfRenderer {
+  const _GoldenPdf();
+  @override
+  Widget firstPage(Uint8List bytes, String id, Widget Function(Widget? page, int? pageCount) builder) =>
+      builder(Image.memory(_pagePhoto, fit: BoxFit.cover), 3);
+}
+
+/// Decodes the pictures on screen before the golden is taken.
+Future<void> _captureWithImages(WidgetTester tester, String path, Size size, double scale) async {
+  for (var round = 0; round < 3; round++) {
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
 }
 
 void main() {
@@ -111,6 +160,16 @@ void main() {
     'v3_documents_car_insurance_partner': (
       const V3PaperPage(paperId: 'paper_car_insurance'),
       documentsGoldenOverrides(today, viewerId: V3MoreFixture.ancyId),
+    ),
+    // V3.10f, no frame: a photo paper's pages on its page.
+    'v3_documents_paper_photo': (
+      const V3PaperPage(paperId: 'paper_car_insurance'),
+      documentsGoldenOverrides(today, filesMime: 'image/png'),
+    ),
+    // V3.10f, no frame: the PDF card with its first page.
+    'v3_documents_paper_pdf_preview': (
+      const V3PaperPage(paperId: 'paper_car_insurance'),
+      documentsGoldenOverrides(today, pdfRenderer: const _GoldenPdf()),
     ),
     // 486:36175
     'v3_documents_day_one': (const V3DocumentsPage(), documentsGoldenOverrides(V3MoreFixture.dayOne())),
@@ -142,6 +201,7 @@ void main() {
         widths: widths,
         overrides: overrides,
         clock: Clock.fixed(V3MoreFixture.now),
+        onCapture: e.key.startsWith('v3_documents_paper_') ? _captureWithImages : null,
       );
     });
   }

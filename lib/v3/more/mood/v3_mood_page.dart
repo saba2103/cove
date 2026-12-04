@@ -31,6 +31,7 @@ import '../v3_todo_page.dart' show V3StepCard;
 import 'mood_data.dart';
 import 'mood_files.dart';
 import 'mood_insights.dart';
+import '../../widgets/v3_photo_viewer.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
 import 'v3_mood_insights_page.dart';
@@ -76,6 +77,9 @@ class V3MoodPage extends ConsumerStatefulWidget {
     'v3_mood_voice_attachment',
   );
   static const ValueKey<String> playKey = ValueKey<String>('v3_mood_play');
+  static const ValueKey<String> photoOpenKey = ValueKey<String>(
+    'v3_mood_photo_open',
+  );
   static const ValueKey<String> removePhotoKey = ValueKey<String>(
     'v3_mood_remove_photo',
   );
@@ -1085,15 +1089,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
             key: V3MoodPage.photoAttachmentKey,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Semantics(
-                image: true,
-                label: 'Photo',
-                child: _Thumb(
-                  attachment: photo,
-                  vault: _vault,
-                  homeId: _homeId ?? '',
-                ),
-              ),
+              _Thumb(attachment: photo, vault: _vault, homeId: _homeId ?? ''),
               if (!readOnly)
                 _iconButton(
                   key: V3MoodPage.removePhotoKey,
@@ -1262,17 +1258,36 @@ class _ThumbState extends State<_Thumb> {
           excludeFromSemantics: true,
         ),
       );
-      if (bytes == null) return placeholder;
-      return CoveShape.clip(
-        V3Radius.iconPlate,
-        smoothing: V3Radius.smoothing,
-        Image.memory(
-          bytes,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
-          errorBuilder: (_, _, _) => placeholder,
+      // No photo on this phone (missing or cannot open): nothing to open.
+      if (bytes == null) {
+        return Semantics(image: true, label: 'Photo', child: placeholder);
+      }
+      // V3.10f: a tap opens it full screen, from the same bytes in memory.
+      void open() =>
+          unawaited(V3PhotoViewerPage.push(context, pages: [() => _bytes]));
+      return Semantics(
+        image: true,
+        button: true,
+        label: 'Photo',
+        onTap: open,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: V3MoodPage.photoOpenKey,
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: CoveShape.clip(
+            V3Radius.iconPlate,
+            smoothing: V3Radius.smoothing,
+            Image.memory(
+              bytes,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
+              errorBuilder: (_, _, _) => placeholder,
+            ),
+          ),
         ),
       );
     },

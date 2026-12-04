@@ -133,6 +133,12 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - **Add a paper.** Each "Take a photo" or "Pick a file" adds a page, listed as "Page N · PDF/Photo" with a remove button. A picked file's name suggests the paper name until you type one. "Just you" is the default (decision 5). "Runs out on" is optional. Closing with anything entered asks "Discard this?". In renew mode the sheet is "Add the new policy": pages and date only.
 - **Pickers.** `image_picker` (camera, 2,000 px, quality 85) deletes its cache copy; `file_picker` (PDF, JPG, PNG, `withData`) has its cache cleared right after reading.
 
+## Photo previews (V3.10f, no frame)
+- One full-screen viewer for every photo (`V3PhotoViewerPage`): Mood's photo and a photo paper's pages. Ink ground, Close top left (the back pattern), swipe down or Back closes, no share. Decrypted bytes stay in memory; nothing decrypted is written.
+- A paper's page previews its file in place: photos on a white card (strip with "Page N of M" and dots when several), a PDF as a card with its first page when a renderer is present (`pdfrx` is). The other phone keeps "The file is on <name>'s phone."
+- Decode at the size shown: the strip at the card's size, the viewer at twice the screen (room to zoom). Images are evicted when the page leaves.
+- App switcher: papers have no `FLAG_SECURE` (screenshots and the switcher are not blocked by the system). The previews hide themselves while the app is not resumed (`V3HiddenWhenAway`); on Android the switcher snapshot is not guaranteed to catch that frame. The Documents lock (relock after 2 minutes away) still gates every view.
+
 ## Profile and settings (V3.8i, frame 486:11950)
 - **One page in v3.** `V3ProfilePage` (`lib/v3/more/profile/`) replaces the v2 `ProfileScreen` everywhere v3 opens settings: the photo on More, the "Profile and settings" row, the Home header and the Time page. The v2 `ProfileScreen` stays for the v2 app (flag off), where "Try the new Cove" lives.
 - **Head.** Photo (72, radius 14, grey like every v3 photo), name, and "At home with <partner> since <MMM yyyy>" from the active home's `createdAt`. With nobody invited: "At home since <MMM yyyy>".

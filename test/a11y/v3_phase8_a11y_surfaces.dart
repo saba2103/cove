@@ -282,6 +282,8 @@ List<Override> documentsGoldenOverrides(
       ),
     ),
     paperLockProvider.overrideWith(() => V3A11yLock(lock)),
+    // No PDF renderer unless a test injects one (pdfium is not in tests).
+    v3PaperPdfRendererProvider.overrideWithValue(null),
     v3MorePapersProvider.overrideWithValue(
       AsyncData<List<LocalPaper>>([
         for (final p in f.papers)

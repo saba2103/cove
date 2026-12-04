@@ -13,7 +13,16 @@ import 'v3_icons.dart';
 class V3BackButton extends StatelessWidget {
   final VoidCallback onTap;
 
-  const V3BackButton({super.key, required this.onTap});
+  /// "Close" and a light icon on the full-screen photo (`V3.10f`).
+  final String label;
+  final Color color;
+
+  const V3BackButton({
+    super.key,
+    required this.onTap,
+    this.label = 'Back',
+    this.color = V3Colors.ink,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +34,7 @@ class V3BackButton extends StatelessWidget {
       button: true,
       enabled: true,
       onTap: onTap,
-      label: 'Back',
+      label: label,
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
@@ -44,7 +53,7 @@ class V3BackButton extends StatelessWidget {
                   child: V3Icons.of(
                     V3IconKey.chevronLeft,
                     size: V3Size.fabIcon,
-                    color: V3Colors.ink,
+                    color: color,
                     excludeFromSemantics: true,
                   ),
                 ),

@@ -7,6 +7,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-beta.2] — Unreleased (Phase 10: review fixes after beta 1)
 
 ### Fixed
+- **Phase 10 (`V3.10f`): photo previews for Mood and papers (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Tapping the photo on a Mood entry opens it full screen on ink: fitted, pinch or double tap to zoom, drag to pan, Close at the top left, swipe down or Back to close. No share button. The screen reader says "Photo, full screen" and "Close". A photo stays on the phone it was added on, so on the other phone there is still nothing to open.
+    - A paper's page shows its file on the page. A photo paper shows the picture on a white card; several pages swipe, with "Page 1 of 3" and dots; a tap opens the same full-screen viewer with the paper's name as its title, on the page shown. While it decrypts a still picture mark shows; a file that fails to open says "Can't open this file" with Try again.
+    - A PDF paper shows a card: "Policy PDF", "3 pages · 704 KB", "Tap to open", and its first page; a tap opens the PDF viewer as before. Ancy's phone keeps "The file is on Saba's phone." and a paper with no file keeps its empty state.
+    - Previews appear only after the Documents lock opens, and are hidden while the app is away (the app switcher).
+    - NO-FRAME: the full-screen photo, the photo strip, the PDF card and its size words. Wording for Ancy.
+  - *Under the Hood*:
+    - `V3PhotoViewerPage` (`lib/v3/widgets/v3_photo_viewer.dart`): `PageView` of `InteractiveViewer`s; pan only when zoomed so one finger swipes pages or closes; double tap zooms 2.5x at the tap (at once under Reduce Motion); fade route. `V3HiddenWhenAway` keeps the picture mounted but unpainted when the app is not resumed. `V3BackButton` takes `label` and `color`.
+    - Decode size: `v3PhotoDecodeBox` + `v3PhotoProvider` (`ResizeImage`, fit, no upscaling). The strip decodes at the card's size, the viewer at twice the screen; images are evicted when their page leaves. A 12 MP (4000 x 3000) picture was decoded at 48 MB in the old viewer; now about 2.8 MB in the strip and 14 MB in the viewer on a 393 wide, 2.75x phone. The old PDF/History viewer decodes photos the same way.
+    - Bytes are decrypted with the existing `PaperFileStore.read` / `MoodFileVault.read` into memory and shared by the strip and the viewer for the page's life; nothing is written. The PDF first page comes from `pdfrx` (already in the app) via `v3PaperPdfRendererProvider` (`PdfDocumentRefData`, in memory); tests inject a fake or null.
+    - Tests: `test/v3/v3_photo_viewer_test.dart`, the `V3.10f` group in `test/v3/v3_documents_pages_test.dart`, two Mood tests in `test/v3/v3_mood_test.dart`, `test/v3/v3_phase10f_privacy_test.dart` (no log/report call, no disk write or share in the preview code) and the Phase 9 log grep now covers the viewer. Goldens `v3_documents_paper_photo`, `v3_documents_paper_pdf_preview` at 320 and 393 (1x and 2x); `v3_documents_car_insurance` updated for the card.
+
 - **Phase 10 (`V3.10a`): one bottom bar, and the status bar area (`Dec 5, 2026`)**:
   - *Outcome*:
     - Exactly one bottom bar on every frame. Opening, closing or swiping back from Profile, Habits, Loans, Savings, Accounts, the celebrations and every other page with a bar no longer shows two bars; the bar stays still and keeps the page's place selected. Tapping a place from a pushed page still goes there. Pages opened from Home with no bar look as before.

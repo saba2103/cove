@@ -39,10 +39,12 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:cove/v3/widgets/v3_photo_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'v3_photo_viewer_test.dart' show v3TestPng;
 
 const String _home = V3MoreFixture.homeId;
 const String _you = V3MoreFixture.youId;
@@ -109,9 +111,10 @@ class _FakeMedia implements V3MoodMedia {
   final played = <String>[];
   final _done = StreamController<void>.broadcast();
 
+  List<int> photoBytes = List<int>.filled(16, 7);
+
   @override
-  Future<List<int>?> photo({required bool camera}) async =>
-      List<int>.filled(16, 7);
+  Future<List<int>?> photo({required bool camera}) async => photoBytes;
 
   @override
   Future<bool> startRecording(String path) async {
@@ -695,6 +698,56 @@ void main() {
       expect(await h.attachments(), isEmpty);
       await _tap(tester, find.text('Undo'));
       expect((await h.attachments()).single.id, a.id);
+    });
+
+    // V3.10f item 1: a tap on the photo opens it full screen, from memory.
+    _testPage('a tap on the photo opens it full screen; Close comes back', (
+      tester,
+    ) async {
+      final h = await _Harness.create();
+      h.media.photoBytes = v3TestPng(400, 300);
+      final handle = tester.ensureSemantics();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.photoKey));
+      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _settleFiles(tester);
+      final before = h.files.listSync(recursive: true).length;
+      final scratch = h.scratch.existsSync()
+          ? h.scratch.listSync(recursive: true).length
+          : 0;
+      await _tap(tester, find.byKey(V3MoodPage.photoOpenKey));
+      await _settleFiles(tester);
+      expect(find.byKey(V3PhotoViewerPage.pageKey), findsOneWidget);
+      expect(find.bySemanticsLabel('Photo, full screen'), findsOneWidget);
+      expect(find.bySemanticsLabel('Close'), findsOneWidget);
+      expect(find.byKey(V3PhotoViewerPage.errorKey), findsNothing);
+      // Nothing decrypted was written: no new file, no scratch copy.
+      expect(h.files.listSync(recursive: true).length, before);
+      expect(
+        h.scratch.existsSync() ? h.scratch.listSync(recursive: true).length : 0,
+        scratch,
+      );
+      await _tap(tester, find.byKey(V3PhotoViewerPage.closeKey));
+      expect(find.byKey(V3PhotoViewerPage.pageKey), findsNothing);
+      expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
+      handle.dispose();
+    });
+
+    // A photo that is not on this phone (gone after a restore): nothing to
+    // open, as before.
+    _testPage('a photo missing from this phone does not open', (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.photoKey));
+      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _settleFiles(tester);
+      final a = (await h.attachments()).single;
+      File('${h.files.path}/${a.localPath}').deleteSync();
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, h);
+      await _settleFiles(tester);
+      expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
+      expect(find.byKey(V3MoodPage.photoOpenKey), findsNothing);
     });
 
     _testPage('a voice note: record, play, delete', (tester) async {
