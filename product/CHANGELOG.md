@@ -90,6 +90,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - The three artwork-missing lines (SIP 486:25574, Add a paper 486:33795, New routine 486:31760) now say `ARTWORK MISSING:` without the `PHASE 9` prefix. The grep test in `test/v3/v3_remaining_illustrations_test.dart` now fails on any "phase 9" in `lib/` and on an `ARTWORK MISSING` line without its frame id.
     - Stale notes fixed: Accounts and cards Day one doc ("zero illustrations"), `product/MORE_V3.md` (picture places, the Categories row, the way back to v2) and `product/design_system_v3.md`. `product/MORE_V3.md` gains a Phase 9 summary.
     - `flutter analyze` 0 issues and `dart fix` had nothing to apply. No v2 screen or provider removed.
+- **Phase 9 (`V3.9i`): hardening (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Money, Income, Loans, Savings, Accounts and cards and Time Day one: the picture and headline sit where the frames put them (32 under the page title). Time was 16 higher than its frame, the others 4.
+    - The screen reader says "Step 01: …" on every Day one step. Home, Income and Spends used to say "01, …".
+    - Checked: every picture screen opens in a release build with no placeholder and no error. At 320 by 568 with 200% text, nothing is cut off and the first step or main button can be scrolled to and tapped. The pictures are never read aloud, and nothing moves when Reduce motion is on.
+  - *Under the Hood*:
+    - `V3Illustration.debugReleaseBuildOverride` (test only) runs whole screens as a release build. `test/v3/v3_phase9_hardening_test.dart` walks 25 picture screens and every `V3Art` name used in `lib/`. It also checks reading order, 320 by 568 at 200%, and Reduce motion.
+    - `test/v3/v3_phase9_privacy_tone_test.dart`: no string added in Phase 9 uses a banned word. Phase 9 added no log call, and no log call in the Mood, papers, export, backup or Delete everything code names a private field.
+    - `test/v3/v3_phase9_release_data_test.dart`: on a copy of the lived-in v20 phone (V3.8m), the way back to v2 and forward again changes no row, and Delete everything empties every table and folder.
+    - `test/performance/v3_phase9_perf_test.dart` (desktop) and `integration_test/v3_phase9_perf_test.dart` (device, run with `--keep-app-running`): Savings day one, Welcome and Fund full open. No pre-cache was added: on a phone the SVG is parsed in an isolate, and on desktop the art is drawn by the second frame.
 
 
 ## [3.0.0-alpha.8] — 2026-12-04

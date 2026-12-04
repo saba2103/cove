@@ -348,7 +348,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
         controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: topPad,
-        headerGap: V3Space.pickerSectionTop,
+        headerGap: V3Space.xl,
         bottomBar: widget.hasBottomNav ? bottomNav : null,
         header: Semantics(
           sortKey: const OrdinalSortKey(1.0),
@@ -1270,7 +1270,7 @@ class _V3IncomeDayOneStepCard extends StatelessWidget {
             ],
           );
 
-    final spoken = '$stepNumber, $title. $subtitle';
+    final spoken = 'Step $stepNumber: $title. $subtitle';
     if (onTap == null) {
       return Semantics(
         container: true,

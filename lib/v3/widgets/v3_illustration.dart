@@ -34,6 +34,12 @@ class V3Illustration extends StatefulWidget {
 
   static final Expando<Set<String>> _manifestCache = Expando<Set<String>>();
 
+  /// Test hook: when set, every [V3Illustration] without its own
+  /// [isReleaseBuildOverride] behaves as in that build mode, so a test can
+  /// walk whole screens as a release build would (V3.9i).
+  @visibleForTesting
+  static bool? debugReleaseBuildOverride;
+
   /// Artwork name, one of the `V3Art` constants (e.g. `V3Art.welcome`).
   final String name;
 
@@ -191,7 +197,9 @@ class _V3IllustrationState extends State<V3Illustration> {
   Widget build(BuildContext context) {
     final effectiveWidth = widget.width ?? widget.size;
     final effectiveHeight = widget.height ?? widget.size;
-    final isRelease = widget.isReleaseBuildOverride ?? kReleaseMode;
+    final isRelease = widget.isReleaseBuildOverride ??
+        V3Illustration.debugReleaseBuildOverride ??
+        kReleaseMode;
 
     if ((_loading || _manifestFailed) && _loadedAssets == null) {
       return SizedBox(width: effectiveWidth, height: effectiveHeight);

@@ -531,7 +531,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         controller: _scrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: topPad,
-        headerGap: V3Space.pickerSectionTop,
+        headerGap: V3Space.xl,
         bottomBar: _bottomBar(hostContext),
         header: _sorted(1.0, const V3PageHeader(title: 'Savings')),
         body: _sorted(

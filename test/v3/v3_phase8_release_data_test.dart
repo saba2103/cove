@@ -21,7 +21,7 @@ String _iso(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// A v20 home as it is lived in: about nine months of v2 data.
-void _seedV20Home(dynamic raw) {
+void seedV20Home(dynamic raw) {
   void ins(String sql, List<Object?> args) => raw.execute(sql, args);
   final made = DateTime(2026, 2, 1, 21);
 
@@ -185,7 +185,7 @@ void _seedV20Home(dynamic raw) {
   );
 }
 
-List<String> _tables(dynamic raw) => [
+List<String> v20Tables(dynamic raw) => [
       for (final r in raw.select(
         "SELECT name FROM sqlite_master WHERE type='table' "
         "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%' ORDER BY name;",
@@ -205,8 +205,8 @@ void main() {
 
     final schema = await verifier.schemaAt(20);
     final raw = schema.rawDatabase as dynamic;
-    _seedV20Home(raw);
-    final tables = _tables(raw);
+    seedV20Home(raw);
+    final tables = v20Tables(raw);
     final before = <String, List<Map<String, Object?>>>{
       for (final t in tables)
         t: [

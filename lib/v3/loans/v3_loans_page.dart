@@ -390,7 +390,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
         controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: topPad,
-        headerGap: V3Space.pickerSectionTop,
+        headerGap: V3Space.xl,
         bottomBar: bottomBar,
         header: Semantics(
           sortKey: const OrdinalSortKey(1.0),

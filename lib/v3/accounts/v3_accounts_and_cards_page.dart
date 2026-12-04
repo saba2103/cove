@@ -465,7 +465,7 @@ class _V3AccountsAndCardsPageState
         controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: dayOneTopPad,
-        headerGap: V3Space.pickerSectionTop + V3Space.xxs,
+        headerGap: V3Space.xl,
         bottomBar: bottomBar,
         header: Semantics(
           sortKey: const OrdinalSortKey(1.0),

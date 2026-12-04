@@ -43,41 +43,41 @@ import 'time/habits_harness.dart';
 import 'time/routines_harness.dart';
 import 'time/time_page_harness.dart';
 
-class _Page {
+class DayOnePage {
   final String art;
   final String headline;
   final Widget Function() page;
   final List<Override> Function() overrides;
   final DateTime? now;
-  const _Page(this.art, this.headline, this.page, this.overrides, [this.now]);
+  const DayOnePage(this.art, this.headline, this.page, this.overrides, [this.now]);
 }
 
-final List<_Page> _dayOnes = [
-  _Page(V3Art.money, 'One look at your month', () => const V3MoneyPage(hasBottomNav: false),
+final List<DayOnePage> dayOnePages = [
+  DayOnePage(V3Art.money, 'One look at your month', () => const V3MoneyPage(hasBottomNav: false),
       () => V3MoneyFixtures.dayOne().providerOverrides(), V3MoneyFixtures.dayOne().now),
-  _Page(V3Art.income, 'Your pay plans the month', () => const V3IncomePage(),
+  DayOnePage(V3Art.income, 'Your pay plans the month', () => const V3IncomePage(),
       () => V3IncomeFixtures.dayOne().providerOverrides(), V3IncomeFixtures.dayOne().now),
-  _Page(V3Art.spends, 'Nothing spent yet. Three steps and Cove keeps count for both of you.', () => const V3SpendsPage(),
+  DayOnePage(V3Art.spends, 'Nothing spent yet. Three steps and Cove keeps count for both of you.', () => const V3SpendsPage(),
       () => V3SpendFixtures.dayOne().providerOverrides(), V3SpendFixtures.dayOne().now),
-  _Page(V3Art.bills, 'Every bill, never late', () => const V3BillsPage(hasBottomNav: false),
+  DayOnePage(V3Art.bills, 'Every bill, never late', () => const V3BillsPage(hasBottomNav: false),
       () => V3CommitmentFixtures.dayOne().providerOverrides(), V3CommitmentFixtures.dayOne().now),
-  _Page(V3Art.loans, 'See the day you’re loan-free', () => const V3LoansPage(hasBottomNav: false),
+  DayOnePage(V3Art.loans, 'See the day you’re loan-free', () => const V3LoansPage(hasBottomNav: false),
       () => V3CommitmentFixtures.dayOne().providerOverrides(), V3CommitmentFixtures.dayOne().now),
-  _Page(V3Art.savings, 'Watch it grow', () => const V3SavingsPage(),
+  DayOnePage(V3Art.savings, 'Watch it grow', () => const V3SavingsPage(),
       () => V3SavingsFixtures.dayOne().providerOverrides(), V3SavingsFixtures.dayOne().now),
-  _Page(V3Art.time, 'Your time, together', () => const V3TimePage(),
+  DayOnePage(V3Art.time, 'Your time, together', () => const V3TimePage(),
       () => timePageOverrides(sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()))),
-  _Page(V3Art.routines, 'Jobs at home, shared fairly', () => const V3RoutinesPage(hasBottomNav: false),
+  DayOnePage(V3Art.routines, 'Jobs at home, shared fairly', () => const V3RoutinesPage(hasBottomNav: false),
       () => routinesOverrides(sources: const V3TimeSources())),
-  _Page(V3Art.habits, 'Small things, every day', () => const V3HabitsPage(hasBottomNav: false),
+  DayOnePage(V3Art.habits, 'Small things, every day', () => const V3HabitsPage(hasBottomNav: false),
       () => habitsOverrides(sources: const V3TimeSources())),
-  _Page(V3Art.todo, 'Nothing to do. Nice.', () => const V3TodoPage(),
+  DayOnePage(V3Art.todo, 'Nothing to do. Nice.', () => const V3TodoPage(),
       () => todoGoldenOverrides(V3MoreFixture.dayOne()), V3MoreFixture.now),
-  _Page(V3Art.mood, 'How was today?', () => const V3MoodPage(),
+  DayOnePage(V3Art.mood, 'How was today?', () => const V3MoodPage(),
       () => moodGoldenOverrides(const []), V3MoreFixture.now),
-  _Page(V3Art.documents, 'Papers, safe and findable', () => const V3DocumentsPage(),
+  DayOnePage(V3Art.documents, 'Papers, safe and findable', () => const V3DocumentsPage(),
       () => documentsGoldenOverrides(V3MoreFixture.dayOne()), V3MoreFixture.now),
-  _Page(V3Art.accounts, 'Know what goes out', () => const V3AccountsAndCardsPage(),
+  DayOnePage(V3Art.accounts, 'Know what goes out', () => const V3AccountsAndCardsPage(),
       () => V3AccountFixtures.dayOne().providerOverrides(), V3AccountFixtures.dayOne().now),
 ];
 
@@ -134,7 +134,7 @@ void main() {
   });
 
   group('Day one pages show their illustration', () {
-    for (final p in _dayOnes) {
+    for (final p in dayOnePages) {
       testWidgets('${p.art}: at 140, decorative, no line icon in its place', (
         tester,
       ) async {

@@ -312,3 +312,7 @@ void main() {
     });
   });
 }
+
+/// V3.9i: the Home day one overrides, shared with the release walk.
+List<Override> homeDayOneShellOverrides(V3MoneyFixture fixture) =>
+    _buildHomeShellOverrides(fixture, includePopulatedWidgets: false);

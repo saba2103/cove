@@ -264,7 +264,7 @@ class _V3HomeDayOneStepCard extends StatelessWidget {
     return V3WidgetCard(
       variant: V3CardVariant.paper,
       padding: const EdgeInsets.all(V3Space.md),
-      semanticLabel: '$stepNumber, $title. $subtitle',
+      semanticLabel: 'Step $stepNumber: $title. $subtitle',
       onTap: onTap,
       child: ExcludeSemantics(child: innerContent),
     );

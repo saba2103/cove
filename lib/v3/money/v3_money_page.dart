@@ -376,7 +376,7 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
         controller: _effectiveScrollController,
         hasBottomNav: widget.hasBottomNav,
         topPadding: topPad,
-        headerGap: V3Space.pickerSectionTop,
+        headerGap: V3Space.xl,
         bottomBar: bottomBar,
         header: Semantics(
           sortKey: const OrdinalSortKey(1.0),

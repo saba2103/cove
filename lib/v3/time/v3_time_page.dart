@@ -273,7 +273,7 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
           key: V3TimePage.pageKey,
           controller: widget.scrollController,
           topPadding: topPad,
-          headerGap: dayOne ? V3Space.md : V3Space.pickerGap,
+          headerGap: dayOne ? V3Space.xl : V3Space.pickerGap,
           header: _sorted(1.0, _header(context, day, dayOne: dayOne)),
           body: body,
         );
