@@ -174,22 +174,60 @@ class V3Scaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: backgroundColor,
-      body: bottomBar == null
-          ? content
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  child: RepaintBoundary(child: content),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: bottomBar!,
-                ),
-              ],
-            ),
+      body: V3StatusBarBackdrop(
+        color: backgroundColor,
+        child: bottomBar == null
+            ? content
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(child: RepaintBoundary(child: content)),
+                  Positioned(left: 0, right: 0, bottom: 0, child: bottomBar!),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// Fills the strip behind the phone's status bar with the page's own
+/// background, above the scrolling content (V3.10a, finding 3), so a
+/// scrolled page never shows through the clock and icons. Every v3 page
+/// gets it through [V3Scaffold]; a page with its own `Scaffold` wraps its
+/// body in it. The strip is as tall as the top inset (0 with none), takes
+/// the taps meant for what it hides and is not read out; the header below it does not move.
+class V3StatusBarBackdrop extends StatelessWidget {
+  static const ValueKey<String> stripKey = ValueKey<String>(
+    'v3_status_bar_backdrop',
+  );
+
+  final Color color;
+  final Widget child;
+
+  const V3StatusBarBackdrop({
+    super.key,
+    required this.color,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: top,
+          // Hidden content under the strip cannot be tapped.
+          child: AbsorbPointer(
+            child: ColoredBox(key: stripKey, color: color),
+          ),
+        ),
+      ],
     );
   }
 }

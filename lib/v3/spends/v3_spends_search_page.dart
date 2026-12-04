@@ -449,26 +449,29 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
     final scaffold = Scaffold(
       key: V3SpendsSearchPage.pageKey,
       backgroundColor: V3Colors.bg,
-      body: widget.hasBottomNav
-          ? Stack(
-              fit: StackFit.expand,
-              children: [
-                bodyContent,
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Builder(
-                    builder: (navContext) => V3Nav(
-                      selected: V3NavPlace.money,
-                      onSelect: (place) => _handleNavSelect(navContext, place),
-                      onAdd: () => _handleNavAdd(navContext),
+      body: V3StatusBarBackdrop(
+        color: V3Colors.bg,
+        child: widget.hasBottomNav
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  bodyContent,
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Builder(
+                      builder: (navContext) => V3Nav(
+                        selected: V3NavPlace.money,
+                        onSelect: (place) => _handleNavSelect(navContext, place),
+                        onAdd: () => _handleNavAdd(navContext),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            )
-          : bodyContent,
+                ],
+              )
+            : bodyContent,
+      ),
     );
 
     if (V3ToastHost.maybeOf(context) != null) {

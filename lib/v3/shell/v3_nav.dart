@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,8 @@ import '../../core/widgets/cove_max_width.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_icons.dart';
+
+part 'v3_nav_host.dart';
 
 /// Fixed destinations in [V3Nav] (`486:7996` inside `Components` `486:7974`).
 enum V3NavPlace {
@@ -44,7 +47,7 @@ enum V3NavPlace {
 ///   to [V3Colors.paper].
 /// - **Motion**: `200ms` ([V3Motion.navIndicator], [V3Motion.easing]) glide
 ///   between places; snaps immediately with zero animation under Reduce Motion.
-class V3Nav extends StatelessWidget {
+class V3Nav extends StatefulWidget {
   static const ValueKey<String> barKey = ValueKey<String>('v3_nav_bar');
   static const ValueKey<String> indicatorKey =
       ValueKey<String>('v3_nav_indicator');
@@ -65,6 +68,80 @@ class V3Nav extends StatelessWidget {
   final bool includeMargins;
 
   const V3Nav({
+    super.key,
+    required this.selected,
+    required this.onSelect,
+    required this.onAdd,
+    this.includeMargins = true,
+  });
+
+  @override
+  State<V3Nav> createState() => _V3NavState();
+}
+
+/// One bar on screen (V3.10a). Under a [V3NavHost] every [V3Nav] is a claim
+/// for its route: at rest only the top claim draws; while one bar page slides
+/// over another the host draws the bar above the Navigator instead, so it
+/// never slides, doubles or flashes. Without a host it draws as before.
+class _V3NavState extends State<V3Nav> implements V3NavClaim {
+  V3NavHostController? _host;
+  ModalRoute<Object?>? _route;
+
+  @override
+  ModalRoute<Object?>? get route => _route;
+
+  @override
+  V3NavPlace get selected => widget.selected;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final host = V3NavHost.maybeOf(context);
+    final route = ModalRoute.of(context);
+    if (!identical(host, _host) || !identical(route, _route)) {
+      _host?.removeClaim(this);
+      _host = host;
+      _route = route;
+      if (route != null) host?.addClaim(this);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant V3Nav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) _host?.claimChanged();
+  }
+
+  @override
+  void dispose() {
+    _host?.removeClaim(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = _V3NavBody(
+      selected: widget.selected,
+      onSelect: widget.onSelect,
+      onAdd: widget.onAdd,
+      includeMargins: widget.includeMargins,
+    );
+    final host = _host;
+    final visible = host == null || host.drawsInRoute(this);
+    // Offstage keeps the bar's state, and when shown paints it exactly as
+    // before (no extra layer); when hidden it takes no taps and is not read.
+    return Offstage(offstage: !visible, child: bar);
+  }
+}
+
+/// The bar itself: pill, indicator and Add circle.
+class _V3NavBody extends StatelessWidget {
+  final V3NavPlace selected;
+  final ValueChanged<V3NavPlace> onSelect;
+  final VoidCallback onAdd;
+  final bool includeMargins;
+
+  const _V3NavBody({
     super.key,
     required this.selected,
     required this.onSelect,

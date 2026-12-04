@@ -41,6 +41,14 @@ export 'v3_shell_flag.dart';
 /// v2 module that does not have its own top-level v3 tab yet (such as
 /// Commitments, Lists, Habits, or Routines), [v2OverrideChild] renders that
 /// screen inside the root route so detail bottom sheets stay anchored cleanly.
+/// The app's one [V3NavHostController] (V3.10a): `CoveApp` gives it to the
+/// Navigator as an observer and wraps the Navigator in a [V3NavHost].
+final v3NavHostControllerProvider = Provider<V3NavHostController>((ref) {
+  final controller = V3NavHostController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
 class V3Shell extends ConsumerStatefulWidget {
   static const ValueKey<String> shellKey = ValueKey<String>('v3_shell');
 

@@ -43,6 +43,7 @@ import 'sync/key_management/pairing_crypto.dart';
 import 'sync/pending_delete_service.dart';
 import 'sync/providers/active_home_provider.dart';
 import 'sync/providers/cove_sync_providers.dart';
+import 'v3/shell/v3_shell.dart' show V3NavHost, v3NavHostControllerProvider;
 import 'v3/shell/v3_shell_flag.dart';
 import 'v3/more/mood/mood_providers.dart' show tidyMoodFiles, v3MoodFileVaultProvider;
 
@@ -222,6 +223,7 @@ class CoveApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final isV3Shell = ref.watch(v3ShellProvider);
+    final navHost = ref.watch(v3NavHostControllerProvider);
     final urlTheme = Uri.base.queryParameters['theme'];
     final effectiveTheme = isV3Shell
         ? ThemeMode.light
@@ -277,9 +279,15 @@ class CoveApp extends ConsumerWidget {
       theme: CoveTheme.lightTheme,
       darkTheme: CoveTheme.darkTheme,
       themeMode: effectiveTheme,
+      // V3.10a: one bottom bar. The host sees every route and draws the bar
+      // above the Navigator while one bar page slides over another.
+      navigatorObservers: [navHost],
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: CoveTheme.overlayStyleFor(Theme.of(context).brightness),
-        child: child ?? const SizedBox.shrink(),
+        child: V3NavHost(
+          controller: navHost,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: resolveScreen(),
     );

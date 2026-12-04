@@ -4,6 +4,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.0.0-beta.2] — Unreleased (Phase 10: review fixes after beta 1)
+
+### Fixed
+- **Phase 10 (`V3.10a`): one bottom bar, and the status bar area (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Exactly one bottom bar on every frame. Opening, closing or swiping back from Profile, Habits, Loans, Savings, Accounts, the celebrations and every other page with a bar no longer shows two bars; the bar stays still and keeps the page's place selected. Tapping a place from a pushed page still goes there. Pages opened from Home with no bar look as before.
+    - The strip behind the phone's status bar is the screen's own grey, so a scrolled page no longer shows under the clock and icons. Content under the strip cannot be tapped. The page header does not move.
+  - *Under the Hood*:
+    - `V3NavHost` + `V3NavHostController` (`lib/v3/shell/v3_nav_host.dart`, a part of `v3_nav.dart`): a `NavigatorObserver` that sits above the Navigator (`MaterialApp.builder` and `navigatorObservers` in `lib/main.dart`). Every `V3Nav` is a claim for its route. At rest the top claim draws in its own route (sheets still cover it, reading order unchanged); while a bar route slides over or off another bar route, the host draws the bar above the Navigator and the in-route bars are hidden (`Offstage`: kept, not painted, no taps, not read). No page changed; there is no per-page flag.
+    - `V3StatusBarBackdrop` (`lib/v3/widgets/v3_scaffold.dart`): a strip as tall as the top inset in the scaffold's background colour, above the content. Every `V3Scaffold` has it; Spends search (its own `Scaffold`) wraps its body in it.
+    - Guards: `test/v3/v3_one_bar_test.dart` lists every file in `lib/v3` that builds a bar (fails when `grep` finds one that is not listed) and walks each of the 42 pages over the shell's bar (push, pop, swipe back; with and without Reduce Motion), failing by page name if any frame shows other than one bar. `test/v3/v3_status_bar_test.dart` scrolls every v3 screen under a 40 dp top inset and reads the strip's pixels; the golden pages also at 24 and 0 dp. Goldens `v3_status_bar_*_scrolled.393dp.light.png` (Home, Money, Spends, Loans, Profile).
+
 ## [3.0.0-beta.1] — 2026-12-04
 
 ### Release Summary — `v3-beta.1` (`3.0.0-beta.1+11`, Phase 9: Carry-overs and hardening)
