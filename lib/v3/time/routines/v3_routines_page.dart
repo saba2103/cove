@@ -10,6 +10,7 @@ import '../../bills/v3_bill_sheets.dart' show openEditBill;
 import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
 import '../asks/ask_providers.dart' show v3AsksNowProvider;
 import '../calendar/calendar_header.dart' show calendarBottomNav;
@@ -42,6 +43,9 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> emptyAddKey = ValueKey<String>(
     'v3_routines_empty_add',
+  );
+  static const ValueKey<String> dayOneHandOverKey = ValueKey<String>(
+    'v3_routines_day_one_hand_over',
   );
   static const ValueKey<String> loadingKey = ValueKey<String>(
     'v3_routines_loading',
@@ -136,6 +140,18 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
     final asks = ref.watch(v3AsksNowProvider);
     final now = timeSheetNow(ref);
     final today = civilDate(now.zone.toWall(now.instant));
+    final RoutinesPageData? data = sources.hasValue && !sources.hasError
+        ? computeRoutinesPage(
+            sources: sources.value!,
+            people: people,
+            today: today,
+            now: now.instant,
+            filter: _filter,
+            asks: asks,
+          )
+        : null;
+    // Day one (486:35973) only while there are no routines at all.
+    final dayOne = data != null && data.isEmpty;
 
     final header = _sorted(
       1,
@@ -150,20 +166,23 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
                 onTap: () => Navigator.of(context).maybePop(),
               ),
               const Spacer(),
-              Transform.translate(
-                offset: const Offset(V3Space.xs, 0),
-                child: V3HeaderIconButton.add(
-                  key: V3RoutinesPage.addKey,
-                  semanticLabel: 'Add a routine',
-                  onTap: () => _add(context),
+              if (!dayOne)
+                Transform.translate(
+                  offset: const Offset(V3Space.xs, 0),
+                  child: V3HeaderIconButton.add(
+                    key: V3RoutinesPage.addKey,
+                    semanticLabel: 'Add a routine',
+                    onTap: () => _add(context),
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: V3Space.sm),
-          const V3PageHeader(
+          V3PageHeader(
             title: 'Routines',
-            subtitle: 'Jobs at home. One owner each, from noticing to done.',
+            subtitle: dayOne
+                ? null
+                : 'Jobs at home. One owner each, from noticing to done.',
           ),
         ],
       ),
@@ -177,22 +196,21 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
         key: V3RoutinesPage.errorKey,
         style: V3Text.secondary.copyWith(color: V3Colors.graphite),
       );
-    } else if (!sources.hasValue) {
+    } else if (data == null) {
       content = const SizedBox(
         key: V3RoutinesPage.loadingKey,
         height: V3Size.rowHeight,
       );
     } else {
-      final data = computeRoutinesPage(
-        sources: sources.value!,
-        people: people,
-        today: today,
-        now: now.instant,
-        filter: _filter,
-        asks: asks,
-      );
       content = data.isEmpty
-          ? _Empty(onAdd: () => _add(context))
+          ? _DayOne(
+              onAdd: () => _add(context),
+              onHandOver: () => _toastHost(context)?.show(
+                const CoveToastEntry(
+                  message: 'Add a routine first, then hand it over',
+                ),
+              ),
+            )
           : _body(context, data, people);
       final bought = ref.watch(v3TimeBoughtProvider);
       content = Column(
@@ -461,31 +479,35 @@ class _Row extends StatelessWidget {
 /// The words start 58dp in (486:31291 rows).
 const double _kTimeColumn = V3Space.xl + V3Space.lg + V3Space.xxs;
 
-/// No routines yet: one calm line and the add button.
-// NO-FRAME: the Routines empty page (copy from the prototype's Routines day
-// one, wave4.js).
-class _Empty extends StatelessWidget {
+/// Day one (486:35973): no routines yet.
+class _DayOne extends StatelessWidget {
   final VoidCallback onAdd;
-  const _Empty({required this.onAdd});
+  final VoidCallback onHandOver;
+  const _DayOne({required this.onAdd, required this.onHandOver});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => V3DayOneBody(
     key: V3RoutinesPage.emptyKey,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(height: V3Size.hairline, color: V3Colors.ink),
-      const SizedBox(height: V3Space.lg),
-      Text(
-        'Dinner, laundry, the plants.',
-        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-      ),
-      const SizedBox(height: V3Space.lg),
-      V3Button.primary(
+    // PHASE 9: the routines illustration (486:35973).
+    picture: V3IconKey.repeat,
+    headline: 'Jobs at home, shared fairly',
+    line:
+        'One owner each, from noticing to done. Only the owner gets the reminder.',
+    steps: [
+      V3DayOneStep(
         key: V3RoutinesPage.emptyAddKey,
-        label: 'Add a routine',
-        expand: true,
-        onPressed: onAdd,
+        icon: V3IconKey.repeat,
+        title: 'Add a routine',
+        subtitle: 'Dinner, laundry, the plants.',
+        onTap: onAdd,
+      ),
+      // The prototype's step: nothing to hand over yet, so a toast says so.
+      V3DayOneStep(
+        key: V3RoutinesPage.dayOneHandOverKey,
+        icon: V3IconKey.user,
+        title: 'Hand one over',
+        subtitle: 'Just tonight, or from now on.',
+        onTap: onHandOver,
       ),
     ],
   );

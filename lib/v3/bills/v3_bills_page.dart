@@ -28,6 +28,7 @@ import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_bill_sheets.dart';
 
@@ -490,16 +491,35 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
           container: true,
           explicitChildNodes: true,
           child: Builder(
-            builder: (bodyContext) => _V3BillsDayOneBody(
+            builder: (bodyContext) => V3DayOneBody(
               key: V3BillsPage.dayOneBodyKey,
-              onTapAddMonthlyBill: () => _handleOpenAddBill(
-                bodyContext,
-                kind: CommitmentKind.bill,
-              ),
-              onTapAddSubscription: () => _handleOpenAddBill(
-                bodyContext,
-                kind: CommitmentKind.subscription,
-              ),
+              // PHASE 9: the bills illustration (486:35777).
+              picture: V3IconKey.doc,
+              headline: 'Every bill, never late',
+              line: 'Add them once. Cove reminds you before each one.',
+              note: 'Bills stay out of your spends budget.',
+              steps: [
+                V3DayOneStep(
+                  key: V3BillsPage.dayOneStepKey(1),
+                  icon: V3IconKey.doc,
+                  title: 'Add a monthly bill',
+                  subtitle: 'Rent, the cook, house help, Wi-Fi.',
+                  onTap: () => _handleOpenAddBill(
+                    bodyContext,
+                    kind: CommitmentKind.bill,
+                  ),
+                ),
+                V3DayOneStep(
+                  key: V3BillsPage.dayOneStepKey(2),
+                  icon: V3IconKey.repeat,
+                  title: 'Add a subscription',
+                  subtitle: 'Netflix, Spotify, the gym.',
+                  onTap: () => _handleOpenAddBill(
+                    bodyContext,
+                    kind: CommitmentKind.subscription,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -2137,182 +2157,3 @@ class _V3YearlySetAsideProgressBar extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// 7. DAY-ONE EMPTY VIEW (`wave4.js:13` & `Figma 486:35677`)
-// =============================================================================
-
-/// Day-one onboarding body for [V3BillsPage] (`wave4.js:13` + `486:35677` Money
-/// day-one pattern).
-///
-/// Omitted artwork slots (`V3.4c` item 7 & Phase 4 Decision — zero illustration
-/// artwork):
-/// - `Illustration · bills` (`140×140dp` / [V3Size.illustrationMedium] above
-///   `"Every bill, never late"`) is intentionally omitted.
-/// - Step isometric icons (`icon1/bill`, `icon1/subscription`) are replaced by
-///   v3 line icons ([V3Icons]) inside `48×48dp` `mist` `r12` plates.
-class _V3BillsDayOneBody extends StatelessWidget {
-  final VoidCallback onTapAddMonthlyBill;
-  final VoidCallback onTapAddSubscription;
-
-  const _V3BillsDayOneBody({
-    super.key,
-    required this.onTapAddMonthlyBill,
-    required this.onTapAddSubscription,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Every bill, never late',
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.navPadding),
-        Text(
-          'Add them once. Cove reminds you before each one.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pickerSectionTop),
-        Semantics(
-          header: true,
-          child: Text(
-            'START HERE',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        _V3BillsDayOneStepCard(
-          key: V3BillsPage.dayOneStepKey(1),
-          icon: V3IconKey.doc,
-          title: 'Add a monthly bill',
-          subtitle: 'Rent, the cook, house help, Wi-Fi.',
-          stepNumber: '01',
-          onTap: onTapAddMonthlyBill,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3BillsDayOneStepCard(
-          key: V3BillsPage.dayOneStepKey(2),
-          icon: V3IconKey.repeat,
-          title: 'Add a subscription',
-          subtitle: 'Netflix, Spotify, the gym.',
-          stepNumber: '02',
-          onTap: onTapAddSubscription,
-        ),
-        const SizedBox(height: V3Space.pickerGap),
-        Text(
-          'Bills stay out of your spends budget.',
-          style: V3Text.small.copyWith(color: V3Colors.midText),
-        ),
-      ],
-    );
-  }
-}
-
-class _V3BillsDayOneStepCard extends StatelessWidget {
-  final V3IconKey icon;
-  final String title;
-  final String subtitle;
-  final String stepNumber;
-  final VoidCallback onTap;
-
-  const _V3BillsDayOneStepCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.stepNumber,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final iconBox = Container(
-      width: V3Size.primaryIcon,
-      height: V3Size.primaryIcon,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.mist,
-        smoothing: V3Radius.smoothing,
-      ),
-      child: Center(
-        child: V3Icons.of(
-          icon,
-          size: V3Size.fabIcon,
-          color: V3Colors.ink,
-          excludeFromSemantics: true,
-        ),
-      ),
-    );
-
-    final stepBadge = Text(
-      stepNumber,
-      style: V3Text.monoSmall.copyWith(
-        fontWeight: FontWeight.w400,
-        color: V3Colors.midText,
-      ),
-    );
-
-    final Widget inner;
-    if (textScale > 1.35) {
-      inner = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              iconBox,
-              const Spacer(),
-              stepBadge,
-            ],
-          ),
-          const SizedBox(height: V3Space.sm),
-          Text(
-            title,
-            style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-          ),
-          const SizedBox(height: V3Space.xxs),
-          Text(
-            subtitle,
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
-          ),
-        ],
-      );
-    } else {
-      inner = Row(
-        children: [
-          iconBox,
-          const SizedBox(width: V3Space.cardPadding),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                ),
-                const SizedBox(height: V3Space.xxs),
-                Text(
-                  subtitle,
-                  style: V3Text.small.copyWith(color: V3Colors.graphite),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: V3Space.sm),
-          stepBadge,
-        ],
-      );
-    }
-
-    return V3WidgetCard(
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.all(V3Space.cardPadding),
-      semanticLabel: 'Step $stepNumber: $title. $subtitle',
-      onTap: onTap,
-      child: ExcludeSemantics(child: inner),
-    );
-  }
-}

@@ -528,6 +528,31 @@ class HomeController {
     );
   }
 
+  /// Joiner, before asking to join (V3.8k): reads who invited and to which
+  /// home for an open 6-digit code, so the joiner can say yes or not now.
+  /// Sends no join request; a bad or expired code throws the same message
+  /// [submitPairingJoinRequest] does.
+  Future<PairingCodeLookupResult> previewPairingCode(String rawCode) async {
+    final code = rawCode.replaceAll(RegExp(r'\s+'), '').trim();
+    if (code.length != 6 || int.tryParse(code) == null) {
+      throw const FormatException('Pairing code must be 6 digits.');
+    }
+    final relay = _pairingRelay;
+    if (relay == null) {
+      throw StateError('Authentication service is not connected.');
+    }
+    final lookup = await relay.lookupPairingCode(
+      code: code,
+      callerUserId: _currentUserId(fallback: 'local_joiner'),
+    );
+    if (lookup == null || lookup.status != 'open') {
+      throw StateError(
+        'Invalid or expired 6-digit code. Please check your partner\'s screen.',
+      );
+    }
+    return lookup;
+  }
+
   /// Joiner step 1 (`17-invite-and-keys.md` §1 step 2–3):
   /// Generates a fresh X25519 keypair via `sodium.crypto.box.keyPair()`,
   /// submits a `pairing_requests` row for [rawCode], and derives the two

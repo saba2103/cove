@@ -21,7 +21,7 @@ import 'package:cove/sync/crypto/sodium_crypto_service.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
-import 'package:cove/sync/key_management/pairing_qr_view.dart';
+import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
@@ -912,11 +912,11 @@ void main() {
         expect(find.byType(V3Illustration), findsNothing);
         expect(find.byType(V3PrimaryIcon), findsNothing);
 
-        // Tap Card 2 ("Invite Ancy") -> opens PairingQrView sheet!
+        // Tap Card 2 ("Invite Ancy") -> opens the v3 invite page (V3.8k).
         await tester.tap(find.byKey(V3HomeDayOneBody.stepInviteKey));
         await tester.pumpAndSettle();
-        expect(find.byType(PairingQrView), findsOneWidget);
-        Navigator.of(tester.element(find.byType(PairingQrView))).pop();
+        expect(find.byType(V3InviteScreen), findsOneWidget);
+        Navigator.of(tester.element(find.byType(V3InviteScreen))).pop();
         await tester.pumpAndSettle();
 
         // Tap Card 3 ("Add your first plan") -> opens V3AddSheetFrame wrapping AddFlow!

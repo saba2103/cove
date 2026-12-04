@@ -24,6 +24,7 @@ import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_all_loans_page.dart';
 import 'v3_loan_page.dart';
@@ -379,7 +380,10 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
           )
         : null;
 
-    final isDayOne = !overview.hasRunningLoans;
+    // Day one only while there are no loans at all: closed loans are data,
+    // so the page never falls back to Day one over them (V3.8k).
+    final isDayOne =
+        !overview.hasRunningLoans && overview.closedLoans.isEmpty;
     if (isDayOne) {
       return V3Scaffold(
         key: V3LoansPage.pageKey,
@@ -1935,12 +1939,8 @@ class _V3LoanComingUpRow extends StatelessWidget {
 
 /// Day-one onboarding body for [V3LoansPage] (`Figma 486:35826` + `wave4.js:15–16`).
 ///
-/// Omitted artwork slots (`V3.4e` item 9 & Phase 4 Decision — zero illustration
-/// artwork):
-/// - `Illustration · loans` (`140×140dp` / [V3Size.illustrationMedium] at
-///   `486:35838` above `"See the day you’re loan-free"`) is intentionally omitted.
-/// - Step isometric icons (`icon1/loan` `486:35853`, `icon1/spend` `486:35859`)
-///   are replaced by v3 line icons ([V3Icons]) inside `48×48dp` `mist` `r12` plates.
+/// V3.8k: the picture place (`486:35838`) and the step icons hold v3 line
+/// icons until Phase 9 ships the art.
 class V3LoansDayOneBody extends StatelessWidget {
   final VoidCallback onTapAddBankLoan;
   final VoidCallback onTapAddCardEmi;
@@ -1952,158 +1952,28 @@ class V3LoansDayOneBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'See the day you’re loan-free',
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.navPadding),
-        Text(
-          'Add each loan once: the EMI and how many are left. Cove works out the rest.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pickerSectionTop),
-        Semantics(
-          header: true,
-          child: Text(
-            'START HERE',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        _V3LoansDayOneStepCard(
-          key: V3LoansPage.dayOneStepKey(1),
-          icon: V3IconKey.bank,
-          title: 'Add a bank loan',
-          subtitle: 'Car, home, personal, education.',
-          stepNumber: '01',
-          onTap: onTapAddBankLoan,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3LoansDayOneStepCard(
-          key: V3LoansPage.dayOneStepKey(2),
-          icon: V3IconKey.card,
-          title: 'Add a card EMI',
-          subtitle: 'Phones, laptops, no-cost EMIs.',
-          stepNumber: '02',
-          onTap: onTapAddCardEmi,
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        Text(
-          'No account numbers. Ever.',
-          style: V3Text.small.copyWith(color: V3Colors.midText),
-        ),
-      ],
-    );
-  }
-}
-
-class _V3LoansDayOneStepCard extends StatelessWidget {
-  final V3IconKey icon;
-  final String title;
-  final String subtitle;
-  final String stepNumber;
-  final VoidCallback onTap;
-
-  const _V3LoansDayOneStepCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.stepNumber,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final iconBox = Container(
-      width: V3Size.primaryIcon,
-      height: V3Size.primaryIcon,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.mist,
-        smoothing: V3Radius.smoothing,
+  Widget build(BuildContext context) => V3DayOneBody(
+    // PHASE 9: the loans illustration (486:35826).
+    picture: V3IconKey.bank,
+    headline: 'See the day you’re loan-free',
+    line:
+        'Add each loan once: the EMI and how many are left. Cove works out the rest.',
+    note: 'No account numbers. Ever.',
+    steps: [
+      V3DayOneStep(
+        key: V3LoansPage.dayOneStepKey(1),
+        icon: V3IconKey.bank,
+        title: 'Add a bank loan',
+        subtitle: 'Car, home, personal, education.',
+        onTap: onTapAddBankLoan,
       ),
-      child: Center(
-        child: V3Icons.of(
-          icon,
-          size: V3Size.fabIcon,
-          color: V3Colors.ink,
-          excludeFromSemantics: true,
-        ),
+      V3DayOneStep(
+        key: V3LoansPage.dayOneStepKey(2),
+        icon: V3IconKey.card,
+        title: 'Add a card EMI',
+        subtitle: 'Phones, laptops, no-cost EMIs.',
+        onTap: onTapAddCardEmi,
       ),
-    );
-
-    final stepBadge = Text(
-      stepNumber,
-      style: V3Text.monoSmall.copyWith(
-        fontWeight: FontWeight.w400,
-        color: V3Colors.midText,
-      ),
-    );
-
-    final Widget inner;
-    if (textScale > 1.35) {
-      inner = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              iconBox,
-              const Spacer(),
-              stepBadge,
-            ],
-          ),
-          const SizedBox(height: V3Space.sm),
-          Text(
-            title,
-            style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-          ),
-          const SizedBox(height: V3Space.xxs),
-          Text(
-            subtitle,
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
-          ),
-        ],
-      );
-    } else {
-      inner = Row(
-        children: [
-          iconBox,
-          const SizedBox(width: V3Space.cardPadding),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                ),
-                const SizedBox(height: V3Space.xxs),
-                Text(
-                  subtitle,
-                  style: V3Text.small.copyWith(color: V3Colors.graphite),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: V3Space.sm),
-          stepBadge,
-        ],
-      );
-    }
-
-    return V3WidgetCard(
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.all(V3Space.cardPadding),
-      semanticLabel: 'Step $stepNumber: $title. $subtitle',
-      onTap: onTap,
-      child: ExcludeSemantics(child: inner),
-    );
-  }
+    ],
+  );
 }

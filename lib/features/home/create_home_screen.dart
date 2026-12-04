@@ -10,7 +10,12 @@ import '../../sync/key_management/pairing_qr_view.dart';
 import 'home_controller.dart';
 
 class CreateHomeScreen extends ConsumerStatefulWidget {
-  const CreateHomeScreen({super.key});
+  /// When set (v3, V3.8k), the invite after creating the home is this page
+  /// instead of the v2 pairing card; `onDone` leaves onboarding.
+  final Widget Function(PairingPayload payload, VoidCallback onDone)?
+  inviteBuilder;
+
+  const CreateHomeScreen({super.key, this.inviteBuilder});
 
   @override
   ConsumerState<CreateHomeScreen> createState() => _CreateHomeScreenState();
@@ -91,6 +96,12 @@ class _CreateHomeScreenState extends ConsumerState<CreateHomeScreen> {
     final cv = context.cv;
 
     // If already created, display the pairing QR code directly
+    if (_createdPayload != null && widget.inviteBuilder != null) {
+      return widget.inviteBuilder!(
+        _createdPayload!,
+        () => Navigator.of(context).popUntil((route) => route.isFirst),
+      );
+    }
     if (_createdPayload != null) {
       return Scaffold(
         backgroundColor: cv.surfaceCanvas,

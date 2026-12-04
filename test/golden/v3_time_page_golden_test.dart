@@ -24,7 +24,7 @@ void main() {
     );
   });
 
-  testWidgets('2. Time, day one (no frame) at 320/411/840 (1x + 2x)', (
+  testWidgets('2. Time, day one (486:35924) at 320/411/840 (1x + 2x)', (
     tester,
   ) async {
     await v3ScreenGoldenMatrix(

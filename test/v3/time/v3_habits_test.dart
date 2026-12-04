@@ -665,15 +665,17 @@ void main() {
   });
 
   group('states', () {
-    testWidgets('day one: one calm line and Start a habit', (tester) async {
+    testWidgets('day one (486:36024): headline, line, two rows', (tester) async {
       await _pump(tester, sources: const V3TimeSources());
-      expect(find.byKey(V3HabitsPage.emptyKey), findsOneWidget);
+      expect(find.byKey(V3HabitsPage.dayOneKey), findsOneWidget);
+      expect(find.text('Small things, every day'), findsOneWidget);
+      expect(find.byKey(V3HabitsPage.dayOneWithKey), findsOneWidget);
       expect(
         find.text('Start one. Cove counts the streak, and one miss is fine.'),
         findsOneWidget,
       );
       expect(find.text('Start a habit'), findsOneWidget);
-      expect(_text('0 habits'), findsOneWidget);
+      expect(_text('0 habits'), findsNothing);
     });
 
     testWidgets('one habit', (tester) async {

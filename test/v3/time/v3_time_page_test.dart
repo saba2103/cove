@@ -319,7 +319,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('day one: icon, one sentence, three starter cards', (
+    testWidgets('day one (486:35924): picture, headline, three numbered rows', (
       tester,
     ) async {
       await _pump(
@@ -329,9 +329,14 @@ void main() {
         ),
       );
       expect(find.byKey(V3TimePage.dayOneKey), findsOneWidget);
-      expect(find.text('Your days, side by side'), findsOneWidget);
+      expect(find.text('Your time, together'), findsOneWidget);
+      expect(
+        find.text('Plans, routines and habits in one place, for both of you.'),
+        findsOneWidget,
+      );
+      expect(find.text('START HERE'), findsOneWidget);
       expect(find.text('Add a plan'), findsOneWidget);
-      expect(find.text('Set up a routine'), findsOneWidget);
+      expect(find.text('Set up routines'), findsOneWidget);
       expect(find.text('Start a habit'), findsOneWidget);
       expect(find.text('NEXT UP'), findsNothing);
     });

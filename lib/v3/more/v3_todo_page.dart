@@ -19,11 +19,14 @@ import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'todo_data.dart';
 import 'todo_providers.dart';
 import 'v3_add_todo_sheet.dart';
 import 'v3_todo_sheets.dart';
+
+export '../widgets/v3_day_one.dart' show V3StepCard;
 
 /// Cove v3 **To-do** page (`V3.8c`; Figma `486:33064` General, `486:33108`
 /// Goa packing, `486:36075` day one). It replaces the v2 Lists screen when
@@ -1151,97 +1154,4 @@ class _V3TodoDayOne extends StatelessWidget {
       ),
     ],
   );
-}
-
-/// A day-one start row (the Accounts and cards step card, V3.5e).
-/// A numbered "START HERE" card of a Day one page (To-do 486:36075, Mood
-/// 486:36124).
-class V3StepCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String step;
-  final VoidCallback onTap;
-
-  /// The line icon in the illustration's place (Phase 9 ships the art).
-  final V3IconKey icon;
-
-  const V3StepCard({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.step,
-    required this.onTap,
-    this.icon = V3IconKey.tasks,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final stacked = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
-    // PHASE 9: small to-do illustration in place of this line icon.
-    final plate = Container(
-      width: V3Size.primaryIcon,
-      height: V3Size.primaryIcon,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.mist,
-        smoothing: V3Radius.smoothing,
-      ),
-      alignment: Alignment.center,
-      child: V3Icons.of(
-        icon,
-        size: V3Size.fabIcon,
-        color: V3Colors.ink,
-        excludeFromSemantics: true,
-      ),
-    );
-    final badge = Text(
-      step,
-      style: V3Text.monoSmall.copyWith(
-        fontWeight: FontWeight.w400,
-        color: V3Colors.midText,
-      ),
-    );
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
-        const SizedBox(height: V3Space.xxs),
-        V3InlineMonoText(
-          text: subtitle,
-          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-          monoStyle: V3Text.monoSmall.copyWith(
-            fontWeight: FontWeight.w400,
-            color: V3Colors.graphite,
-          ),
-        ),
-      ],
-    );
-    return V3WidgetCard(
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.all(V3Space.md),
-      semanticLabel: 'Step $step: $title. $subtitle',
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: stacked
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [plate, const Spacer(), badge]),
-                  const SizedBox(height: V3Space.sm),
-                  words,
-                ],
-              )
-            : Row(
-                children: [
-                  plate,
-                  const SizedBox(width: V3Space.cardPadding),
-                  Expanded(child: words),
-                  const SizedBox(width: V3Space.sm),
-                  badge,
-                ],
-              ),
-      ),
-    );
-  }
 }

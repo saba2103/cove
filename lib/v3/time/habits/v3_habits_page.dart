@@ -12,6 +12,8 @@ import '../../more/mood/v3_mood_page.dart';
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../home/v3_home_actions.dart' show openV3PairingInvite;
+import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
 import '../calendar/calendar_day_data.dart';
 import '../calendar/calendar_header.dart' show calendarBottomNav, showV3WhoMenu;
@@ -60,6 +62,12 @@ class V3HabitsPage extends ConsumerStatefulWidget {
     'v3_habits_end_of_day',
   );
   static const ValueKey<String> emptyKey = ValueKey<String>('v3_habits_empty');
+  static const ValueKey<String> dayOneKey = ValueKey<String>(
+    'v3_habits_day_one',
+  );
+  static const ValueKey<String> dayOneWithKey = ValueKey<String>(
+    'v3_habits_day_one_with',
+  );
   static const ValueKey<String> emptyAddKey = ValueKey<String>(
     'v3_habits_empty_add',
   );
@@ -208,6 +216,8 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
       );
     }
     final data = src == null ? null : _data;
+    // Day one (486:36024) only while the home has no habits at all.
+    final dayOne = !sources.hasError && src != null && src.habits.isEmpty;
 
     final count = data?.habitCount ?? 0;
     final digits = V3Text.small.copyWith(color: V3Colors.graphite);
@@ -234,21 +244,24 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: V3Space.xs),
-                V3HabitMonoText(
-                  '$count ${count == 1 ? 'habit' : 'habits'}',
-                  key: V3HabitsPage.countKey,
-                  style: digits,
-                ),
+                if (!dayOne) ...[
+                  const SizedBox(height: V3Space.xs),
+                  V3HabitMonoText(
+                    '$count ${count == 1 ? 'habit' : 'habits'}',
+                    key: V3HabitsPage.countKey,
+                    style: digits,
+                  ),
+                ],
               ],
             ),
           ),
-          V3HeaderIconButton.add(
-            key: V3HabitsPage.addKey,
-            semanticLabel: 'Add a habit',
-            onTap: () => unawaited(openAddHabit(context)),
-          ),
-          if (partner != null)
+          if (!dayOne)
+            V3HeaderIconButton.add(
+              key: V3HabitsPage.addKey,
+              semanticLabel: 'Add a habit',
+              onTap: () => unawaited(openAddHabit(context)),
+            ),
+          if (partner != null && !dayOne)
             _PersonPill(
               key: V3HabitsPage.personKey,
               anchorKey: _pillKey,
@@ -272,6 +285,19 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
       );
     } else if (data == null) {
       content = const SizedBox(height: V3Size.rowHeight);
+    } else if (dayOne) {
+      final name = people.partnerName?.trim();
+      content = _DayOne(
+        withTitle: name != null && name.isNotEmpty && name != 'Partner'
+            ? 'Do it with $name'
+            : 'Do it with your partner',
+        onAdd: () => unawaited(openAddHabit(context)),
+        // With a partner, a habit you share starts in the form; without
+        // one, the invite comes first (prototype `go|invite`).
+        onWith: partner != null
+            ? () => unawaited(openAddHabit(context))
+            : () => unawaited(openV3PairingInvite(context, ref)),
+      );
     } else if (data.isEmpty) {
       content = _Empty(onAdd: () => unawaited(openAddHabit(context)));
     } else {
@@ -1001,9 +1027,45 @@ class _PersonPill extends ConsumerWidget {
   }
 }
 
-/// No habits yet: one calm line and Start a habit.
-// NO-FRAME: the Habits day one page (copy from the prototype's Habits day
-// one, wave4.js).
+/// Day one (486:36024): no habits in the home yet.
+class _DayOne extends StatelessWidget {
+  final String withTitle;
+  final VoidCallback onAdd;
+  final VoidCallback onWith;
+  const _DayOne({
+    required this.withTitle,
+    required this.onAdd,
+    required this.onWith,
+  });
+
+  @override
+  Widget build(BuildContext context) => V3DayOneBody(
+    key: V3HabitsPage.dayOneKey,
+    // PHASE 9: the habits illustration (486:36024).
+    picture: V3IconKey.flame,
+    headline: 'Small things, every day',
+    line: 'Start one. Cove counts the streak, and one miss is fine.',
+    steps: [
+      V3DayOneStep(
+        key: V3HabitsPage.emptyAddKey,
+        icon: V3IconKey.flame,
+        title: 'Start a habit',
+        subtitle: 'A walk, reading, cooking at home.',
+        onTap: onAdd,
+      ),
+      V3DayOneStep(
+        key: V3HabitsPage.dayOneWithKey,
+        icon: V3IconKey.user,
+        title: withTitle,
+        subtitle: 'Keep each other going.',
+        onTap: onWith,
+      ),
+    ],
+  );
+}
+
+/// The person shown has no habits while the other one does.
+// NO-FRAME: one person's empty Habits list (the old day one line).
 class _Empty extends StatelessWidget {
   final VoidCallback onAdd;
   const _Empty({required this.onAdd});

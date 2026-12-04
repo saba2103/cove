@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8k`): Day one pages and Joining (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Bills, Loans, Time, Routines and Habits each have their Day one page from the new frames: a picture, a headline, one line, "START HERE" and numbered rows that open the real add flows. Day one shows only while the tab is empty and never comes back over your records (Loans with only closed loans now shows the loans, not Day one).
+    - Opening Cove for the first time shows "Welcome to Cove" with "Start our home" and "I have an invite". Inviting shows "Bring Ancy in" with the QR and the 6-digit code. On Ancy's phone, she sees who invited her and "Join Home" with "Join Saba" or "Not now". Once let in, "Ancy is in".
+    - Every problem while joining says what happened in plain words: a bad or expired code, no connection, or a declined request.
+  - *Under the Hood*:
+    - `lib/v3/widgets/v3_day_one.dart` (`V3DayOneBody`, `V3DayOneStep`; `V3StepCard` moved here and re-exported from `v3_todo_page.dart`). Bills, Loans, Time, Routines and Habits use it; their private step cards are gone.
+    - `lib/v3/joining/`: `v3_welcome_screen.dart`, `v3_invite_screen.dart` (v2 `PairingQrView` behaviour), `v3_join_screen.dart` (v2 `JoinHomeScreen` behaviour plus the accept step), `v3_joined_screen.dart`, `v3_join_layout.dart`, `join_problem.dart`. `AuthGate` shows the Welcome page behind the v3 flag; `openV3PairingInvite` pushes the v3 invite; `CreateHomeScreen` takes an optional `inviteBuilder`. `HomeController.previewPairingCode` reads an open code's inviter without sending a join request.
+    - Tests: `test/v3/v3_day_one_pages_test.dart` (each Day one only on an empty tab, never over data, rows open the right flows), `test/v3/v3_joining_test.dart` (the flow end to end on fixtures, expired invite, no connection, declined, joined, 200% text, 320 wide, reading order, "The Nest" nowhere in `lib/`), `test/golden/v3_day_one_joining_golden_test.dart` (the nine frames at 393 and 320, 1x and 2x).
+
 - **Phase 8 (`V3.8j`): Export and Delete everything (`Dec 4, 2026`)**:
   - *Outcome*:
     - Export, under Your data, makes one .zip of plain CSV files (spends, bills and EMIs, bill payments, income, savings, to-dos, plans, and a list of papers) for this month, this year or everything. You choose where to save it; Cove sends it nowhere. Mood is never in it.

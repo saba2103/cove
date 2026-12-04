@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets/cove_sheet.dart';
 import '../../core/widgets/cove_undo_toast.dart';
 import '../../features/app_shell.dart';
 import '../../features/calendar/calendar_screen.dart';
@@ -16,7 +15,7 @@ import '../../features/notifications/notification_controller.dart';
 import '../../features/notifications/notification_copy.dart';
 import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
-import '../../sync/key_management/pairing_qr_view.dart';
+import '../joining/v3_invite_screen.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../bills/v3_bills_page.dart';
 import '../commitments/v3_did_you_pay_sheet.dart';
@@ -366,9 +365,11 @@ Future<void> openV3PairingInvite(BuildContext context, WidgetRef ref) async {
       final homeController = ref.read(homeControllerProvider);
       final payload = await homeController.getPairingPayload(activeHomeId);
       if (payload != null && context.mounted) {
-        await CoveSheet.show<void>(
-          context: context,
-          builder: (_) => PairingQrView(payload: payload),
+        // V3.8k: the v3 invite page (486:35379), same pairing behaviour.
+        await V3InviteScreen.push(
+          context,
+          payload: payload,
+          onOpenMoney: () => AppShell.maybeNavigateTo(context, 'money'),
         );
         homeController.pairingCodeRevision.value++;
         return;

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/cove_splash_screen.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../v3/joining/v3_welcome_screen.dart';
+import '../../v3/shell/v3_shell_flag.dart';
 import '../app_shell.dart';
 import '../home/missing_home_key_screen.dart';
 import '../home/onboarding_choice_screen.dart';
@@ -32,6 +34,10 @@ class AuthGate extends ConsumerWidget {
         return homesAsync.when(
           data: (homes) {
             if (homes.isEmpty) {
+              // V3.8k: the v3 first-open page behind the v3 flag.
+              if (ref.watch(v3ShellProvider)) {
+                return const V3WelcomeScreen(key: ValueKey('onboarding_v3'));
+              }
               return const OnboardingChoiceScreen(key: ValueKey('onboarding'));
             }
 

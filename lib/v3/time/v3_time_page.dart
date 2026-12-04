@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/shape/cove_shape.dart';
 import '../more/profile/v3_profile_page.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_free_strip.dart';
@@ -12,6 +11,7 @@ import '../home/home_headline.dart' show homeClockNowProvider;
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'time_format.dart';
 import 'time_occurrences.dart' show isoDate;
@@ -19,6 +19,7 @@ import 'time_page_data.dart';
 import 'asks/v3_ask_card.dart';
 import 'time_page_providers.dart';
 import 'calendar/v3_calendar_day_page.dart';
+import 'routines/v3_routine_form.dart';
 import 'routines/v3_routines_page.dart';
 import 'habits/v3_habit_form.dart';
 import 'habits/v3_habit_sticks_page.dart';
@@ -240,7 +241,9 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
     child: child,
   );
 
-  Widget _header(BuildContext context, DateTime today) {
+  Widget _header(BuildContext context, DateTime today, {bool dayOne = false}) {
+    // Day one (486:35924) shows the title alone.
+    if (dayOne) return const V3PageHeader(title: 'Time');
     final viewer = ref.watch(v3HomeHeaderProvider).viewer;
     return V3PageHeader(
       title: 'Time',
@@ -261,13 +264,17 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
     final fallbackDay = DateTime.utc(now.year, now.month, now.day);
     final topPad = V3Scaffold.topPaddingFor(context);
 
-    Widget scaffold({required DateTime day, required Widget body}) =>
+    Widget scaffold({
+      required DateTime day,
+      required Widget body,
+      bool dayOne = false,
+    }) =>
         V3Scaffold(
           key: V3TimePage.pageKey,
           controller: widget.scrollController,
           topPadding: topPad,
-          headerGap: V3Space.pickerGap,
-          header: _sorted(1.0, _header(context, day)),
+          headerGap: dayOne ? V3Space.md : V3Space.pickerGap,
+          header: _sorted(1.0, _header(context, day, dayOne: dayOne)),
           body: body,
         );
 
@@ -295,12 +302,13 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
         if (data.isDayOne) {
           return scaffold(
             day: data.today,
+            dayOne: true,
             body: _sorted(
               2.0,
               V3TimeDayOneBody(
                 key: V3TimePage.dayOneKey,
                 onAddPlan: () => _addPlan(context),
-                onAddRoutine: () => _openRoutines(context),
+                onAddRoutine: () => unawaited(V3RoutineForm.show(context)),
                 onStartHabit: () => unawaited(V3HabitForm.show(context)),
               ),
             ),
@@ -890,9 +898,7 @@ class V3TimeDoors extends StatelessWidget {
   }
 }
 
-/// Day one: nothing planned, no routines, no habits.
-// NO-FRAME: Time day one (built from the Savings day-one pattern 486:35875;
-// copy from the prototype's Time day one).
+/// Day one (486:35924): nothing planned, no routines, no habits.
 class V3TimeDayOneBody extends StatelessWidget {
   final VoidCallback onAddPlan;
   final VoidCallback onAddRoutine;
@@ -906,121 +912,33 @@ class V3TimeDayOneBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        V3Icons.of(
-          V3IconKey.clock,
-          size: V3Size.primaryIcon,
-          color: V3Colors.ink,
-          excludeFromSemantics: true,
-        ),
-        const SizedBox(height: V3Space.md),
-        Text(
-          'Your days, side by side',
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.navPadding),
-        Text(
-          'Plans, routines and habits for both of you. Start with one.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pickerSectionTop),
-        _StarterCard(
-          key: V3TimePage.dayOneCardKey(1),
-          icon: V3IconKey.calendar,
-          title: 'Add a plan',
-          subtitle: 'Dinner, a call, a trip',
-          onTap: onAddPlan,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _StarterCard(
-          key: V3TimePage.dayOneCardKey(2),
-          icon: V3IconKey.repeat,
-          title: 'Set up a routine',
-          subtitle: 'Jobs at home, one owner each',
-          onTap: onAddRoutine,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _StarterCard(
-          key: V3TimePage.dayOneCardKey(3),
-          icon: V3IconKey.flame,
-          title: 'Start a habit',
-          subtitle: 'Small, every day',
-          onTap: onStartHabit,
-        ),
-      ],
-    );
-  }
-}
-
-class _StarterCard extends StatelessWidget {
-  final V3IconKey icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _StarterCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final iconBox = Container(
-      width: V3Size.primaryIcon,
-      height: V3Size.primaryIcon,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.mist,
-        smoothing: V3Radius.smoothing,
+  Widget build(BuildContext context) => V3DayOneBody(
+    // PHASE 9: the time illustration (486:35924).
+    picture: V3IconKey.calendar,
+    headline: 'Your time, together',
+    line: 'Plans, routines and habits in one place, for both of you.',
+    steps: [
+      V3DayOneStep(
+        key: V3TimePage.dayOneCardKey(1),
+        icon: V3IconKey.calendar,
+        title: 'Add a plan',
+        subtitle: 'Dinner, a call, a trip.',
+        onTap: onAddPlan,
       ),
-      child: Center(
-        child: V3Icons.of(
-          icon,
-          size: V3Size.fabIcon,
-          color: V3Colors.ink,
-          excludeFromSemantics: true,
-        ),
+      V3DayOneStep(
+        key: V3TimePage.dayOneCardKey(2),
+        icon: V3IconKey.repeat,
+        title: 'Set up routines',
+        subtitle: 'Jobs at home, one owner each.',
+        onTap: onAddRoutine,
       ),
-    );
-    final texts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
-        const SizedBox(height: V3Space.xxs),
-        Text(subtitle, style: V3Text.small.copyWith(color: V3Colors.graphite)),
-      ],
-    );
-    final scaled = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
-    return V3WidgetCard(
-      padding: const EdgeInsets.all(V3Space.md),
-      semanticLabel: '$title. $subtitle',
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: scaled
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  iconBox,
-                  const SizedBox(height: V3Space.sm),
-                  texts,
-                ],
-              )
-            : Row(
-                children: [
-                  iconBox,
-                  const SizedBox(width: V3Space.cardPadding),
-                  Expanded(child: texts),
-                ],
-              ),
+      V3DayOneStep(
+        key: V3TimePage.dayOneCardKey(3),
+        icon: V3IconKey.flame,
+        title: 'Start a habit',
+        subtitle: 'Something small, every day.',
+        onTap: onStartHabit,
       ),
-    );
-  }
+    ],
+  );
 }
