@@ -16,9 +16,8 @@ import 'spend_providers.dart';
 ///
 /// - Sections matching the frame (`486:14224`):
 ///   1. `WHO`: `Everyone`, `You`, `<Partner>` (solo homes omit partner).
-///   2. `CATEGORY`: `All`, the eight canonical v3 categories in the frame's
-///      order (`[V3SpendCategory.filterOrder]`), followed by any unmapped
-///      categories ordered by spend count descending.
+///   2. `CATEGORY`: `All`, then [v3PickerCategoriesProvider] (`V3.9g`: the
+///      one category list, hidden categories left out).
 ///   3. `PAID WITH`: `Any`, `UPI`, `Cash`, `Card`, `Bank transfer` (plus any
 ///      legacy custom stored methods).
 ///   4. `MONTH`: offered months (`<= currentMonth`) + `Any month`.
@@ -117,7 +116,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
     final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-    final categories = ref.watch(v3FilterCategoriesProvider);
+    final categories = ref.watch(v3PickerCategoriesProvider);
     final paymentOptions = ref.watch(v3FilterPaymentOptionsProvider);
     final monthItems = ref.watch(v3MonthPickerItemsProvider);
     final header = ref.watch(v3HomeHeaderProvider);

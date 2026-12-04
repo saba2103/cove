@@ -1251,8 +1251,10 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
   Widget build(BuildContext context) {
     final parsedMonth = parseSpendMonthKey(_targetMonth);
     final monthName = fullSpendMonthName(parsedMonth.month);
-    final categories =
-        ref.watch(v3BudgetSetupCategoriesForMonthProvider(_targetMonth));
+    final categories = visibleV3Categories(
+      ref.watch(v3CategoriesProvider),
+      keep: _draftCategories.keys,
+    );
     final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);
     final lastMonthShortcut = resolveLastMonthBudgetShortcut(
       month: _targetMonth,

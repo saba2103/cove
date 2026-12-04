@@ -59,7 +59,7 @@ class V3SpendStep1Draft {
 /// 2. Single-row horizontal scrolling category chips with each category's
 ///    colour dot (`8×8dp` `r2` squircle), selected chip outlined (`paper` +
 ///    `1.5dp` `ink`), defaulting to `'Groceries'` (`spends.js:248`), covering
-///    every category via [v3SpendCategoriesProvider] (the eight v3 categories
+///    every category via [v3PickerCategoriesProvider] (the eight v3 categories
 ///    in the frame's order first, then all others by spend count).
 /// 3. Single live note line under the amount from `V3.2b` ([resolveAddSpendHint]):
 ///    category over-budget (`burnt`, wins when both apply), month over-budget
@@ -502,7 +502,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = ref.watch(v3SpendCategoriesProvider);
+    final categories = ref.watch(v3PickerCategoriesProvider);
 
     return V3AddSheetFrame(
       key: V3AddSpendStep1Sheet.sheetKey,

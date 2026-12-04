@@ -26,14 +26,16 @@ import '../../widgets/v3_widgets.dart';
 // Each is the Documents page shape (back, title, V3Section, V3Row) and rule 6.
 
 /// One plain settings page: back, title, an optional line, then [children].
-class _V3SettingsPage extends ConsumerStatefulWidget {
+/// Shared with the Categories page (`V3.9g`).
+class V3SettingsPageShell extends ConsumerStatefulWidget {
   final Key pageKey;
   final String title;
   final String? line;
   final List<Widget> children;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  const _V3SettingsPage({
+  const V3SettingsPageShell({
+    super.key,
     required this.pageKey,
     required this.title,
     this.line,
@@ -42,10 +44,10 @@ class _V3SettingsPage extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<_V3SettingsPage> createState() => _V3SettingsPageState();
+  ConsumerState<V3SettingsPageShell> createState() => _V3SettingsPageShellState();
 }
 
-class _V3SettingsPageState extends ConsumerState<_V3SettingsPage> {
+class _V3SettingsPageShellState extends ConsumerState<V3SettingsPageShell> {
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -185,7 +187,7 @@ class V3PrivacyPage extends ConsumerWidget {
         _line(lines[i], last: i == lines.length - 1),
       const SizedBox(height: V3Space.lg),
     ];
-    return _V3SettingsPage(
+    return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'What $p sees',
       onSelectNavPlace: onSelectNavPlace,
@@ -265,7 +267,7 @@ class V3RemindersPage extends ConsumerWidget {
       )?.show(CoveToastEntry(message: quietHoursLine(next)));
     }
 
-    return _V3SettingsPage(
+    return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'Reminders',
       onSelectNavPlace: onSelectNavPlace,
@@ -380,7 +382,7 @@ class V3NotificationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(notificationPreferencesProvider);
     final p = _partnerOr(ref, 'Your partner');
-    return _V3SettingsPage(
+    return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'Notifications',
       onSelectNavPlace: onSelectNavPlace,
@@ -440,7 +442,7 @@ class V3BackupPage extends ConsumerWidget {
     final DriveBackupState state =
         initialState ?? ref.watch(driveBackupProvider);
     if (!state.isSupported) {
-      return _V3SettingsPage(
+      return V3SettingsPageShell(
         pageKey: pageKey,
         title: 'Backup and restore',
         line: 'Available in the Cove Android app',
@@ -466,7 +468,7 @@ class V3BackupPage extends ConsumerWidget {
         ? 'Connecting…'
         : (state.isConnected ? 'Disconnect' : 'Connect');
 
-    return _V3SettingsPage(
+    return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'Backup and restore',
       line: 'End-to-end encrypted',

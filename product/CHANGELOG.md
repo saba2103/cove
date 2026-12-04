@@ -71,6 +71,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `AppDatabase.purgeOrphanedAndArchivedListItems` keeps archived lists (only v3's `list_updated` sets `is_archived`; v2 readers all leave archived lists out). New `AppDatabase.watchArchivedLists` (lists with item counts), `v3TodoArchivedListsProvider`, `V3TodoArchivedPage`, `V3TodoListAction.archived`. No schema change.
     - Tests: `test/v3/v3_way_back_test.dart` (hidden, seven taps, Cancel, confirm turns the flag off, v2 Profile turns it on, a v21 file written by v3 reads row for row the same in v2 and again in v3 with the start-up purge run each time); archive and restore with Undo and the bar width at 393 and 320 in `v3_todo_page_test.dart`; every Joining state and the source strings free of "link", "7 days" and "one use" in `v3_joining_test.dart`. Goldens `v3_todo_general` and `v3_todo_goa_packing` updated (bar width); Profile and Home day one goldens updated for the new words.
 
+- **Phase 9 (`V3.9g`): one category list (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Add chips, Edit spend, Filter spends and Budget setup now show the same categories in the same order: Groceries, Home, Eating out, Pets, Health, Fuel, Travel, Gifts (the Add a spend frame's order), then every other category that has spends, a budget or was added, by spend count. Filter and Budget setup used a different order for the eight before.
+    - A v2 default category with no spend (for example Entertainment) no longer shows as a dead chip in Add.
+    - PROPOSED (l01, no frame): Profile and settings › Categories opens a Categories page: hide or show any category (a hidden one leaves the pickers but stays in totals, the stacked bar and old spends), move the ones after the eight up or down, and add a category with a name and one colour from the eight category colours or grey. Nothing is renamed, merged or deleted. These choices stay on this phone (there is no record type for categories to sync).
+  - *Under the Hood*:
+    - `v3CategoriesProvider` (`spend_providers.dart`) is the one source; `v3PickerCategoriesProvider` leaves hidden ones out; `v3UnmappedSpendCategoriesProvider` now reads from it. `buildV3FilterCategoryOptions`, `buildV3BudgetSetupCategoryOptions`, `v3FilterCategoriesProvider`, `v3BudgetSetupCategoriesForMonthProvider`, `v3SpendCategoriesProvider` and `V3SpendCategory.filterOrder` are gone. `visibleV3Categories(keep:)` keeps a hidden category on a spend being edited or one holding a budget amount.
+    - `V3CategorySettings` (`lib/v3/spends/category_settings.dart`): custom categories, hidden and order, per home in SharedPreferences. Custom colours reach every pure colour lookup through `setV3CustomCategorySwatches`. No migration, no schema change.
+    - `V3CategoriesPage` and `V3NewCategorySheet` (`lib/v3/more/profile/v3_categories_page.dart`) on the shared `V3SettingsPageShell`.
+    - Tests: `test/v3/v3_category_list_test.dart` (a source scan that fails if a screen builds its own list, order, hidden in totals and the bar but not in pickers, a custom category through Add, the bar and Export, a v2 database with unmapped categories unchanged, the page in five states at 393 and at 320 by 568 with 200% text, 44 by 44 targets). Golden `v3_categories`; Filter and Budget setup goldens updated for the order.
+
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)

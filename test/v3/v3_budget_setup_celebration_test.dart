@@ -431,7 +431,7 @@ void main() {
     });
 
     test(
-        'buildV3BudgetSetupCategoryOptions lists the 8 v3 categories in 486:14304 order then unmapped by spend count',
+        'budget setup uses the one category list (V3.9g): the 8 v3 categories in chip order then others by spend count',
         () {
       final base = V3SpendFixtures.today();
       final extra = <LocalExpense>[
@@ -465,21 +465,22 @@ void main() {
         ),
       ];
 
-      final options = buildV3BudgetSetupCategoryOptions(
+      final options = buildV3SpendCategoryOptions(
         expenses: extra,
         customCategories: const <String>['Gardening'],
+        predefinedV2Categories: const <String>[],
       );
 
       expect(
         options.map((o) => o.label).toList(),
         equals(<String>[
           'Groceries',
-          'Eating out',
           'Home',
-          'Fuel',
+          'Eating out',
           'Pets',
-          'Travel',
           'Health',
+          'Fuel',
+          'Travel',
           'Gifts',
           'Books',
           'Hobbies',

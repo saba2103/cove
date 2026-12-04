@@ -12,6 +12,9 @@ import '../accounts/account_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import 'budget_months.dart';
+import 'category_settings.dart';
+
+export 'category_settings.dart';
 import 'spend_maths.dart';
 
 /// Holds an optional user-selected `'YYYY-MM'` month for the Spends page
@@ -121,31 +124,46 @@ final v3AllDayToDaySpendsProvider = Provider<List<LocalExpense>>((ref) {
     ].where(isDayToDaySpend));
 });
 
-/// Categories outside the eight canonical [V3SpendCategory] entries (combining
-/// predefined v2 categories, user-saved [customCategoriesProvider], and any
-/// unmapped category strings found in [v3AllDayToDaySpendsProvider]), ordered
-/// by spend count descending (`PROMPTS-V3-PHASE2.md` Decisions).
-final v3UnmappedSpendCategoriesProvider = Provider<List<String>>((ref) {
+/// The one category list for Cove v3 (`V3.9g`): the eight v3 categories in
+/// the Add a spend frame's order ([V3SpendCategory.chipOrder]), then every
+/// other category that exists in the data (v2 custom, Saba's custom ones,
+/// any name in spends or budgets) in Saba's order, the rest by spend count. Hidden ones
+/// stay in this list with `hidden: true` so totals, the stacked bar and old
+/// spends still see them. Every screen reads this provider or
+/// [v3PickerCategoriesProvider]; none builds its own list.
+final v3CategoriesProvider = Provider<List<V3SpendCategoryOption>>((ref) {
   final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-  final custom = ref.watch(customCategoriesProvider);
-  return computeOrderedUnmappedSpendCategories(
+  final settings = ref.watch(v3CategorySettingsProvider);
+  final budgetLabels = <String>{
+    for (final row in ref.watch(v3EffectiveBudgetMonthsProvider))
+      ...decodeBudgetCategoryMap(row.categoryJson).keys,
+  };
+  return buildV3SpendCategoryOptions(
     expenses: allSpends,
-    customCategories: custom,
+    customCategories: <String>[
+      ...ref.watch(customCategoriesProvider),
+      for (final c in settings.custom) c.name,
+      ...budgetLabels,
+    ],
+    // Only categories that exist in the data (`V3.9g`): v2 defaults with no
+    // spend, budget or custom entry stay out, as on Filter spends before.
+    predefinedV2Categories: const <String>[],
+    hidden: settings.hidden,
+    order: settings.order,
   );
 });
 
-/// Single source of truth for Cove v3's spend category list (`PROMPTS-V3-PHASE2.md`
-/// Decisions): the eight v3 categories first in the frame's order
-/// ([V3SpendCategory.chipOrder]), followed by [v3UnmappedSpendCategoriesProvider]
-/// ordered by spend count descending.
-final v3SpendCategoriesProvider =
-    Provider<List<V3SpendCategoryOption>>((ref) {
-  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-  final custom = ref.watch(customCategoriesProvider);
-  return buildV3SpendCategoryOptions(
-    expenses: allSpends,
-    customCategories: custom,
-  );
+/// [v3CategoriesProvider] without hidden categories: Add chips, Filter chips.
+final v3PickerCategoriesProvider = Provider<List<V3SpendCategoryOption>>(
+  (ref) => visibleV3Categories(ref.watch(v3CategoriesProvider)),
+);
+
+/// The categories after the eight, from [v3CategoriesProvider] (`V3.2b`).
+final v3UnmappedSpendCategoriesProvider = Provider<List<String>>((ref) {
+  return List<String>.unmodifiable(<String>[
+    for (final c in ref.watch(v3CategoriesProvider))
+      if (!c.isCanonicalV3) c.label,
+  ]);
 });
 
 /// Day-to-day spends filtered to a single `'YYYY-MM'` [month].
@@ -526,18 +544,6 @@ final v3ActiveCategoryDetailProvider =
 // V3.2j — SEARCH, FILTER & MONTH PICKER PROVIDERS
 // ============================================================================
 
-/// Category options ordered for `Filter spends` (`486:14221`: the eight v3
-/// categories in `V3SpendCategory.filterOrder`, then all others by spend count).
-final v3FilterCategoriesProvider =
-    Provider<List<V3SpendCategoryOption>>((ref) {
-  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-  final custom = ref.watch(customCategoriesProvider);
-  return buildV3FilterCategoryOptions(
-    expenses: allSpends,
-    customCategories: custom,
-  );
-});
-
 /// `PAID WITH` options for `Filter spends` (`486:14221` & `V3.5c` item 4:
 /// `UPI`, `Cash`, tracked cards & accounts, `Bank transfer`, plus plain `Card`
 /// when no cards exist and any custom stored methods).
@@ -748,21 +754,6 @@ final v3BudgetWarnAtPercentProvider =
     NotifierProvider<V3BudgetWarnAtPercentNotifier, int>(
   V3BudgetWarnAtPercentNotifier.new,
 );
-
-/// Ordered category rows for `V3BudgetSetupSheet` (`486:14304`: the eight v3
-/// categories in `V3SpendCategory.filterOrder` first, then any unmapped
-/// categories by spend count descending).
-final v3BudgetSetupCategoriesForMonthProvider =
-    Provider.family<List<V3SpendCategoryOption>, String>((ref, month) {
-  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-  final custom = ref.watch(customCategoriesProvider);
-  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
-  return buildV3BudgetSetupCategoryOptions(
-    expenses: allSpends,
-    customCategories: custom,
-    monthBudget: monthBudget,
-  );
-});
 
 /// Device-local seen-months set for the `"Budget held"` celebration (`486:15440`,
 /// `V3.2k` item 4: `"Dismiss marks it seen (device-local flag, per month)"`).

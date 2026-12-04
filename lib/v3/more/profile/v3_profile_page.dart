@@ -25,11 +25,11 @@ import '../../documents/v3_documents_common.dart';
 import '../../home/v3_home_data.dart';
 import '../../shell/v3_nav.dart';
 import '../../spends/v3_budget_setup_sheet.dart';
-import '../../spends/v3_spends_page.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../export/v3_export_sheet.dart';
+import 'v3_categories_page.dart';
 import 'v3_old_cove_switch.dart';
 import 'v3_profile_pages.dart';
 import 'v3_profile_sheets.dart';
@@ -175,9 +175,8 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
       V3ProfileRow.pairPhone => openV3PairNewPhoneSheet(context, ref),
       V3ProfileRow.switchHome => HomeSwitcherSheet.show(context),
       V3ProfileRow.activity => _push(const ActivityScreen()),
-      V3ProfileRow.categories => V3SpendsPage.push(
+      V3ProfileRow.categories => V3CategoriesPage.push(
         context,
-        initialTab: V3SpendsTab.categories,
         onSelectNavPlace: nav,
       ),
       V3ProfileRow.month => V3BudgetSetupSheet.show(context: context),

@@ -180,18 +180,6 @@ enum V3SpendCategory {
     V3SpendCategory.travel,
     V3SpendCategory.gifts,
   ];
-
-  /// Chip order on Filter spends (`486:14221` node `486:14242` & `core.js:33`).
-  static const List<V3SpendCategory> filterOrder = <V3SpendCategory>[
-    V3SpendCategory.groceries,
-    V3SpendCategory.eatingOut,
-    V3SpendCategory.home,
-    V3SpendCategory.fuel,
-    V3SpendCategory.pets,
-    V3SpendCategory.travel,
-    V3SpendCategory.health,
-    V3SpendCategory.gifts,
-  ];
 }
 
 /// Predefined legacy v2 categories (`expense_form_sheet.dart`) outside the
@@ -270,6 +258,28 @@ Color? _resolveLegacyV2CategoryColor(String? rawCategory) {
   }
 }
 
+/// Colours Saba picked for custom categories (`V3.9g`), keyed by
+/// [v3CategoryKey]. Each value is a palette entry: one of the eight
+/// [V3SpendCategory] colours, or `null` for the neutral `mid` token. Set only
+/// by `V3CategorySettingsNotifier`, so every pure colour lookup below (the
+/// stacked bar, rows, dots) sees the same colour without threading it through.
+final Map<String, V3SpendCategory?> _customCategorySwatches =
+    <String, V3SpendCategory?>{};
+
+/// Replaces the custom category colours (see [_customCategorySwatches]).
+void setV3CustomCategorySwatches(Map<String, V3SpendCategory?> swatches) {
+  _customCategorySwatches
+    ..clear()
+    ..addAll(swatches);
+}
+
+/// Normalised key for a category label, used for hidden, order and colours.
+String v3CategoryKey(String? rawCategory) {
+  final canonical = resolveV3SpendCategory(rawCategory);
+  if (canonical != null) return canonical.label.toLowerCase();
+  return cleanExpenseCategoryName(rawCategory).toLowerCase();
+}
+
 /// Resolves the swatch/dot colour for [rawCategory] (`PROMPTS-V3-PHASE2.md`
 /// Decisions: the eight v3 categories use their Figma reference colours; any
 /// category outside the eight uses the colour it has in v2, or [V3Colors.mid]
@@ -277,6 +287,10 @@ Color? _resolveLegacyV2CategoryColor(String? rawCategory) {
 Color resolveV3SpendCategoryColor(String? rawCategory) {
   final canonical = resolveV3SpendCategory(rawCategory);
   if (canonical != null) return canonical.color;
+  final key = v3CategoryKey(rawCategory);
+  if (_customCategorySwatches.containsKey(key)) {
+    return _customCategorySwatches[key]?.color ?? V3Colors.mid;
+  }
   return _resolveLegacyV2CategoryColor(rawCategory) ?? V3Colors.mid;
 }
 
@@ -286,6 +300,10 @@ Color resolveV3SpendCategoryColor(String? rawCategory) {
 Color resolveV3SpendCategoryMarkColor(String? rawCategory) {
   final canonical = resolveV3SpendCategory(rawCategory);
   if (canonical != null) return canonical.markColor;
+  final key = v3CategoryKey(rawCategory);
+  if (_customCategorySwatches.containsKey(key)) {
+    return _customCategorySwatches[key]?.markColor ?? V3Colors.midMark;
+  }
   return _resolveLegacyV2CategoryColor(rawCategory) ?? V3Colors.midMark;
 }
 
@@ -335,12 +353,17 @@ class V3SpendCategoryOption {
   /// Total number of day-to-day spends filed under this category.
   final int spendCount;
 
+  /// Hidden by Saba (`V3.9g`): left out of pickers and chips, still counted
+  /// in totals, the stacked bar and old spends.
+  final bool hidden;
+
   const V3SpendCategoryOption({
     required this.label,
     required this.canonical,
     required this.color,
     required this.markColor,
     required this.spendCount,
+    this.hidden = false,
   });
 
   bool get isCanonicalV3 => canonical != null;
@@ -353,11 +376,12 @@ class V3SpendCategoryOption {
           canonical == other.canonical &&
           color == other.color &&
           markColor == other.markColor &&
-          spendCount == other.spendCount;
+          spendCount == other.spendCount &&
+          hidden == other.hidden;
 
   @override
   int get hashCode =>
-      Object.hash(label, canonical, color, markColor, spendCount);
+      Object.hash(label, canonical, color, markColor, spendCount, hidden);
 }
 
 class _OtherCategoryEntry {
@@ -429,11 +453,17 @@ List<String> computeOrderedUnmappedSpendCategories({
 /// Decisions): the eight v3 categories first in the frame's order
 /// ([V3SpendCategory.chipOrder]), followed by every other category ordered by
 /// spend count descending.
+///
+/// [hidden] and [order] hold [v3CategoryKey]s (`V3.9g`): a hidden category
+/// stays in the list with `hidden: true`; [order] places the categories after
+/// the eight (listed ones first, in that order, the rest by spend count).
 List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
   required Iterable<LocalExpense> expenses,
   Iterable<String> customCategories = const <String>[],
   Iterable<String> predefinedV2Categories = kLegacyV2PredefinedSpendCategories,
   Set<String> deletedIds = const <String>{},
+  Set<String> hidden = const <String>{},
+  List<String> order = const <String>[],
 }) {
   final canonicalCounts = <V3SpendCategory, int>{
     for (final c in V3SpendCategory.values) c: 0,
@@ -451,12 +481,21 @@ List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
     }
   }
 
-  final orderedOthers = computeOrderedUnmappedSpendCategories(
+  final byCount = computeOrderedUnmappedSpendCategories(
     expenses: expenses,
     customCategories: customCategories,
     predefinedV2Categories: predefinedV2Categories,
     deletedIds: deletedIds,
   );
+  final rank = <String, int>{
+    for (var i = 0; i < order.length; i++) order[i]: i,
+  };
+  final orderedOthers = <String>[
+    ...byCount.where((l) => rank.containsKey(l.toLowerCase())).toList()
+      ..sort((a, b) =>
+          rank[a.toLowerCase()]!.compareTo(rank[b.toLowerCase()]!)),
+    ...byCount.where((l) => !rank.containsKey(l.toLowerCase())),
+  ];
 
   return List<V3SpendCategoryOption>.unmodifiable(<V3SpendCategoryOption>[
     for (final c in V3SpendCategory.chipOrder)
@@ -466,6 +505,7 @@ List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
         color: c.color,
         markColor: c.markColor,
         spendCount: canonicalCounts[c] ?? 0,
+        hidden: hidden.contains(c.label.toLowerCase()),
       ),
     for (final other in orderedOthers)
       V3SpendCategoryOption(
@@ -474,8 +514,25 @@ List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
         color: resolveV3SpendCategoryColor(other),
         markColor: resolveV3SpendCategoryMarkColor(other),
         spendCount: otherCounts[other.toLowerCase()] ?? 0,
+        hidden: hidden.contains(other.toLowerCase()),
       ),
   ]);
+}
+
+/// The categories a picker or chip row shows (`V3.9g`): every entry of [all]
+/// that is not hidden, plus any hidden one named in [keep] (a spend being
+/// edited, or a category that already holds a budget amount).
+List<V3SpendCategoryOption> visibleV3Categories(
+  List<V3SpendCategoryOption> all, {
+  Iterable<String?> keep = const <String?>[],
+}) {
+  final keepKeys = <String>{
+    for (final k in keep)
+      if (k != null && k.trim().isNotEmpty) v3CategoryKey(k),
+  };
+  return List<V3SpendCategoryOption>.unmodifiable(
+    all.where((c) => !c.hidden || keepKeys.contains(v3CategoryKey(c.label))),
+  );
 }
 
 /// Looks up the positive per-category budget from [monthBudget] for either a
@@ -3370,61 +3427,6 @@ SpendDetailViewData computeSpendDetailViewData({
 // 9. SEARCH, FILTER & MONTH PICKER (`V3.2j`)
 // ============================================================================
 
-/// Builds the category chip list for `Filter spends` (`486:14221`): the eight
-/// canonical [V3SpendCategory] entries in the frame's order
-/// ([V3SpendCategory.filterOrder]), followed by any unmapped stored or custom
-/// categories ordered by spend count descending (`PROMPTS-V3-PHASE2.md`
-/// Decisions). Unused legacy v2 defaults are omitted so `Filter spends` never
-/// displays dead chips when the household has zero spends in them.
-List<V3SpendCategoryOption> buildV3FilterCategoryOptions({
-  required Iterable<LocalExpense> expenses,
-  Iterable<String> customCategories = const <String>[],
-  Iterable<String> predefinedV2Categories = const <String>[],
-  Set<String> deletedIds = const <String>{},
-}) {
-  final canonicalCounts = <V3SpendCategory, int>{
-    for (final c in V3SpendCategory.values) c: 0,
-  };
-  final otherCounts = <String, int>{};
-
-  for (final exp in expenses) {
-    if (deletedIds.contains(exp.id) || !isDayToDaySpend(exp)) continue;
-    final canonical = resolveV3SpendCategory(exp.category);
-    if (canonical != null) {
-      canonicalCounts[canonical] = (canonicalCounts[canonical] ?? 0) + 1;
-    } else {
-      final key = cleanExpenseCategoryName(exp.category).toLowerCase();
-      otherCounts[key] = (otherCounts[key] ?? 0) + 1;
-    }
-  }
-
-  final orderedOthers = computeOrderedUnmappedSpendCategories(
-    expenses: expenses,
-    customCategories: customCategories,
-    predefinedV2Categories: predefinedV2Categories,
-    deletedIds: deletedIds,
-  );
-
-  return List<V3SpendCategoryOption>.unmodifiable(<V3SpendCategoryOption>[
-    for (final c in V3SpendCategory.filterOrder)
-      V3SpendCategoryOption(
-        label: c.label,
-        canonical: c,
-        color: c.color,
-        markColor: c.markColor,
-        spendCount: canonicalCounts[c] ?? 0,
-      ),
-    for (final other in orderedOthers)
-      V3SpendCategoryOption(
-        label: other,
-        canonical: null,
-        color: resolveV3SpendCategoryColor(other),
-        markColor: resolveV3SpendCategoryMarkColor(other),
-        spendCount: otherCounts[other.toLowerCase()] ?? 0,
-      ),
-  ]);
-}
-
 /// Canonical normalized key for a stored `LocalExpense.paymentMethod` value.
 String? normalizeSpendPaymentMethodKey(String? rawPaymentMethod) {
   if (rawPaymentMethod == null) return null;
@@ -4819,34 +4821,6 @@ const int kDefaultBudgetWarnAtPercent = 80;
 /// completed month (`V3.2k` item 4: `"Month end is the only trigger; do not
 /// show it mid-month"`).
 const int kBudgetHeldTriggerWindowDays = 7;
-
-/// Builds the ordered category list for `V3BudgetSetupSheet` (`486:14304`,
-/// `V3.2k` item 1 & `PROMPTS-V3-PHASE2.md` Decision #5):
-/// - The eight canonical [V3SpendCategory] entries first in the frame's order
-///   ([V3SpendCategory.filterOrder]: `Groceries, Eating out, Home, Fuel, Pets,
-///   Travel, Health, Gifts`).
-/// - Followed by any unmapped categories that exist in [expenses],
-///   [customCategories], or [monthBudget]'s per-category map, ordered by spend
-///   count descending.
-List<V3SpendCategoryOption> buildV3BudgetSetupCategoryOptions({
-  required Iterable<LocalExpense> expenses,
-  Iterable<String> customCategories = const <String>[],
-  MonthBudget? monthBudget,
-  Set<String> deletedIds = const <String>{},
-}) {
-  final extraBudgetLabels = <String>[
-    if (monthBudget != null) ...monthBudget.categories.keys,
-  ];
-  final mergedCustom = <String>[
-    ...customCategories,
-    ...extraBudgetLabels,
-  ];
-  return buildV3FilterCategoryOptions(
-    expenses: expenses,
-    customCategories: mergedCustom,
-    deletedIds: deletedIds,
-  );
-}
 
 /// Live summary card computation for `V3BudgetSetupSheet` (`486:14361`..`486:14368`,
 /// `V3.2k` item 1).

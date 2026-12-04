@@ -56,7 +56,7 @@ class V3EditedTitleAndNote {
 ///    - Tappable `"₹620 on Eating out"` heading ([amountCategoryButtonKey]),
 ///      which toggles inline on the **same** sheet to [V3EditSpendView.amountAndCategory]
 ///      (`How much?`, [V3KeypadAmountReadout], live budget hint excluding the
-///      spend's original amount via [resolveAddSpendHint], [v3SpendCategoriesProvider]
+///      spend's original amount via [resolveAddSpendHint], [v3CategoriesProvider]
 ///      chips, [V3Keypad], and `"Done"`).
 ///    - `WHOSE` chips (`Both`, `You`, `<Partner>`) with `24dp` B&W [V3AvatarStack]
 ///      portraits and dynamic sub-line (`"Split evenly, ₹310 each."`,
@@ -1148,7 +1148,10 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
     final hasPartner =
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerProfile = ref.watch(partnerProfileProvider);
-    final categories = ref.watch(v3SpendCategoriesProvider);
+    final categories = visibleV3Categories(
+      ref.watch(v3CategoriesProvider),
+      keep: <String?>[_category],
+    );
     final activeCards = ref.watch(v3ActiveCardAccountsProvider);
     final accountsById = ref.watch(v3AccountsByIdMapProvider);
 

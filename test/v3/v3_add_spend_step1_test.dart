@@ -353,9 +353,11 @@ void main() {
 
         final unmapped = container.read(v3UnmappedSpendCategoriesProvider);
         expect(unmapped.take(2).toList(), <String>['Shopping', 'General']);
-        expect(unmapped, containsAll(<String>['Entertainment', 'Books']));
+        expect(unmapped, contains('Books'));
+        // V3.9g: a v2 default with no spend is not in the data, so not listed.
+        expect(unmapped, isNot(contains('Entertainment')));
 
-        final allOptions = container.read(v3SpendCategoriesProvider);
+        final allOptions = container.read(v3CategoriesProvider);
         expect(
           allOptions.take(8).map((c) => c.label).toList(),
           <String>[
