@@ -7,6 +7,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../accounts/account_providers.dart';
+import '../documents/paper_lock.dart';
 import '../home/home_headline.dart';
 
 /// Read models for the More front page (`V3.8b`, Figma `486:32987`).
@@ -98,11 +99,16 @@ final v3MorePaperCountsProvider = Provider<AsyncValue<V3MorePaperCounts>>((
 /// Whether Documents can open on this device (Phase 8 decisions).
 enum V3DocumentsAccess { available, noScreenLock, web }
 
-/// `V3.8g` wires the phone's lock check through `local_auth`; until then every
-/// phone counts as having a screen lock.
-final v3DocumentsAccessProvider = Provider<V3DocumentsAccess>(
-  (ref) => kIsWeb ? V3DocumentsAccess.web : V3DocumentsAccess.available,
-);
+/// From the phone's lock (`V3.8g`, `paperLockProvider`): the web build never
+/// offers Documents, a phone without a screen lock cannot open it.
+final v3DocumentsAccessProvider = Provider<V3DocumentsAccess>((ref) {
+  if (kIsWeb) return V3DocumentsAccess.web;
+  return switch (ref.watch(paperLockProvider)) {
+    PaperLockState.web => V3DocumentsAccess.web,
+    PaperLockState.noScreenLock => V3DocumentsAccess.noScreenLock,
+    _ => V3DocumentsAccess.available,
+  };
+});
 
 /// Active cards and bank accounts, for the Accounts and cards card.
 final v3MoreAccountCountsProvider = Provider<({int cards, int banks})>((ref) {

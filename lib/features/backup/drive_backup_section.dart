@@ -314,6 +314,15 @@ class DriveBackupSection extends ConsumerWidget {
                     ),
                     const SizedBox(height: CoveSpace.sm),
                   ],
+                  // "Backing up papers, 12 of 40" (`V3.8g` item 6c).
+                  // NO-FRAME: progress line in the backup section.
+                  if (state.fileProgressLine case final line?) ...[
+                    Text(
+                      line,
+                      style: CoveType.rowSub.copyWith(color: cv.textSecondary),
+                    ),
+                    const SizedBox(height: CoveSpace.sm),
+                  ],
                   Row(
                     children: [
                       Expanded(

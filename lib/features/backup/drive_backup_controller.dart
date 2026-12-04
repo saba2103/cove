@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import 'backup_crypto.dart';
+import 'backup_files.dart';
 import 'backup_scheduler.dart';
 import 'backup_service.dart';
 import 'backup_snapshot_service.dart';
@@ -38,6 +39,15 @@ class DriveBackupState {
   final BackupRunOutcome? autoLastOutcome;
   final String? autoError;
 
+  /// Paper files moved so far in a backup or restore (`V3.8g`), or null.
+  final ({int done, int total})? fileProgress;
+
+  /// A restore that has files still to bring back (it can be resumed).
+  final bool restorePending;
+
+  /// Files the last restore could not bring back (relative paths).
+  final List<String> restoreMissing;
+
   const DriveBackupState({
     this.isSupported = true,
     this.isLoaded = false,
@@ -54,7 +64,22 @@ class DriveBackupState {
     this.autoLastRunAt,
     this.autoLastOutcome,
     this.autoError,
+    this.fileProgress,
+    this.restorePending = false,
+    this.restoreMissing = const <String>[],
   });
+
+  /// The plain progress line while papers move (`V3.8g` item 6c / 6e).
+  // NO-FRAME: the restore line is built on the backup line; flagged.
+  String? get fileProgressLine {
+    final p = fileProgress;
+    if (p == null || p.total == 0) return null;
+    return switch (activity) {
+      DriveBackupActivity.backingUp => 'Backing up papers, ${p.done} of ${p.total}',
+      DriveBackupActivity.restoring => 'Restoring papers, ${p.done} of ${p.total}',
+      _ => null,
+    };
+  }
 
   bool get isBusy => activity != DriveBackupActivity.idle;
 
@@ -80,6 +105,9 @@ class DriveBackupState {
     DateTime? Function()? autoLastRunAt,
     BackupRunOutcome? Function()? autoLastOutcome,
     String? Function()? autoError,
+    ({int done, int total})? Function()? fileProgress,
+    bool? restorePending,
+    List<String>? restoreMissing,
   }) {
     return DriveBackupState(
       isSupported: isSupported ?? this.isSupported,
@@ -97,6 +125,9 @@ class DriveBackupState {
       autoLastRunAt: autoLastRunAt != null ? autoLastRunAt() : this.autoLastRunAt,
       autoLastOutcome: autoLastOutcome != null ? autoLastOutcome() : this.autoLastOutcome,
       autoError: autoError != null ? autoError() : this.autoError,
+      fileProgress: fileProgress != null ? fileProgress() : this.fileProgress,
+      restorePending: restorePending ?? this.restorePending,
+      restoreMissing: restoreMissing ?? this.restoreMissing,
     );
   }
 
@@ -177,6 +208,7 @@ class DriveBackupController extends Notifier<DriveBackupState> {
         BackupKeys.autoLastRunAt,
         BackupKeys.autoLastOutcome,
         BackupKeys.autoError,
+        BackupKeys.restorePending,
       ];
       final v = await Future.wait(keys.map((k) => _storage.read(key: k)));
       DateTime? parse(String? raw) => raw != null ? DateTime.tryParse(raw)?.toLocal() : null;
@@ -193,6 +225,7 @@ class DriveBackupController extends Notifier<DriveBackupState> {
         autoLastRunAt: () => parse(v[8]),
         autoLastOutcome: () => BackupRunOutcome.values.where((o) => o.name == v[9]).firstOrNull,
         autoError: () => v[10],
+        restorePending: v[11] != null,
       );
       if (syncSchedule) await _syncSchedule(reset: false);
     } catch (e) {
@@ -313,17 +346,29 @@ class DriveBackupController extends Notifier<DriveBackupState> {
     if (state.isBusy) return false;
     state = state.copyWith(activity: DriveBackupActivity.backingUp, errorMessage: () => null);
     try {
-      final result = await _service().run(automatic: false);
+      // Runs in this app-wide controller, so leaving the screen does not stop
+      // it; the progress line shows wherever Backup is open.
+      final result = await _service().run(
+        automatic: false,
+        onFileProgress: (done, total) {
+          if (ref.mounted) state = state.copyWith(fileProgress: () => (done: done, total: total));
+        },
+      );
       await _storage.delete(key: BackupKeys.autoError);
       state = state.copyWith(
         lastBackupAt: () => result.at,
         lastBackupSizeBytes: () => result.sizeBytes ?? state.lastBackupSizeBytes,
         autoError: () => null,
         activity: DriveBackupActivity.idle,
+        fileProgress: () => null,
       );
       return true;
     } catch (e) {
-      state = state.copyWith(activity: DriveBackupActivity.idle, errorMessage: () => _friendly(e));
+      state = state.copyWith(
+        activity: DriveBackupActivity.idle,
+        errorMessage: () => _friendly(e),
+        fileProgress: () => null,
+      );
       return false;
     }
   }
@@ -352,7 +397,17 @@ class DriveBackupController extends Notifier<DriveBackupState> {
     if (state.isBusy) return false;
     state = state.copyWith(activity: DriveBackupActivity.restoring, errorMessage: () => null);
     try {
-      await ref.read(backupSnapshotServiceProvider).restore(opened.payload);
+      final snapshot = ref.read(backupSnapshotServiceProvider);
+      await snapshot.restore(opened.payload);
+      // Remember the file list first, so a restore stopped part way through
+      // can be resumed with [resumeFileRestore].
+      final fileList = BackupSnapshotService.fileListIn(opened.payload);
+      if (fileList.isNotEmpty) {
+        await _storage.write(
+          key: BackupKeys.restorePending,
+          value: jsonEncode([for (final e in fileList) e.toJson()]),
+        );
+      }
 
       // Keep backing up with the same passphrase on this device.
       await _storeKek(opened.kek, opened.envelope.kdf);
@@ -375,15 +430,61 @@ class DriveBackupController extends Notifier<DriveBackupState> {
         }
       }
 
+      // The files come after the records; one that does not come back is
+      // listed on its paper instead of failing the restore.
+      try {
+        await _restoreFiles(fileList);
+      } catch (_) {
+        // The records are back; the files can be resumed.
+        state = state.copyWith(restorePending: true);
+      }
+
       state = state.copyWith(
         hasPassphrase: true,
         lastBackupAt: () => opened.envelope.createdAt.toLocal(),
         activity: DriveBackupActivity.idle,
+        fileProgress: () => null,
       );
       await _syncSchedule(reset: false);
       return true;
     } catch (e) {
       state = state.copyWith(activity: DriveBackupActivity.idle, errorMessage: () => _friendly(e));
+      return false;
+    }
+  }
+
+  Future<void> _restoreFiles(List<BackupFileEntry> fileList) async {
+    if (fileList.isEmpty) return;
+    final result = await ref.read(backupSnapshotServiceProvider).files.restore(
+      _remote,
+      fileList,
+      onProgress: (done, total) {
+        if (ref.mounted) state = state.copyWith(fileProgress: () => (done: done, total: total));
+      },
+    );
+    await _storage.delete(key: BackupKeys.restorePending);
+    state = state.copyWith(restorePending: false, restoreMissing: result.missing);
+  }
+
+  /// Carries on bringing back the files of a restore that stopped part way
+  /// (the app was closed or the connection dropped). Files already here are
+  /// checked and kept.
+  Future<bool> resumeFileRestore() async {
+    if (state.isBusy) return false;
+    final raw = await _storage.read(key: BackupKeys.restorePending);
+    if (raw == null) return false;
+    state = state.copyWith(activity: DriveBackupActivity.restoring, errorMessage: () => null);
+    try {
+      await _restoreFiles(BackupFileEntry.listFrom(jsonDecode(raw)));
+      state = state.copyWith(activity: DriveBackupActivity.idle, fileProgress: () => null);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        activity: DriveBackupActivity.idle,
+        errorMessage: () => _friendly(e),
+        fileProgress: () => null,
+        restorePending: true,
+      );
       return false;
     }
   }

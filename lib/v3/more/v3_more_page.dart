@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../documents/documents_providers.dart' show syncPaperRemindersFromWidget;
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
@@ -161,6 +162,14 @@ class V3MorePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A shared paper arriving or withdrawn while More is open moves its
+    // reminders (`V3.8g` item 5). The first load is covered by app resume.
+    ref.listen(v3MorePapersProvider, (prev, next) {
+      final before = prev?.value;
+      if (before != null && next.hasValue && before != next.value) {
+        syncPaperRemindersFromWidget(ref);
+      }
+    });
     final viewer = ref.watch(v3HomeHeaderProvider).viewer;
     final nudge = ref.watch(v3MoreStatementNudgeProvider);
     final showUnshipped = ref.watch(v3MoreShowUnshippedProvider);

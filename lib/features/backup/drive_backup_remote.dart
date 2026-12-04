@@ -21,6 +21,16 @@ class RemoteBackupFile {
   });
 }
 
+/// One paper file or mood attachment kept on Drive next to the envelopes
+/// (`V3.8g` item 6). Its name is `cove-file-<sha256 of its bytes>`.
+class RemoteFileCopy {
+  final String id;
+  final String name;
+  final int sizeBytes;
+
+  const RemoteFileCopy({required this.id, required this.name, required this.sizeBytes});
+}
+
 /// Raised when the user cancels Google authorization or it is unavailable.
 class BackupAuthException implements Exception {
   final String message;
@@ -49,6 +59,16 @@ abstract class BackupRemote {
   Future<Uint8List> download(String fileId);
 
   Future<void> delete(String fileId);
+
+  /// Every file copy (never an envelope).
+  Future<List<RemoteFileCopy>> listFileCopies();
+
+  /// Uploads one file copy from [bytes] ([length] bytes), streamed: a
+  /// resumable upload on Drive, so no file is held in memory whole.
+  Future<void> uploadFileCopy(String name, Stream<List<int>> bytes, int length);
+
+  /// Downloads one file copy into [consume], streamed.
+  Future<void> downloadFileCopy(String fileId, Future<void> Function(Stream<List<int>> bytes) consume);
 }
 
 /// Google Drive `appDataFolder` implementation.
@@ -60,6 +80,9 @@ abstract class BackupRemote {
 class GoogleDriveBackupRemote implements BackupRemote {
   static const List<String> scopes = [drive.DriveApi.driveAppdataScope];
   static const String _fileFields = 'id,name,createdTime,size,appProperties';
+  static const String _envelopePrefix = 'cove-backup-';
+  static const String _kindKey = 'kind';
+  static const String _fileCopyKind = 'coveFile';
 
   static Future<void>? _initFuture;
 
@@ -169,11 +192,13 @@ class GoogleDriveBackupRemote implements BackupRemote {
     return _withApi((api) async {
       final result = await api.files.list(
         spaces: 'appDataFolder',
+        q: "name contains '$_envelopePrefix'",
         orderBy: 'createdTime desc',
         pageSize: 100,
         $fields: 'files($_fileFields)',
       );
       return (result.files ?? const <drive.File>[])
+          .where((f) => (f.name ?? '').startsWith(_envelopePrefix))
           .map(_toRemote)
           .whereType<RemoteBackupFile>()
           .toList()
@@ -199,6 +224,60 @@ class GoogleDriveBackupRemote implements BackupRemote {
   @override
   Future<void> delete(String fileId) {
     return _withApi((api) => api.files.delete(fileId));
+  }
+
+  @override
+  Future<List<RemoteFileCopy>> listFileCopies() {
+    return _withApi((api) async {
+      final out = <RemoteFileCopy>[];
+      String? page;
+      do {
+        final result = await api.files.list(
+          spaces: 'appDataFolder',
+          q: "appProperties has { key='$_kindKey' and value='$_fileCopyKind' }",
+          pageSize: 1000,
+          pageToken: page,
+          $fields: 'nextPageToken,files(id,name,size)',
+        );
+        for (final f in result.files ?? const <drive.File>[]) {
+          if (f.id == null || f.name == null) continue;
+          out.add(RemoteFileCopy(id: f.id!, name: f.name!, sizeBytes: int.tryParse(f.size ?? '') ?? 0));
+        }
+        page = result.nextPageToken;
+      } while (page != null);
+      return out;
+    });
+  }
+
+  @override
+  Future<void> uploadFileCopy(String name, Stream<List<int>> bytes, int length) {
+    return _withApi((api) async {
+      final file = drive.File()
+        ..name = name
+        ..parents = ['appDataFolder']
+        ..mimeType = 'application/octet-stream'
+        ..appProperties = {_kindKey: _fileCopyKind};
+      await api.files.create(
+        file,
+        uploadMedia: drive.Media(bytes, length),
+        uploadOptions: drive.UploadOptions.resumable,
+        $fields: 'id',
+      );
+    });
+  }
+
+  @override
+  Future<void> downloadFileCopy(
+    String fileId,
+    Future<void> Function(Stream<List<int>> bytes) consume,
+  ) {
+    return _withApi((api) async {
+      final media = await api.files.get(
+        fileId,
+        downloadOptions: drive.DownloadOptions.fullMedia,
+      ) as drive.Media;
+      await consume(media.stream);
+    });
   }
 
   static RemoteBackupFile? _toRemote(drive.File f) {

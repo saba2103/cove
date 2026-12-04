@@ -9,6 +9,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../v3/more/more_files.dart';
 import 'backup_crypto.dart';
+import 'backup_files.dart';
 
 /// Summary of what a snapshot contains, shown before confirming a restore.
 class BackupSnapshotSummary {
@@ -27,13 +28,17 @@ class BackupSnapshotSummary {
 /// 1. Every Drift/SQLite table (generic raw rows, schema-tolerant)
 /// 2. Home symmetric encryption keys (from [HomeKeyStore])
 /// 3. Small `cove_*` preferences kept in secure storage (tab order, custom categories…)
-/// 4. The encrypted paper pages and mood photos / voice notes the database
-///    points at (`V3.8a`), as their at-rest ciphertext, keyed by relative path
+/// 4. The list of paper pages and mood photos / voice notes the database
+///    points at (`fileList`, `V3.8g`); their bytes are backed up one by one
+///    by [BackupFiles]. Older payloads carried them inline (`files`).
 ///
 /// The returned payload is plaintext and must only ever leave the device
 /// sealed inside a [BackupCrypto] envelope.
 class BackupSnapshotService {
-  static const int payloadVersion = 1;
+  /// 2 from `V3.8g`: files are listed in `fileList` and kept on Drive one by
+  /// one. Version 1 (and V3.8a's v21 backups) carried them inline in `files`,
+  /// which [restore] still reads.
+  static const int payloadVersion = 2;
 
   /// Secure-storage keys that are captured separately or must never be copied.
   static const List<String> _excludedPrefPrefixes = [
@@ -56,6 +61,13 @@ class BackupSnapshotService {
     MoreFilesRoot? filesRoot,
   })  : prefsStorage = prefsStorage ?? const FlutterSecureStorage(),
         filesRoot = filesRoot ?? defaultMoreFilesRoot;
+
+  /// The file list, uploads and downloads for this snapshot's files.
+  BackupFiles get files => BackupFiles(db: db, keyStore: keyStore, filesRoot: filesRoot);
+
+  /// The file list of a payload (empty for an old inline one).
+  static List<BackupFileEntry> fileListIn(Map<String, dynamic> payload) =>
+      BackupFileEntry.listFrom(payload['fileList']);
 
   // ---------------------------------------------------------------------------
   // EXPORT
@@ -96,20 +108,9 @@ class BackupSnapshotService {
       // Preferences are best-effort; the database and keys are what matter.
     }
 
-    // Paper pages and mood attachments, already encrypted at rest, inside the
-    // same sealed envelope. A path whose file is gone is left out.
-    final files = <String, String>{};
-    final root = db.schemaVersion >= 21 ? await _filesRootOrNull() : null;
-    if (root != null) {
-      for (final path in await referencedMoreFilePaths(db)) {
-        final rel = safeMoreRelativePath(path);
-        if (rel == null) continue;
-        final file = moreFileAt(root, rel);
-        if (await file.exists()) {
-          files[rel] = base64Encode(await file.readAsBytes());
-        }
-      }
-    }
+    // Paper pages and mood attachments travel as their own Drive files next
+    // to the envelope (`V3.8g` item 6); the envelope only lists them.
+    final fileList = await files.index();
 
     return {
       'payloadVersion': payloadVersion,
@@ -117,7 +118,7 @@ class BackupSnapshotService {
       'tables': tables,
       'homeKeys': homeKeys,
       'prefs': prefs,
-      'files': files,
+      'fileList': [for (final e in fileList) e.toJson()],
     };
   }
 
@@ -210,11 +211,12 @@ class BackupSnapshotService {
     // Raw statements bypass Drift's change tracking; wake every stream query.
     db.markTablesUpdated(db.allTables);
 
-    final files = (payload['files'] as Map?)?.cast<String, dynamic>() ?? const {};
-    if (files.isNotEmpty) {
+    // An old v21 payload (`V3.8a`, before `V3.8g`) carries the files inline.
+    final inline = (payload['files'] as Map?)?.cast<String, dynamic>() ?? const {};
+    if (inline.isNotEmpty) {
       final root = await _filesRootOrNull();
       if (root != null) {
-        for (final entry in files.entries) {
+        for (final entry in inline.entries) {
           final rel = safeMoreRelativePath(entry.key);
           if (rel == null) continue;
           final file = moreFileAt(root, rel);

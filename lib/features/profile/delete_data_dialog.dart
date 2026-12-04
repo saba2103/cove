@@ -9,6 +9,8 @@ import '../../core/widgets/cove_pill_input.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../auth/auth_controller.dart';
+import '../../v3/documents/paper_file_store.dart' show wipeMoreFiles;
+import '../../v3/more/more_files.dart' show defaultMoreFilesRoot;
 
 class DeleteDataDialog extends ConsumerStatefulWidget {
   const DeleteDataDialog({super.key});
@@ -151,7 +153,16 @@ class _DeleteDataDialogState extends ConsumerState<DeleteDataDialog> {
       await db.delete(db.localLists).go();
       await db.delete(db.localHomes).go();
       await db.delete(db.localNotificationPreferences).go();
+      // Mood and Documents (`V3.8g`): rows, then the encrypted files.
+      await db.delete(db.localGoodThings).go();
+      await db.delete(db.localMoodAttachments).go();
+      await db.delete(db.localMoodEntries).go();
+      await db.delete(db.localPaperFiles).go();
+      await db.delete(db.localPaperVersions).go();
+      await db.delete(db.localPapers).go();
+      await db.delete(db.localDocFolders).go();
     } catch (_) {}
+    await wipeMoreFiles(defaultMoreFilesRoot);
 
     // 2. Wipe secure storage keys
     try {

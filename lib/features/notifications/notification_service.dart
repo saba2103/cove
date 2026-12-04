@@ -20,6 +20,7 @@ import '../../v3/savings/saving_maths.dart';
 import '../../v3/savings/saving_models.dart';
 import '../../v3/savings/saving_put_in.dart';
 import '../../v3/savings/saving_reminders.dart';
+import '../../v3/documents/paper_reminders.dart' show PaperReminderPlan;
 import '../../v3/more/mood/mood_reminder.dart' show kMoodReminderTag;
 import '../../v3/time/habits/habit_reminders.dart';
 import '../../v3/time/routines/routine_reminders.dart';
@@ -1336,6 +1337,43 @@ class NotificationService {
         tag: kMoodReminderTag,
       );
     } catch (_) {}
+  }
+
+  /// SharedPreferences key: the paper reminder tags scheduled on this phone,
+  /// so a reminder whose paper was deleted is cancelled even after a restart.
+  static const String paperReminderTagsKey = 'v3_paper_reminder_tags';
+
+  /// Holds exactly [plans] as this phone's paper reminders (`V3.8g` item 5):
+  /// schedules each one (replacing any with the same tag) and cancels every
+  /// earlier one that is no longer planned. Returns the tags now scheduled.
+  Future<List<String>> syncPaperReminders(List<PaperReminderPlan> plans) async {
+    if (kIsWeb) return const <String>[];
+    final prefs = pipeline.sharedPreferences ?? await SharedPreferences.getInstance();
+    final before = prefs.getStringList(paperReminderTagsKey) ?? const <String>[];
+    final scheduled = <String>[];
+    for (final plan in plans) {
+      try {
+        final rendered = await pipeline.scheduleLocalReminder(
+          copy: plan.copy,
+          scheduledAt: plan.scheduledAt,
+          idOverride: plan.notificationId,
+          tag: plan.tag,
+          color: CoveTokens.light.accentFill,
+          payload: plan.payload,
+        );
+        if (rendered != null) scheduled.add(plan.tag);
+      } catch (_) {
+        // No paper detail in a log line (rule 7).
+        debugPrint('[NotificationService] A paper reminder was not scheduled');
+      }
+    }
+    for (final tag in before.where((t) => !scheduled.contains(t))) {
+      try {
+        await _sink.cancel(id: tag.hashCode & 0x7fffffff, tag: tag);
+      } catch (_) {}
+    }
+    await prefs.setStringList(paperReminderTagsKey, scheduled);
+    return scheduled;
   }
 
   /// Cancels the SIP-day, "Not yet" and "1 day before" reminders for one

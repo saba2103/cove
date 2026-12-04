@@ -1,3 +1,4 @@
+import 'dart:io' show SocketException;
 import 'dart:typed_data';
 
 import 'package:cove/features/backup/backup_scheduler.dart';
@@ -55,6 +56,65 @@ class FakeBackupRemote implements BackupRemote {
   @override
   Future<void> delete(String fileId) async {
     files.remove(fileId);
+    fileCopies.remove(fileId);
+  }
+
+  /// Paper and mood file copies (`V3.8g`): id to (name, bytes).
+  final Map<String, (String, Uint8List)> fileCopies = {};
+  int fileCopyUploads = 0;
+  int fileCopyDownloads = 0;
+
+  /// When set, a file copy upload throws after this many uploads.
+  int? failFileCopyUploadsAfter;
+
+  @override
+  Future<List<RemoteFileCopy>> listFileCopies() async => [
+        for (final e in fileCopies.entries)
+          RemoteFileCopy(id: e.key, name: e.value.$1, sizeBytes: e.value.$2.length),
+      ];
+
+  @override
+  Future<void> uploadFileCopy(String name, Stream<List<int>> bytes, int length) async {
+    if (failFileCopyUploadsAfter != null && fileCopyUploads >= failFileCopyUploadsAfter!) {
+      throw StateError('Upload failed');
+    }
+    final b = BytesBuilder(copy: false);
+    await for (final c in bytes) {
+      b.add(c);
+    }
+    final data = b.takeBytes();
+    if (data.length != length) throw StateError('Length mismatch');
+    fileCopyUploads++;
+    fileCopies['copy-${_counter++}'] = (name, data);
+  }
+
+  /// When set, a file copy download throws (a dropped connection) once this
+  /// many have succeeded.
+  int? failFileCopyDownloadsAfter;
+
+  @override
+  Future<void> downloadFileCopy(String fileId, Future<void> Function(Stream<List<int>> bytes) consume) async {
+    if (failFileCopyDownloadsAfter != null && fileCopyDownloads >= failFileCopyDownloadsAfter!) {
+      throw const SocketException('Connection dropped');
+    }
+    final entry = fileCopies[fileId];
+    if (entry == null) throw StateError('No such file $fileId');
+    fileCopyDownloads++;
+    // In chunks, like Drive.
+    const chunk = 64 * 1024;
+    final data = entry.$2;
+    await consume(Stream<List<int>>.fromIterable([
+      for (var i = 0; i < data.length; i += chunk)
+        Uint8List.sublistView(data, i, i + chunk > data.length ? data.length : i + chunk),
+    ]));
+  }
+
+  /// Replaces the bytes of the copy named [name] (a damaged Drive file).
+  void damageFileCopy(String name) {
+    final id = fileCopies.entries.firstWhere((e) => e.value.$1 == name).key;
+    final data = Uint8List.fromList(fileCopies[id]!.$2);
+    data[data.length ~/ 2] ^= 0xFF;
+    fileCopies[id] = (name, data);
   }
 }
 

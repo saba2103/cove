@@ -4134,6 +4134,13 @@ class LocalStateStoreImpl implements LocalStateStore {
       await db.delete(db.localAppliedEvents).go();
       await db.delete(db.localDeletedTombstones).go();
       await db.delete(db.localCheckinReminders).go();
+      await db.delete(db.localGoodThings).go();
+      await db.delete(db.localMoodAttachments).go();
+      await db.delete(db.localMoodEntries).go();
+      await db.delete(db.localPaperFiles).go();
+      await db.delete(db.localPaperVersions).go();
+      await db.delete(db.localPapers).go();
+      await db.delete(db.localDocFolders).go();
     });
   }
 

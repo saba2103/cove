@@ -377,7 +377,10 @@ class _RestoreBackupSheetState extends ConsumerState<RestoreBackupSheet> {
         _RestoreStep.pick => _buildPick(),
         _RestoreStep.unlock => _buildUnlock(),
         _RestoreStep.confirm => _buildConfirm(),
-        _RestoreStep.restoring => _buildLoading('Restoring your home…'),
+        _RestoreStep.restoring => _buildLoading(
+            ref.watch(driveBackupProvider.select((s) => s.fileProgressLine)) ??
+                'Restoring your home…',
+          ),
       },
     );
   }

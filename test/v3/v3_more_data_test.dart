@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../drift/generated/schema.dart';
+import '../helpers/fake_backup_remote.dart';
 
 const String _home = 'home_1';
 const String _home2 = 'home_2';
@@ -1038,7 +1039,21 @@ void main() {
       for (final t in _v21Tables) {
         expect((payload['tables'] as Map)[t], isNotEmpty, reason: t);
       }
-      expect((payload['files'] as Map).keys.toList(), paths);
+      // Since V3.8g the envelope lists the files; their bytes go up one by
+      // one next to it.
+      expect(payload.containsKey('files'), isFalse);
+      expect(
+        BackupSnapshotService.fileListIn(payload).map((e) => e.path).toList(),
+        paths,
+      );
+      final remote = FakeBackupRemote();
+      final sourceService = BackupSnapshotService(
+        db: source,
+        keyStore: keys,
+        filesRoot: () async => sourceRoot,
+      );
+      await sourceService.files
+          .upload(remote, BackupSnapshotService.fileListIn(payload));
 
       // Through the real envelope.
       final kdf = BackupKdfParams.generate(memoryKiB: 8, iterations: 1);
@@ -1057,11 +1072,15 @@ void main() {
 
       final target = AppDatabase(NativeDatabase.memory());
       addTearDown(target.close);
-      await BackupSnapshotService(
+      final targetService = BackupSnapshotService(
         db: target,
         keyStore: HomeKeyStore(),
         filesRoot: () async => targetRoot,
-      ).restore(opened);
+      );
+      await targetService.restore(opened);
+      final back = await targetService.files
+          .restore(remote, BackupSnapshotService.fileListIn(opened));
+      expect(back.missing, isEmpty);
       expect(await _dumpAll(target), equals(await _dumpAll(source)));
       for (final p in paths) {
         expect(
@@ -1116,7 +1135,7 @@ void main() {
         filesRoot: () async => sourceRoot,
       ).export();
       expect(payload['schemaVersion'], 20);
-      expect(payload['files'], isEmpty);
+      expect(payload['fileList'], isEmpty);
 
       final target = AppDatabase(NativeDatabase.memory());
       addTearDown(target.close);
@@ -1125,83 +1144,8 @@ void main() {
       await _expectV21Values(target);
     });
 
-    test(
-      'size growth with 50 papers of 3 MB each (set COVE_MEASURE_BACKUP=1)',
-      () async {
-        final db = AppDatabase(NativeDatabase.memory());
-        addTearDown(db.close);
-        await db.into(db.localHomes).insert(
-              LocalHomesCompanion.insert(
-                id: V3MoreFixture.homeId,
-                name: 'Our Cove',
-                createdAt: DateTime.utc(2026, 1, 1),
-                createdBy: V3MoreFixture.youId,
-              ),
-            );
-        final kdf = BackupKdfParams.generate(memoryKiB: 8, iterations: 1);
-        final kek = _bytes(32, 7);
-        final keys = HomeKeyStore();
-        final service = BackupSnapshotService(
-          db: db,
-          keyStore: keys,
-          filesRoot: () async => sourceRoot,
-        );
-        Future<(int, Duration)> sealOnce() async {
-          final sw = Stopwatch()..start();
-          final payload = await service.export();
-          final bytes = BackupCrypto.seal(
-            payload: payload,
-            kek: kek,
-            kdf: kdf,
-            schemaVersion: 21,
-            appVersion: 'measure',
-          );
-          sw.stop();
-          return (bytes.length, sw.elapsed);
-        }
-
-        final (baseline, _) = await sealOnce();
-        final rssBefore = ProcessInfo.currentRss;
-        const papers = 50;
-        const size = 3 * 1024 * 1024;
-        for (var i = 0; i < papers; i++) {
-          final path = 'papers/m$i.enc';
-          await moreFileAt(sourceRoot, path).parent.create(recursive: true);
-          // Encrypted files are incompressible, like random bytes.
-          await moreFileAt(sourceRoot, path).writeAsBytes(_bytes(size, i));
-          await db.into(db.localPaperFiles).insert(
-                LocalPaperFilesCompanion.insert(
-                  id: 'f$i',
-                  versionId: 'v$i',
-                  position: 1,
-                  localPath: path,
-                  bytes: size,
-                  mime: 'application/pdf',
-                ),
-              );
-        }
-        final (withFiles, took) = await sealOnce();
-        final report = [
-          'baseline envelope bytes: $baseline',
-          'files: $papers x $size = ${papers * size}',
-          'envelope bytes with files: $withFiles',
-          'growth bytes: ${withFiles - baseline}',
-          'growth ratio to file bytes: '
-              '${((withFiles - baseline) / (papers * size)).toStringAsFixed(3)}',
-          'export + seal took ms: ${took.inMilliseconds}',
-          'rss before MB: ${rssBefore ~/ (1024 * 1024)}',
-          'peak rss MB: ${ProcessInfo.maxRss ~/ (1024 * 1024)}',
-        ].join('\n');
-        final out = File('build/reports/V3.8a_backup_size.txt');
-        await out.parent.create(recursive: true);
-        await out.writeAsString('$report\n');
-        // ignore: avoid_print
-        print(report);
-        expect(withFiles, greaterThan(papers * size));
-      },
-      skip: Platform.environment['COVE_MEASURE_BACKUP'] == null,
-      timeout: const Timeout(Duration(minutes: 20)),
-    );
+    // The 50 x 3 MB measurement moved to test/v3/v3_documents_test.dart
+    // (V3.8g): files are no longer inside the envelope.
   });
 
   group('V3.8a fixture', () {

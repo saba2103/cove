@@ -103,8 +103,11 @@ class BackgroundBackupRunner {
       final result = await service.run(automatic: true);
       debugPrint('[NightlyBackup] ${result.outcome.name}'
           '${result.error != null ? ': ${result.error}' : ''}');
-      // Only transient failures ask WorkManager to retry with backoff.
-      return result.outcome != BackupRunOutcome.failed;
+      // Transient failures ask WorkManager to retry with backoff; so does a
+      // run that stopped at its time limit with paper files left (`V3.8g`),
+      // which the retry finishes.
+      return result.outcome != BackupRunOutcome.failed &&
+          result.outcome != BackupRunOutcome.partial;
     } catch (e) {
       debugPrint('[NightlyBackup] Unexpected failure: $e');
       return false;

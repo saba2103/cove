@@ -7,6 +7,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8g`): Documents data, lock, reminders; paper files backed up one by one (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - No new screens yet (V3.8h builds them). Under the hood, papers can now be added with photos or PDFs (up to 10 MB each), renamed, moved, renewed ("Add the new policy" keeps the old one in History) and deleted. Files are encrypted on the phone and are never put in the gallery or downloads.
+    - Documents opens only after the phone's own biometric or PIN, and locks again when Cove has been away for 2 minutes. A phone with no screen lock is told "Set a screen lock on this phone to keep papers safe."
+    - Reminders 30 and 7 days before a paper's date, at 9 AM. A paper shared with both reminds both phones and names the paper; a private paper reminds its owner only and says "A paper runs out in 30 days."
+    - Back up now uploads each paper file once, as its own Drive file, and shows "Backing up papers, 12 of 40". Later backups upload only new files. The nightly backup stops before Android's time limit and finishes on the next run. A restore brings the files back after the records, can be picked up again if it stops, and a file that is missing or damaged is marked on its paper instead of stopping the restore.
+    - Only the last four digits of a policy number are kept ("Ends in 4417").
+  - *Under the Hood*:
+    - `lib/v3/documents/`: `paper_crypto.dart` (AES-256-GCM, key = HKDF-SHA256 of the home key; `CVF1` + nonce + ciphertext), `paper_file_store.dart` (sniffed type, 10 MB limit, `.part` then rename, decrypt in memory, delete per version / paper, orphan sweep, wipe), `paper_lock.dart` (`DeviceLock` seam over `local_auth`, `PaperLockController`, 2-minute relock), `papers_repository.dart` (folders, papers, versions, Coming up, counts per viewer, last-four rule), `paper_reminders.dart`, `documents_providers.dart`. `v3DocumentsAccessProvider` now reads the lock.
+    - `NotificationService.syncPaperReminders` keeps the scheduled tags in SharedPreferences so a deleted paper's reminders are cancelled after a restart; they are planned again on app resume (`V3Shell`), after every `PapersRepository` write, and while More is open when synced papers change.
+    - Backup: `lib/features/backup/backup_files.dart`. The payload (version 2) has `fileList` (path, size, SHA-256, Drive name `cove-file-<sha>`, form) instead of inline `files`; inline v1/V3.8a payloads still restore. `BackupRemote` gains `listFileCopies`, `uploadFileCopy` (Drive resumable upload, streamed), `downloadFileCopy`; envelope `list()` only returns `cove-backup-*`. Mood attachments, which are not encrypted on the phone, are sealed with the home file key before upload. New `BackupRunOutcome.partial`, `BackupKeys.filesPending` / `restorePending`, `DriveBackupController.resumeFileRestore`, `DriveBackupState.fileProgressLine`.
+    - "Delete everything" (`delete_data_dialog.dart`) and `LocalStateStoreImpl.clearAll` also delete the Mood and Documents tables and the private files folder. Incoming `paper_saved` drops a policy number that is not four digits.
+    - New package `local_auth` 3.0.2 (BSD-3-Clause). Android: `MainActivity` is a `FlutterFragmentActivity`, the launch themes are AppCompat, `androidx.appcompat:appcompat:1.7.0`; `USE_BIOMETRIC` comes from the plugin manifest.
+    - Tests: `test/v3/v3_documents_test.dart` (encrypt / decrypt, tampering, limits, lock states and relock, repositories, Coming up, counts per person, sync, reminders, first / second / deleted-paper backups, nightly time limit, restore with a damaged file onto a phone with no key and resume, old inline envelope, privacy grep and printed-output check, 50 × 3 MB measurement behind `COVE_MEASURE_BACKUP`). V3.8a backup test updated for `fileList`. Notes in [`MORE_V3.md`](./MORE_V3.md) and [`backup_and_recovery.md`](./backup_and_recovery.md).
+
 - **Phase 8 (`V3.8f`): Mood insights (`Dec 4, 2026`)**:
   - *Outcome*:
     - "Mood insights →" on Mood opens the last 7 days with your partner: what the week mostly was, with its face, how many check-ins and how many were Good or Great. With fewer than 3 check-ins it says "Not enough yet", and when two levels tie it names both ("Okay and good").

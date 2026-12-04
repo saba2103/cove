@@ -310,7 +310,15 @@ Future<void> _applyPaperSaved(
         if (_intIn(d, 0, 366) != null) _intIn(d, 0, 366)!,
   }.toList()
     ..sort((a, b) => b.compareTo(a));
-  final details = payload['details'];
+  // Only the last four of a number is ever kept (`V3.8g` item 7): anything
+  // else in that key is dropped on arrival.
+  final details = <String, dynamic>{
+    if (payload['details'] is Map) ...(payload['details'] as Map).cast<String, dynamic>(),
+  };
+  final last4 = details['policyLast4'];
+  if (last4 != null && (last4 is! String || !RegExp(r'^\d{4}$').hasMatch(last4))) {
+    details.remove('policyLast4');
+  }
 
   await db.into(db.localPapers).insertOnConflictUpdate(
         LocalPapersCompanion.insert(
@@ -323,7 +331,7 @@ Future<void> _applyPaperSaved(
           endsOn: Value(_dateKey(payload['ends_on'])),
           kind: Value(kind),
           remindDaysJson: Value(jsonEncode(days)),
-          detailsJson: Value(jsonEncode(details is Map ? details : const {})),
+          detailsJson: Value(jsonEncode(details)),
           createdAt: existing?.createdAt ??
               _dateTime(payload['created_at']) ??
               timestamp.toUtc(),

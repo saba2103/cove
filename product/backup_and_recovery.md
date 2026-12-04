@@ -67,6 +67,14 @@ flowchart LR
 
 ---
 
+## 4a. Paper files and mood attachments (V3.8g, Saba 4 Dec 2026)
+- The envelope no longer carries file bytes. Its payload (version 2) has `fileList`: relative path, size, SHA-256 of the uploaded bytes, Drive name `cove-file-<sha256>`, and form (`raw` for paper files, which are already sealed with the home file key; `sealed` for mood photos and voice notes, which are sealed for the backup with the home file key and a nonce from their content, so the same file always gives the same copy). The home keys are in the envelope, so nothing on Drive is in clear and a new phone can open the files after a restore.
+- Each copy is uploaded once with a Drive resumable upload, streamed from disk (1 MB chunks). A copy whose name is already on Drive is never uploaded again. After the new envelope is up, copies no longer listed are deleted, so a deleted paper's file leaves Drive at the next backup. An older envelope that still lists it will show that file as not come back.
+- Nightly: files go up one at a time and the run stops starting new files after 7 minutes (Android stops WorkManager jobs at about 10). The envelope is still uploaded, `cove_backup_files_pending` is kept, the run reports `partial` so WorkManager retries with its backoff, and the next run is not skipped as recent or unchanged.
+- Storage: the last 10 envelopes are kept, but each file only once. Measured with 50 papers × 3 MB: envelope 6.7 KB, Drive holds 150 MB of files + 10 × 6.7 KB, about 150 MB in total. Before, it was 10 × 201 MB, about 2 GB.
+- Restore: records first (with the keys), then the files, with "Restoring papers, N of M". Each download goes to `.part`, is checked against its SHA-256, then renamed. A file already here with the right hash is kept, so a stopped restore resumes (`resumeFileRestore`, list kept in `cove_backup_restore_pending`). A file missing on Drive or damaged is listed, not fatal.
+- Payload version 1 (and V3.8a's v21 backups) with inline `files` still restore.
+
 ## 5. User Flows
 
 - **Settings → Backup & Restore**: Google Drive (Connect/Disconnect), Recovery Passphrase (set/change), Last Backup (real time + size), **Back Up Now**, **Restore**.
