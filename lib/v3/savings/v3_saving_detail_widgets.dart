@@ -81,6 +81,12 @@ class V3SavingArrowLink extends StatelessWidget {
         label: label,
         foregroundColor: V3Colors.midText,
         onPressed: onTap,
+        trailing: const V3Icon(
+          icon: V3IconKey.arrowRight,
+          size: V3Size.linkArrow,
+          color: V3Colors.midText,
+          excludeFromSemantics: true,
+        ),
       ),
     );
   }

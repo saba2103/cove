@@ -10,6 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'arrow_audit.dart';
 
 class _RecordingRepo extends Fake implements SavingsRepository {
   final List<({String goalId, num target})> raised = [];
@@ -247,6 +250,12 @@ void main() {
       expect(chartLabel.split('. ').length, lessThanOrEqualTo(2));
 
       // Values from -> Update values (V3.6f).
+      expectTrailingArrow(
+        tester,
+        find.byKey(V3SavingsPage.valuesFromLinkKey),
+        icon: V3IconKey.chevronRight,
+        color: V3Colors.ink,
+      );
       await tester.tap(find.byKey(V3SavingsPage.valuesFromLinkKey));
       await _expectSheet(tester, V3UpdateValuesSheet.sheetKey);
 
@@ -301,6 +310,7 @@ void main() {
         }
       }
       expect(history.first.monthKey.compareTo(history[1].monthKey), greaterThan(0));
+      expectTrailingArrow(tester, find.byKey(V3SavingsPage.allHistoryKey));
       await tester.tap(find.byKey(V3SavingsPage.allHistoryKey));
       await _expectStub(tester, 'History');
     });

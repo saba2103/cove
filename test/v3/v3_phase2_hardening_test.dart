@@ -601,10 +601,14 @@ void main() {
             final groceriesRowIdx = indexContaining('Groceries');
             final navHomeIdx = labels.lastIndexWhere((s) => s.contains('Home'));
 
-            expect(headerIdx, greaterThanOrEqualTo(0));
-            expect(monthPillIdx, greaterThan(headerIdx));
+            // V3.10b: Back, the month pill and search sit above the title
+            // (the Bills header), and are read in that order.
+            final backIdx = labels.indexOf('Back');
+            expect(backIdx, greaterThanOrEqualTo(0));
+            expect(monthPillIdx, greaterThan(backIdx));
             expect(searchIdx, greaterThan(monthPillIdx));
-            expect(budgetCardIdx, greaterThan(searchIdx));
+            expect(headerIdx, greaterThan(searchIdx));
+            expect(budgetCardIdx, greaterThan(headerIdx));
             expect(editBudgetIdx, greaterThan(budgetCardIdx));
             expect(whoYouIdx, greaterThan(editBudgetIdx));
             expect(whoPartnerIdx, greaterThan(whoYouIdx));

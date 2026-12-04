@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'arrow_audit.dart';
 
 class _RecordingRepo extends Fake implements SavingsRepository {
   final List<({String id, String? name, num? target})> edits = [];
@@ -182,7 +183,17 @@ void main() {
       expect(find.text('Bank ··7781, by you'), findsOneWidget);
       expect(find.text('Ancy'), findsOneWidget);
       expect(find.text('On the day, 9 AM'), findsOneWidget);
-      expect(find.text('Used the money? Close the goal →'), findsOneWidget);
+      expect(find.text('Used the money? Close the goal'), findsOneWidget);
+
+      // V3.10b arrow audit: the frame's arrow, as an icon.
+      for (final key in [
+        V3GoalPage.tickLinkKey,
+        V3GoalPage.allHistoryKey,
+        V3GoalPage.closeLinkKey,
+      ]) {
+        await tester.ensureVisible(find.byKey(key));
+        expectTrailingArrow(tester, find.byKey(key));
+      }
 
       // The tick link opens Did you put it in (V3.6f).
       await tester.tap(find.byKey(V3GoalPage.tickLinkKey));
@@ -472,6 +483,8 @@ void main() {
       expect(find.text('SEPTEMBER'), findsOneWidget);
       expect(find.text('₹35,000'), findsOneWidget);
       expect(find.text('9 Jul · One-time · Ancy'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(V3SavingKindPage.allHistoryKey));
+      expectTrailingArrow(tester, find.byKey(V3SavingKindPage.allHistoryKey));
       await tester.tap(find.byKey(V3SavingKindPage.allHistoryKey));
       await _expectStub(tester, V3SavingKindPage.stubSheetKey, 'History');
     });

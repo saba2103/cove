@@ -364,7 +364,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
             ...rows,
             V3SavingArrowLink(
               linkKey: V3SavingKindPage.allHistoryKey,
-              label: 'All history →',
+              label: 'All history',
               onTap: () => _allHistory(hostContext),
             ),
           ],

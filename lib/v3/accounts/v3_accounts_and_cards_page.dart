@@ -829,7 +829,7 @@ class _V3AccountsPopulatedHeader extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _V3AccountsBackButton(onTap: onBack),
+            V3BackButton(key: V3AccountsAndCardsPage.backButtonKey, onTap: onBack),
             _V3AccountsHeaderAddButton(onTap: onAdd),
           ],
         ),
@@ -849,54 +849,6 @@ class _V3AccountsPopulatedHeader extends StatelessWidget {
           style: V3Text.secondary.copyWith(color: V3Colors.graphite),
         ),
       ],
-    );
-  }
-}
-
-class _V3AccountsBackButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _V3AccountsBackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
-    return Semantics(
-      key: V3AccountsAndCardsPage.backButtonKey,
-      button: true,
-      enabled: true,
-      onTap: onTap,
-      label: 'Back',
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: SizedBox(
-            width: V3Size.minTapTarget,
-            height: V3Size.minTapTarget,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: V3Size.iconPlate,
-                height: V3Size.iconPlate,
-                child: Center(
-                  child: V3Icons.of(
-                    V3IconKey.chevronLeft,
-                    size: V3Size.fabIcon,
-                    color: V3Colors.ink,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1068,7 +1020,7 @@ class _V3AccountsDayOneHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showBack) ...[
-          _V3AccountsBackButton(onTap: onBack),
+          V3BackButton(key: V3AccountsAndCardsPage.backButtonKey, onTap: onBack),
           const SizedBox(height: V3Space.gridGap),
         ],
         Semantics(

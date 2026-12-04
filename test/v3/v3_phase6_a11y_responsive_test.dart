@@ -226,8 +226,10 @@ void main() {
       // Nothing inside the chart is read on its own.
       expect(labels.where((l) => l == 'At this pace'), isEmpty);
       _expectInOrder(labels, [
-        _is('Savings'),
+        // V3.10b: Back and Add above the title (the Bills header).
+        _is('Back'),
         _is('Add a saving'),
+        _is('Savings'),
         _starts('Saved from pay in October: ₹'),
         _starts('Worth now ₹'),
         _starts('Savings worth ₹'),

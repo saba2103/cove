@@ -77,6 +77,8 @@ import 'v3_loan_sheet.dart';
 ///   `"No account numbers. Ever."` with zero illustration artwork (`Phase 4` rule).
 class V3LoansPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_loans_page');
+  static const ValueKey<String> backButtonKey =
+      ValueKey<String>('v3_loans_back_button');
   static const ValueKey<String> headerAddButtonKey =
       ValueKey<String>('v3_loans_header_add_button');
   static const ValueKey<String> missedLoanCardKey =
@@ -396,7 +398,11 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
           sortKey: const OrdinalSortKey(1.0),
           container: true,
           explicitChildNodes: true,
-          child: const V3PageHeader(title: 'Loans'),
+          child: V3PageHeader(
+            title: 'Loans',
+            onBack: () => Navigator.of(hostContext).maybePop(),
+            backButtonKey: V3LoansPage.backButtonKey,
+          ),
         ),
         body: Semantics(
           sortKey: const OrdinalSortKey(2.0),
@@ -433,6 +439,8 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
         explicitChildNodes: true,
         child: V3PageHeader(
           title: 'Loans',
+          onBack: () => Navigator.of(hostContext).maybePop(),
+          backButtonKey: V3LoansPage.backButtonKey,
           trailing: _V3LoansHeaderAddButton(
             key: V3LoansPage.headerAddButtonKey,
             onTap: () => _handleOpenAddLoan(
@@ -958,10 +966,8 @@ class _V3LeftToPayCard extends StatelessWidget {
       ),
     );
 
-    final allLoansLink = _V3AllLoansHeaderLink(
+    const allLoansLink = _V3AllLoansHeaderLink(
       key: V3LoansPage.allLoansButtonKey,
-      loanCount: overview.activeLoanCount,
-      onTap: onOpenAllLoans,
     );
 
     final everyMonthStat = _V3LoanHeroStat(
@@ -1001,137 +1007,125 @@ class _V3LeftToPayCard extends StatelessWidget {
       ),
     );
 
-    return V3WidgetCard(
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.fromLTRB(
-        V3Space.pageMargin,
-        V3Space.pageMargin - _kTopLinkOverhang,
-        V3Space.pageMargin,
-        V3Space.pageMargin,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (textScale > 1.35)
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: V3Space.sm,
-              runSpacing: V3Space.xxs,
-              children: [eyebrowWidget, allLoansLink],
-            )
-          else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Flexible(child: eyebrowWidget),
-                const SizedBox(width: V3Space.sm),
-                allLoansLink,
-              ],
+    // V3.10b: the whole card opens All loans, with one focus stop.
+    final semanticLabel = 'Left to pay, '
+        '₹${formatCoveAmount(overview.leftToPay)}. Opens all loans.';
+    return Semantics(
+      button: true,
+      enabled: true,
+      label: semanticLabel,
+      onTap: onOpenAllLoans,
+      excludeSemantics: true,
+      child: V3WidgetCard(
+        variant: V3CardVariant.paper,
+        onTap: onOpenAllLoans,
+        padding: const EdgeInsets.fromLTRB(
+          V3Space.pageMargin,
+          V3Space.pageMargin - _kTopLinkOverhang,
+          V3Space.pageMargin,
+          V3Space.pageMargin,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (textScale > 1.35)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: V3Space.sm,
+                runSpacing: V3Space.xxs,
+                children: [eyebrowWidget, allLoansLink],
+              )
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Flexible(child: eyebrowWidget),
+                  const SizedBox(width: V3Space.sm),
+                  allLoansLink,
+                ],
+              ),
+            CoveAmount(
+              key: V3LoansPage.heroAmountKey,
+              amount: overview.leftToPay,
+              compact: false,
+              style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
+              color: V3Colors.ink,
             ),
-          CoveAmount(
-            key: V3LoansPage.heroAmountKey,
-            amount: overview.leftToPay,
-            compact: false,
-            style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
-            color: V3Colors.ink,
-          ),
-          const SizedBox(height: V3Space.xs),
-          V3LoansPayoffCurve(
-            key: V3LoansPage.payoffCurveKey,
-            values: curveValues,
-            todayIndex: windowTodayIndex,
-            startLabel: windowStartLabel,
-            endLabel: curve.loanFreeFootLabel,
-            dotRingColor: V3Colors.paper,
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-          if (textScale > 1.35)
-            Wrap(
-              spacing: V3Space.lg,
-              runSpacing: V3Space.sm,
-              children: [
-                everyMonthStat,
-                paidBackStat,
-                loansCountStat,
-              ],
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: everyMonthStat),
-                Expanded(child: paidBackStat),
-                Expanded(child: loansCountStat),
-              ],
+            const SizedBox(height: V3Space.xs),
+            V3LoansPayoffCurve(
+              key: V3LoansPage.payoffCurveKey,
+              values: curveValues,
+              todayIndex: windowTodayIndex,
+              startLabel: windowStartLabel,
+              endLabel: curve.loanFreeFootLabel,
+              dotRingColor: V3Colors.paper,
             ),
-        ],
+            const SizedBox(height: V3Space.cardPadding),
+            if (textScale > 1.35)
+              Wrap(
+                spacing: V3Space.lg,
+                runSpacing: V3Space.sm,
+                children: [
+                  everyMonthStat,
+                  paidBackStat,
+                  loansCountStat,
+                ],
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: everyMonthStat),
+                  Expanded(child: paidBackStat),
+                  Expanded(child: loansCountStat),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
+/// The `"All loans >"` cue at the top right of the Left to pay card. Since
+/// `V3.10b` it is visual only: the whole card is the tap target.
 class _V3AllLoansHeaderLink extends StatelessWidget {
-  final int loanCount;
-  final VoidCallback onTap;
-
-  const _V3AllLoansHeaderLink({
-    super.key,
-    required this.loanCount,
-    required this.onTap,
-  });
+  const _V3AllLoansHeaderLink({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final shape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
-    return Semantics(
-      button: true,
-      enabled: true,
-      onTap: onTap,
-      label: 'All loans, $loanCount running',
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: V3Size.minTapTarget,
-              minHeight: V3Size.minTapTarget,
-            ),
-            child: Align(
-              alignment: Alignment.centerRight,
-              widthFactor: 1.0,
-              child: Padding(
-                padding: const EdgeInsets.only(left: V3Space.xs),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'All loans',
-                        style: V3Text.small.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: V3Colors.graphite,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: V3Space.xxs),
-                    V3Icons.of(
-                      V3IconKey.chevronRight,
-                      size: V3Size.linkArrow,
-                      color: V3Colors.graphite,
-                      excludeFromSemantics: true,
-                    ),
-                  ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: V3Size.minTapTarget,
+        minHeight: V3Size.minTapTarget,
+      ),
+      child: Align(
+        alignment: Alignment.centerRight,
+        widthFactor: 1.0,
+        child: Padding(
+          padding: const EdgeInsets.only(left: V3Space.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  'All loans',
+                  style: V3Text.small.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: V3Colors.graphite,
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: V3Space.xxs),
+              V3Icons.of(
+                V3IconKey.chevronRight,
+                size: V3Size.linkArrow,
+                color: V3Colors.graphite,
+                excludeFromSemantics: true,
+              ),
+            ],
           ),
         ),
       ),

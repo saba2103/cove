@@ -739,7 +739,7 @@ class _V3BillsHeader extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _V3BillsBackButton(onTap: onBack),
+            V3BackButton(key: V3BillsPage.backButtonKey, onTap: onBack),
             _V3BillsHeaderAddButton(onTap: onAdd),
           ],
         ),
@@ -776,7 +776,7 @@ class _V3BillsDayOneHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _V3BillsBackButton(onTap: onBack),
+        V3BackButton(key: V3BillsPage.backButtonKey, onTap: onBack),
         const SizedBox(height: V3Space.gridGap),
         Semantics(
           header: true,
@@ -786,56 +786,6 @@ class _V3BillsDayOneHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Accessible `48×48dp` (`[V3Size.minTapTarget]`) `<` back button matching
-/// Figma `486:16728` (`40×40dp` visual slot, `24×24dp` `chevron-left` icon).
-class _V3BillsBackButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _V3BillsBackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
-    return Semantics(
-      key: V3BillsPage.backButtonKey,
-      button: true,
-      enabled: true,
-      onTap: onTap,
-      label: 'Back',
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: SizedBox(
-            width: V3Size.minTapTarget,
-            height: V3Size.minTapTarget,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: V3Size.iconPlate,
-                height: V3Size.iconPlate,
-                child: Center(
-                  child: V3Icons.of(
-                    V3IconKey.chevronLeft,
-                    size: V3Size.fabIcon,
-                    color: V3Colors.ink,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

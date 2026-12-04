@@ -1505,14 +1505,12 @@ void main() {
 
           await _pump(tester, fixture: today, home: const V3LoansPage());
           _expectReadInOrder(_readerLabels(tester), <String>[
-            'Loans',
+            // V3.10b: Back and Add above the title; the Left to pay card is
+            // one stop that opens All loans.
+            'Back',
             'Add a loan',
-            'LEFT TO PAY',
-            'All loans, 19 running',
-            '₹23,28,098',
-            'Left to pay curve',
-            'Every month: ₹1.39L',
-            'Paid back: 47 percent',
+            'Loans',
+            'Left to pay, ₹23,28,098. Opens all loans.',
             'Share of your pay',
             'LOAN-FREE IN',
             'Your plan',
@@ -1527,17 +1525,18 @@ void main() {
 
           await _pump(tester, fixture: missed, home: const V3LoansPage());
           _expectReadInOrder(_readerLabels(tester), <String>[
-            'Loans',
+            'Back',
             'Add a loan',
+            'Loans',
             'Missed ₹25,201 for Wedding loan',
             'Mark Wedding loan paid',
             'Remind me tonight about Wedding loan',
-            'LEFT TO PAY',
-            'All loans, 19 running',
+            'Left to pay, ₹',
           ], 'Loans, Missed');
 
           await _pump(tester, fixture: dayOne, home: const V3LoansPage());
           _expectReadInOrder(_readerLabels(tester), <String>[
+            'Back',
             'Loans',
             'See the day you’re loan-free',
             'START HERE',

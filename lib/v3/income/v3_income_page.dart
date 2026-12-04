@@ -86,6 +86,8 @@ abstract final class V3DebugIncome {
 ///   income illustration (`486:35738`).
 class V3IncomePage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_income_page');
+  static const ValueKey<String> backButtonKey =
+      ValueKey<String>('v3_income_back_button');
   static const ValueKey<String> headerAddButtonKey =
       ValueKey<String>('v3_income_header_add_button');
   static const ValueKey<String> thisMonthHeroKey =
@@ -354,7 +356,11 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           sortKey: const OrdinalSortKey(1.0),
           container: true,
           explicitChildNodes: true,
-          child: const V3PageHeader(title: 'Income'),
+          child: V3PageHeader(
+            title: 'Income',
+            onBack: () => Navigator.of(context).maybePop(),
+            backButtonKey: V3IncomePage.backButtonKey,
+          ),
         ),
         body: Semantics(
           sortKey: const OrdinalSortKey(2.0),
@@ -396,6 +402,8 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           child: Builder(
             builder: (headerContext) => V3PageHeader(
               title: 'Income',
+              onBack: () => Navigator.of(headerContext).maybePop(),
+              backButtonKey: V3IncomePage.backButtonKey,
               trailing: _V3IncomeHeaderAddButton(
                 key: V3IncomePage.headerAddButtonKey,
                 onTap: () => _handleAddIncome(

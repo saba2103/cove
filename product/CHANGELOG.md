@@ -16,6 +16,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3StatusBarBackdrop` (`lib/v3/widgets/v3_scaffold.dart`): a strip as tall as the top inset in the scaffold's background colour, above the content. Every `V3Scaffold` has it; Spends search (its own `Scaffold`) wraps its body in it.
     - Guards: `test/v3/v3_one_bar_test.dart` lists every file in `lib/v3` that builds a bar (fails when `grep` finds one that is not listed) and walks each of the 42 pages over the shell's bar (push, pop, swipe back; with and without Reduce Motion), failing by page name if any frame shows other than one bar. `test/v3/v3_status_bar_test.dart` scrolls every v3 screen under a 40 dp top inset and reads the strip's pixels; the golden pages also at 24 and 0 dp. Goldens `v3_status_bar_*_scrolled.393dp.light.png` (Home, Money, Spends, Loans, Profile).
 
+- **Phase 10 (`V3.10b`): Money pages, back button, arrows and the Left to pay tap (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Spends, Income, Loans and Savings have the same Back button as Bills, at the top left. It returns to where you came from: Money, or Home when opened from a Home widget. Accounts and cards uses the same button.
+    - The "→" on Savings' "All history", a goal's "Put it in already? Tick it" and "Used the money? Close the goal", and a kind's "All history" is now the arrow icon, like every other link. An audit of every arrow in the frames found no other missing one.
+    - On Loans, the whole Left to pay card opens All loans. It presses like other cards and is read once: "Left to pay, ₹23,28,098. Opens all loans." The small "All loans >" stays as the cue.
+  - *Under the Hood*:
+    - `V3BackButton` (`lib/v3/widgets/v3_back_button.dart`) replaces the private copies in Bills and Accounts and cards; `V3PageHeader` takes `onBack` and `backButtonKey`. New keys: `V3SpendsPage`, `V3IncomePage`, `V3LoansPage`, `V3SavingsPage` `.backButtonKey`.
+    - `V3SavingArrowLink` and Savings' "All history" pass `V3Icon(arrowRight, linkArrow, midText)` as the `V3Button` trailing.
+    - Tests: `test/v3/v3_money_back_button_test.dart` (back from Money and from Home, label, size, icon, 200% at 320, the Left to pay tap, semantics and pressed state), `test/v3/arrow_audit.dart` (`expectTrailingArrow`, used in the goal, kind, Savings and Loans tests). Goldens `v3_header_{spends,loans,savings}.393dp.light.png`; the goldens of every page and sheet over these pages updated for the new header.
+
 ## [3.0.0-beta.1] — 2026-12-04
 
 ### Release Summary — `v3-beta.1` (`3.0.0-beta.1+11`, Phase 9: Carry-overs and hardening)

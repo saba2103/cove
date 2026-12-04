@@ -3,13 +3,24 @@ import 'package:flutter/material.dart';
 import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import 'v3_back_button.dart';
 
 /// Page header with [V3Text.pageTitle] on the left and an optional [trailing]
 /// slot (month pill, avatar, `+` round button, settings icon, or a row of them).
+///
+/// With [onBack] (pages one level under Money, `V3.10b`) it lays out as the
+/// Bills header (`486:16727`): a top row with [V3BackButton] at the left and
+/// [trailing] at the right, then the title block below it.
 class V3PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
+
+  /// Shows the shared `<` back button at the top left when set.
+  final VoidCallback? onBack;
+
+  /// Key for the back button (tests find it by the page's own key).
+  final Key? backButtonKey;
 
   /// Shrinks a one-word title to one line at large text instead of breaking
   /// it mid-word ("Wednesday" at 200% on 320).
@@ -21,6 +32,8 @@ class V3PageHeader extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.fitTitle = false,
+    this.onBack,
+    this.backButtonKey,
   });
 
   @override
@@ -56,6 +69,48 @@ class V3PageHeader extends StatelessWidget {
         ],
       ],
     );
+
+    if (onBack != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (trailing != null && textScale > 1.4)
+            // Large text: the trailing controls drop under Back when the row
+            // is too narrow (Spends month pill and search at 320 wide).
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: V3Space.gridGap,
+                runSpacing: V3Space.sm,
+                children: [
+                  V3BackButton(key: backButtonKey, onTap: onBack!),
+                  trailing!,
+                ],
+              ),
+            )
+          else
+            Row(
+              children: [
+                V3BackButton(key: backButtonKey, onTap: onBack!),
+                if (trailing != null) ...[
+                  const SizedBox(width: V3Space.gridGap),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: trailing,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          const SizedBox(height: V3Space.gridGap),
+          titleBlock,
+        ],
+      );
+    }
 
     if (trailing == null) {
       return titleBlock;

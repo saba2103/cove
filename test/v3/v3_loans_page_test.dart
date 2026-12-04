@@ -1234,7 +1234,7 @@ void main() {
 
         final headerIdx = idxOf('Loans');
         final missedIdx = idxOf('Missed ₹25,201 for Wedding loan');
-        final leftToPayIdx = idxOf('LEFT TO PAY');
+        final leftToPayIdx = idxOf('Left to pay, ₹');
         final shareIdx = idxOf('Share of your pay');
         final loanFreeIdx = idxOf('LOAN-FREE IN');
         final planIdx = idxOf('Your plan');

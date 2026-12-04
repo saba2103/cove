@@ -1101,7 +1101,7 @@ void main() {
             int incIdx(String needle) =>
                 incLabels.indexWhere((s) => s.contains(needle));
 
-            final incTitleIdx = incIdx('Income');
+            final incTitleIdx = incLabels.indexOf('Income');
             final addBtnIdx = incIdx('Add income');
             final heroIdx = incIdx('This month: ₹5,50,000');
             final fromHdrIdx = incIdx('WHERE IT CAME FROM');
@@ -1112,9 +1112,12 @@ void main() {
             final incNavHomeIdx =
                 incLabels.lastIndexWhere((s) => s.contains('Home'));
 
-            expect(incTitleIdx, greaterThanOrEqualTo(0));
-            expect(addBtnIdx, greaterThan(incTitleIdx));
-            expect(heroIdx, greaterThan(addBtnIdx));
+            // V3.10b: Back and Add sit above the title (the Bills header).
+            final incBackIdx = incLabels.indexOf('Back');
+            expect(incBackIdx, greaterThanOrEqualTo(0));
+            expect(addBtnIdx, greaterThan(incBackIdx));
+            expect(incTitleIdx, greaterThan(addBtnIdx));
+            expect(heroIdx, greaterThan(incTitleIdx));
             expect(fromHdrIdx, greaterThan(heroIdx));
             expect(row1Idx, greaterThan(fromHdrIdx));
             expect(payHdrIdx, greaterThan(row1Idx));

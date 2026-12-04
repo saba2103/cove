@@ -81,6 +81,8 @@ class V3SavingsPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/savings';
 
   static const ValueKey<String> pageKey = ValueKey<String>('v3_savings_page');
+  static const ValueKey<String> backButtonKey =
+      ValueKey<String>('v3_savings_back_button');
   static const ValueKey<String> headerAddButtonKey =
       ValueKey<String>('v3_savings_header_add');
   static const ValueKey<String> missedCardKey =
@@ -533,7 +535,14 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         topPadding: topPad,
         headerGap: V3Space.xl,
         bottomBar: _bottomBar(hostContext),
-        header: _sorted(1.0, const V3PageHeader(title: 'Savings')),
+        header: _sorted(
+          1.0,
+          V3PageHeader(
+            title: 'Savings',
+            onBack: () => Navigator.of(hostContext).maybePop(),
+            backButtonKey: V3SavingsPage.backButtonKey,
+          ),
+        ),
         body: _sorted(
           2.0,
           V3SavingsDayOneBody(
@@ -721,8 +730,14 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
           alignment: Alignment.centerRight,
           child: V3Button.quiet(
             key: V3SavingsPage.allHistoryKey,
-            label: 'All history →',
+            label: 'All history',
             onPressed: () => _openAllHistory(hostContext),
+            trailing: const V3Icon(
+              icon: V3IconKey.arrowRight,
+              size: V3Size.linkArrow,
+              color: V3Colors.midText,
+              excludeFromSemantics: true,
+            ),
           ),
         ),
       );
@@ -740,6 +755,8 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         1.0,
         V3PageHeader(
           title: 'Savings',
+          onBack: () => Navigator.of(hostContext).maybePop(),
+          backButtonKey: V3SavingsPage.backButtonKey,
           subtitle: goalCount == 0
               ? null
               : '$goalCount ${goalCount == 1 ? 'goal' : 'goals'}',

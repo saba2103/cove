@@ -77,6 +77,8 @@ const List<String> _kShortWeekdaysUpper = <String>[
 ///   and `24dp` above the `"DAY 1/30 · MON 1 JUN"` caption).
 class V3SpendsPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_spends_page');
+  static const ValueKey<String> backButtonKey =
+      ValueKey<String>('v3_spends_back_button');
   static const ValueKey<String> monthPillKey =
       ValueKey<String>('v3_spends_month_pill');
   static const ValueKey<String> searchButtonKey =
@@ -543,6 +545,8 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                   : null,
               child: V3PageHeader(
                 title: 'Spends',
+                onBack: () => Navigator.of(headerCtx).maybePop(),
+                backButtonKey: V3SpendsPage.backButtonKey,
                 trailing: _buildMonthPill(headerCtx, totals.monthName),
               ),
             ),
@@ -611,6 +615,8 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                 : null,
             child: V3PageHeader(
               title: 'Spends',
+              onBack: () => Navigator.of(headerCtx).maybePop(),
+              backButtonKey: V3SpendsPage.backButtonKey,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

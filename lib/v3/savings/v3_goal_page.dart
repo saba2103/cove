@@ -536,7 +536,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
               ),
             V3SavingArrowLink(
               linkKey: V3GoalPage.allHistoryKey,
-              label: 'All history →',
+              label: 'All history',
               onTap: () => _allHistory(hostContext),
             ),
           ],
@@ -563,7 +563,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
         8,
         V3SavingArrowLink(
           linkKey: V3GoalPage.closeLinkKey,
-          label: 'Used the money? Close the goal →',
+          label: 'Used the money? Close the goal',
           onTap: () => _closeGoal(hostContext),
         ),
       );
@@ -938,7 +938,7 @@ class _GoalNext extends StatelessWidget {
         if (onTick != null)
           V3SavingArrowLink(
             linkKey: V3GoalPage.tickLinkKey,
-            label: 'Put it in already? Tick it →',
+            label: 'Put it in already? Tick it',
             onTap: onTick!,
           ),
       ],
