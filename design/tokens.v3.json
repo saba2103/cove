@@ -180,6 +180,7 @@
     "navIndicatorHeight":  {"$type":"dimension","$value":"52dp","$description":"Active black pill height inside the floating nav bar (486:7999)."},
     "buttonHeight":        {"$type":"dimension","$value":"54dp","$description":"Primary and secondary full-width CTA button height (486:14126, handoff size.button 54)."},
     "pickerTileIcon":      {"$type":"dimension","$value":"54dp","$description":"Primary isometric icon size inside + picker type tiles (486:11907)."},
+    "addHeaderArt":        {"$type":"dimension","$value":"54dp","$description":"Add sheet header illustration box; the 140 viewBox art draws about 43 inside it, as the 48 isometric icon does in 486:25715 and 486:25831."},
     "sheetTopClearance":   {"$type":"dimension","$value":"54dp","$description":"Minimum top page reveal above full-height sheets (486:16387)."},
     "rowMinHeight":        {"$type":"dimension","$value":"56dp","$description":"Minimum height of a single-line v3 list row."},
     "calendarCellHeight":  {"$type":"dimension","$value":"57dp","$description":"Minimum visual height of a day cell in the Daily spend month calendar (486:13666)."},

@@ -320,6 +320,8 @@ abstract final class V3Size {
   static const double buttonHeight = 54.0;
   /// Primary isometric icon size inside + picker type tiles (486:11907).
   static const double pickerTileIcon = 54.0;
+  /// Add sheet header illustration box; the 140 viewBox art draws about 43 inside it, as the 48 isometric icon does in 486:25715 and 486:25831.
+  static const double addHeaderArt = 54.0;
   /// Minimum top page reveal above full-height sheets (486:16387).
   static const double sheetTopClearance = 54.0;
   /// Minimum height of a single-line v3 list row.

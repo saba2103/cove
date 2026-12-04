@@ -82,8 +82,8 @@ abstract final class V3DebugIncome {
 ///   (opening [V3BudgetSetupSheet] from `V3.2k`).
 /// - **Day one (`486:35726`)**: `"Your pay plans the month"`, `"A fixed salary
 ///   or money that varies. Cove plans around both."`, `"START HERE"`, and the
-///   three white `r14` cards using v3 line icons (`V3Icons`) with the `140×140dp`
-///   illustration slot (`486:35738`) omitted.
+///   three white `r14` cards using v3 line icons (`V3Icons`) under the `140dp`
+///   income illustration (`486:35738`).
 class V3IncomePage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_income_page');
   static const ValueKey<String> headerAddButtonKey =

@@ -38,6 +38,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - The "intentionally omitted" notes, the line-icon stand-ins and the Phase 9 comments on these pages are gone. `iconKey` became `artKey` on `V3SavingCelebrationPage` and `V3HabitSticksPage`; each celebration page has an `artKey`. The six names left the guard's unused allow-list.
     - Tests: `test/v3/v3_celebration_illustrations_test.dart` (each picture at 200 and decorative, fits at 393 by 852, no haptic or sound on open, 200% text at 393 and 320, Goal reached and Mark 3 closed show none, a "phase 9" grep). Goldens `v3_9c_*` for the eight frames at 393 by 852 and 320 by 568, 1x and 2x; the older celebration goldens are updated with the art.
 
+- **Phase 9 (`V3.9d`): the last picture places (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Adding a one-time saving shows the piggy bank at the top of the sheet, and New goal shows the target, as their frames do. Both are drawn the size the frames show.
+    - Adding a SIP, Add a paper and New routine keep their line icons: the small pictures their frames show are not in the artwork yet.
+  - *Under the Hood*:
+    - `V3SavingSheetShell(art:)` takes a header illustration that replaces the white icon plate. New token `V3Size.addHeaderArt` (54): the art's drawing is about 43 inside it, the same as the 48 isometric icon in the frames.
+    - `grep -rn -i "phase 9" lib` now finds only three lines, each `ARTWORK MISSING:` with its frame (SIP 486:25574, Add a paper 486:33795, New routine 486:31760). Stale "phase 9" and "omitted" doc notes in the account pickers and the Income page are gone.
+    - Tests: `test/v3/v3_remaining_illustrations_test.dart` (the grep guard, One-time and New goal art, SIP line icon), Add a paper and New routine show no illustration. Goldens `v3_9d_*` at 393 by 852 and 320 by 568, 1x and 2x; the One-time and New goal savings goldens are updated.
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)

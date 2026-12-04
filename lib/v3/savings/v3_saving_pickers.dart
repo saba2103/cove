@@ -85,11 +85,12 @@ void showV3SavingToast({
 /// `486:25574`, `486:25715`, `486:25831`):
 /// - [V3Sheet] (`24dp` top squircle via [CoveShape], `36×4dp` drag handle,
 ///   drag-down to dismiss, keyboard-aware bottom inset).
-/// - Top bar with a `40×40dp` white `r12` squircle icon plate (`V3IconKey.repeat`
-///   for SIP, `V3IconKey.savings` for One-time, `V3IconKey.flag` for Goal,
-///   `V3IconKey.tag` for `+ New` kind — zero Phase 9 illustrations per `V3.6c`
-///   item 6), optional `<` back button when hosted inside `V3AddFlow`, and an
-///   optional [topTrailing] widget (`SIP / One-time` switch or Edit caps label).
+/// - Top bar: the [art] illustration in a [V3Size.addHeaderArt] box with no
+///   plate when the frame has one (One-time `savings`, Goal `home`; `V3.9d`),
+///   else a `40×40dp` white `r12` squircle plate with a line icon (SIP,
+///   `+ New` kind, Bring in);
+///   optional `<` back button when hosted inside `V3AddFlow`, and an optional
+///   [topTrailing] widget (`SIP / One-time` switch or Edit caps label).
 /// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with
 ///   [hasUnsavedInput] `== true`.
@@ -102,6 +103,10 @@ class V3SavingSheetShell extends StatefulWidget {
       ValueKey<String>('v3_saving_sheet_back');
 
   final V3IconKey iconKey;
+
+  /// The header illustration (a `V3Illustration` at [V3Size.addHeaderArt])
+  /// shown in place of the [iconKey] plate.
+  final Widget? art;
   final Widget? topTrailing;
   final bool hasUnsavedInput;
   final VoidCallback? onBack;
@@ -118,6 +123,7 @@ class V3SavingSheetShell extends StatefulWidget {
   const V3SavingSheetShell({
     super.key,
     required this.iconKey,
+    this.art,
     this.topTrailing,
     required this.hasUnsavedInput,
     this.onBack,
@@ -176,26 +182,29 @@ class V3SavingSheetShellState extends State<V3SavingSheetShell> {
   }
 
   Widget _buildTopBar(BuildContext context) {
-    final iconPlate = DecoratedBox(
-      key: V3SavingSheetShell.iconPlateKey,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.paper,
-        smoothing: V3Radius.smoothing,
-      ),
-      child: SizedBox(
-        width: V3Size.iconPlate,
-        height: V3Size.iconPlate,
-        child: Center(
-          child: V3Icons.of(
-            widget.iconKey,
-            size: V3Size.navIcon,
-            color: V3Colors.ink,
-            excludeFromSemantics: true,
-          ),
-        ),
-      ),
-    );
+    final art = widget.art;
+    final Widget iconPlate = art != null
+        ? KeyedSubtree(key: V3SavingSheetShell.iconPlateKey, child: art)
+        : DecoratedBox(
+            key: V3SavingSheetShell.iconPlateKey,
+            decoration: CoveShape.decoration(
+              V3Radius.iconPlate,
+              color: V3Colors.paper,
+              smoothing: V3Radius.smoothing,
+            ),
+            child: SizedBox(
+              width: V3Size.iconPlate,
+              height: V3Size.iconPlate,
+              child: Center(
+                child: V3Icons.of(
+                  widget.iconKey,
+                  size: V3Size.navIcon,
+                  color: V3Colors.ink,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+          );
 
     final Widget leadingGroup = widget.onBack == null
         ? iconPlate

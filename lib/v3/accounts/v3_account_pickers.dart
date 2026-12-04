@@ -47,8 +47,8 @@ void showV3AccountToast({
 /// - [V3Sheet] (`24dp` top squircle via `CoveShape`, `36×4dp` drag handle,
 ///   drag-down to dismiss, keyboard-aware bottom inset).
 /// - Top bar with a `40×40dp` white `r12` icon plate ([V3IconKey.bank] or
-///   [V3IconKey.card] per Phase 5 Decision 6 — zero Phase 9 illustrations) on
-///   the left, and an optional [topTrailing] (`"Bank account / Card"` switch on
+///   [V3IconKey.card] per Phase 5 Decision 6; these sheets have no frame, so
+///   no illustration) on the left, and an optional [topTrailing] (`"Bank account / Card"` switch on
 ///   Add, or `"BANK ACCOUNT"` / `"CARD"` caps on Edit) on the right.
 /// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with

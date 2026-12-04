@@ -406,6 +406,17 @@ void main() {
       expect(find.text('Papers, safe and findable'), findsOneWidget);
       await _tap(tester, find.byKey(V3DocumentsPage.dayOneAddKey));
       expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget);
+      // V3.9d: the header's paper icon (486:33795) is not on the artwork
+      // sheet, so the sheet keeps the doc line icon and shows no illustration.
+      final sheet = find.byKey(V3AddPaperSheet.sheetKey);
+      expect(find.descendant(of: sheet, matching: find.byType(V3Illustration)), findsNothing);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.byWidgetPredicate((w) => w is V3Icon && w.icon == V3IconKey.doc && w.size == V3Size.primaryIcon),
+        ),
+        findsOneWidget,
+      );
     });
 
     _tw('Edit folders: rename, reorder, add', (tester) async {

@@ -829,6 +829,23 @@ void main() {
       expect(writer.created.single.reminderMinutes, 30);
     });
 
+    testWidgets('V3.9d: New routine keeps the shared header, no illustration', (
+      tester,
+    ) async {
+      // 486:31760's isometric header icon is not on the artwork sheet.
+      await _openForm(tester);
+      final form = find.byKey(V3RoutineForm.formKey);
+      expect(form, findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.byType(V3Illustration)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: form, matching: find.text('New routine')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('Together changes the line under WHO OWNS IT', (tester) async {
       await _openForm(tester);
       await tester.tap(find.byKey(V3RoutineForm.whoKey(RoutineWho.together)));

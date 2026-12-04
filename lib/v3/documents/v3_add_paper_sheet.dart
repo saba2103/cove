@@ -233,7 +233,8 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
 
     final topBar = Row(
       children: [
-        // PHASE 9: the paper illustration (486:33795) in place of this line icon.
+        // PHASE 9 ARTWORK MISSING: 486:33795, the header's paper icon is not on
+        // the illustration sheet, so this stays the doc line icon.
         V3Icons.of(V3IconKey.doc, size: V3Size.primaryIcon, color: V3Colors.graphite, excludeFromSemantics: true),
         const Spacer(),
         Text(

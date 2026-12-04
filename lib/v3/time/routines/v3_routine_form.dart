@@ -269,6 +269,9 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
       if (sources != null) _load(sources, people);
       if (_initial == null) return const SizedBox.shrink();
     }
+    // PHASE 9 ARTWORK MISSING: 486:31760, the frame's header is an isometric
+    // icon (not on the illustration sheet) with a right-hand mono label, so the
+    // shared Add sheet header (V3.7i) stays.
     final frame = V3AddSheetFrame(
       key: V3RoutineForm.formKey,
       headerTitle: _editing ? 'Edit routine' : 'New routine',

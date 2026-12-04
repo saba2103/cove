@@ -1501,7 +1501,12 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
 
     return V3SavingSheetShell(
       key: V3SavingSheet.sheetKey,
+      // PHASE 9 ARTWORK MISSING: 486:25574, the SIP header's envelope is not
+      // on the illustration sheet, so SIP keeps the repeat line icon.
       iconKey: isSip ? V3IconKey.repeat : V3IconKey.savings,
+      art: isSip
+          ? null
+          : const V3Illustration(V3Art.savings, size: V3Size.addHeaderArt),
       onBack: widget.onBack,
       topTrailing: widget.isEdit
           ? _buildEditTopCaps()
@@ -2664,6 +2669,7 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
     return V3SavingSheetShell(
       key: V3GoalSheet.sheetKey,
       iconKey: V3IconKey.flag,
+      art: const V3Illustration(V3Art.home, size: V3Size.addHeaderArt),
       topTrailing: widget.isEdit
           ? Text(
               'GOAL',
