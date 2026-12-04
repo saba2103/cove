@@ -1,0 +1,541 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
+import 'package:flutter/services.dart' show TextInputFormatter;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/shape/cove_shape.dart';
+import '../../features/app_shell.dart' show AppShell;
+import '../add/v3_inline_mono_text.dart';
+import '../add/v3_add_picker_sheet.dart' show V3AddFlow;
+import '../home/home_headline.dart' show homeClockNowProvider;
+import '../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
+import '../shell/v3_nav.dart';
+import '../shell/v3_shell.dart' show V3Shell;
+import '../theme/v3_tokens.dart';
+import '../theme/v3_type.dart';
+import '../widgets/v3_widgets.dart';
+import 'paper_lock.dart';
+
+// Shared parts of the Documents pages (`V3.8h`): the lock gate, the top bar,
+// the nav bar and the plain pickers built from the V3.2c sheet pattern.
+
+/// "Unlock" on the lock gate. NO-FRAME (Phase 8 decisions: the gate has no
+/// frame); flagged in the report.
+const String kPaperUnlockLabel = 'Unlock';
+
+/// The bottom bar for a Documents page pushed over More (as Mood does).
+Widget? v3DocumentsBottomBar(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool hasBottomNav,
+  ScrollController? scroll,
+  ValueChanged<V3NavPlace>? onSelectNavPlace,
+}) {
+  final insideShell = context.findAncestorWidgetOfExactType<V3Shell>() != null;
+  if (!hasBottomNav || insideShell) return null;
+  return Semantics(
+    sortKey: const OrdinalSortKey(20),
+    container: true,
+    explicitChildNodes: true,
+    child: Builder(
+      builder: (navContext) => V3Nav(
+        selected: V3NavPlace.more,
+        onSelect: (place) {
+          final nav = Navigator.of(navContext);
+          if (place == V3NavPlace.more) {
+            if (scroll != null && scroll.hasClients && scroll.offset > 0) {
+              scroll.jumpTo(0);
+            } else if (nav.canPop()) {
+              nav.popUntil((r) => r.isFirst);
+            }
+            return;
+          }
+          if (nav.canPop()) nav.popUntil((r) => r.isFirst);
+          if (onSelectNavPlace != null) return onSelectNavPlace(place);
+          AppShell.maybeNavigateTo(navContext, switch (place) {
+            V3NavPlace.home => 'home',
+            V3NavPlace.money => 'money',
+            V3NavPlace.time => 'day',
+            V3NavPlace.more => 'more',
+          });
+        },
+        onAdd: () => V3AddFlow.show(navContext, anchor: ref.read(homeClockNowProvider)),
+      ),
+    ),
+  );
+}
+
+/// The back chevron and an optional pill on the right (486:33676, 486:33719).
+class V3DocumentsTopBar extends StatelessWidget {
+  final Key? backKey;
+  final Widget? trailing;
+  const V3DocumentsTopBar({super.key, this.backKey, this.trailing});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          V3SavingBackButton(key: backKey, onTap: () => Navigator.of(context).maybePop()),
+          const Spacer(),
+          ?trailing,
+        ],
+      );
+}
+
+/// A white pill button in the top bar: "Rename", "Edit" (486:33676, 486:33719).
+class V3DocumentsPillButton extends StatelessWidget {
+  final String label;
+  final String? semanticLabel;
+  final VoidCallback onTap;
+  const V3DocumentsPillButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.semanticLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = CoveShape.border(V3Radius.monthPill, smoothing: V3Radius.smoothing);
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: V3Size.minTapTarget,
+          minHeight: V3Size.minTapTarget,
+        ),
+        child: Align(
+          alignment: Alignment.centerRight,
+          widthFactor: 1,
+          child: Material(
+            color: V3Colors.paper,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: shape,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: V3Size.monthPillHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: V3Space.md,
+                    vertical: V3Space.navPadding,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(label, style: V3Text.pill.copyWith(color: V3Colors.ink)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Runs the phone's lock before a Documents page (`V3.8h` item 1). Until it
+/// opens, the page shows nothing of the papers: only the back button and, on
+/// a locked phone, an "Unlock" button (in case the prompt was dismissed).
+///
+/// NO-FRAME: the locked, no-screen-lock and web states.
+class V3DocumentsLockGate extends ConsumerStatefulWidget {
+  static const ValueKey<String> gateKey = ValueKey('v3_documents_lock_gate');
+  static const ValueKey<String> unlockKey = ValueKey('v3_documents_unlock');
+  static const ValueKey<String> messageKey = ValueKey('v3_documents_lock_message');
+
+  final WidgetBuilder builder;
+  final bool hasBottomNav;
+  final Widget? bottomBar;
+
+  /// True inside a sheet: no scaffold, just the message and the button.
+  final bool compact;
+
+  const V3DocumentsLockGate({
+    super.key,
+    required this.builder,
+    this.hasBottomNav = true,
+    this.bottomBar,
+    this.compact = false,
+  });
+
+  @override
+  ConsumerState<V3DocumentsLockGate> createState() => _V3DocumentsLockGateState();
+}
+
+class _V3DocumentsLockGateState extends ConsumerState<V3DocumentsLockGate> {
+  bool _asked = false;
+
+  void _maybeAsk(PaperLockState state) {
+    if (state == PaperLockState.unlocked) {
+      _asked = false;
+      return;
+    }
+    if (state != PaperLockState.locked || _asked) return;
+    _asked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(paperLockProvider.notifier).unlock());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(paperLockProvider);
+    _maybeAsk(state);
+    if (state == PaperLockState.unlocked) return widget.builder(context);
+
+    final String? message = switch (state) {
+      PaperLockState.web => PaperLockCopy.web,
+      PaperLockState.noScreenLock => PaperLockCopy.noScreenLock,
+      PaperLockState.locked => PaperLockCopy.reason,
+      _ => null,
+    };
+    final content = Column(
+      key: V3DocumentsLockGate.gateKey,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message != null) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              V3Icons.of(
+                V3IconKey.lock,
+                size: V3Size.addHeaderChevron,
+                color: V3Colors.graphite,
+                excludeFromSemantics: true,
+              ),
+              const SizedBox(width: V3Space.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  key: V3DocumentsLockGate.messageKey,
+                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (state == PaperLockState.locked) ...[
+          const SizedBox(height: V3Space.md),
+          V3Button.secondary(
+            key: V3DocumentsLockGate.unlockKey,
+            label: kPaperUnlockLabel,
+            expand: true,
+            onPressed: () => unawaited(ref.read(paperLockProvider.notifier).unlock()),
+          ),
+        ],
+      ],
+    );
+    if (widget.compact) return content;
+    return V3Scaffold(
+      hasBottomNav: widget.hasBottomNav,
+      topPadding: V3Scaffold.topPaddingFor(context) - V3Space.gridGap,
+      bottomBar: widget.bottomBar,
+      header: const V3DocumentsTopBar(),
+      body: content,
+    );
+  }
+}
+
+/// A plain list of choices in a sheet (V3.2c pattern). Returns the index.
+// NO-FRAME: the pickers behind the paper's Details rows and the folder chips.
+class V3PaperChoiceSheet extends StatelessWidget {
+  static ValueKey<String> optionKey(int i) => ValueKey('v3_paper_choice_$i');
+
+  final String title;
+  final List<String> options;
+  final int? selected;
+  const V3PaperChoiceSheet({
+    super.key,
+    required this.title,
+    required this.options,
+    this.selected,
+  });
+
+  static Future<int?> show(
+    BuildContext context, {
+    required String title,
+    required List<String> options,
+    int? selected,
+  }) =>
+      V3Sheet.show<int>(
+        context: context,
+        barrierLabel: 'Close',
+        builder: (_) => V3PaperChoiceSheet(title: title, options: options, selected: selected),
+      );
+
+  @override
+  Widget build(BuildContext context) => V3Sheet(
+        title: title,
+        onDismiss: () => Navigator.of(context).pop(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < options.length; i++)
+              V3Row(
+                key: optionKey(i),
+                title: options[i],
+                semanticLabel: options[i],
+                showSeparator: i < options.length - 1,
+                trailing: i == selected
+                    ? V3Icons.of(
+                        V3IconKey.check,
+                        size: V3Size.addHeaderChevron,
+                        color: V3Colors.ink,
+                        excludeFromSemantics: true,
+                      )
+                    : null,
+                onTap: () => Navigator.of(context).pop(i),
+              ),
+          ],
+        ),
+      );
+}
+
+/// One field and "Save" in a sheet (V3.2c pattern). Returns the text, or
+/// null when closed. Closing with a change asks "Discard this?" is not needed
+/// here: a one-field rename keeps nothing worth asking about.
+// NO-FRAME: rename a folder or paper, and the insurer, policy number and
+// covers fields.
+class V3PaperTextSheet extends StatefulWidget {
+  static const ValueKey<String> fieldKey = ValueKey('v3_paper_text_field');
+  static const ValueKey<String> saveKey = ValueKey('v3_paper_text_save');
+
+  final String title;
+  final String initial;
+  final String? hint;
+  final List<TextInputFormatter>? formatters;
+  final TextInputType? keyboard;
+  final bool Function(String)? isValid;
+
+  const V3PaperTextSheet({
+    super.key,
+    required this.title,
+    this.initial = '',
+    this.hint,
+    this.formatters,
+    this.keyboard,
+    this.isValid,
+  });
+
+  static Future<String?> show(
+    BuildContext context, {
+    required String title,
+    String initial = '',
+    String? hint,
+    List<TextInputFormatter>? formatters,
+    TextInputType? keyboard,
+    bool Function(String)? isValid,
+  }) =>
+      V3Sheet.show<String>(
+        context: context,
+        barrierLabel: 'Close',
+        builder: (_) => V3PaperTextSheet(
+          title: title,
+          initial: initial,
+          hint: hint,
+          formatters: formatters,
+          keyboard: keyboard,
+          isValid: isValid,
+        ),
+      );
+
+  @override
+  State<V3PaperTextSheet> createState() => _V3PaperTextSheetState();
+}
+
+class _V3PaperTextSheetState extends State<V3PaperTextSheet> {
+  late final TextEditingController _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  bool get _ok {
+    final t = _c.text.trim();
+    return widget.isValid?.call(t) ?? t.isNotEmpty;
+  }
+
+  void _save() {
+    if (_ok) Navigator.of(context).pop(_c.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) => V3Sheet(
+        title: widget.title,
+        onDismiss: () => Navigator.of(context).pop(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: V3PaperTextSheet.fieldKey,
+              controller: _c,
+              autofocus: true,
+              inputFormatters: widget.formatters,
+              keyboardType: widget.keyboard,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+              cursorColor: V3Colors.burnt,
+              style: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                hintStyle: V3Text.rowTitle.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: V3Colors.midText,
+                ),
+              ),
+            ),
+            const SizedBox(height: V3Space.lg),
+            V3Button.primary(
+              key: V3PaperTextSheet.saveKey,
+              label: 'Save',
+              expand: true,
+              onPressed: _ok ? _save : null,
+            ),
+          ],
+        ),
+      );
+}
+
+/// "Delete this paper?" saying what goes (rule 6). No Undo: the file's bytes
+/// are gone once deleted, so the sheet says so. Returns true to delete.
+// NO-FRAME: the delete confirmation.
+class V3DeletePaperSheet extends StatelessWidget {
+  static const ValueKey<String> deleteKey = ValueKey('v3_delete_paper_confirm');
+  static const ValueKey<String> keepKey = ValueKey('v3_delete_paper_keep');
+
+  final String name;
+  final String body;
+  const V3DeletePaperSheet({super.key, required this.name, required this.body});
+
+  static Future<bool> show(BuildContext context, {required String name, required String body}) async {
+    final r = await V3Sheet.show<bool>(
+      context: context,
+      barrierLabel: 'Keep it',
+      builder: (_) => V3DeletePaperSheet(name: name, body: body),
+    );
+    return r == true;
+  }
+
+  @override
+  Widget build(BuildContext context) => V3Sheet(
+        title: 'Delete $name?',
+        onDismiss: () => Navigator.of(context).pop(false),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(body, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
+            const SizedBox(height: V3Space.lg),
+            V3Button.primary(
+              key: deleteKey,
+              label: 'Delete',
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+            const SizedBox(height: V3Space.gridGap),
+            V3Button.secondary(
+              key: keepKey,
+              label: 'Keep it',
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+          ],
+        ),
+      );
+}
+
+/// What "Delete this paper" removes, in plain words (rule 6).
+String paperDeleteBody({required int pages, required int earlier, required bool shared}) {
+  final parts = <String>[
+    pages == 0
+        ? 'Its details go.'
+        : 'Its details and ${pages == 1 ? 'its file' : 'its $pages pages'} go from this phone.',
+    if (earlier == 1) 'The earlier version in History goes too.',
+    if (earlier > 1) 'The $earlier earlier versions in History go too.',
+    if (shared) 'It goes from both phones.',
+    'This cannot be undone.',
+  ];
+  return parts.join(' ');
+}
+
+/// The value side of a Details row: the value (numbers in mono) or "Add",
+/// then a chevron.
+class V3PaperValue extends StatelessWidget {
+  final String? value;
+  final bool showChevron;
+  const V3PaperValue({super.key, this.value, this.showChevron = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value;
+    final text = v == null || v.isEmpty
+        ? Text('Add', style: V3Text.secondary.copyWith(color: V3Colors.midText))
+        : V3InlineMonoText(
+            text: v,
+            textAlign: TextAlign.end,
+            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+          );
+    // The value takes at most half the row, then wraps.
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: text),
+          if (showChevron) ...[
+            const SizedBox(width: V3Space.xs),
+            V3Icons.of(V3IconKey.chevronRight, size: V3Size.addHeaderChevron, color: V3Colors.graphite, excludeFromSemantics: true),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A 48 by 48 icon button (remove a page, move a folder).
+class V3PaperIconButton extends StatelessWidget {
+  final V3IconKey icon;
+  final String semanticLabel;
+  final VoidCallback? onTap;
+  const V3PaperIconButton({super.key, required this.icon, required this.semanticLabel, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        enabled: onTap != null,
+        label: semanticLabel,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            width: V3Size.minTapTarget,
+            height: V3Size.minTapTarget,
+            child: Center(
+              child: V3Icons.of(
+                icon,
+                size: V3Size.addHeaderChevron,
+                color: onTap == null ? V3Colors.ghost : V3Colors.graphite,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+        ),
+      );
+}

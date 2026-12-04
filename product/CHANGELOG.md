@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8h`): Documents pages (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Documents opens from its More card, after the phone's own lock. Until the lock opens, the page shows nothing of your papers. A phone with no screen lock, and the web build, say why it will not open. Leaving Documents locks it again.
+    - Documents shows how many papers you can see, "Coming up" (renewals and end dates within 90 days, or already past, soonest first, with a plain line such as "Renews in 32 days. Cove reminds you both."), your folders with their counts, and "Edit" to rename, reorder or add a folder. With no papers yet, it shows the day one page with "Add a paper" and "Pick who sees it".
+    - A folder lists its papers with their date and who sees them; a lock marks papers only you see. "Rename" and "Add to <folder>" are at hand.
+    - A paper shows its file ("Policy PDF · 3 pages", "Tap to open" shows the pages and PDFs), when it renews or ends ("IN 32 DAYS", in orange at 30 days or fewer), and its details. Each detail changes in place. "Add the new policy" keeps the old one in History, and "Delete this paper" says what goes before it goes. On your partner's phone a shared paper shows its details and "The file is on Saba's phone."
+    - Add a paper: take a photo or pick a file (several pages to one paper); the name is suggested from the file; choose the folder, an optional "Runs out on" date and who sees it. "Just you" is the default. Closing with something entered asks "Discard this?".
+  - *Under the Hood*:
+    - `lib/v3/documents/`: `v3_documents_page.dart` (`V3DocumentsPage`, day one, `V3EditFoldersSheet`), `v3_folder_page.dart` (lazy `SliverList`), `v3_paper_page.dart` (`V3PaperPage`, History, `V3PaperViewerPage`, `v3PaperPdfViewBuilderProvider`), `v3_add_paper_sheet.dart`, `v3_documents_common.dart` (`V3DocumentsLockGate`, top bar, pill, `V3PaperChoiceSheet`, `V3PaperTextSheet`, `V3DeletePaperSheet`, `V3PaperValue`), `documents_copy.dart`, `paper_media.dart` (`PaperMedia` seam). `PapersRepository.addFolder`; new providers for a paper, its versions and files. More's Documents door is shipped.
+    - New packages: `file_picker` 10.3.10 (MIT) to pick a PDF or image; `pdfrx` 2.4.8 (MIT, pdfium) to render PDFs from memory. `archive` moves from 4.2.0 to 4.7.1 because `image` (pulled in by pdfrx) needs it.
+    - Tests: `test/v3/v3_documents_pages_test.dart` (the gate on every page, no screen lock, web, relock on leaving, counts per person, Coming up order and words, day one, Edit folders, folder rows, 100 papers, the paper frame, the burnt rule, edits in place, renewing and History, the viewer, delete removing the bytes, add with a photo and with a file, refused file, Discard this?, who sees it across two phones, five states, 320 wide at 200% text, 44 by 44 targets, screen reader order). Goldens: `test/golden/v3_documents_golden_test.dart` (Documents, Insurance, Car insurance, Car insurance on Ancy's phone, day one, Add a paper; 393 and 320, 1x and 2x). Notes in [`MORE_V3.md`](./MORE_V3.md).
+
 - **Phase 8 (`V3.8g`): Documents data, lock, reminders; paper files backed up one by one (`Dec 4, 2026`)**:
   - *Outcome*:
     - No new screens yet (V3.8h builds them). Under the hood, papers can now be added with photos or PDFs (up to 10 MB each), renamed, moved, renewed ("Add the new policy" keeps the old one in History) and deleted. Files are encrypted on the phone and are never put in the gallery or downloads.

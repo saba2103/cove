@@ -1,0 +1,825 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:cove/core/theme/cove_theme.dart';
+import 'package:cove/features/auth/auth_controller.dart';
+import 'package:cove/features/notifications/notification_pipeline.dart';
+import 'package:cove/features/notifications/notification_service.dart';
+import 'package:cove/features/notifications/notification_controller.dart';
+import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/sync/db/local_state_store_impl.dart';
+import 'package:cove/sync/key_management/home_key_store.dart';
+import 'package:cove/sync/providers/active_home_provider.dart';
+import 'package:cove/sync/providers/cove_sync_providers.dart';
+import 'package:cove/v3/add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
+import 'package:cove/v3/documents/documents_copy.dart';
+import 'package:cove/v3/documents/documents_providers.dart';
+import 'package:cove/v3/documents/paper_file_store.dart';
+import 'package:cove/v3/documents/paper_lock.dart';
+import 'package:cove/v3/documents/paper_media.dart';
+import 'package:cove/v3/documents/papers_repository.dart';
+import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
+import 'package:cove/v3/documents/v3_documents_common.dart';
+import 'package:cove/v3/documents/v3_documents_page.dart';
+import 'package:cove/v3/documents/v3_folder_page.dart';
+import 'package:cove/v3/documents/v3_paper_page.dart';
+import 'package:cove/v3/home/home_headline.dart';
+import 'package:cove/v3/home/v3_home_data.dart';
+import 'package:cove/v3/more/more_fixtures.dart';
+import 'package:cove/v3/more/more_writer.dart';
+import 'package:cove/v3/more/mood/mood_providers.dart' show v3MoodWriterProvider;
+import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder, SemanticsNode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../golden/golden_harness.dart' show loadV3GoldenAssets;
+
+const String _home = V3MoreFixture.homeId;
+const String _you = V3MoreFixture.youId;
+const String _ancy = V3MoreFixture.ancyId;
+const String _insurance = 'doc_folder:$_home:insurance';
+
+Uint8List _bytes(int n, int seed) {
+  final r = Random(seed);
+  return Uint8List.fromList(List<int>.generate(n, (_) => r.nextInt(256)));
+}
+
+Uint8List _jpeg(int seed) => Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, ..._bytes(2000, seed)]);
+Uint8List _pdf(int seed) => Uint8List.fromList([...utf8.encode('%PDF-1.7\n'), ..._bytes(3000, seed)]);
+
+class _Auth extends AuthNotifier {
+  final String id;
+  _Auth(this.id);
+  @override
+  AsyncValue<CoveUser?> build() => AsyncData<CoveUser?>(CoveUser(id: id, email: '$id@example.com'));
+}
+
+class _HomeId extends ActiveHomeNotifier {
+  @override
+  String? build() => _home;
+}
+
+class _Lock implements DeviceLock {
+  bool screenLock = true;
+  bool passes = true;
+  int prompts = 0;
+  _Lock();
+
+  @override
+  Future<bool> hasScreenLock() async => screenLock;
+
+  @override
+  Future<bool> authenticate(String reason) async {
+    prompts++;
+    return passes;
+  }
+}
+
+class _Media implements PaperMedia {
+  final List<PaperPick> photos = [];
+  final List<PaperPick> files = [];
+  @override
+  Future<PaperPick?> takePhoto() async => photos.isEmpty ? null : photos.removeAt(0);
+  @override
+  Future<PaperPick?> pickFile() async => files.isEmpty ? null : files.removeAt(0);
+}
+
+class _Sink implements LocalNotificationSink {
+  @override
+  Future<void> show(RenderedNotification notification) async {}
+  @override
+  Future<void> schedule(RenderedNotification notification, {required DateTime scheduledAt}) async {}
+  @override
+  Future<void> cancel({required int id, String? tag}) async {}
+  @override
+  Future<void> cancelAll() async {}
+}
+
+/// One phone: an in-memory database with the fixture, a private files folder,
+/// a home key, and an outbox of what its writer sent.
+class _Phone {
+  final String viewer;
+  final AppDatabase db;
+  final Directory files;
+  final HomeKeyStore keys;
+  final lock = _Lock();
+  final media = _Media();
+  final sent = <(String, Map<String, dynamic>)>[];
+  DateTime now = V3MoreFixture.now;
+  bool web = false;
+
+  _Phone(this.viewer, this.db, this.files, this.keys);
+
+  static Future<_Phone> create(WidgetTester tester, {String viewer = _you, V3MoreFixture? fixture, HomeKeyStore? keys}) async {
+    late _Phone phone;
+    await tester.runAsync(() async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await (fixture ?? V3MoreFixture.today()).insertInto(db);
+      final dir = await Directory.systemTemp.createTemp('cove_docs_pages_');
+      final store = keys ?? HomeKeyStore();
+      if (keys == null) await store.saveKey(_home, _bytes(32, 7));
+      phone = _Phone(viewer, db, dir, store);
+    });
+    addTearDown(() async {
+      await phone.db.close();
+      if (phone.files.existsSync()) phone.files.deleteSync(recursive: true);
+    });
+    return phone;
+  }
+
+  Future<void> _dispatch({required String eventType, required Map<String, dynamic> payload, String? homeId}) async {
+    sent.add((eventType, payload));
+    await LocalStateStoreImpl(db).applyEvent(
+      homeId: homeId ?? _home,
+      eventType: eventType,
+      payload: payload,
+      timestamp: DateTime.now().toUtc(),
+      authorId: viewer,
+    );
+  }
+
+  /// Applies every event sent since [from] on [to] (the relay).
+  Future<int> relayTo(_Phone to, {int from = 0}) async {
+    for (var i = from; i < sent.length; i++) {
+      await LocalStateStoreImpl(to.db).applyEvent(
+        homeId: _home,
+        eventType: sent[i].$1,
+        payload: sent[i].$2,
+        timestamp: DateTime.now().toUtc(),
+        authorId: viewer,
+      );
+    }
+    return sent.length;
+  }
+
+  List<Override> get overrides {
+    final you = viewer == _you;
+    return [
+      appDatabaseProvider.overrideWithValue(db),
+      activeHomeIdProvider.overrideWith(_HomeId.new),
+      authProvider.overrideWith(() => _Auth(viewer)),
+      v3HomeHeaderProvider.overrideWithValue(
+        V3HomeHeaderData(
+          viewer: V3AvatarPerson(name: you ? 'Saba' : 'Ancy'),
+          partner: V3AvatarPerson(name: you ? 'Ancy' : 'Saba'),
+          currentUserId: viewer,
+          partnerUserId: you ? _ancy : _you,
+        ),
+      ),
+      homeClockNowProvider.overrideWithValue(now),
+      v3MoodWriterProvider.overrideWithValue(MoreWriter(db: db, dispatch: _dispatch)),
+      v3PaperFilesRootProvider.overrideWithValue(() async => files),
+      homeKeyStoreProvider.overrideWithValue(keys),
+      deviceLockProvider.overrideWithValue(lock),
+      paperLockIsWebProvider.overrideWithValue(web),
+      v3PaperMediaProvider.overrideWithValue(media),
+      v3PaperPdfViewBuilderProvider.overrideWithValue((bytes, id) => Text('PDF ${bytes.length}')),
+      notificationServiceProvider.overrideWithValue(NotificationService(appDatabase: db, notificationSink: _Sink())),
+    ];
+  }
+
+  Future<List<LocalPaper>> papers() => db.getPapers(_home);
+
+  /// Sealed files on disk under papers/.
+  List<File> sealedFiles() {
+    final dir = Directory('${files.path}/papers');
+    if (!dir.existsSync()) return const [];
+    return dir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.enc')).toList();
+  }
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  _Phone phone,
+  Widget page, {
+  Size size = const Size(393, 852),
+  double textScale = 1,
+  List<Override> extra = const [],
+}) async {
+  await loadV3GoldenAssets(tester);
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  // A fresh scope each time (overrides cannot change on a live one).
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [...phone.overrides, ...extra],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: CoveTheme.lightTheme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: true),
+          child: child!,
+        ),
+        home: V3ToastHost(autoDismiss: false, child: page),
+      ),
+    ),
+  );
+  await _settle(tester);
+}
+
+/// Lets drift streams, file writes and the sealing isolate land.
+Future<void> _settle(WidgetTester tester, {int rounds = 10}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _tap(WidgetTester tester, Finder f, {int rounds = 10}) async {
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+  await _settle(tester, rounds: rounds);
+}
+
+/// Waits (up to ~3 s) for [done].
+Future<void> _until(WidgetTester tester, Future<bool> Function() done) async {
+  for (var i = 0; i < 60; i++) {
+    final ok = await tester.runAsync(done) ?? false;
+    if (ok) break;
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+  }
+  await tester.pumpAndSettle();
+}
+
+Future<LocalPaper> _addWithFiles(WidgetTester tester, _Phone phone, {String visibility = 'justOwner', int pages = 2}) async {
+  late LocalPaper paper;
+  await tester.runAsync(() async {
+    final repo = PapersRepository(
+      db: phone.db,
+      writer: MoreWriter(db: phone.db, dispatch: phone._dispatch),
+      files: PaperFileStore(db: phone.db, keyStore: phone.keys, root: () async => phone.files),
+    );
+    paper = await repo.addPaper(
+      homeId: _home,
+      folderId: _insurance,
+      name: 'Bike insurance',
+      ownerMemberId: phone.viewer,
+      visibility: visibility,
+      endsOn: '2026-11-10',
+      kind: 'renews',
+      uploads: [for (var i = 0; i < pages; i++) PaperUpload(_pdf(i))],
+    );
+  });
+  return paper;
+}
+
+/// A widget test that unmounts the page at the end, so drift's stream timers
+/// close inside the test.
+void _tw(String name, Future<void> Function(WidgetTester) body) {
+  testWidgets(name, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h the lock gate', () {
+    final pages = <String, Widget>{
+      'Documents': const V3DocumentsPage(hasBottomNav: false),
+      'a folder': const V3FolderPage(folderId: _insurance, hasBottomNav: false),
+      'a paper': const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false),
+      'the viewer': const V3PaperViewerPage(versionId: 'paper_car_insurance_v1', homeId: _home),
+    };
+    for (final e in pages.entries) {
+      _tw('${e.key} shows nothing until the lock opens', (tester) async {
+        final phone = await _Phone.create(tester);
+        phone.lock.passes = false;
+        await _pump(tester, phone, e.value);
+        expect(phone.lock.prompts, 1, reason: 'the prompt runs first');
+        expect(find.byKey(V3DocumentsLockGate.gateKey), findsOneWidget);
+        expect(find.text('Car insurance'), findsNothing);
+        expect(find.textContaining('Insurance'), findsNothing);
+        expect(find.textContaining('Page 1'), findsNothing);
+
+        phone.lock.passes = true;
+        await _tap(tester, find.byKey(V3DocumentsLockGate.unlockKey));
+        expect(find.byKey(V3DocumentsLockGate.gateKey), findsNothing);
+      });
+    }
+
+    _tw('no screen lock and the web build say so and open nothing', (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.lock.screenLock = false;
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.text(PaperLockCopy.noScreenLock), findsOneWidget);
+      expect(find.byKey(V3DocumentsLockGate.unlockKey), findsNothing);
+      expect(phone.lock.prompts, 0);
+
+      phone.web = true;
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.text(PaperLockCopy.web), findsOneWidget);
+      expect(find.text('Coming up'), findsNothing);
+    });
+
+    _tw('leaving Documents locks it again', (tester) async {
+      final phone = await _Phone.create(tester);
+      final opener = Builder(
+        builder: (context) => TextButton(
+          onPressed: () => V3DocumentsPage.push(context),
+          child: const Text('Open'),
+        ),
+      );
+      await _pump(tester, phone, opener);
+      await _tap(tester, find.text('Open'));
+      expect(find.byKey(V3DocumentsPage.comingUpKey), findsOneWidget);
+      expect(phone.lock.prompts, 1);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await _settle(tester);
+      await _tap(tester, find.text('Open'));
+      expect(phone.lock.prompts, 2);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h Documents page', () {
+    _tw('counts are real and per person', (tester) async {
+      final saba = await _Phone.create(tester);
+      await _pump(tester, saba, const V3DocumentsPage(hasBottomNav: false));
+      // 19 papers in the fixture; Ancy's 2 private ones never count for Saba.
+      expect(find.text('17 papers · locked'), findsOneWidget);
+      expect(find.byKey(V3DocumentsPage.folderRowKey('doc_folder:$_home:ids')), findsOneWidget);
+      expect(find.text('4 papers · 1 private'), findsOneWidget); // IDs
+      expect(find.text('3 papers · 1 private'), findsOneWidget); // Insurance
+      expect(find.text('1 paper · 1 private'), findsOneWidget); // Work
+      expect(find.text(kDocumentsFootLine), findsOneWidget);
+
+      final ancy = await _Phone.create(tester, viewer: _ancy);
+      await _pump(tester, ancy, const V3DocumentsPage(hasBottomNav: false));
+      // Saba's 3 private papers never count for Ancy.
+      expect(find.text('16 papers · locked'), findsOneWidget);
+    });
+
+    _tw('Coming up: within 90 days or past, soonest first, with the days', (tester) async {
+      final phone = await _Phone.create(tester);
+      final handle = tester.ensureSemantics();
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      final ids = ['paper_laptop', 'paper_puc', 'paper_car_insurance', 'paper_fridge'];
+      final ys = [for (final id in ids) tester.getTopLeft(find.byKey(V3DocumentsPage.comingUpRowKey(id))).dy];
+      expect([...ys]..sort(), ys);
+      expect(find.text('Renews in 32 days. Cove reminds you both.'), findsOneWidget);
+      expect(find.text('Ends in 54 days.'), findsOneWidget);
+      expect(find.text('Ran out on 14 Oct 2026.'), findsOneWidget);
+      // Rent ends in 102 days: not coming up.
+      expect(find.byKey(V3DocumentsPage.comingUpRowKey('paper_rent')), findsNothing);
+      // The screen reader hears the days, not only the colour.
+      expect(
+        tester.getSemantics(find.byKey(V3DocumentsPage.comingUpRowKey('paper_car_insurance'))),
+        matchesSemantics(
+          label: 'Car insurance, Renews 22 Nov 2026, in 32 days. Renews in 32 days. Cove reminds you both.',
+          isButton: true,
+          hasTapAction: true,
+          hasEnabledState: true,
+          isEnabled: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    _tw('day one when the viewer has no papers', (tester) async {
+      final phone = await _Phone.create(tester, fixture: V3MoreFixture.dayOne());
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.byKey(V3DocumentsPage.dayOneKey), findsOneWidget);
+      expect(find.text('Papers, safe and findable'), findsOneWidget);
+      await _tap(tester, find.byKey(V3DocumentsPage.dayOneAddKey));
+      expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget);
+    });
+
+    _tw('Edit folders: rename, reorder, add', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      await _tap(tester, find.byKey(V3DocumentsPage.editFoldersKey));
+      expect(find.byKey(V3EditFoldersSheet.sheetKey), findsOneWidget);
+
+      await _tap(tester, find.byKey(V3EditFoldersSheet.downKey('doc_folder:$_home:ids')));
+      var folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
+      expect(folders.take(2).map((f) => f.name), ['Insurance', 'IDs']);
+
+      await _tap(tester, find.byKey(V3EditFoldersSheet.rowKey(_insurance)));
+      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Policies');
+      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
+
+      await _tap(tester, find.byKey(V3EditFoldersSheet.addKey));
+      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Pets');
+      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
+
+      folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
+      expect(folders.map((f) => f.name), ['Policies', 'IDs', 'Education', 'Medical', 'Work', 'Home', 'Vehicle', 'Warranties', 'Pets']);
+      expect(find.text('Added Pets'), findsOneWidget);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h a folder', () {
+    _tw('rows, the lock icon for Only you, Rename and Add to', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
+      expect(find.text('3 papers'), findsOneWidget);
+      expect(find.text('Renews 22 Nov 2026 · Both of you'), findsOneWidget);
+      expect(find.text('Valid till 30 Jun 2051 · Only you'), findsOneWidget);
+      expect(find.byKey(V3FolderPage.lockKey('paper_term_life')), findsOneWidget);
+      expect(find.byKey(V3FolderPage.lockKey('paper_car_insurance')), findsNothing);
+
+      await _tap(tester, find.byKey(V3FolderPage.renameKey));
+      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Policies');
+      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
+      expect(find.text('Policies'), findsOneWidget);
+      expect(find.text('Add to Policies'), findsOneWidget);
+
+      await _tap(tester, find.byKey(V3FolderPage.addKey));
+      final chip = tester.widget<V3Chip>(find.byKey(V3AddPaperSheet.folderKey(_insurance)));
+      expect(chip.selected, isTrue);
+    });
+
+    _tw('a folder of 100 papers builds lazily and scrolls to the end', (tester) async {
+      final phone = await _Phone.create(tester, fixture: V3MoreFixture.dayOne());
+      await tester.runAsync(() async {
+        final t = DateTime.utc(2026, 1, 1);
+        await phone.db.batch((b) {
+          b.insertAll(phone.db.localPapers, [
+            for (var i = 0; i < 100; i++)
+              LocalPapersCompanion.insert(
+                id: 'p$i',
+                homeId: _home,
+                folderId: _insurance,
+                name: 'Paper ${i.toString().padLeft(3, '0')}',
+                ownerMemberId: _you,
+                createdAt: t.add(Duration(minutes: i)),
+                updatedAt: t,
+              ),
+          ]);
+        });
+      });
+      await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
+      expect(find.text('100 papers'), findsOneWidget);
+      expect(find.byKey(V3FolderPage.paperRowKey('p99')), findsNothing, reason: 'built lazily');
+      await tester.scrollUntilVisible(find.byKey(V3FolderPage.addKey), 600, scrollable: find.byType(Scrollable).first);
+      expect(find.byKey(V3FolderPage.paperRowKey('p99')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h a paper', () {
+    _tw('the frame: file card, date block, details', (tester) async {
+      final phone = await _Phone.create(tester);
+      final handle = tester.ensureSemantics();
+      await _pump(tester, phone, const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false));
+      expect(find.text('Insurance · added by you, 2 Dec 2025'), findsOneWidget);
+      expect(find.byKey(V3PaperPage.fileCardKey), findsOneWidget);
+      expect(find.text('Policy PDF · 3 pages'), findsOneWidget);
+      expect(find.text('IN 32 DAYS'), findsOneWidget);
+      expect(find.text('Ends in 4417'), findsOneWidget);
+      expect(find.text('Hyundai i20'), findsOneWidget);
+      expect(find.text('22 Nov 2026'), findsOneWidget);
+      expect(find.text('2 weeks before'), findsOneWidget);
+      expect(find.text('Both of you'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(V3PaperPage.dateBlockKey)).label,
+        'Renews 22 Nov 2026, in 32 days',
+      );
+      // 32 days: graphite; it turns burnt at 30 or fewer.
+      final days = tester.widget<RichText>(find.descendant(of: find.byKey(V3PaperPage.daysKey), matching: find.byType(RichText)));
+      expect(days.text.toPlainText(), 'IN 32 DAYS');
+      handle.dispose();
+    });
+
+    _tw('IN N DAYS turns burnt at 30 days or fewer', (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.now = DateTime(2026, 10, 23, 9); // 30 days before 22 Nov
+      await _pump(tester, phone, const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false));
+      final rich = tester.widget<RichText>(find.descendant(of: find.byKey(V3PaperPage.daysKey), matching: find.byType(RichText)));
+      final colours = <Color?>[];
+      rich.text.visitChildren((s) {
+        colours.add(s.style?.color);
+        return true;
+      });
+      expect(colours.whereType<Color>(), everyElement(V3Colors.burnt));
+    });
+
+    _tw('details edit in place', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false));
+
+      await _tap(tester, find.byKey(V3PaperPage.detailKey('insurer')));
+      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Digit');
+      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
+      expect(find.text('Digit'), findsOneWidget);
+
+      await _tap(tester, find.byKey(V3PaperPage.detailKey('policy')));
+      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), '');
+      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), '12345678');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byKey(V3PaperTextSheet.fieldKey)).controller!.text,
+        '1234',
+        reason: 'the field takes four digits at most',
+      );
+      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
+      expect(find.text('Ends in 1234'), findsOneWidget);
+
+      await _tap(tester, find.byKey(V3PaperPage.detailKey('remind')));
+      await _tap(tester, find.byKey(V3PaperChoiceSheet.optionKey(0)));
+      expect(find.text('30 and 7 days before'), findsOneWidget);
+
+      await _tap(tester, find.byKey(V3PaperPage.detailKey('folder')));
+      await _tap(tester, find.text('Vehicle'));
+      expect(find.text('Moved to Vehicle'), findsOneWidget);
+
+      final p = (await tester.runAsync(phone.papers))!.firstWhere((p) => p.id == 'paper_car_insurance');
+      expect(decodePaperDetails(p.detailsJson)['insurer'], 'Digit');
+      expect(decodePaperDetails(p.detailsJson)['policyLast4'], '1234');
+      expect(p.folderId, 'doc_folder:$_home:vehicle');
+    });
+
+    _tw('renewing makes a new version and keeps History', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addWithFiles(tester, phone);
+      await _pump(tester, phone, V3PaperPage(paperId: paper.id, hasBottomNav: false));
+      expect(find.byKey(V3PaperPage.historyKey), findsNothing);
+      expect(find.text('PDF · 2 pages'), findsNothing); // in the Insurance folder
+      expect(find.text('Policy PDF · 2 pages'), findsOneWidget);
+
+      phone.media.files.add(PaperPick(_pdf(9), photo: false, fileName: 'bike_2027.pdf'));
+      await _tap(tester, find.byKey(V3PaperPage.renewKey));
+      expect(find.text('Add the new policy'), findsWidgets);
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
+
+      expect(find.byKey(V3PaperPage.historyKey), findsOneWidget);
+      expect(find.text('Policy PDF'), findsOneWidget, reason: 'the current version has one file');
+      final versions = (await tester.runAsync(
+        () => (phone.db.select(phone.db.localPaperVersions)..where((t) => t.paperId.equals(paper.id))).get(),
+      ))!;
+      expect(versions.where((v) => v.isCurrent), hasLength(1));
+      expect(versions, hasLength(2));
+      expect(find.textContaining('Until 10 Nov 2026'), findsOneWidget);
+    });
+
+    _tw('Tap to open shows the pages from memory', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addWithFiles(tester, phone);
+      await _pump(tester, phone, V3PaperPage(paperId: paper.id, hasBottomNav: false));
+      await _tap(tester, find.byKey(V3PaperPage.fileCardKey));
+      await _until(tester, () async => find.byKey(V3PaperViewerPage.pdfKey(0)).evaluate().isNotEmpty);
+      expect(find.text('Page 1 of 2'), findsOneWidget);
+      expect(find.text('PDF ${_pdf(0).length}'), findsOneWidget);
+    });
+
+    _tw('delete says what goes and removes the bytes', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addWithFiles(tester, phone);
+      expect(phone.sealedFiles(), hasLength(2));
+      await _pump(tester, phone, V3PaperPage(paperId: paper.id, hasBottomNav: false));
+      await _tap(tester, find.byKey(V3PaperPage.deleteKey));
+      expect(find.text('Delete Bike insurance?'), findsOneWidget);
+      expect(find.textContaining('its 2 pages go from this phone'), findsOneWidget);
+      expect(find.textContaining('This cannot be undone.'), findsOneWidget);
+      await _tap(tester, find.byKey(V3DeletePaperSheet.deleteKey));
+      await _until(tester, () async => phone.sealedFiles().isEmpty && (await phone.papers()).every((p) => p.id != paper.id));
+      expect(phone.sealedFiles(), isEmpty);
+      expect((await tester.runAsync(phone.papers))!.where((p) => p.id == paper.id), isEmpty);
+      final files = (await tester.runAsync(() => phone.db.select(phone.db.localPaperFiles).get()))!;
+      expect(files.where((f) => f.localPath.contains(paper.id)), isEmpty);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h Add a paper', () {
+    _tw('a photo, end to end: Just you by default, sealed on disk', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
+      expect(find.text('Add a paper'), findsOneWidget);
+      final justYou = tester.widget<V3Chip>(find.byKey(V3AddPaperSheet.justYouKey));
+      expect(justYou.selected, isTrue);
+      expect(find.text(addPaperLockLine(both: false)), findsOneWidget);
+
+      final photo = _jpeg(1);
+      phone.media.photos.add(PaperPick(photo, photo: true));
+      await _tap(tester, find.byKey(V3AddPaperSheet.photoKey));
+      expect(find.text('Page 1 · Photo'), findsOneWidget);
+      await tester.enterText(find.byKey(V3AddPaperSheet.nameKey), 'Passport');
+      await _tap(tester, find.byKey(V3AddPaperSheet.folderKey('doc_folder:$_home:ids')));
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
+
+      expect(find.byKey(V3AddPaperSheet.sheetKey), findsNothing);
+      expect(find.text('Saved and locked'), findsOneWidget);
+      final p = (await tester.runAsync(phone.papers))!.firstWhere((p) => p.name == 'Passport');
+      expect(p.visibility, 'justOwner');
+      expect(p.folderId, 'doc_folder:$_home:ids');
+      expect(phone.sent.where((e) => e.$1.startsWith('paper_')), isEmpty, reason: 'Just you never syncs');
+      final sealed = phone.sealedFiles().single.readAsBytesSync();
+      expect(sealed.sublist(0, 4), utf8.encode('CVF1'));
+      expect(sealed.length, greaterThan(photo.length));
+    });
+
+    _tw('a file, end to end: suggested name, several pages, Both of you', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
+      await _tap(tester, find.byKey(V3FolderPage.addKey));
+      phone.media.files
+        ..add(PaperPick(_pdf(1), photo: false, fileName: 'car_insurance-2027.pdf'))
+        ..add(PaperPick(_jpeg(2), photo: false, fileName: 'scan.jpg'));
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      String name() => tester.widget<TextField>(find.byKey(V3AddPaperSheet.nameKey)).controller!.text;
+      expect(name(), 'Car insurance 2027');
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      expect(name(), 'Car insurance 2027', reason: 'the name stays');
+      expect(find.text('Page 2 · Photo'), findsOneWidget);
+      await _tap(tester, find.byKey(V3AddPaperSheet.bothKey));
+      expect(find.text(addPaperLockLine(both: true)), findsOneWidget);
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
+
+      final p = (await tester.runAsync(phone.papers))!.firstWhere((p) => p.name == 'Car insurance 2027');
+      expect(p.visibility, 'both');
+      expect(p.folderId, _insurance);
+      expect(phone.sent.where((e) => e.$1 == 'paper_saved'), hasLength(1));
+      expect(jsonEncode(phone.sent.last.$2), isNot(contains('.enc')), reason: 'details only, never files');
+    });
+
+    _tw('a refused file says so plainly', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
+      phone.media.files.add(PaperPick(Uint8List.fromList(utf8.encode('hello')), photo: false, fileName: 'a.txt'));
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      expect(find.text('Add a photo or a PDF.'), findsOneWidget);
+      expect(find.byKey(V3AddPaperSheet.pageKey(0)), findsNothing);
+    });
+
+    _tw('a name is needed, and closing with entries asks "Discard this?"', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      expect(find.text('Name the paper first'), findsOneWidget);
+
+      await tester.enterText(find.byKey(V3AddPaperSheet.nameKey), 'Lease');
+      await tester.pumpAndSettle();
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      nav.maybePop();
+      await _settle(tester);
+      expect(find.byType(V3DiscardConfirmSheet), findsOneWidget);
+      expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget, reason: 'the entries are still there');
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h two phones', () {
+    _tw('who sees it changes what Ancy\'s phone lists', (tester) async {
+      final keys = HomeKeyStore();
+      await tester.runAsync(() => keys.saveKey(_home, _bytes(32, 7)));
+      final saba = await _Phone.create(tester, fixture: V3MoreFixture.dayOne(), keys: keys);
+      final ancy = await _Phone.create(tester, viewer: _ancy, fixture: V3MoreFixture.dayOne(), keys: keys);
+      final paper = await _addWithFiles(tester, saba, visibility: 'both');
+      var relayed = await tester.runAsync(() => saba.relayTo(ancy)) ?? 0;
+
+      await _pump(tester, ancy, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
+      expect(find.text('Bike insurance'), findsOneWidget);
+      await _tap(tester, find.text('Bike insurance'));
+      expect(find.text("The file is on Saba's phone."), findsOneWidget);
+      expect(find.byKey(V3PaperPage.fileCardKey), findsNothing);
+      expect(find.byKey(V3PaperPage.renewKey), findsNothing);
+      final who = tester.widget<V3PaperValue>(
+        find.descendant(of: find.byKey(V3PaperPage.detailKey('who')), matching: find.byType(V3PaperValue)),
+      );
+      expect(who.showChevron, isFalse, reason: 'only the owner changes who sees it');
+
+      // Saba switches it to Just you on the paper page.
+      await _pump(tester, saba, V3PaperPage(paperId: paper.id, hasBottomNav: false));
+      await _tap(tester, find.byKey(V3PaperPage.detailKey('who')));
+      await _tap(tester, find.byKey(V3PaperChoiceSheet.optionKey(1)));
+      expect(find.text('Only you'), findsOneWidget);
+      expect(saba.sent.last.$1, 'paper_withdrawn');
+      relayed = await tester.runAsync(() => saba.relayTo(ancy, from: relayed)) ?? 0;
+
+      await _pump(tester, ancy, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.byKey(V3DocumentsPage.dayOneKey), findsOneWidget, reason: 'Ancy has no papers again');
+      expect(find.text('Bike insurance'), findsNothing);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h states, sizes and targets', () {
+    // Documents does not change with the money states; each is built as a
+    // fixture day and checked for its own lines.
+    final states = <String, (DateTime, V3MoreFixture Function(), String)>{
+      'Today': (V3MoreFixture.now, V3MoreFixture.today, 'Renews in 32 days. Cove reminds you both.'),
+      'Day one': (V3MoreFixture.now, V3MoreFixture.dayOne, 'Papers, safe and findable'),
+      'Missed a payment': (DateTime(2026, 10, 5, 9), V3MoreFixture.today, 'Ends in 70 days.'),
+      'Over budget': (DateTime(2026, 10, 25, 9), V3MoreFixture.today, 'Renews in 28 days. Cove reminds you both.'),
+      'Month end': (DateTime(2026, 10, 31, 9), V3MoreFixture.today, 'Renews in 22 days. Cove reminds you both.'),
+    };
+    for (final e in states.entries) {
+      _tw('five states: ${e.key}', (tester) async {
+        final (now, fixture, line) = e.value;
+        final phone = await _Phone.create(tester, fixture: fixture());
+        phone.now = now;
+        await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+        expect(find.text(line), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    final pages = <String, Widget>{
+      'Documents': const V3DocumentsPage(hasBottomNav: false),
+      'Insurance': const V3FolderPage(folderId: _insurance, hasBottomNav: false),
+      'Car insurance': const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false),
+      'Day one': const V3DocumentsPage(hasBottomNav: false),
+    };
+    for (final e in pages.entries) {
+      _tw('${e.key} at 320 wide and 200% text has no overflow', (tester) async {
+        final phone = await _Phone.create(tester, fixture: e.key == 'Day one' ? V3MoreFixture.dayOne() : null);
+        await _pump(tester, phone, e.value, size: const Size(320, 700), textScale: 2);
+        expect(tester.takeException(), isNull);
+      });
+
+      _tw('${e.key}: tap targets are at least 44 by 44', (tester) async {
+        final phone = await _Phone.create(tester, fixture: e.key == 'Day one' ? V3MoreFixture.dayOne() : null);
+        final handle = tester.ensureSemantics();
+        await _pump(tester, phone, e.value);
+        await expectLater(tester, meetsGuideline(const MinimumTapTargetGuideline(size: Size(44, 44), link: '')));
+        handle.dispose();
+      });
+    }
+
+    _tw('Add a paper at 320 wide and 200% text has no overflow', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false), size: const Size(320, 700), textScale: 2);
+      await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
+      expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    _tw('screen reader order on Documents: header, Coming up, Folders, foot', (tester) async {
+      final phone = await _Phone.create(tester);
+      final handle = tester.ensureSemantics();
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      final order = <String>[];
+      void walk(SemanticsNode n) {
+        if (n.label.isNotEmpty) order.add(n.label);
+        for (final c in n.debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)) {
+          walk(c);
+        }
+      }
+
+      walk(tester.getSemantics(find.byKey(V3DocumentsPage.pageKey)));
+      int at(String s) => order.indexWhere((l) => l.contains(s));
+      expect(at('Documents'), lessThan(at('Coming up')));
+      expect(at('Coming up'), lessThan(at('Folders')));
+      expect(at('Folders'), lessThan(at(kDocumentsFootLine)));
+      handle.dispose();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.8h copy', () {
+    final p = V3MoreFixture.today().papers.firstWhere((p) => p.id == 'paper_car_insurance');
+    test('lines', () {
+      final today = DateTime(2026, 10, 21);
+      expect(paperComingUpLine(p, today: today), 'Renews in 32 days. Cove reminds you both.');
+      expect(paperComingUpLine(p.copyWith(visibility: 'justOwner'), today: today), 'Renews in 32 days. Cove reminds you.');
+      expect(paperComingUpLine(p, today: DateTime(2026, 11, 21)), 'Renews in 1 day. Cove reminds you both.');
+      expect(paperDaysCaps(32), 'IN 32 DAYS');
+      expect(paperIsUrgent(31), isFalse);
+      expect(paperIsUrgent(30), isTrue);
+      expect(folderCountLine(0, 0), 'Empty');
+      expect(suggestPaperName('car_insurance-2027.pdf'), 'Car insurance 2027');
+      expect(suggestPaperName('IMG.jpeg'), 'IMG');
+      expect(paperRemindLabel(const [14]), '2 weeks before');
+      expect(paperRemindLabel(const []), "Don't remind me");
+      expect(
+        paperDeleteBody(pages: 3, earlier: 1, shared: true),
+        'Its details and its 3 pages go from this phone. The earlier version in History goes too. '
+        'It goes from both phones. This cannot be undone.',
+      );
+    });
+  });
+}

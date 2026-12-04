@@ -13,6 +13,7 @@ import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -313,21 +314,17 @@ void main() {
   });
 
   group('Navigation and back (V3.8b items 2 and 4)', () {
-    testWidgets('a card not shipped yet opens the placeholder; back returns', (
+    testWidgets('Documents opens the Documents page behind its lock; back returns', (
       tester,
     ) async {
       await _pump(tester, _overrides(accounts: V3AccountFixtures.today()));
-      for (final door in [
-        V3MoreDoor.documents,
-      ]) {
-        await tester.tap(find.byKey(V3MorePage.doorKey(door)));
-        await tester.pumpAndSettle();
-        expect(find.byType(V3MoreComingPage), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel('Back'));
-        await tester.pumpAndSettle();
-        expect(find.byType(V3MoreComingPage), findsNothing);
-        expect(find.byType(V3MorePage), findsOneWidget);
-      }
+      await tester.tap(find.byKey(V3MorePage.doorKey(V3MoreDoor.documents)));
+      await tester.pumpAndSettle();
+      expect(find.byType(V3DocumentsPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(V3DocumentsPage), findsNothing);
+      expect(find.byType(V3MorePage), findsOneWidget);
     });
 
     testWidgets('To-do lists opens the To-do page; back returns', (

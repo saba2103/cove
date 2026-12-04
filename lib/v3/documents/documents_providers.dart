@@ -8,6 +8,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../more/more_files.dart';
 import '../more/more_page_providers.dart' show v3MorePapersProvider;
 import '../more/mood/mood_providers.dart' show v3MoodWriterProvider;
@@ -93,3 +94,38 @@ Future<void> syncPaperReminders(T Function<T>(ProviderListenable<T> p) read) asy
 
 Future<void> syncPaperRemindersFromWidget(WidgetRef ref) =>
     syncPaperReminders(<T>(ProviderListenable<T> p) => ref.read(p));
+
+// --- for the pages (`V3.8h`) ------------------------------------------------
+
+/// A paper the viewer can see, by id (null once deleted or hidden).
+final v3PaperByIdProvider = Provider.family<AsyncValue<LocalPaper?>, String>((ref, id) {
+  return ref
+      .watch(v3VisiblePapersProvider)
+      .whenData((papers) => papers.where((p) => p.id == id).firstOrNull);
+});
+
+/// Every version of a paper on this phone, newest first.
+final v3PaperVersionsProvider =
+    StreamProvider.family<List<LocalPaperVersion>, String>((ref, paperId) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(db.localPaperVersions)
+        ..where((t) => t.paperId.equals(paperId))
+        ..orderBy([(t) => OrderingTerm.desc(t.addedAt), (t) => OrderingTerm.asc(t.id)]))
+      .watch();
+});
+
+/// The files (pages) of a version, in order.
+final v3PaperVersionFilesProvider =
+    StreamProvider.family<List<LocalPaperFile>, String>((ref, versionId) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(db.localPaperFiles)
+        ..where((t) => t.versionId.equals(versionId))
+        ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+      .watch();
+});
+
+/// The other person's first name ("Ancy"), for "added by" and "The file is
+/// on Saba's phone."
+final v3PaperPartnerNameProvider = Provider<String>((ref) {
+  return ref.watch(v3HomeHeaderProvider.select((h) => h.partner?.name)) ?? 'your partner';
+});

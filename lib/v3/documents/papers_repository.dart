@@ -176,6 +176,24 @@ class PapersRepository {
         .write(LocalDocFoldersCompanion(name: Value(clean)));
   }
 
+  /// Adds a folder at the end, on this phone only (`V3.8h`). Returns its id.
+  Future<String> addFolder(String homeId, String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty) throw ArgumentError('A folder needs a name.');
+    final existing = await db.getDocFolders(homeId);
+    final next = existing.isEmpty
+        ? 0
+        : existing.map((f) => f.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+    final id = generateCoveUuid();
+    await db.into(db.localDocFolders).insert(LocalDocFoldersCompanion.insert(
+          id: id,
+          homeId: homeId,
+          name: clean,
+          sortOrder: Value(next),
+        ));
+    return id;
+  }
+
   /// Puts the home's folders in the order of [folderIds].
   Future<void> reorderFolders(String homeId, List<String> folderIds) async {
     await db.transaction(() async {

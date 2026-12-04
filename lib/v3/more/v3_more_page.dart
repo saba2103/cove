@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../documents/documents_providers.dart' show syncPaperRemindersFromWidget;
+import '../documents/v3_documents_page.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
@@ -61,6 +62,7 @@ class V3MorePage extends ConsumerWidget {
   static const Set<V3MoreDoor> shippedDoors = {
     V3MoreDoor.todo,
     V3MoreDoor.mood,
+    V3MoreDoor.documents,
     V3MoreDoor.accounts,
   };
 
@@ -95,6 +97,12 @@ class V3MorePage extends ConsumerWidget {
     if (door == V3MoreDoor.mood) {
       unawaited(
         V3MoodPage.push(context, onSelectNavPlace: onSelectNavPlace),
+      );
+      return;
+    }
+    if (door == V3MoreDoor.documents) {
+      unawaited(
+        V3DocumentsPage.push(context, onSelectNavPlace: onSelectNavPlace),
       );
       return;
     }
