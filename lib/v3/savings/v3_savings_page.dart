@@ -28,6 +28,7 @@ import 'v3_saving_pickers.dart' show showV3SavingToast;
 import 'saving_celebrations.dart';
 import 'v3_goal_page.dart';
 import 'v3_saving_celebration_page.dart';
+import 'v3_saving_detail_sheet.dart';
 import 'v3_saving_kind_page.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_savings_page_sections.dart';
@@ -172,6 +173,9 @@ class V3SavingsPage extends ConsumerStatefulWidget {
   final ValueChanged<String>? onOpenKind;
   final VoidCallback? onOpenUpdateValues;
   final ValueChanged<V3ComingUpSipItem>? onOpenDidYouPutItIn;
+
+  /// Test hook: a SIP or saving row was tapped (`V3.10e`).
+  final ValueChanged<String>? onOpenSavingDetail;
   final ValueChanged<V3ComingUpSipItem>? onSkipThisMonth;
   final VoidCallback? onOpenAllHistory;
 
@@ -190,6 +194,7 @@ class V3SavingsPage extends ConsumerStatefulWidget {
     this.onOpenKind,
     this.onOpenUpdateValues,
     this.onOpenDidYouPutItIn,
+    this.onOpenSavingDetail,
     this.onSkipThisMonth,
     this.onOpenAllHistory,
     this.toastOnOpen,
@@ -416,35 +421,17 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
     unawaited(_openStub(context, 'History'));
   }
 
+  /// Every row that shows a SIP or a saving opens its detail (`V3.10e`).
+  void _openSavingDetail(BuildContext context, String id) {
+    if (widget.onOpenSavingDetail != null) {
+      widget.onOpenSavingDetail!(id);
+      return;
+    }
+    unawaited(openSavingDetail(context, id, toastHost: _toastHost(context)));
+  }
+
   void _openComingUpRow(BuildContext context, V3ComingUpSipItem item) {
-    if (item.isTick) {
-      _openDidYouPutItIn(context, item);
-      return;
-    }
-    if (item.goalId != null) {
-      if (widget.onOpenGoal != null) {
-        widget.onOpenGoal!(item.goalId!);
-        return;
-      }
-      unawaited(_pushGoal(context, item.goalId!));
-      return;
-    }
-    if (item.kindKey != null) {
-      if (widget.onOpenKind != null) {
-        widget.onOpenKind!(item.kindKey!);
-        return;
-      }
-      unawaited(
-        V3SavingKindPage.push(
-          context,
-          kindKey: item.kindKey!,
-          hasBottomNav: widget.hasBottomNav,
-          onSelectNavPlace: widget.onSelectNavPlace,
-        ),
-      );
-      return;
-    }
-    unawaited(_openStub(context, item.kindLabel));
+    _openSavingDetail(context, item.sip.subscriptionId);
   }
 
   // ---------------------------------------------------------------------------
@@ -721,6 +708,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
           V3SavingsHistorySliver(
             groups: shown,
             referenceYear: ref.watch(homeClockNowProvider).year,
+            onTapRow: (item) => _openSavingDetail(hostContext, item.entry.id),
           ),
         ),
       );

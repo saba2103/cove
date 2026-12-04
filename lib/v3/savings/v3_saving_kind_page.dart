@@ -18,6 +18,7 @@ import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
+import 'v3_saving_detail_sheet.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_update_values_sheet.dart';
@@ -159,6 +160,16 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
     unawaited(_openStub(context, 'History'));
   }
 
+  /// Every SIP and saving row opens its detail (`V3.10e`).
+  void _openDetail(BuildContext context, String id) => unawaited(
+        openSavingDetail(
+          context,
+          id,
+          toastHost: V3ToastHost.maybeOf(context) ??
+              _localToastHostKey.currentState,
+        ),
+      );
+
   Future<void> _addSaving(BuildContext context) => openAddSaving(
         context,
         initialDraft: V3AddSavingDraft(kindKey: widget.kindKey),
@@ -293,6 +304,10 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
                 subtitle: items[i].kindPageSubtitle,
                 amount: items[i].amount,
                 showSeparator: i < items.length - 1,
+                onTap: () => _openDetail(
+                  hostContext,
+                  items[i].sip.subscriptionId,
+                ),
               ),
           ],
         ),
@@ -346,6 +361,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
               subtitle: it.kindPageSubtitle,
               amount: it.amount,
               showSeparator: i < groupItems.length - 1,
+              onTap: () => _openDetail(hostContext, it.entry.id),
             ),
           );
         }

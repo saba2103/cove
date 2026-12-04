@@ -318,6 +318,9 @@ class V3SavingListRow extends StatelessWidget {
   final double amount;
   final String? status;
   final bool showSeparator;
+
+  /// Opens the row's SIP or saving detail (`V3.10e`).
+  final VoidCallback? onTap;
   const V3SavingListRow({
     super.key,
     required this.title,
@@ -326,6 +329,7 @@ class V3SavingListRow extends StatelessWidget {
     required this.amount,
     this.status,
     this.showSeparator = false,
+    this.onTap,
   });
 
   @override
@@ -358,11 +362,7 @@ class V3SavingListRow extends StatelessWidget {
         ],
       ],
     );
-    return Semantics(
-      container: true,
-      label: [title, subtitle, full, ?status].join('. '),
-      excludeSemantics: true,
-      child: Container(
+    final content = Container(
         constraints: const BoxConstraints(minHeight: V3Size.rowHeight),
         padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
         decoration: showSeparator
@@ -387,7 +387,20 @@ class V3SavingListRow extends StatelessWidget {
                   figure,
                 ],
               ),
-      ),
+    );
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: [title, subtitle, full, ?status].join('. '),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: onTap == null
+          ? content
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: content,
+            ),
     );
   }
 }

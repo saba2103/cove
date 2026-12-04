@@ -13,6 +13,7 @@ export 'v3_bring_in_sheet.dart';
 export 'v3_did_you_put_it_in_sheet.dart';
 export 'v3_goal_page.dart';
 export 'v3_saving_celebration_page.dart';
+export 'v3_saving_detail_sheet.dart';
 export 'v3_saving_detail_widgets.dart';
 export 'v3_saving_kind_page.dart';
 export 'v3_saving_pickers.dart';

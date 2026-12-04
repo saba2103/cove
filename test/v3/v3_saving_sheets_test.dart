@@ -963,7 +963,8 @@ void main() {
           );
           await _flushDbStreams(tester);
 
-          // SIP WITH history: Delete button is NOT shown; Stop this SIP keeps history + Undo!
+          // SIP WITH history: Stop this SIP keeps history + Undo, and since
+          // V3.10e Delete is shown too (its put-ins stay in Savings).
           unawaited(
             openEditSaving(
               hostContext,
@@ -977,7 +978,7 @@ void main() {
             find.byKey(V3SavingSheet.stopSipButtonKey),
           );
           expect(find.byKey(V3SavingSheet.stopSipButtonKey), findsOneWidget);
-          expect(find.byKey(V3SavingSheet.deleteButtonKey), findsNothing);
+          expect(find.byKey(V3SavingSheet.deleteButtonKey), findsOneWidget);
 
           await tester.tap(find.byKey(V3SavingSheet.stopSipButtonKey));
           await tester.pumpAndSettle();

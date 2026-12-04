@@ -26,6 +26,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3SavingArrowLink` and Savings' "All history" pass `V3Icon(arrowRight, linkArrow, midText)` as the `V3Button` trailing.
     - Tests: `test/v3/v3_money_back_button_test.dart` (back from Money and from Home, label, size, icon, 200% at 320, the Left to pay tap, semantics and pressed state), `test/v3/arrow_audit.dart` (`expectTrailingArrow`, used in the goal, kind, Savings and Loans tests). Goldens `v3_header_{spends,loans,savings}.393dp.light.png`; the goldens of every page and sheet over these pages updated for the new header.
 
+- **Phase 10 (`V3.10e`): edit and delete SIPs and investments (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Tapping a SIP or a saving anywhere it is listed opens its detail: Savings (Coming up and History), each kind page (Coming up and History), a goal's put-ins, and the bank page's auto-debits. The detail shows every field (amount, day, kind, held with, how it goes in, account, who puts in, starts, reminder, goal, fund, folio; for a saving the date, matures on and note) with Edit and Delete. A SIP's own put-in opens its SIP.
+    - Edit opens the Edit SIP or Edit saving sheet; Save changes updates Savings, Money's Saved so far, the bank page, Home, reminders and the goal it feeds, and syncs.
+    - A SIP can now be deleted even after it has put money in. What it put in stays in Savings and in the goal it fed (the confirm says so); only the SIP and its schedule go. Undo brings the SIP and its paid months back. "Stop this SIP" stays for a SIP that should end but keep showing as stopped.
+    - NO-FRAME: the detail sheet and the line under "Delete this SIP?" ("What it put in stays in Savings." / "... and in <goal>."). Wording for Ancy.
+  - *Under the Hood*:
+    - Why it was unreachable in beta 1: `openEditSaving` was only called from a goal page's Details rows; no Savings, kind or bank row had a tap that opened it (Coming up rows went to the goal or kind page, History rows had no tap), and Delete was hidden once a SIP had any put-in.
+    - `openSavingDetail` / `V3SavingDetailSheet` (`lib/v3/savings/v3_saving_detail_sheet.dart`). Shared `resolveSavingTarget`, `canDeleteSavingEntry`, `confirmAndDeleteSaving` and `formatDeleteSipConfirmBody` in `v3_saving_sheets.dart`; the Edit sheet's Delete uses the same path. `V3SavingListRow` and Savings' history rows take `onTap`.
+    - `SavingsRepository.deleteSip(keepPutIns: true)`: sends the existing `saving_plan_deleted` + `subscription_deleted`; entries are untouched. Undo re-sends `subscription_added`, `saving_plan_upserted` and each paid `commitment_payment_updated`. No new event type, so a v21 phone applies all of it.
+    - Tests: `test/v3/v3_saving_edit_delete_test.dart` (Add flow then every listing, edit and totals, delete and Undo, SIP feeding a goal with a put-in, 200% at 320, reading order), `test/v3/v3_saving_edit_delete_data_test.dart` (two phones, v21 event types). Goldens `v3_saving_detail_{sip,one_time}.{320,393,840}dp[.2x].light.png`.
+
 ### Added
 - **Phase 10 (`V3.10d`): the Home photo is shared between both phones (`Dec 5, 2026`)**:
   - *Outcome*:

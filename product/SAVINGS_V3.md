@@ -201,3 +201,10 @@ Phase 6 bumps `AppDatabase.currentSchemaVersion` from `18` to `19` (`34` tables 
 - **Home:** Savings widget (half) and Goal widget (wide, arc gauge, pages through open goals) are available when there is data. Default order puts Goal before To-do and Savings after Loan-free. "Add a widget" offers Savings but not Goal (486:11634 lists only Savings). The missed-saving card is second in the rule 5 top-card order. The payday card and the payday notification need at least one goal; the notification has its own id.
 - **Loans:** the loan-free "Give it a job" card reads `v3HasSavingsGoalsProvider`; "Save half" opens the SIP sheet with half the freed EMI; "Decide on payday" schedules the payday reminder.
 - **Bank page:** auto-debit SIPs on the account count in the auto-debit list (goal name, "SIP"), "Keep in here", the day dots, the "By" date, the accounts list and the top-up reminder. SIPs still never count as bills, subscriptions or loans (regression test over Emergency SIP, Nifty 50 Mutual Fund and Gold SIP).
+
+## 12. Edit and Delete From Every Row (`v3_saving_detail_sheet.dart`, `V3.10e`)
+- Every row that shows one SIP or one saving opens the same detail sheet (Edit, Delete). Summary rows (a kind on Portfolio, Home widgets, the missed-saving card) keep opening their page or action.
+- Deleting a SIP never deletes what it put in. Its `LocalSavingEntries` stay with their kind and goal, so Savings totals, Saved so far and the goal's progress do not drop. The SIP, its plan and its payments go; Undo restores all three. Stop remains for "end it but keep it listed as stopped".
+- A put-in whose SIP was deleted stands on its own: it can be edited or deleted like a one-time saving.
+- Worth now is typed per kind (Update values), not per SIP, so the detail does not show one. There is no "Ends" field on a SIP; it ends by Stop.
+

@@ -31,6 +31,7 @@ import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
+import 'v3_saving_detail_sheet.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
 import 'v3_did_you_put_it_in_sheet.dart';
@@ -533,6 +534,13 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
                 amount: shown[i].amount,
                 status: 'Put in',
                 showSeparator: i < shown.length - 1,
+                onTap: () => unawaited(
+                  openSavingDetail(
+                    hostContext,
+                    shown[i].id,
+                    toastHost: _toastHost(hostContext),
+                  ),
+                ),
               ),
             V3SavingArrowLink(
               linkKey: V3GoalPage.allHistoryKey,

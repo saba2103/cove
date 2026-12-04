@@ -2632,11 +2632,18 @@ class SavingsRepository {
   /// items 2 & 6, `V3.6c` item 4). When the SIP already has put-in entries or
   /// paid commitment payments, refuses deletion and returns
   /// [SipDeleteOutcome.hasHistoryOfferStop] with [SipDeleteResult.stopInstead].
+  ///
+  /// With [keepPutIns] (`V3.10e`), a SIP that already has put-ins is deleted
+  /// anyway: its plan and schedule go, while every `LocalSavingEntries` row it
+  /// put in stays (kind, goal and amount untouched), so Savings, Saved so far
+  /// and any goal it fed keep that money. Undo restores the SIP, its plan and
+  /// its paid months.
   Future<SipDeleteResult> deleteSip({
     required String subscriptionId,
     String? homeId,
     String? actorId,
     DateTime? nowOverride,
+    bool keepPutIns = false,
   }) async {
     final existingSub = await db.getSubscriptionById(subscriptionId);
     if (existingSub == null) {
@@ -2657,7 +2664,7 @@ class SavingsRepository {
         .toList(growable: false);
 
     final depCount = sipEntries.length + paidPayments.length;
-    if (depCount > 0) {
+    if (depCount > 0 && !keepPutIns) {
       return SipDeleteResult(
         outcome: SipDeleteOutcome.hasHistoryOfferStop,
         subscriptionId: subscriptionId,
@@ -2749,6 +2756,33 @@ class SavingsRepository {
             entityKey: planKey,
             verifyApplied: () async =>
                 (await db.getSavingPlanBySubscriptionId(subscriptionId)) !=
+                null,
+          );
+        }
+
+        for (final p in allPayments) {
+          await _emitSharedAndEnsureApplied(
+            homeId: resolvedHomeId,
+            eventType: CommitmentEventTypes.paymentUpdated,
+            payload: <String, dynamic>{
+              'id': p.id,
+              'subscription_id': subscriptionId,
+              'due_on': p.dueOn,
+              'state': p.state,
+              'paid_on': p.paidOn,
+              'amount': p.amount,
+              'source': p.source,
+              'marked_by': p.markedBy,
+              'marked_at': undoNow.toIso8601String(),
+            },
+            timestampUtc: undoNow,
+            actorId: resolvedActor,
+            entityKey: 'sip_inst:$subscriptionId:${p.dueOn}',
+            verifyApplied: () async =>
+                (await db.getCommitmentPaymentByDueOn(
+                  subscriptionId,
+                  p.dueOn,
+                )) !=
                 null,
           );
         }

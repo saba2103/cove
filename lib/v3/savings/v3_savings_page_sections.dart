@@ -1980,10 +1980,14 @@ class V3SavingsHistorySliver extends StatelessWidget {
   final List<V3SavingHistoryMonthGroup> groups;
   final int referenceYear;
 
+  /// Opens a row's SIP or saving detail (`V3.10e`).
+  final ValueChanged<V3SavingHistoryItem>? onTapRow;
+
   const V3SavingsHistorySliver({
     super.key,
     required this.groups,
     required this.referenceYear,
+    this.onTapRow,
   });
 
   @override
@@ -2023,7 +2027,11 @@ class V3SavingsHistorySliver extends StatelessWidget {
         final item = cell as V3SavingHistoryItem;
         final nextIsRow =
             i + 1 < cells.length && cells[i + 1] is V3SavingHistoryItem;
-        return _V3HistoryRow(item: item, showSeparator: nextIsRow);
+        return _V3HistoryRow(
+          item: item,
+          showSeparator: nextIsRow,
+          onTap: onTapRow == null ? null : () => onTapRow!(item),
+        );
       },
     );
   }
@@ -2032,7 +2040,12 @@ class V3SavingsHistorySliver extends StatelessWidget {
 class _V3HistoryRow extends StatelessWidget {
   final V3SavingHistoryItem item;
   final bool showSeparator;
-  const _V3HistoryRow({required this.item, required this.showSeparator});
+  final VoidCallback? onTap;
+  const _V3HistoryRow({
+    required this.item,
+    required this.showSeparator,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2058,8 +2071,13 @@ class _V3HistoryRow extends StatelessWidget {
     return Semantics(
       key: V3SavingsPage.historyRowKey(item.entry.id),
       label: '${item.title}. ${item.subtitle}. $amount.',
+      button: onTap != null,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Container(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
         constraints: const BoxConstraints(minHeight: V3Size.rowHeight),
         padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
         decoration: showSeparator
@@ -2083,6 +2101,7 @@ class _V3HistoryRow extends StatelessWidget {
                   figure,
                 ],
               ),
+        ),
       ),
     );
   }

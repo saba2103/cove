@@ -20,8 +20,7 @@ import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
 import '../loans/v3_loan_page.dart';
-import '../savings/v3_goal_page.dart';
-import '../savings/v3_savings_page.dart';
+import '../savings/v3_saving_detail_sheet.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
@@ -291,21 +290,14 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
       return;
     }
     if (item.isSip) {
-      final goalId = item.goalRef;
-      if (goalId != null) {
-        await V3GoalPage.push(
-          context,
-          goalId: goalId,
-          hasBottomNav: widget.hasBottomNav,
-          onSelectNavPlace: widget.onSelectNavPlace,
-        );
-      } else {
-        await V3SavingsPage.push(
-          context,
-          hasBottomNav: widget.hasBottomNav,
-          onSelectNavPlace: widget.onSelectNavPlace,
-        );
-      }
+      // A SIP opens its detail with Edit and Delete (`V3.10e`).
+      await openSavingDetail(
+        context,
+        item.subscription.id,
+        toastHost: V3ToastHost.maybeOf(context) ??
+            _localToastHostKey.currentState ??
+            widget.parentToastHost,
+      );
       return;
     }
     if (item.kind == CommitmentKind.loan) {

@@ -110,6 +110,11 @@ Widget _buildSavingModalBackdrop({
   );
 }
 
+/// Public read of the household names a saving sheet shows (`V3.10e` detail).
+({bool hasPartner, String partnerName, String currencySymbol})
+    resolveSavingHouseholdContext(WidgetRef ref) =>
+        _resolveSavingHouseholdContext(ref);
+
 // =============================================================================
 // ENTRY POINTS (`V3.6c` item 5 — called by `+` picker, Savings, Goal, Kind)
 // =============================================================================
@@ -181,31 +186,10 @@ Future<bool> openEditSaving(
   final cleanId = id.trim();
   if (cleanId.isEmpty) return false;
 
-  final container = ProviderScope.containerOf(context, listen: false);
   final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
-
-  // 1. Check SIP commitments first (`v3SavingSipByIdProvider` + DB fallback).
-  ResolvedSavingSip? sip = container.read(v3SavingSipByIdProvider(cleanId));
-  if (sip == null) {
-    try {
-      final db = container.read(appDatabaseProvider);
-      final sub = await db.getSubscriptionById(cleanId);
-      if (sub != null) {
-        final plan = await db.getSavingPlanBySubscriptionId(cleanId);
-        final homeId = sub.homeId;
-        final kindRows = await db.getSavingKinds(homeId);
-        final creatorId = container.read(v3SafeActiveHomeCreatorIdProvider);
-        sip = resolveSavingSip(
-          subscription: sub,
-          plan: plan,
-          kindRows: kindRows,
-          homeCreatorId: creatorId,
-        );
-      }
-    } catch (_) {
-      // Provider-only test harnesses without SQLite fall through cleanly.
-    }
-  }
+  final target = await resolveSavingTarget(context, cleanId);
+  final sip = target.sip;
+  final entry = target.entry;
   if (sip != null) {
     if (!context.mounted) return false;
     return V3SavingSheet.showEditSip(
@@ -215,20 +199,6 @@ Future<bool> openEditSaving(
     );
   }
 
-  // 2. Check one-time / brought-in saving entries (`v3SavingEntriesProvider` + DB).
-  LocalSavingEntry? entry;
-  for (final e in container.read(v3SavingEntriesProvider)) {
-    if (e.id == cleanId) {
-      entry = e;
-      break;
-    }
-  }
-  if (entry == null) {
-    try {
-      final db = container.read(appDatabaseProvider);
-      entry = await db.getSavingEntryById(cleanId);
-    } catch (_) {}
-  }
   if (entry != null) {
     if (!context.mounted) return false;
     final saved = await V3SavingSheet.showEditOneTime(
@@ -245,6 +215,151 @@ Future<bool> openEditSaving(
   // 3. Check savings goals (`v3FilteredSavingGoalRowsProvider` + DB).
   if (!context.mounted) return false;
   return openEditGoal(context, cleanId, toastHost: resolvedHost);
+}
+
+/// Finds the SIP or the saving entry behind [id] (providers first, then the
+/// database), so every place that lists one opens the same thing (`V3.10e`).
+Future<({ResolvedSavingSip? sip, LocalSavingEntry? entry})> resolveSavingTarget(
+  BuildContext context,
+  String id,
+) async {
+  final cleanId = id.trim();
+  if (cleanId.isEmpty) return (sip: null, entry: null);
+  final container = ProviderScope.containerOf(context, listen: false);
+
+  ResolvedSavingSip? sip = container.read(v3SavingSipByIdProvider(cleanId));
+  if (sip == null) {
+    try {
+      final db = container.read(appDatabaseProvider);
+      final sub = await db.getSubscriptionById(cleanId);
+      if (sub != null) {
+        final plan = await db.getSavingPlanBySubscriptionId(cleanId);
+        final kindRows = await db.getSavingKinds(sub.homeId);
+        final creatorId = container.read(v3SafeActiveHomeCreatorIdProvider);
+        sip = resolveSavingSip(
+          subscription: sub,
+          plan: plan,
+          kindRows: kindRows,
+          homeCreatorId: creatorId,
+        );
+      }
+    } catch (_) {
+      // Provider-only test harnesses without SQLite fall through cleanly.
+    }
+  }
+  if (sip != null) return (sip: sip, entry: null);
+
+  LocalSavingEntry? entry;
+  for (final e in container.read(v3SavingEntriesProvider)) {
+    if (e.id == cleanId) {
+      entry = e;
+      break;
+    }
+  }
+  if (entry == null) {
+    try {
+      final db = container.read(appDatabaseProvider);
+      entry = await db.getSavingEntryById(cleanId);
+    } catch (_) {}
+  }
+  return (sip: null, entry: entry);
+}
+
+/// Whether a saving entry can be deleted (`V3.6c` item 4): SIP put-ins and
+/// "used" rows belong to their SIP or goal, and a goal that was used or closed
+/// keeps what was put into it.
+bool canDeleteSavingEntry(LocalSavingEntry entry, List<LocalSavingGoal> goals) {
+  if (entry.source == SavingEntrySource.sip.wireValue ||
+      entry.source == SavingEntrySource.used.wireValue) {
+    return false;
+  }
+  if (entry.goalRef != null) {
+    for (final g in goals) {
+      if (g.id == entry.goalRef && (g.usedOn != null || g.closedAt != null)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/// The line under "Delete this SIP?" (`V3.10e`, no frame, flagged): what
+/// happens to the money a SIP already put in. `null` when it put in nothing.
+String? formatDeleteSipConfirmBody({
+  required int putInCount,
+  String? goalName,
+}) {
+  if (putInCount <= 0) return null;
+  final goal = goalName?.trim() ?? '';
+  return goal.isEmpty
+      ? 'What it put in stays in Savings.'
+      : 'What it put in stays in Savings and in $goal.';
+}
+
+/// Rule 6 delete for a SIP or a saving (`V3.10e`): confirm, delete, then a
+/// 3.2 s toast with Undo. A SIP's put-ins are never deleted with it.
+/// [onDeleted] runs before the toast (to close the sheet that asked).
+Future<bool> confirmAndDeleteSaving(
+  BuildContext context, {
+  ResolvedSavingSip? sip,
+  LocalSavingEntry? entry,
+  required DateTime now,
+  V3ToastHostState? toastHost,
+  VoidCallback? onDeleted,
+}) async {
+  if (sip == null && entry == null) return false;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final host = toastHost ?? V3ToastHost.maybeOf(context);
+
+  String? body;
+  if (sip != null) {
+    final putIns = container
+        .read(v3SavingEntriesProvider)
+        .where((e) => e.subscriptionRef == sip.subscriptionId)
+        .length;
+    String? goalName;
+    if (sip.goalRef != null) {
+      for (final g in container.read(v3FilteredSavingGoalRowsProvider)) {
+        if (g.id == sip.goalRef) goalName = g.name;
+      }
+    }
+    body = formatDeleteSipConfirmBody(putInCount: putIns, goalName: goalName);
+  }
+
+  final confirmed = await V3DeleteSavingConfirmSheet.show(
+    context: context,
+    title: sip != null ? 'Delete this SIP?' : 'Delete this saving?',
+    body: body,
+  );
+  if (!confirmed || !context.mounted) return false;
+
+  final repo = container.read(savingsRepositoryProvider);
+  if (sip != null) {
+    final res = await repo.deleteSip(
+      subscriptionId: sip.subscriptionId,
+      nowOverride: now,
+      keepPutIns: true,
+    );
+    if (!res.didDelete) return false;
+    onDeleted?.call();
+    showV3SavingToast(
+      context: context.mounted ? context : null,
+      toastHost: host,
+      message: kSipDeletedToastMessage,
+      onUndo: () => unawaited(res.undo()),
+    );
+    return true;
+  }
+
+  final res = await repo.deleteSavingEntry(id: entry!.id, nowOverride: now);
+  onDeleted?.call();
+  showV3SavingToast(
+    context: context.mounted ? context : null,
+    toastHost: host,
+    message: kSavingDeletedToastMessage,
+    onUndo: () => unawaited(res.undo()),
+  );
+  return true;
 }
 
 /// Opens the Cove v3 **New goal** sheet (`V3.6c` items 2 & 5; Figma `486:25831`).
@@ -817,40 +932,24 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
 
   bool _computeCanDelete(WidgetRef ref) {
     if (widget.canDeleteOverride != null) return widget.canDeleteOverride!;
-    if (widget.existingSip != null) {
-      final subId = widget.existingSip!.subscriptionId;
-      final entries = ref.watch(v3SavingEntriesProvider);
-      for (final e in entries) {
-        if (e.subscriptionRef == subId) return false;
-      }
-      final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
-      for (final p in payments) {
-        if (p.subscriptionId == subId &&
-            p.state == CommitmentPaymentState.paid.wireValue) {
-          return false;
-        }
-      }
-      return true;
-    }
+    // A SIP can always be deleted: what it put in stays in Savings (V3.10e).
+    if (widget.existingSip != null) return true;
     if (widget.existingEntry != null) {
       final entry = widget.existingEntry!;
-      if (entry.source == SavingEntrySource.sip.wireValue ||
-          entry.source == SavingEntrySource.used.wireValue) {
-        return false;
-      }
-      if (entry.goalRef != null) {
-        final goalRows = ref.watch(v3FilteredSavingGoalRowsProvider);
-        for (final g in goalRows) {
-          if (g.id == entry.goalRef &&
-              (g.usedOn != null || g.closedAt != null)) {
-            return false;
-          }
-        }
-      }
-      return true;
+      final subRef = entry.subscriptionRef;
+      // A put-in whose SIP was deleted stands on its own (V3.10e).
+      final orphanPutIn = entry.source == SavingEntrySource.sip.wireValue &&
+          subRef != null &&
+          ref.watch(v3SavingSipByIdProvider(subRef)) == null;
+      return orphanPutIn ||
+          canDeleteSavingEntry(
+            entry,
+            ref.watch(v3FilteredSavingGoalRowsProvider),
+          );
     }
     return false;
   }
+
 
   Future<void> _handleAddKindTap() async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1361,65 +1460,18 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
   Future<void> _handleDelete(DateTime now) async {
     if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
-
-    final isSip = widget.existingSip != null;
-    final confirmed = await V3DeleteSavingConfirmSheet.show(
-      context: context,
-      title: isSip ? 'Delete this SIP?' : 'Delete this saving?',
-    );
-    if (!confirmed || !mounted) return;
-
     setState(() => _busy = true);
     try {
-      final repo = ref.read(savingsRepositoryProvider);
-      final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
-
-      if (widget.existingSip != null) {
-        final delRes = await repo.deleteSip(
-          subscriptionId: widget.existingSip!.subscriptionId,
-          nowOverride: now,
-        );
-        if (!mounted) return;
-        if (delRes.shouldOfferStop) {
-          final stopConfirmed = await V3StopSipConfirmSheet.show(context);
-          if (!stopConfirmed || !mounted) return;
-          final stopRes = await delRes.stopInstead(nowOverride: now);
-          if (!mounted) return;
-          _closeEdit(true);
-          showV3SavingToast(
-            context: mounted ? context : null,
-            toastHost: host,
-            message: kSipStoppedToastMessage,
-            onUndo: () => unawaited(stopRes.undo()),
-          );
-          return;
-        }
-        if (delRes.didDelete) {
-          _closeEdit(true);
-          showV3SavingToast(
-            context: mounted ? context : null,
-            toastHost: host,
-            message: kSipDeletedToastMessage,
-            onUndo: () => unawaited(delRes.undo()),
-          );
-        }
-        return;
-      }
-
-      if (widget.existingEntry != null) {
-        final res = await repo.deleteSavingEntry(
-          id: widget.existingEntry!.id,
-          nowOverride: now,
-        );
-        if (!mounted) return;
-        _closeEdit(true);
-        showV3SavingToast(
-          context: mounted ? context : null,
-          toastHost: host,
-          message: kSavingDeletedToastMessage,
-          onUndo: () => unawaited(res.undo()),
-        );
-      }
+      await confirmAndDeleteSaving(
+        context,
+        sip: widget.existingSip,
+        entry: widget.existingEntry,
+        now: now,
+        toastHost: widget.toastHost ?? V3ToastHost.maybeOf(context),
+        onDeleted: () {
+          if (mounted) _closeEdit(true);
+        },
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

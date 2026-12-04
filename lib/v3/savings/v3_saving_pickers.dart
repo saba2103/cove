@@ -2546,14 +2546,21 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
       ValueKey<String>('v3_delete_saving_confirm_action');
   static const ValueKey<String> keepButtonKey =
       ValueKey<String>('v3_delete_saving_confirm_keep');
+  static const ValueKey<String> bodyKey =
+      ValueKey<String>('v3_delete_saving_confirm_body');
 
   final String title;
+
+  /// Optional line under the title (`V3.10e`: what happens to a SIP's
+  /// put-ins). No frame; flagged for Ancy.
+  final String? body;
   final VoidCallback onConfirmDelete;
   final VoidCallback onKeep;
 
   const V3DeleteSavingConfirmSheet({
     super.key,
     required this.title,
+    this.body,
     required this.onConfirmDelete,
     required this.onKeep,
   });
@@ -2561,12 +2568,14 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
   static Future<bool> show({
     required BuildContext context,
     required String title,
+    String? body,
   }) async {
     final res = await V3Sheet.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3DeleteSavingConfirmSheet(
         title: title,
+        body: body,
         onConfirmDelete: () => Navigator.of(dialogContext).pop(true),
         onKeep: () => Navigator.of(dialogContext).pop(false),
       ),
@@ -2592,11 +2601,45 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
       onPressed: onKeep,
     );
 
+    final buttons = _DeleteSavingConfirmButtons(
+      deleteBtn: deleteBtn,
+      keepBtn: keepBtn,
+      textScale: textScale,
+    );
     return V3Sheet(
       key: sheetKey,
       title: title,
       onDismiss: onKeep,
-      child: LayoutBuilder(
+      child: body == null ? buttons : Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            body!,
+            key: bodyKey,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.lg),
+          buttons,
+        ],
+      ),
+    );
+  }
+}
+
+class _DeleteSavingConfirmButtons extends StatelessWidget {
+  final Widget deleteBtn;
+  final Widget keepBtn;
+  final double textScale;
+  const _DeleteSavingConfirmButtons({
+    required this.deleteBtn,
+    required this.keepBtn,
+    required this.textScale,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
         builder: (context, constraints) {
           final stack = textScale > 1.35 || constraints.maxWidth < 260.0;
           if (stack) {
@@ -2618,7 +2661,6 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
             ],
           );
         },
-      ),
     );
   }
 }
