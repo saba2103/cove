@@ -130,3 +130,17 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - **Viewer.** Pages are decrypted into memory, one per screen. Photos zoom; PDFs render with `pdfrx` from memory (pdfium `FPDF_LoadMemDocument`), so no decrypted file touches the disk.
 - **Add a paper.** Each "Take a photo" or "Pick a file" adds a page, listed as "Page N · PDF/Photo" with a remove button. A picked file's name suggests the paper name until you type one. "Just you" is the default (decision 5). "Runs out on" is optional. Closing with anything entered asks "Discard this?". In renew mode the sheet is "Add the new policy": pages and date only.
 - **Pickers.** `image_picker` (camera, 2,000 px, quality 85) deletes its cache copy; `file_picker` (PDF, JPG, PNG, `withData`) has its cache cleared right after reading.
+
+## Profile and settings (V3.8i, frame 486:11950)
+- **One page in v3.** `V3ProfilePage` (`lib/v3/more/profile/`) replaces the v2 `ProfileScreen` everywhere v3 opens settings: the photo on More, the "Profile and settings" row, the Home header and the Time page. The v2 `ProfileScreen` stays for the v2 app (flag off), where "Try the new Cove" lives.
+- **Head.** Photo (72, radius 14, grey like every v3 photo), name, and "At home with <partner> since <MMM yyyy>" from the active home's `createdAt`. With nobody invited: "At home since <MMM yyyy>".
+- **Sections.** The frame's four (You, Home, Money and time, Your data) with "The Nest" replaced by "Home", then **More settings** for the v2 settings the frame has no row for, then the foot line. Where each v2 setting went:
+  - Home: Home (opens Our home, which holds Pets), Privacy, Pair a new phone, Switch home (only with 2 or more homes, as in v2), Activity.
+  - Money and time: Categories (opens Spends on its Categories tab; there is no category editor in v2 or v3), Month (opens the budget setup sheet: monthly budget, "Starts on the 1st").
+  - Your data: Export (V3.8j; hidden in release until then), Backup and restore, Delete everything.
+  - More settings: Notifications (5 areas), Currency, About Cove (version, What's fresh), Roadmap and wishlist, How Cove keeps this private, Sign out, Leave home.
+  - Accounts and cards moved to the More page in V3.8b.
+- **Light only.** No Light / Dark / System choice and no "Try the new Cove" in v3.
+- **Quiet hours** (new, Reminders row). Off by default; when on, 10 PM to 7 AM unless changed. While quiet, a push about the partner's activity is a silent wake (like a muted area): it is not shown, and it stays in Activity. Reminders the person set for their own time still ring. Stored per phone in SharedPreferences (`QuietHours`), read by the notification pipeline in the background isolate.
+- **Privacy page** ("What <partner> sees") lists, from the Phase 8 decisions and rule 7: shared (money, plans and routines, habits' streaks, to-do lists, the details of papers marked Both of you), only you unless you share (mood, papers marked Just you), never leaves this phone (paper files, mood photos and voice notes). A Documents row opens the papers to change who sees each one.
+- **Sheets** (V3.2c pattern, rule 6): Your profile (photo, name; "Discard this?" when changed; toast "Saved"), Pair a new phone (the pairing QR), Sign out and Leave home (a plain confirm), Delete everything (the v2 wipe, typed "DELETE", says it cannot be undone).

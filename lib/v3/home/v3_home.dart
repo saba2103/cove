@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
-import '../../features/profile/profile_screen.dart';
+import '../more/profile/v3_profile_page.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -202,11 +202,7 @@ class _V3HomeContent extends ConsumerWidget {
         onOpenSettings!();
         return;
       }
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => const ProfileScreen(),
-        ),
-      );
+      unawaited(V3ProfilePage.push(context));
     }
 
     void enterEditMode() {

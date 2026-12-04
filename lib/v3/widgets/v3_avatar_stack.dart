@@ -20,7 +20,7 @@ enum V3AvatarSize {
   const V3AvatarSize(this.diameter);
 }
 
-const ColorFilter _kGrayscalePhotoFilter = ColorFilter.matrix(<double>[
+const ColorFilter kV3GrayscalePhotoFilter = ColorFilter.matrix(<double>[
   0.2126, 0.7152, 0.0722, 0, 0,
   0.2126, 0.7152, 0.0722, 0, 0,
   0.2126, 0.7152, 0.0722, 0, 0,
@@ -228,7 +228,7 @@ class _SingleAvatarCircle extends StatelessWidget {
       );
       content = grayscale
           ? ColorFiltered(
-              colorFilter: _kGrayscalePhotoFilter,
+              colorFilter: kV3GrayscalePhotoFilter,
               child: rawImage,
             )
           : rawImage;

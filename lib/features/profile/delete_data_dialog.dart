@@ -137,43 +137,48 @@ class _DeleteDataDialogState extends ConsumerState<DeleteDataDialog> {
     );
   }
 
-  Future<void> _purgeAllLocalData() async {
-    final db = ref.read(appDatabaseProvider);
+  Future<void> _purgeAllLocalData() => purgeAllLocalData(ref);
+}
 
-    // 1. Wipe all Drift database tables
-    try {
-      await db.delete(db.localActivityEvents).go();
-      await db.delete(db.localOutboxEvents).go();
-      await db.delete(db.localCalendarEvents).go();
-      await db.delete(db.localHabitCheckins).go();
-      await db.delete(db.localHabits).go();
-      await db.delete(db.localExpenses).go();
-      await db.delete(db.localSubscriptions).go();
-      await db.delete(db.localListItems).go();
-      await db.delete(db.localLists).go();
-      await db.delete(db.localHomes).go();
-      await db.delete(db.localNotificationPreferences).go();
-      // Mood and Documents (`V3.8g`): rows, then the encrypted files.
-      await db.delete(db.localGoodThings).go();
-      await db.delete(db.localMoodAttachments).go();
-      await db.delete(db.localMoodEntries).go();
-      await db.delete(db.localPaperFiles).go();
-      await db.delete(db.localPaperVersions).go();
-      await db.delete(db.localPapers).go();
-      await db.delete(db.localDocFolders).go();
-    } catch (_) {}
-    await wipeMoreFiles(defaultMoreFilesRoot);
+/// Wipes this phone: every table, the paper and mood files, the keys, the
+/// active home, then signs out. Shared by [DeleteDataDialog] (v2) and the v3
+/// Delete everything sheet.
+Future<void> purgeAllLocalData(WidgetRef ref) async {
+  final db = ref.read(appDatabaseProvider);
 
-    // 2. Wipe secure storage keys
-    try {
-      const storage = FlutterSecureStorage();
-      await storage.deleteAll();
-    } catch (_) {}
+  // 1. Wipe all Drift database tables
+  try {
+    await db.delete(db.localActivityEvents).go();
+    await db.delete(db.localOutboxEvents).go();
+    await db.delete(db.localCalendarEvents).go();
+    await db.delete(db.localHabitCheckins).go();
+    await db.delete(db.localHabits).go();
+    await db.delete(db.localExpenses).go();
+    await db.delete(db.localSubscriptions).go();
+    await db.delete(db.localListItems).go();
+    await db.delete(db.localLists).go();
+    await db.delete(db.localHomes).go();
+    await db.delete(db.localNotificationPreferences).go();
+    // Mood and Documents (`V3.8g`): rows, then the encrypted files.
+    await db.delete(db.localGoodThings).go();
+    await db.delete(db.localMoodAttachments).go();
+    await db.delete(db.localMoodEntries).go();
+    await db.delete(db.localPaperFiles).go();
+    await db.delete(db.localPaperVersions).go();
+    await db.delete(db.localPapers).go();
+    await db.delete(db.localDocFolders).go();
+  } catch (_) {}
+  await wipeMoreFiles(defaultMoreFilesRoot);
 
-    // 3. Clear active home
-    ref.read(activeHomeIdProvider.notifier).setActiveHome('');
+  // 2. Wipe secure storage keys
+  try {
+    const storage = FlutterSecureStorage();
+    await storage.deleteAll();
+  } catch (_) {}
 
-    // 4. Sign out
-    await ref.read(authProvider.notifier).signOut();
-  }
+  // 3. Clear active home
+  ref.read(activeHomeIdProvider.notifier).setActiveHome('');
+
+  // 4. Sign out
+  await ref.read(authProvider.notifier).signOut();
 }

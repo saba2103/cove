@@ -12,6 +12,38 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../auth/auth_controller.dart';
 import 'user_profile_controller.dart';
 
+/// Picks a photo from [source], uploads it to the `avatars` bucket and returns
+/// its public URL. `null` when nothing was picked or there is no server.
+/// Shared by [EditProfileDialog] (v2) and the v3 Edit profile sheet.
+Future<String?> uploadProfilePhoto(WidgetRef ref, ImageSource source) async {
+  final picker = ImagePicker();
+  final picked = await picker.pickImage(
+    source: source,
+    maxWidth: 800,
+    maxHeight: 800,
+    imageQuality: 85,
+  );
+  if (picked == null) return null;
+
+  final bytes = await picked.readAsBytes();
+  final user = ref.read(authProvider).value;
+  final userId = user?.id ?? 'user_${clock.now().millisecondsSinceEpoch}';
+  final ext = picked.name.split('.').lastOrNull?.toLowerCase() ?? 'jpg';
+  final mime = (ext == 'png')
+      ? 'image/png'
+      : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+  final fileName = '$userId/avatar_${clock.now().millisecondsSinceEpoch}.$ext';
+
+  final supabase = ref.read(supabaseClientProvider);
+  if (supabase == null) return null;
+  await supabase.storage.from('avatars').uploadBinary(
+    fileName,
+    bytes,
+    fileOptions: FileOptions(contentType: mime, upsert: true),
+  );
+  return supabase.storage.from('avatars').getPublicUrl(fileName);
+}
+
 class EditProfileDialog extends ConsumerStatefulWidget {
   const EditProfileDialog({super.key});
 
@@ -50,44 +82,15 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
 
   Future<void> _pickAndUploadImage(ImageSource source) async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: source,
-        maxWidth: 800,
-        maxHeight: 800,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-
       setState(() => _isUploading = true);
-
-      final bytes = await picked.readAsBytes();
-      final user = ref.read(authProvider).value;
-      final userId = user?.id ?? 'user_${clock.now().millisecondsSinceEpoch}';
-      final ext = picked.name.split('.').lastOrNull?.toLowerCase() ?? 'jpg';
-      final mime = (ext == 'png')
-          ? 'image/png'
-          : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
-      final fileName =
-          '$userId/avatar_${clock.now().millisecondsSinceEpoch}.$ext';
-
-      final supabase = ref.read(supabaseClientProvider);
-      if (supabase != null) {
-        await supabase.storage.from('avatars').uploadBinary(
-          fileName,
-          bytes,
-          fileOptions: FileOptions(contentType: mime, upsert: true),
-        );
-        final publicUrl =
-            supabase.storage.from('avatars').getPublicUrl(fileName);
-        if (mounted) {
-          setState(() {
-            _pendingAvatarUrl = publicUrl;
-            _pendingUseInitials = false;
-            _avatarUrlController.text = publicUrl;
-            _showAvatarInput = false;
-          });
-        }
+      final publicUrl = await uploadProfilePhoto(ref, source);
+      if (publicUrl != null && mounted) {
+        setState(() {
+          _pendingAvatarUrl = publicUrl;
+          _pendingUseInitials = false;
+          _avatarUrlController.text = publicUrl;
+          _showAvatarInput = false;
+        });
       }
     } catch (e) {
       if (mounted) {

@@ -5,7 +5,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
-import '../../features/profile/profile_screen.dart';
+import '../more/profile/v3_profile_page.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_free_strip.dart';
 import '../home/home_headline.dart' show homeClockNowProvider;
@@ -146,9 +146,7 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
 
   void _openProfile(BuildContext context) {
     if (widget.onOpenProfile != null) return widget.onOpenProfile!();
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
-    );
+    unawaited(V3ProfilePage.push(context));
   }
 
   void _openCalendar(BuildContext context) {

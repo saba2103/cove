@@ -24,6 +24,7 @@ import '../profile/preferences_controller.dart';
 import 'notification_batcher.dart';
 import 'notification_copy.dart';
 import 'notification_models.dart';
+import 'quiet_hours.dart';
 
 /// Reason logged when the §4 fallback notification is shown (`design/specs/15-notifications.md` §4).
 enum FallbackReason {
@@ -682,6 +683,12 @@ class NotificationPipeline {
         : CoveNotificationPayload.moduleForEventType(eventType);
     final prefs = await _readNotificationPreferences();
     if (prefs.isMuted(module)) {
+      return const PipelineResult(kind: PipelineOutcomeKind.muted);
+    }
+
+    // Quiet hours (`V3.8i`): a silent wake, like a muted module.
+    final quiet = await QuietHours.load(sharedPreferences);
+    if (quiet.isQuietAt(clock.now())) {
       return const PipelineResult(kind: PipelineOutcomeKind.muted);
     }
 

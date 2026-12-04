@@ -622,7 +622,7 @@ class InMemoryPairingRelay implements PairingRelay {
     }
 
     return PairingCodeLookupResult(
-      homeName: record.homeName ?? 'The Nest',
+      homeName: record.homeName ?? 'Our home',
       inviterName: record.inviterName ?? 'Partner',
       status: record.status,
     );

@@ -23,7 +23,6 @@ import 'package:cove/features/notifications/notification_controller.dart';
 import 'package:cove/features/notifications/notification_models.dart';
 import 'package:cove/features/notifications/notification_service.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
-import 'package:cove/features/profile/profile_screen.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/features/reminders/reminder_controller.dart';
 import 'package:cove/features/reminders/reminder_models.dart';
@@ -49,6 +48,7 @@ import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
 import 'package:cove/v3/more/v3_more_page.dart';
+import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends_page.dart';
@@ -508,7 +508,7 @@ void main() {
       expect(second.read(v3ShellProvider), isFalse);
     });
 
-    testWidgets('toggling "Try the new Cove" on ProfileScreen forces ThemeMode.light and swaps shell', (tester) async {
+    testWidgets('turning the flag on forces ThemeMode.light and swaps shell; v3 settings have no "Try the new Cove"', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -550,29 +550,22 @@ void main() {
         equals(Brightness.light),
       );
 
-      // Open More -> Profile and settings, scroll to "Try the new Cove", and
-      // toggle OFF.
+      // Open More -> Profile and settings (V3.8i): light, and no
+      // "Try the new Cove" row any more (v3 is light only; the row is v2's).
       await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.more)));
       await tester.pumpAndSettle();
       expect(find.byType(V3MorePage), findsOneWidget);
       await tester.tap(find.byKey(V3MorePage.profileRowKey));
       await tester.pumpAndSettle();
-      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.byType(V3ProfilePage), findsOneWidget);
       expect(
-        Theme.of(tester.element(find.byType(ProfileScreen))).brightness,
+        Theme.of(tester.element(find.byType(V3ProfilePage))).brightness,
         equals(Brightness.light),
       );
+      expect(find.text('Try the new Cove'), findsNothing);
 
-      final rowFinder = find.text('Try the new Cove');
-      await tester.scrollUntilVisible(
-        rowFinder,
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      expect(rowFinder, findsOneWidget);
-
-      await tester.tap(rowFinder);
+      // The flag still turns v3 off (outside the v3 page).
+      await container.read(v3ShellProvider.notifier).setEnabled(false);
       await tester.pumpAndSettle();
 
       expect(container.read(v3ShellProvider), isFalse);
@@ -592,7 +585,7 @@ void main() {
   });
 
   group('Flag ON — V3Shell destinations, settings gear, Add button & Android back', () {
-    testWidgets('nav selection switches Home / Money / Time / More and settings gear opens ProfileScreen', (tester) async {
+    testWidgets('nav selection switches Home / Money / Time / More and settings gear opens V3ProfilePage', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -618,16 +611,16 @@ void main() {
         expect(settingsSize.width, greaterThanOrEqualTo(48));
         expect(settingsSize.height, greaterThanOrEqualTo(48));
 
-        // Settings gear on V3Home pushes ProfileScreen in light mode.
+        // Settings gear on V3Home pushes V3ProfilePage in light mode.
         await tester.tap(find.byKey(V3Home.settingsButtonKey));
         await tester.pumpAndSettle();
-        expect(find.byType(ProfileScreen), findsOneWidget);
+        expect(find.byType(V3ProfilePage), findsOneWidget);
         expect(
-          Theme.of(tester.element(find.byType(ProfileScreen))).brightness,
+          Theme.of(tester.element(find.byType(V3ProfilePage))).brightness,
           equals(Brightness.light),
         );
 
-        // Back button on pushed ProfileScreen returns to V3Home.
+        // Back button on pushed V3ProfilePage returns to V3Home.
         await tester.tap(find.bySemanticsLabel('Back'));
         await tester.pumpAndSettle();
         expect(find.byType(V3Home), findsOneWidget);
@@ -652,7 +645,7 @@ void main() {
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.more)));
         await tester.pumpAndSettle();
         expect(find.byType(V3MorePage), findsOneWidget);
-        expect(find.byType(ProfileScreen), findsNothing);
+        expect(find.byType(V3ProfilePage), findsNothing);
 
         // 5. Home -> back to V3Home.
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.home)));
@@ -740,10 +733,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Push ProfileScreen via Home settings gear -> back pops to V3Home.
+        // 1. Push V3ProfilePage via Home settings gear -> back pops to V3Home.
         await tester.tap(find.byKey(V3Home.settingsButtonKey));
         await tester.pumpAndSettle();
-        expect(find.byType(ProfileScreen), findsOneWidget);
+        expect(find.byType(V3ProfilePage), findsOneWidget);
 
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
@@ -804,10 +797,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(V3Home), findsOneWidget);
 
-        // Push ProfileScreen via settings gear to verify notification taps pop pushed routes.
+        // Push V3ProfilePage via settings gear to verify notification taps pop pushed routes.
         await tester.tap(find.byKey(V3Home.settingsButtonKey));
         await tester.pumpAndSettle();
-        expect(find.byType(ProfileScreen), findsOneWidget);
+        expect(find.byType(V3ProfilePage), findsOneWidget);
 
         // Notification -> V3BillsPage (commitments)
         fakeNotif.onNotificationTapped(

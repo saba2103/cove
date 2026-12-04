@@ -1,0 +1,162 @@
+import 'package:clock/clock.dart';
+import 'package:cove/features/backup/drive_backup_controller.dart';
+import 'package:cove/features/notifications/notification_controller.dart';
+import 'package:cove/features/notifications/notification_models.dart';
+import 'package:cove/features/profile/preferences_controller.dart';
+import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/sync/providers/active_home_provider.dart';
+import 'package:cove/v3/home/v3_home_data.dart';
+import 'package:cove/v3/more/more_page_providers.dart';
+import 'package:cove/v3/more/profile/v3_profile_page.dart';
+import 'package:cove/v3/more/profile/v3_profile_pages.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'golden_harness.dart';
+
+/// The frame's day (placeholder) and home (made in Jun 2026, placeholder).
+final DateTime kProfileNow = DateTime(2026, 10, 21, 10, 30);
+final LocalHome kProfileHome = LocalHome(
+  id: 'home_profile',
+  name: 'Our home',
+  currency: 'INR',
+  createdAt: DateTime(2026, 6, 12),
+  createdBy: 'user_saba',
+);
+
+/// Notification switches held in memory.
+class ProfileTestNotifPrefs extends NotificationPreferencesNotifier {
+  final NotificationPreferences initial;
+  ProfileTestNotifPrefs([this.initial = const NotificationPreferences()]);
+
+  @override
+  NotificationPreferences build() => initial;
+
+  @override
+  Future<void> toggleModule(NotificationModule module) async {
+    final muted = !state.isMuted(module);
+    state = switch (module) {
+      NotificationModule.lists => state.copyWith(muteLists: muted),
+      NotificationModule.expenses => state.copyWith(muteExpenses: muted),
+      NotificationModule.subscriptions => state.copyWith(
+        muteSubscriptions: muted,
+      ),
+      NotificationModule.habits => state.copyWith(muteHabits: muted),
+      _ => state.copyWith(muteCalendar: muted),
+    };
+  }
+}
+
+class _Inr extends CurrencyNotifier {
+  @override
+  CurrencyOption build() =>
+      supportedCurrencies.firstWhere((c) => c.code == 'INR');
+}
+
+class ProfileTestBackup extends DriveBackupController {
+  final DriveBackupState initial;
+  ProfileTestBackup(this.initial);
+
+  @override
+  DriveBackupState build() => initial;
+}
+
+/// Profile and settings as Saba's phone sees it. [partner] null is day one
+/// (nobody invited yet); [homes] above 1 shows Switch home; [loading] keeps
+/// the home stream waiting.
+List<Override> profileOverrides({
+  String? partner = 'Ancy',
+  int homes = 1,
+  bool loading = false,
+  bool showUnshipped = true,
+  NotificationPreferences notif = const NotificationPreferences(),
+  DriveBackupState backup = const DriveBackupState(
+    isLoaded: true,
+    isConnected: true,
+    accountEmail: 'saba@example.com',
+    hasPassphrase: true,
+  ),
+}) => [
+  v3HomeHeaderProvider.overrideWithValue(
+    V3HomeHeaderData(
+      viewer: const V3AvatarPerson(name: 'Saba'),
+      partner: partner == null ? null : V3AvatarPerson(name: partner),
+      currentUserId: 'user_saba',
+      partnerUserId: partner == null ? null : 'user_ancy',
+    ),
+  ),
+  activeHomeProvider.overrideWith(
+    (ref) => loading ? const Stream<LocalHome?>.empty() : Stream.value(kProfileHome),
+  ),
+  userHomesProvider.overrideWith(
+    (ref) => Stream.value([
+      for (var i = 0; i < homes; i++)
+        i == 0 ? kProfileHome : kProfileHome.copyWith(id: 'home_$i'),
+    ]),
+  ),
+  notificationPreferencesProvider.overrideWith(
+    () => ProfileTestNotifPrefs(notif),
+  ),
+  currencyPreferenceProvider.overrideWith(_Inr.new),
+  driveBackupProvider.overrideWith(() => ProfileTestBackup(backup)),
+  v3MoreShowUnshippedProvider.overrideWithValue(showUnshipped),
+];
+
+/// Profile and settings (`V3.8i`, Figma `486:11950`) and its unframed pages,
+/// at 393 and 320, 1x and 2x.
+void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'cove_quiet_hours_on_v1': true,
+    });
+  });
+
+  const widths = [Size(393, 852), Size(320, 700)];
+  final cases = <String, (Widget, List<Override> Function())>{
+    // 486:11950
+    'v3_profile': (const V3ProfilePage(), profileOverrides),
+    // No frame: nobody invited yet.
+    'v3_profile_day_one': (
+      const V3ProfilePage(),
+      () => profileOverrides(partner: null),
+    ),
+    // No frame: Privacy, Reminders, Notifications, Backup and restore.
+    'v3_profile_privacy': (const V3PrivacyPage(), profileOverrides),
+    'v3_profile_reminders': (const V3RemindersPage(), profileOverrides),
+    'v3_profile_notifications': (
+      const V3NotificationsPage(),
+      () => profileOverrides(
+        notif: const NotificationPreferences(muteCalendar: true),
+      ),
+    ),
+    'v3_profile_backup': (const V3BackupPage(), profileOverrides),
+  };
+  // The whole page in one image, to set beside the frame (rule 10).
+  testWidgets('v3_profile_full', (tester) async {
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_profile_full',
+      const V3ProfilePage(),
+      widths: const [Size(393, 2000)],
+      textScales: const [1.0],
+      overrides: profileOverrides(),
+      clock: Clock.fixed(kProfileNow),
+    );
+  });
+  for (final entry in cases.entries) {
+    testWidgets(entry.key, (tester) async {
+      await v3ScreenGoldenMatrix(
+        tester,
+        entry.key,
+        entry.value.$1,
+        widths: widths,
+        overrides: entry.value.$2(),
+        clock: Clock.fixed(kProfileNow),
+      );
+    });
+  }
+}

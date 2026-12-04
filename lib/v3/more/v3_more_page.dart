@@ -8,7 +8,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
-import '../../features/profile/profile_screen.dart';
+import 'profile/v3_profile_page.dart';
 import '../accounts/account_page_helpers.dart';
 import '../accounts/account_providers.dart';
 import '../accounts/v3_accounts_and_cards_page.dart';
@@ -81,8 +81,8 @@ class V3MorePage extends ConsumerWidget {
 
   void _openProfile(BuildContext context) {
     if (onOpenProfile != null) return onOpenProfile!();
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+    unawaited(
+      V3ProfilePage.push(context, onSelectNavPlace: onSelectNavPlace),
     );
   }
 

@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8i`): Profile and settings (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Your photo on More (and the Profile and settings row, the Home header and the Time page) opens the new Profile and settings: your photo and name, "At home with Ancy since Jun 2026", then You, Home, Money and time, Your data, More settings, and "You add everything yourself. Cove never reads your bank, SMS or email."
+    - Every v2 setting is still here: your profile, reminders, Our home (with Pets), privacy, pairing a new phone, switching home, Activity, categories, the monthly budget, backup and restore, delete everything, notifications per area, currency, About Cove with What's fresh, the roadmap, how Cove keeps this private, sign out and leave home. "The Nest" now reads "Home". The Light / Dark / System choice is gone (v3 is light only).
+    - New: quiet hours. Turn them on under Reminders (10 PM to 7 AM unless you change it) and your partner's activity waits quietly in Activity instead of ringing.
+    - New: Privacy, "What Ancy sees", says plainly what is shared, what stays yours unless you share it, and what never leaves your phone.
+  - *Under the Hood*:
+    - `lib/v3/more/profile/`: `v3_profile_page.dart` (`V3ProfilePage`, `V3ProfileRow`, `V3ProfilePhoto`), `v3_profile_pages.dart` (`V3PrivacyPage`, `V3RemindersPage`, `V3NotificationsPage`, `V3BackupPage`), `v3_profile_sheets.dart` (`V3EditProfileSheet`, `openV3PairNewPhoneSheet`, `V3SignOutSheet`, `V3LeaveHomeSheet`, `V3DeleteEverythingSheet`).
+    - `lib/features/notifications/quiet_hours.dart` (`QuietHours`, `quietHoursProvider`); `NotificationPipeline.handleDataMessage` returns a silent `muted` result inside quiet hours.
+    - Shared helpers: `uploadProfilePhoto` (from `EditProfileDialog`) and `purgeAllLocalData` (from `DeleteDataDialog`); `kV3GrayscalePhotoFilter` is public. The in-memory pairing relay's fallback home name is "Our home".
+    - Tests: `test/v3/v3_profile_page_test.dart` (the frame, every v2 setting mapped and the v3 pages walked, light only, "The Nest" grep over `lib/v3`, the privacy lines, quiet hours maths, switch and pipeline, the sheets, five states, 320 / 200%, 44 × 44, reader order); `test/golden/v3_profile_golden_test.dart` (Profile, day one, Privacy, Reminders, Notifications, Backup at 393 and 320, 1x and 2x, plus the full page at 393).
+
 - **Phase 8 (`V3.8h`): Documents pages (`Dec 4, 2026`)**:
   - *Outcome*:
     - Documents opens from its More card, after the phone's own lock. Until the lock opens, the page shows nothing of your papers. A phone with no screen lock, and the web build, say why it will not open. Leaving Documents locks it again.
