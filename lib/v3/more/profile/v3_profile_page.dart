@@ -92,7 +92,7 @@ String v3ProfileSinceLine({String? partnerName, DateTime? since}) {
   return '$who since ${DateFormat('MMM yyyy').format(since)}';
 }
 
-/// "v3-alpha.7" from `3.0.0-alpha.7`, as `tool/check_version.dart` derives it.
+/// "v3-alpha.8" from `3.0.0-alpha.8`, as `tool/check_version.dart` derives it.
 String v3DisplayVersion([String semver = kCoveCurrentAppVersion]) =>
     'v${semver.replaceFirst('.0.0-', '-').replaceFirst('.0-', '-')}';
 

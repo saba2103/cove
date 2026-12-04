@@ -4,9 +4,44 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [Unreleased — Phase 8: More]
+## [3.0.0-alpha.8] — 2026-12-04
+
+### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)
+- **Outcome**:
+  - **More (schema v21).** The More tab is new. It has the Statement check (with "Later" and Undo), four cards (To-do lists, Mood, Documents, Accounts and cards) and your Profile row. It replaces the v2 Profile screen.
+  - **To-do lists.** List chips, rows with who and how long, and Done with Undo. "N of M done" shows on lists with a done item. There is New list, Rename, Archive and Delete with Undo. A to-do can carry an optional estimate (5 to 60 min, or Other).
+  - **Add a to-do.** + → To-do (and + on the To-do page). Pick a list or type a new one in place.
+  - **Mood and insights.** A face, a slider, feelings, a line (with a photo or a voice note that never leaves the phone) and three good things. It saves as you go. Each entry is private by default and shared one at a time, with Undo. Mood insights shows Mostly, Day by day, Felt most and Stands out. Nothing about Mood reaches a log, a crash report or a notification; the reminder says only "How was today?".
+  - **Documents.** Folders, Coming up, a folder and a paper, and Add a paper (photo or PDF, several pages, up to 10 MB). It opens behind the phone's own lock. Files are encrypted on the phone and are never synced: "Both of you" shares the details only, and the other phone says "The file is on Saba's phone." Reminders come 30 and 7 days before the date. Renewing keeps History.
+  - **Profile and settings.** Every v2 setting is reachable from here. New: Privacy ("What Ancy sees") and quiet hours. Light only.
+  - **Export.** One .zip of plain CSV files for this month, this year or everything. Mood is never in it. The paper files go in only if you choose, after the lock, with a warning.
+  - **Day one pages and Joining.** Bills, Loans, Time, Routines and Habits each have a Day one page. New Welcome, invite, join and "Ancy is in" screens.
+  - **Switched on:** Time's "End of day" row (it opens Mood), to-do estimates in Fill the gaps, and the Add picker's To-do.
+  - **Still v2:** Currency, Our home, Activity, What's fresh, Roadmap, How Cove keeps this private, and the QR view in Pair a new phone. "Try the new Cove" is gone, so this build has no switch back to v2 (see the rollout note).
+  - **Waits on later phases:** Phase 9 brings the illustrations (line icons stand in on Day one, Add a paper and Joining) and the carry-overs from earlier reviews.
+- **Under the Hood**:
+  - **Schema v21 (additive).**
+    - New columns: an estimate and an order on to-dos, and an order on lists.
+    - New tables: `LocalMoodEntries`, `LocalGoodThings`, `LocalMoodAttachments`, `LocalDocFolders`, `LocalPapers`, `LocalPaperVersions` and `LocalPaperFiles`.
+    - Idempotent order back-fills, and eight default folders per home. Nothing is dropped or rewritten.
+  - **Real-data check:** `test/v3/v3_phase8_release_data_test.dart` takes a copy of a lived-in v20 database (lists, items, habits and check-ins, plans, routines, spends and v20 Time rows: 574 rows in 39 tables) to v21. Every row and value is kept.
+  - **Privacy:**
+    - Private mood entries and private papers never produce an outbox row.
+    - Paper files use AES-256-GCM with a key derived from the home key, are kept in the app's private folder and are backed up one by one.
+    - The four Phase 8 sync kinds are silent on the phone (by type) and in `notify-partner`.
+  - **Packages:** `record` and `audioplayers` (V3.8e), `local_auth` (V3.8g), `file_picker` and `pdfrx` (V3.8h).
+  - **Supabase:** `supabase/migrations/20261205000000_v3_more_events.sql` is **not applied**. Eight migrations are now unapplied, and `notify-partner` needs a redeploy (not deployed).
+  - **Docs:** [`MORE_V3.md`](./MORE_V3.md). The rollout is in [`ROLLOUT_V3_ALPHA8.md`](./ROLLOUT_V3_ALPHA8.md). Screens built without a design are listed for review in `build/reports/V3.8_unframed.md`, with screenshots from `test/compare/v3_phase8_unframed_render.dart`. Version `3.0.0-alpha.8+10`.
 
 ### Added
+- **Phase 8 (`V3.8m`): the alpha.8 release (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Cove `v3-alpha.8 (10)`. Everything in Phase 8 is on in the release build.
+  - *Under the Hood*:
+    - Version `3.0.0-alpha.8+10` in pubspec, `kCoveCurrentAppVersion` and About.
+    - A v20 to v21 real-data check.
+    - `test/compare/v3_phase8_unframed_render.dart`: 72 renders at 393 wide, not run by check.sh.
+    - The changelog and Profile goldens show the new version.
 - **Phase 8 (`V3.8l`): Phase 8 hardening (`Dec 4, 2026`)**:
   - *Outcome*:
     - Tapping "Later" on the Statement check card on More shows a small "Hidden for this statement" toast with Undo; Undo brings the card back. The Mood card says "Checked in" as soon as today's check-in is saved.
