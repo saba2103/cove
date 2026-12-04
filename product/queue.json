@@ -1,6 +1,7 @@
 {
-  "doc": "product/PROMPTS-V3-PHASE9.md",
+  "doc": "product/PROMPTS-V3-PHASE10.md",
   "docs": [
+    "product/PROMPTS-V3-PHASE10.md",
     "product/PROMPTS-V3-PHASE9.md",
     "product/PROMPTS-V3-PHASE8.md",
     "product/PROMPTS-V3-PHASE7.md",
@@ -13,6 +14,7 @@
   ],
   "branch": "feature/v3",
   "allow_dirty": [
+    "product/PROMPTS-V3-PHASE10.md",
     "docs/figma-v3/",
     "product/PROMPTS-V3-PHASE0-1.md",
     "product/PROMPTS-V3-PHASE2.md",
@@ -26,58 +28,59 @@
     "product/queue.json",
     "tool/figma-mcp.json",
     "tool/run_queue.py",
-    "assets/v3/illustrations/"
+    "assets/v3/illustrations/",
+    "review/"
   ],
   "items": [
     {
-      "id": "V3.9a",
-      "title": "The illustration bundle",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.9b",
-      "title": "Day one pages and Joining get their pictures",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.9c",
-      "title": "The celebrations and Habit sticks",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.9d",
-      "title": "Every other picture place",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.9e",
-      "title": "Privacy: Mood files encrypted, Delete everything wipes everything",
+      "id": "V3.10a",
+      "title": "One bottom bar, and the status bar area",
       "needs_figma": false
     },
     {
-      "id": "V3.9f",
-      "title": "Carry-overs: the way back, archived lists, two frame mismatches",
+      "id": "V3.10b",
+      "title": "Money pages: back button, arrows, Left to pay",
       "needs_figma": true
     },
     {
-      "id": "V3.9g",
-      "title": "The category list as one source",
+      "id": "V3.10c",
+      "title": "Salary paid for the same month or the month after",
       "needs_figma": true
     },
     {
-      "id": "V3.9h",
-      "title": "Review fixes and cleanup",
+      "id": "V3.10d",
+      "title": "The Home photo belongs to the home",
       "needs_figma": false
     },
     {
-      "id": "V3.9i",
-      "title": "Phase 9 hardening",
+      "id": "V3.10e",
+      "title": "Edit and delete SIPs and investments",
       "needs_figma": true
     },
     {
-      "id": "V3.9j",
-      "title": "Phase 9 release: beta 1",
-      "needs_figma": true,
+      "id": "V3.10f",
+      "title": "Photo previews: Mood and papers",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.10g",
+      "title": "Remove and rename categories, tap counter",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.10h",
+      "title": "An invite link next to the code",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.10i",
+      "title": "Strip the SVG metadata, and Phase 10 hardening",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.10j",
+      "title": "Phase 10 release: beta 2",
+      "needs_figma": false,
       "pause_after": true
     }
   ]
