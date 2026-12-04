@@ -1,6 +1,7 @@
 {
-  "doc": "product/PROMPTS-V3-PHASE8.md",
+  "doc": "product/PROMPTS-V3-PHASE9.md",
   "docs": [
+    "product/PROMPTS-V3-PHASE9.md",
     "product/PROMPTS-V3-PHASE8.md",
     "product/PROMPTS-V3-PHASE7.md",
     "product/PROMPTS-V3-PHASE6.md",
@@ -21,74 +22,61 @@
     "product/PROMPTS-V3-PHASE6.md",
     "product/PROMPTS-V3-PHASE7.md",
     "product/PROMPTS-V3-PHASE8.md",
+    "product/PROMPTS-V3-PHASE9.md",
     "product/queue.json",
     "tool/figma-mcp.json",
-    "tool/run_queue.py"
+    "tool/run_queue.py",
+    "assets/v3/illustrations/"
   ],
   "items": [
     {
-      "id": "V3.8a",
-      "title": "More data: schema v21",
+      "id": "V3.9a",
+      "title": "The illustration bundle",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.9b",
+      "title": "Day one pages and Joining get their pictures",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.9c",
+      "title": "The celebrations and Habit sticks",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.9d",
+      "title": "Every other picture place",
+      "needs_figma": true
+    },
+    {
+      "id": "V3.9e",
+      "title": "Privacy: Mood files encrypted, Delete everything wipes everything",
       "needs_figma": false
     },
     {
-      "id": "V3.8b",
-      "title": "The More front page and wiring",
+      "id": "V3.9f",
+      "title": "Carry-overs: the way back, archived lists, two frame mismatches",
       "needs_figma": true
     },
     {
-      "id": "V3.8c",
-      "title": "To-do lists",
+      "id": "V3.9g",
+      "title": "The category list as one source",
       "needs_figma": true
     },
     {
-      "id": "V3.8d",
-      "title": "Add a to-do, the Add picker and the three switches",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8e",
-      "title": "Mood: the check-in",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8f",
-      "title": "Mood insights",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8g",
-      "title": "Documents: the safe, files and reminders",
+      "id": "V3.9h",
+      "title": "Review fixes and cleanup",
       "needs_figma": false
     },
     {
-      "id": "V3.8h",
-      "title": "Documents: the pages",
+      "id": "V3.9i",
+      "title": "Phase 9 hardening",
       "needs_figma": true
     },
     {
-      "id": "V3.8i",
-      "title": "Profile and settings",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8j",
-      "title": "Export and Delete everything",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8k",
-      "title": "Day one for the tabs that missed it, and Joining",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8l",
-      "title": "Phase 8 hardening",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.8m",
-      "title": "Phase 8 release: alpha 8",
+      "id": "V3.9j",
+      "title": "Phase 9 release: beta 1",
       "needs_figma": true,
       "pause_after": true
     }
