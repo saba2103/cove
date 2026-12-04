@@ -17,9 +17,14 @@ import '../theme/v3_type.dart';
 ///   box labelled with [name] in debug/profile builds so screens can ship before
 ///   final art lands.
 /// - **Release guard**: in release builds (`kReleaseMode`, or when
-///   [isReleaseBuildOverride] is `true` in tests), attempting to render a
-///   missing illustration placeholder throws a [FlutterError] immediately so a
-///   placeholder can never reach production users.
+///   [isReleaseBuildOverride] is `true` in tests), a name with no file in the
+///   asset manifest throws a [FlutterError] so a placeholder can never reach
+///   production users. It fires for nothing else: while the manifest loads, or
+///   if it cannot be read, the slot stays an empty box of the right size.
+/// - SVGs are parsed once per name and kept in `svg.cache`; the state holds one
+///   loader per resolved path, so rebuilds never re-read or re-parse the file.
+///
+/// Use the names in `V3Art` (`v3_illustration_names.dart`).
 class V3Illustration extends StatefulWidget {
   static const List<String> supportedExtensions = <String>[
     'svg',
@@ -29,7 +34,7 @@ class V3Illustration extends StatefulWidget {
 
   static final Expando<Set<String>> _manifestCache = Expando<Set<String>>();
 
-  /// Logical artwork name (e.g. `'welcome'`, `'bills-paid'`, `'day-one-money'`).
+  /// Artwork name, one of the `V3Art` constants (e.g. `V3Art.welcome`).
   final String name;
 
   /// Square fallback dimension (`140dp` [V3Size.illustrationMedium] by default;
@@ -100,6 +105,18 @@ class V3Illustration extends StatefulWidget {
 class _V3IllustrationState extends State<V3Illustration> {
   Set<String>? _loadedAssets;
   bool _loading = false;
+  bool _manifestFailed = false;
+  SvgAssetLoader? _svgLoader;
+
+  SvgAssetLoader _loaderFor(String path) {
+    final current = _svgLoader;
+    if (current != null &&
+        current.assetName == path &&
+        current.assetBundle == widget.bundle) {
+      return current;
+    }
+    return _svgLoader = SvgAssetLoader(path, assetBundle: widget.bundle);
+  }
 
   @override
   void didChangeDependencies() {
@@ -117,6 +134,7 @@ class _V3IllustrationState extends State<V3Illustration> {
   }
 
   void _resolveManifest() {
+    _manifestFailed = false;
     if (widget.knownAssetsOverride != null) {
       _loadedAssets = widget.knownAssetsOverride;
       _loading = false;
@@ -144,7 +162,8 @@ class _V3IllustrationState extends State<V3Illustration> {
     }).catchError((Object _) {
       if (mounted) {
         setState(() {
-          _loadedAssets = const <String>{};
+          _loadedAssets = null;
+          _manifestFailed = true;
           _loading = false;
         });
       }
@@ -157,7 +176,7 @@ class _V3IllustrationState extends State<V3Illustration> {
     final effectiveHeight = widget.height ?? widget.size;
     final isRelease = widget.isReleaseBuildOverride ?? kReleaseMode;
 
-    if (_loading && _loadedAssets == null) {
+    if ((_loading || _manifestFailed) && _loadedAssets == null) {
       return SizedBox(width: effectiveWidth, height: effectiveHeight);
     }
 
@@ -168,9 +187,8 @@ class _V3IllustrationState extends State<V3Illustration> {
 
     if (resolvedPath != null) {
       final Widget art = resolvedPath.endsWith('.svg')
-          ? SvgPicture.asset(
-              resolvedPath,
-              bundle: widget.bundle,
+          ? SvgPicture(
+              _loaderFor(resolvedPath),
               width: effectiveWidth,
               height: effectiveHeight,
               fit: BoxFit.contain,

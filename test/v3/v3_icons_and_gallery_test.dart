@@ -11,6 +11,7 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/gallery/v3_gallery_screen.dart';
+import 'package:cove/v3/gallery/v3_illustration_sheet.dart';
 import 'package:cove/v3/shell/v3_nav.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -357,7 +358,7 @@ void main() {
           home: const Scaffold(
             body: Center(
               child: V3Illustration(
-                'day-one-money',
+                'missing-art-slot',
                 knownAssetsOverride: <String>{},
                 isReleaseBuildOverride: false,
                 excludeFromSemantics: false,
@@ -368,7 +369,7 @@ void main() {
       );
 
       expect(find.byType(V3IllustrationPlaceholder), findsOneWidget);
-      expect(find.text('day-one-money'), findsOneWidget);
+      expect(find.text('missing-art-slot'), findsOneWidget);
     });
 
     testWidgets('renders asset instead of placeholder when artwork exists (including release)', (tester) async {
@@ -424,42 +425,7 @@ void main() {
       expect(find.byType(V3IllustrationPlaceholder), findsNothing);
     });
 
-    test('release build has no missing V3Illustration slots on release-reachable screens', () {
-      final illustrationsDir = Directory('assets/v3/illustrations');
-      final availableOnDisk = illustrationsDir.existsSync()
-          ? illustrationsDir
-                .listSync(recursive: true)
-                .whereType<File>()
-                .map((f) => f.path.replaceAll('\\', '/'))
-                .toSet()
-          : <String>{};
-
-      final callPattern = RegExp(r'''V3Illustration\(\s*['"]([^'"]+)['"]''');
-      final releaseFiles = Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .where((f) => !f.path.replaceAll('\\', '/').contains('lib/v3/gallery/'));
-
-      final referencedNames = <String>{};
-      for (final file in releaseFiles) {
-        final src = file.readAsStringSync();
-        for (final match in callPattern.allMatches(src)) {
-          referencedNames.add(match.group(1)!);
-        }
-      }
-
-      if (kReleaseMode) {
-        for (final name in referencedNames) {
-          expect(
-            V3Illustration.resolveAssetPath(name, availableOnDisk),
-            isNotNull,
-            reason:
-                'V3Illustration("$name") is used on a release-reachable screen without an asset on disk.',
-          );
-        }
-      }
-    });
+    // The name guard lives in test/v3/v3_illustration_guard_test.dart (V3.9a).
   });
 
   group('Debug-only gallery & AboutCoveScreen version tap', () {
@@ -503,7 +469,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(find.byType(V3IllustrationPlaceholder), findsNWidgets(2));
+      expect(find.byType(V3IllustrationPlaceholder), findsNothing);
+      expect(find.byKey(V3IllustrationSheet.sheetKey), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.byKey(V3GalleryScreen.savingsSectionKey),

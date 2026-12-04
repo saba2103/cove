@@ -159,6 +159,7 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
 - **`V3Illustration` (`lib/v3/widgets/v3_illustration.dart`)**:
   - Resolves `assets/v3/illustrations/<name>.{svg,webp,png}` at `V3Size.illustrationSmall` (`64dp`), `V3Size.illustrationMedium` (`140dp`), or `V3Size.illustrationLarge` (`200dp`).
   - When an artwork file has not shipped yet, renders `V3IllustrationPlaceholder` (`14dp` `mist` squircle with `1.5dp` dashed `midMark` border and `SpaceMonoCove` `name` label) in debug/profile builds, and **throws a `FlutterError` in `kReleaseMode`** so a placeholder can never ship in release.
+  - **V3.9a, the bundle.** The 23 SVGs in `assets/v3/illustrations/` ship in the app (14 at 140, 9 at 200; names in `V3Art`, `lib/v3/widgets/v3_illustration_names.dart`). Rules: always pass a `V3Art` constant; the release guard fires only for a name with no file; an SVG is parsed once into `svg.cache` and the widget keeps one loader, so rebuilds never re-parse. `test/v3/v3_illustration_guard_test.dart` keeps every name backed by a file and every file used or allow-listed (`kUnusedIllustrationsAllowList`, one reason per file; remove the line when a screen uses it). Fix artwork in the SVG file, never in the widget.
 - **`V3GalleryScreen` (`lib/v3/gallery/v3_gallery_screen.dart`)**:
   - Gated behind `kDebugMode` via `V3DebugGallery.pushIfDebug(context)` (opened by tapping `'Cove v3-alpha.1 (3) · Designed for Two'` on `AboutCoveScreen` in debug builds; unreachable no-op in release).
 

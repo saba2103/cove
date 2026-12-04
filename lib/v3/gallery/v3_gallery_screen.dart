@@ -11,6 +11,7 @@ import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'v3_illustration_sheet.dart';
 
 /// Debug-only launcher and route guard for [V3GalleryScreen].
 ///
@@ -1059,23 +1060,7 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
               ),
             ),
             const SizedBox(height: V3Space.gridGap),
-            const V3WidgetCard(
-              child: Wrap(
-                spacing: V3Space.gridGap,
-                runSpacing: V3Space.gridGap,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  V3Illustration(
-                    'day-one-money',
-                    size: V3Size.illustrationSmall,
-                  ),
-                  V3Illustration(
-                    'welcome',
-                    size: V3Size.illustrationMedium,
-                  ),
-                ],
-              ),
-            ),
+            const V3IllustrationSheet(),
             const SizedBox(height: V3Space.lg),
 
             // --- 5. V3.5b Account Chips & Sheets ---

@@ -4,6 +4,7 @@ export 'v3_button.dart';
 export 'v3_chip.dart';
 export 'v3_icons.dart';
 export 'v3_illustration.dart';
+export 'v3_illustration_names.dart';
 export 'v3_keypad.dart';
 export 'v3_min_tap_area.dart';
 export 'v3_mono_floor_box.dart';

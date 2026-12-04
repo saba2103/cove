@@ -4,6 +4,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.0.0-beta.1] — in progress (Phase 9)
+
+### Added
+- **Phase 9 (`V3.9a`): the illustration bundle (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - The 23 illustrations from the Figma sheet (486:36277) ship inside the app. No screen shows them yet (V3.9b to V3.9d place them); the debug gallery shows all 23 at their native sizes.
+  - *Under the Hood*:
+    - `pubspec.yaml` bundles `assets/v3/illustrations/`. Every file parses with no unsupported element and renders at 140 and 200; no SVG was changed.
+    - `V3Art` (`lib/v3/widgets/v3_illustration_names.dart`) holds every name; screens pass `V3Art.home`, never a string.
+    - `V3Illustration`: the release guard fires only for a name with no file (an unreadable asset manifest now leaves an empty box instead of throwing). One SVG loader per state, parsed once into `svg.cache`, so rebuilds and second copies never re-read or re-parse.
+    - Guards: `test/v3/v3_illustration_guard_test.dart` fails if any name in `lib/` has no file, or if a file is neither used nor allow-listed with a reason. `test/v3/v3_illustration_test.dart` renders all 23 at 140 and 200. Golden `v3_9a_illustration_sheet.393.png`.
+    - `vector_graphics_compiler` added as a dev dependency (already in the lock via `flutter_svg`) for the strict parse test.
+    - Release APK: +154 KB (23 files, 395 KB uncompressed). 53 KB of that is the C2PA content credential each file carries.
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)
