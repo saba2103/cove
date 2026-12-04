@@ -4,7 +4,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.0.0-beta.1] — in progress (Phase 9)
+## [3.0.0-beta.1] — 2026-12-04
+
+### Release Summary — `v3-beta.1` (`3.0.0-beta.1+11`, Phase 9: Carry-overs and hardening)
+- **Outcome**:
+  - **The illustrations, everywhere they have a frame.** All fourteen Day one pages, the three Joining pictures (Welcome, On Ancy's phone, Ancy is in), the six celebrations (Budget held, All bills paid, Loan-free, Loan closed, Fund full, Habit sticks) and two Add headers (One-time saving, New goal). They are decorative, never read aloud, shrink on short phones and at large text, and stay silent.
+  - **Two privacy fixes.** Mood photos and voice notes are encrypted on the phone like paper files; the ones added before are encrypted once at the next start, and none is lost. Delete everything now removes every file Cove wrote: papers, Mood files, the Home photo, goal photos and every scratch copy.
+  - **A way back to v2 (PROPOSED).** About Cove › tap the version tag seven times › "Use the old Cove on this phone". The old Profile's "Try the new Cove" comes forward again. Both open the same database; nothing is deleted.
+  - **Archived lists (PROPOSED).** Archived lists are kept (the start-up clean-up used to delete them) and the list menu's "Archived" row restores them.
+  - **One category list.** Every category picker shows the same categories in the same order. PROPOSED: Profile and settings › Categories hides, reorders and adds categories on this phone.
+  - **Smaller fixes:** no screen claims a join link ("invite by code or QR"); the To-do segment bar width; the Day one picture height on six pages; "Step 01:" spoken on every Day one step.
+  - **Review fixes:** `product/REVIEW_FIXES_V3.md` does not exist, so none were applied (V3.9h).
+  - **Still waits:** redrawn art (several names share one drawing, see the rollout note); the step-row isometric icons on every Day one page and the SIP, Add a paper and New routine headers (no artwork); Saba's decisions (the PROPOSED items above, Fund full's piggy size, celebrations at 200% text, "Every habit kept.", the wording list); and the end of v3 (force-push, the web build check, Firebase keys, the eight unapplied migrations, the notify-partner redeploy, `3.0.0`).
+- **Under the Hood**:
+  - Schema stays **v21**. No migration, no Supabase change in Phase 9.
+  - `assets/v3/illustrations/` (23 SVGs) bundled; `V3Art` names; the release guard walks every picture screen as a release build.
+  - `MoodFileVault` (`CVF1`, AES-256-GCM, the paper file key) and the start-up migration; `lib/core/storage/app_file_stores.dart` lists every folder the app writes, and `wipeThisPhoneData` empties them.
+  - **Real-data check (V3.9j):** `test/v3/v3_beta1_release_data_test.dart` takes a lived-in v21 copy (the V3.8m v20 home upgraded, plus bills, papers with sealed files and 20 Mood entries with plain photos and voice notes) through the Mood file migration: every row of every table unchanged, every photo reads back, every voice note gives a playable copy, every paper opens, and a second start changes nothing.
+  - **Docs:** rollout in [`ROLLOUT_V3_BETA1.md`](./ROLLOUT_V3_BETA1.md). Screens built without a design: `build/reports/V3.9_unframed.md` (screenshots from `test/compare/v3_phase9_unframed_render.dart`); picture places: `build/reports/V3.9_art_notes.md`. Version `3.0.0-beta.1+11`.
 
 ### Added
 - **Phase 9 (`V3.9a`): the illustration bundle (`Dec 4, 2026`)**:
@@ -101,6 +118,13 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `test/v3/v3_phase9_release_data_test.dart`: on a copy of the lived-in v20 phone (V3.8m), the way back to v2 and forward again changes no row, and Delete everything empties every table and folder.
     - `test/performance/v3_phase9_perf_test.dart` (desktop) and `integration_test/v3_phase9_perf_test.dart` (device, run with `--keep-app-running`): Savings day one, Welcome and Fund full open. No pre-cache was added: on a phone the SVG is parsed in an isolate, and on desktop the art is drawn by the second frame.
 
+- **Phase 9 (`V3.9j`): release beta 1 (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Cove is `v3-beta.1` (`3.0.0-beta.1+11`). About shows `Cove v3-beta.1 (11)`.
+  - *Under the Hood*:
+    - Version moved in `pubspec.yaml`, `kCoveCurrentAppVersion` and About together; `tool/check_version.dart` already derives `v3-beta.1` from `3.0.0-beta.1`, so it needed no change.
+    - New `test/v3/v3_beta1_release_data_test.dart` (the real-data Mood file migration check) and `test/compare/v3_phase9_unframed_render.dart` (by hand, not in check.sh).
+    - New `product/ROLLOUT_V3_BETA1.md`.
 
 ## [3.0.0-alpha.8] — 2026-12-04
 
