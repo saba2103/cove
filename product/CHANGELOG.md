@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8l`): Phase 8 hardening (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Tapping "Later" on the Statement check card on More shows a small "Hidden for this statement" toast with Undo; Undo brings the card back. The Mood card says "Checked in" as soon as today's check-in is saved.
+    - Dragging the Mood ruler is smooth and saves once when you let go, not on every move.
+    - Turning on "Include the paper files" in Export no longer leaves papers unlocked after the sheet closes.
+    - Screen readers read the mood faces and slider as one control, the week dots in order, paper dates with their days, and every field and button by name. Small tap targets on To-do, Mood and Add a paper reach 48. Long titles wrap between words at 200% text, and long names wrap at every width.
+    - Nine small layout fixes from the frame compare: More, To-do tick, Mood insights count, Insurance folder gap, Car insurance file card, Add a paper tiles and name, and the Joining pages without a back button.
+  - *Under the Hood*:
+    - `V3MoreStatementLaterNotifier.undoLater`; `V3MorePage.laterToastMessage`. `V3MoodControl` is stateful and calls `onChanged` on drag end. `V3ExportSheet` relocks papers when it closes. `NotificationPipeline` drops the four Phase 8 sync types on type alone.
+    - Tests: `test/v3/v3_more_page_test.dart` (Later undo, Checked in after a save), `test/a11y/v3_phase8_a11y_surfaces.dart` (42 screens, 24 sheets), `test/v3/v3_phase8_a11y_responsive_test.dart`, `test/v3/v3_phase8_privacy_tone_test.dart` (logs, relay payloads, notification wording, banned words, lock gate entry points), `test/performance/v3_phase8_perf_test.dart` and `integration_test/v3_phase8_perf_test.dart` (always `--keep-app-running`), `test/compare/v3_phase8_compare_render.dart` (not run by check.sh), 11 contrast pairs, 36 text-scale goldens.
+
 - **Phase 8 (`V3.8k`): Day one pages and Joining (`Dec 4, 2026`)**:
   - *Outcome*:
     - Bills, Loans, Time, Routines and Habits each have their Day one page from the new frames: a picture, a headline, one line, "START HERE" and numbered rows that open the real add flows. Day one shows only while the tab is empty and never comes back over your records (Loans with only closed loans now shows the loans, not Day one).

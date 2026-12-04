@@ -75,7 +75,8 @@ class V3JoinLayout extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (picture != null) ...[
-              SizedBox(height: onBack == null ? V3Space.xl : 0),
+              // The frames start the words about 350 down.
+              SizedBox(height: onBack == null ? V3Space.xl + V3Space.pageMargin : 0),
               SizedBox(
                 height: V3Size.illustrationLarge,
                 child: Align(

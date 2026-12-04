@@ -14,6 +14,7 @@ import '../accounts/account_providers.dart';
 import '../accounts/v3_accounts_and_cards_page.dart';
 import '../accounts/v3_statement_check_sheet.dart';
 import '../add/v3_inline_mono_text.dart';
+import '../home/v3_home_actions.dart' show showV3OrLegacyUndoToast;
 import '../home/v3_home_data.dart';
 import '../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../shell/v3_nav.dart';
@@ -48,6 +49,8 @@ class V3MorePage extends ConsumerWidget {
   static const ValueKey<String> checkItKey = ValueKey<String>(
     'v3_more_statement_check_it',
   );
+  /// Toast after "Later" on the Statement check card. Ancy confirms wording.
+  static const String laterToastMessage = 'Hidden for this statement';
   static const ValueKey<String> laterKey = ValueKey<String>(
     'v3_more_statement_later',
   );
@@ -217,10 +220,15 @@ class V3MorePage extends ConsumerWidget {
                   final statementOn =
                       nudge.statementInStatus.statementOnKey ??
                       nudge.lastPassedCycle.cycle.statementOnKey;
-                  unawaited(
-                    ref
-                        .read(v3MoreStatementLaterProvider.notifier)
-                        .later(v3MoreStatementKey(nudge.card.id, statementOn)),
+                  final key = v3MoreStatementKey(nudge.card.id, statementOn);
+                  final later = ref.read(v3MoreStatementLaterProvider.notifier);
+                  unawaited(later.later(key));
+                  // Saba, 4 Dec 2026: "Later" gets a small Undo toast.
+                  // Ancy confirms wording.
+                  showV3OrLegacyUndoToast(
+                    context,
+                    message: laterToastMessage,
+                    onUndo: () => later.undoLater(key),
                   );
                 },
               ),
@@ -249,7 +257,7 @@ class V3MorePage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(height: V3Size.hairline, color: V3Colors.graphite),
+                Container(height: V3Size.hairline, color: V3Colors.ink),
                 const SizedBox(height: V3Space.xs),
                 V3Row(
                   key: profileRowKey,
@@ -474,12 +482,12 @@ class V3MoreStatementCard extends ConsumerWidget {
                     'STATEMENT CHECK',
                     style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                   ),
-                  const SizedBox(height: V3Space.xxs),
+                  const SizedBox(height: V3Space.xs),
                   Text(
                     title,
                     style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
                   ),
-                  const SizedBox(height: V3Space.xxs),
+                  const SizedBox(height: V3Space.xs),
                   V3InlineMonoText(
                     text: body,
                     proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
@@ -491,7 +499,7 @@ class V3MoreStatementCard extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: V3Space.cardPadding - _kSmallButtonOverhang),
+            const SizedBox(height: V3Space.pickerGap - _kSmallButtonOverhang),
             Wrap(
               spacing: V3Space.sm,
               runSpacing: V3Space.xxs,

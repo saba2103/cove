@@ -8,6 +8,7 @@ import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
+import 'package:cove/v3/more/more_writer.dart';
 import 'package:cove/v3/more/v3_more_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -162,6 +163,39 @@ void main() {
       expect(due, greaterThan(0));
     });
 
+    test('Mood says "Checked in" once today\'s check-in is saved '
+        '(Saba, 4 Dec 2026)', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final base = V3MoreFixture.today();
+      await base.insertInto(db);
+      await (db.delete(db.localMoodEntries)
+            ..where((t) => t.id.equals(_todayEntryId)))
+          .go();
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          activeHomeIdProvider.overrideWith(_FixedHomeId.new),
+          authProvider.overrideWith(_FixedAuth.new),
+          homeClockNowProvider.overrideWithValue(_now),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(v3MoreMoodEntriesProvider, (_, _) {});
+      await container.read(v3MoreMoodEntriesProvider.future);
+      expect(container.read(v3MoreMoodCheckedInTodayProvider).value, isFalse);
+
+      final writer = MoreWriter(
+        db: db,
+        dispatch: ({required eventType, required payload, homeId}) async {},
+      );
+      final entry = base.moodEntries.firstWhere((e) => e.id == _todayEntryId);
+      await writer.saveMoodEntry(entry.copyWith(isShared: false));
+      await pumpEventQueue();
+      expect(container.read(v3MoreMoodCheckedInTodayProvider).value, isTrue);
+    });
+
     testWidgets('the cards show real counts, never the frame figures', (
       tester,
     ) async {
@@ -292,6 +326,30 @@ void main() {
         _overrides(accounts: V3AccountFixtures.statementIn()),
       );
       expect(find.byKey(V3MorePage.statementCardKey), findsNothing);
+    });
+
+    testWidgets('"Later" shows a small Undo toast; Undo brings it back '
+        '(Saba, 4 Dec 2026)', (tester) async {
+      await _pump(
+        tester,
+        _overrides(accounts: V3AccountFixtures.statementIn()),
+      );
+      await tester.tap(find.byKey(V3MorePage.laterKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3MorePage.statementCardKey), findsNothing);
+      expect(find.text(V3MorePage.laterToastMessage), findsOneWidget);
+      expect(V3MorePage.laterToastMessage, 'Hidden for this statement');
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3MorePage.statementCardKey), findsOneWidget);
+
+      // Undo is kept: a new page shows the card too.
+      await _pump(
+        tester,
+        _overrides(accounts: V3AccountFixtures.statementIn()),
+      );
+      expect(find.byKey(V3MorePage.statementCardKey), findsOneWidget);
     });
 
     testWidgets('a checked statement shows no nudge', (tester) async {

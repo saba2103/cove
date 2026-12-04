@@ -302,25 +302,32 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              key: V3AddPaperSheet.nameKey,
-              controller: _name,
-              onChanged: (_) => setState(() => _nameTyped = true),
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.done,
-              cursorColor: V3Colors.burnt,
-              cursorWidth: V3Size.iconStroke,
-              minLines: 1,
-              maxLines: null,
-              style: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                hintText: 'Car insurance, 2027',
-                hintStyle: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.midText),
+            // 20 tall in the frame; the ring makes the target 48 (V3.8l).
+            child: V3MinTapArea(
+              // Named by its NAME caps label (V3.8l).
+              child: Semantics(
+                label: 'Name',
+                child: TextField(
+                  key: V3AddPaperSheet.nameKey,
+                  controller: _name,
+                  onChanged: (_) => setState(() => _nameTyped = true),
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  cursorColor: V3Colors.burnt,
+                  cursorWidth: V3Size.iconStroke,
+                  minLines: 1,
+                  maxLines: null,
+                  style: V3Text.planTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: 'Car insurance, 2027',
+                    hintStyle: V3Text.planTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.midText),
+                  ),
+                ),
               ),
             ),
           ),
@@ -476,13 +483,13 @@ class _PickTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: V3Size.rowHeight + V3Space.xl + V3Space.xs),
             child: Padding(
-              padding: const EdgeInsets.all(V3Space.gridGap),
+              // The frame puts the label just under the icon, space below.
+              padding: const EdgeInsets.fromLTRB(V3Space.gridGap, V3Space.md, V3Space.gridGap, V3Space.gridGap),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  V3Icons.of(icon, size: V3Size.navIcon, color: V3Colors.ink, excludeFromSemantics: true),
-                  const SizedBox(height: V3Space.lg),
+                  V3Icons.of(icon, size: V3Size.fabIcon, color: V3Colors.ink, excludeFromSemantics: true),
+                  const SizedBox(height: V3Space.gridGap),
                   Text(label, style: V3Text.pill.copyWith(color: V3Colors.ink)),
                 ],
               ),

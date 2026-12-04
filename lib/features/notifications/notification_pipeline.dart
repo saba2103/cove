@@ -529,6 +529,12 @@ class NotificationPipeline {
     'checkin_reminder_updated',
     'checkin_reminder_toggled',
     'checkin_reminder_deleted',
+    // V3.8l: Mood and Documents never notify (Phase 8 decisions 4 and 5),
+    // even through a relay that predates the notify-partner redeploy.
+    'mood_entry_saved',
+    'mood_entry_withdrawn',
+    'paper_saved',
+    'paper_withdrawn',
   };
 
   final AppDatabase? database;

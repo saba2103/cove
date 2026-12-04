@@ -262,29 +262,36 @@ class _V3AddTodoSheetState extends ConsumerState<V3AddTodoSheet> {
         const V3TodoBox(ghost: true),
         const SizedBox(width: V3Space.gridGap),
         Expanded(
-          child: TextField(
-            key: V3AddTodoSheet.fieldKey,
-            controller: _text,
-            focusNode: _focus,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _add(shown, selectedId),
-            // Wraps at large text; enter still adds.
-            minLines: 1,
-            maxLines: null,
-            keyboardType: TextInputType.text,
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.sentences,
-            cursorColor: V3Colors.burnt,
-            cursorWidth: V3Size.iconStroke,
-            style: V3Text.rowTitle.copyWith(
-              fontWeight: FontWeight.w500,
-              color: V3Colors.ink,
-            ),
-            decoration: _bareField(
-              hint: 'What needs doing?',
-              hintStyle: V3Text.rowTitle.copyWith(
-                fontWeight: FontWeight.w500,
-                color: V3Colors.midText,
+          // The ring makes the 20-tall field a 48 target (V3.8l).
+          child: V3MinTapArea(
+            // Named by its hint once it holds text (V3.8l).
+            child: Semantics(
+              label: _text.text.isEmpty ? null : 'What needs doing?',
+              child: TextField(
+                key: V3AddTodoSheet.fieldKey,
+                controller: _text,
+                focusNode: _focus,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _add(shown, selectedId),
+                // Wraps at large text; enter still adds.
+                minLines: 1,
+                maxLines: null,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.sentences,
+                cursorColor: V3Colors.burnt,
+                cursorWidth: V3Size.iconStroke,
+                style: V3Text.rowTitle.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: V3Colors.ink,
+                ),
+                decoration: _bareField(
+                  hint: 'What needs doing?',
+                  hintStyle: V3Text.rowTitle.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: V3Colors.midText,
+                  ),
+                ),
               ),
             ),
           ),
@@ -343,9 +350,10 @@ class _V3AddTodoSheetState extends ConsumerState<V3AddTodoSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // The frame's field row is chip-high (486:33171).
+            // The frame's field row is chip-high (486:33171); 48 here so the
+            // field is a full tap target at the top of the sheet (V3.8l).
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
+              constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
               child: field,
             ),
             chips,
@@ -406,20 +414,23 @@ class _V3NewListField extends StatelessWidget {
               horizontal: V3Space.cardPadding,
               vertical: V3Space.sm,
             ),
-            child: TextField(
-              key: V3AddTodoSheet.newListFieldKey,
-              controller: controller,
-              focusNode: focusNode,
-              onChanged: (_) => onChanged(),
-              onSubmitted: (_) => onSubmit(),
-              textInputAction: TextInputAction.done,
-              textCapitalization: TextCapitalization.sentences,
-              cursorColor: V3Colors.burnt,
-              cursorWidth: V3Size.iconStroke,
-              style: V3Text.secondary.copyWith(color: V3Colors.ink),
-              decoration: _bareField(
-                hint: 'List name',
-                hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
+            // The ring makes the field a 48 target (V3.8l).
+            child: V3MinTapArea(
+              child: TextField(
+                key: V3AddTodoSheet.newListFieldKey,
+                controller: controller,
+                focusNode: focusNode,
+                onChanged: (_) => onChanged(),
+                onSubmitted: (_) => onSubmit(),
+                textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.sentences,
+                cursorColor: V3Colors.burnt,
+                cursorWidth: V3Size.iconStroke,
+                style: V3Text.secondary.copyWith(color: V3Colors.ink),
+                decoration: _bareField(
+                  hint: 'List name',
+                  hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
+                ),
               ),
             ),
           ),
@@ -455,7 +466,7 @@ class V3TodoBox extends StatelessWidget {
     child: on
         ? V3Icons.of(
             V3IconKey.check,
-            size: V3Size.addHeaderChevron,
+            size: V3Size.navIcon,
             color: V3Colors.paper,
             excludeFromSemantics: true,
           )

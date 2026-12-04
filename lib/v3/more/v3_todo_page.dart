@@ -993,16 +993,19 @@ class _V3TodoRowState extends State<_V3TodoRow> {
             top: 0,
             bottom: 0,
             width: _tickWidth + V3Space.sheetTopPadding,
-            child: Semantics(
-              sortKey: const OrdinalSortKey(0),
-              checked: widget.done,
-              label: item.title,
-              onTap: _tick,
-              excludeSemantics: true,
-              child: GestureDetector(
-                key: V3TodoPage.tickKey(item.id),
-                behavior: HitTestBehavior.opaque,
+            // 44 wide in the frame; the ring makes the target 48 (V3.8l).
+            child: V3MinTapArea(
+              child: Semantics(
+                sortKey: const OrdinalSortKey(0),
+                checked: widget.done,
+                label: item.title,
                 onTap: _tick,
+                excludeSemantics: true,
+                child: GestureDetector(
+                  key: V3TodoPage.tickKey(item.id),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _tick,
+                ),
               ),
             ),
           ),
@@ -1055,6 +1058,10 @@ class _V3TodoAddRow extends StatelessWidget {
             key: V3TodoPage.addFieldKey,
             controller: controller,
             focusNode: focusNode,
+            // A long list name in the hint wraps, never cut (V3.8l); enter
+            // still adds.
+            minLines: 1,
+            maxLines: null,
             textInputAction: TextInputAction.done,
             textCapitalization: TextCapitalization.sentences,
             style: V3Text.rowTitle.copyWith(

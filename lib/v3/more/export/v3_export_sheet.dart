@@ -136,11 +136,28 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   int _total = 1;
   bool _cancel = false;
   Uint8List? _zip;
+  late final PaperLockController _lock;
+
+  /// True when this sheet opened the phone's lock (for the paper files).
+  bool _unlockedHere = false;
 
   @override
   void initState() {
     super.initState();
+    _lock = ref.read(paperLockProvider.notifier);
     unawaited(_count());
+  }
+
+  @override
+  void dispose() {
+    // V3.8l item 6: an unlock made here for the paper files ends with the
+    // sheet, so Documents asks again (as leaving Documents does).
+    if (_unlockedHere) {
+      try {
+        _lock.lock();
+      } catch (_) {}
+    }
+    super.dispose();
   }
 
   Future<void> _count() async {
@@ -169,7 +186,9 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       setState(() => _files = false);
       return;
     }
-    final ok = await ref.read(paperLockProvider.notifier).unlock();
+    final wasUnlocked = ref.read(paperLockProvider) == PaperLockState.unlocked;
+    final ok = await _lock.unlock();
+    if (ok && !wasUnlocked) _unlockedHere = true;
     if (mounted && ok) setState(() => _files = true);
   }
 

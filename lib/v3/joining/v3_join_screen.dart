@@ -251,27 +251,36 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
     child: Row(
       children: [
         Expanded(
-          child: TextField(
-            key: V3JoinScreen.codeFieldKey,
-            controller: _code,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 6,
-            onSubmitted: (v) => unawaited(_read(v)),
-            onChanged: (v) {
-              if (v.length == 6) unawaited(_read(v));
-            },
-            style: V3Text.monoCard.copyWith(color: V3Colors.ink),
-            cursorColor: V3Colors.ink,
-            decoration: InputDecoration(
-              counterText: '',
-              border: InputBorder.none,
-              hintText: '• • • • • •',
-              hintStyle: V3Text.monoCard.copyWith(color: V3Colors.midText),
-              semanticCounterText: '',
-              labelText: null,
+          // Named for the screen reader; the hint is only dots (V3.8l).
+          // Ancy confirms wording.
+          child: MergeSemantics(
+            child: Semantics(
+              label: '6-digit code',
+              child: TextField(
+                key: V3JoinScreen.codeFieldKey,
+                controller: _code,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 6,
+                onSubmitted: (v) => unawaited(_read(v)),
+                onChanged: (v) {
+                  if (v.length == 6) unawaited(_read(v));
+                },
+                style: V3Text.monoCard.copyWith(color: V3Colors.ink),
+                cursorColor: V3Colors.ink,
+                decoration: InputDecoration(
+                  counterText: '',
+                  border: InputBorder.none,
+                  hintText: '• • • • • •',
+                  // Wraps at large text rather than cut (V3.8l).
+                  hintMaxLines: 2,
+                  hintStyle: V3Text.monoCard.copyWith(color: V3Colors.midText),
+                  semanticCounterText: '',
+                  labelText: null,
+                ),
+              ),
             ),
           ),
         ),

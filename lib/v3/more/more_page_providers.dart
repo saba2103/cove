@@ -167,6 +167,18 @@ class V3MoreStatementLaterNotifier extends Notifier<Set<String>> {
       await prefs.setStringList('$_kPrefPrefix$scope', next.toList()..sort());
     } catch (_) {}
   }
+
+  /// Undo of [later] from the toast (`V3.8l` item 7): the card shows again.
+  Future<void> undoLater(String key) async {
+    final scope = _scope();
+    final next = <String>{...state}..remove(key);
+    _memoryCache[scope] = next;
+    state = Set.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('$_kPrefPrefix$scope', next.toList()..sort());
+    } catch (_) {}
+  }
 }
 
 final v3MoreStatementLaterProvider =

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../../core/widgets/cove_max_width.dart';
 import '../../features/app_shell.dart' show AppShell;
 import '../add/v3_inline_mono_text.dart';
 import '../add/v3_add_picker_sheet.dart' show V3AddFlow;
@@ -80,6 +81,43 @@ class V3DocumentsTopBar extends StatelessWidget {
           const Spacer(),
           ?trailing,
         ],
+      );
+}
+
+/// A page title that wraps between words and never inside one: when its
+/// longest word would not fit the line at the reader's text size, the text
+/// size comes down just enough for it to fit (V3.8l; "Notifications" or
+/// "certificate" at 200% on a 320 phone).
+class V3PageTitleText extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const V3PageTitleText(this.text, {super.key, required this.style});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final bold = MediaQuery.boldTextOf(context);
+          final measured = bold ? style.merge(const TextStyle(fontWeight: FontWeight.bold)) : style;
+          var widest = 0.0;
+          for (final word in text.split(RegExp(r'\s+'))) {
+            if (word.isEmpty) continue;
+            final painter = TextPainter(
+              text: TextSpan(text: word, style: measured),
+              textDirection: Directionality.of(context),
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout();
+            if (painter.width > widest) widest = painter.width;
+            painter.dispose();
+          }
+          final fits = !c.hasBoundedWidth || widest <= c.maxWidth;
+          return Text(
+            text,
+            style: style,
+            textScaler: fits ? scaler : TextScaler.linear(scaler.scale(1) * (c.maxWidth / widest) * 0.98),
+          );
+        },
       );
 }
 
@@ -284,6 +322,8 @@ class V3PaperChoiceSheet extends StatelessWidget {
                 key: optionKey(i),
                 title: options[i],
                 semanticLabel: options[i],
+                // Read once, as the button (V3.8l).
+                excludeSemanticsWhenLabeled: true,
                 showSeparator: i < options.length - 1,
                 trailing: i == selected
                     ? V3Icons.of(
@@ -378,23 +418,29 @@ class _V3PaperTextSheetState extends State<V3PaperTextSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              key: V3PaperTextSheet.fieldKey,
-              controller: _c,
-              autofocus: true,
-              inputFormatters: widget.formatters,
-              keyboardType: widget.keyboard,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _save(),
-              cursorColor: V3Colors.burnt,
-              style: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: V3Text.rowTitle.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: V3Colors.midText,
+            // Named by the sheet's title, also when it holds text (V3.8l).
+            MergeSemantics(
+              child: Semantics(
+                label: widget.title,
+                child: TextField(
+                  key: V3PaperTextSheet.fieldKey,
+                  controller: _c,
+                  autofocus: true,
+                  inputFormatters: widget.formatters,
+                  keyboardType: widget.keyboard,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _save(),
+                  cursorColor: V3Colors.burnt,
+                  style: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
+                  decoration: InputDecoration(
+                    hintText: widget.hint,
+                    hintStyle: V3Text.rowTitle.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: V3Colors.midText,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -490,9 +536,12 @@ class V3PaperValue extends StatelessWidget {
             proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
             monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
           );
-    // The value takes at most half the row, then wraps.
+    // The value takes at most half the row, then wraps. On a wide screen
+    // the page is capped, so half of the cap (V3.8l: overflowed at 840).
+    final width = MediaQuery.sizeOf(context).width;
+    final page = width < CoveMaxWidth.maxWidthFor(context) ? width : CoveMaxWidth.maxWidthFor(context);
     return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 2),
+      constraints: BoxConstraints(maxWidth: page / 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

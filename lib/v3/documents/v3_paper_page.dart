@@ -271,7 +271,8 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
             ),
           ),
           const SizedBox(height: V3Space.gridGap),
-          Semantics(header: true, child: Text(p.name, style: V3Text.pageTitle.copyWith(color: V3Colors.ink))),
+          // Wraps between words, never inside one (V3.8l).
+          Semantics(header: true, child: V3PageTitleText(p.name, style: V3Text.pageTitle.copyWith(color: V3Colors.ink))),
           const SizedBox(height: V3Space.xs),
           V3InlineMonoText(
             key: V3PaperPage.subtitleKey,
@@ -495,7 +496,8 @@ class _FileCard extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    V3Icons.of(V3IconKey.doc, size: V3Size.navIcon, color: V3Colors.graphite, excludeFromSemantics: true),
+                    // Decorative (the label names the file): the frame's 28 mid icon.
+                    V3Icons.of(V3IconKey.doc, size: V3Size.avatar, color: V3Colors.mid, excludeFromSemantics: true),
                     const SizedBox(height: V3Space.gridGap),
                     V3InlineMonoText(
                       text: label,
@@ -503,7 +505,7 @@ class _FileCard extends StatelessWidget {
                       proseStyle: V3Text.pill.copyWith(color: V3Colors.ink),
                       monoStyle: V3Text.monoRow.copyWith(color: V3Colors.ink),
                     ),
-                    const SizedBox(height: V3Space.xs),
+                    const SizedBox(height: V3Space.sm),
                     Text('Tap to open', style: V3Text.small.copyWith(color: V3Colors.graphite)),
                   ],
                 ),

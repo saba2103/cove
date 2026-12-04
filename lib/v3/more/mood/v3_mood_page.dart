@@ -877,17 +877,19 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       partnerName: people.partnerName,
     );
     final canToggle = !readOnly && people.hasPartner && draft.hasLevel;
-    final share = Semantics(
-      button: canToggle,
-      label: shared
-          ? 'Shared with ${people.partnerName}'
-          : 'Only you can see this entry',
-      hint: canToggle
-          ? (shared ? 'Double tap to keep it to yourself' : null)
-          : null,
-      onTap: canToggle ? () => _toggleShare(people.partnerName) : null,
-      excludeSemantics: true,
-      child: V3MinTapArea(
+    // The ring sits outside the named node so the screen reader's box is
+    // 48 tall too (V3.8l).
+    final share = V3MinTapArea(
+      child: Semantics(
+        button: canToggle,
+        label: shared
+            ? 'Shared with ${people.partnerName}'
+            : 'Only you can see this entry',
+        hint: canToggle
+            ? (shared ? 'Double tap to keep it to yourself' : null)
+            : null,
+        onTap: canToggle ? () => _toggleShare(people.partnerName) : null,
+        excludeSemantics: true,
         child: GestureDetector(
           key: V3MoodPage.shareKey,
           behavior: HitTestBehavior.opaque,
@@ -937,31 +939,39 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     ),
     child: Row(
       children: [
-        ?leading,
+        // The number is in the field's name ("Good thing 1").
+        if (leading != null) ExcludeSemantics(child: leading),
         Expanded(
-          child: TextField(
-            key: key,
-            controller: controller,
-            readOnly: readOnly,
-            onChanged: readOnly ? null : onChanged,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            style: V3Text.secondary.copyWith(color: V3Colors.ink),
-            cursorColor: V3Colors.burnt,
-            decoration: InputDecoration(
-              isDense: true,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              hintText: readOnly ? null : hint,
-              hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
-              semanticCounterText: null,
-              labelText: null,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: V3Space.sheetTopPadding,
+          // 44 tall row (rule 6); the ring makes the target 48, and the
+          // field is named by its label (V3.8l).
+          child: V3MinTapArea(
+            child: Semantics(
+              label: label,
+              child: TextField(
+                key: key,
+                controller: controller,
+                readOnly: readOnly,
+                onChanged: readOnly ? null : onChanged,
+                minLines: 1,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                style: V3Text.secondary.copyWith(color: V3Colors.ink),
+                cursorColor: V3Colors.burnt,
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  hintText: readOnly ? null : hint,
+                  hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
+                  semanticCounterText: null,
+                  labelText: null,
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: V3Space.sheetTopPadding,
+                  ),
+                ),
               ),
             ),
           ),
@@ -976,24 +986,27 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     required V3IconKey icon,
     required String label,
     required VoidCallback onTap,
-  }) => Semantics(
-    button: true,
-    label: label,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: InkResponse(
-      key: key,
+  }) => V3MinTapArea(
+    // 36 wide in the frame; the ring makes the target 48 (V3.8l).
+    child: Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
       onTap: onTap,
-      radius: V3Size.minTapTarget / 2,
-      child: SizedBox(
-        width: V3Size.minTapTarget * 3 / 4,
-        height: V3Size.minTapTarget,
-        child: Center(
-          child: V3Icons.of(
-            icon,
-            size: V3Size.navIcon,
-            color: V3Colors.graphite,
-            excludeFromSemantics: true,
+      child: InkResponse(
+        key: key,
+        onTap: onTap,
+        radius: V3Size.minTapTarget / 2,
+        child: SizedBox(
+          width: V3Size.minTapTarget * 3 / 4,
+          height: V3Size.minTapTarget,
+          child: Center(
+            child: V3Icons.of(
+              icon,
+              size: V3Size.navIcon,
+              color: V3Colors.graphite,
+              excludeFromSemantics: true,
+            ),
           ),
         ),
       ),
@@ -1004,12 +1017,12 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     required Key key,
     required String label,
     required VoidCallback onTap,
-  }) => Semantics(
-    button: true,
-    label: label,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: V3MinTapArea(
+  }) => V3MinTapArea(
+    child: Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         key: key,
         behavior: HitTestBehavior.opaque,

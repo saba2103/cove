@@ -168,7 +168,8 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
           const SizedBox(height: V3Space.gridGap),
           Semantics(
             header: true,
-            child: Text('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
+            // Never breaks inside the word at large text (V3.8l).
+            child: V3PageTitleText('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
           ),
           const SizedBox(height: V3Space.xs),
           V3InlineMonoText(
@@ -318,7 +319,8 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
       bottomBar: bottomBar,
       header: Semantics(
         header: true,
-        child: Text('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
+        // Never breaks inside the word at large text (V3.8l).
+        child: V3PageTitleText('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
       ),
       body: Column(
         key: V3DocumentsPage.dayOneKey,

@@ -120,6 +120,16 @@ const Set<String> _kGoldenScreenIds = <String>{
   'v3_routines_page',
   'v3_habits_page',
   'v3_habit_page_morning_walk',
+  // V3.8l: the Phase 8 framed pages.
+  'v3_more_page',
+  'v3_todo_general',
+  'v3_todo_goa_packing',
+  'v3_mood_page',
+  'v3_mood_insights',
+  'v3_documents_page',
+  'v3_folder_insurance',
+  'v3_paper_car_insurance',
+  'v3_profile_page',
 };
 
 const List<(String, Size)> _kWidths = <(String, Size)>[

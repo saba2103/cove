@@ -74,7 +74,8 @@ class _V3SettingsPageState extends ConsumerState<_V3SettingsPage> {
           const SizedBox(height: V3Space.gridGap),
           Semantics(
             header: true,
-            child: Text(
+            // Wraps between words, never inside one (V3.8l).
+            child: V3PageTitleText(
               widget.title,
               style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
             ),

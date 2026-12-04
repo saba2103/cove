@@ -127,7 +127,8 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
                 ),
         ),
         const SizedBox(height: V3Space.gridGap),
-        Semantics(header: true, child: Text(name, style: V3Text.pageTitle.copyWith(color: V3Colors.ink))),
+        // Wraps between words, never inside one (V3.8l).
+        Semantics(header: true, child: V3PageTitleText(name, style: V3Text.pageTitle.copyWith(color: V3Colors.ink))),
         const SizedBox(height: V3Space.xs),
         V3InlineMonoText(
           key: V3FolderPage.countKey,
@@ -137,6 +138,8 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
         ),
         const SizedBox(height: V3Space.lg),
         Container(height: V3Size.hairline, color: V3Colors.ink),
+        // The frame leaves 14 between the rule and the first paper.
+        const SizedBox(height: V3Space.cardPadding),
       ],
     );
 

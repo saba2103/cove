@@ -993,7 +993,12 @@ void main() {
       final downloadsBefore = remote.fileCopyDownloads;
       final progress = <(int, int)>[];
       final result = await snapshot.files.restore(remote, list, onProgress: (d, t) => progress.add((d, t)));
-      expect(remote.fileCopyDownloads - downloadsBefore, 3, reason: 'the two already back are kept');
+      // Entry order follows random ids: when the damaged file was one of the
+      // first two downloads, only one good file came back before the drop.
+      final damagedIndex = list.indexWhere((e) => e.path == healthFile.localPath);
+      final keptBack = damagedIndex < 2 ? 1 : 2;
+      expect(remote.fileCopyDownloads - downloadsBefore, list.length - keptBack,
+          reason: 'the files already back are kept');
       expect(result.missing, [healthFile.localPath]);
       expect(result.restored, 4);
       expect(progress.last, (5, 5));

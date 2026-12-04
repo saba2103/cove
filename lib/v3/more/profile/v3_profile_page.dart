@@ -564,6 +564,7 @@ class V3ProfilePhoto extends StatelessWidget {
     return Semantics(
       image: true,
       label: 'Your photo',
+      excludeSemantics: true,
       child: SizedBox.square(
         dimension: dimension,
         child: CoveShape.clip(

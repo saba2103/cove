@@ -724,6 +724,61 @@ require(
     4.5,
 )
 
+# Phase 8 (V3.8l) More: To-do, Mood and insights, Documents, Profile, Export,
+# Day one and Joining.
+# - To-do: the ink tick box (>= 3:1 mark) on bg and paper and the paper tick
+#   inside the filled box; the green progress bar is status.good (phase 7).
+#   The ghost box on the add row is decoration beside its hint text.
+# - Mood faces: the graphite face and the midMark ring (phase 7) on bg and
+#   paper; the paper face inside the green selected circle. Each face carries
+#   its level word underneath.
+# - Mood dots and the insights hero: mood.low, mood.good and mood.great reach
+#   3:1 on paper; mood.meh and mood.okay do not and are decoration only
+#   (asserted unchanged above): every dot and face is named by its word
+#   ("You, Thu: Good", "Mostly Good") in text and to the screen reader.
+# - Paper dates: the date caps ("IN 32 DAYS") are graphite on paper and
+#   bg; urgent dates are burnt (phase 6 pairs) and always carry the days.
+# - Documents lock line and Export / Delete everything body: graphite on bg
+#   and paper.
+for sn in ('bg', 'paper'):
+    require(
+        f"v3 phase8 to-do tick box: color.ink on color.{sn}",
+        v3_rgb('color', 'ink'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase8 mood face: color.graphite on color.{sn}",
+        v3_rgb('color', 'graphite'),
+        v3_surfaces[sn],
+        3.0,
+    )
+    require(
+        f"v3 phase8 paper date and lock line: color.graphite on color.{sn}",
+        v3_rgb('color', 'graphite'),
+        v3_surfaces[sn],
+        4.5,
+    )
+require(
+    "v3 phase8 to-do tick inside the filled box: color.paper on color.ink",
+    v3_rgb('color', 'paper'),
+    v3_rgb('color', 'ink'),
+    3.0,
+)
+require(
+    "v3 phase8 selected mood face: color.paper on status.good",
+    v3_rgb('color', 'paper'),
+    v3_rgb('status', 'good'),
+    3.0,
+)
+for mn in ('low', 'good', 'great'):
+    require(
+        f"v3 phase8 mood mark: mood.{mn} on color.paper",
+        v3_rgb('mood', mn),
+        v3_surfaces['paper'],
+        3.0,
+    )
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

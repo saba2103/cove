@@ -12,7 +12,11 @@ import 'mood_data.dart';
 /// its fifth); dragging or tapping the ruler sets `fine` and the face follows.
 /// Each face is also a named screen-reader action, so no face is known by its
 /// colour alone.
-class V3MoodControl extends StatelessWidget {
+///
+/// A drag redraws only this control; [onChanged] runs once, when the drag
+/// ends, so the page is not rebuilt (and the entry not saved) on every move
+/// (`V3.8l` item 4).
+class V3MoodControl extends StatefulWidget {
   static const ValueKey<String> rulerKey = ValueKey<String>('v3_mood_ruler');
   static ValueKey<String> faceKey(int level) =>
       ValueKey<String>('v3_mood_face_$level');
@@ -34,17 +38,37 @@ class V3MoodControl extends StatelessWidget {
   static const double faceSize = 52;
   static const double rulerHeight = 24;
 
+  @override
+  State<V3MoodControl> createState() => _V3MoodControlState();
+}
+
+class _V3MoodControlState extends State<V3MoodControl> {
+  /// The ruler's value while a drag is under way.
+  int? _dragFine;
+
   void _setFine(int f) {
     final v = f.clamp(0, 100);
-    onChanged?.call(moodLevelForFine(v), v);
+    widget.onChanged?.call(moodLevelForFine(v), v);
   }
 
-  void _setLevel(int l) => onChanged?.call(l, moodFineForLevel(l));
+  void _setLevel(int l) => widget.onChanged?.call(l, moodFineForLevel(l));
+
+  void _drag(int f) => setState(() => _dragFine = f.clamp(0, 100));
+
+  void _endDrag() {
+    final f = _dragFine;
+    if (f == null) return;
+    setState(() => _dragFine = null);
+    _setFine(f);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final dragFine = _dragFine;
+    final level = dragFine == null ? widget.level : moodLevelForFine(dragFine);
+    final fine = dragFine ?? widget.fine;
     final chosen = moodHasLevel(level);
-    final enabled = onChanged != null;
+    final enabled = widget.onChanged != null;
     // The outer faces sit on the page edges (486:33228); each label shrinks
     // rather than wraps at large text.
     final faces = Row(
@@ -59,7 +83,7 @@ class V3MoodControl extends StatelessWidget {
                 _ => Alignment.topCenter,
               },
               child: _Face(
-                key: faceKey(l),
+                key: V3MoodControl.faceKey(l),
                 level: l,
                 selected: chosen && level == l,
                 onTap: enabled ? () => _setLevel(l) : null,
@@ -72,23 +96,25 @@ class V3MoodControl extends StatelessWidget {
       builder: (context, c) {
         int fineAt(double dx) => (dx / c.maxWidth * 100).round().clamp(0, 100);
         return GestureDetector(
-          key: rulerKey,
+          key: V3MoodControl.rulerKey,
           behavior: HitTestBehavior.opaque,
           onTapDown: enabled
               ? (d) => _setFine(fineAt(d.localPosition.dx))
               : null,
           onHorizontalDragStart: enabled
-              ? (d) => _setFine(fineAt(d.localPosition.dx))
+              ? (d) => _drag(fineAt(d.localPosition.dx))
               : null,
           onHorizontalDragUpdate: enabled
-              ? (d) => _setFine(fineAt(d.localPosition.dx))
+              ? (d) => _drag(fineAt(d.localPosition.dx))
               : null,
+          onHorizontalDragEnd: enabled ? (_) => _endDrag() : null,
+          onHorizontalDragCancel: enabled ? _endDrag : null,
           child: SizedBox(
             height: V3Size.minTapTarget,
             width: c.maxWidth,
             child: Center(
               child: CustomPaint(
-                size: Size(c.maxWidth, rulerHeight),
+                size: Size(c.maxWidth, V3MoodControl.rulerHeight),
                 painter: _RulerPainter(fine: chosen ? fine : null),
               ),
             ),
@@ -408,52 +434,60 @@ class V3MoodWeekView extends StatelessWidget {
       String name,
       List<MoodDot> dots, {
       required bool mine,
-    }) => Row(
-      children: [
-        SizedBox(
-          width: nameWidth,
-          child: Row(
-            children: [
-              V3AvatarStack(people: [p], size: V3AvatarSize.s20),
-              const SizedBox(width: V3Space.sm),
-              Flexible(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: V3Text.secondary.copyWith(
-                    color: V3Colors.ink,
-                    fontWeight: FontWeight.w600,
+    }) => Semantics(
+      // One row reads left to right, Thu to today (V3.8l); each dot says
+      // the name, so the avatar and name are not read twice.
+      container: true,
+      explicitChildNodes: true,
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: SizedBox(
+              width: nameWidth,
+              child: Row(
+                children: [
+                  V3AvatarStack(people: [p], size: V3AvatarSize.s20),
+                  const SizedBox(width: V3Space.sm),
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: V3Text.secondary.copyWith(
+                        color: V3Colors.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-        ),
-        cells([
-          for (var i = 0; i < dots.length; i++)
-            V3MoodDotView(
-              key: dotKey(who, i),
-              level: dots[i].level,
-              dotSize: dotSize,
-              cellSize: rowHeight,
-              semanticLabel:
-                  '$name, ${moodDayShort(dots[i].day)}: '
-                  '${dots[i].level != null
-                      ? moodLevelName(dots[i].level!)
-                      : mine
-                      ? 'no check-in'
-                      : 'not shared'}',
-              onTap:
-                  mine &&
-                      onOpenDay != null &&
-                      dots[i].level != null &&
-                      dots[i].day != today
-                  ? () => onOpenDay!(dots[i].day)
-                  : null,
             ),
-        ]),
-      ],
+          ),
+          cells([
+            for (var i = 0; i < dots.length; i++)
+              V3MoodDotView(
+                key: dotKey(who, i),
+                level: dots[i].level,
+                dotSize: dotSize,
+                cellSize: rowHeight,
+                semanticLabel:
+                    '$name, ${moodDayShort(dots[i].day)}: '
+                    '${dots[i].level != null
+                        ? moodLevelName(dots[i].level!)
+                        : mine
+                        ? 'no check-in'
+                        : 'not shared'}',
+                onTap:
+                    mine &&
+                        onOpenDay != null &&
+                        dots[i].level != null &&
+                        dots[i].day != today
+                    ? () => onOpenDay!(dots[i].day)
+                    : null,
+              ),
+          ]),
+        ],
+      ),
     );
 
     return Column(

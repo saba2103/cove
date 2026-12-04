@@ -212,7 +212,10 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
               key: V3MoodInsightsPage.checkInsKey,
               text: moodCheckInsLabel(m.checkIns),
               proseStyle: caps,
-              monoStyle: V3Text.monoCaps.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoCaps.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
+              ),
             ),
           ],
         ),
