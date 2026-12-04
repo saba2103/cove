@@ -351,4 +351,93 @@ void main() {
     }
     expect(hits, isEmpty);
   });
+
+  group('V3.9f (d27): no join link is promised', () {
+    final claim = RegExp(
+      r'\blinks?\b|7 days|seven days|one use|one-use|only once',
+      caseSensitive: false,
+    );
+    List<String> shown(WidgetTester tester) => [
+      for (final t in tester.widgetList<Text>(find.byType(Text)))
+        t.data ?? t.textSpan?.toPlainText() ?? '',
+    ].where(claim.hasMatch).toList();
+
+    testWidgets('every Joining state', (tester) async {
+      final seen = <String>[];
+      var script = JoinScript();
+      await _pump(tester, const V3WelcomeScreen(), script);
+      seen.addAll(shown(tester));
+
+      await _pump(tester, V3InviteScreen(payload: kJoinPayload), script);
+      seen.addAll(shown(tester));
+      script.requests.add([joinRequest()]);
+      await tester.pumpAndSettle();
+      seen.addAll(shown(tester));
+      await tester.tap(find.byKey(V3InviteScreen.letInKey));
+      await tester.pumpAndSettle();
+      seen.addAll(shown(tester)); // "Ancy is in"
+
+      script = JoinScript()
+        ..codeError = const SocketException('Failed host lookup');
+      await _pump(tester, V3InviteScreen(payload: kJoinPayload), script);
+      seen.addAll(shown(tester));
+
+      for (final error in <Object?>[
+        null,
+        StateError('Join request was cancelled or expired.'),
+        StateError('Join request was declined by the home owner.'),
+      ]) {
+        script = JoinScript()..joinError = error;
+        await _pump(
+          tester,
+          const V3JoinScreen(initialShowManualInput: true),
+          script,
+        );
+        seen.addAll(shown(tester));
+        await _typeCode(tester, kJoinCode);
+        seen.addAll(shown(tester));
+        await tester.tap(find.byKey(V3JoinScreen.joinKey));
+        await tester.pump();
+        seen.addAll(shown(tester));
+        if (error != null) {
+          await tester.pumpAndSettle();
+          seen.addAll(shown(tester));
+        } else {
+          script.approval.complete();
+          await tester.pumpAndSettle();
+        }
+      }
+      script = JoinScript()
+        ..previewError = StateError('Invalid or expired 6-digit code.');
+      await _pump(
+        tester,
+        const V3JoinScreen(initialShowManualInput: true),
+        script,
+      );
+      await _typeCode(tester, kJoinCode);
+      seen.addAll(shown(tester));
+      expect(seen, isEmpty);
+    });
+
+    test('no string in Joining, the invite rows or Home day one', () {
+      final files = [
+        ...Directory('lib/v3/joining').listSync().whereType<File>(),
+        File('lib/v3/home/widgets/home_day_one_body.dart'),
+        File('lib/v3/more/profile/v3_profile_page.dart'),
+      ];
+      final literal = RegExp(r"'[^'\n]*'" '|' r'"[^"\n]*"');
+      final hits = <String>[];
+      for (final f in files) {
+        final lines = f.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final code = lines[i].trimLeft();
+          if (code.startsWith('//')) continue;
+          for (final m in literal.allMatches(code)) {
+            if (claim.hasMatch(m.group(0)!)) hits.add('${f.path}:${i + 1}');
+          }
+        }
+      }
+      expect(hits, isEmpty);
+    });
+  });
 }

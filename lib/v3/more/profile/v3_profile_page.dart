@@ -30,6 +30,7 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../export/v3_export_sheet.dart';
+import 'v3_old_cove_switch.dart';
 import 'v3_profile_pages.dart';
 import 'v3_profile_sheets.dart';
 
@@ -187,7 +188,9 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
         V3NotificationsPage(onSelectNavPlace: nav),
       ),
       V3ProfileRow.currency => CurrencySelectorSheet.show(context),
-      V3ProfileRow.about => _push(const ChangelogScreen()),
+      V3ProfileRow.about => _push(
+        ChangelogScreen(onVersionTap: V3OldCoveSwitch().tap),
+      ),
       V3ProfileRow.roadmap => _push(const RoadmapScreen()),
       V3ProfileRow.howPrivate => _push(const AboutCoveScreen()),
       V3ProfileRow.signOut => V3SignOutSheet.show(context, ref),
@@ -350,9 +353,10 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
           _row(
             V3ProfileRow.home,
             title: 'Home',
+            // d27 (V3.9f): Cove has no join link; the frame's "link" is "code".
             line: partnerWord == null
-                ? 'Invite by link or QR'
-                : 'You and $partnerWord · invite by link or QR',
+                ? 'Invite by code or QR'
+                : 'You and $partnerWord · invite by code or QR',
             icon: V3IconKey.home,
           ),
           _row(

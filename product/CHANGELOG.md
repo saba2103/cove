@@ -59,6 +59,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `lib/core/storage/app_file_stores.dart` is the only place that asks `path_provider` for a folder. `wipeThisPhoneData` empties every table, runs `VACUUM`, deletes the private folder, the Home and goal photo files and their preference keys, then everything in every root except `cove_db.sqlite*`.
     - Tests: `test/v3/v3_file_privacy_test.dart` (round trip, corrupt file, migration twice, failure keeps the plain file, playback and scratch clean-up, backup and restore, the wipe fixture with one file in each store, Home and goal photos gone, a guard that fails on a new `path_provider` folder). `v3_mood_test.dart`: sealed on disk, memory thumbnail, scratch playback, playback after migration, the outbox payload of a shared entry with both attachments.
 
+- **Phase 9 (`V3.9f`): the way back to v2, archived lists, two fixes (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - PROPOSED (d25): on About (Profile and settings › About Cove), tapping the version tag seven times asks "Use the old Cove on this phone" (the old screens come back; nothing is deleted; you can switch again from the old Profile). Yes turns the v3 flag off and goes back to the first screen. Hidden: no row, no hint. The old Profile's "Try the new Cove" switches forward again.
+    - PROPOSED (d26): "Archived" at the foot of a list's menu opens the archived lists with their to-do counts and Restore ("Goa packing restored", with Undo). Archiving still shows its Undo.
+    - Archived lists are no longer lost on the next app start: the start-up list clean-up used to delete every archived list with its to-dos.
+    - d27: no screen claims a join link. Profile's Home row says "invite by code or QR" and Home day one "A code or a QR" (the frames say "link").
+    - To-do: the segment bar is at most 340 wide, left aligned, as in Goa packing (486:33108).
+  - *Under the Hood*:
+    - `V3OldCoveSwitch` (`lib/v3/more/profile/v3_old_cove_switch.dart`) and `ChangelogScreen.onVersionTap` (null in v2, so v2's About is unchanged). The tag has no semantics action.
+    - `AppDatabase.purgeOrphanedAndArchivedListItems` keeps archived lists (only v3's `list_updated` sets `is_archived`; v2 readers all leave archived lists out). New `AppDatabase.watchArchivedLists` (lists with item counts), `v3TodoArchivedListsProvider`, `V3TodoArchivedPage`, `V3TodoListAction.archived`. No schema change.
+    - Tests: `test/v3/v3_way_back_test.dart` (hidden, seven taps, Cancel, confirm turns the flag off, v2 Profile turns it on, a v21 file written by v3 reads row for row the same in v2 and again in v3 with the start-up purge run each time); archive and restore with Undo and the bar width at 393 and 320 in `v3_todo_page_test.dart`; every Joining state and the source strings free of "link", "7 days" and "one use" in `v3_joining_test.dart`. Goldens `v3_todo_general` and `v3_todo_goa_packing` updated (bar width); Profile and Home day one goldens updated for the new words.
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)

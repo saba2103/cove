@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 
 /// Read models for the v3 To-do page (`V3.8c`).
@@ -62,6 +63,14 @@ final v3TodoListsProvider = Provider<AsyncValue<List<LocalList>>>((ref) {
         ],
       );
 });
+
+/// Archived lists with their to-do counts (`V3.9f`, PROPOSED d26).
+final v3TodoArchivedListsProvider =
+    StreamProvider<List<(LocalList, int)>>((ref) {
+      final homeId = ref.watch(activeHomeIdProvider);
+      if (homeId == null) return Stream.value(const []);
+      return ref.watch(appDatabaseProvider).watchArchivedLists(homeId);
+    });
 
 /// This phone's member id (the id `createdBy` and `owner` carry).
 final v3TodoViewerIdProvider = Provider<String>(

@@ -132,7 +132,7 @@ void main() {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       expect(find.text('Quiet from 10 PM to 7 AM'), findsOneWidget);
-      expect(find.text('You and Ancy · invite by link or QR'), findsOneWidget);
+      expect(find.text('You and Ancy · invite by code or QR'), findsOneWidget);
       expect(find.text(kV3ProfileFootLine), findsOneWidget);
     });
 

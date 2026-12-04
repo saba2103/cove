@@ -6,7 +6,13 @@ import 'changelog_models.dart';
 import 'whats_fresh_modal.dart';
 
 class ChangelogScreen extends StatelessWidget {
-  const ChangelogScreen({super.key});
+  static const ValueKey<String> versionKey = ValueKey('changelog_version');
+
+  /// Taps on the version tag. Only v3's About passes one (`V3.9f`, the
+  /// hidden way back to v2); null leaves the tag a plain label.
+  final void Function(BuildContext context)? onVersionTap;
+
+  const ChangelogScreen({super.key, this.onVersionTap});
 
   static const double _kBackIconSize =
       18.0; // (literal) 18dp AppBar back chevron icon size
@@ -18,6 +24,19 @@ class ChangelogScreen extends StatelessWidget {
       6.0; // (literal) 6dp changelog version/category tag corner radius
   static const double _kIntroBottomGap =
       28.0; // (literal) 28dp vertical gap below intro header card
+
+  /// No semantics action and no hint: the switch stays hidden.
+  Widget _versionTag(BuildContext context, Widget tag) {
+    final onTap = onVersionTap;
+    if (onTap == null) return tag;
+    return GestureDetector(
+      key: versionKey,
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () => onTap(context),
+      child: tag,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,20 +147,23 @@ class ChangelogScreen extends StatelessWidget {
                                 color: cv.textPrimary,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: CoveSpace.sm,
-                                vertical: CoveSpace.xs,
-                              ),
-                              decoration: CoveShape.decoration(
-                                _kChipRadius,
-                                color: cv.accentWash,
-                              ),
-                              child: Text(
-                                'LATEST v$kCoveCurrentAppVersion',
-                                style: CoveType.barLabel.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: cv.accentText,
+                            _versionTag(
+                              context,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: CoveSpace.sm,
+                                  vertical: CoveSpace.xs,
+                                ),
+                                decoration: CoveShape.decoration(
+                                  _kChipRadius,
+                                  color: cv.accentWash,
+                                ),
+                                child: Text(
+                                  'LATEST v$kCoveCurrentAppVersion',
+                                  style: CoveType.barLabel.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: cv.accentText,
+                                  ),
                                 ),
                               ),
                             ),

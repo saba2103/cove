@@ -117,11 +117,11 @@ class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
 }
 
 /// What the list menu chose.
-enum V3TodoListAction { rename, archive, delete }
+enum V3TodoListAction { rename, archive, delete, archived }
 
-/// The list menu: Rename, Archive, Delete this list.
+/// The list menu: Rename, Archive, Delete this list, and Archived at the foot.
 // NO-FRAME: list menu (opened from the "…" by the list's heading; V3.2c
-// sheet with three rows).
+// sheet with three rows). The "Archived" row is V3.9f (PROPOSED, d26).
 class V3TodoListMenuSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_menu');
   static ValueKey<String> actionKey(V3TodoListAction a) =>
@@ -149,7 +149,7 @@ class V3TodoListMenuSheet extends StatelessWidget {
             label,
             style: V3Text.rowTitle.copyWith(color: color),
           ),
-          showSeparator: a != V3TodoListAction.delete,
+          showSeparator: a != V3TodoListAction.archived,
           onTap: () => Navigator.of(context).pop(a),
         );
     return V3Sheet(
@@ -167,6 +167,7 @@ class V3TodoListMenuSheet extends StatelessWidget {
             'Delete this list',
             color: V3Colors.burnt,
           ),
+          row(V3TodoListAction.archived, 'Archived'),
         ],
       ),
     );

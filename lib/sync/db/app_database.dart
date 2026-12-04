@@ -3497,6 +3497,25 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  /// Archived lists with how many to-dos each holds (`V3.9f`, Archived).
+  Stream<List<(LocalList, int)>> watchArchivedLists(String homeId) {
+    final count = localListItems.id.count();
+    final query = select(localLists).join([
+      leftOuterJoin(
+        localListItems,
+        localListItems.listId.equalsExp(localLists.id),
+      ),
+    ])
+      ..where(localLists.homeId.equals(homeId) &
+          localLists.isArchived.equals(true))
+      ..addColumns([count])
+      ..groupBy([localLists.id])
+      ..orderBy([OrderingTerm.asc(localLists.createdAt)]);
+    return query.watch().map((rows) => [
+          for (final r in rows) (r.readTable(localLists), r.read(count) ?? 0),
+        ]);
+  }
+
   Stream<List<LocalListItem>> watchListItems(String homeId, String listId) {
     return (select(localListItems)
           ..where((t) => t.homeId.equals(homeId) & t.listId.equals(listId))
@@ -3556,20 +3575,13 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Heals list items whose list is gone. Archived lists and their items
+  /// are kept (`V3.9f`): v3 archives a list with `list_updated` and brings
+  /// it back from Archived, so deleting them here would lose them on the
+  /// next start. v2 never sets `isArchived` (its `list_archived` deletes on
+  /// arrival) and every v2 reader leaves archived lists out.
   Future<int> purgeOrphanedAndArchivedListItems([String? homeId]) async {
-    // 1. Delete all items belonging to archived lists and delete the archived lists themselves
-    final archivedLists = await (select(localLists)
-          ..where((t) =>
-              t.isArchived.equals(true) &
-              (homeId != null ? t.homeId.equals(homeId) : const Constant(true))))
-        .get();
-    final archivedIds = archivedLists.map((l) => l.id).toSet();
-    if (archivedIds.isNotEmpty) {
-      await (delete(localListItems)..where((t) => t.listId.isIn(archivedIds))).go();
-      await (delete(localLists)..where((t) => t.id.isIn(archivedIds))).go();
-    }
-
-    // 2. Auto-heal any items whose listId does not exist in localLists rather than destroying data
+    // Auto-heal any items whose listId does not exist in localLists rather than destroying data
     final allLists = await (select(localLists)
           ..where((t) =>
               (homeId != null ? t.homeId.equals(homeId) : const Constant(true))))

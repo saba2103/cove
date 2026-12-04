@@ -24,6 +24,7 @@ import '../widgets/v3_widgets.dart';
 import 'todo_data.dart';
 import 'todo_providers.dart';
 import 'v3_add_todo_sheet.dart';
+import 'v3_todo_archived_page.dart';
 import 'v3_todo_sheets.dart';
 
 export '../widgets/v3_day_one.dart' show V3StepCard;
@@ -199,6 +200,8 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
         final pending = ref.read(v3TodoPendingListDeletesProvider.notifier);
         pending.schedule(list.id, () => controller.deleteList(listId: list.id));
         _toast('${list.name} deleted', onUndo: () => pending.undo(list.id));
+      case V3TodoListAction.archived:
+        await V3TodoArchivedPage.push(context);
     }
   }
 
@@ -571,7 +574,8 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
                   ),
                 ),
               const SizedBox(width: V3Space.sm),
-              // NO-FRAME: the list menu button (Rename, Archive, Delete).
+              // NO-FRAME: the list menu button (Rename, Archive, Delete,
+              // Archived).
               V3MinTapArea(
                 child: Semantics(
                   button: true,
@@ -803,10 +807,12 @@ class _V3TodoChipStrip extends StatelessWidget {
 }
 
 /// The segment bar (`486:33128`): one segment a to-do, green when done.
-/// Past 40 to-dos it is one bar, so each mark stays visible.
+/// Past 40 to-dos it is one bar, so each mark stays visible. At most 340
+/// wide, as in Goa packing (486:33108: 4 × 82 + 3 × 4), left aligned.
 class _V3TodoProgressBar extends StatelessWidget {
   static const int _maxSegments = 40;
   static const double _height = V3Space.navPadding;
+  static const double _maxWidth = 340.0; // (literal) 486:33108 bar width
 
   final int done;
   final int total;
@@ -844,7 +850,15 @@ class _V3TodoProgressBar extends StatelessWidget {
               ],
             ],
           );
-    return ExcludeSemantics(child: bar);
+    return ExcludeSemantics(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxWidth),
+          child: bar,
+        ),
+      ),
+    );
   }
 }
 

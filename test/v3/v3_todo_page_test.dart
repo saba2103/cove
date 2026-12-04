@@ -12,6 +12,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/todo_data.dart';
+import 'package:cove/v3/more/v3_todo_archived_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/more/v3_todo_sheets.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -762,5 +763,111 @@ void main() {
       expect(find.text('Thing 299'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('V3.9f archived lists (PROPOSED d26)', () {
+    test('the count line', () {
+      expect(todoArchivedCountLine(0), 'No to-dos');
+      expect(todoArchivedCountLine(1), '1 to-do');
+      expect(todoArchivedCountLine(4), '4 to-dos');
+    });
+
+    Future<void> openArchived(WidgetTester tester) async {
+      await tester.tap(find.byKey(V3TodoPage.listMenuKey));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.archived)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    _testPage('archive keeps its Undo; Archived lists it with the count; '
+        'Restore brings it back with Undo', (tester) async {
+      final h = await _Harness.create();
+      addTearDown(h.db.close);
+      await _pump(tester, h, page: const V3TodoPage(initialListId: 'list_goa'));
+
+      await tester.tap(find.byKey(V3TodoPage.listMenuKey));
+      await tester.pumpAndSettle();
+      // "Archived" sits at the foot of the menu.
+      final rows = [
+        for (final a in V3TodoListAction.values)
+          tester.getTopLeft(find.byKey(V3TodoListMenuSheet.actionKey(a))).dy,
+      ];
+      expect(rows.last, greaterThan(rows[V3TodoListAction.delete.index]));
+      await tester.tap(
+        find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.archive)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Goa packing archived'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+      expect(find.byKey(V3TodoPage.chipKey('list_goa')), findsNothing);
+
+      // A restart's purge keeps the archived list and its to-dos.
+      await h.db.purgeOrphanedAndArchivedListItems(_home);
+      expect(await h.item('todo_swimwear'), isNotNull);
+
+      await openArchived(tester);
+      expect(find.byKey(V3TodoArchivedPage.pageKey), findsOneWidget);
+      expect(find.text('Goa packing'), findsOneWidget);
+      expect(find.text('4 to-dos'), findsOneWidget);
+
+      await tester.tap(find.byKey(V3TodoArchivedPage.restoreKey('list_goa')));
+      await tester.pumpAndSettle();
+      expect(find.text('Goa packing restored'), findsOneWidget);
+      expect(find.byKey(V3TodoArchivedPage.emptyKey), findsOneWidget);
+      expect(h.events.last.type, 'list_updated');
+      expect(h.events.last.payload['is_archived'], isFalse);
+
+      await _undo(tester);
+      expect(find.text('Goa packing'), findsOneWidget);
+      final undone = await (h.db.select(h.db.localLists)
+            ..where((t) => t.id.equals('list_goa')))
+          .getSingle();
+      expect(undone.isArchived, isTrue);
+
+      await tester.tap(find.byKey(V3TodoArchivedPage.restoreKey('list_goa')));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoPage.chipKey('list_goa')), findsOneWidget);
+      expect(await h.item('todo_swimwear'), isNotNull);
+    });
+
+    _testPage('no archived lists: a plain line', (tester) async {
+      final h = await _Harness.create();
+      addTearDown(h.db.close);
+      await _pump(tester, h);
+      await openArchived(tester);
+      expect(find.byKey(V3TodoArchivedPage.emptyKey), findsOneWidget);
+      expect(find.text('No archived lists.'), findsOneWidget);
+    });
+  });
+
+  group('V3.9f frame match (486:33108)', () {
+    for (final (width, expected) in const [(393.0, 340.0), (320.0, 280.0)]) {
+      _testPage('the Goa packing bar is ${expected.toInt()} wide at '
+          '${width.toInt()}', (tester) async {
+        final h = await _Harness.create();
+        addTearDown(h.db.close);
+        await _pump(
+          tester,
+          h,
+          page: const V3TodoPage(initialListId: 'list_goa'),
+          size: Size(width, 852),
+        );
+        final bar = find.descendant(
+          of: find.byKey(V3TodoPage.progressKey),
+          matching: find.byType(Row),
+        );
+        expect(tester.getSize(bar.first).width, expected);
+        expect(tester.getTopLeft(bar.first).dx, 20);
+        // Four segments of 82 with 4 between, as in the frame.
+        if (width == 393) {
+          final segs = find.descendant(of: bar.first, matching: find.byType(Container));
+          expect(tester.getSize(segs.first).width, 82);
+        }
+      });
+    }
   });
 }
