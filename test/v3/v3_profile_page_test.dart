@@ -206,7 +206,7 @@ void main() {
       expect(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.switchHome)), findsNothing);
     });
 
-    testWidgets('Export shows only where unshipped pages show (V3.8j ships it)', (
+    testWidgets('Export shows in release builds too (V3.8j ships it)', (
       tester,
     ) async {
       await _pump(
@@ -214,7 +214,7 @@ void main() {
         profileOverrides(showUnshipped: false),
         size: const Size(393, 2600),
       );
-      expect(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.export)), findsNothing);
+      expect(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.export)), findsOneWidget);
     });
   });
 

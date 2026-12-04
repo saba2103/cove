@@ -10,7 +10,10 @@ import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../auth/auth_controller.dart';
 import '../../v3/documents/paper_file_store.dart' show wipeMoreFiles;
-import '../../v3/more/more_files.dart' show defaultMoreFilesRoot;
+import '../../sync/db/app_database.dart';
+import '../../v3/documents/documents_providers.dart'
+    show v3PaperFilesRootProvider;
+import '../../v3/more/more_files.dart' show MoreFilesRoot;
 
 class DeleteDataDialog extends ConsumerStatefulWidget {
   const DeleteDataDialog({super.key});
@@ -144,31 +147,11 @@ class _DeleteDataDialogState extends ConsumerState<DeleteDataDialog> {
 /// active home, then signs out. Shared by [DeleteDataDialog] (v2) and the v3
 /// Delete everything sheet.
 Future<void> purgeAllLocalData(WidgetRef ref) async {
-  final db = ref.read(appDatabaseProvider);
-
-  // 1. Wipe all Drift database tables
-  try {
-    await db.delete(db.localActivityEvents).go();
-    await db.delete(db.localOutboxEvents).go();
-    await db.delete(db.localCalendarEvents).go();
-    await db.delete(db.localHabitCheckins).go();
-    await db.delete(db.localHabits).go();
-    await db.delete(db.localExpenses).go();
-    await db.delete(db.localSubscriptions).go();
-    await db.delete(db.localListItems).go();
-    await db.delete(db.localLists).go();
-    await db.delete(db.localHomes).go();
-    await db.delete(db.localNotificationPreferences).go();
-    // Mood and Documents (`V3.8g`): rows, then the encrypted files.
-    await db.delete(db.localGoodThings).go();
-    await db.delete(db.localMoodAttachments).go();
-    await db.delete(db.localMoodEntries).go();
-    await db.delete(db.localPaperFiles).go();
-    await db.delete(db.localPaperVersions).go();
-    await db.delete(db.localPapers).go();
-    await db.delete(db.localDocFolders).go();
-  } catch (_) {}
-  await wipeMoreFiles(defaultMoreFilesRoot);
+  // 1. Every table and every paper file and mood photo or voice note.
+  await wipeThisPhoneData(
+    ref.read(appDatabaseProvider),
+    ref.read(v3PaperFilesRootProvider),
+  );
 
   // 2. Wipe secure storage keys
   try {
@@ -181,4 +164,16 @@ Future<void> purgeAllLocalData(WidgetRef ref) async {
 
   // 4. Sign out
   await ref.read(authProvider.notifier).signOut();
+}
+
+/// Empties every table on this phone (v2 and every v3 table, `V3.8j`) and
+/// deletes the private folder of paper files and mood attachments. Never
+/// touches the relay or the partner's phone.
+Future<void> wipeThisPhoneData(AppDatabase db, MoreFilesRoot root) async {
+  for (final table in db.allTables) {
+    try {
+      await db.delete(table).go();
+    } catch (_) {}
+  }
+  await wipeMoreFiles(root);
 }

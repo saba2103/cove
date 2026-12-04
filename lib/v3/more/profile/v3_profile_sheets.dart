@@ -393,8 +393,9 @@ class _V3DeleteEverythingSheetState
   Widget build(BuildContext context) {
     final partner = ref.watch(partnerProfileProvider).displayName.trim();
     final lines = [
-      'This wipes what Cove keeps on this phone: your records, papers, mood '
-          'entries and keys. Then it signs you out.',
+      'This wipes what Cove keeps on this phone: your records, papers and '
+          'their files, mood entries with their photos and voice notes, and '
+          'keys. Then it signs you out.',
       if (partner.isNotEmpty)
         "$partner's phone keeps the home and its history."
       else

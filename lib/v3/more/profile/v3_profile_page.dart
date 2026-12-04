@@ -29,8 +29,7 @@ import '../../spends/v3_spends_page.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
-import '../more_page_providers.dart';
-import '../v3_more_page.dart' show V3MoreComingPage;
+import '../export/v3_export_sheet.dart';
 import 'v3_profile_pages.dart';
 import 'v3_profile_sheets.dart';
 
@@ -181,7 +180,7 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
         onSelectNavPlace: nav,
       ),
       V3ProfileRow.month => V3BudgetSetupSheet.show(context: context),
-      V3ProfileRow.export => V3MoreComingPage.push(context, title: 'Export'),
+      V3ProfileRow.export => V3ExportSheet.show(context),
       V3ProfileRow.backup => _push(V3BackupPage(onSelectNavPlace: nav)),
       V3ProfileRow.deleteEverything => V3DeleteEverythingSheet.show(context),
       V3ProfileRow.notifications => _push(
@@ -258,7 +257,6 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
     final quiet = ref.watch(quietHoursProvider);
     final prefs = ref.watch(notificationPreferencesProvider);
     final currency = ref.watch(currencyPreferenceProvider);
-    final showUnshipped = ref.watch(v3MoreShowUnshippedProvider);
     final partner = header.partner?.name;
     final partnerWord = (partner == null || partner.trim().isEmpty)
         ? null
@@ -406,8 +404,7 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const V3Section(label: 'Your data'),
-              if (showUnshipped)
-                _row(
+              _row(
                   V3ProfileRow.export,
                   title: 'Export',
                   line: 'Spends, bills and papers, as a file',

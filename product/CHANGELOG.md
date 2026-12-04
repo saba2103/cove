@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased — Phase 8: More]
 
 ### Added
+- **Phase 8 (`V3.8j`): Export and Delete everything (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Export, under Your data, makes one .zip of plain CSV files (spends, bills and EMIs, bill payments, income, savings, to-dos, plans, and a list of papers) for this month, this year or everything. You choose where to save it; Cove sends it nowhere. Mood is never in it.
+    - "Include the paper files" puts your papers' files in the zip, after your phone's lock, with a plain warning that the zip is then not encrypted.
+    - The file is made in the background with a progress line and can be stopped. It also says when there is nothing to export and when making the file failed.
+    - Delete everything now wipes every record Cove keeps on this phone, including paper files and mood photos and voice notes, and says it cannot be undone.
+  - *Under the Hood*:
+    - `lib/v3/more/export/cove_export.dart` (`CoveExportBuilder`, `ExportRange`, `csvOf`, `exportAmount`, `exportDate`, `packZipInBackground`) and `v3_export_sheet.dart` (`V3ExportSheet`, `v3ExportBuilderProvider`, `v3ExportSaverProvider` through `file_picker` `saveFile`). No new package.
+    - `wipeThisPhoneData` (`delete_data_dialog.dart`) empties `db.allTables` and the private files folder; `purgeAllLocalData` uses it with `v3PaperFilesRootProvider`.
+    - Tests: `test/v3/v3_export_test.dart` (each CSV from fixtures: headers, rupees, dates, quoting; ranges; mood never present; paper files only when on; the zip opens; cancel; delete everything leaves no file or row; the sheet's five states and the lock); `test/golden/v3_export_golden_test.dart` (the sheet and its nothing-to-export state at 393 and 320, 1x and 2x).
+
 - **Phase 8 (`V3.8i`): Profile and settings (`Dec 4, 2026`)**:
   - *Outcome*:
     - Your photo on More (and the Profile and settings row, the Home header and the Time page) opens the new Profile and settings: your photo and name, "At home with Ancy since Jun 2026", then You, Home, Money and time, Your data, More settings, and "You add everything yourself. Cove never reads your bank, SMS or email."
