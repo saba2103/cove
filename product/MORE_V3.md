@@ -138,7 +138,7 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - **Head.** Photo (72, radius 14, grey like every v3 photo), name, and "At home with <partner> since <MMM yyyy>" from the active home's `createdAt`. With nobody invited: "At home since <MMM yyyy>".
 - **Sections.** The frame's four (You, Home, Money and time, Your data) with "The Nest" replaced by "Home", then **More settings** for the v2 settings the frame has no row for, then the foot line. Where each v2 setting went:
   - Home: Home (opens Our home, which holds Pets), Privacy, Pair a new phone, Switch home (only with 2 or more homes, as in v2), Activity.
-  - Money and time: Categories (opens Spends on its Categories tab; there is no category editor in v2 or v3), Month (opens the budget setup sheet: monthly budget, "Starts on the 1st").
+  - Money and time: Categories (V3.8i opened Spends on its Categories tab; since V3.9g it opens the Categories page, see Phase 9 below), Month (opens the budget setup sheet: monthly budget, "Starts on the 1st").
   - Your data: Export (V3.8j), Backup and restore, Delete everything.
   - More settings: Notifications (5 areas), Currency, About Cove (version, What's fresh), Roadmap and wishlist, How Cove keeps this private, Sign out, Leave home.
   - Accounts and cards moved to the More page in V3.8b.
@@ -161,13 +161,13 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - **One Day one body.** `V3DayOneBody` (`lib/v3/widgets/v3_day_one.dart`) is the shared shape: the picture place, a headline, one line, "START HERE", numbered `V3StepCard` rows, an optional note. Bills, Loans, Time, Routines and Habits use it; To-do, Mood and Documents keep their own copies of the same layout.
 - **When Day one shows.** Only while the tab has no records of its own, never over data: Bills when there is no bill at all; Loans when there is no loan, running or closed (before, all-closed fell back to Day one); Time when there are no plans, routines or habits; Routines when there is no routine; Habits when the home has no habit at all, stopped ones included. Habits with only the partner's habits keeps the old one-line empty list for the person viewed.
 - **Rows open the real flows.** Bills: add bill, add subscription. Loans: bank loan, card EMI. Time: Add a plan (the Add flow), Set up routines (New routine form), Start a habit (habit form). Routines: Add a routine (form); Hand one over shows the prototype's toast "Add a routine first, then hand it over". Habits: Start a habit (form); "Do it with Ancy" opens the habit form when there is a partner, else the invite.
-- **Picture places** hold a v3 line icon at the illustration's height until Phase 9: Bills `doc`, Loans `bank`, Time `calendar`, Routines `repeat`, Habits `flame`, Welcome `savings`, On Ancy's phone `calendar`, Ancy is in `home`. Each is marked `PHASE 9` in code.
+- **Picture places** held a v3 line icon in V3.8k; since V3.9b each shows its `V3Art` illustration (`V3DayOnePicture`, `V3JoinLayout.picture`).
 - **Joining keeps the v2 behaviour.** The QR carries the home key straight to the other camera; the 6-digit code (valid 10 minutes) needs the two words checked on the inviter's phone. New: before asking to join with a code, the joiner's phone looks the code up (`HomeController.previewPairingCode`, the same `lookup_pairing_code` call the join request makes) so the page can say who invited them, and "Not now" sends nothing.
 - **Flow.** Signed in, no home, v3 flag on: Welcome. "Start our home" is v2 home creation, then the v3 invite page. "I have an invite" is scan-or-type, then "Saba invited you · Join Home", then waiting for the two words, then the home. On the inviter's phone, a join request turns the invite page into the two-word check; "Let them in" opens "Ancy is in" ("Open Money" goes to the Money tab when the invite was opened inside the app; "Later" goes back).
 - **Words.** "Home" everywhere the frames say "The Nest": "Join Home", the invite's caps label "HOME", and "AT HOME, BOTH OF YOU". The frame's link ("cove.app/join/…", "Share the link", "Copy link", "The link works for 7 days, and only once.") is not built: Cove has no join link. The invite shows the 6-digit code in its place with the v2 words.
 
 ## Release alpha.8 (V3.8m)
-- **No way back to v2 in this build.** V3.8i removed "Try the new Cove" with the v2 Profile screen, and alpha.7 cannot open a v21 database. Saba decides whether a follow-up adds a hidden or debug-only switch (see [`ROLLOUT_V3_ALPHA8.md`](./ROLLOUT_V3_ALPHA8.md) section 8).
+- **No way back to v2 in this build** (V3.9f adds one, see below). V3.8i removed "Try the new Cove" with the v2 Profile screen, and alpha.7 cannot open a v21 database. Saba decides whether a follow-up adds a hidden or debug-only switch (see [`ROLLOUT_V3_ALPHA8.md`](./ROLLOUT_V3_ALPHA8.md) section 8).
 - **Real-data check.** Before release, a copy of a lived-in v20 database is upgraded to v21 and compared row by row, across every table (`test/v3/v3_phase8_release_data_test.dart`).
 
 ## Files on the phone (V3.9e, Saba 4 Dec 2026)
@@ -180,3 +180,10 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - Yes pops to the first screen and turns `v3ShellProvider` off (SharedPreferences `cove_v3_shell`). The v2 Profile's "Try the new Cove" turns it on again.
 - Data: v2 and v3 open the same v21 database with the same `AppDatabase`; the flag changes no table. `test/v3/v3_way_back_test.dart` proves a file written by v3 reads row for row the same in v2 and back in v3.
 - To remove: drop `onVersionTap` from `V3ProfilePage._open` and delete `v3_old_cove_switch.dart`.
+
+## Phase 9 summary (V3.9a to V3.9h)
+- **Illustrations** (V3.9a to V3.9d): the 23 Figma artworks ship in `assets/v3/illustrations/`, named in `V3Art`. Day one pages, Joining, the celebrations, Habit sticks, One-time and New goal headers show them. SIP, Add a paper and New routine keep line icons; each line says `ARTWORK MISSING: <frame id>` in code, and a test fails on any "phase 9" left in `lib/`.
+- **Files on the phone** (V3.9e): Mood files sealed at rest; Delete everything removes every file Cove wrote (above).
+- **Way back to v2 and archived lists** (V3.9f, PROPOSED d25 and d26): above and in To-do lists.
+- **One category list** (V3.9g, PROPOSED l01): `v3CategoriesProvider` is the one source for Add, Edit, Filter and Budget setup; Profile › Categories hides, orders and adds categories, per home on this phone only.
+- **Review fixes** (V3.9h): `product/REVIEW_FIXES_V3.md` did not exist, so no review items were applied. Cleanup only: the `PHASE 9` prefix dropped from the three artwork-missing lines, stale notes updated, no behaviour change.

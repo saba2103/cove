@@ -1501,7 +1501,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
 
     return V3SavingSheetShell(
       key: V3SavingSheet.sheetKey,
-      // PHASE 9 ARTWORK MISSING: 486:25574, the SIP header's envelope is not
+      // ARTWORK MISSING: 486:25574, the SIP header's envelope is not
       // on the illustration sheet, so SIP keeps the repeat line icon.
       iconKey: isSip ? V3IconKey.repeat : V3IconKey.savings,
       art: isSip

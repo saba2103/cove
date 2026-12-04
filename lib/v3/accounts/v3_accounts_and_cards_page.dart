@@ -186,10 +186,11 @@ Future<void> openAccountsFromNotification(
 ///     accounts exist: greyed (`V3Colors.midText`), `"Stopped"`, no totals.
 ///   - Privacy footnote: `"Nickname and last 4 only. Cove never connects to
 ///     your bank."`
-/// - **Day one (`486:36226`)**: `"Accounts and cards"`, `"Know what goes out"`,
+/// - **Day one (`486:36226`)**: `"Accounts and cards"`, the `V3Art.accounts`
+///   picture, `"Know what goes out"`,
 ///   `"Add the cards with a statement and the account your auto-debits come
 ///   from."`, `"START HERE"` (`01` `"Add a card"` with `V3IconKey.card`, `02`
-///   `"Add a bank account"` with `V3IconKey.bank`, zero illustrations), and
+///   `"Add a bank account"` with `V3IconKey.bank`), and
 ///   `"Nickname and last 4 only. Cove never connects to your bank."`.
 class V3AccountsAndCardsPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey =

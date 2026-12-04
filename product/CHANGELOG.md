@@ -82,6 +82,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3CategoriesPage` and `V3NewCategorySheet` (`lib/v3/more/profile/v3_categories_page.dart`) on the shared `V3SettingsPageShell`.
     - Tests: `test/v3/v3_category_list_test.dart` (a source scan that fails if a screen builds its own list, order, hidden in totals and the bar but not in pickers, a custom category through Add, the bar and Export, a v2 database with unmapped categories unchanged, the page in five states at 393 and at 320 by 568 with 200% text, 44 by 44 targets). Golden `v3_categories`; Filter and Budget setup goldens updated for the order.
 
+- **Phase 9 (`V3.9h`): review fixes and cleanup (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - No change anyone can see. `product/REVIEW_FIXES_V3.md` does not exist yet, so no review items were applied in this step.
+    - Phase 9 in short: the illustrations on Day one, Joining, celebrations and two Add headers; Mood files encrypted on the phone and Delete everything removing every file; a hidden way back to v2; archived lists kept and restorable; one category list with a Categories page.
+  - *Under the Hood*:
+    - The three artwork-missing lines (SIP 486:25574, Add a paper 486:33795, New routine 486:31760) now say `ARTWORK MISSING:` without the `PHASE 9` prefix. The grep test in `test/v3/v3_remaining_illustrations_test.dart` now fails on any "phase 9" in `lib/` and on an `ARTWORK MISSING` line without its frame id.
+    - Stale notes fixed: Accounts and cards Day one doc ("zero illustrations"), `product/MORE_V3.md` (picture places, the Categories row, the way back to v2) and `product/design_system_v3.md`. `product/MORE_V3.md` gains a Phase 9 summary.
+    - `flutter analyze` 0 issues and `dart fix` had nothing to apply. No v2 screen or provider removed.
+
 
 ## [3.0.0-alpha.8] — 2026-12-04
 

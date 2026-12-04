@@ -1,7 +1,7 @@
 // V3.9d: the last illustration places. One-time and New goal headers show
 // their art in a 54 box (drawn about 43, as the frame) with no plate (486:25715, 486:25831); SIP keeps its line
 // icon plate (486:25574, artwork missing). The grep test keeps "phase 9" out
-// of lib/ except for lines that say ARTWORK MISSING with a frame id.
+// of lib/ and makes every ARTWORK MISSING line name its frame id.
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -52,7 +52,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
   });
 
-  test('"phase 9" in lib/ only marks ARTWORK MISSING with a frame id', () {
+  test('lib/ never says "phase 9"; ARTWORK MISSING names a frame id', () {
     final bad = <String>[];
     final files = Directory('lib')
         .listSync(recursive: true)
@@ -62,10 +62,10 @@ void main() {
       final lines = f.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
-        if (!line.toLowerCase().contains('phase 9')) continue;
-        final ok = line.contains('ARTWORK MISSING:') &&
-            RegExp(r'486:\d+').hasMatch(line);
-        if (!ok) bad.add('${f.path}:${i + 1}: ${line.trim()}');
+        final stale = line.toLowerCase().contains('phase 9');
+        final unnamed = line.contains('ARTWORK MISSING') &&
+            !RegExp(r'ARTWORK MISSING: 486:\d+').hasMatch(line);
+        if (stale || unnamed) bad.add('${f.path}:${i + 1}: ${line.trim()}');
       }
     }
     expect(bad, isEmpty);
