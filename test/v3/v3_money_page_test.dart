@@ -387,13 +387,17 @@ void main() {
     });
 
     testWidgets(
-        '2. Day one (486:35677, Mon 1 Jun) renders exact copy, omits month pill and illustration artwork, and lists all 3 START HERE steps',
+        '2. Day one (486:35677, Mon 1 Jun) renders exact copy, omits month pill, shows the money illustration, and lists all 3 START HERE steps',
         (tester) async {
       final fixture = V3MoneyFixtures.dayOne();
       await _pumpMoneyPage(tester, fixture: fixture);
 
       expect(find.byKey(V3MoneyPage.monthPillKey), findsNothing);
-      expect(find.byType(V3Illustration), findsNothing);
+      // V3.9b: the Day one picture is the money illustration.
+      expect(
+        find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.money),
+        findsOneWidget,
+      );
       expect(find.byType(V3IllustrationPlaceholder), findsNothing);
       expect(find.byType(V3PrimaryIcon), findsNothing);
 

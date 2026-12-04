@@ -27,6 +27,7 @@ import '../spends/v3_spends_month_picker_sheet.dart';
 import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'money_maths.dart';
 import 'money_providers.dart';
@@ -1757,16 +1758,10 @@ class _V3MoneyStatusCardShell extends StatelessWidget {
 // 4. DAY-ONE EMPTY VIEW (`Figma 486:35677`)
 // =============================================================================
 
-/// Day-one onboarding body for [V3MoneyPage] (`Figma 486:35677`).
-///
-/// Omitted artwork slots (`V3.3e` item 5 & Phase 3 Decision — zero illustration
-/// artwork on this page):
-/// - `Illustration · money` (`486:35689`, `140×140dp` /
-///   [V3Size.illustrationMedium], left-aligned at `x = 20dp`, `30dp` below
-///   `"Money"` and `20dp` above `"One look at your month"`) is left out.
-/// - Isometric row icons (`486:35705` coins, `486:35711` bill receipt,
-///   `486:35717` bank minus) are replaced by v3 line icons ([V3Icons]) inside
-///   `48×48dp` `mist` `r12` plates.
+/// Day-one onboarding body for [V3MoneyPage] (`Figma 486:35677`): the money
+/// illustration (`486:35689`), then the headline. The frame's isometric row
+/// icons are not on the artwork sheet; the rows keep v3 line icons on mist
+/// plates.
 class _V3MoneyDayOneBody extends StatelessWidget {
   final bool showIncomeStep;
   final bool showBillsStep;
@@ -1820,6 +1815,7 @@ class _V3MoneyDayOneBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const V3DayOnePicture(V3Art.money),
         Text(
           'One look at your month',
           style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),

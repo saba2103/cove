@@ -1094,8 +1094,7 @@ class _V3TodoAddRow extends StatelessWidget {
   );
 }
 
-/// Day one (`486:36075`). The line icon stands where the frame has the
-/// to-do illustration (Phase 9 ships the art).
+/// Day one (`486:36075`).
 class _V3TodoDayOne extends StatelessWidget {
   final VoidCallback onAddTodo;
   final VoidCallback onStartList;
@@ -1108,21 +1107,7 @@ class _V3TodoDayOne extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const SizedBox(height: V3Space.md),
-      // PHASE 9: to-do illustration (486:36075) in place of this line icon;
-      // the slot keeps the illustration's height.
-      SizedBox(
-        height: V3Size.illustrationMedium,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: V3Icons.of(
-            V3IconKey.tasks,
-            size: V3Size.illustrationSmall,
-            color: V3Colors.ink,
-            excludeFromSemantics: true,
-          ),
-        ),
-      ),
-      const SizedBox(height: V3Space.pageMargin),
+      const V3DayOnePicture(V3Art.todo),
       Semantics(
         header: true,
         child: Text(

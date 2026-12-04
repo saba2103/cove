@@ -1,4 +1,4 @@
-// V3.8k goldens: the five Day one frames and the four Joining frames at
+// V3.8k goldens (V3.9b: with their illustrations): the five Day one frames and the four Joining frames at
 // 393 and 320 wide, 1x and 2x text (rule 10 compare at 393).
 import 'package:clock/clock.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
@@ -25,7 +25,8 @@ import '../v3/time/routines_harness.dart';
 import '../v3/time/time_page_harness.dart';
 import 'golden_harness.dart';
 
-const List<Size> _sizes = [Size(393, 852), Size(320, 852)];
+// 320 by 568: the short screen (V3.9b).
+const List<Size> _sizes = [Size(393, 852), Size(320, 568)];
 
 Future<void> _matrix(
   WidgetTester tester,

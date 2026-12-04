@@ -294,7 +294,7 @@ void main() {
     });
 
     testWidgets(
-        '2. Day one (486:35726): exact copy, 3 START HERE cards with v3 line icons, illustration omitted, card 02 non-tappable',
+        '2. Day one (486:35726): exact copy, 3 START HERE cards with v3 line icons, the income illustration, card 02 non-tappable',
         (tester) async {
       final handle = tester.ensureSemantics();
       try {
@@ -316,8 +316,12 @@ void main() {
         );
         expect(find.text('START HERE'), findsOneWidget);
 
-        // Artwork slot and isometric PrimaryIcons omitted; v3 line icons used.
-        expect(find.byType(V3Illustration), findsNothing);
+        // Isometric PrimaryIcons are not on the sheet; v3 line icons used.
+        // V3.9b: the Day one picture is the income illustration.
+        expect(
+          find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.income),
+          findsOneWidget,
+        );
         expect(find.byType(V3PrimaryIcon), findsNothing);
 
         expect(find.text('Add your income'), findsOneWidget);

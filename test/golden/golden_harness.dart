@@ -12,6 +12,8 @@ import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_icons.dart';
+import 'package:cove/v3/widgets/v3_illustration.dart';
+import 'package:cove/v3/widgets/v3_illustration_names.dart';
 import 'package:cove/v3/widgets/v3_primary_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -241,6 +243,7 @@ Future<void> loadV3GoldenAssets(WidgetTester tester) async {
   await tester.runAsync(() async {
     await V3Icons.precacheAll();
     await V3PrimaryIcons.precacheAll();
+    await V3Illustration.precache(V3Art.all);
   });
   _v3AssetsWarm = true;
 }

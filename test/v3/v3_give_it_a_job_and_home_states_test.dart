@@ -866,6 +866,37 @@ void main() {
     });
 
     testWidgets(
+      'V3.9b Day one Home: the home illustration above the line, which uses the member\'s real first name',
+      (tester) async {
+        final seed = V3MoneyFixtures.dayOne(
+          viewerName: 'Meera Iyer',
+          partnerName: 'Ancy',
+        );
+        final harness = (await tester.runAsync(
+          () => _LiveV33hHarness.create(seed),
+        ))!;
+        await _pumpTestApp(
+          tester,
+          now: seed.now,
+          overrides: harness.overrides(hasPartnerOverride: false),
+          home: const V3Home(),
+        );
+        expect(find.text('Welcome home, Meera.'), findsOneWidget);
+        expect(find.text('Welcome home, Saba.'), findsNothing);
+        final art = find.byWidgetPredicate(
+          (w) => w is V3Illustration && w.name == V3Art.home,
+        );
+        expect(art, findsOneWidget);
+        expect(
+          tester.getBottomLeft(art).dy,
+          lessThan(tester.getTopLeft(find.text('Welcome home, Meera.')).dy),
+        );
+
+        await harness.dispose(tester);
+      },
+    );
+
+    testWidgets(
       'Day one Home (486:35617): renders exact copy, opens New income / Pairing QR / Add plan, and drops cards one by one as steps complete',
       (tester) async {
         final dayOneSeed = V3MoneyFixtures.dayOne(
@@ -909,7 +940,11 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byType(V3Illustration), findsNothing);
+        // V3.9b: the Day one picture is the home illustration.
+        expect(
+          find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.home),
+          findsOneWidget,
+        );
         expect(find.byType(V3PrimaryIcon), findsNothing);
 
         // Tap Card 2 ("Invite Ancy") -> opens the v3 invite page (V3.8k).

@@ -13,6 +13,7 @@ import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../spends/spend_maths.dart' show fullSpendMonthName;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
@@ -2108,6 +2109,7 @@ class V3SavingsDayOneBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const V3DayOnePicture(V3Art.savings),
         Text(
           'Watch it grow',
           style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),

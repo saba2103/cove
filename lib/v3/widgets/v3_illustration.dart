@@ -98,6 +98,23 @@ class V3Illustration extends StatefulWidget {
     return null;
   }
 
+  /// Reads the asset manifest and parses every SVG in [names] once, so a
+  /// later [V3Illustration] paints on its first frame (goldens, warm start).
+  static Future<void> precache(
+    Iterable<String> names, {
+    AssetBundle? bundle,
+  }) async {
+    final activeBundle = bundle ?? rootBundle;
+    final manifest = await AssetManifest.loadFromAssetBundle(activeBundle);
+    final assets = manifest.listAssets().toSet();
+    _manifestCache[activeBundle] = assets;
+    for (final name in names) {
+      final path = resolveAssetPath(name, assets);
+      if (path == null || !path.endsWith('.svg')) continue;
+      await vg.loadPicture(SvgAssetLoader(path, assetBundle: bundle), null);
+    }
+  }
+
   @override
   State<V3Illustration> createState() => _V3IllustrationState();
 }

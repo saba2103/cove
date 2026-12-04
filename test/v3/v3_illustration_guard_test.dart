@@ -11,23 +11,6 @@ const String _namesFile = 'lib/v3/widgets/v3_illustration_names.dart';
 /// Files no release screen uses yet, each with the reason. Remove a line when
 /// a screen starts using the file; the test fails if a listed file is used.
 const Map<String, String> kUnusedIllustrationsAllowList = <String, String>{
-  'home': 'V3.9b places it on Home day one',
-  'money': 'V3.9b places it on Money day one',
-  'income': 'V3.9b places it on Income day one',
-  'spends': 'V3.9b places it on Spends day one',
-  'bills': 'V3.9b places it on Bills day one',
-  'loans': 'V3.9b places it on Loans day one',
-  'savings': 'V3.9b places it on Savings day one',
-  'time': 'V3.9b places it on Time day one',
-  'routines': 'V3.9b places it on Routines day one',
-  'habits': 'V3.9b places it on Habits day one',
-  'todo': 'V3.9b places it on To-do day one',
-  'mood': 'V3.9b places it on Mood day one',
-  'documents': 'V3.9b places it on Documents day one',
-  'accounts': 'V3.9b places it on Accounts and cards day one',
-  'welcome': 'V3.9b places it on Joining, Welcome',
-  'join': "V3.9b places it on Joining, On Ancy's phone",
-  'joined': 'V3.9b places it on Joining, Ancy is in',
   'loan-free': 'V3.9c places it on the Loan-free celebration',
   'loan-closed': 'V3.9c places it on the Loan closed page',
   'fund-full': 'V3.9c places it on the Fund full celebration',

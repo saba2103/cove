@@ -23,6 +23,7 @@ import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../time/habits/habits_data.dart' show formatDayMonth;
+import '../../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../../widgets/v3_widgets.dart';
 import '../more_files.dart';
 import '../more_writer.dart';
@@ -1125,21 +1126,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: V3Space.md),
-          // PHASE 9: mood illustration (486:36124) in place of this line
-          // icon; the slot keeps the illustration's height.
-          SizedBox(
-            height: V3Size.illustrationMedium,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: V3Icons.of(
-                V3IconKey.smile,
-                size: V3Size.illustrationSmall,
-                color: V3Colors.ink,
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
+          const V3DayOnePicture(V3Art.mood),
           Semantics(
             header: true,
             child: Text(
@@ -1175,7 +1162,6 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
             title: 'Set a reminder',
             subtitle: '9:30 PM works for most.',
             step: '02',
-            // PHASE 9: the alarm-clock illustration.
             icon: V3IconKey.clock,
             onTap: () => unawaited(_setReminder(reminder)),
           ),

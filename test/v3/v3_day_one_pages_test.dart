@@ -100,7 +100,11 @@ void main() {
         now: f.now,
       );
       expect(find.byKey(V3BillsPage.dayOneBodyKey), findsOneWidget);
-      expect(find.byType(V3Illustration), findsNothing);
+      // V3.9b: the Day one picture is the bills illustration.
+      expect(
+        find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.bills),
+        findsOneWidget,
+      );
       expect(find.byKey(V3BillsPage.dayOneStepKey(1)), findsOneWidget);
       expect(find.byKey(V3BillsPage.dayOneStepKey(2)), findsOneWidget);
       await tester.tap(find.byKey(V3BillsPage.dayOneStepKey(1)));

@@ -493,8 +493,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
           child: Builder(
             builder: (bodyContext) => V3DayOneBody(
               key: V3BillsPage.dayOneBodyKey,
-              // PHASE 9: the bills illustration (486:35777).
-              picture: V3IconKey.doc,
+              picture: V3Art.bills,
               headline: 'Every bill, never late',
               line: 'Add them once. Cove reminds you before each one.',
               note: 'Bills stay out of your spends budget.',

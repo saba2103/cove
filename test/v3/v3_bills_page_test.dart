@@ -708,14 +708,14 @@ void main() {
   group('V3BillsPage — Five canonical states, Day one, and Home/Money wiring',
       () {
     testWidgets(
-        'renders all five canonical states plus noBills and allBillsPaid with zero artwork on Day one',
+        'renders all five canonical states plus noBills and allBillsPaid with the bills illustration on Day one',
         (tester) async {
       // 1. Today
       await _pumpBillsPage(tester, fixture: V3CommitmentFixtures.today());
       expect(find.text('LEFT IN OCTOBER'), findsOneWidget);
       expect(find.text('1 OF 22 TO GO', findRichText: true), findsOneWidget);
 
-      // 2. Day one (and noBills) -> Money day-one pattern, zero illustration/primary icons
+      // 2. Day one (and noBills) -> Money day-one pattern, the bills illustration, line icons on the rows
       final openedDayOneKinds = <CommitmentKind>[];
       for (final emptyFixture in <V3CommitmentFixture>[
         V3CommitmentFixtures.dayOne(),
@@ -750,7 +750,11 @@ void main() {
           find.text('Bills stay out of your spends budget.'),
           findsOneWidget,
         );
-        expect(find.byType(V3Illustration), findsNothing);
+        // V3.9b: the Day one picture is the bills illustration.
+        expect(
+          find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.bills),
+          findsOneWidget,
+        );
         expect(find.byType(V3PrimaryIcon), findsNothing);
 
         await tester.tap(find.byKey(V3BillsPage.dayOneStepKey(1)));

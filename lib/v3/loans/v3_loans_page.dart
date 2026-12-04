@@ -1938,9 +1938,6 @@ class _V3LoanComingUpRow extends StatelessWidget {
 // =============================================================================
 
 /// Day-one onboarding body for [V3LoansPage] (`Figma 486:35826` + `wave4.js:15–16`).
-///
-/// V3.8k: the picture place (`486:35838`) and the step icons hold v3 line
-/// icons until Phase 9 ships the art.
 class V3LoansDayOneBody extends StatelessWidget {
   final VoidCallback onTapAddBankLoan;
   final VoidCallback onTapAddCardEmi;
@@ -1953,8 +1950,7 @@ class V3LoansDayOneBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => V3DayOneBody(
-    // PHASE 9: the loans illustration (486:35826).
-    picture: V3IconKey.bank,
+    picture: V3Art.loans,
     headline: 'See the day you’re loan-free',
     line:
         'Add each loan once: the EMI and how many are left. Cove works out the rest.',

@@ -22,6 +22,7 @@ import '../spends/spend_providers.dart';
 import '../spends/v3_budget_setup_sheet.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
 import 'v3_give_it_a_job_sheet.dart';
@@ -1112,17 +1113,10 @@ class _V3WhereThePayGoesSection extends StatelessWidget {
   }
 }
 
-/// Day-one empty body for [V3IncomePage] (`Figma 486:35726`).
-///
-/// Note on omitted illustration & isometric art (`V3.3d` item 6 & Phase 3
-/// Decision):
-/// - `Illustration · income` (`486:35738`, `140×140dp` /
-///   [V3Size.illustrationMedium], left-aligned at `x = 20dp`, `30dp` below
-///   `"Income"` and `20dp` above `"Your pay plans the month"`) is intentionally
-///   omitted until Phase 9 artwork arrives.
-/// - Isometric row icons `icon1/income` (`486:35753` on step `01` and `486:35767`
-///   on step `03`) are replaced by v3 line icons ([V3Icons]) inside the same
-///   `48×48dp` `mist` `r12` icon box used on step `02` (`486:35760`).
+/// Day-one empty body for [V3IncomePage] (`Figma 486:35726`): the income
+/// illustration (`486:35738`), then the headline. The frame's isometric row
+/// icons are not on the artwork sheet; the rows keep v3 line icons on mist
+/// plates.
 class _V3IncomeDayOneBody extends StatelessWidget {
   final String partnerName;
   final VoidCallback onTapAddMonthly;
@@ -1139,6 +1133,7 @@ class _V3IncomeDayOneBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const V3DayOnePicture(V3Art.income),
         Text(
           'Your pay plans the month',
           style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),

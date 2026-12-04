@@ -13,6 +13,7 @@ import '../more/v3_todo_page.dart' show V3StepCard;
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
@@ -327,16 +328,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: V3Space.md),
-          // PHASE 9: the documents illustration (486:36175) in place of this
-          // line icon; the slot keeps the illustration's height.
-          SizedBox(
-            height: V3Size.illustrationMedium,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: V3Icons.of(V3IconKey.doc, size: V3Size.illustrationSmall, color: V3Colors.ink, excludeFromSemantics: true),
-            ),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
+          const V3DayOnePicture(V3Art.documents),
           Semantics(
             header: true,
             child: Text('Papers, safe and findable', style: V3Text.sheetTitle.copyWith(color: V3Colors.ink)),
@@ -357,7 +349,6 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
             title: 'Add a paper',
             subtitle: 'Take a photo or pick a file.',
             step: '01',
-            // PHASE 9: the small paper illustration.
             icon: V3IconKey.doc,
             onTap: () => _openAdd(context),
           ),

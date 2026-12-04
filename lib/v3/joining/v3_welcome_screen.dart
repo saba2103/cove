@@ -36,8 +36,7 @@ class V3WelcomeScreen extends ConsumerWidget {
     return KeyedSubtree(
       key: pageKey,
       child: V3JoinLayout(
-        // PHASE 9: the welcome illustration (486:35319).
-        picture: V3IconKey.savings,
+        picture: V3Art.welcome,
         title: 'Welcome to Cove',
         line: 'Money and time, for the two of you. One calm home.',
         actions: V3JoinButtons(

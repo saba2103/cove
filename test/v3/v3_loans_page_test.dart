@@ -956,7 +956,7 @@ void main() {
       'V3LoansPage — Canonical five states & edge fixtures (Day one, Over budget, Month end, Last EMI, Closed early, Partner only)',
       () {
     testWidgets(
-        'Day one (486:35826) & noLoans render exact handoff copy with zero illustration artwork',
+        'Day one (486:35826) & noLoans render exact handoff copy with the loans illustration',
         (tester) async {
       for (final fixture in <V3CommitmentFixture>[
         V3CommitmentFixtures.dayOne(),
@@ -971,7 +971,11 @@ void main() {
         expect(find.text('Loans'), findsOneWidget);
         expect(find.byKey(V3LoansPage.headerAddButtonKey), findsNothing);
         expect(find.byKey(V3LoansPage.dayOneBodyKey), findsOneWidget);
-        expect(find.byType(V3Illustration), findsNothing);
+        // V3.9b: the Day one picture is the loans illustration.
+        expect(
+          find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.loans),
+          findsOneWidget,
+        );
 
         expect(find.text('See the day you’re loan-free'), findsOneWidget);
         expect(

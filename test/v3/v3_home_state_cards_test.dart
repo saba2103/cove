@@ -928,7 +928,7 @@ void main() {
       });
     });
 
-    testWidgets('Day one Home renders day-one headline, START HERE step cards with v3 line icons, privacy footnote, and zero illustrations', (tester) async {
+    testWidgets('Day one Home renders day-one headline, START HERE step cards with v3 line icons, privacy footnote, and the home illustration', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -963,10 +963,14 @@ void main() {
           findsOneWidget,
         );
 
-        // No widget grid, no state cards, no illustration artwork.
+        // No widget grid, no state cards.
         expect(find.byKey(V3SpentWidget.cardKey), findsNothing);
         expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
-        expect(find.byType(V3Illustration), findsNothing);
+        // V3.9b: the Day one picture is the home illustration.
+        expect(
+          find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.home),
+          findsOneWidget,
+        );
         expect(find.byType(V3PrimaryIcon), findsNothing);
       });
     });

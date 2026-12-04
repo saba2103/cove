@@ -1041,8 +1041,7 @@ class _DayOne extends StatelessWidget {
   @override
   Widget build(BuildContext context) => V3DayOneBody(
     key: V3HabitsPage.dayOneKey,
-    // PHASE 9: the habits illustration (486:36024).
-    picture: V3IconKey.flame,
+    picture: V3Art.habits,
     headline: 'Small things, every day',
     line: 'Start one. Cove counts the streak, and one miss is fine.',
     steps: [

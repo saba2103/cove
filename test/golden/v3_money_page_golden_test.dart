@@ -1,3 +1,4 @@
+import 'dart:ui' show Size;
 import 'package:clock/clock.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
@@ -42,6 +43,8 @@ void main() {
         onAdd: () {},
         enableAutoReport: false,
       ),
+      // V3.9b: 393 and the short 320 by 568 screen.
+      widths: const [Size(393, 852), Size(320, 568), CoveWidth.phone, CoveWidth.wide],
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

@@ -20,6 +20,7 @@ import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'account_maths.dart';
 import 'account_page_helpers.dart';
@@ -1097,6 +1098,7 @@ class _V3AccountsDayOneBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const V3DayOnePicture(V3Art.accounts),
         Text(
           'Know what goes out',
           style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),

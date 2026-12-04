@@ -1,3 +1,4 @@
+import 'dart:ui' show Size;
 import 'package:clock/clock.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
@@ -61,6 +62,8 @@ void main() {
       tester,
       'v3_accounts_day_one',
       const V3AccountsAndCardsPage(),
+      // V3.9b: 393 and the short 320 by 568 screen.
+      widths: const [Size(393, 852), Size(320, 568), CoveWidth.phone, CoveWidth.wide],
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

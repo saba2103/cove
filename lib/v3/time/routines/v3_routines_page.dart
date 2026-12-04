@@ -488,8 +488,7 @@ class _DayOne extends StatelessWidget {
   @override
   Widget build(BuildContext context) => V3DayOneBody(
     key: V3RoutinesPage.emptyKey,
-    // PHASE 9: the routines illustration (486:35973).
-    picture: V3IconKey.repeat,
+    picture: V3Art.routines,
     headline: 'Jobs at home, shared fairly',
     line:
         'One owner each, from noticing to done. Only the owner gets the reminder.',

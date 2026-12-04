@@ -18,6 +18,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `vector_graphics_compiler` added as a dev dependency (already in the lock via `flutter_svg`) for the strict parse test.
     - Release APK: +154 KB (23 files, 395 KB uncompressed). 53 KB of that is the C2PA content credential each file carries.
 
+- **Phase 9 (`V3.9b`): Day one pages and Joining get their pictures (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - All fourteen Day one pages (Home, Money, Income, Spends, Bills, Loans, Savings, Time, Routines, Habits, To-do lists, Mood, Documents, Accounts and cards) show their illustration above the headline, as the frames do. Money, Income, Spends, Savings, Accounts and Home had no picture before.
+    - Joining: Welcome shows the piggy bank, On Ancy's phone the calendar, Ancy is in the target, each at 200. The invite page has no picture.
+    - On a short phone the Day one picture shrinks so the headline stays in view.
+  - *Under the Hood*:
+    - New `V3DayOnePicture` (140, a fifth of the screen height under 700). `V3DayOneBody.picture` and `V3JoinLayout.picture` are now `V3Art` names; the line-icon stand-ins, the "left out" notes and the Phase 9 comments for these places are gone.
+    - `V3Illustration.precache(names)` loads the manifest and parses the SVGs once; the golden harness uses it so goldens paint the art on the first frame.
+    - Tests: `test/v3/v3_day_one_illustrations_test.dart` (each page's illustration, decorative, no line icon in the picture place, 320 by 568 at 200% text, Joining, a "phase 9" grep), the Home line with a real first name, nine earlier "no illustration" asserts turned round, and the guard allow-list trimmed. Day one and Joining goldens at 393 and 320 by 568.
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)

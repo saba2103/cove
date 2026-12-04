@@ -1,3 +1,4 @@
+import 'dart:ui' show Size;
 import 'package:clock/clock.dart';
 import 'package:cove/v3/income/v3_income_page.dart';
 import 'package:cove/v3/money/money_fixtures.dart';
@@ -31,6 +32,8 @@ void main() {
       tester,
       'v3_income_day_one',
       const V3IncomePage(),
+      // V3.9b: 393 and the short 320 by 568 screen.
+      widths: const [Size(393, 852), Size(320, 568), CoveWidth.phone, CoveWidth.wide],
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

@@ -349,8 +349,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
     final name = named ? _inviterName.trim() : null;
     return V3JoinLayout(
       onBack: _busy ? null : _notNow,
-      // PHASE 9: the join illustration (486:35448).
-      picture: V3IconKey.calendar,
+      picture: V3Art.join,
       eyebrow: name == null ? null : '$name invited you',
       eyebrowLeading: name == null
           ? null
@@ -384,7 +383,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
     final session = _session;
     final who = _named(_inviterName) ? _inviterName.trim() : 'your partner';
     return V3JoinLayout(
-      picture: V3IconKey.calendar,
+      picture: V3Art.join,
       title: 'Join Home',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

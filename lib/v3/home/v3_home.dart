@@ -11,6 +11,7 @@ import '../more/profile/v3_profile_page.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'home_headline.dart';
 import 'home_widget_registry.dart';
@@ -370,6 +371,7 @@ class _V3HomeContent extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
+                const V3DayOnePicture(V3Art.home),
                 const _V3HomeHeadlineSlot(),
                 V3HomeDayOneBody(
                   state: dayOneState,

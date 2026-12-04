@@ -927,7 +927,11 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byType(V3Illustration), findsNothing);
+        // V3.9b: the Day one picture is the accounts illustration.
+        expect(
+          find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.accounts),
+          findsOneWidget,
+        );
         _assertNoBannedCopyOrFullAccountNumbers(tester);
 
         // Card 01 opens Add account sheet with Card preselected:

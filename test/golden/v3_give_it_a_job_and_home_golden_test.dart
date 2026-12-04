@@ -301,6 +301,8 @@ void main() {
           onAdd: () {},
           enableAutoReport: false,
         ),
+        // V3.9b: 393 and the short 320 by 568 screen.
+        widths: const [Size(393, 852), Size(320, 568), CoveWidth.phone, CoveWidth.wide],
         overrides: _buildHomeShellOverrides(
           dayOne,
           includePopulatedWidgets: false,

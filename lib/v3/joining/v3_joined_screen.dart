@@ -29,8 +29,7 @@ class V3JoinedScreen extends StatelessWidget {
     return KeyedSubtree(
       key: pageKey,
       child: V3JoinLayout(
-        // PHASE 9: the joined illustration (486:35512).
-        picture: V3IconKey.home,
+        picture: V3Art.joined,
         // The frame names the home by its old name; the word is "home"
         // (decision 8). Green: good news, with words (rule 2).
         eyebrow: 'At home, both of you',

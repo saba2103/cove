@@ -913,8 +913,7 @@ class V3TimeDayOneBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => V3DayOneBody(
-    // PHASE 9: the time illustration (486:35924).
-    picture: V3IconKey.calendar,
+    picture: V3Art.time,
     headline: 'Your time, together',
     line: 'Plans, routines and habits in one place, for both of you.',
     steps: [

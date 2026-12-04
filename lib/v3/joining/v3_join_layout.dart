@@ -17,9 +17,9 @@ import '../widgets/v3_widgets.dart';
 class V3JoinLayout extends StatelessWidget {
   static const ValueKey<String> backKey = ValueKey<String>('v3_join_back');
 
-  /// PHASE 9: the frame's illustration replaces this line icon. Null for a
+  /// The frame's illustration, one of the `V3Art` names, at 200. Null for a
   /// page without a picture (Invite, 486:35379).
-  final V3IconKey? picture;
+  final String? picture;
   final String? eyebrow;
   final Color eyebrowColor;
   final Widget? eyebrowLeading;
@@ -81,11 +81,9 @@ class V3JoinLayout extends StatelessWidget {
                 height: V3Size.illustrationLarge,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: V3Icons.of(
+                  child: V3Illustration(
                     picture!,
-                    size: V3Size.illustrationSmall,
-                    color: V3Colors.ink,
-                    excludeFromSemantics: true,
+                    size: V3Size.illustrationLarge,
                   ),
                 ),
               ),

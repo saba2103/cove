@@ -193,7 +193,7 @@ void main() {
     });
 
     testWidgets(
-        '2. Day one (V3SpendFixtures.dayOne, 486:15382) shows exact frame copy, omits illustration, and launches Add a spend',
+        '2. Day one (V3SpendFixtures.dayOne, 486:15382) shows exact frame copy and the spends illustration, and launches Add a spend',
         (tester) async {
       final fixture = V3SpendFixtures.dayOne();
       await _pumpSpendsShell(tester, fixture: fixture);
@@ -201,7 +201,11 @@ void main() {
       expect(find.text('Spends'), findsOneWidget);
       expect(find.text('June'), findsOneWidget);
       expect(find.byKey(V3SpendsPage.searchButtonKey), findsNothing);
-      expect(find.byType(V3Illustration), findsNothing);
+      // V3.9b: the Day one picture is the spends illustration.
+      expect(
+        find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.spends),
+        findsOneWidget,
+      );
       expect(find.byType(V3IllustrationPlaceholder), findsNothing);
 
       expect(find.text('DAY 1/30 · MON 1 JUN', findRichText: true), findsOneWidget);

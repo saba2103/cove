@@ -5,6 +5,7 @@ import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import 'v3_icons.dart';
+import 'v3_illustration.dart';
 import 'v3_widget_card.dart';
 
 /// One numbered row under "START HERE" on a Day one page.
@@ -28,12 +29,9 @@ class V3DayOneStep {
 /// 486:35826, Time 486:35924, Routines 486:35973, Habits 486:36024; the same
 /// pattern as To-do 486:36075 and Documents 486:36175): the picture place, a
 /// headline, one line, "START HERE", the numbered rows and an optional note.
-///
-/// The picture place holds a v3 line icon at the illustration's height:
-/// `V3Illustration` throws in release builds until Phase 9 ships the art.
 class V3DayOneBody extends StatelessWidget {
-  /// PHASE 9: the tab's illustration replaces this line icon.
-  final V3IconKey picture;
+  /// The tab's illustration, one of the `V3Art` names.
+  final String picture;
   final String headline;
   final String line;
   final List<V3DayOneStep> steps;
@@ -53,19 +51,7 @@ class V3DayOneBody extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      SizedBox(
-        height: V3Size.illustrationMedium,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: V3Icons.of(
-            picture,
-            size: V3Size.illustrationSmall,
-            color: V3Colors.ink,
-            excludeFromSemantics: true,
-          ),
-        ),
-      ),
-      const SizedBox(height: V3Space.pageMargin),
+      V3DayOnePicture(picture),
       Semantics(
         header: true,
         child: Text(
@@ -103,7 +89,32 @@ class V3DayOneBody extends StatelessWidget {
   );
 }
 
-/// A day-one start row (the Accounts and cards step card, V3.5e).
+/// The picture place of a Day one page: the tab's illustration at 140,
+/// left-aligned, then the 20 gap to the headline. On a short screen (under
+/// 700 high) it shrinks to a fifth of the height so the headline stays in
+/// view; the page scrolls for the rest. Decorative: the screen reader skips it.
+class V3DayOnePicture extends StatelessWidget {
+  /// One of the `V3Art` names.
+  final String name;
+
+  const V3DayOnePicture(this.name, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final fit = MediaQuery.sizeOf(context).height / 5;
+    final size = fit < V3Size.illustrationMedium
+        ? fit
+        : V3Size.illustrationMedium;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: V3Space.pageMargin),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: V3Illustration(name, size: size),
+      ),
+    );
+  }
+}
+
 /// A numbered "START HERE" card of a Day one page (To-do 486:36075, Mood
 /// 486:36124).
 class V3StepCard extends StatelessWidget {
@@ -112,7 +123,8 @@ class V3StepCard extends StatelessWidget {
   final String step;
   final VoidCallback onTap;
 
-  /// The line icon in the illustration's place (Phase 9 ships the art).
+  /// The line icon on the mist plate (the frames' small isometric icons are
+  /// not on the artwork sheet).
   final V3IconKey icon;
 
   const V3StepCard({
@@ -127,7 +139,6 @@ class V3StepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stacked = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
-    // PHASE 9: small to-do illustration in place of this line icon.
     final plate = Container(
       width: V3Size.primaryIcon,
       height: V3Size.primaryIcon,

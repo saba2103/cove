@@ -25,6 +25,7 @@ import '../reports/v3_month_report_sheet.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_day_one.dart' show V3DayOnePicture;
 import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
@@ -1335,14 +1336,8 @@ class _V3SpendsTabsHeader extends StatelessWidget {
 }
 
 /// Day-one empty body (`486:15382`) shown when the household has zero spends
-/// and no monthly budget yet.
-///
-/// Note on omitted illustration (`V3.2f` item 6 & Rule 1):
-/// In Figma `486:15382`, `Illustration · spends` (`486:15394`, `140×140dp` /
-/// [V3Size.illustrationMedium]) sits left-aligned (`x = 20dp`) `30dp` below the
-/// `"Spends"` header and `24dp` above `"DAY 1/30 · MON 1 JUN"`. That slot is
-/// intentionally omitted here until final artwork lands so release builds never
-/// display a placeholder box.
+/// and no monthly budget yet: the spends illustration (`486:15394`), then the
+/// day caption.
 class _V3SpendsDayOneBody extends StatelessWidget {
   final MonthSpendTotals totals;
   final DateTime displayDate;
@@ -1369,6 +1364,9 @@ class _V3SpendsDayOneBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: V3Space.cardPadding),
+        const V3DayOnePicture(V3Art.spends),
+        // The frame has 24 from the picture to the day caption.
+        const SizedBox(height: V3Space.xs),
         V3InlineMonoText(
           text: dayCaption,
           proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),

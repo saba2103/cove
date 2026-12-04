@@ -20,12 +20,11 @@ import '../v3_home_data.dart';
 /// or other household records exist (`V3.3h` Part 2d; Figma `486:35617`
 /// `Cove · Home · Day one (Mon 1 Jun)` & `03-prototype/src/wave4.js:35-45`).
 ///
-/// Note on omitted artwork (`V3.3h` Part 2d):
-/// - `Illustration · home` (`486:35638`, `140×140dp` target illustration above
-///   `"Welcome home, Saba."`) is intentionally omitted until Phase 9 art ships.
-/// - Isometric step icons (`486:35652` on step `01` and `486:35666` on step `03`)
-///   are replaced by v3 line icons ([V3Icons]) inside `48×48dp` [V3Colors.mist]
-///   `r12` plates matching step `02` (`486:35659`).
+/// The home illustration (`486:35638`) and the headline ("Welcome home, the member's
+/// first name." over "Let’s set up money first.") sit above this body in
+/// [V3Home]. The frame's isometric step icons (`486:35652`, `486:35666`) are
+/// not on the artwork sheet: the rows keep v3 line icons on mist plates, as
+/// step `02` (`486:35659`) does.
 class V3HomeDayOneBody extends ConsumerWidget {
   static const ValueKey<String> bodyKey =
       ValueKey<String>('v3_home_day_one_body');
