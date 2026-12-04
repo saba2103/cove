@@ -81,7 +81,7 @@ void main() {
     await keys.saveKey(_home, _bytes(28, 7, const [1, 2, 3, 4]));
 
     var db = AppDatabase(NativeDatabase(file));
-    expect(db.schemaVersion, 21);
+    expect(db.schemaVersion, 22);
 
     // Bills, as v2 wrote them.
     for (var i = 0; i < 6; i++) {

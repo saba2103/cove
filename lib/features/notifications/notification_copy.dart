@@ -1275,6 +1275,7 @@ NotificationCopy? composePaydayGiveItAJobNotification({
   String homeName = 'Home',
   String homeId = '',
   String monthKey = '',
+  String? forMonthName,
 }) {
   if (!shouldSendPaydayGiveItAJobNotification(
     hasGoals: hasGoals,
@@ -1291,7 +1292,11 @@ NotificationCopy? composePaydayGiveItAJobNotification({
   );
   return NotificationCopy(
     title: cleanHome,
-    body: 'Payday! Give $compactAmount a job.',
+    // V3.10c: a salary paid for the month after names that month.
+    // NO-FRAME wording ("a job for December."), for Ancy to confirm.
+    body: forMonthName == null
+        ? 'Payday! Give $compactAmount a job.'
+        : 'Payday! Give $compactAmount a job for $forMonthName.',
     batchKey: null,
     groupKey: NotificationModule.home,
     batchLine: null,

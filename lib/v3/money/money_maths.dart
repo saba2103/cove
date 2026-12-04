@@ -140,6 +140,14 @@ class IncomeMonthItem {
   /// is `true`.
   String get shareOnlyLabel => '$landedSharePercent%';
 
+  /// `'Paid for the month after'` when this monthly income's credit counts for
+  /// the month after it arrives (`V3.10c`), else `null`. NO-FRAME wording.
+  String? get paidForLabel =>
+      incomePaidForInMonth(income: income, month: resolution.month) ==
+              IncomePaidFor.nextMonth
+          ? 'Paid for the month after'
+          : null;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -517,7 +525,7 @@ MonthIncomeFigures computeMonthIncomeFigures({
     // Contractual regular pay: active non-skipped monthly incomes in `month`.
     if (income.kind == IncomeKind.monthly.wireValue &&
         !res.isSkipped &&
-        isMonthlyIncomeActiveInMonth(income: income, month: month)) {
+        isMonthlyIncomeActiveInMonth(income: income, month: res.creditMonth)) {
       final schedPaise = moneyAmountInPaise(res.scheduledAmount ?? 0.0);
       if (schedPaise > 0) {
         regularPayPaise += schedPaise;
@@ -787,6 +795,11 @@ class PaydaySummary {
   /// `'Ancy’s pay in 3 days'`, `'Expected in 7 days'`, `'Next money · Add a date'`).
   final String fullLabel;
 
+  /// Budget month (`'YYYY-MM'`) the soonest salary on [nextDate] counts for
+  /// (`V3.10c`): the month after [nextDate] for a `next_month` salary,
+  /// otherwise [nextDate]'s own month. `null` without a salary date.
+  final String? countsForMonth;
+
   const PaydaySummary({
     required this.kind,
     required this.label,
@@ -794,6 +807,7 @@ class PaydaySummary {
     required this.nextDate,
     required this.valueLabel,
     required this.fullLabel,
+    this.countsForMonth,
   });
 
   bool get hasDate => nextDate != null && days != null;
@@ -808,7 +822,8 @@ class PaydaySummary {
           days == other.days &&
           nextDate == other.nextDate &&
           valueLabel == other.valueLabel &&
-          fullLabel == other.fullLabel;
+          fullLabel == other.fullLabel &&
+          countsForMonth == other.countsForMonth;
 
   @override
   int get hashCode => Object.hash(
@@ -818,6 +833,7 @@ class PaydaySummary {
         nextDate,
         valueLabel,
         fullLabel,
+        countsForMonth,
       );
 }
 
@@ -840,7 +856,8 @@ DateTime? _resolveNextMonthlyPaydayOnOrAfter({
       continue;
     }
 
-    final res = resolveIncomeStatusForMonth(
+    // Pay days are credit dates (`V3.10c`): read the calendar month as-is.
+    final res = resolveIncomeStatusForCreditMonth(
       income: income,
       month: monthKey,
       today: todayUtc,
@@ -965,6 +982,10 @@ PaydaySummary computePayday({
       nextDate: soonestDate,
       valueLabel: valLabel,
       fullLabel: full,
+      countsForMonth: incomeCountsForMonth(
+        income: salaryCandidates.first.income,
+        creditMonth: formatIncomeMonthKey(soonestDate),
+      ),
     );
   }
 

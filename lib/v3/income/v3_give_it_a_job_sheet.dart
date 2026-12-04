@@ -255,36 +255,43 @@ String formatGiveItAJobPaydayStamp({
   final year = parsed.year;
   final monthNum = parsed.month;
   final maxDay = DateTime(year, monthNum + 1, 0).day;
-  var earliestSalaryDay = 0;
 
+  // V3.10c: the stamp is the credit date of the salary that counts for
+  // [month], which is in the month before for a `next_month` salary.
+  DateTime? earliest;
   for (final income in incomes) {
     if (income.kind != IncomeKind.monthly.wireValue) continue;
+    final creditMonth = incomeCreditMonthFor(income: income, month: month);
     final startsOn = income.startsOn;
     if (startsOn != null &&
         startsOn.length >= 7 &&
-        startsOn.substring(0, 7).compareTo(month) > 0) {
+        startsOn.substring(0, 7).compareTo(creditMonth) > 0) {
       continue;
     }
     final stoppedOn = income.stoppedOn;
     if (stoppedOn != null &&
         stoppedOn.length >= 7 &&
-        stoppedOn.substring(0, 7).compareTo(month) < 0) {
+        stoppedOn.substring(0, 7).compareTo(creditMonth) < 0) {
       continue;
     }
-    final rawDay = income.dayOfMonth ?? 1;
-    final clampedDay = rawDay.clamp(1, maxDay);
-    if (earliestSalaryDay == 0 || clampedDay < earliestSalaryDay) {
-      earliestSalaryDay = clampedDay;
-    }
+    final credit = parseIncomeMonthKey(creditMonth);
+    final day = resolveMonthlyPaydayDay(
+      year: credit.year,
+      month: credit.month,
+      dayOfMonth: (income.dayOfMonth ?? 1).clamp(1, 31),
+    );
+    final date = DateTime(credit.year, credit.month, day);
+    if (earliest == null || date.isBefore(earliest)) earliest = date;
   }
 
-  final day = earliestSalaryDay > 0
-      ? earliestSalaryDay
-      : (now.year == year && now.month == monthNum
-          ? now.day.clamp(1, maxDay)
-          : 1);
-  final shortMonth = shortSpendMonthName(monthNum).toUpperCase();
-  return 'PAYDAY · $day $shortMonth';
+  final stampDate = earliest ??
+      DateTime(
+        year,
+        monthNum,
+        now.year == year && now.month == monthNum ? now.day.clamp(1, maxDay) : 1,
+      );
+  final shortMonth = shortSpendMonthName(stampDate.month).toUpperCase();
+  return 'PAYDAY · ${stampDate.day} $shortMonth';
 }
 
 /// Payday `"Give it a job"` bottom sheet (`V3.3h` Part 1; Figma `486:12632`

@@ -2261,6 +2261,26 @@
             "dsl_features": []
           },
           {
+            "name": "paid_for",
+            "getter_name": "paidFor",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('\\'same_month\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "paid_for_from",
+            "getter_name": "paidForFrom",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "created_at",
             "getter_name": "createdAt",
             "moor_type": "dateTime",
@@ -2703,7 +2723,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"local_incomes\" (\"id\" TEXT NOT NULL, \"home_id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"category\" TEXT NOT NULL, \"source\" TEXT NOT NULL DEFAULT '', \"who_user_id\" TEXT NOT NULL, \"day_of_month\" INTEGER NULL, \"marked_how\" TEXT NOT NULL DEFAULT 'auto', \"starts_on\" TEXT NULL, \"stopped_on\" TEXT NULL, \"received_on\" TEXT NULL, \"visibility\" TEXT NOT NULL DEFAULT 'amount', \"note\" TEXT NULL, \"account_ref\" TEXT NULL, \"goal_ref\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"created_by\" TEXT NOT NULL, \"updated_at\" INTEGER NOT NULL, \"updated_by\" TEXT NOT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"local_incomes\" (\"id\" TEXT NOT NULL, \"home_id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"category\" TEXT NOT NULL, \"source\" TEXT NOT NULL DEFAULT '', \"who_user_id\" TEXT NOT NULL, \"day_of_month\" INTEGER NULL, \"marked_how\" TEXT NOT NULL DEFAULT 'auto', \"starts_on\" TEXT NULL, \"stopped_on\" TEXT NULL, \"received_on\" TEXT NULL, \"visibility\" TEXT NOT NULL DEFAULT 'amount', \"note\" TEXT NULL, \"account_ref\" TEXT NULL, \"goal_ref\" TEXT NULL, \"paid_for\" TEXT NULL DEFAULT 'same_month', \"paid_for_from\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"created_by\" TEXT NOT NULL, \"updated_at\" INTEGER NOT NULL, \"updated_by\" TEXT NOT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },

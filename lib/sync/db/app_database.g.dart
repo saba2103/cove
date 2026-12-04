@@ -13097,6 +13097,29 @@ class $LocalIncomesTable extends LocalIncomes
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _paidForMeta = const VerificationMeta(
+    'paidFor',
+  );
+  @override
+  late final GeneratedColumn<String> paidFor = GeneratedColumn<String>(
+    'paid_for',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('same_month'),
+  );
+  static const VerificationMeta _paidForFromMeta = const VerificationMeta(
+    'paidForFrom',
+  );
+  @override
+  late final GeneratedColumn<String> paidForFrom = GeneratedColumn<String>(
+    'paid_for_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -13159,6 +13182,8 @@ class $LocalIncomesTable extends LocalIncomes
     note,
     accountRef,
     goalRef,
+    paidFor,
+    paidForFrom,
     createdAt,
     createdBy,
     updatedAt,
@@ -13284,6 +13309,21 @@ class $LocalIncomesTable extends LocalIncomes
         goalRef.isAcceptableOrUnknown(data['goal_ref']!, _goalRefMeta),
       );
     }
+    if (data.containsKey('paid_for')) {
+      context.handle(
+        _paidForMeta,
+        paidFor.isAcceptableOrUnknown(data['paid_for']!, _paidForMeta),
+      );
+    }
+    if (data.containsKey('paid_for_from')) {
+      context.handle(
+        _paidForFromMeta,
+        paidForFrom.isAcceptableOrUnknown(
+          data['paid_for_from']!,
+          _paidForFromMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -13389,6 +13429,14 @@ class $LocalIncomesTable extends LocalIncomes
         DriftSqlType.string,
         data['${effectivePrefix}goal_ref'],
       ),
+      paidFor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paid_for'],
+      ),
+      paidForFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paid_for_from'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -13431,6 +13479,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
   final String? note;
   final String? accountRef;
   final String? goalRef;
+  final String? paidFor;
+  final String? paidForFrom;
   final DateTime createdAt;
   final String createdBy;
   final DateTime updatedAt;
@@ -13452,6 +13502,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
     this.note,
     this.accountRef,
     this.goalRef,
+    this.paidFor,
+    this.paidForFrom,
     required this.createdAt,
     required this.createdBy,
     required this.updatedAt,
@@ -13490,6 +13542,12 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
     if (!nullToAbsent || goalRef != null) {
       map['goal_ref'] = Variable<String>(goalRef);
     }
+    if (!nullToAbsent || paidFor != null) {
+      map['paid_for'] = Variable<String>(paidFor);
+    }
+    if (!nullToAbsent || paidForFrom != null) {
+      map['paid_for_from'] = Variable<String>(paidForFrom);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['created_by'] = Variable<String>(createdBy);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -13527,6 +13585,12 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
       goalRef: goalRef == null && nullToAbsent
           ? const Value.absent()
           : Value(goalRef),
+      paidFor: paidFor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidFor),
+      paidForFrom: paidForFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidForFrom),
       createdAt: Value(createdAt),
       createdBy: Value(createdBy),
       updatedAt: Value(updatedAt),
@@ -13556,6 +13620,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
       note: serializer.fromJson<String?>(json['note']),
       accountRef: serializer.fromJson<String?>(json['accountRef']),
       goalRef: serializer.fromJson<String?>(json['goalRef']),
+      paidFor: serializer.fromJson<String?>(json['paidFor']),
+      paidForFrom: serializer.fromJson<String?>(json['paidForFrom']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -13582,6 +13648,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
       'note': serializer.toJson<String?>(note),
       'accountRef': serializer.toJson<String?>(accountRef),
       'goalRef': serializer.toJson<String?>(goalRef),
+      'paidFor': serializer.toJson<String?>(paidFor),
+      'paidForFrom': serializer.toJson<String?>(paidForFrom),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'createdBy': serializer.toJson<String>(createdBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -13606,6 +13674,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
     Value<String?> note = const Value.absent(),
     Value<String?> accountRef = const Value.absent(),
     Value<String?> goalRef = const Value.absent(),
+    Value<String?> paidFor = const Value.absent(),
+    Value<String?> paidForFrom = const Value.absent(),
     DateTime? createdAt,
     String? createdBy,
     DateTime? updatedAt,
@@ -13627,6 +13697,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
     note: note.present ? note.value : this.note,
     accountRef: accountRef.present ? accountRef.value : this.accountRef,
     goalRef: goalRef.present ? goalRef.value : this.goalRef,
+    paidFor: paidFor.present ? paidFor.value : this.paidFor,
+    paidForFrom: paidForFrom.present ? paidForFrom.value : this.paidForFrom,
     createdAt: createdAt ?? this.createdAt,
     createdBy: createdBy ?? this.createdBy,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -13658,6 +13730,10 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
           ? data.accountRef.value
           : this.accountRef,
       goalRef: data.goalRef.present ? data.goalRef.value : this.goalRef,
+      paidFor: data.paidFor.present ? data.paidFor.value : this.paidFor,
+      paidForFrom: data.paidForFrom.present
+          ? data.paidForFrom.value
+          : this.paidForFrom,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -13684,6 +13760,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
           ..write('note: $note, ')
           ..write('accountRef: $accountRef, ')
           ..write('goalRef: $goalRef, ')
+          ..write('paidFor: $paidFor, ')
+          ..write('paidForFrom: $paidForFrom, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
@@ -13693,7 +13771,7 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     homeId,
     name,
@@ -13710,11 +13788,13 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
     note,
     accountRef,
     goalRef,
+    paidFor,
+    paidForFrom,
     createdAt,
     createdBy,
     updatedAt,
     updatedBy,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -13735,6 +13815,8 @@ class LocalIncome extends DataClass implements Insertable<LocalIncome> {
           other.note == this.note &&
           other.accountRef == this.accountRef &&
           other.goalRef == this.goalRef &&
+          other.paidFor == this.paidFor &&
+          other.paidForFrom == this.paidForFrom &&
           other.createdAt == this.createdAt &&
           other.createdBy == this.createdBy &&
           other.updatedAt == this.updatedAt &&
@@ -13758,6 +13840,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
   final Value<String?> note;
   final Value<String?> accountRef;
   final Value<String?> goalRef;
+  final Value<String?> paidFor;
+  final Value<String?> paidForFrom;
   final Value<DateTime> createdAt;
   final Value<String> createdBy;
   final Value<DateTime> updatedAt;
@@ -13780,6 +13864,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
     this.note = const Value.absent(),
     this.accountRef = const Value.absent(),
     this.goalRef = const Value.absent(),
+    this.paidFor = const Value.absent(),
+    this.paidForFrom = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -13803,6 +13889,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
     this.note = const Value.absent(),
     this.accountRef = const Value.absent(),
     this.goalRef = const Value.absent(),
+    this.paidFor = const Value.absent(),
+    this.paidForFrom = const Value.absent(),
     required DateTime createdAt,
     required String createdBy,
     required DateTime updatedAt,
@@ -13835,6 +13923,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
     Expression<String>? note,
     Expression<String>? accountRef,
     Expression<String>? goalRef,
+    Expression<String>? paidFor,
+    Expression<String>? paidForFrom,
     Expression<DateTime>? createdAt,
     Expression<String>? createdBy,
     Expression<DateTime>? updatedAt,
@@ -13858,6 +13948,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
       if (note != null) 'note': note,
       if (accountRef != null) 'account_ref': accountRef,
       if (goalRef != null) 'goal_ref': goalRef,
+      if (paidFor != null) 'paid_for': paidFor,
+      if (paidForFrom != null) 'paid_for_from': paidForFrom,
       if (createdAt != null) 'created_at': createdAt,
       if (createdBy != null) 'created_by': createdBy,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -13883,6 +13975,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
     Value<String?>? note,
     Value<String?>? accountRef,
     Value<String?>? goalRef,
+    Value<String?>? paidFor,
+    Value<String?>? paidForFrom,
     Value<DateTime>? createdAt,
     Value<String>? createdBy,
     Value<DateTime>? updatedAt,
@@ -13906,6 +14000,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
       note: note ?? this.note,
       accountRef: accountRef ?? this.accountRef,
       goalRef: goalRef ?? this.goalRef,
+      paidFor: paidFor ?? this.paidFor,
+      paidForFrom: paidForFrom ?? this.paidForFrom,
       createdAt: createdAt ?? this.createdAt,
       createdBy: createdBy ?? this.createdBy,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -13965,6 +14061,12 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
     if (goalRef.present) {
       map['goal_ref'] = Variable<String>(goalRef.value);
     }
+    if (paidFor.present) {
+      map['paid_for'] = Variable<String>(paidFor.value);
+    }
+    if (paidForFrom.present) {
+      map['paid_for_from'] = Variable<String>(paidForFrom.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -14002,6 +14104,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncome> {
           ..write('note: $note, ')
           ..write('accountRef: $accountRef, ')
           ..write('goalRef: $goalRef, ')
+          ..write('paidFor: $paidFor, ')
+          ..write('paidForFrom: $paidForFrom, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
@@ -33329,6 +33433,8 @@ typedef $$LocalIncomesTableCreateCompanionBuilder =
       Value<String?> note,
       Value<String?> accountRef,
       Value<String?> goalRef,
+      Value<String?> paidFor,
+      Value<String?> paidForFrom,
       required DateTime createdAt,
       required String createdBy,
       required DateTime updatedAt,
@@ -33353,6 +33459,8 @@ typedef $$LocalIncomesTableUpdateCompanionBuilder =
       Value<String?> note,
       Value<String?> accountRef,
       Value<String?> goalRef,
+      Value<String?> paidFor,
+      Value<String?> paidForFrom,
       Value<DateTime> createdAt,
       Value<String> createdBy,
       Value<DateTime> updatedAt,
@@ -33446,6 +33554,16 @@ class $$LocalIncomesTableFilterComposer
 
   ColumnFilters<String> get goalRef => $composableBuilder(
     column: $table.goalRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paidFor => $composableBuilder(
+    column: $table.paidFor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paidForFrom => $composableBuilder(
+    column: $table.paidForFrom,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -33559,6 +33677,16 @@ class $$LocalIncomesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get paidFor => $composableBuilder(
+    column: $table.paidFor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get paidForFrom => $composableBuilder(
+    column: $table.paidForFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -33645,6 +33773,14 @@ class $$LocalIncomesTableAnnotationComposer
   GeneratedColumn<String> get goalRef =>
       $composableBuilder(column: $table.goalRef, builder: (column) => column);
 
+  GeneratedColumn<String> get paidFor =>
+      $composableBuilder(column: $table.paidFor, builder: (column) => column);
+
+  GeneratedColumn<String> get paidForFrom => $composableBuilder(
+    column: $table.paidForFrom,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -33705,6 +33841,8 @@ class $$LocalIncomesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> accountRef = const Value.absent(),
                 Value<String?> goalRef = const Value.absent(),
+                Value<String?> paidFor = const Value.absent(),
+                Value<String?> paidForFrom = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -33727,6 +33865,8 @@ class $$LocalIncomesTableTableManager
                 note: note,
                 accountRef: accountRef,
                 goalRef: goalRef,
+                paidFor: paidFor,
+                paidForFrom: paidForFrom,
                 createdAt: createdAt,
                 createdBy: createdBy,
                 updatedAt: updatedAt,
@@ -33751,6 +33891,8 @@ class $$LocalIncomesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> accountRef = const Value.absent(),
                 Value<String?> goalRef = const Value.absent(),
+                Value<String?> paidFor = const Value.absent(),
+                Value<String?> paidForFrom = const Value.absent(),
                 required DateTime createdAt,
                 required String createdBy,
                 required DateTime updatedAt,
@@ -33773,6 +33915,8 @@ class $$LocalIncomesTableTableManager
                 note: note,
                 accountRef: accountRef,
                 goalRef: goalRef,
+                paidFor: paidFor,
+                paidForFrom: paidForFrom,
                 createdAt: createdAt,
                 createdBy: createdBy,
                 updatedAt: updatedAt,

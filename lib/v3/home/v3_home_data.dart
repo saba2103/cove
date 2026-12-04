@@ -1447,15 +1447,19 @@ final v3HomePaydayGiveItAJobProvider =
   final now = ref.watch(homeClockNowProvider);
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
-  final currentMonth = formatIncomeMonthKey(zonedNow);
-
-  final dismissed = ref.watch(v3HomePaydayCardDismissedMonthsProvider);
-  if (dismissed.contains(currentMonth)) return null;
-
   final safeStartDay = ref.watch(monthStartsOnProvider).clamp(1, 28);
   final payday = ref.watch(v3PaydayProvider);
   final isPaydayOrCycleStart = payday.isToday || zonedNow.day == safeStartDay;
   if (!isPaydayOrCycleStart) return null;
+
+  // V3.10c: on the pay day of a salary paid for the month after, the card is
+  // for that month (28 Nov opens December's plan).
+  final currentMonth = payday.isToday
+      ? (payday.countsForMonth ?? formatIncomeMonthKey(zonedNow))
+      : formatIncomeMonthKey(zonedNow);
+
+  final dismissed = ref.watch(v3HomePaydayCardDismissedMonthsProvider);
+  if (dismissed.contains(currentMonth)) return null;
 
   final allocations = ref.watch(v3FilteredPayAllocationsProvider);
   final alreadyAllocatedThisMonth = allocations.any(

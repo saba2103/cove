@@ -222,7 +222,7 @@ void main() {
     addTearDown(db.close);
     expect(
       (await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'),
-      21,
+      22,
     );
 
     var rowsChecked = 0;

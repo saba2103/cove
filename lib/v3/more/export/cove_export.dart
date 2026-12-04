@@ -12,7 +12,7 @@ import '../../../sync/db/app_database.dart';
 import '../../documents/paper_file_store.dart';
 import '../../documents/papers_repository.dart' show paperVisibleTo;
 import '../../income/income_data.dart'
-    show formatIncomeMonthKey, resolveIncomeStatusForMonth;
+    show formatIncomeMonthKey, resolveIncomeStatusForCreditMonth;
 
 // Export (`V3.8j`): one .zip of plain CSV files. Mood is never read here.
 // Nothing in this file sends anything anywhere; the sheet hands the bytes to
@@ -337,9 +337,12 @@ class CoveExportBuilder {
       var m = DateTime(first.year, first.month);
       final last = DateTime(now.year, now.month);
       while (!m.isAfter(last)) {
-        final r = resolveIncomeStatusForMonth(
+        // One row per credit, on the day it arrived (`V3.10c`): a salary
+        // paid for the month after is listed once, like the bank shows it.
+        final creditMonth = formatIncomeMonthKey(m);
+        final r = resolveIncomeStatusForCreditMonth(
           income: inc,
-          month: formatIncomeMonthKey(m),
+          month: creditMonth,
           today: now,
           amounts: amounts,
           receipts: receipts,

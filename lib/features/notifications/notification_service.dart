@@ -1446,6 +1446,7 @@ class NotificationService {
     String? currencySymbol,
     String homeName = 'Home',
     String? homeId,
+    String? forMonthName,
   }) async {
     final resolvedSymbol = currencySymbol ?? getCurrencySymbol?.call() ?? '₹';
     final copy = composePaydayGiveItAJobNotification(
@@ -1455,6 +1456,7 @@ class NotificationService {
       homeName: homeName,
       homeId: homeId ?? '',
       monthKey: monthKey,
+      forMonthName: forMonthName,
     );
     if (copy == null) return null;
     try {

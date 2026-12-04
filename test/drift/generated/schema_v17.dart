@@ -9936,6 +9936,23 @@ class LocalIncomes extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<String> paidFor = GeneratedColumn<String>(
+    'paid_for',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL DEFAULT \'same_month\'',
+    defaultValue: const CustomExpression('\'same_month\''),
+  );
+  late final GeneratedColumn<String> paidForFrom = GeneratedColumn<String>(
+    'paid_for_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
     'created_at',
     aliasedName,
@@ -9986,6 +10003,8 @@ class LocalIncomes extends Table
     note,
     accountRef,
     goalRef,
+    paidFor,
+    paidForFrom,
     createdAt,
     createdBy,
     updatedAt,
@@ -10066,6 +10085,14 @@ class LocalIncomes extends Table
         DriftSqlType.string,
         data['${effectivePrefix}goal_ref'],
       ),
+      paidFor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paid_for'],
+      ),
+      paidForFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paid_for_from'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -10114,6 +10141,8 @@ class LocalIncomesData extends DataClass
   final String? note;
   final String? accountRef;
   final String? goalRef;
+  final String? paidFor;
+  final String? paidForFrom;
   final int createdAt;
   final String createdBy;
   final int updatedAt;
@@ -10135,6 +10164,8 @@ class LocalIncomesData extends DataClass
     this.note,
     this.accountRef,
     this.goalRef,
+    this.paidFor,
+    this.paidForFrom,
     required this.createdAt,
     required this.createdBy,
     required this.updatedAt,
@@ -10173,6 +10204,12 @@ class LocalIncomesData extends DataClass
     if (!nullToAbsent || goalRef != null) {
       map['goal_ref'] = Variable<String>(goalRef);
     }
+    if (!nullToAbsent || paidFor != null) {
+      map['paid_for'] = Variable<String>(paidFor);
+    }
+    if (!nullToAbsent || paidForFrom != null) {
+      map['paid_for_from'] = Variable<String>(paidForFrom);
+    }
     map['created_at'] = Variable<int>(createdAt);
     map['created_by'] = Variable<String>(createdBy);
     map['updated_at'] = Variable<int>(updatedAt);
@@ -10210,6 +10247,12 @@ class LocalIncomesData extends DataClass
       goalRef: goalRef == null && nullToAbsent
           ? const Value.absent()
           : Value(goalRef),
+      paidFor: paidFor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidFor),
+      paidForFrom: paidForFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidForFrom),
       createdAt: Value(createdAt),
       createdBy: Value(createdBy),
       updatedAt: Value(updatedAt),
@@ -10239,6 +10282,8 @@ class LocalIncomesData extends DataClass
       note: serializer.fromJson<String?>(json['note']),
       accountRef: serializer.fromJson<String?>(json['accountRef']),
       goalRef: serializer.fromJson<String?>(json['goalRef']),
+      paidFor: serializer.fromJson<String?>(json['paidFor']),
+      paidForFrom: serializer.fromJson<String?>(json['paidForFrom']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
@@ -10265,6 +10310,8 @@ class LocalIncomesData extends DataClass
       'note': serializer.toJson<String?>(note),
       'accountRef': serializer.toJson<String?>(accountRef),
       'goalRef': serializer.toJson<String?>(goalRef),
+      'paidFor': serializer.toJson<String?>(paidFor),
+      'paidForFrom': serializer.toJson<String?>(paidForFrom),
       'createdAt': serializer.toJson<int>(createdAt),
       'createdBy': serializer.toJson<String>(createdBy),
       'updatedAt': serializer.toJson<int>(updatedAt),
@@ -10289,6 +10336,8 @@ class LocalIncomesData extends DataClass
     Value<String?> note = const Value.absent(),
     Value<String?> accountRef = const Value.absent(),
     Value<String?> goalRef = const Value.absent(),
+    Value<String?> paidFor = const Value.absent(),
+    Value<String?> paidForFrom = const Value.absent(),
     int? createdAt,
     String? createdBy,
     int? updatedAt,
@@ -10310,6 +10359,8 @@ class LocalIncomesData extends DataClass
     note: note.present ? note.value : this.note,
     accountRef: accountRef.present ? accountRef.value : this.accountRef,
     goalRef: goalRef.present ? goalRef.value : this.goalRef,
+    paidFor: paidFor.present ? paidFor.value : this.paidFor,
+    paidForFrom: paidForFrom.present ? paidForFrom.value : this.paidForFrom,
     createdAt: createdAt ?? this.createdAt,
     createdBy: createdBy ?? this.createdBy,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -10341,6 +10392,10 @@ class LocalIncomesData extends DataClass
           ? data.accountRef.value
           : this.accountRef,
       goalRef: data.goalRef.present ? data.goalRef.value : this.goalRef,
+      paidFor: data.paidFor.present ? data.paidFor.value : this.paidFor,
+      paidForFrom: data.paidForFrom.present
+          ? data.paidForFrom.value
+          : this.paidForFrom,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -10367,6 +10422,8 @@ class LocalIncomesData extends DataClass
           ..write('note: $note, ')
           ..write('accountRef: $accountRef, ')
           ..write('goalRef: $goalRef, ')
+          ..write('paidFor: $paidFor, ')
+          ..write('paidForFrom: $paidForFrom, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
@@ -10376,7 +10433,7 @@ class LocalIncomesData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     homeId,
     name,
@@ -10393,11 +10450,13 @@ class LocalIncomesData extends DataClass
     note,
     accountRef,
     goalRef,
+    paidFor,
+    paidForFrom,
     createdAt,
     createdBy,
     updatedAt,
     updatedBy,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -10418,6 +10477,8 @@ class LocalIncomesData extends DataClass
           other.note == this.note &&
           other.accountRef == this.accountRef &&
           other.goalRef == this.goalRef &&
+          other.paidFor == this.paidFor &&
+          other.paidForFrom == this.paidForFrom &&
           other.createdAt == this.createdAt &&
           other.createdBy == this.createdBy &&
           other.updatedAt == this.updatedAt &&
@@ -10441,6 +10502,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
   final Value<String?> note;
   final Value<String?> accountRef;
   final Value<String?> goalRef;
+  final Value<String?> paidFor;
+  final Value<String?> paidForFrom;
   final Value<int> createdAt;
   final Value<String> createdBy;
   final Value<int> updatedAt;
@@ -10463,6 +10526,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
     this.note = const Value.absent(),
     this.accountRef = const Value.absent(),
     this.goalRef = const Value.absent(),
+    this.paidFor = const Value.absent(),
+    this.paidForFrom = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -10486,6 +10551,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
     this.note = const Value.absent(),
     this.accountRef = const Value.absent(),
     this.goalRef = const Value.absent(),
+    this.paidFor = const Value.absent(),
+    this.paidForFrom = const Value.absent(),
     required int createdAt,
     required String createdBy,
     required int updatedAt,
@@ -10518,6 +10585,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
     Expression<String>? note,
     Expression<String>? accountRef,
     Expression<String>? goalRef,
+    Expression<String>? paidFor,
+    Expression<String>? paidForFrom,
     Expression<int>? createdAt,
     Expression<String>? createdBy,
     Expression<int>? updatedAt,
@@ -10541,6 +10610,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
       if (note != null) 'note': note,
       if (accountRef != null) 'account_ref': accountRef,
       if (goalRef != null) 'goal_ref': goalRef,
+      if (paidFor != null) 'paid_for': paidFor,
+      if (paidForFrom != null) 'paid_for_from': paidForFrom,
       if (createdAt != null) 'created_at': createdAt,
       if (createdBy != null) 'created_by': createdBy,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -10566,6 +10637,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
     Value<String?>? note,
     Value<String?>? accountRef,
     Value<String?>? goalRef,
+    Value<String?>? paidFor,
+    Value<String?>? paidForFrom,
     Value<int>? createdAt,
     Value<String>? createdBy,
     Value<int>? updatedAt,
@@ -10589,6 +10662,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
       note: note ?? this.note,
       accountRef: accountRef ?? this.accountRef,
       goalRef: goalRef ?? this.goalRef,
+      paidFor: paidFor ?? this.paidFor,
+      paidForFrom: paidForFrom ?? this.paidForFrom,
       createdAt: createdAt ?? this.createdAt,
       createdBy: createdBy ?? this.createdBy,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -10648,6 +10723,12 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
     if (goalRef.present) {
       map['goal_ref'] = Variable<String>(goalRef.value);
     }
+    if (paidFor.present) {
+      map['paid_for'] = Variable<String>(paidFor.value);
+    }
+    if (paidForFrom.present) {
+      map['paid_for_from'] = Variable<String>(paidForFrom.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -10685,6 +10766,8 @@ class LocalIncomesCompanion extends UpdateCompanion<LocalIncomesData> {
           ..write('note: $note, ')
           ..write('accountRef: $accountRef, ')
           ..write('goalRef: $goalRef, ')
+          ..write('paidFor: $paidFor, ')
+          ..write('paidForFrom: $paidForFrom, ')
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')

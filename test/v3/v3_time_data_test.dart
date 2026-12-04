@@ -368,7 +368,7 @@ void main() {
         final db = AppDatabase(NativeDatabase(file));
         final version =
             await db.customSelect('PRAGMA user_version;').getSingle();
-        expect(version.read<int>('user_version'), 21);
+        expect(version.read<int>('user_version'), 22);
         final after = await _dump(db, _v2Tables);
         for (final t in _v2Tables) {
           expect(after[t], hasLength(before[t]!.length), reason: t);
@@ -395,7 +395,7 @@ void main() {
         expect(
           (await again.customSelect('PRAGMA user_version;').getSingle())
               .read<int>('user_version'),
-          21,
+          22,
         );
         expect(await _dumpAll(again), equals(firstRun));
       });
@@ -918,7 +918,7 @@ void main() {
 
       final payload =
           await BackupSnapshotService(db: source, keyStore: keys).export();
-      expect(payload['schemaVersion'], 21);
+      expect(payload['schemaVersion'], 22);
       for (final t in _v20Tables) {
         expect((payload['tables'] as Map)[t], isNotEmpty, reason: t);
       }

@@ -26,6 +26,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3SavingArrowLink` and Savings' "All history" pass `V3Icon(arrowRight, linkArrow, midText)` as the `V3Button` trailing.
     - Tests: `test/v3/v3_money_back_button_test.dart` (back from Money and from Home, label, size, icon, 200% at 320, the Left to pay tap, semantics and pressed state), `test/v3/arrow_audit.dart` (`expectTrailingArrow`, used in the goal, kind, Savings and Loans tests). Goldens `v3_header_{spends,loans,savings}.393dp.light.png`; the goldens of every page and sheet over these pages updated for the new header.
 
+### Added
+- **Phase 10 (`V3.10c`): salary paid for the same month or the month after (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - A monthly income has a "Paid for" choice beside its pay day: "The same month" (as before) or "The month after". With pay day 28 and "The month after", the 28 Nov salary is December's: on 5 Dec, December's income, left, Home headline, pay plan, Give it a job, savings, loan and bill pay shares, budget setup and the December report all count it. The 28 Dec salary is January's.
+    - The pay day does not move. The money still shows on the bank page on the day it arrives, the payday countdown counts to the credit date, and Export lists each credit once on that date.
+    - A helper line under the choice says what it means ("Pay day 28 Dec, paid for January.") and follows the pay day and the choice. The Income page shows "Paid for the month after" under such a salary's line. On its pay day the Home card and the payday reminder are for the month it counts for ("Payday! Give ₹1.6L a job for January."). NO-FRAME: wording for Ancy.
+    - Changing the choice later leaves past months as they were: it applies from the current month on. Every existing salary stays "The same month" on both phones, with every number unchanged.
+    - Every month / One-time switch: no longer overflows at 393 wide with 200% text.
+  - *Under the Hood*:
+    - Schema **v22**: `local_incomes.paid_for` (`'same_month'` default, nullable so older rows read as same month) and `paid_for_from` (first budget month the value applies to; earlier months use the other value). Additive `_migrateToV22`, snapshot `drift_schemas/drift_schema_v22.json`; v15 to v20 snapshots carry the two columns like `account_ref` and `goal_ref` before them (v15 creates the table from the current definition).
+    - One rule: `incomeCreditMonthFor` (budget month to credit month) in `income_data.dart`; `resolveIncomeStatusForMonth` now takes a budget month and resolves through it, so every reader of `computeMonthIncomeFigures` follows. The unchanged pre-v22 resolver is `resolveIncomeStatusForCreditMonth` (bank landing, payday countdown, Export). Receipts stay keyed by the credit month. `incomeCountsForMonth`, `resolvePaidForFromOnChange`, `PaydaySummary.countsForMonth`, `IncomeMonthItem.paidForLabel`.
+    - Sync: `income_created` / `income_updated` carry `paid_for` and `paid_for_from`; a payload without them (a v21 phone) keeps what the phone has. No Supabase change (the payload is sealed and `event_type` is plain text).
+    - Tests: `test/v3/v3_salary_paid_for_test.dart` (real dates, edges, two phones, v21 payloads, backup, the v21 copy with identical numbers, semantics, golden `v3_income_add_paid_for.{320,393,840}dp[.2x].light.png`). Existing income tests unchanged; the Add and Edit income goldens updated for the new row.
+
 ## [3.0.0-beta.1] — 2026-12-04
 
 ### Release Summary — `v3-beta.1` (`3.0.0-beta.1+11`, Phase 9: Carry-overs and hardening)

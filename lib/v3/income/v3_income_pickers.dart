@@ -235,7 +235,8 @@ class V3IncomeKindSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final viewportWidth = MediaQuery.sizeOf(context).width;
-    final stackSegments = textScale > 1.65 && viewportWidth < 360.0;
+    // V3.10c: 393 wide at 2x overflowed by 3.6 px, so stack below 400.
+    final stackSegments = textScale > 1.65 && viewportWidth < 400.0;
     const verticalHitOverhang =
         (V3Size.minTapTarget - V3Size.chipHeight) / 2.0;
 

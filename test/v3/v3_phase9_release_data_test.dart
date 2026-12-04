@@ -59,7 +59,7 @@ Future<void> _realV2Copy(File file) async {
   raw.execute("VACUUM INTO '${file.path}';");
   raw.close();
   final db = await _open(file);
-  expect(db.schemaVersion, 21);
+  expect(db.schemaVersion, 22);
   await db.close();
 }
 

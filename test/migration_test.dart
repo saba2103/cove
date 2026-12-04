@@ -999,6 +999,8 @@ const Map<String, Set<String>> _v20AddedColumns = <String, Set<String>>{
   // v21 (`V3.8a`): checked on their own in `v3_more_data_test.dart`.
   'local_lists': {'sort_order'},
   'local_list_items': {'estimate_minutes', 'sort_order'},
+  // v22 (`V3.10c`): checked on their own in `v3_salary_paid_for_test.dart`.
+  'local_incomes': {'paid_for', 'paid_for_from'},
 };
 
 Future<Map<String, List<Map<String, Object?>>>> _dumpRawTables(
@@ -1212,7 +1214,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 21);
+      expect(db.schemaVersion, 22);
       expect(
         db.schemaVersion,
         lessThanOrEqualTo(newestSnapshot),
@@ -1268,7 +1270,7 @@ void main() {
 
       final userVersionRow =
           await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(userVersionRow.read<int>('user_version'), 21);
+      expect(userVersionRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       final afterV12 = await _dumpRawTables(db, _v11TableNames);
@@ -1329,7 +1331,7 @@ void main() {
       final firstOpenDb = AppDatabase(NativeDatabase(dbFile));
       final verAfterFirst =
           await firstOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterFirst.read<int>('user_version'), 21);
+      expect(verAfterFirst.read<int>('user_version'), 22);
 
       // Also insert a pet and a custom owner on one event after first migration
       // to prove a second open doesn't overwrite or reset anything.
@@ -1349,7 +1351,7 @@ void main() {
 
       final verAfterSecond =
           await secondOpenDb.customSelect('PRAGMA user_version;').getSingle();
-      expect(verAfterSecond.read<int>('user_version'), 21);
+      expect(verAfterSecond.read<int>('user_version'), 22);
 
       final snapshotAfterSecondOpen =
           await _dumpRawTables(secondOpenDb, allTableNames);
@@ -1461,14 +1463,14 @@ void main() {
         keyStore: keyStore,
       );
       final v13Payload = await v13Exporter.export();
-      expect(v13Payload['schemaVersion'], 21);
+      expect(v13Payload['schemaVersion'], 22);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealedV13Bytes = BackupCrypto.seal(
         payload: v13Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t2,
       );
@@ -1477,7 +1479,7 @@ void main() {
         envelopeBytes: sealedV13Bytes,
         passphrase: passphrase,
       );
-      expect(openedV13.envelope.schemaVersion, 21);
+      expect(openedV13.envelope.schemaVersion, 22);
 
       // 2. Attempt to restore the v13 backup into a v11 app -> refused.
       final schema11 = await verifier.schemaAt(11);
@@ -1607,7 +1609,7 @@ void main() {
 
         final verAfterMigrate =
             await appDb.customSelect('PRAGMA user_version;').getSingle();
-        expect(verAfterMigrate.read<int>('user_version'), 21);
+        expect(verAfterMigrate.read<int>('user_version'), 22);
 
         final mainTickService = CoveWidgetTickService(
           appDatabase: appDb,
@@ -1854,7 +1856,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       final afterV14 = await _dumpRawTables(db, v12TableNames);
@@ -1983,7 +1985,7 @@ void main() {
         db: v14TargetFromV12,
         keyStore: v12KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 21);
+      expect(v14Payload['schemaVersion'], 22);
       expect(
         (v14Payload['tables'] as Map)['local_home_layouts'],
         hasLength(2),
@@ -1994,7 +1996,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -2122,7 +2124,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       final afterV14 = await _dumpRawTables(db, v13TableNames);
@@ -2265,7 +2267,7 @@ void main() {
         db: v14FromV13,
         keyStore: v13KeyStore,
       ).export();
-      expect(v14Payload['schemaVersion'], 21);
+      expect(v14Payload['schemaVersion'], 22);
       expect(
         (v14Payload['tables'] as Map)['local_budget_months'],
         hasLength(2),
@@ -2276,7 +2278,7 @@ void main() {
         payload: v14Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.1+3',
         createdAt: _t3,
       );
@@ -2284,7 +2286,7 @@ void main() {
         envelopeBytes: sealedV14,
         passphrase: passphrase,
       );
-      expect(openedV14.envelope.schemaVersion, 21);
+      expect(openedV14.envelope.schemaVersion, 22);
 
       final freshV14 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV14.close);
@@ -2415,7 +2417,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       final afterV15 = await _dumpRawTables(db, v14TableNames);
@@ -2621,7 +2623,7 @@ void main() {
         db: v15FromV14,
         keyStore: v14KeyStore,
       ).export();
-      expect(v15Payload['schemaVersion'], 21);
+      expect(v15Payload['schemaVersion'], 22);
       expect((v15Payload['tables'] as Map)['local_incomes'], hasLength(1));
       expect(
         (v15Payload['tables'] as Map)['local_income_amounts'],
@@ -2637,7 +2639,7 @@ void main() {
         payload: v15Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -2645,7 +2647,7 @@ void main() {
         envelopeBytes: sealedV15,
         passphrase: passphrase,
       );
-      expect(openedV15.envelope.schemaVersion, 21);
+      expect(openedV15.envelope.schemaVersion, 22);
 
       final freshV15 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV15.close);
@@ -2864,7 +2866,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       final afterV16 = await _dumpRawTables(db, v15TableNames);
@@ -3039,7 +3041,7 @@ void main() {
         db: v16FromV15,
         keyStore: v15KeyStore,
       ).export();
-      expect(v16Payload['schemaVersion'], 21);
+      expect(v16Payload['schemaVersion'], 22);
       expect(
         (v16Payload['tables'] as Map)['local_money_date_marks'],
         hasLength(1),
@@ -3054,7 +3056,7 @@ void main() {
         payload: v16Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.2+4',
         createdAt: _t3,
       );
@@ -3062,7 +3064,7 @@ void main() {
         envelopeBytes: sealedV16,
         passphrase: passphrase,
       );
-      expect(openedV16.envelope.schemaVersion, 21);
+      expect(openedV16.envelope.schemaVersion, 22);
 
       final freshV16 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV16.close);
@@ -3176,7 +3178,7 @@ void main() {
         keyStore: v16FromV13Keys,
       ).restore(openedV13.payload);
 
-      expect(v16FromV13.schemaVersion, 21);
+      expect(v16FromV13.schemaVersion, 22);
       final restoredAlpha1Home = await (v16FromV13.select(v16FromV13.localHomes)
             ..where((t) => t.id.equals('home_alpha1')))
           .getSingle();
@@ -3249,7 +3251,7 @@ void main() {
         keyStore: v16FromV14Keys,
       ).restore(openedV14.payload);
 
-      expect(v16FromV14.schemaVersion, 21);
+      expect(v16FromV14.schemaVersion, 22);
       final restoredBudgets = await v16FromV14.getBudgetMonths('home_alpha2');
       expect(restoredBudgets, hasLength(1));
       expect(restoredBudgets.single.total, 50000.0);
@@ -3302,13 +3304,13 @@ void main() {
         db: v16FromV14,
         keyStore: v16FromV14Keys,
       ).export();
-      expect(v16Payload['schemaVersion'], 21);
+      expect(v16Payload['schemaVersion'], 22);
 
       final sealedV16 = BackupCrypto.seal(
         payload: v16Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.3+5',
         createdAt: _t3,
       );
@@ -3316,7 +3318,7 @@ void main() {
         envelopeBytes: sealedV16,
         passphrase: passphrase,
       );
-      expect(openedV16.envelope.schemaVersion, 21);
+      expect(openedV16.envelope.schemaVersion, 22);
 
       final schema15 = await verifier.schemaAt(15);
       final v15Seed = v15.DatabaseAtV15(schema15.newConnection());
@@ -3679,7 +3681,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       // Verify idx_local_commitment_payments_sub and UNIQUE(subscription_id, due_on).
@@ -3932,7 +3934,7 @@ void main() {
         db: v17FromV16,
         keyStore: v16KeyStore,
       ).export();
-      expect(v17Payload['schemaVersion'], 21);
+      expect(v17Payload['schemaVersion'], 22);
       expect(
         (v17Payload['tables'] as Map)['local_commitment_payments'],
         hasLength(2),
@@ -3943,7 +3945,7 @@ void main() {
         payload: v17Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.3+5',
         createdAt: _t3,
       );
@@ -3951,7 +3953,7 @@ void main() {
         envelopeBytes: sealedV17,
         passphrase: passphrase,
       );
-      expect(openedV17.envelope.schemaVersion, 21);
+      expect(openedV17.envelope.schemaVersion, 22);
 
       final freshV17 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV17.close);
@@ -4392,7 +4394,7 @@ void main() {
         db: v17Source,
         keyStore: v17Keys,
       ).export();
-      expect(v17Payload['schemaVersion'], 21);
+      expect(v17Payload['schemaVersion'], 22);
 
       final v16Payload2 = Map<String, dynamic>.from(v16Payload);
       final guardDb = _AppDatabaseAtV16(schema16.newConnection());
@@ -4590,7 +4592,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       // Every pre-existing table is byte-for-byte identical, and ZERO rows in
@@ -4804,7 +4806,7 @@ void main() {
       final db = AppDatabase(schema16.newConnection());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 21);
+      expect(db.schemaVersion, 22);
       expect(db.allTables.length, 46);
 
       final exp = await db.getExpenseById('exp_v16_1');
@@ -4985,7 +4987,7 @@ void main() {
         db: v18FromV17,
         keyStore: v17KeyStore,
       ).export();
-      expect(v18Payload['schemaVersion'], 21);
+      expect(v18Payload['schemaVersion'], 22);
       expect((v18Payload['tables'] as Map)['local_accounts'], hasLength(2));
       expect(
         (v18Payload['tables'] as Map)['local_statement_checks'],
@@ -4997,7 +4999,7 @@ void main() {
         payload: v18Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.4+6',
         createdAt: _t3,
       );
@@ -5005,7 +5007,7 @@ void main() {
         envelopeBytes: sealedV18,
         passphrase: passphrase,
       );
-      expect(openedV18.envelope.schemaVersion, 21);
+      expect(openedV18.envelope.schemaVersion, 22);
 
       final freshV18 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV18.close);
@@ -5350,7 +5352,7 @@ void main() {
 
       final db = AppDatabase(schema17.newConnection());
       addTearDown(db.close);
-      expect(db.schemaVersion, 21);
+      expect(db.schemaVersion, 22);
       expect(db.allTables.length, 46);
 
       final after = await _dumpRawTables(db, v17TableNames);
@@ -5473,7 +5475,7 @@ void main() {
           keyStore: HomeKeyStore(),
         ).restore(payload);
 
-        expect(targetV18.schemaVersion, 21, reason: label);
+        expect(targetV18.schemaVersion, 22, reason: label);
         final exps = await targetV18.select(targetV18.localExpenses).get();
         final subs = await targetV18.select(targetV18.localSubscriptions).get();
         final incs = await targetV18.select(targetV18.localIncomes).get();
@@ -5559,7 +5561,7 @@ void main() {
           .write(const LocalSubscriptionsCompanion(accountRef: Value('bank_7781')));
 
       final v18Payload = await sealAndDecrypt(
-        schema: 21,
+        schema: 22,
         exportingDb: v18Source,
         appVersion: '3.0.0-alpha.5+7',
       );
@@ -5804,7 +5806,7 @@ void main() {
       addTearDown(db.close);
 
       final verRow = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(verRow.read<int>('user_version'), 21);
+      expect(verRow.read<int>('user_version'), 22);
       expect(db.allTables.length, 46);
 
       // Every pre-existing v18 table is 100% byte-for-byte identical, and
@@ -6041,7 +6043,7 @@ void main() {
 
       final db = AppDatabase(schema17.newConnection());
       addTearDown(db.close);
-      expect(db.schemaVersion, 21);
+      expect(db.schemaVersion, 22);
       expect(db.allTables.length, 46);
 
       final afterV19 = await _dumpRawTables(db, v17TableNames);
@@ -6232,7 +6234,7 @@ void main() {
         db: v19FromV18,
         keyStore: v18KeyStore,
       ).export();
-      expect(v19Payload['schemaVersion'], 21);
+      expect(v19Payload['schemaVersion'], 22);
       for (final table in <String>[
         'local_saving_kinds',
         'local_saving_goals',
@@ -6248,7 +6250,7 @@ void main() {
         payload: v19Payload,
         kek: kek,
         kdf: fastKdf,
-        schemaVersion: 21,
+        schemaVersion: 22,
         appVersion: '3.0.0-alpha.5+7',
         createdAt: _t3,
       );
@@ -6256,7 +6258,7 @@ void main() {
         envelopeBytes: sealedV19,
         passphrase: passphrase,
       );
-      expect(openedV19.envelope.schemaVersion, 21);
+      expect(openedV19.envelope.schemaVersion, 22);
 
       final freshV19 = AppDatabase(NativeDatabase.memory());
       addTearDown(freshV19.close);
@@ -6681,7 +6683,7 @@ void main() {
 
       final db = AppDatabase(schema18.newConnection());
       addTearDown(db.close);
-      expect(db.schemaVersion, 21);
+      expect(db.schemaVersion, 22);
       expect(db.allTables.length, 46);
 
       final after = await _dumpRawTables(db, v18TableNames);
@@ -6775,7 +6777,7 @@ void main() {
         addTearDown(target.close);
         await BackupSnapshotService(db: target, keyStore: HomeKeyStore())
             .restore(payload);
-        expect(target.schemaVersion, 21, reason: label);
+        expect(target.schemaVersion, 22, reason: label);
         expect(
           await target.select(target.localExpenses).get(),
           hasLength(420),
@@ -6897,7 +6899,7 @@ void main() {
       await keys19.saveKey(homeId, BackupCrypto.randomBytes(32));
       final v19Payload =
           await BackupSnapshotService(db: v19Db, keyStore: keys19).export();
-      expect(v19Payload['schemaVersion'], 21);
+      expect(v19Payload['schemaVersion'], 22);
 
       final v18Keys = HomeKeyStore();
       final v18Key = BackupCrypto.randomBytes(32);

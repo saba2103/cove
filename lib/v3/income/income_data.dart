@@ -107,6 +107,28 @@ enum IncomeReceiptState {
   }
 }
 
+/// Which month's budget a monthly income counts for (`V3.10c`, schema v22).
+///
+/// The pay day stays the day the money arrives; this only decides the month
+/// it belongs to. One-time incomes always count for the month they arrive in.
+enum IncomePaidFor {
+  /// Counts for the month it arrives in (the default, the pre-v22 behaviour).
+  sameMonth('same_month'),
+
+  /// The credit on the pay day of month M counts for month M+1.
+  nextMonth('next_month');
+
+  final String wireValue;
+  const IncomePaidFor(this.wireValue);
+
+  /// Unknown or missing values read as [sameMonth], so an older row or an
+  /// older phone's event keeps today's behaviour.
+  static IncomePaidFor fromWire(String? raw) =>
+      raw == nextMonth.wireValue ? nextMonth : sameMonth;
+
+  IncomePaidFor get other => this == sameMonth ? nextMonth : sameMonth;
+}
+
 /// Effective status of an income for a queried `'YYYY-MM'` month (`V3.3a`).
 enum IncomeMonthState {
   /// Not active in the queried month (before `startsOn`, on/after `stoppedOn`,
@@ -384,6 +406,80 @@ bool shouldIncomeDeleteApply({
 }
 
 // =============================================================================
+// WHICH MONTH AN INCOME COUNTS FOR (`V3.10c`)
+// =============================================================================
+
+/// Moves `'YYYY-MM'` [month] by [delta] months (`'2026-12'`, `+1` ->
+/// `'2027-01'`).
+String shiftIncomeMonthKey(String month, int delta) {
+  final p = parseIncomeMonthKey(month);
+  return formatIncomeMonthKey(DateTime.utc(p.year, p.month + delta, 1));
+}
+
+/// The `paidFor` rule in force for budget [month]. Months before
+/// `paidForFrom` use the other value, so changing the option never changes a
+/// past month. One-time incomes are always [IncomePaidFor.sameMonth].
+IncomePaidFor incomePaidForInMonth({
+  required LocalIncome income,
+  required String month,
+}) {
+  if (income.kind != IncomeKind.monthly.wireValue) {
+    return IncomePaidFor.sameMonth;
+  }
+  final rule = IncomePaidFor.fromWire(income.paidFor);
+  final from = income.paidForFrom;
+  if (from != null && isValidIncomeMonthKey(from) && month.compareTo(from) < 0) {
+    return rule.other;
+  }
+  return rule;
+}
+
+/// THE rule (`V3.10c`): the calendar month whose credit counts for budget
+/// [month]. `same_month` -> [month]; `next_month` -> the month before (the
+/// 28 Nov salary is December's). Every reader of "income for a month" goes
+/// through this, via [resolveIncomeStatusForMonth].
+String incomeCreditMonthFor({
+  required LocalIncome income,
+  required String month,
+}) {
+  return incomePaidForInMonth(income: income, month: month) ==
+          IncomePaidFor.nextMonth
+      ? shiftIncomeMonthKey(month, -1)
+      : month;
+}
+
+/// The inverse of [incomeCreditMonthFor]: the budget month the credit that
+/// arrives in [creditMonth] counts for (the payday reminder's month and the
+/// Give it a job month on the credit date).
+String incomeCountsForMonth({
+  required LocalIncome income,
+  required String creditMonth,
+}) {
+  final next = shiftIncomeMonthKey(creditMonth, 1);
+  return incomeCreditMonthFor(income: income, month: next) == creditMonth
+      ? next
+      : creditMonth;
+}
+
+/// The `paidForFrom` to store when [income] is set to [next] in budget month
+/// [currentMonth] (`V3.10c` edge case "changing the option later"): past
+/// months keep the rule they had, the current month and later use [next].
+String? resolvePaidForFromOnChange({
+  required LocalIncome income,
+  required IncomePaidFor next,
+  required String currentMonth,
+}) {
+  final current = IncomePaidFor.fromWire(income.paidFor);
+  if (current == next) return income.paidForFrom;
+  final before = incomePaidForInMonth(
+    income: income,
+    month: shiftIncomeMonthKey(currentMonth, -1),
+  );
+  // Switched back within the same month: every month is [next] again.
+  return before == next ? null : currentMonth;
+}
+
+// =============================================================================
 // PURE READING RULES (`V3.3a` item 2)
 // =============================================================================
 
@@ -562,7 +658,14 @@ double? resolveIncomeAmountForMonth({
 @immutable
 class IncomeMonthResolution {
   final String incomeId;
+
+  /// The budget month this resolution is for.
   final String month;
+
+  /// The calendar month the credit arrives in (`V3.10c`): [month] for
+  /// `same_month` and one-time incomes, the month before for `next_month`.
+  /// Receipts, [scheduledDate] and [landedOn] belong to this month.
+  final String creditMonth;
   final IncomeMonthState state;
 
   /// Scheduled contractual amount from [LocalIncomeAmounts] for [month].
@@ -591,6 +694,7 @@ class IncomeMonthResolution {
   const IncomeMonthResolution({
     required this.incomeId,
     required this.month,
+    String? creditMonth,
     required this.state,
     this.scheduledAmount,
     this.effectiveAmount,
@@ -598,7 +702,7 @@ class IncomeMonthResolution {
     this.landedOn,
     this.isAutoLanded = false,
     this.receipt,
-  });
+  }) : creditMonth = creditMonth ?? month;
 
   const IncomeMonthResolution.inactive({
     required String incomeId,
@@ -614,12 +718,28 @@ class IncomeMonthResolution {
   bool get isExpected => state == IncomeMonthState.expected;
   bool get isSkipped => state == IncomeMonthState.skipped;
 
+  /// This resolution re-labelled for budget [budgetMonth] (`V3.10c`).
+  IncomeMonthResolution forBudgetMonth(String budgetMonth) =>
+      IncomeMonthResolution(
+        incomeId: incomeId,
+        month: budgetMonth,
+        creditMonth: creditMonth,
+        state: state,
+        scheduledAmount: scheduledAmount,
+        effectiveAmount: effectiveAmount,
+        scheduledDate: scheduledDate,
+        landedOn: landedOn,
+        isAutoLanded: isAutoLanded,
+        receipt: receipt,
+      );
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is IncomeMonthResolution &&
           incomeId == other.incomeId &&
           month == other.month &&
+          creditMonth == other.creditMonth &&
           state == other.state &&
           _sameIncomeAmount(scheduledAmount, other.scheduledAmount) &&
           _sameIncomeAmount(effectiveAmount, other.effectiveAmount) &&
@@ -632,6 +752,7 @@ class IncomeMonthResolution {
   int get hashCode => Object.hash(
         incomeId,
         month,
+        creditMonth,
         state,
         scheduledAmount == null ? null : _incomeAmountPaise(scheduledAmount!),
         effectiveAmount == null ? null : _incomeAmountPaise(effectiveAmount!),
@@ -665,7 +786,34 @@ class IncomeMonthResolution {
 /// - **One-time**: `expected` when `receivedOn > today` (in the future);
 ///   `landed` when `receivedOn <= today` (unless `markedHow == 'manual'`, in
 ///   which case it waits for a tick).
+///
+/// [month] is a **budget** month (`V3.10c`): the credit that counts for it is
+/// found with [incomeCreditMonthFor] and resolved by
+/// [resolveIncomeStatusForCreditMonth]. For `same_month` incomes (every
+/// income before v22) the two months are the same and nothing changes.
 IncomeMonthResolution resolveIncomeStatusForMonth({
+  required LocalIncome income,
+  required String month,
+  required DateTime today,
+  required Iterable<LocalIncomeAmount> amounts,
+  Iterable<LocalIncomeReceipt> receipts = const <LocalIncomeReceipt>[],
+}) {
+  final creditMonth = incomeCreditMonthFor(income: income, month: month);
+  final res = resolveIncomeStatusForCreditMonth(
+    income: income,
+    month: creditMonth,
+    today: today,
+    amounts: amounts,
+    receipts: receipts,
+  );
+  return creditMonth == month ? res : res.forBudgetMonth(month);
+}
+
+/// Resolves the credit of [income] that arrives in calendar [month] (the
+/// pre-v22 rule, unchanged): payday, `startsOn` / `stoppedOn`, the amount row
+/// and the receipt all read this calendar month. Bank pages, the payday
+/// countdown and Export use it, since they show money on the day it arrived.
+IncomeMonthResolution resolveIncomeStatusForCreditMonth({
   required LocalIncome income,
   required String month,
   required DateTime today,
@@ -1087,6 +1235,8 @@ class IncomeController {
     String? accountRef,
     bool accountRefCleared = false,
     String? goalRef,
+    IncomePaidFor? paidFor,
+    String? paidForFrom,
     required DateTime createdAtUtc,
     required String createdBy,
     required DateTime updatedAtUtc,
@@ -1115,6 +1265,11 @@ class IncomeController {
       'account_ref': accountRef,
       if (accountRef == null && accountRefCleared) 'account_ref_cleared': true,
       'goal_ref': goalRef,
+      // V3.10c (schema v22): which month a monthly credit counts for. Older
+      // phones ignore both keys; a payload without them keeps the stored
+      // value on the receiving phone.
+      if (paidFor != null) 'paid_for': paidFor.wireValue,
+      if (paidFor != null) 'paid_for_from': paidForFrom,
       'created_at': createdAtUtc.toIso8601String(),
       'created_by': createdBy,
       'updated_at': updatedAtUtc.toIso8601String(),
@@ -1140,6 +1295,7 @@ class IncomeController {
     IncomeVisibility visibility = IncomeVisibility.amount,
     String? note,
     String? accountRef,
+    IncomePaidFor paidFor = IncomePaidFor.sameMonth,
     DateTime? nowOverride,
   }) async {
     if (!amount.isFinite || amount <= 0) {
@@ -1200,6 +1356,7 @@ class IncomeController {
       homeId: homeId,
       name: cleanName,
       kind: IncomeKind.monthly,
+      paidFor: paidFor,
       category: cleanCategory,
       source: cleanSource,
       whoUserId: cleanWho,
@@ -1388,6 +1545,7 @@ class IncomeController {
     bool clearAccountRef = false,
     double? amount,
     String? newAmountFrom,
+    IncomePaidFor? paidFor,
     DateTime? nowOverride,
   }) async {
     final homeId = _requireHomeId();
@@ -1530,9 +1688,20 @@ class IncomeController {
         (accountRef != null && accountRef.trim().isEmpty) ||
         (existing.accountRef != null && nextAccountRef == null);
 
+    // V3.10c: a changed "Paid for" applies from this month on; past months
+    // keep the rule they were counted with.
+    final nextPaidFor = paidFor ?? IncomePaidFor.fromWire(existing.paidFor);
+    final nextPaidForFrom = resolvePaidForFromOnChange(
+      income: existing,
+      next: nextPaidFor,
+      currentMonth: formatIncomeMonthKey(nowOverride ?? clock.now()),
+    );
+
     final payload = _encodeIncomePayload(
       id: existing.id,
       goalRef: existing.goalRef,
+      paidFor: nextPaidFor,
+      paidForFrom: nextPaidForFrom,
       homeId: homeId,
       name: nextName,
       kind: IncomeKind.monthly,
@@ -1596,6 +1765,8 @@ class IncomeController {
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
           goalRef: existing.goalRef,
+          paidFor: IncomePaidFor.fromWire(existing.paidFor),
+          paidForFrom: existing.paidForFrom,
           homeId: existing.homeId,
           name: existing.name,
           kind: IncomeKind.monthly,
@@ -1751,6 +1922,8 @@ class IncomeController {
     final payload = _encodeIncomePayload(
       id: existing.id,
       goalRef: existing.goalRef,
+      paidFor: IncomePaidFor.fromWire(existing.paidFor),
+      paidForFrom: existing.paidForFrom,
       homeId: homeId,
       name: nextName,
       kind: IncomeKind.oneTime,
@@ -1807,6 +1980,8 @@ class IncomeController {
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
           goalRef: existing.goalRef,
+          paidFor: IncomePaidFor.fromWire(existing.paidFor),
+          paidForFrom: existing.paidForFrom,
           homeId: existing.homeId,
           name: existing.name,
           kind: IncomeKind.oneTime,
@@ -1884,6 +2059,8 @@ class IncomeController {
     final payload = _encodeIncomePayload(
       id: existing.id,
       goalRef: existing.goalRef,
+      paidFor: IncomePaidFor.fromWire(existing.paidFor),
+      paidForFrom: existing.paidForFrom,
       homeId: homeId,
       name: existing.name,
       kind: kind,
@@ -1923,6 +2100,8 @@ class IncomeController {
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
           goalRef: existing.goalRef,
+          paidFor: IncomePaidFor.fromWire(existing.paidFor),
+          paidForFrom: existing.paidForFrom,
           homeId: homeId,
           name: existing.name,
           kind: kind,
@@ -1991,6 +2170,8 @@ class IncomeController {
     final payload = _encodeIncomePayload(
       id: existing.id,
       goalRef: existing.goalRef,
+      paidFor: IncomePaidFor.fromWire(existing.paidFor),
+      paidForFrom: existing.paidForFrom,
       homeId: homeId,
       name: existing.name,
       kind: IncomeKind.monthly,
@@ -2029,6 +2210,8 @@ class IncomeController {
         final undoPayload = _encodeIncomePayload(
           id: existing.id,
           goalRef: existing.goalRef,
+          paidFor: IncomePaidFor.fromWire(existing.paidFor),
+          paidForFrom: existing.paidForFrom,
           homeId: homeId,
           name: existing.name,
           kind: IncomeKind.monthly,
@@ -2132,6 +2315,8 @@ class IncomeController {
         final restorePayload = _encodeIncomePayload(
           id: existing.id,
           goalRef: existing.goalRef,
+          paidFor: IncomePaidFor.fromWire(existing.paidFor),
+          paidForFrom: existing.paidForFrom,
           homeId: existing.homeId,
           name: existing.name,
           kind: kind,

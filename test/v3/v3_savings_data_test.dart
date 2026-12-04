@@ -1669,7 +1669,7 @@ void main() {
       // replays the previously ignored `saving_*` events so her phone catches up!
       final upgradedAncy = AppDatabase(schema18.newConnection());
       addTearDown(upgradedAncy.close);
-      expect(upgradedAncy.schemaVersion, 21);
+      expect(upgradedAncy.schemaVersion, 22);
       expect(await upgradedAncy.getSavingGoals('home_1'), isEmpty);
 
       final upgradedStore = LocalStateStoreImpl(upgradedAncy);
@@ -1769,7 +1769,7 @@ void main() {
         db: sourceDb,
         keyStore: sourceKeys,
       ).export();
-      expect(exported['schemaVersion'], 21);
+      expect(exported['schemaVersion'], 22);
 
       final kek = await BackupCrypto.deriveKey(passphrase, fastKdf);
       final sealed = BackupCrypto.seal(

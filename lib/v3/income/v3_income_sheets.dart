@@ -59,6 +59,9 @@ class V3AddIncomeDraft {
   final IncomeVisibility visibility;
   final String note;
 
+  /// `"PAID FOR"` (`V3.10c`, monthly only).
+  final IncomePaidFor paidFor;
+
   const V3AddIncomeDraft({
     this.name = '',
     this.category,
@@ -72,6 +75,7 @@ class V3AddIncomeDraft {
     this.receivedOn,
     this.visibility = IncomeVisibility.amount,
     this.note = '',
+    this.paidFor = IncomePaidFor.sameMonth,
   });
 }
 
@@ -387,6 +391,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 
   late int _dayOfMonth;
   late IncomeMarkedHow _markedHow;
+  IncomePaidFor _paidFor = IncomePaidFor.sameMonth;
   String? _accountRef;
   String? _initialAccountRef;
   late V3IncomeWhose _whose;
@@ -424,6 +429,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 
     _dayOfMonth = draft?.dayOfMonth ?? 1;
     _markedHow = draft?.markedHow ?? IncomeMarkedHow.auto;
+    _paidFor = draft?.paidFor ?? IncomePaidFor.sameMonth;
     final draftAcc = draft?.accountRef?.trim();
     _accountRef = (draftAcc != null && draftAcc.isNotEmpty) ? draftAcc : null;
     _initialAccountRef = _accountRef;
@@ -471,6 +477,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
     }
     if (_noteDraft.trim() != (draft?.note.trim() ?? '')) return true;
     if (_accountRef != _initialAccountRef) return true;
+    if (_paidFor != (draft?.paidFor ?? IncomePaidFor.sameMonth)) return true;
     if (_putAsideGoalId != null) return true;
     if (_customCategoryTyping.trim().isNotEmpty) return true;
     if (_localCustomCategories.isNotEmpty) return true;
@@ -671,6 +678,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
           startsOn: formatIncomeDateKey(_effectiveStartsOn(today)),
           visibility: _visibility,
           accountRef: _accountRef,
+          paidFor: _paidFor,
           note: cleanNote.isNotEmpty ? cleanNote : null,
           nowOverride: today,
         );
@@ -847,6 +855,12 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
               label: 'Comes in on',
               valueText: formatIncomeComesInOnLabel(_dayOfMonth),
               onTap: () => _openDayOfMonthPicker(today),
+            ),
+            const SizedBox(height: V3Space.md),
+            V3IncomePaidForRow(
+              value: _paidFor,
+              payday: _effectiveStartsOn(today),
+              onChanged: (v) => setState(() => _paidFor = v),
             ),
             const SizedBox(height: V3Space.md),
             Text(
@@ -1236,6 +1250,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
   late int _dayOfMonth;
   late IncomeMarkedHow _markedHow;
+  late IncomePaidFor _paidFor;
   String? _accountRef;
   String? _initialAccountRef;
   V3IncomeWhose? _whoseOverride;
@@ -1281,6 +1296,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
     _dayOfMonth = widget.income.dayOfMonth ?? 1;
     _markedHow = IncomeMarkedHow.fromWire(widget.income.markedHow);
+    _paidFor = IncomePaidFor.fromWire(widget.income.paidFor);
     final rawAcc = widget.income.accountRef?.trim();
     _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
     _initialAccountRef = _accountRef;
@@ -1369,6 +1385,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
       return true;
     }
     if (_accountRef != _initialAccountRef) return true;
+    if (_paidFor != IncomePaidFor.fromWire(widget.income.paidFor)) return true;
     if ((_whoseOverride ?? initialWhose) != initialWhose) return true;
     if (_customNewAmountFrom != null &&
         incomeCalendarDateUtc(_customNewAmountFrom!) !=
@@ -1508,6 +1525,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
                 clearNote: cleanNote.isEmpty && widget.income.note != null,
                 amount: amt,
                 newAmountFrom: effectiveFromKey,
+                paidFor: _paidFor,
                 nowOverride: today,
               );
 
@@ -1705,6 +1723,15 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             label: 'Comes in on',
             valueText: formatIncomeComesInOnLabel(_dayOfMonth),
             onTap: () => _openDayOfMonthPicker(today),
+          ),
+          const SizedBox(height: V3Space.md),
+          V3IncomePaidForRow(
+            value: _paidFor,
+            payday: computeNextPaydayOnOrAfterToday(
+              today: today,
+              dayOfMonth: _dayOfMonth,
+            ),
+            onChanged: (v) => setState(() => _paidFor = v),
           ),
           const SizedBox(height: V3Space.md),
           Text(
@@ -2482,6 +2509,92 @@ class _V3RaiseSwitch extends StatelessWidget {
           color: on ? V3Colors.paper : V3Colors.midMark,
           shape: BoxShape.circle,
         ),
+      ),
+    );
+  }
+}
+
+/// `"PAID FOR"` row on the Add and Edit income sheets for a monthly income
+/// (`V3.10c`): two chips and a helper line that follows the pay day and the
+/// choice. Read by a screen reader as one control that switches the choice.
+///
+/// NO-FRAME: "Paid for" row on the income sheet, built from the
+/// `HOW IT'S MARKED` chip pattern. Wording ("Paid for", "The same month",
+/// "The month after", "Pay day 28 Nov, paid for December.") for Ancy.
+class V3IncomePaidForRow extends StatelessWidget {
+  static const ValueKey<String> rowKey =
+      ValueKey<String>('v3_income_paid_for_row');
+  static const ValueKey<String> sameMonthChipKey =
+      ValueKey<String>('v3_income_paid_for_same_month');
+  static const ValueKey<String> nextMonthChipKey =
+      ValueKey<String>('v3_income_paid_for_next_month');
+  static const ValueKey<String> helperLineKey =
+      ValueKey<String>('v3_income_paid_for_helper');
+
+  final IncomePaidFor value;
+
+  /// The next pay day the helper line describes.
+  final DateTime payday;
+  final ValueChanged<IncomePaidFor> onChanged;
+
+  const V3IncomePaidForRow({
+    super.key,
+    required this.value,
+    required this.payday,
+    required this.onChanged,
+  });
+
+  static String labelFor(IncomePaidFor v) =>
+      v == IncomePaidFor.nextMonth ? 'The month after' : 'The same month';
+
+  @override
+  Widget build(BuildContext context) {
+    final helper = formatPaidForHelperLine(payday: payday, paidFor: value);
+    return Semantics(
+      key: rowKey,
+      container: true,
+      button: true,
+      label: 'Paid for',
+      value: '${labelFor(value)}. $helper',
+      hint: 'Switch to ${labelFor(value.other).toLowerCase()}',
+      onTap: () => onChanged(value.other),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PAID FOR',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            runSpacing: 0.0,
+            children: [
+              V3Chip(
+                key: sameMonthChipKey,
+                label: labelFor(IncomePaidFor.sameMonth),
+                selected: value == IncomePaidFor.sameMonth,
+                onSelected: (_) => onChanged(IncomePaidFor.sameMonth),
+              ),
+              V3Chip(
+                key: nextMonthChipKey,
+                label: labelFor(IncomePaidFor.nextMonth),
+                selected: value == IncomePaidFor.nextMonth,
+                onSelected: (_) => onChanged(IncomePaidFor.nextMonth),
+              ),
+            ],
+          ),
+          V3InlineMonoText(
+            key: helperLineKey,
+            text: helper,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.graphite,
+            ),
+          ),
+        ],
       ),
     );
   }

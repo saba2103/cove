@@ -193,3 +193,17 @@ Three tables power household monthly salaries and one-time incomes:
 - **Calm Notifications (`lib/features/notifications/`)**:
   - `'month_report_ready'`: `"<Month>'s report is ready. Ten minutes, both of you."` (`NotificationModule.home`, delivered to **both** people on the 1st).
   - `'payday_give_it_a_job'`: `"Payday! Give ₹<compact> a job."` (`NotificationModule.home`, delivered to **both** people on payday **only** when `shouldSendPaydayGiveItAJobNotification(hasGoals: ..., noJobYetAmount: ...)` is `true`). Both schedule through `NotificationPipeline.scheduleLocalReminder` with `CoveTokens.light.accentFill` (calm terracotta, no red).
+
+## 13. Paid for the same month or the month after (`V3.10c`, schema v22)
+
+**Decision (Saba, finding 4).** The pay day is the day the money arrives. A monthly income also says which month's budget it belongs to: `same_month` (default, the behaviour before v22) or `next_month` (the credit on the pay day of month M counts for M+1). One-time incomes always count for the month they arrive in.
+
+**One rule.** `incomeCreditMonthFor(income, month)` maps a budget month to the calendar month whose credit counts for it. `resolveIncomeStatusForMonth` takes a budget month and calls it, so everything built on `computeMonthIncomeFigures` (Income, Money, Home, pay plan, Give it a job, savings, loans, bills, budget setup, reports, the next-month suggestion) follows without its own copy. Anything that shows money on the day it arrived (bank pages, payday countdown, Export) uses `resolveIncomeStatusForCreditMonth`, the unchanged pre-v22 resolver.
+
+**Credit-month facts.** Pay day, `startsOn`, `stoppedOn`, the amount row (`effectiveFrom`) and the receipt row all belong to the credit month. A salary started 15 Nov with pay day 28 and `next_month` first counts for December; one stopped 10 Dec keeps December (28 Nov) and has no January. The 31 rule clamps in the credit month (March counts 28 Feb).
+
+**Changing it later.** `paid_for_from` is the first budget month the stored value applies to; earlier months use the other value. Editing the choice sets it to the current month, so past months never change. Switching same to next in December counts the 28 Nov salary in both November (history, as it was) and December. Switching back within the same month clears it. Only the latest change is remembered: a second change in a later month moves `paid_for_from` and months before the first change then read with the other value (accepted; rare).
+
+**Sync and older phones.** `paid_for` / `paid_for_from` ride on `income_created` / `income_updated`. A payload without them keeps the stored values, so a v21 phone editing a salary does not reset it. A v21 phone ignores both keys and keeps counting the salary in the month it arrives until it updates.
+
+**Words (NO-FRAME, for Ancy).** Row "PAID FOR" with "The same month" / "The month after"; helper "Pay day 28 Dec, paid for January."; Income page line "Paid for the month after"; reminder "Payday! Give ₹1.6L a job for January.".

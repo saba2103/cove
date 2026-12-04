@@ -958,21 +958,47 @@ class _V3IncomeMonthRow extends StatelessWidget {
         ),
       ),
       subLine: item.subtitleLabel,
-      subLineWidget: V3InlineMonoText(
-        text: item.subtitleLabel,
-        proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        monoStyle: V3Text.monoRow.copyWith(
-          fontWeight: FontWeight.w400,
-          color: V3Colors.graphite,
+      subLineWidget: _withPaidForLine(
+        V3InlineMonoText(
+          text: item.subtitleLabel,
+          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoRow.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
         ),
+        item.paidForLabel,
       ),
       trailing: trailing,
       showSeparator: showSeparator,
       onTap: onTap,
-      semanticLabel: '${item.titleLabel}, ${item.subtitleLabel}, $spokenAmount',
+      semanticLabel: [
+        item.titleLabel,
+        item.subtitleLabel,
+        if (item.paidForLabel != null) item.paidForLabel!,
+        spokenAmount,
+      ].join(', '),
       excludeSemanticsWhenLabeled: true,
     );
   }
+}
+
+/// Adds the small `"Paid for the month after"` line under a salary's pay day
+/// line (`V3.10c`). NO-FRAME: Income page "Paid for" line; wording for Ancy.
+Widget _withPaidForLine(Widget subLine, String? paidForLabel) {
+  if (paidForLabel == null) return subLine;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      subLine,
+      Text(
+        paidForLabel,
+        key: const ValueKey<String>('v3_income_row_paid_for'),
+        style: V3Text.small.copyWith(color: V3Colors.graphite),
+      ),
+    ],
+  );
 }
 
 /// `"WHERE THE PAY GOES"` pay-plan staircase and gated actions

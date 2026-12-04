@@ -1714,6 +1714,28 @@ class LocalStateStoreImpl implements LocalStateStore {
                 ? payload['goal_ref'] as String?
                 : existingInc?.goalRef;
 
+            // V3.10c (schema v22): a payload without `paid_for` (an older
+            // phone) keeps what this phone has; one-time is always same month.
+            final String resolvedPaidFor;
+            final String? resolvedPaidForFrom;
+            if (resolvedKind != IncomeKind.monthly) {
+              resolvedPaidFor = IncomePaidFor.sameMonth.wireValue;
+              resolvedPaidForFrom = null;
+            } else if (payload.containsKey('paid_for')) {
+              resolvedPaidFor = IncomePaidFor.fromWire(
+                payload['paid_for'] as String?,
+              ).wireValue;
+              final rawFrom = payload['paid_for_from'];
+              resolvedPaidForFrom =
+                  rawFrom is String && isValidIncomeMonthKey(rawFrom)
+                      ? rawFrom
+                      : null;
+            } else {
+              resolvedPaidFor = existingInc?.paidFor ??
+                  IncomePaidFor.sameMonth.wireValue;
+              resolvedPaidForFrom = existingInc?.paidForFrom;
+            }
+
             await db.into(db.localIncomes).insertOnConflictUpdate(
                   LocalIncomesCompanion.insert(
                     id: incId,
@@ -1732,6 +1754,8 @@ class LocalStateStoreImpl implements LocalStateStore {
                     note: Value(cleanNote),
                     accountRef: Value(rawAccountRef),
                     goalRef: Value(rawGoalRef),
+                    paidFor: Value(resolvedPaidFor),
+                    paidForFrom: Value(resolvedPaidForFrom),
                     createdAt: createdAt,
                     createdBy: createdBy,
                     updatedAt: updatedAt,

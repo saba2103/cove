@@ -675,6 +675,14 @@ class LocalIncomes extends Table {
       text().nullable()(); // Phase 5 (`V3.5a`, schema v18): LocalAccounts.id
   TextColumn get goalRef =>
       text().nullable()(); // V3.6i: LocalSavingGoals.id ("Put some aside")
+  // V3.10c (schema v22): which month's budget a monthly credit counts for.
+  // 'same_month' (the month it arrives in) | 'next_month' (the month after).
+  // Nullable so older rows and fixtures read as 'same_month'.
+  TextColumn get paidFor =>
+      text().nullable().withDefault(const Constant('same_month'))();
+  // V3.10c: first budget month ('YYYY-MM') `paidFor` applies to; earlier
+  // months use the other value. Null means every month.
+  TextColumn get paidForFrom => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get createdBy => text()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -1213,7 +1221,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 21;
+  static const int currentSchemaVersion = 22;
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -1530,6 +1538,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 21 && to >= 21) {
             await _migrateToV21(m);
           }
+          if (from < 22 && to >= 22) {
+            await _migrateToV22(m);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
@@ -1714,6 +1725,21 @@ class AppDatabase extends _$AppDatabase {
   /// Additive schema v21 migration (`V3.8a`): to-do estimates and order, Mood
   /// and Documents tables, the order back-fills and the default folders. Every
   /// step checks before it adds, so a second run changes nothing.
+  /// Additive schema v22 migration (`V3.10c`): when a salary counts. Every
+  /// existing income gets `paid_for = 'same_month'` from the column default,
+  /// so its numbers stay exactly as they were. Safe to run twice.
+  Future<void> _migrateToV22(Migrator m) async {
+    final rows = await customSelect(
+      "PRAGMA table_info('local_incomes');",
+    ).get();
+    final existing = rows.map((r) => r.data['name']?.toString()).toSet();
+    for (final col in [localIncomes.paidFor, localIncomes.paidForFrom]) {
+      if (!existing.contains(col.$name)) {
+        await m.addColumn(localIncomes, col);
+      }
+    }
+  }
+
   Future<void> _migrateToV21(Migrator m) async {
     Future<void> addColumnsIfMissing(
       TableInfo<Table, Object?> table,

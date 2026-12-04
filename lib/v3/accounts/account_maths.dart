@@ -1641,7 +1641,8 @@ BankMonthAutoDebitsSummary computeBankAutoDebitsForMonth({
     if (inc.accountRef != account.id) continue;
 
     if (incomeAmounts != null) {
-      final res = resolveIncomeStatusForMonth(
+      // Money lands on the day it arrives (`V3.10c`): calendar month as-is.
+      final res = resolveIncomeStatusForCreditMonth(
         income: inc,
         month: month,
         today: todayDate,

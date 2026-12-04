@@ -483,3 +483,17 @@ String formatDayOfMonthPickerCaption({
   );
   return 'Repeats on the ${formatIncomeOrdinal(clamped)}. Next one is $nextLabel.';
 }
+
+/// Helper line under the `"Paid for"` row (`V3.10c`, NO-FRAME wording for
+/// Ancy): `"Pay day 28 Nov, paid for December."` for the [payday] credit.
+/// A December credit paid for the month after names January.
+String formatPaidForHelperLine({
+  required DateTime payday,
+  required IncomePaidFor paidFor,
+}) {
+  final forMonth = paidFor == IncomePaidFor.nextMonth
+      ? DateTime.utc(payday.year, payday.month + 1, 1).month
+      : payday.month;
+  return 'Pay day ${payday.day} ${shortSpendMonthName(payday.month)}, '
+      'paid for ${fullSpendMonthName(forMonth)}.';
+}
