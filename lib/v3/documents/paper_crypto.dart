@@ -13,7 +13,7 @@ class PaperFileDamagedException implements Exception {
   String toString() => 'The file is damaged.';
 }
 
-/// AES-256-GCM for paper files and backed-up mood attachments (`V3.8g`).
+/// AES-256-GCM for paper files and Mood attachments (`V3.8g`, `V3.9e`).
 ///
 /// Layout of a sealed file: `CVF1` (4 bytes), nonce (12), ciphertext + tag.
 /// The key is never the home key itself: it is HKDF-SHA256 of the home key
@@ -37,6 +37,16 @@ abstract final class PaperCrypto {
     final out = Uint8List(BackupCrypto.keyLength);
     hkdf.deriveKey(null, 0, out, 0);
     return out;
+  }
+
+  /// True when [bytes] start like a sealed file (`CVF1`). A JPEG, PNG, PDF
+  /// or M4A never does, so a plain Mood file is told apart from a sealed one.
+  static bool isSealed(List<int> bytes) {
+    if (bytes.length < overhead) return false;
+    for (var i = 0; i < _magic.length; i++) {
+      if (bytes[i] != _magic[i]) return false;
+    }
+    return true;
   }
 
   /// Seals [plain] with a random nonce, or with [nonce] when given.

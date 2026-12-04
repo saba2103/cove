@@ -10,6 +10,7 @@ import '../../sync/key_management/home_key_store.dart';
 import '../../v3/more/more_files.dart';
 import 'backup_crypto.dart';
 import 'backup_files.dart';
+import '../../v3/more/mood/mood_files.dart' show MoodFileVault;
 
 /// Summary of what a snapshot contains, shown before confirming a restore.
 class BackupSnapshotSummary {
@@ -211,6 +212,11 @@ class BackupSnapshotService {
     // Raw statements bypass Drift's change tracking; wake every stream query.
     db.markTablesUpdated(db.allTables);
 
+    final homeKeys = (payload['homeKeys'] as Map?)?.cast<String, dynamic>() ?? const {};
+    for (final entry in homeKeys.entries) {
+      await keyStore.saveKey(entry.key, base64Decode(entry.value as String));
+    }
+
     // An old v21 payload (`V3.8a`, before `V3.8g`) carries the files inline.
     final inline = (payload['files'] as Map?)?.cast<String, dynamic>() ?? const {};
     if (inline.isNotEmpty) {
@@ -223,12 +229,9 @@ class BackupSnapshotService {
           await file.parent.create(recursive: true);
           await file.writeAsBytes(base64Decode(entry.value as String), flush: true);
         }
+        // Its Mood files were plain; seal them now (`V3.9e`).
+        await MoodFileVault(keyStore: keyStore, root: filesRoot).migrate(db);
       }
-    }
-
-    final homeKeys = (payload['homeKeys'] as Map?)?.cast<String, dynamic>() ?? const {};
-    for (final entry in homeKeys.entries) {
-      await keyStore.saveKey(entry.key, base64Decode(entry.value as String));
     }
 
     final prefs = (payload['prefs'] as Map?)?.cast<String, dynamic>() ?? const {};

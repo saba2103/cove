@@ -14,6 +14,9 @@ import '../../sync/db/app_database.dart';
 import '../../v3/documents/documents_providers.dart'
     show v3PaperFilesRootProvider;
 import '../../v3/more/more_files.dart' show MoreFilesRoot;
+import '../../core/storage/app_file_stores.dart';
+import '../../v3/home/v3_home_photo_controller.dart'
+    show V3HomePhotoNotifier, v3HomePhotoProvider;
 
 class DeleteDataDialog extends ConsumerStatefulWidget {
   const DeleteDataDialog({super.key});
@@ -147,11 +150,13 @@ class _DeleteDataDialogState extends ConsumerState<DeleteDataDialog> {
 /// active home, then signs out. Shared by [DeleteDataDialog] (v2) and the v3
 /// Delete everything sheet.
 Future<void> purgeAllLocalData(WidgetRef ref) async {
-  // 1. Every table and every paper file and mood photo or voice note.
+  // 1. Every table and every file the app wrote (V3.9e).
   await wipeThisPhoneData(
     ref.read(appDatabaseProvider),
     ref.read(v3PaperFilesRootProvider),
+    roots: ref.read(appFileRootsProvider),
   );
+  ref.invalidate(v3HomePhotoProvider);
 
   // 2. Wipe secure storage keys
   try {
@@ -166,14 +171,32 @@ Future<void> purgeAllLocalData(WidgetRef ref) async {
   await ref.read(authProvider.notifier).signOut();
 }
 
-/// Empties every table on this phone (v2 and every v3 table, `V3.8j`) and
-/// deletes the private folder of paper files and mood attachments. Never
-/// touches the relay or the partner's phone.
-Future<void> wipeThisPhoneData(AppDatabase db, MoreFilesRoot root) async {
+/// Empties every table on this phone (v2 and every v3 table, `V3.8j`), then
+/// deletes every file the app wrote (`V3.9e`): the private folder of paper
+/// files and Mood attachments, Home and goal photos, the Mood playback and
+/// recorder scratch files, picker copies, and everything else in the
+/// documents, support, cache, temp and external folders. The database file
+/// stays open and empty. Never touches the relay or the partner's phone.
+Future<void> wipeThisPhoneData(
+  AppDatabase db,
+  MoreFilesRoot root, {
+  AppFileRoots roots = defaultAppFileRoots,
+}) async {
   for (final table in db.allTables) {
     try {
       await db.delete(table).go();
     } catch (_) {}
   }
+  // Deleted rows can linger in free pages and the journal; rewrite the file.
+  try {
+    await db.customStatement('VACUUM');
+    await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+  } catch (_) {}
   await wipeMoreFiles(root);
+  await wipePhotoPrefs();
+  V3HomePhotoNotifier.cachedPaths.clear();
+  await wipeAppFiles(roots);
 }
+
+/// Every folder root the app writes to (tests point it at a temp folder).
+final appFileRootsProvider = Provider<AppFileRoots>((ref) => defaultAppFileRoots);

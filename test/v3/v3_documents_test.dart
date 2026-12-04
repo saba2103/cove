@@ -1020,7 +1020,10 @@ void main() {
           }
         }
       }
-      expect(await moreFileAt(root, 'mood/m1/a1.jpg').readAsBytes(),
+      // V3.9e: the Mood photo comes back sealed and opens to the original.
+      final back = await moreFileAt(root, 'mood/m1/a1.jpg').readAsBytes();
+      expect(PaperCrypto.isSealed(back), isTrue);
+      expect(PaperCrypto.open(PaperCrypto.fileKey((await newKeys.getKey(_home))!), back),
           await moreFileAt(p.root, 'mood/m1/a1.jpg').readAsBytes());
       // On Ancy's phone a shared paper's file is on the other phone.
       final car = restoredPapers.singleWhere((x) => x.name == 'Car insurance');
@@ -1049,8 +1052,16 @@ void main() {
       final root = await Directory.systemTemp.createTemp('cove_docs_inline_');
       addTearDown(() => root.delete(recursive: true));
       await BackupSnapshotService(db: db, keyStore: HomeKeyStore(), filesRoot: () async => root).restore(opened);
+      final restoredKey = PaperCrypto.fileKey((await HomeKeyStore().getKey(_home))!);
       for (final path in inline.keys) {
-        expect(await moreFileAt(root, path).readAsBytes(), base64Decode(inline[path]!), reason: path);
+        final back = await moreFileAt(root, path).readAsBytes();
+        if (path.startsWith('mood/')) {
+          // V3.9e: an inline Mood file is sealed as it comes back.
+          expect(PaperCrypto.isSealed(back), isTrue, reason: path);
+          expect(PaperCrypto.open(restoredKey, back), base64Decode(inline[path]!), reason: path);
+        } else {
+          expect(back, base64Decode(inline[path]!), reason: path);
+        }
       }
       final store = PaperFileStore(db: db, keyStore: HomeKeyStore(), root: () async => root);
       final f = (await db.select(db.localPaperFiles).get()).first;

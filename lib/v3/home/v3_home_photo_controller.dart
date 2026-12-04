@@ -4,17 +4,16 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-// ignore: depend_on_referenced_packages
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/storage/app_file_stores.dart' show appDocumentsDirectory;
 import '../../sync/providers/active_home_provider.dart';
 
 /// Abstraction over `image_picker` so widget and unit tests can supply a
 /// deterministic local [XFile] without touching platform channels.
 typedef V3PhotoPickerFn = Future<XFile?> Function();
 
-/// Abstraction over `getApplicationDocumentsDirectory` for deterministic tests.
+/// Abstraction over `appDocumentsDirectory` for deterministic tests.
 typedef V3DocumentsDirectoryResolver = Future<Directory> Function();
 
 /// Default `image_picker` gallery picker (`ImageSource.gallery`).
@@ -30,9 +29,9 @@ final v3PhotoPickerProvider = Provider<V3PhotoPickerFn>((ref) {
   };
 });
 
-/// Default application documents directory resolver (`path_provider`).
+/// Default application documents directory resolver.
 final v3PhotoDocumentsDirProvider = Provider<V3DocumentsDirectoryResolver>((ref) {
-  return getApplicationDocumentsDirectory;
+  return appDocumentsDirectory;
 });
 
 /// Device-local state for the Home `Photo` widget (`V3.1d`).

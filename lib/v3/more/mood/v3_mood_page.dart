@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
@@ -29,6 +29,7 @@ import '../more_files.dart';
 import '../more_writer.dart';
 import '../v3_todo_page.dart' show V3StepCard;
 import 'mood_data.dart';
+import 'mood_files.dart';
 import 'mood_insights.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
@@ -132,6 +133,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   late final MoreWriter _writer = ref.read(v3MoodWriterProvider);
   late final V3MoodMedia _media = ref.read(v3MoodMediaProvider);
   late final MoreFilesRoot _filesRoot = ref.read(v3MoodFilesRootProvider);
+  late final MoodFileVault _vault;
 
   MoodDraft? _draft;
   DateTime? _createdAt;
@@ -152,7 +154,9 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   @override
   void initState() {
     super.initState();
+    _vault = ref.read(v3MoodFileVaultProvider);
     _playDone = _media.playbackDone.listen((_) {
+      unawaited(_vault.clearPlayback());
       if (mounted) setState(() => _playing = null);
     });
   }
@@ -164,14 +168,22 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       _save(rebuild: false);
     }
     unawaited(_playDone?.cancel());
-    if (_playing != null) unawaited(_media.stopPlaying());
-    unawaited(_cleanRemoved());
+    unawaited(_closeFiles(stop: _playing != null));
     _scroll.dispose();
     _line.dispose();
     for (final c in _goods) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Stops playback and removes its decrypted copy, then the removed files.
+  Future<void> _closeFiles({required bool stop}) async {
+    try {
+      if (stop) await _media.stopPlaying();
+    } catch (_) {}
+    await _vault.clearPlayback();
+    await _cleanRemoved();
   }
 
   Future<void> _cleanRemoved() async {
@@ -290,18 +302,17 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       bytes = null;
     }
     if (bytes == null || !mounted) return;
-    final root = await _filesRoot();
+    final home = _homeId;
     final entryId = await _ensureEntry();
-    if (root == null || entryId == null) return;
+    if (home == null || entryId == null) return;
     final db = ref.read(appDatabaseProvider);
     final old = await (db.select(
       db.localMoodAttachments,
     )..where((t) => t.entryId.equals(entryId) & t.kind.equals('photo'))).get();
     final id = generateCoveUuid();
-    final rel = 'mood/$entryId/$id.jpg';
-    final file = moreFileAt(root, rel);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(bytes, flush: true);
+    final rel = 'mood/$entryId/$id.enc';
+    // Sealed before it touches the disk; with no key nothing is kept.
+    if (!await _vault.write(homeId: home, rel: rel, bytes: bytes)) return;
     await db.transaction(() async {
       for (final o in old) {
         _removed[o.id] = o;
@@ -324,26 +335,28 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   }
 
   Future<void> _addVoice() async {
-    final root = await _filesRoot();
-    if (root == null || !mounted) return;
     final me = _viewerId;
     final key = _dateKey;
-    if (me == null || key == null) return;
+    final home = _homeId;
+    if (me == null || key == null || home == null) return;
     final entryId = moodEntryId(me, key);
     final id = generateCoveUuid();
-    final rel = 'mood/$entryId/$id.m4a';
-    final file = moreFileAt(root, rel);
-    await file.parent.create(recursive: true);
-    if (!mounted) return;
+    final rel = 'mood/$entryId/$id.enc';
+    // The recorder writes to a scratch file; only the sealed copy is kept.
+    final raw = await _vault.recorderFile(id);
+    if (raw == null || !mounted) return;
     final done = await V3MoodVoiceSheet.show(
       context,
       media: _media,
-      path: file.path,
+      path: raw.path,
     );
     if (done != true || !mounted) {
       try {
-        if (await file.exists()) await file.delete();
+        if (await raw.exists()) await raw.delete();
       } catch (_) {}
+      return;
+    }
+    if (!await _vault.keepRecording(recorded: raw, homeId: home, rel: rel)) {
       return;
     }
     await _ensureEntry();
@@ -377,6 +390,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     if (_playing == a.id) {
       await _media.stopPlaying();
       _playing = null;
+      await _vault.clearPlayback();
     }
     _removed[a.id] = a;
     await (db.delete(
@@ -395,15 +409,22 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   Future<void> _togglePlay(LocalMoodAttachment a) async {
     if (_playing == a.id) {
       await _media.stopPlaying();
+      await _vault.clearPlayback();
       if (mounted) setState(() => _playing = null);
       return;
     }
-    final root = await _filesRoot();
-    final rel = safeMoreRelativePath(a.localPath);
-    if (root == null || rel == null) return;
+    final home = _homeId;
+    if (home == null) return;
     setState(() => _playing = a.id);
     try {
-      await _media.play(moreFileAt(root, rel).path);
+      await _media.stopPlaying();
+      await _vault.clearPlayback();
+      final copy = await _vault.playbackCopy(homeId: home, rel: a.localPath);
+      if (copy == null || !mounted || _playing != a.id) {
+        if (mounted && _playing == a.id) setState(() => _playing = null);
+        return;
+      }
+      await _media.play(copy.path);
     } catch (_) {
       if (mounted) setState(() => _playing = null);
     }
@@ -1067,7 +1088,11 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
               Semantics(
                 image: true,
                 label: 'Photo',
-                child: _Thumb(attachment: photo, root: _filesRoot),
+                child: _Thumb(
+                  attachment: photo,
+                  vault: _vault,
+                  homeId: _homeId ?? '',
+                ),
               ),
               if (!readOnly)
                 _iconButton(
@@ -1183,17 +1208,43 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   }
 }
 
-class _Thumb extends StatelessWidget {
+class _Thumb extends StatefulWidget {
   final LocalMoodAttachment attachment;
-  final MoreFilesRoot root;
-  const _Thumb({required this.attachment, required this.root});
+  final MoodFileVault vault;
+  final String homeId;
+  const _Thumb({
+    required this.attachment,
+    required this.vault,
+    required this.homeId,
+  });
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Directory?>(
-    future: root(),
+  State<_Thumb> createState() => _ThumbState();
+}
+
+/// Decrypts the photo into memory once per attachment; never to disk.
+class _ThumbState extends State<_Thumb> {
+  late Future<Uint8List?> _bytes = _load();
+
+  Future<Uint8List?> _load() => widget.vault.read(
+    homeId: widget.homeId,
+    rel: widget.attachment.localPath,
+  );
+
+  @override
+  void didUpdateWidget(_Thumb old) {
+    super.didUpdateWidget(old);
+    if (old.attachment.id != widget.attachment.id ||
+        old.attachment.localPath != widget.attachment.localPath) {
+      _bytes = _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+    future: _bytes,
     builder: (context, snap) {
-      final dir = snap.data;
-      final rel = safeMoreRelativePath(attachment.localPath);
+      final bytes = snap.data;
       final size = V3Size.minTapTarget;
       final placeholder = Container(
         width: size,
@@ -1211,12 +1262,12 @@ class _Thumb extends StatelessWidget {
           excludeFromSemantics: true,
         ),
       );
-      if (dir == null || rel == null) return placeholder;
+      if (bytes == null) return placeholder;
       return CoveShape.clip(
         V3Radius.iconPlate,
         smoothing: V3Radius.smoothing,
-        Image.file(
-          moreFileAt(dir, rel),
+        Image.memory(
+          bytes,
           width: size,
           height: size,
           fit: BoxFit.cover,

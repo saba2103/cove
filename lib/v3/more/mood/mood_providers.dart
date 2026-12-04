@@ -18,6 +18,7 @@ import '../more_files.dart';
 import '../more_page_providers.dart';
 import '../more_writer.dart';
 import 'mood_data.dart';
+import 'mood_files.dart';
 import 'mood_insights.dart';
 
 /// The viewer and their partner, for Mood (`V3.8e`).
@@ -149,6 +150,33 @@ final v3MoodWriterProvider = Provider<MoreWriter>((ref) {
 final v3MoodFilesRootProvider = Provider<MoreFilesRoot>(
   (ref) => defaultMoreFilesRoot,
 );
+
+/// The scratch folder for playback and the recorder (tests use a temp one).
+final v3MoodScratchRootProvider = Provider<MoodScratchRoot>(
+  (ref) => defaultMoodScratchRoot,
+);
+
+/// Sealed Mood photos and voice notes (`V3.9e`).
+final v3MoodFileVaultProvider = Provider<MoodFileVault>(
+  (ref) => MoodFileVault(
+    keyStore: ref.watch(homeKeyStoreProvider),
+    root: ref.watch(v3MoodFilesRootProvider),
+    scratch: ref.watch(v3MoodScratchRootProvider),
+  ),
+);
+
+/// App start and resume: removes any decrypted scratch file left behind,
+/// then seals Mood attachments that are still plain. Never throws.
+Future<void> tidyMoodFiles(
+  MoodFileVault vault,
+  AppDatabase db, {
+  bool clearScratch = true,
+}) async {
+  try {
+    if (clearScratch) await vault.clearScratch();
+    await vault.migrate(db);
+  } catch (_) {}
+}
 
 /// The phone's camera, photos, microphone and speaker, behind one seam so the
 /// tests never touch a plugin. Permissions are asked by the plugins on first

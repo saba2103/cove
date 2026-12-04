@@ -7,7 +7,7 @@ import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 // ignore: depend_on_referenced_packages
-import 'package:path_provider/path_provider.dart';
+import '../../core/storage/app_file_stores.dart' show appDocumentsDirectory;
 // ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart' show OpenMode, sqlite3;
 
@@ -1172,7 +1172,7 @@ class AppDatabase extends _$AppDatabase {
           (resolveFile != null
               ? await resolveFile()
               : File(
-                  '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}cove_db.sqlite',
+                  '${(await appDocumentsDirectory()).path}${Platform.pathSeparator}cove_db.sqlite',
                 ));
       if (!targetFile.existsSync()) {
         targetFile.parent.createSync(recursive: true);
@@ -1231,7 +1231,7 @@ class AppDatabase extends _$AppDatabase {
         (resolveFile != null
             ? await resolveFile()
             : File(
-                '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}cove_db.sqlite',
+                '${(await appDocumentsDirectory()).path}${Platform.pathSeparator}cove_db.sqlite',
               ));
     if (!targetFile.existsSync()) {
       return null;
@@ -1282,7 +1282,7 @@ class AppDatabase extends _$AppDatabase {
         (resolveFile != null
             ? await resolveFile()
             : File(
-                '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}cove_db.sqlite',
+                '${(await appDocumentsDirectory()).path}${Platform.pathSeparator}cove_db.sqlite',
               ));
     if (!targetFile.existsSync()) {
       return null;

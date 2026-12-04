@@ -1,9 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-// ignore: depend_on_referenced_packages
-import 'package:path_provider/path_provider.dart';
 
+import '../../core/storage/app_file_stores.dart' show appDocumentsDirectory;
 import '../../sync/db/app_database.dart';
 
 /// Resolves the app-private folder that holds encrypted paper pages and mood
@@ -13,7 +12,7 @@ typedef MoreFilesRoot = Future<Directory?> Function();
 /// `<app documents>/cove_private`. Never the gallery or downloads.
 Future<Directory?> defaultMoreFilesRoot() async {
   if (kIsWeb) return null;
-  final docs = await getApplicationDocumentsDirectory();
+  final docs = await appDocumentsDirectory();
   return Directory('${docs.path}${Platform.pathSeparator}cove_private');
 }
 

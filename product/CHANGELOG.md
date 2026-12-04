@@ -47,6 +47,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `grep -rn -i "phase 9" lib` now finds only three lines, each `ARTWORK MISSING:` with its frame (SIP 486:25574, Add a paper 486:33795, New routine 486:31760). Stale "phase 9" and "omitted" doc notes in the account pickers and the Income page are gone.
     - Tests: `test/v3/v3_remaining_illustrations_test.dart` (the grep guard, One-time and New goal art, SIP line icon), Add a paper and New routine show no illustration. Goldens `v3_9d_*` at 393 by 852 and 320 by 568, 1x and 2x; the One-time and New goal savings goldens are updated.
 
+- **Phase 9 (`V3.9e`): Mood files encrypted on the phone, Delete everything wipes everything (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Mood photos and voice notes are now encrypted on the phone with the same key and format as paper files. Photos and voice notes added before this are encrypted once, the first time the app starts; a file that cannot be checked stays as it was and is tried again on the next start, so no photo is lost.
+    - The photo thumbnail is decrypted in memory. A voice note plays from a short-lived decrypted copy that is removed when it stops, when the Mood page closes and at app start. The recorder's raw file is removed as soon as the note is saved. Nothing goes to the gallery or downloads.
+    - Delete everything now removes every file Cove wrote on the phone: papers, Mood photos and voice notes, the Home photo, goal photos, picker copies, playback and recorder scratch files, and everything in the app's documents, support, cache, temp and external folders. The database stays, empty.
+    - A Mood entry shared with Ancy still never carries a photo or a voice note.
+  - *Under the Hood*:
+    - `MoodFileVault` (`lib/v3/more/mood/mood_files.dart`): `PaperCrypto` (`CVF1`, AES-256-GCM, HKDF file key) for write, read, playback copy and recorder file. New files are `mood/<entry>/<id>.enc`; old ones keep their path and are told apart by the `CVF1` header (`PaperCrypto.isSealed`), so no schema change. The migration writes a `.part`, opens it and compares it with the plain bytes before renaming over the plain file; it runs at app start (after clearing the scratch folder) and on resume, and after an old inline-files restore.
+    - Backup: a sealed Mood file goes up as it is (`raw`), one still plain is sealed for the upload as before. Restore writes Mood files back sealed, never plain.
+    - `lib/core/storage/app_file_stores.dart` is the only place that asks `path_provider` for a folder. `wipeThisPhoneData` empties every table, runs `VACUUM`, deletes the private folder, the Home and goal photo files and their preference keys, then everything in every root except `cove_db.sqlite*`.
+    - Tests: `test/v3/v3_file_privacy_test.dart` (round trip, corrupt file, migration twice, failure keeps the plain file, playback and scratch clean-up, backup and restore, the wipe fixture with one file in each store, Home and goal photos gone, a guard that fails on a new `path_provider` folder). `v3_mood_test.dart`: sealed on disk, memory thumbnail, scratch playback, playback after migration, the outbox payload of a shared entry with both attachments.
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)

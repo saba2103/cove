@@ -44,6 +44,7 @@ import 'sync/pending_delete_service.dart';
 import 'sync/providers/active_home_provider.dart';
 import 'sync/providers/cove_sync_providers.dart';
 import 'v3/shell/v3_shell_flag.dart';
+import 'v3/more/mood/mood_providers.dart' show tidyMoodFiles, v3MoodFileVaultProvider;
 
 const String _kSupabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',
@@ -197,6 +198,12 @@ Future<void> main() async {
   unawaited(
     container.read(pendingDeleteServiceProvider).flushExpiredOnAppStart(),
   );
+  // V3.9e: no decrypted Mood scratch file outlives a run; plain Mood files
+  // left from before are sealed (retried each start until done).
+  unawaited(tidyMoodFiles(
+    container.read(v3MoodFileVaultProvider),
+    container.read(appDatabaseProvider),
+  ));
 
   runApp(
     UncontrolledProviderScope(

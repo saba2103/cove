@@ -9,6 +9,9 @@ import '../home/v3_home.dart';
 import '../home/v3_home_payday_reminder.dart';
 import '../money/v3_money_page.dart';
 import '../documents/documents_providers.dart' show syncPaperRemindersFromWidget;
+import '../../sync/providers/cove_sync_providers.dart' show appDatabaseProvider;
+import '../more/mood/mood_providers.dart'
+    show tidyMoodFiles, v3MoodFileVaultProvider;
 import '../more/mood/mood_reminder.dart' show syncMoodReminderFromWidget;
 import '../more/v3_more_page.dart';
 import '../reports/report_providers.dart';
@@ -113,6 +116,13 @@ class _V3ShellState extends ConsumerState<V3Shell>
       syncActiveHomeHabitReminders(ref);
       syncMoodReminderFromWidget(ref);
       syncPaperRemindersFromWidget(ref);
+      // Retries sealing any Mood file still plain; the page may be playing,
+      // so its scratch folder is left alone here.
+      tidyMoodFiles(
+        ref.read(v3MoodFileVaultProvider),
+        ref.read(appDatabaseProvider),
+        clearScratch: false,
+      );
       syncPaydayGiveItAJobReminder(ref);
     }
   }

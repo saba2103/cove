@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/auth/auth_controller.dart';
@@ -10,6 +11,8 @@ import 'package:cove/features/notifications/notification_pipeline.dart';
 import 'package:cove/features/notifications/notification_service.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/db/local_state_store_impl.dart';
+import 'package:cove/sync/key_management/home_key_store.dart';
+import 'package:cove/v3/documents/paper_crypto.dart';
 import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
@@ -20,6 +23,7 @@ import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/more_writer.dart';
 import 'package:cove/v3/more/mood/mood_data.dart';
+import 'package:cove/v3/more/mood/mood_files.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/mood_reminder.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
@@ -88,6 +92,17 @@ class _Sink implements LocalNotificationSink {
   Future<void> cancelAll() async {}
 }
 
+bool _has(List<int> hay, List<int> needle) {
+  outer:
+  for (var i = 0; i + needle.length <= hay.length; i++) {
+    for (var j = 0; j < needle.length; j++) {
+      if (hay[i + j] != needle[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 class _FakeMedia implements V3MoodMedia {
   bool allowMic = true;
   String? recordingTo;
@@ -111,8 +126,13 @@ class _FakeMedia implements V3MoodMedia {
     if (p != null) File(p).writeAsBytesSync(const [1, 2, 3]);
   }
 
+  final playedBytes = <List<int>>[];
+
   @override
-  Future<void> play(String path) async => played.add(path);
+  Future<void> play(String path) async {
+    played.add(path);
+    playedBytes.add(File(path).readAsBytesSync());
+  }
 
   @override
   Future<void> stopPlaying() async {}
@@ -127,6 +147,8 @@ class _FakeMedia implements V3MoodMedia {
 class _Harness {
   final AppDatabase db;
   final Directory files;
+  final Directory scratch;
+  final HomeKeyStore keys;
   final sent = <(String, Map<String, dynamic>)>[];
   final sink = _Sink();
   final media = _FakeMedia();
@@ -138,7 +160,7 @@ class _Harness {
   final relayed = <String>[];
   DateTime now = _now;
 
-  _Harness(this.db, this.files);
+  _Harness(this.db, this.files, this.scratch, this.keys);
 
   static Future<_Harness> create({
     V3MoreFixture? fixture,
@@ -159,7 +181,13 @@ class _Harness {
           .go();
     }
     final dir = Directory.systemTemp.createTempSync('cove_mood_test');
-    return _Harness(db, dir);
+    final scratch = Directory.systemTemp.createTempSync('cove_mood_scratch');
+    final keys = HomeKeyStore();
+    await keys.saveKey(
+      _home,
+      Uint8List.fromList(List<int>.generate(32, (i) => i)),
+    );
+    return _Harness(db, dir, scratch, keys);
   }
 
   Future<void> _dispatch({
@@ -190,6 +218,8 @@ class _Harness {
     ),
     v3MoodMediaProvider.overrideWithValue(media),
     v3MoodFilesRootProvider.overrideWithValue(() async => files),
+    v3MoodScratchRootProvider.overrideWithValue(() async => scratch),
+    homeKeyStoreProvider.overrideWithValue(keys),
     notificationServiceProvider.overrideWithValue(notifications),
   ];
 
@@ -249,6 +279,16 @@ Future<void> _settle(WidgetTester tester) async {
       () => Future<void>.delayed(const Duration(milliseconds: 15)),
     );
     await tester.pumpAndSettle();
+  }
+}
+
+/// Sealed file writes are several real file steps; give them real time.
+Future<void> _settleFiles(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await _settle(tester);
   }
 }
 
@@ -629,11 +669,25 @@ void main() {
       await _tap(tester, find.byKey(V3MoodPage.photoKey));
       expect(find.text('It stays on this phone.'), findsOneWidget);
       await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _settleFiles(tester);
       final a = (await h.attachments()).single;
       expect(a.kind, 'photo');
       expect(a.localPath, startsWith('mood/${moodEntryId(_you, _today)}/'));
-      expect(File('${h.files.path}/${a.localPath}').existsSync(), isTrue);
+      // V3.9e: sealed on disk, never the plain bytes.
+      final onDisk = File('${h.files.path}/${a.localPath}').readAsBytesSync();
+      expect(PaperCrypto.isSealed(onDisk), isTrue);
+      expect(_has(onDisk, List<int>.filled(16, 7)), isFalse);
       expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
+      // The thumbnail is decrypted in memory.
+      expect(find.byType(Image), findsWidgets);
+      expect(
+        tester.widgetList<Image>(find.byType(Image)).any(
+          (i) =>
+              i.image is ResizeImage &&
+              (i.image as ResizeImage).imageProvider is MemoryImage,
+        ),
+        isTrue,
+      );
       // The entry was made private to hold it; nothing was sent.
       expect(h.sent, isEmpty);
 
@@ -655,10 +709,20 @@ void main() {
       expect(find.text('Stop'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
       await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
+      await _settleFiles(tester);
       final a = (await h.attachments()).single;
       expect(a.kind, 'voice');
+      // V3.9e: the recorder's raw file is gone; only the sealed copy stays.
+      expect(h.media.recordingTo, startsWith(h.scratch.path));
+      expect(File(h.media.recordingTo!).existsSync(), isFalse);
+      final onDisk = File('${h.files.path}/${a.localPath}').readAsBytesSync();
+      expect(PaperCrypto.isSealed(onDisk), isTrue);
       await _tap(tester, find.byKey(V3MoodPage.playKey));
-      expect(h.media.played.single, endsWith(a.localPath));
+      await _settleFiles(tester);
+      // Played from a decrypted scratch copy, not the sealed file.
+      final played = h.media.played.single;
+      expect(played, startsWith('${h.scratch.path}/play/'));
+      expect(h.media.playedBytes.single, const [1, 2, 3]);
       await _tap(tester, find.byKey(V3MoodPage.deleteVoiceKey));
       expect(await h.attachments(), isEmpty);
       expect(find.text('Voice note deleted'), findsOneWidget);
@@ -679,6 +743,122 @@ void main() {
       expect(await h.attachments(), isEmpty);
     });
 
+    // V3.9e: old plain files, sealed by the migration, still show and play.
+    _testPage('after the migration the photo shows and the voice note plays', (
+      tester,
+    ) async {
+      final h = await _Harness.create();
+      final id = moodEntryId(_you, _today);
+      final photo = <int>[0xFF, 0xD8, 0xFF, 0xE0, ...List<int>.filled(40, 9)];
+      const voice = <int>[0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 5, 6, 7];
+      await tester.runAsync(() async {
+        await h.db.into(h.db.localMoodEntries).insert(
+          LocalMoodEntry(
+            id: id,
+            homeId: _home,
+            memberId: _you,
+            date: _today,
+            level: 4,
+            fine: 70,
+            feelingsJson: '[]',
+            isShared: false,
+            createdAt: _now.toUtc(),
+            updatedAt: _now.toUtc(),
+          ),
+        );
+        for (final (rel, kind, bytes) in [
+          ('mood/$id/p.jpg', 'photo', photo),
+          ('mood/$id/v.m4a', 'voice', voice),
+        ]) {
+          final f = File('${h.files.path}/$rel');
+          await f.parent.create(recursive: true);
+          await f.writeAsBytes(bytes);
+          await h.db.into(h.db.localMoodAttachments).insert(
+            LocalMoodAttachment(
+              id: kind,
+              entryId: id,
+              kind: kind,
+              localPath: rel,
+            ),
+          );
+        }
+        final r = await MoodFileVault(
+          keyStore: h.keys,
+          root: () async => h.files,
+          scratch: () async => h.scratch,
+        ).migrate(h.db);
+        expect(r.sealed, 2);
+      });
+      for (final rel in ['mood/$id/p.jpg', 'mood/$id/v.m4a']) {
+        final b = File('${h.files.path}/$rel').readAsBytesSync();
+        expect(PaperCrypto.isSealed(b), isTrue);
+      }
+      await _pump(tester, h);
+      await _settleFiles(tester);
+      final thumb = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((i) => i.image)
+          .whereType<ResizeImage>()
+          .map((r) => r.imageProvider)
+          .whereType<MemoryImage>()
+          .single;
+      expect(thumb.bytes, photo);
+      await _tap(tester, find.byKey(V3MoodPage.playKey));
+      await _settleFiles(tester);
+      expect(h.media.playedBytes.single, voice);
+      final copy = File(h.media.played.single);
+      expect(copy.existsSync(), isTrue);
+      // Closing the page removes the decrypted copy.
+      await tester.pumpWidget(const SizedBox());
+      await _settleFiles(tester);
+      expect(copy.existsSync(), isFalse);
+      expect(Directory('${h.scratch.path}/play').existsSync(), isFalse);
+    });
+
+    // V3.9e item 3: a shared entry never carries an attachment.
+    _testPage('a shared entry with a photo and a voice note: the outbox has '
+        'neither', (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _tap(tester, find.byKey(V3MoodPage.photoKey));
+      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _settleFiles(tester);
+      await _tap(tester, find.byKey(V3MoodPage.voiceKey));
+      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
+      await tester.pump(const Duration(seconds: 2));
+      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
+      await _settleFiles(tester);
+      final atts = await h.attachments();
+      expect(atts.map((a) => a.kind).toSet(), {'photo', 'voice'});
+      expect(h.sent, isEmpty);
+
+      await _tap(tester, find.byKey(V3MoodPage.shareKey));
+      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Calm')));
+      expect(h.sent, isNotEmpty);
+      for (final (type, payload) in h.sent) {
+        expect(type, MoreEventTypes.moodEntrySaved);
+        expect(payload.keys.toSet(), {
+          'id',
+          'member_id',
+          'date',
+          'level',
+          'fine',
+          'feelings',
+          'line',
+          'good_things',
+          'created_at',
+          'updated_at',
+        });
+        final json = jsonEncode(payload);
+        expect(json, isNot(contains('mood/')));
+        expect(json.toLowerCase(), isNot(contains('attach')));
+        for (final a in atts) {
+          expect(json, isNot(contains(a.id)));
+        }
+      }
+    });
+
     _testPage('a voice note stops itself at 60 seconds', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
@@ -687,7 +867,7 @@ void main() {
       for (var i = 0; i < 61; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
-      await _settle(tester);
+      await _settleFiles(tester);
       expect(find.byType(V3MoodVoiceSheet), findsNothing);
       expect((await h.attachments()).single.kind, 'voice');
     });

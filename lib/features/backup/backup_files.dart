@@ -18,10 +18,12 @@ import 'drive_backup_remote.dart';
 //   uploaded once and an unchanged file is never uploaded again. A copy no
 //   longer listed is deleted by the next backup.
 // - Paper files are already sealed with the home key, so their bytes go up as
-//   they are, streamed from disk. Mood photos and voice notes are kept
-//   unsealed on the phone (`V3.8e`), so their copy is sealed with the same
-//   home file key first, with a nonce taken from their content so the same
-//   file always gives the same copy. Nothing goes to Drive in clear.
+//   they are, streamed from disk. Mood photos and voice notes are sealed on
+//   the phone too since `V3.9e` and go up the same way. One the migration has
+//   not sealed yet is sealed for the upload with the same home file key, with
+//   a nonce taken from its content so the same file always gives the same
+//   copy. Nothing goes to Drive in clear, and a restore writes every file
+//   back sealed.
 
 /// How a listed file was put on Drive.
 abstract final class BackupFileForm {
@@ -135,7 +137,7 @@ class BackupFiles {
       if (rel == null) continue;
       final file = moreFileAt(root, rel);
       if (!await file.exists()) continue;
-      if (rel.startsWith('papers/')) {
+      if (rel.startsWith('papers/') || await _isSealedOnDisk(file)) {
         out.add(BackupFileEntry(
           path: rel,
           size: await file.length(),
@@ -175,10 +177,28 @@ class BackupFiles {
     return k == null ? null : PaperCrypto.fileKey(k);
   }
 
+  static Future<bool> _isSealedOnDisk(File file) async {
+    final head = <int>[];
+    await for (final c in file.openRead(0, PaperCrypto.overhead)) {
+      head.addAll(c);
+    }
+    return PaperCrypto.isSealed(head);
+  }
+
+  /// The stable backup copy of a Mood file, from its plain bytes (a sealed
+  /// file on the phone is opened first). Null with no key or a damaged file.
   Future<Uint8List?> _sealForBackup(File file, String homeId) async {
     final key = await _fileKey(homeId);
     if (key == null) return null;
-    return PaperCrypto.sealStable(key, await file.readAsBytes());
+    var plain = await file.readAsBytes();
+    if (PaperCrypto.isSealed(plain)) {
+      try {
+        plain = PaperCrypto.open(key, plain);
+      } on PaperFileDamagedException {
+        return null;
+      }
+    }
+    return PaperCrypto.sealStable(key, plain);
   }
 
   // ---------------------------------------------------------------------------
@@ -335,8 +355,10 @@ class BackupFiles {
         if (Sha256Sink.ofBytes(sealed) != e.sha256) throw const PaperFileDamagedException();
         final key = await _fileKey(e.homeId ?? '');
         if (key == null) throw const PaperFileDamagedException();
-        // Throws PaperFileDamagedException when it does not open.
-        await part.writeAsBytes(PaperCrypto.open(key, sealed), flush: true);
+        // Throws PaperFileDamagedException when it does not open. Kept
+        // sealed on the phone (`V3.9e`).
+        PaperCrypto.open(key, sealed);
+        await part.writeAsBytes(sealed, flush: true);
         await part.rename(file.path);
       }
       return true;

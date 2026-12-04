@@ -11,6 +11,7 @@ import 'package:cove/sync/event_store_impl.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/more/more_data.dart';
+import 'package:cove/v3/documents/paper_crypto.dart';
 import 'package:cove/v3/more/more_files.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_writer.dart';
@@ -1082,12 +1083,18 @@ void main() {
           .restore(remote, BackupSnapshotService.fileListIn(opened));
       expect(back.missing, isEmpty);
       expect(await _dumpAll(target), equals(await _dumpAll(source)));
+      final fileKey =
+          PaperCrypto.fileKey((await keys.getKey(V3MoreFixture.homeId))!);
       for (final p in paths) {
-        expect(
-          await moreFileAt(targetRoot, p).readAsBytes(),
-          await moreFileAt(sourceRoot, p).readAsBytes(),
-          reason: p,
-        );
+        final back = await moreFileAt(targetRoot, p).readAsBytes();
+        final source = await moreFileAt(sourceRoot, p).readAsBytes();
+        if (p.startsWith('mood/')) {
+          // V3.9e: a Mood file comes back sealed and opens to the original.
+          expect(PaperCrypto.isSealed(back), isTrue, reason: p);
+          expect(PaperCrypto.open(fileKey, back), source, reason: p);
+        } else {
+          expect(back, source, reason: p);
+        }
       }
 
       final v20 = _AppDatabaseAtV20(
