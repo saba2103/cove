@@ -97,11 +97,10 @@ abstract final class V3BudgetHeldCelebrationGate {
 /// - Dismissing (via `<` back chevron, `"Not now"`, `"Put it in"`, `"Read
 ///   Month’s report"`, system Back, swipe-back, or nav tab) marks the month
 ///   seen locally per `(homeId, month)` via [v3BudgetHeldSeenMonthsProvider].
-/// - **Illustration slot (`486:15445`, `200×200dp` above `"BUDGET HELD"`)
-///   is intentionally omitted** until artwork arrives (`V3.2k` item 4 &
-///   `PROMPTS-V3-PHASE2.md` Decision #3: never ship placeholder rectangles in
-///   release builds).
+/// - The `budget-held` art at 200 above `"BUDGET HELD"` (`486:15445`).
 class V3BudgetHeldCelebrationPage extends ConsumerStatefulWidget {
+  static const ValueKey<String> artKey =
+      ValueKey<String>('v3_budget_held_art');
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_budget_held_celebration_page');
   static const ValueKey<String> backButtonKey =
@@ -345,9 +344,11 @@ class _V3BudgetHeldCelebrationPageState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const V3CelebrationArt(
+            V3Art.budgetHeld,
+            key: V3BudgetHeldCelebrationPage.artKey,
+          ),
           const SizedBox(height: V3Space.lg),
-          // Note: the 200x200dp illustration slot (`486:15445`) above the
-          // eyebrow is intentionally omitted until artwork arrives (`V3.2k` #4).
           Text(
             data.eyebrow,
             key: V3BudgetHeldCelebrationPage.eyebrowKey,

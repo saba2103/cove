@@ -157,11 +157,12 @@ abstract final class V3BillsCelebrationPresenter {
 ///   the Bills page.
 /// - `"Either of you can see it’s done."` when the home has a partner.
 /// - Money is the selected place in the nav.
-/// - **Illustration slot (`486:16835`, `200×200dp` receipt-and-tick artwork)
-///   is intentionally omitted** (Phase 4 rule: no illustration artwork).
+/// - The `bills-paid` art at 200 above `"ALL PAID"` (`486:16835`).
 /// - Silent: no sound, no extra haptics beyond a normal tap, and a zero-duration
 ///   route transition when Reduce Motion is on.
 class V3AllBillsPaidCelebrationPage extends ConsumerStatefulWidget {
+  static const ValueKey<String> artKey =
+      ValueKey<String>('v3_all_bills_paid_art');
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_all_bills_paid_page');
   static const ValueKey<String> backButtonKey =
@@ -402,9 +403,11 @@ class _V3AllBillsPaidCelebrationPageState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const V3CelebrationArt(
+            V3Art.billsPaid,
+            key: V3AllBillsPaidCelebrationPage.artKey,
+          ),
           const SizedBox(height: V3Space.lg),
-          // Note: the 200×200dp receipt-and-tick illustration slot (`486:16835`)
-          // above `"ALL PAID"` is intentionally omitted (Phase 4 rule).
           Semantics(
             sortKey: const OrdinalSortKey(2.0),
             container: true,

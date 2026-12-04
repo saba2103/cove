@@ -527,7 +527,7 @@ void main() {
         findsOneWidget,
       );
       expect(_text('Ancy kept'), findsOneWidget);
-      expect(find.byKey(V3HabitSticksPage.iconKey), findsOneWidget);
+      expect(find.byKey(V3HabitSticksPage.artKey), findsOneWidget);
       await _tap(tester, V3HabitSticksPage.startKey);
       expect(started, isTrue);
     });

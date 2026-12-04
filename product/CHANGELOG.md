@@ -28,6 +28,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3Illustration.precache(names)` loads the manifest and parses the SVGs once; the golden harness uses it so goldens paint the art on the first frame.
     - Tests: `test/v3/v3_day_one_illustrations_test.dart` (each page's illustration, decorative, no line icon in the picture place, 320 by 568 at 200% text, Joining, a "phase 9" grep), the Home line with a real first name, nine earlier "no illustration" asserts turned round, and the guard allow-list trimmed. Day one and Joining goldens at 393 and 320 by 568.
 
+- **Phase 9 (`V3.9c`): the celebrations and Habit sticks get their pictures (`Dec 4, 2026`)**:
+  - *Outcome*:
+    - Budget held, All bills paid, Loan-free, Loan closed, Emergency fund full and Habit sticks now show their picture above the heading, as the frames do. Habit sticks shows the alarm clock in place of the clock icon; Fund full shows the piggy bank in place of the savings icon.
+    - Goal reached keeps its photo place and the Mark 3 closed sheet has no picture (neither frame has artwork). The Home Loan-free widget keeps its small line icon, as its frame does.
+    - Still silent: no sound, no haptic, and the picture has no entrance. With large text or on a short phone the picture gets smaller and the page scrolls.
+  - *Under the Hood*:
+    - New `V3CelebrationArt(V3Art.x)` (`lib/v3/widgets/v3_celebration_art.dart`): centred, decorative, at most a quarter of the screen height and divided by the text scale (200 at 393 by 852, 142 at 320 by 568, 100 at 200% text, never under 64).
+    - The "intentionally omitted" notes, the line-icon stand-ins and the Phase 9 comments on these pages are gone. `iconKey` became `artKey` on `V3SavingCelebrationPage` and `V3HabitSticksPage`; each celebration page has an `artKey`. The six names left the guard's unused allow-list.
+    - Tests: `test/v3/v3_celebration_illustrations_test.dart` (each picture at 200 and decorative, fits at 393 by 852, no haptic or sound on open, 200% text at 393 and 320, Goal reached and Mark 3 closed show none, a "phase 9" grep). Goldens `v3_9c_*` for the eight frames at 393 by 852 and 320 by 568, 1x and 2x; the older celebration goldens are updated with the art.
+
 ## [3.0.0-alpha.8] — 2026-12-04
 
 ### Release Summary — `v3-alpha.8` (`3.0.0-alpha.8+10`, Phase 8: More)

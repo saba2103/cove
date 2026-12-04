@@ -239,8 +239,9 @@ class V3SavingCelebrationCard extends ConsumerWidget {
 // =============================================================================
 
 /// The silent whole-page celebration: no sound, no confetti, no haptic beyond
-/// a normal tap, and no motion at all with reduce motion on. The fund-full
-/// illustration is the savings line icon (Phase 9 draws illustrations).
+/// a normal tap, and no motion at all with reduce motion on. Fund full shows
+/// the `fund-full` art (486:26244); Goal reached keeps the photo place
+/// (486:26221 has no artwork).
 class V3SavingCelebrationPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>(
     'v3_saving_celebration_page',
@@ -251,8 +252,8 @@ class V3SavingCelebrationPage extends ConsumerStatefulWidget {
   static const ValueKey<String> photoSlotKey = ValueKey<String>(
     'v3_saving_celebration_photo',
   );
-  static const ValueKey<String> iconKey = ValueKey<String>(
-    'v3_saving_celebration_icon',
+  static const ValueKey<String> artKey = ValueKey<String>(
+    'v3_saving_celebration_art',
   );
   static const ValueKey<String> eyebrowKey = ValueKey<String>(
     'v3_saving_celebration_eyebrow',
@@ -433,19 +434,6 @@ class _V3SavingCelebrationPageState
     );
   }
 
-  Widget _fundIcon() => SizedBox(
-    height: V3Size.illustrationLarge,
-    child: Center(
-      child: V3Icons.of(
-        V3IconKey.savings,
-        key: V3SavingCelebrationPage.iconKey,
-        size: V3Size.illustrationSmall,
-        color: V3Colors.ink,
-        excludeFromSemantics: true,
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final live = ref.watch(v3SavingCelebrationForGoalProvider(widget.goalId));
@@ -508,7 +496,12 @@ class _V3SavingCelebrationPageState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _sorted(2, data.isFundFull ? _fundIcon() : _photoSlot()),
+          _sorted(2, data.isFundFull
+                ? const V3CelebrationArt(
+                    V3Art.fundFull,
+                    key: V3SavingCelebrationPage.artKey,
+                  )
+                : _photoSlot()),
           const SizedBox(height: V3Space.lg),
           _sorted(
             3,

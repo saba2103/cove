@@ -723,17 +723,17 @@ void main() {
         expect(find.text('The gift is ready'), findsOneWidget);
         expect(find.text('Bought it?'), findsOneWidget);
         expect(find.text('Ancy’s goal. You both see this.'), findsOneWidget);
-        expect(find.byKey(V3SavingCelebrationPage.iconKey), findsNothing);
+        expect(find.byKey(V3SavingCelebrationPage.artKey), findsNothing);
       },
     );
 
-    testWidgets('fund full: line icon, no photo slot, both buttons', (
+    testWidgets('fund full: art, no photo slot, both buttons', (
       tester,
     ) async {
       final f = V3SavingsFixtures.oneFundFull();
       await _pump(tester, f, const _Host(_fund));
       await _present(tester);
-      expect(find.byKey(V3SavingCelebrationPage.iconKey), findsOneWidget);
+      expect(find.byKey(V3SavingCelebrationPage.artKey), findsOneWidget);
       expect(find.byKey(V3SavingCelebrationPage.photoSlotKey), findsNothing);
       expect(find.text('Go for three months?'), findsOneWidget);
       expect(find.text('Ancy sees this too.'), findsOneWidget);

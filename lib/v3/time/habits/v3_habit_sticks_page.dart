@@ -24,7 +24,7 @@ import 'v3_habit_form.dart';
 
 /// "Habit sticks" (`V3.7l` item 4, Figma 486:32958): the day a habit's kept
 /// days reach 66. Silent: no sound, no confetti, no haptic beyond a tap. The
-/// alarm-clock illustration is the clock line icon until Phase 9 draws it.
+/// picture is the `habit-sticks` alarm clock (486:32963).
 /// Opening it marks it seen, so the quiet card on Time and Habits goes.
 class V3HabitSticksPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>(
@@ -33,8 +33,8 @@ class V3HabitSticksPage extends ConsumerStatefulWidget {
   static const ValueKey<String> backKey = ValueKey<String>(
     'v3_habit_sticks_back',
   );
-  static const ValueKey<String> iconKey = ValueKey<String>(
-    'v3_habit_sticks_icon',
+  static const ValueKey<String> artKey = ValueKey<String>(
+    'v3_habit_sticks_art',
   );
   static const ValueKey<String> eyebrowKey = ValueKey<String>(
     'v3_habit_sticks_eyebrow',
@@ -176,18 +176,9 @@ class _V3HabitSticksPageState extends ConsumerState<V3HabitSticksPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Phase 9: the alarm-clock illustration (486:32963).
-          SizedBox(
-            height: V3Size.illustrationLarge,
-            child: Center(
-              child: V3Icons.of(
-                V3IconKey.clock,
-                key: V3HabitSticksPage.iconKey,
-                size: V3Size.illustrationSmall,
-                color: V3Colors.ink,
-                excludeFromSemantics: true,
-              ),
-            ),
+          const V3CelebrationArt(
+            V3Art.habitSticks,
+            key: V3HabitSticksPage.artKey,
           ),
           const SizedBox(height: V3Space.lg),
           _sorted(

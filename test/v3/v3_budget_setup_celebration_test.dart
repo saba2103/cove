@@ -1050,7 +1050,7 @@ void main() {
 
   group('V3.2k — "Budget held" Celebration (486:15440)', () {
     testWidgets(
-        '6. Shown once at first open after a month ends within budget, omits illustration slot, marks seen on dismiss, and never shows again',
+        '6. Shown once at first open after a month ends within budget, shows its illustration, marks seen on dismiss, and never shows again',
         (tester) async {
       final fixture = buildBudgetHeldMonthEndFixture();
 
@@ -1091,8 +1091,13 @@ void main() {
       expect(find.text('Read September’s report'), findsOneWidget);
       expect(find.text('Ancy sees this too.'), findsOneWidget);
 
-      // No illustration artwork yet: slot is completely omitted.
-      expect(find.byType(V3Illustration), findsNothing);
+      // V3.9c: the budget-held art, never a placeholder.
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is V3Illustration && w.name == V3Art.budgetHeld,
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(V3IllustrationPlaceholder), findsNothing);
 
       // Dismiss via "Not now" -> pops back to Spends and persists device-local seen flag.

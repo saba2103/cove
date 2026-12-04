@@ -10,14 +10,7 @@ const String _namesFile = 'lib/v3/widgets/v3_illustration_names.dart';
 
 /// Files no release screen uses yet, each with the reason. Remove a line when
 /// a screen starts using the file; the test fails if a listed file is used.
-const Map<String, String> kUnusedIllustrationsAllowList = <String, String>{
-  'loan-free': 'V3.9c places it on the Loan-free celebration',
-  'loan-closed': 'V3.9c places it on the Loan closed page',
-  'fund-full': 'V3.9c places it on the Fund full celebration',
-  'budget-held': 'V3.9c places it on the Budget held celebration',
-  'bills-paid': 'V3.9c places it on the All bills paid celebration',
-  'habit-sticks': 'V3.9c places it on Habit sticks',
-};
+const Map<String, String> kUnusedIllustrationsAllowList = <String, String>{};
 
 Map<String, String> _v3ArtConstants() {
   final src = File(_namesFile).readAsStringSync();

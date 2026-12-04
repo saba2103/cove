@@ -232,13 +232,14 @@ abstract final class V3LoanCelebrationPresenter {
 ///   `"Merchant loan closes 3 months sooner. Same money, one loan fewer."`,
 ///   burnt `"Put it on Merchant loan"`, and outlined `"Keep it free"`.
 /// - `"18 loans left"` below the card.
-/// - **Illustration slot (`486:21142`, `200×200dp` isometric bank art) is
-///   intentionally omitted** (`V3.4j` item 6 & Phase 4 rule).
+/// - The `loan-closed` art at 200 above `"LOAN CLOSED"` (`486:21142`).
 /// - Silent: no sound, no extra haptics beyond standard button tap, and
 ///   zero-duration route transition when Reduce Motion is enabled.
 /// - `"Put it on <NextLoan>"` updates [v3LoanPlanRolledClosedEmiProvider]
 ///   (plan setting only — zero SQLite or sync outbox record changes!).
 class V3LoanClosedCelebrationPage extends ConsumerStatefulWidget {
+  static const ValueKey<String> artKey =
+      ValueKey<String>('v3_loan_closed_art');
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_loan_closed_celebration_page');
   static const ValueKey<String> backButtonKey =
@@ -487,9 +488,11 @@ class _V3LoanClosedCelebrationPageState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const V3CelebrationArt(
+            V3Art.loanClosed,
+            key: V3LoanClosedCelebrationPage.artKey,
+          ),
           const SizedBox(height: V3Space.lg),
-          // Note: the 200×200dp isometric bank illustration slot (`486:21142`)
-          // above `"LOAN CLOSED"` is intentionally omitted (`V3.4j` item 6).
           Semantics(
             sortKey: const OrdinalSortKey(2.0),
             container: true,
@@ -647,9 +650,10 @@ class _V3LoanClosedCelebrationPageState
 ///   goals exist yet (`hasGoals == false`), the `"Give it a job"` action card is
 ///   left out cleanly (`V3.4j` item 5).
 /// - `"Ancy sees this too."` when `hasPartner` is `true`.
-/// - **Illustration slot (`486:23651`, `200×200dp` isometric bank art) is
-///   intentionally omitted** (`V3.4j` item 6 & Phase 4 rule).
+/// - The `loan-free` art at 200 above `"LOAN-FREE"` (`486:23651`).
 class V3LoanFreeCelebrationPage extends ConsumerStatefulWidget {
+  static const ValueKey<String> artKey =
+      ValueKey<String>('v3_loan_free_art');
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_loan_free_celebration_page');
   static const ValueKey<String> backButtonKey =
@@ -893,9 +897,11 @@ class _V3LoanFreeCelebrationPageState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const V3CelebrationArt(
+            V3Art.loanFree,
+            key: V3LoanFreeCelebrationPage.artKey,
+          ),
           const SizedBox(height: V3Space.lg),
-          // Note: the 200×200dp isometric bank illustration slot (`486:23651`)
-          // above `"LOAN-FREE"` is intentionally omitted (`V3.4j` item 6).
           Semantics(
             sortKey: const OrdinalSortKey(2.0),
             container: true,
