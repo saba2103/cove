@@ -6,10 +6,11 @@ import 'package:flutter/foundation.dart' show immutable;
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../v3/documents/paper_crypto.dart';
+import '../../v3/home/home_photo_store.dart';
 import '../../v3/more/more_files.dart';
 import 'drive_backup_remote.dart';
 
-// Paper files and mood attachments, backed up one by one next to the envelope
+// Paper files, mood attachments and the Home photo (`V3.10d`), backed up one by one next to the envelope
 // (`V3.8g` item 6, decided by Saba on 4 Dec 2026).
 //
 // - The envelope carries only a list (`fileList`): relative path, size,
@@ -156,6 +157,31 @@ class BackupFiles {
         ));
       }
     }
+    out.addAll(await _homePhotos(root));
+    return out;
+  }
+
+  /// The Home photo of each home (`V3.10d`), sealed on the phone, so it goes
+  /// up as it is. Removal marks and parts still coming in stay behind.
+  Future<List<BackupFileEntry>> _homePhotos(Directory root) async {
+    final dir = Directory('${root.path}/${HomePhotoStore.folder}');
+    if (!await dir.exists()) return const <BackupFileEntry>[];
+    final out = <BackupFileEntry>[];
+    await for (final home in dir.list(followLinks: false)) {
+      if (home is! Directory) continue;
+      await for (final f in home.list(followLinks: false)) {
+        final name = f.uri.pathSegments.last;
+        if (f is! File || !name.startsWith('photo_') || !name.endsWith('.cvf')) continue;
+        if (!await _isSealedOnDisk(f)) continue;
+        final homeName = home.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        out.add(BackupFileEntry(
+          path: '${HomePhotoStore.folder}/$homeName/$name',
+          size: await f.length(),
+          sha256: await Sha256Sink.ofStream(f.openRead()),
+        ));
+      }
+    }
+    out.sort((a, b) => a.path.compareTo(b.path));
     return out;
   }
 

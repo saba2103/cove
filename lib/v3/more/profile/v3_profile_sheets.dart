@@ -393,13 +393,16 @@ class _V3DeleteEverythingSheetState
   Widget build(BuildContext context) {
     final partner = ref.watch(partnerProfileProvider).displayName.trim();
     final lines = [
-      'This wipes what Cove keeps on this phone: your records, papers and '
-          'their files, mood entries with their photos and voice notes, and '
-          'keys. Then it signs you out.',
+      // V3.10d: the Home photo named on both lines (NO-FRAME wording, Ancy
+      // to confirm). Delete everything never asks the other phone to delete.
+      'This wipes what Cove keeps on this phone: your records, the Home '
+          'photo, papers and their files, mood entries with their photos and '
+          'voice notes, and keys. Then it signs you out.',
       if (partner.isNotEmpty)
-        "$partner's phone keeps the home and its history."
+        "$partner's phone keeps the home, its history and the Home photo."
       else
-        "Your partner's phone, if connected, keeps the home and its history.",
+        "Your partner's phone, if connected, keeps the home, its history and "
+            'the Home photo.',
       'This cannot be undone.',
     ];
     return V3Sheet(

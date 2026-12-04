@@ -372,7 +372,7 @@ void main() {
       addTearDown(container.dispose);
       final homePhoto = await container
           .read(v3HomePhotoProvider.notifier)
-          .savePhotoBytes(_photo(3));
+          .savePhotoBytes(_photo(3)) as String;
       final goalPhoto = File('${roots[AppFileRoot.documents]!.path}/v3_goal_photos/g1.jpg');
       await goalPhoto.writeAsBytes(_photo(4));
       await SavingGoalPhotoStore.setPhotoPath(homeId: _home, goalId: 'g1', localPath: goalPhoto.path);
@@ -407,7 +407,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getKeys().where((k) => kPhotoPrefPrefixes.any(k.startsWith)), isEmpty);
       expect(await SavingGoalPhotoStore.getAllPhotoPathsForHome(homeId: _home), isEmpty);
-      expect(V3HomePhotoNotifier.cachedPaths, isEmpty);
+      expect(V3HomePhotoNotifier.cachedBytes, isEmpty);
       expect(await db.select(db.localMoodAttachments).get(), isEmpty);
     });
 

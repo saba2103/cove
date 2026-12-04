@@ -19,6 +19,7 @@ import '../../v3/time/time_data.dart';
 import '../../v3/time/time_projection.dart';
 import '../../v3/more/more_data.dart';
 import '../../v3/more/more_projection.dart';
+import '../../v3/home/home_photo_store.dart';
 import '../local_state_store.dart';
 import 'app_database.dart';
 
@@ -26,7 +27,15 @@ class LocalStateStoreImpl implements LocalStateStore {
   final AppDatabase db;
   final FlutterSecureStorage storage;
 
-  LocalStateStoreImpl(this.db, {this.storage = const FlutterSecureStorage()});
+  /// Where a received Home photo goes (`V3.10d`). Null: the events are
+  /// recorded and ignored, as on a v21 phone.
+  final HomePhotoStore? homePhotoStore;
+
+  LocalStateStoreImpl(
+    this.db, {
+    this.storage = const FlutterSecureStorage(),
+    this.homePhotoStore,
+  });
 
   @override
   Future<void> initialize() async {
@@ -139,6 +148,8 @@ class LocalStateStoreImpl implements LocalStateStore {
         ...TimeEventTypes.all,
         // Mood and papers never enter the activity log (`V3.8a`).
         ...MoreEventTypes.all,
+        // Nor does the Home photo (`V3.10d`).
+        ...HomePhotoEventTypes.all,
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -2950,6 +2961,23 @@ class LocalStateStoreImpl implements LocalStateStore {
             timestamp: timestamp,
             authorId: authorId,
           );
+          break;
+
+        // --- HOME PHOTO (V3.10d) --- Files, not rows: after the commit.
+        case HomePhotoEventTypes.set:
+        case HomePhotoEventTypes.removed:
+          final store = homePhotoStore;
+          if (store != null) {
+            postCommit = () async {
+              try {
+                await store.applyInbound(
+                  homeId: homeId,
+                  eventType: eventType,
+                  payload: payload,
+                );
+              } catch (_) {}
+            };
+          }
           break;
 
         default:

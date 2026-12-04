@@ -9,6 +9,7 @@ import '../event_store_impl.dart';
 import '../key_management/home_key_store.dart';
 import '../pending_delete_service.dart';
 import '../sync_engine_impl.dart';
+import '../../v3/home/home_photo_store.dart';
 import 'active_home_provider.dart';
 
 // --- CORE INFRASTRUCTURE PROVIDERS ---
@@ -29,7 +30,10 @@ final sodiumCryptoServiceProvider = Provider<SodiumCryptoService>((ref) {
 
 final localStateStoreProvider = Provider<LocalStateStoreImpl>((ref) {
   final db = ref.watch(appDatabaseProvider);
-  return LocalStateStoreImpl(db);
+  return LocalStateStoreImpl(
+    db,
+    homePhotoStore: HomePhotoStore(keyStore: ref.watch(homeKeyStoreProvider)),
+  );
 });
 
 final eventStoreProvider = Provider<EventStoreImpl>((ref) {

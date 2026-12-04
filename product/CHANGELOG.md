@@ -27,6 +27,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Tests: `test/v3/v3_money_back_button_test.dart` (back from Money and from Home, label, size, icon, 200% at 320, the Left to pay tap, semantics and pressed state), `test/v3/arrow_audit.dart` (`expectTrailingArrow`, used in the goal, kind, Savings and Loans tests). Goldens `v3_header_{spends,loans,savings}.393dp.light.png`; the goldens of every page and sheet over these pages updated for the new header.
 
 ### Added
+- **Phase 10 (`V3.10d`): the Home photo is shared between both phones (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Setting, changing or removing the photo of the two of you on Home shows on the other phone too. The last change wins. Until the other phone has the whole photo it shows what it showed before, never a broken image. No notification.
+    - The picture is shrunk to 1,000 px (about 60 to 160 KB) and its location, camera and time are removed before it leaves the phone. It is sealed on both phones and the relay never sees it.
+    - A photo set before this version stays on its phone, as before, until either of you changes it.
+    - Privacy page: new line "The photo of you two on Home" under Shared with. Delete everything sheet: names the Home photo, and says the partner's phone keeps it. NO-FRAME: wording for Ancy.
+    - Backups now carry the Home photo.
+  - *Under the Hood*:
+    - `HomePhotoStore` (`lib/v3/home/home_photo_store.dart`): sealed file under `cove_private/home/<home>/` (`PaperCrypto`, home file key), state in the file names, last (updatedAt, id) wins. New event kinds `home_photo_set` (numbered parts of 60,000 sealed bytes, about 107 KB each on the wire, under Realtime's 256 KB broadcast limit) and `home_photo_removed`. Parts wait sealed in `incoming/` and install only when all are there and the seal opens.
+    - `shrinkHomePhoto` (`home_photo_image.dart`, `image` package now a direct dependency): upright, 1,000 px, EXIF/ICC/text dropped, JPEG quality 72.
+    - `LocalStateStoreImpl(homePhotoStore:)` applies the kinds after the commit. A store without it (or a v21 phone) records and ignores them. Both kinds are silent in the activity log, the notification pipeline and `notify-partner`'s `SILENT_SYNC_EVENTS` (redeploy needed). `BackupFiles.index` lists `home/*/photo_*.cvf`. `kAppFileStores` lists `cove_private/home`. `V3HomePhotoNotifier.cachedPaths` became `cachedBytes`. A plain photo from before V3.10d is sealed in place with stamp 0 and not sent.
+    - Tests: `test/v3/v3_home_photo_share_test.dart` (two phones with the real engine: set, change, remove, last change wins, stale, v21 receiver, parts out of order and damaged, EXIF location stripped, no JPEG on the wire or in the stored body, Delete everything, backup and restore, the older photo, log grep). Goldens `v3_home_shared_photo.{393dp,320dp}.light.png`.
+
 - **Phase 10 (`V3.10c`): salary paid for the same month or the month after (`Dec 5, 2026`)**:
   - *Outcome*:
     - A monthly income has a "Paid for" choice beside its pay day: "The same month" (as before) or "The month after". With pay day 28 and "The month after", the 28 Nov salary is December's: on 5 Dec, December's income, left, Home headline, pay plan, Give it a job, savings, loan and bill pay shares, budget setup and the December report all count it. The 28 Dec salary is January's.

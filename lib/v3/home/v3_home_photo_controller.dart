@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/storage/app_file_stores.dart' show appDocumentsDirectory;
 import '../../sync/providers/active_home_provider.dart';
+import '../../sync/providers/cove_sync_providers.dart';
+import 'home_photo_image.dart';
+import 'home_photo_store.dart';
 
 /// Abstraction over `image_picker` so widget and unit tests can supply a
 /// deterministic local [XFile] without touching platform channels.
@@ -16,16 +20,12 @@ typedef V3PhotoPickerFn = Future<XFile?> Function();
 /// Abstraction over `appDocumentsDirectory` for deterministic tests.
 typedef V3DocumentsDirectoryResolver = Future<Directory> Function();
 
-/// Default `image_picker` gallery picker (`ImageSource.gallery`).
+/// Default `image_picker` gallery picker (`ImageSource.gallery`). The picked
+/// file is shrunk and stripped by [shrinkHomePhoto] before it is kept.
 final v3PhotoPickerProvider = Provider<V3PhotoPickerFn>((ref) {
   return () async {
     final picker = ImagePicker();
-    return picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1400,
-      maxHeight: 1400,
-      imageQuality: 88,
-    );
+    return picker.pickImage(source: ImageSource.gallery, maxWidth: 2000, maxHeight: 2000);
   };
 });
 
@@ -34,23 +34,29 @@ final v3PhotoDocumentsDirProvider = Provider<V3DocumentsDirectoryResolver>((ref)
   return appDocumentsDirectory;
 });
 
-/// Device-local state for the Home `Photo` widget (`V3.1d`).
-///
-/// Stored exclusively inside `<ApplicationDocumentsDirectory>/v3_home_photos/`
-/// on this device — never synced to the relay and never included in backups.
+/// The sealed Home photo store under `<documents>/cove_private/home/`.
+final v3HomePhotoStoreProvider = Provider<HomePhotoStore>((ref) {
+  final docs = ref.watch(v3PhotoDocumentsDirProvider);
+  return HomePhotoStore(
+    keyStore: ref.watch(homeKeyStoreProvider),
+    root: () async => Directory('${(await docs()).path}${Platform.pathSeparator}cove_private'),
+  );
+});
+
+/// What the Home `Photo` widget shows (`V3.1d`, shared since `V3.10d`).
 @immutable
 class V3HomePhotoState {
-  /// Absolute path to the stored image file in the app's documents directory.
+  /// A plain photo file from before V3.10d that could not be sealed yet (no
+  /// home key). Shown as it is.
   final String? localFilePath;
 
-  /// Optional in-memory bytes cached from the saved file for instant zero-flash
-  /// rendering right after picking, replacing, or hydrating.
+  /// The decrypted photo, in memory only.
   final Uint8List? memoryBytes;
 
   /// Optional in-memory [ImageProvider] override for golden tests.
   final ImageProvider? imageOverride;
 
-  /// Monotonic version counter so replacing a file invalidates cached providers.
+  /// Monotonic version counter so replacing a photo invalidates cached providers.
   final int revision;
 
   const V3HomePhotoState({
@@ -79,7 +85,7 @@ class V3HomePhotoState {
 }
 
 /// Removed-photo snapshot returned by [V3HomePhotoNotifier.removePhoto] so an
-/// Undo toast can restore the exact bytes to the documents folder.
+/// Undo toast can put the same picture back (as a new change).
 @immutable
 class RemovedV3HomePhoto {
   final String extension;
@@ -91,163 +97,150 @@ class RemovedV3HomePhoto {
   });
 }
 
-/// Manages the device-local Home photo for the active home (`V3.1d`).
+/// The Home photo of the active home, shared by both phones (`V3.10d`).
+///
+/// Setting, replacing or removing it seals the picture on this phone and
+/// sends `home_photo_set` parts or `home_photo_removed` through the outbox;
+/// the other phone shows it once every part is there. A photo set before
+/// V3.10d is sealed in place and not sent until it is changed.
 class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
+  /// Preference key of a photo from before V3.10d (a plain file path).
   static const String prefKeyPrefix = 'v3_home_photo_path_';
+
+  /// Folder of photos from before V3.10d.
   static const String subFolderName = 'v3_home_photos';
 
-  /// Synchronous cache populated on writes or preloaded in tests.
-  static final Map<String, String> cachedPaths = <String, String>{};
+  /// Decrypted photos by home, so a rebuild never flashes the empty card.
+  static final Map<String, Uint8List> cachedBytes = <String, Uint8List>{};
 
   static void resetTestState() {
-    cachedPaths.clear();
+    cachedBytes.clear();
   }
 
-  static String _sanitizeSegment(String raw) =>
-      raw.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-
   static String prefKeyFor(String homeId) =>
-      '$prefKeyPrefix${_sanitizeSegment(homeId)}';
+      '$prefKeyPrefix${HomePhotoStore.safeSegment(homeId)}';
+
+  String get _homeId => ref.read(activeHomeIdProvider) ?? 'default';
 
   @override
   V3HomePhotoState build() {
     final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
-    final cached = cachedPaths[homeId];
-    if (cached != null) {
-      return V3HomePhotoState(localFilePath: cached);
-    }
-    _hydrateFromPrefs(homeId);
-    return const V3HomePhotoState();
+    final sub = HomePhotoStore.changes.where((h) => h == homeId).listen((_) => _load(homeId));
+    ref.onDispose(sub.cancel);
+    unawaited(_load(homeId));
+    final cached = cachedBytes[homeId];
+    return cached == null ? const V3HomePhotoState() : V3HomePhotoState(memoryBytes: cached);
   }
 
-  Future<void> _hydrateFromPrefs(String homeId) async {
+  Future<void> _load(String homeId) async {
     try {
+      final store = ref.read(v3HomePhotoStoreProvider);
+      String? legacyPath;
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(prefKeyFor(homeId));
-      if (saved == null || saved.isEmpty) return;
-      if (!File(saved).existsSync()) {
-        await prefs.remove(prefKeyFor(homeId));
-        return;
+      if (saved != null && saved.isNotEmpty) {
+        final plain = File(saved);
+        if (!plain.existsSync() || await store.adoptLegacy(homeId, plain) ||
+            await store.current(homeId) != null) {
+          await prefs.remove(prefKeyFor(homeId));
+        } else {
+          legacyPath = saved; // No key yet: shown as before.
+        }
       }
-      cachedPaths[homeId] = saved;
-      final currentHome = ref.read(activeHomeIdProvider) ?? 'default';
-      if (currentHome == homeId && state.localFilePath != saved) {
-        state = V3HomePhotoState(
-          localFilePath: saved,
-          revision: state.revision + 1,
-        );
+      final bytes = await store.readBytes(homeId);
+      if (!ref.mounted || _homeId != homeId) return;
+      if (bytes == null) {
+        cachedBytes.remove(homeId);
+      } else {
+        cachedBytes[homeId] = bytes;
       }
+      if (bytes == null && legacyPath == null && !state.hasPhoto) return;
+      state = V3HomePhotoState(
+        memoryBytes: bytes,
+        localFilePath: bytes == null ? legacyPath : null,
+        revision: state.revision + 1,
+      );
     } catch (_) {}
   }
 
-  /// Picks a photo via [v3PhotoPickerProvider] and stores it inside the app's
-  /// documents folder (`v3_home_photos/`). Returns `true` if a photo was saved.
+  /// Picks a photo, shrinks it, strips its metadata and sets it for the
+  /// home. Returns `true` if a photo was saved.
   Future<bool> pickAndSavePhoto() async {
     final picker = ref.read(v3PhotoPickerProvider);
     final picked = await picker();
     if (picked == null) return false;
-
-    final bytes = await picked.readAsBytes();
-    final rawExt = picked.name.contains('.')
-        ? picked.name.split('.').last.toLowerCase()
-        : 'jpg';
-    final ext = (rawExt == 'png' || rawExt == 'webp' || rawExt == 'jpeg')
-        ? rawExt
-        : 'jpg';
-
-    await savePhotoBytes(bytes, extension: ext);
-    return true;
+    final jpeg = await shrinkHomePhoto(await picked.readAsBytes());
+    if (jpeg == null) return false;
+    return await savePhotoBytes(jpeg) != null;
   }
 
-  /// Replaces the existing Home photo via [v3PhotoPickerProvider].
+  /// Replaces the Home photo via [v3PhotoPickerProvider].
   Future<bool> replacePhoto() => pickAndSavePhoto();
 
-  /// Writes [bytes] directly into `<documents>/v3_home_photos/` for this home,
-  /// cleaning up any previous file.
-  Future<String> savePhotoBytes(
+  /// Sets [bytes] (an already shrunk JPEG) as the Home photo: sealed on this
+  /// phone, sent to the other. Returns the sealed file's path, or null when
+  /// there is no home key here.
+  Future<String?> savePhotoBytes(
     Uint8List bytes, {
     String extension = 'jpg',
   }) async {
-    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
-    final safeHome = _sanitizeSegment(homeId);
-    final docsResolver = ref.read(v3PhotoDocumentsDirProvider);
-    final docsDir = await docsResolver();
-
-    final folder = Directory(
-      '${docsDir.path}${Platform.pathSeparator}$subFolderName',
-    );
-    if (!folder.existsSync()) {
-      folder.createSync(recursive: true);
+    final homeId = _homeId;
+    final store = ref.read(v3HomePhotoStoreProvider);
+    final saved = await store.saveLocal(homeId, bytes);
+    if (saved == null) return null;
+    final (stamp, sealed) = saved;
+    await _dropLegacy(homeId);
+    cachedBytes[homeId] = bytes;
+    if (ref.mounted) {
+      state = V3HomePhotoState(memoryBytes: bytes, revision: state.revision + 1);
     }
-
-    final previousPath = state.localFilePath;
-    final nextRevision = state.revision + 1;
-    final targetPath =
-        '${folder.path}${Platform.pathSeparator}home_photo_${safeHome}_$nextRevision.$extension';
-    final targetFile = File(targetPath);
-    targetFile.writeAsBytesSync(bytes, flush: true);
-
-    if (previousPath != null &&
-        previousPath != targetPath &&
-        File(previousPath).existsSync()) {
-      try {
-        File(previousPath).deleteSync();
-      } catch (_) {}
+    for (final p in HomePhotoStore.setPayloads(stamp, sealed)) {
+      await _send(HomePhotoEventTypes.set, p, homeId);
     }
-
-    cachedPaths[homeId] = targetPath;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(prefKeyFor(homeId), targetPath);
-    } catch (_) {}
-
-    PaintingBinding.instance.imageCache.evict(FileImage(targetFile));
-    state = V3HomePhotoState(
-      localFilePath: targetPath,
-      memoryBytes: bytes,
-      revision: nextRevision,
-    );
-    return targetPath;
+    return (await store.current(homeId))?.file?.path;
   }
 
-  /// Removes the current device-local Home photo and returns a snapshot that
-  /// [restoreRemovedPhoto] can write back if the user taps Undo.
+  /// Removes the Home photo on both phones and returns a snapshot that
+  /// [restoreRemovedPhoto] can set again if the user taps Undo.
   Future<RemovedV3HomePhoto?> removePhoto() async {
-    final homeId = ref.read(activeHomeIdProvider) ?? 'default';
-    final currentPath = state.localFilePath;
-    RemovedV3HomePhoto? backup;
-
-    if (currentPath != null && currentPath.isNotEmpty) {
-      final file = File(currentPath);
-      if (file.existsSync()) {
-        try {
-          final bytes = state.memoryBytes ?? file.readAsBytesSync();
-          final ext = currentPath.contains('.')
-              ? currentPath.split('.').last.toLowerCase()
-              : 'jpg';
-          backup = RemovedV3HomePhoto(extension: ext, bytes: bytes);
-          file.deleteSync();
-        } catch (_) {}
-      }
-      PaintingBinding.instance.imageCache.evict(FileImage(file));
+    final homeId = _homeId;
+    final store = ref.read(v3HomePhotoStoreProvider);
+    final bytes = state.memoryBytes ?? await store.readBytes(homeId);
+    final stamp = await store.removeLocal(homeId);
+    await _dropLegacy(homeId);
+    cachedBytes.remove(homeId);
+    if (ref.mounted) state = V3HomePhotoState(revision: state.revision + 1);
+    if (stamp != null) {
+      await _send(HomePhotoEventTypes.removed, HomePhotoStore.removedPayload(stamp), homeId);
     }
+    return bytes == null ? null : RemovedV3HomePhoto(extension: 'jpg', bytes: bytes);
+  }
 
-    cachedPaths.remove(homeId);
+  /// Sets a removed photo again (Undo).
+  Future<void> restoreRemovedPhoto(RemovedV3HomePhoto removed) async {
+    await savePhotoBytes(removed.bytes, extension: removed.extension);
+  }
+
+  Future<void> _dropLegacy(String homeId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final path = prefs.getString(prefKeyFor(homeId));
+      if (path != null && path.isNotEmpty && File(path).existsSync()) {
+        File(path).deleteSync();
+      }
       await prefs.remove(prefKeyFor(homeId));
     } catch (_) {}
-
-    state = V3HomePhotoState(revision: state.revision + 1);
-    return backup;
   }
 
-  /// Restores a previously removed photo snapshot back to disk.
-  Future<void> restoreRemovedPhoto(RemovedV3HomePhoto removed) async {
-    await savePhotoBytes(
-      removed.bytes,
-      extension: removed.extension,
-    );
+  /// Outbox; a phone with no relay or home key keeps the photo to itself.
+  Future<void> _send(String type, Map<String, dynamic> payload, String homeId) async {
+    try {
+      await ref.read(coveEmitActionProvider)(
+        eventType: type,
+        payload: payload,
+        targetHomeId: homeId,
+      );
+    } catch (_) {}
   }
 }
 

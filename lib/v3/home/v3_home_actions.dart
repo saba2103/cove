@@ -284,21 +284,21 @@ Future<void> toggleV3HabitTodayWithUndo(
   );
 }
 
-/// Picks and saves a device-local Home photo, showing `'Photo added to Home'`.
+/// Picks and sets the shared Home photo (`V3.10d`), showing `'Photo added to Home'`.
 Future<void> pickV3HomePhoto(BuildContext context, WidgetRef ref) async {
   final saved = await ref.read(v3HomePhotoProvider.notifier).pickAndSavePhoto();
   if (!saved || !context.mounted) return;
   showV3OrLegacyUndoToast(context, message: 'Photo added to Home');
 }
 
-/// Replaces the device-local Home photo in Edit mode.
+/// Replaces the shared Home photo in Edit mode.
 Future<void> replaceV3HomePhoto(BuildContext context, WidgetRef ref) async {
   final saved = await ref.read(v3HomePhotoProvider.notifier).replacePhoto();
   if (!saved || !context.mounted) return;
   showV3OrLegacyUndoToast(context, message: 'Photo added to Home');
 }
 
-/// Removes the device-local Home photo in Edit mode with a `3.2s` Undo toast.
+/// Removes the shared Home photo (on both phones) in Edit mode with a `3.2s` Undo toast.
 Future<void> removeV3HomePhotoWithUndo(
   BuildContext context,
   WidgetRef ref,

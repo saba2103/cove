@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
@@ -12,7 +13,10 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
+import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/v3/charts/v3_week_dots.dart';
+import 'package:cove/v3/home/home_photo_image.dart';
+import 'package:cove/v3/home/home_photo_store.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -217,6 +221,43 @@ Future<ImageProvider> _createCouplePhotoFixture(WidgetTester tester) async {
   );
   picture.dispose();
   return _DeterministicCoupleImage(image!, 'couple_home_photo_v3');
+}
+
+class _GoldenPhotoKeys extends HomeKeyStore {
+  final Uint8List key = Uint8List.fromList(List<int>.generate(32, (i) => i * 3));
+  @override
+  Future<Uint8List?> getKey(String homeId) async => key;
+}
+
+/// The couple fixture as the other phone receives it (`V3.10d`): shrunk and
+/// stripped to a JPEG, sealed and cut into `home_photo_set` parts on one
+/// phone, put together and opened on the other, then decoded for Home.
+Future<ImageProvider> _createSharedPhotoFixture(WidgetTester tester) async {
+  final source = await _createCouplePhotoFixture(tester) as _DeterministicCoupleImage;
+  final image = await tester.runAsync(() async {
+    final png = await source.image.toByteData(format: ui.ImageByteFormat.png);
+    final jpeg = shrinkHomePhotoSync(png!.buffer.asUint8List())!;
+    final tmp = await Directory.systemTemp.createTemp('cove_golden_photo_');
+    try {
+      final keys = _GoldenPhotoKeys();
+      final sender = HomePhotoStore(keyStore: keys, root: () async => Directory('${tmp.path}/a'));
+      final receiver = HomePhotoStore(keyStore: keys, root: () async => Directory('${tmp.path}/b'));
+      final (stamp, sealed) = (await sender.saveLocal('home_golden', jpeg))!;
+      for (final p in HomePhotoStore.setPayloads(stamp, sealed)) {
+        await receiver.applyInbound(
+          homeId: 'home_golden',
+          eventType: HomePhotoEventTypes.set,
+          payload: p,
+        );
+      }
+      final received = (await receiver.readBytes('home_golden'))!;
+      final codec = await ui.instantiateImageCodec(received);
+      return (await codec.getNextFrame()).image;
+    } finally {
+      await tmp.delete(recursive: true);
+    }
+  });
+  return _DeterministicCoupleImage(image!, 'shared_home_photo_v3_10d');
 }
 
 final LocalHome _kGoldenHome = LocalHome(
@@ -1038,6 +1079,24 @@ void main() {
           enableAutoReport: false,
         ),
         overrides: _buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
+        clock: _kEveningClock,
+      );
+    });
+
+    testWidgets('V3.10d Home with a shared photo (393 and 320)', (tester) async {
+      final shared = await _createSharedPhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_shared_photo',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: const [Size(393, 852), CoveWidth.cover],
+        textScales: const [1.0],
+        overrides: _buildPopulatedHomeOverrides(couplePhoto: shared),
         clock: _kEveningClock,
       );
     });

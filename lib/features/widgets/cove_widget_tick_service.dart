@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../v3/home/home_photo_store.dart';
 import '../../core/utils/uuid_generator.dart';
 import '../../sync/crypto/sodium_crypto_service.dart';
 import '../../sync/db/app_database.dart';
@@ -766,7 +767,10 @@ class CoveWidgetTickService {
   }) {
     final crypto = SodiumCryptoService();
     final eventStore = EventStoreImpl(db: db, cryptoService: crypto);
-    final localStateStore = LocalStateStoreImpl(db);
+    final localStateStore = LocalStateStoreImpl(
+      db,
+      homePhotoStore: HomePhotoStore(keyStore: keyStore),
+    );
     final syncEngine = SyncEngineImpl(
       eventStore: eventStore,
       localStateStore: localStateStore,

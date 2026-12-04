@@ -19,8 +19,8 @@ const ColorFilter _kPhotoGrayscaleFilter = ColorFilter.matrix(<double>[
 ///
 /// - **Empty state (`486:11275`)**: solid white `paper` `r14` squircle card
 ///   with a `40×40dp` `mist` icon circle at top-left, `"Add a photo of you two"`,
-///   and `"Pin a favourite to Home."`, opening `image_picker` and storing the
-///   chosen photo locally in the app's documents folder (`v3_home_photos/`).
+///   and `"Pin a favourite to Home."`, opening `image_picker`. The chosen
+///   photo is shared with the other phone (`V3.10d`, `home_photo_store.dart`).
 /// - **Filled state**: full-bleed black-and-white `r14` squircle photo.
 /// - **Edit mode ([isEditing] == `true`)**: exposes accessible `48×48dp`
 ///   `Replace` and `Remove` controls.

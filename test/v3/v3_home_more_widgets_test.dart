@@ -18,6 +18,7 @@ import 'package:cove/features/routines/routine_controller.dart';
 import 'package:cove/features/routines/routine_models.dart';
 import 'package:cove/features/subscriptions/emi_tracker_screen.dart';
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
@@ -25,6 +26,8 @@ import 'package:cove/v3/charts/v3_candles.dart';
 import 'package:cove/v3/charts/v3_day_ring.dart';
 import 'package:cove/v3/charts/v3_week_dots.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
+import 'package:cove/v3/documents/paper_crypto.dart';
+import 'package:cove/v3/home/home_photo_store.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/income/income_data.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
@@ -196,6 +199,16 @@ class _RecordingHabitController extends Fake
   @override
   Future<void> keep(LocalHabit habit, DateTime date, {required bool kept}) =>
       toggleCheckin(habit: habit, date: date, checked: kept);
+}
+
+class _MemoryPhotoKeys extends HomeKeyStore {
+  final Map<String, Uint8List> _keys = <String, Uint8List>{};
+
+  @override
+  Future<void> saveKey(String homeId, Uint8List key) async => _keys[homeId] = key;
+
+  @override
+  Future<Uint8List?> getKey(String homeId) async => _keys[homeId];
 }
 
 final _kTestHome = LocalHome(
@@ -800,8 +813,9 @@ void main() {
     });
   });
 
-  group('V3PhotoWidget device-local storage, empty dashed tile & Edit mode Replace/Remove', () {
-    testWidgets('stores picked photo in local documents folder without syncing, and supports Replace + Remove with Undo in Edit mode', (tester) async {
+  group('V3PhotoWidget shared photo (V3.10d), empty tile & Edit mode Replace/Remove', () {
+    testWidgets('a picked photo is sealed on this phone and sent as home_photo_set; '
+        'Replace and Remove (with Undo) are sent too', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       final tempDocsDir = Directory.systemTemp.createTempSync('cove_v3_photo_test_');
       addTearDown(() {
@@ -809,6 +823,8 @@ void main() {
           tempDocsDir.deleteSync(recursive: true);
         }
       });
+      final keys = _MemoryPhotoKeys();
+      await keys.saveKey('home_v3', Uint8List.fromList(List<int>.generate(32, (i) => i)));
 
       var pickRound = 0;
       Future<XFile?> fakePicker() async {
@@ -821,23 +837,47 @@ void main() {
         );
       }
 
-      var emittedSyncActions = 0;
-      Future<void> failIfSynced({
+      final sent = <(String, Map<String, dynamic>)>[];
+      Future<void> record({
         required String eventType,
         required Map<String, dynamic> payload,
         String? targetHomeId,
       }) async {
-        emittedSyncActions++;
+        sent.add((eventType, payload));
       }
 
       final isEditingNotifier = ValueNotifier<bool>(false);
       addTearDown(isEditingNotifier.dispose);
 
-      Future<void> tapAndFlushIo(Finder target) async {
+      // File IO and the shrink isolate run for real; wait until [done].
+      Future<void> settle([bool Function()? done]) async {
+        for (var i = 0; i < 100; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump();
+          if (done != null && done()) break;
+          if (done == null && i >= 5) break;
+        }
+        // Let the caller's own awaits after the last send finish too.
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump();
+        }
+      }
+
+      Future<void> tapAndFlushIo(Finder target, bool Function() done) async {
         await tester.tap(target);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+        await settle(done);
       }
+
+      final homeDir = Directory('${tempDocsDir.path}/cove_private/home/home_v3');
+      List<File> photos() => homeDir.existsSync()
+          ? homeDir
+              .listSync()
+              .whereType<File>()
+              .where((f) => f.uri.pathSegments.last.startsWith('photo_'))
+              .toList()
+          : <File>[];
 
       try {
         await tester.pumpWidget(
@@ -859,14 +899,17 @@ void main() {
                 );
               },
             ),
-            overrides: _buildOverrides(
-              photoPicker: fakePicker,
-              docsDirectory: tempDocsDir,
-              emitAction: failIfSynced,
-            ),
+            overrides: [
+              ..._buildOverrides(
+                photoPicker: fakePicker,
+                docsDirectory: tempDocsDir,
+                emitAction: record,
+              ),
+              homeKeyStoreProvider.overrideWithValue(keys),
+            ],
           ),
         );
-        await tester.pump();
+        await settle();
 
         // 1. Empty paper card state (486:11275).
         expect(find.byKey(V3PhotoWidget.emptyTileKey), findsOneWidget);
@@ -877,15 +920,20 @@ void main() {
           equals('Photo: Add a photo of you two. Pin a favourite to Home.'),
         );
 
-        // 2. Tap to pick -> writes to <tempDocsDir>/v3_home_photos/ ONLY, zero sync events!
-        await tapAndFlushIo(find.byKey(V3PhotoWidget.cardKey));
+        // 2. Tap to pick: sealed under cove_private/home/, one set event.
+        await tapAndFlushIo(
+          find.byKey(V3PhotoWidget.cardKey),
+          () => find.text('Photo added to Home').evaluate().isNotEmpty,
+        );
 
-        expect(emittedSyncActions, equals(0), reason: 'Photos must stay device-local');
-        final photosDir = Directory('${tempDocsDir.path}/v3_home_photos');
-        expect(photosDir.existsSync(), isTrue);
-        final savedFilesAfterPick = photosDir.listSync().whereType<File>().toList();
+        expect(sent.map((e) => e.$1), [HomePhotoEventTypes.set]);
+        expect(sent.single.$2['parts'], 1);
+        final savedFilesAfterPick = photos();
         expect(savedFilesAfterPick, hasLength(1));
-        expect(savedFilesAfterPick.first.readAsBytesSync(), equals(_kSamplePng1));
+        final sealed = savedFilesAfterPick.first.readAsBytesSync();
+        expect(PaperCrypto.isSealed(sealed), isTrue);
+        expect(base64Decode(sent.single.$2['data'] as String), sealed);
+        expect(Directory('${tempDocsDir.path}/v3_home_photos').existsSync(), isFalse);
         expect(find.text('Photo added to Home'), findsOneWidget);
         expect(
           tester.getSemantics(find.byKey(V3PhotoWidget.cardKey)).label,
@@ -904,29 +952,35 @@ void main() {
         expect(tester.getSize(removeBtn).width, greaterThanOrEqualTo(48.0));
         expect(tester.getSize(removeBtn).height, greaterThanOrEqualTo(48.0));
 
-        // 4. Tap Replace -> writes new file and cleans up previous file.
+        // 4. Replace: a new sealed file replaces the old one and is sent.
         final firstFilePath = savedFilesAfterPick.first.path;
-        await tapAndFlushIo(replaceBtn);
+        await tapAndFlushIo(replaceBtn, () => sent.length == 2);
 
         expect(File(firstFilePath).existsSync(), isFalse);
-        final filesAfterReplace = photosDir.listSync().whereType<File>().toList();
-        expect(filesAfterReplace, hasLength(1));
-        expect(filesAfterReplace.first.readAsBytesSync(), equals(_kSamplePng2));
+        expect(photos(), hasLength(1));
+        expect(sent.map((e) => e.$1), [HomePhotoEventTypes.set, HomePhotoEventTypes.set]);
 
-        // 5. Tap Remove -> deletes file, shows Undo toast, reverts to dashed empty state.
-        await tapAndFlushIo(removeBtn);
+        // 5. Remove: the file goes, the removal is sent, the empty card shows.
+        await tapAndFlushIo(
+          removeBtn,
+          () => find.text('Photos taken off Home').evaluate().isNotEmpty,
+        );
 
-        expect(photosDir.listSync().whereType<File>(), isEmpty);
+        expect(photos(), isEmpty);
+        expect(sent.last.$1, HomePhotoEventTypes.removed);
+        expect(sent.last.$2.containsKey('data'), isFalse);
         expect(find.byKey(V3PhotoWidget.emptyTileKey), findsOneWidget);
         expect(find.text('Photos taken off Home'), findsOneWidget);
 
-        // 6. Tap Undo -> restores exact bytes back to documents directory!
-        await tapAndFlushIo(find.byKey(const ValueKey<String>('v3_toast_undo')));
+        // 6. Undo sets the same picture again, as a new change.
+        await tapAndFlushIo(
+          find.byKey(const ValueKey<String>('v3_toast_undo')),
+          () => sent.length == 4,
+        );
 
-        final restoredFiles = photosDir.listSync().whereType<File>().toList();
-        expect(restoredFiles, hasLength(1));
-        expect(restoredFiles.first.readAsBytesSync(), equals(_kSamplePng2));
-        expect(emittedSyncActions, equals(0));
+        expect(photos(), hasLength(1));
+        expect(sent.last.$1, HomePhotoEventTypes.set);
+        expect(find.byKey(V3PhotoWidget.emptyTileKey), findsNothing);
       } finally {
         semanticsHandle.dispose();
       }

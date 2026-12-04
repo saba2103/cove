@@ -116,6 +116,10 @@ export const SILENT_SYNC_EVENTS = new Set([
   "paper_saved",
   "paper_withdrawn",
 
+  // V3.10d: a Home photo change never pushes (redeploy needed)
+  "home_photo_set",
+  "home_photo_removed",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",

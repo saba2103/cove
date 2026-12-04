@@ -15,7 +15,8 @@ enum AppFileRoot { documents, support, cache, temp, external, externalCache }
 
 typedef AppFileRoots = Future<Map<AppFileRoot, Directory>> Function();
 
-/// The app's documents folder (the database, `cove_private/`, Home photos).
+/// The app's documents folder (the database, `cove_private/` with the Home
+/// photo, papers and Mood files).
 Future<Directory> appDocumentsDirectory() => pp.getApplicationDocumentsDirectory();
 
 /// The app's temp folder (Mood playback and recorder scratch files).
@@ -60,7 +61,8 @@ const List<AppFileStore> kAppFileStores = [
   AppFileStore('database', AppFileRoot.documents, ''),
   AppFileStore('paper files', AppFileRoot.documents, 'cove_private/papers'),
   AppFileStore('Mood attachments', AppFileRoot.documents, 'cove_private/mood'),
-  AppFileStore('Home photos', AppFileRoot.documents, 'v3_home_photos'),
+  AppFileStore('Home photo', AppFileRoot.documents, 'cove_private/home'),
+  AppFileStore('Home photos before V3.10d', AppFileRoot.documents, 'v3_home_photos'),
   AppFileStore('goal photos', AppFileRoot.documents, 'v3_goal_photos'),
   AppFileStore('Mood playback', AppFileRoot.temp, 'cove_mood/play'),
   AppFileStore('Mood recorder', AppFileRoot.temp, 'cove_mood/rec'),
