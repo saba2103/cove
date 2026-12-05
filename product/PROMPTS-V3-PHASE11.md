@@ -18,7 +18,7 @@
 5. Papers become screenshot-proof (FLAG_SECURE), and an animated loader while a photo thumbnail decrypts (22).
 6. The Home page's idea of "today" never refreshes on a phone left open across days (found by V3.11b), fixed at the start of the hardening prompt.
 7. Hardening and the release `3.0.0-beta.3`.
-8. Closing round after Saba's beta 3 review (6 Dec): choose what shows in a Home photo's crop (finding 23), "Delete everything" cancels an open invite link, the chart order (finding 24), and the release `3.0.0`.
+8. Closing round after Saba's beta 3 review (6 Dec): choose what shows in a Home photo's crop (finding 23), "Delete everything" cancels an open invite link, and the release `3.0.0`.
 
 ## What exists today (read before you plan)
 - Version `3.0.0-beta.2+12`, schema v22 (`currentSchemaVersion` in `lib/sync/db/app_database.dart`, snapshots in `drift_schemas/`). Last commit of Phase 10 is `5c89b52`.
@@ -37,7 +37,7 @@ Decided by Saba on 5 Dec 2026:
 - **Home photos:** many photos, a carousel on Home (auto and swipe), a gallery page to add, remove and reorder, for both of you.
 - **Papers:** screenshots and the app-switcher preview are blocked on paper pages and the paper viewer (accepted). An animated loader shows while any photo thumbnail decrypts.
 - **Not in this phase:** trying the invite link with a spare phone, "Who pays it" on bills, redrawn artwork, Mood sharing. (Delete everything cancelling an open link is in the closing round, V3.11j.)
-- **Closing round, decided 6 Dec after Saba checked beta 3:** everything in beta 3 works; the "Where the income went" chart orders its bars by value, biggest first (finding 24, V3.11k); he accepted the proposed choices as built (12 photos, carousel timings, "Cancel" on the delete confirm, wording, no screenshot note); new finding 23 (move a Home photo inside its crop); then 3.0.0 is released as `3.0.0+14`, display `v3`.
+- **Closing round, decided 6 Dec after Saba checked beta 3:** everything in beta 3 works; he accepted the proposed choices as built (12 photos, carousel timings, "Cancel" on the delete confirm, wording, no screenshot note); new finding 23 (move a Home photo inside its crop); then 3.0.0 is released as `3.0.0+14`, display `v3`.
 - **Version:** Phase 11 ends as `3.0.0-beta.3+13` (display `v3-beta.3`). Schema stays v22 unless a prompt proves it needs v23, and then it says so. Never apply migrations to live Supabase; the v3 flag gates everything; with it off, v2 is untouched.
 
 ---
@@ -224,28 +224,10 @@ Compare after (rule 10): the Delete everything sheet against its frame with no l
 tool/check.sh exit 0. Commit: feat(v3): delete everything cancels an open invite link.
 ````
 
-## V3.11k — Order the "Where the income went" bars by value
+## V3.11k — Release 3.0.0
 
 ````
 Do prompt V3.11k from product/PROMPTS-V3-PHASE11.md. Follow rules 1 to 11 at the top of product/PROMPTS-V3-PHASE0-1.md.
-
-Look first (rule 9): the Money frame (486:12083) and the chart inside it (486:12096), and the Income page frame with the same chart. Read first: lib/v3/charts/v3_split_bars.dart (V3SplitBars, V3SplitBarItem), lib/v3/money/v3_money_page.dart (~728, where the items are built: Left, Saved, Others, Loans, Bills), lib/v3/income/v3_income_page.dart (~1079: No job yet, Savings, Spend budget, Loans, Bills), lib/v3/loans/v3_all_loans_page.dart (~866, Loans by kind), lib/v3/gallery/v3_gallery_screen.dart (the gallery sample), and the tests and goldens for them. Say in 5 to 8 lines what you found and your plan before writing code.
-
-Problem (Saba, finding 24): the staircase chart always lists its places in a fixed order (Left, Saved, Others, Loans, Bills) while the figures differ, so a smaller bar can sit above a bigger one. He wants the order to follow the figures only, biggest first.
-1. Order by value, descending, top to bottom: the largest amount is the first step, the smallest the last. Nothing else decides the order (no fixed place for Left or any other label). Do it once in the shared chart widget, so Money, Income and every other use agree and cannot drift; the callers keep passing their items in any order.
-2. Ties: equal amounts keep the old fixed order (Left, Saved, Others, Loans, Bills, and for Income the order it uses today), so the chart never flickers between two equal figures. A zero amount goes last. If an amount can be negative (an overshoot of the pay plan), say what the chart does today with it and keep that, placing it last. Say what you chose.
-3. Everything that depends on the order follows it: the cascading offsets, each step's colour and figure, the hairlines, the caption and label, the screen-reader order (read biggest first, same as the eye) and any legend or list next to the chart. The colours stay attached to their place (Saved is the same colour whether it is first or last).
-4. The order updates when the figures change (a month change, an edit, a new spend, a change arriving from the other phone) and the cascade moves with the same calm motion the chart has today; nothing new is animated, and with Reduce Motion it just changes.
-5. All loans uses the same widget for "Loans by kind". It follows the same rule so the app agrees with itself (flag it: Saba named Money and Income).
-6. Tests: items passed in several orders give the same chart; descending with ties, a zero and a negative; the colours stay with their place; a month change reorders; the screen-reader order; the same result on Money, Income and All loans; goldens for Money and Income with figures that put a different place first, at 393 and 320 wide, and the gallery sample. Update the goldens that change on purpose and say which.
-Compare after (rule 10): the Money and Income charts against their frames; only the order may differ from a frame, and say where it does.
-tool/check.sh exit 0. Commit: feat(v3): the income chart lists its places biggest first.
-````
-
-## V3.11l — Release 3.0.0
-
-````
-Do prompt V3.11l from product/PROMPTS-V3-PHASE11.md. Follow rules 1 to 11 at the top of product/PROMPTS-V3-PHASE0-1.md.
 
 No Figma for this prompt. Do not push, merge, tag, force-push, deploy or install anything. Everything in step 4 is written for Saba to run himself.
 
@@ -274,5 +256,4 @@ After Saba reviews 3.0.0: trying the invite link with a spare phone, his next ha
 | found in V3.11b | Home's idea of "today" never refreshes | V3.11g (first step) |
 | 23 | Move a Home photo inside its crop (head cut off) | V3.11i |
 | deferred 5 Dec | Delete everything cancels an open invite link | V3.11j |
-| 24 | Where the income went: bars ordered by value, biggest first | V3.11k |
-| closing | Web build check, version 3.0.0, the end-of-v3 steps for Saba | V3.11l |
+| closing | Web build check, version 3.0.0, the end-of-v3 steps for Saba | V3.11k |

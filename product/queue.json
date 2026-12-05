@@ -87,11 +87,6 @@
     },
     {
       "id": "V3.11k",
-      "title": "Order the \"Where the income went\" bars by value",
-      "needs_figma": false
-    },
-    {
-      "id": "V3.11l",
       "title": "Release 3.0.0",
       "needs_figma": false,
       "pause_after": true
