@@ -174,7 +174,7 @@ void main() {
       });
     }
 
-    testWidgets('the gallery tiles carry Move earlier, Move later and Remove photo', (tester) async {
+    testWidgets('the gallery tiles carry Move earlier, Move later, Adjust position (V3.11i) and Remove photo', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, _surface('v3_home_photos_gallery_six'));
       List<String> actions(String label) {
@@ -185,9 +185,9 @@ void main() {
         ];
       }
 
-      expect(actions('Photo 1 of 6').toSet(), {V3HomePhotosCopy.moveLater, V3HomePhotosCopy.remove});
-      expect(actions('Photo 3 of 6').toSet(), {V3HomePhotosCopy.moveEarlier, V3HomePhotosCopy.moveLater, V3HomePhotosCopy.remove});
-      expect(actions('Photo 6 of 6').toSet(), {V3HomePhotosCopy.moveEarlier, V3HomePhotosCopy.remove});
+      expect(actions('Photo 1 of 6').toSet(), {V3HomePhotosCopy.moveLater, V3HomePhotosCopy.adjust, V3HomePhotosCopy.remove});
+      expect(actions('Photo 3 of 6').toSet(), {V3HomePhotosCopy.moveEarlier, V3HomePhotosCopy.moveLater, V3HomePhotosCopy.adjust, V3HomePhotosCopy.remove});
+      expect(actions('Photo 6 of 6').toSet(), {V3HomePhotosCopy.moveEarlier, V3HomePhotosCopy.adjust, V3HomePhotosCopy.remove});
       handle.dispose();
     });
 

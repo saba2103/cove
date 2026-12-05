@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/shape/cove_shape.dart';
 import '../../theme/v3_tokens.dart';
 import '../../widgets/v3_photo_loading.dart';
+import '../home_photo_focus.dart';
 import '../v3_home_photo_controller.dart';
 
 /// Greyscale, as Home draws every photo (`486:11273`).
@@ -19,15 +20,90 @@ const ColorFilter kV3HomePhotoGrayscale = ColorFilter.matrix(<double>[
 /// it shows the calm loader ([V3PhotoReveal], `V3.11f`), never a half-drawn
 /// photo; one that will not open shows [failedChild] (the still mark by
 /// default).
+///
+/// Every crop of a Home photo is this widget (`V3.11i`): the cut follows
+/// [focus] through [homePhotoAlignment]. No focus, or the centre, draws
+/// exactly as before.
 class V3HomePhotoImage extends StatelessWidget {
   final ImageProvider image;
   final Widget? failedChild;
-  const V3HomePhotoImage({super.key, required this.image, this.failedChild});
+  final HomePhotoFocus? focus;
+  const V3HomePhotoImage({super.key, required this.image, this.failedChild, this.focus});
 
   @override
-  Widget build(BuildContext context) => ColorFiltered(
-    colorFilter: kV3HomePhotoGrayscale,
-    child: V3PhotoReveal(image: image, failedChild: failedChild ?? const V3HomePhotoPlaceholder()),
+  Widget build(BuildContext context) {
+    final f = focus;
+    Widget reveal(Alignment a) => V3PhotoReveal(
+      image: image,
+      alignment: a,
+      failedChild: failedChild ?? const V3HomePhotoPlaceholder(),
+    );
+    return ColorFiltered(
+      colorFilter: kV3HomePhotoGrayscale,
+      child: f == null || f.isCentre
+          ? reveal(Alignment.center)
+          : _FocusedPhoto(image: image, focus: f, builder: reveal),
+    );
+  }
+}
+
+/// Reads the picture's size (from the shared image cache) and the box, then
+/// draws [builder] with the alignment that puts [focus] in view.
+class _FocusedPhoto extends StatefulWidget {
+  final ImageProvider image;
+  final HomePhotoFocus focus;
+  final Widget Function(Alignment) builder;
+  const _FocusedPhoto({required this.image, required this.focus, required this.builder});
+
+  @override
+  State<_FocusedPhoto> createState() => _FocusedPhotoState();
+}
+
+class _FocusedPhotoState extends State<_FocusedPhoto> {
+  ImageStream? _stream;
+  late final ImageStreamListener _listener = ImageStreamListener(_onImage, onError: (_, _) {});
+  Size? _size;
+
+  void _onImage(ImageInfo info, bool _) {
+    final s = Size(info.image.width.toDouble(), info.image.height.toDouble());
+    info.dispose();
+    if (mounted && s != _size) setState(() => _size = s);
+  }
+
+  void _resolve() {
+    final next = widget.image.resolve(createLocalImageConfiguration(context));
+    if (next.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = next..addListener(_listener);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_FocusedPhoto old) {
+    super.didUpdateWidget(old);
+    if (old.image != widget.image) _resolve();
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final image = _size;
+      final a = image == null || !box.hasBoundedWidth || !box.hasBoundedHeight
+          ? Alignment.center
+          : homePhotoAlignment(image, box.biggest, widget.focus);
+      return widget.builder(a);
+    },
   );
 }
 
@@ -227,6 +303,7 @@ class _V3HomePhotoCarouselState extends State<V3HomePhotoCarousel> {
                         return V3HomePhotoImage(
                           key: V3HomePhotoCarousel.slideKey(k),
                           image: widget.state.imageFor(k),
+                          focus: widget.state.focusFor(k),
                         );
                       },
                     ),

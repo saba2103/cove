@@ -21,6 +21,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/documents/paper_crypto.dart';
+import 'package:cove/v3/home/home_photo_focus.dart';
 import 'package:cove/v3/home/home_photo_image.dart';
 import 'package:cove/v3/home/home_photo_store.dart';
 import 'package:cove/v3/home/v3_home_photo_controller.dart';
@@ -34,6 +35,7 @@ import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/beta2_home_photo_store.dart';
+import '../helpers/beta3_home_photo_store.dart';
 import '../helpers/fake_backup_remote.dart';
 
 const String _home = 'home_photo';
@@ -79,7 +81,15 @@ class _Phone {
   /// The frozen v3-beta.2 store, on a beta-2 phone.
   Beta2HomePhotoStore? beta2;
 
-  static Future<_Phone> start(String userId, {bool knowsPhotos = true, bool beta2 = false}) async {
+  /// The frozen v3-beta.3 store, on a beta-3 phone (`V3.11i`).
+  Beta3HomePhotoStore? beta3;
+
+  static Future<_Phone> start(
+    String userId, {
+    bool knowsPhotos = true,
+    bool beta2 = false,
+    bool beta3 = false,
+  }) async {
     final db = AppDatabase(NativeDatabase.memory());
     final docs = await Directory.systemTemp.createTemp('cove_photo_$userId');
     final keys = _Keys();
@@ -93,10 +103,17 @@ class _Phone {
     final old = beta2
         ? Beta2HomePhotoStore(keyStore: keys, root: () async => Directory('${docs.path}/cove_private'))
         : null;
+    final b3 = beta3
+        ? Beta3HomePhotoStore(keyStore: keys, root: () async => Directory('${docs.path}/cove_private'))
+        : null;
     // A v21 phone has no case for the new kinds: no photo store.
     final stateStore = LocalStateStoreImpl(
       db,
-      homePhotoStore: old != null ? _Beta2Applier(old, keys) : (knowsPhotos ? photos : null),
+      homePhotoStore: old != null
+          ? _Beta2Applier(old, keys)
+          : b3 != null
+              ? _Beta3Applier(b3, keys)
+              : (knowsPhotos ? photos : null),
     );
     final engine = SyncEngineImpl(
       eventStore: eventStore,
@@ -120,8 +137,10 @@ class _Phone {
       v3PhotoDocumentsDirProvider.overrideWithValue(() async => docs),
     ]);
     // Keep the notifier alive, as Home does (a beta-2 phone runs its own).
-    if (old == null) container.listen(v3HomePhotoProvider, (_, _) {});
-    final phone = _Phone._(userId, db, docs, keys, engine, container)..beta2 = old;
+    if (old == null && b3 == null) container.listen(v3HomePhotoProvider, (_, _) {});
+    final phone = _Phone._(userId, db, docs, keys, engine, container)
+      ..beta2 = old
+      ..beta3 = b3;
     addTearDown(() async {
       container.dispose();
       await db.close();
@@ -179,6 +198,20 @@ class _Beta2Applier extends HomePhotoStore {
     if (!Beta2PhotoEventTypes.all.contains(eventType)) return false;
     return old.applyInbound(homeId: homeId, eventType: eventType, payload: payload);
   }
+}
+
+/// A beta-3 phone's applier: the three kinds go to its store as they are.
+class _Beta3Applier extends HomePhotoStore {
+  final Beta3HomePhotoStore old;
+  _Beta3Applier(this.old, HomeKeyStore keys) : super(keyStore: keys, root: old.root);
+
+  @override
+  Future<bool> applyInbound({
+    required String homeId,
+    required String eventType,
+    required Map<String, dynamic> payload,
+  }) =>
+      old.applyInbound(homeId: homeId, eventType: eventType, payload: payload);
 }
 
 Future<void> _settle() async {
@@ -589,6 +622,10 @@ void main() {
         'lib/v3/home/home_photo_image.dart',
         'lib/v3/home/v3_home_photo_controller.dart',
         'lib/v3/home/widgets/photo_widget.dart',
+        'lib/v3/home/home_photo_focus.dart',
+        'lib/v3/home/v3_home_photo_adjust_page.dart',
+        'lib/v3/home/widgets/photo_carousel.dart',
+        'lib/v3/home/v3_home_photos_page.dart',
       ]) {
         for (final (i, l) in File(path).readAsLinesSync().indexed) {
           if (l.trimLeft().startsWith('//')) continue;
@@ -970,6 +1007,198 @@ void main() {
       fresh.container.read(v3HomePhotoProvider);
       expect(await fresh.ids(), [ids[1], ids[2], ids[0]]);
       expect(await fresh.bytes(), [three[1], three[2], three[0]]);
+    });
+  });
+
+  group('V3.11i the focus point of a Home photo', () {
+    Uint8List small(int seed) => _jpeg(seed, w: 80, h: 60);
+    const moved = HomePhotoFocus(0.25, 0.7);
+
+    Future<HomePhotoFocus?> focusOn(_Phone p, String id) async =>
+        (await p.list()).firstWhere((x) => x.id == id).focus;
+
+    test('save: kept here, sent inside home_photo_order with no order_id, '
+        'and the other phone shows the same crop', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      await _deliver(a, b);
+      final id = (await a.ids()).last;
+      expect(await focusOn(a, id), isNull, reason: 'no focus is the centre');
+
+      final before = await _at(2000, () => a.notifier.setFocus(id, moved));
+      expect(before, HomePhotoFocus.centre);
+      expect(await focusOn(a, id), moved);
+      final sent = (await a.outbox()).last;
+      expect(sent.eventType, HomePhotoEventTypes.order);
+      final body = jsonDecode(sent.payloadJson) as Map<String, dynamic>;
+      expect(body.containsKey('order_id'), isFalse);
+      expect(body.containsKey('photo_ids'), isFalse);
+      expect(body['photo_id'], id);
+
+      await _deliver(a, b);
+      expect(await focusOn(b, id), moved);
+      expect(await b.ids(), await a.ids(), reason: 'the order is untouched');
+      expect(await focusOn(b, (await b.ids()).first), isNull);
+      expect(await b.outbox(), isEmpty);
+    });
+
+    test('Undo: the focus it had goes back on both phones', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1)]));
+      final id = (await a.ids()).single;
+      final before = await _at(2000, () => a.notifier.setFocus(id, moved));
+      await _deliver(a, b);
+      await _at(3000, () => a.notifier.setFocus(id, before!));
+      await _deliver(a, b);
+      expect(await focusOn(a, id), HomePhotoFocus.centre);
+      expect(await focusOn(b, id), HomePhotoFocus.centre);
+    });
+
+    test('it survives a restart: a fresh store and notifier read it back', () async {
+      final a = await _Phone.start('user_saba');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1)]));
+      final id = (await a.ids()).single;
+      await _at(2000, () => a.notifier.setFocus(id, moved));
+      V3HomePhotoNotifier.resetTestState();
+      a.container.invalidate(v3HomePhotoProvider);
+      a.container.read(v3HomePhotoProvider);
+      expect(await focusOn(a, id), moved);
+      final fresh = HomePhotoStore(keyStore: a.keys, root: () async => a.privateRoot);
+      expect((await fresh.photos(_home)).single.focus, moved);
+    });
+
+    test('last change wins per photo; both phones converge; a stale one is '
+        'ignored', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      await _deliver(a, b);
+      final ids = await a.ids();
+      // Both move the same photo; B's is later. The other photo moves on A.
+      await _at(2000, () => a.notifier.setFocus(ids[0], const HomePhotoFocus(0.1, 0.5)));
+      await _at(2100, () => a.notifier.setFocus(ids[1], const HomePhotoFocus(0.9, 0.5)));
+      await _at(3000, () => b.notifier.setFocus(ids[0], const HomePhotoFocus(0.8, 0.5)));
+      await _deliver(b, a);
+      await _deliver(a, b); // A's older change arrives late on B: ignored.
+      for (final p in [a, b]) {
+        expect(await focusOn(p, ids[0]), const HomePhotoFocus(0.8, 0.5));
+        expect(await focusOn(p, ids[1]), const HomePhotoFocus(0.9, 0.5));
+      }
+      // A replay of an old event changes nothing.
+      final store = HomePhotoStore(keyStore: b.keys, root: () async => b.privateRoot);
+      final old = HomePhotoStore.focusPayload(HomePhotoStamp(1500, ids[0]), const HomePhotoFocus(0, 0));
+      expect(
+        await store.applyInbound(homeId: _home, eventType: HomePhotoEventTypes.order, payload: old),
+        isFalse,
+      );
+      expect(await focusOn(b, ids[0]), const HomePhotoFocus(0.8, 0.5));
+      // Malformed values are ignored.
+      for (final bad in <Object?>[null, 'x', {'x': 2, 'y': 0.5}, {'x': 0.5}]) {
+        final p = <String, dynamic>{'photo_id': ids[0], 'focus': bad, 'updated_at': '2030-01-01T00:00:00Z'};
+        expect(await store.applyInbound(homeId: _home, eventType: HomePhotoEventTypes.order, payload: p), isFalse);
+      }
+    });
+
+    test('a removed photo ignores a focus; removing and Undo restores it; '
+        'a photo set again keeps its focus', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      final ids = await a.ids();
+      await _at(2000, () => a.notifier.setFocus(ids[1], moved));
+      await _deliver(a, b);
+
+      final removed = await _at(3000, () => a.notifier.remove(ids[1]));
+      await _deliver(a, b);
+      // A focus for the removed photo, made later on B before it heard: ignored.
+      expect(await _at(4000, () => b.notifier.setFocus(ids[1], const HomePhotoFocus(0.1, 0.1))), isNull);
+      final late = HomePhotoStore.focusPayload(HomePhotoStamp(5000, ids[1]), const HomePhotoFocus(0.1, 0.1));
+      final store = HomePhotoStore(keyStore: a.keys, root: () async => a.privateRoot);
+      expect(await store.applyInbound(homeId: _home, eventType: HomePhotoEventTypes.order, payload: late), isFalse);
+
+      await _at(6000, () => a.notifier.restore(removed!));
+      await _deliver(a, b);
+      expect(await focusOn(a, ids[1]), moved);
+      expect(await focusOn(b, ids[1]), moved);
+
+      // Set again (the tile's Replace keeps the id): the focus stays.
+      await _at(7000, () => a.notifier.savePhotoBytes(small(9)));
+      await _deliver(a, b);
+      expect(await focusOn(a, ids[0]), isNull);
+      await _at(8000, () => a.notifier.setFocus(ids[0], moved));
+      await _at(9000, () => a.notifier.savePhotoBytes(small(8)));
+      await _deliver(a, b);
+      expect(await focusOn(a, ids[0]), moved);
+      expect(await focusOn(b, ids[0]), moved);
+    });
+
+    test('a focus that arrives before its photo waits for it', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1)]));
+      final id = (await a.ids()).single;
+      await _at(2000, () => a.notifier.setFocus(id, moved));
+      await _deliver(a, b, arrange: (rows) => rows.reversed.toList());
+      expect(await focusOn(b, id), moved);
+    });
+
+    test('Delete everything wipes it; backup and restore carry it', () async {
+      final a = await _Phone.start('user_saba');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      final ids = await a.ids();
+      await _at(2000, () => a.notifier.setFocus(ids[0], moved));
+
+      final files = BackupFiles(db: a.db, keyStore: a.keys, filesRoot: () async => a.privateRoot);
+      final list = await files.index();
+      final focus = list.where((e) => e.path.contains('/focus_')).toList();
+      expect(focus, hasLength(1));
+      final remote = FakeBackupRemote();
+      await files.upload(remote, list);
+      for (final c in remote.fileCopies.values) {
+        expect(PaperCrypto.isSealed(c.$2), isTrue, reason: 'the position leaves sealed');
+      }
+      final fresh = await _Phone.start('user_saba_new');
+      final back = await BackupFiles(db: fresh.db, keyStore: fresh.keys, filesRoot: () async => fresh.privateRoot)
+          .restore(remote, list);
+      expect(back.missing, isEmpty);
+      fresh.container.invalidate(v3HomePhotoProvider);
+      fresh.container.read(v3HomePhotoProvider);
+      expect(await focusOn(fresh, ids[0]), moved);
+      expect(await focusOn(fresh, ids[1]), isNull);
+
+      await wipeThisPhoneData(a.db, () async => a.privateRoot, roots: () async => {AppFileRoot.documents: a.docs});
+      final dir = Directory('${a.privateRoot.path}/home/$_home');
+      final left = dir.existsSync() ? dir.listSync().map((e) => e.uri.pathSegments.last).toList() : const <String>[];
+      expect(left.where((n) => n.startsWith('focus_')), isEmpty);
+      final again = HomePhotoStore(keyStore: a.keys, root: () async => a.privateRoot);
+      expect(await again.focusRecord(_home, ids[0]), isNull);
+    });
+
+    test('a beta-3 phone without the field ignores it and keeps the centre', () async {
+      final a = await _Phone.start('user_saba');
+      final old = await _Phone.start('user_ancy', beta3: true);
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      await _deliver(a, old);
+      final ids = await a.ids();
+      final orderBefore = await old.beta3!.order(_home);
+      await _at(2000, () => a.notifier.setFocus(ids[0], moved));
+      await _at(3000, () => a.notifier.reorder(ids.reversed.toList()));
+      await _deliver(a, old);
+      // No crash, every event taken in, no focus file, same pictures, and a
+      // real reorder after it still applies.
+      expect(await old.db.select(old.db.localAppliedEvents).get(), hasLength((await a.outbox()).length));
+      final names = Directory('${old.privateRoot.path}/home/$_home').listSync().map((e) => e.uri.pathSegments.last);
+      expect(names.where((n) => n.startsWith('focus_')), isEmpty);
+      expect([for (final p in await old.beta3!.photos(_home)) p.id], ids.reversed.toList());
+      expect(orderBefore, isNull);
+      // A beta-3 phone reading a folder with a focus file (a restored backup)
+      // keeps it out of its way.
+      final dirA = Directory('${a.privateRoot.path}/home/$_home');
+      final reader = Beta3HomePhotoStore(keyStore: a.keys, root: () async => a.privateRoot);
+      expect(dirA.listSync().where((e) => e.uri.pathSegments.last.startsWith('focus_')), hasLength(1));
+      expect(await reader.photos(_home), hasLength(2));
     });
   });
 }

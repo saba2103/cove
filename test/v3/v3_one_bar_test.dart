@@ -14,6 +14,7 @@ import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/gallery/v3_gallery_screen.dart';
+import 'package:cove/v3/home/v3_home_photo_adjust_page.dart';
 import 'package:cove/v3/home/v3_home_photos_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
@@ -64,6 +65,7 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/documents/v3_folder_page.dart': ['V3FolderPage'],
   'lib/v3/documents/v3_paper_page.dart': ['V3PaperPage'],
   'lib/v3/gallery/v3_gallery_screen.dart': ['V3GalleryScreen'],
+  'lib/v3/home/v3_home_photo_adjust_page.dart': ['V3HomePhotoAdjustPage'],
   'lib/v3/home/v3_home_photos_page.dart': ['V3HomePhotosPage'],
   'lib/v3/income/v3_income_page.dart': ['V3IncomePage'],
   'lib/v3/loans/v3_all_loans_page.dart': ['V3AllLoansPage'],
@@ -136,6 +138,14 @@ List<A11ySurface> _allScreens() => [
         category: 'home',
         build: () => const V3HomePhotosPage(),
         overrides: () => [fixedHomePhotosOverride(fixedHomePhotos(0))],
+      ),
+      // V3.11i: the adjust screen, with Home's bar like the gallery.
+      A11ySurface(
+        id: 'v3_home_photo_adjust',
+        title: 'Adjust a Home photo',
+        category: 'home',
+        build: () => const V3HomePhotoAdjustPage(photoId: 'p0'),
+        overrides: () => [fixedHomePhotosOverride(fixedHomePhotos(1))],
       ),
     ];
 

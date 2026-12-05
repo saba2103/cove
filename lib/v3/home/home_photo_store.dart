@@ -10,6 +10,7 @@ import '../../core/utils/uuid_generator.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../documents/paper_crypto.dart';
 import '../more/more_files.dart';
+import 'home_photo_focus.dart';
 
 // The Home photos belong to the home (`V3.10d`, several since `V3.11d`).
 //
@@ -32,7 +33,12 @@ import '../more/more_files.dart';
 //   far under Realtime's 256 KB broadcast limit. Parts wait sealed in
 //   `incoming/` until all are here and the seal opens; a part-received
 //   photo is never shown.
-// - Nothing here logs: no picture, file name or path reaches a log.
+// - A photo's focus point (`V3.11i`) is `focus_<ms>_<id>.cvf`, a sealed
+//   {x, y}; per id the later updatedAt wins, then the larger value. It
+//   travels as a `home_photo_order` event with `photo_id` and `focus` and no
+//   `order_id`, which a beta-3 phone drops (no `order_id`), so it keeps the
+//   centre. A removal keeps the focus file, so Undo brings it back.
+// - Nothing here logs: no picture, file name, path or position reaches a log.
 
 /// Relay event kinds (`V3.10d`, `order` since `V3.11d`). A v21 phone has no
 /// case for them and moves on (`LocalStateStoreImpl` `default: break;`). A
@@ -81,7 +87,19 @@ class HomePhotoCurrent {
   final bool removed;
   final File? file;
   final int order;
-  const HomePhotoCurrent({required this.stamp, required this.removed, this.file, this.order = 0});
+
+  /// Where the photo is centred in its crop (`V3.11i`); null is the centre.
+  final HomePhotoFocus? focus;
+  const HomePhotoCurrent({
+    required this.stamp,
+    required this.removed,
+    this.file,
+    this.order = 0,
+    this.focus,
+  });
+
+  HomePhotoCurrent withFocus(HomePhotoFocus? f) =>
+      HomePhotoCurrent(stamp: stamp, removed: removed, file: file, order: order, focus: f);
 
   String get id => stamp.id;
 
@@ -124,6 +142,7 @@ class HomePhotoStore {
   static final RegExp _photoName = RegExp(r'^photo_(\d+)_([A-Za-z0-9_-]+?)(?:\.o(\d+))?\.cvf$');
   static final RegExp _removedName = RegExp(r'^removed_(\d+)_([A-Za-z0-9_-]+)$');
   static final RegExp _orderName = RegExp(r'^order_(\d+)_([A-Za-z0-9_-]+)\.cvf$');
+  static final RegExp _focusName = RegExp(r'^focus_(\d+)_([A-Za-z0-9_-]+)\.cvf$');
   static final RegExp _incomingName = RegExp(r'^(\d+)_([A-Za-z0-9_-]+)$');
 
   static final StreamController<String> _changes = StreamController<String>.broadcast();
@@ -161,12 +180,15 @@ class HomePhotoStore {
   // READ
   // ---------------------------------------------------------------------------
 
-  /// The newest record per photo id, and the newest order list. Older
-  /// leftovers are deleted.
-  Future<(Map<String, HomePhotoCurrent>, HomePhotoOrder?)> _scan(String homeId) async {
+  /// The newest record per photo id, the newest order list, and the newest
+  /// focus file per photo id. Older leftovers are deleted.
+  Future<(Map<String, HomePhotoCurrent>, HomePhotoOrder?, Map<String, (int, File)>)> _scan(
+    String homeId,
+  ) async {
     final dir = await _dir(homeId);
     final records = <String, HomePhotoCurrent>{};
-    if (dir == null || !await dir.exists()) return (records, null);
+    final focus = <String, (int, File)>{};
+    if (dir == null || !await dir.exists()) return (records, null, focus);
     final stale = <FileSystemEntity>[];
     final files = <String, FileSystemEntity>{};
     (HomePhotoStamp, File)? order;
@@ -177,6 +199,18 @@ class HomePhotoStore {
       final p = _photoName.firstMatch(name);
       final r = _removedName.firstMatch(name);
       final o = _orderName.firstMatch(name);
+      final f = _focusName.firstMatch(name);
+      if (f != null) {
+        final ms = int.parse(f[1]!);
+        final held = focus[f[2]!];
+        if (held == null || ms > held.$1) {
+          if (held != null) stale.add(held.$2);
+          focus[f[2]!] = (ms, e);
+        } else {
+          stale.add(e);
+        }
+        continue;
+      }
       if (p != null) {
         rec = HomePhotoCurrent(
           stamp: HomePhotoStamp(int.parse(p[1]!), p[2]!),
@@ -211,7 +245,24 @@ class HomePhotoStore {
     }
     HomePhotoOrder? list;
     if (order != null) list = HomePhotoOrder(order.$1, await _readOrder(homeId, order.$2));
-    return (records, list);
+    return (records, list, focus);
+  }
+
+  Future<HomePhotoFocus?> _readFocus(Uint8List? key, File f) async {
+    if (key == null) return null;
+    try {
+      return HomePhotoFocus.fromJson(jsonDecode(utf8.decode(PaperCrypto.open(key, await f.readAsBytes()))));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The focus point this phone holds for photo [id], with its updatedAt.
+  Future<(int, HomePhotoFocus)?> focusRecord(String homeId, String id) async {
+    final held = (await _scan(homeId)).$3[safeSegment(id)];
+    if (held == null) return null;
+    final f = await _readFocus(await _key(homeId), held.$2);
+    return f == null ? null : (held.$1, f);
   }
 
   Future<List<String>> _readOrder(String homeId, File f) async {
@@ -252,8 +303,14 @@ class HomePhotoStore {
 
   /// The photos of [homeId] in the order Home shows them.
   Future<List<HomePhotoCurrent>> photos(String homeId) async {
-    final (records, order) = await _scan(homeId);
-    return _ordered(records.values.where((r) => !r.removed), order);
+    final (records, order, focus) = await _scan(homeId);
+    final key = focus.isEmpty ? null : await _key(homeId);
+    final live = <HomePhotoCurrent>[];
+    for (final r in records.values.where((r) => !r.removed)) {
+      final f = focus[r.id];
+      live.add(f == null ? r : r.withFocus(await _readFocus(key, f.$2)));
+    }
+    return _ordered(live, order);
   }
 
   /// The first photo Home shows, or null with none.
@@ -337,7 +394,7 @@ class HomePhotoStore {
 
   /// The order a new photo takes: after every photo shown now.
   Future<int> nextOrder(String homeId) async {
-    final (records, list) = await _scan(homeId);
+    final (records, list, _) = await _scan(homeId);
     final place = <String, int>{
       for (final (i, id) in (list?.ids ?? const <String>[]).indexed) id: i,
     };
@@ -393,6 +450,18 @@ class HomePhotoStore {
     return await _installOrder(homeId, s, clean) ? s : null;
   }
 
+  /// Keeps [focus] for photo [id] and returns the stamp to send. Null when
+  /// the photo is not here (removed, or never set).
+  Future<HomePhotoStamp?> saveFocusLocal(String homeId, String id, HomePhotoFocus focus) async {
+    final photoId = safeSegment(id);
+    final held = await record(homeId, photoId);
+    if (held == null || held.removed) return null;
+    final now = clock.now().toUtc().millisecondsSinceEpoch;
+    final last = (await focusRecord(homeId, photoId))?.$1 ?? 0;
+    final s = HomePhotoStamp(now > last ? now : last + 1, photoId);
+    return await _installFocus(homeId, s, focus) ? s : null;
+  }
+
   /// A change made here always comes after what this phone holds for the
   /// photo, even in the same millisecond or with the clock set back.
   Future<HomePhotoStamp> _nextStamp(String homeId, String id) async {
@@ -434,6 +503,20 @@ class HomePhotoStore {
     final target = File('${dir.path}/order_${s.key}.cvf');
     final part = File('${target.path}.part');
     await part.writeAsBytes(PaperCrypto.seal(key, utf8.encode(jsonEncode(ids))), flush: true);
+    await part.rename(target.path);
+    await _scan(homeId);
+    _changes.add(homeId);
+    return true;
+  }
+
+  Future<bool> _installFocus(String homeId, HomePhotoStamp s, HomePhotoFocus focus) async {
+    final key = await _key(homeId);
+    final dir = await _dir(homeId);
+    if (key == null || dir == null) return false;
+    await dir.create(recursive: true);
+    final target = File('${dir.path}/focus_${s.key}.cvf');
+    final part = File('${target.path}.part');
+    await part.writeAsBytes(PaperCrypto.seal(key, utf8.encode(jsonEncode(focus.toJson()))), flush: true);
     await part.rename(target.path);
     await _scan(homeId);
     _changes.add(homeId);
@@ -486,6 +569,11 @@ class HomePhotoStore {
   static Map<String, dynamic> orderPayload(HomePhotoStamp s, List<String> ids) =>
       <String, dynamic>{'order_id': s.id, 'photo_ids': ids, 'updated_at': s.updatedAtIso};
 
+  /// A focus change (`V3.11i`), sent as a `home_photo_order` event with no
+  /// `order_id`, so a beta-3 phone drops it and keeps the centre.
+  static Map<String, dynamic> focusPayload(HomePhotoStamp s, HomePhotoFocus focus) =>
+      <String, dynamic>{'photo_id': s.id, 'focus': focus.toJson(), 'updated_at': s.updatedAtIso};
+
   static HomePhotoStamp? _stampOf(Map<String, dynamic> p, String idField) {
     final id = p[idField];
     final at = DateTime.tryParse(p['updated_at']?.toString() ?? '');
@@ -501,6 +589,9 @@ class HomePhotoStore {
     required String eventType,
     required Map<String, dynamic> payload,
   }) async {
+    if (eventType == HomePhotoEventTypes.order && payload['order_id'] == null) {
+      return _applyFocus(homeId, payload);
+    }
     if (eventType == HomePhotoEventTypes.order) {
       final s = _stampOf(payload, 'order_id');
       final ids = _cleanIds(payload['photo_ids']);
@@ -568,6 +659,22 @@ class HomePhotoStore {
       return false;
     }
     return _install(homeId, s, sealed, place);
+  }
+
+  /// A focus change from the other phone: ignored when stale, malformed, or
+  /// for a removed photo. A photo still arriving keeps it for when it shows.
+  Future<bool> _applyFocus(String homeId, Map<String, dynamic> payload) async {
+    final s = _stampOf(payload, 'photo_id');
+    final focus = HomePhotoFocus.fromJson(payload['focus']);
+    if (s == null || focus == null) return false;
+    final held = await record(homeId, s.id);
+    if (held != null && held.removed) return false;
+    final mine = await focusRecord(homeId, s.id);
+    if (mine != null) {
+      if (s.updatedAtMs < mine.$1) return false;
+      if (s.updatedAtMs == mine.$1 && focus.compareTo(mine.$2) <= 0) return false;
+    }
+    return _installFocus(homeId, s, focus);
   }
 
   // ---------------------------------------------------------------------------

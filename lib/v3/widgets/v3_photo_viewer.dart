@@ -9,6 +9,7 @@ import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import 'v3_back_button.dart';
+import 'v3_button.dart';
 import 'v3_photo_loading.dart';
 
 /// Reads one photo's bytes into memory (decrypting it); null when it cannot.
@@ -90,6 +91,10 @@ class V3PhotoViewerPage extends StatefulWidget {
   static const ValueKey<String> titleKey = ValueKey('v3_photo_viewer_title');
   static const ValueKey<String> counterKey = ValueKey('v3_photo_viewer_counter');
   static const ValueKey<String> errorKey = ValueKey('v3_photo_viewer_error');
+  static const ValueKey<String> adjustKey = ValueKey('v3_photo_viewer_adjust');
+
+  /// The Adjust button's word (`V3.11i`, the prompt's word).
+  static const String adjustLabel = 'Adjust';
   static ValueKey<String> photoKey(int i) => ValueKey('v3_photo_viewer_photo_$i');
 
   /// The screen reader's words for the picture ("Photo, full screen. Close.").
@@ -105,12 +110,17 @@ class V3PhotoViewerPage extends StatefulWidget {
   /// Home photos (`V3.11e`).
   final String counterNoun;
 
+  /// Adjust for the photo on screen (`V3.11i`, Home photos only); no button
+  /// when null.
+  final ValueChanged<int>? onAdjust;
+
   const V3PhotoViewerPage({
     super.key,
     required this.pages,
     this.initialPage = 0,
     this.title,
     this.counterNoun = 'Page',
+    this.onAdjust,
   });
 
   static Future<void> push(
@@ -119,6 +129,7 @@ class V3PhotoViewerPage extends StatefulWidget {
     int initialPage = 0,
     String? title,
     String counterNoun = 'Page',
+    ValueChanged<int>? onAdjust,
   }) {
     final d = V3Motion.resolve(context, V3Motion.quick);
     return Navigator.of(context).push<void>(
@@ -130,6 +141,7 @@ class V3PhotoViewerPage extends StatefulWidget {
           initialPage: initialPage,
           title: title,
           counterNoun: counterNoun,
+          onAdjust: onAdjust,
         ),
         transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
       ),
@@ -271,6 +283,15 @@ class _V3PhotoViewerPageState extends State<V3PhotoViewerPage> {
                           if (!largeText && counter != null) ...[
                             const SizedBox(width: V3Space.sm),
                             counter,
+                          ],
+                          if (widget.onAdjust != null) ...[
+                            const SizedBox(width: V3Space.xs),
+                            V3Button.quiet(
+                              key: V3PhotoViewerPage.adjustKey,
+                              label: V3PhotoViewerPage.adjustLabel,
+                              foregroundColor: V3Colors.paper,
+                              onPressed: () => widget.onAdjust!(_index),
+                            ),
                           ],
                         ],
                       ),

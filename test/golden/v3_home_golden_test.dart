@@ -15,9 +15,11 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/v3/charts/v3_week_dots.dart';
+import 'package:cove/v3/home/home_photo_focus.dart';
 import 'package:cove/v3/home/home_photo_image.dart';
 import 'package:cove/v3/home/home_photo_store.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/v3_home_photo_adjust_page.dart';
 import 'package:cove/v3/home/v3_home_photos_page.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -225,6 +227,44 @@ Future<ImageProvider> _createCouplePhotoFixture(WidgetTester tester) async {
   return _DeterministicCoupleImage(image!, 'couple_home_photo_v3');
 }
 
+/// V3.11i: a phone photo of [w] by [h] with two heads near the top, so a
+/// centred crop cuts them and a moved one shows them.
+Future<ImageProvider> _createHeadsPhotoFixture(WidgetTester tester, int w, int h, String tag) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final W = w.toDouble();
+  final H = h.toDouble();
+  canvas.drawRect(
+    Rect.fromLTWH(0, 0, W, H),
+    Paint()
+      ..shader = ui.Gradient.linear(Offset.zero, Offset(W, H), const <Color>[Color(0xFFB8BDB5), Color(0xFF5E635C)]),
+  );
+  final r = (W < H ? W : H) * 0.1;
+  for (final (cx, shade) in [(0.4, const Color(0xFF2E2E2C)), (0.6, const Color(0xFF3A3A38))]) {
+    canvas.drawCircle(Offset(W * cx, H * 0.14 + r), r, Paint()..color = shade);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(W * cx - r * 1.4, H * 0.14 + r * 2.2, r * 2.8, H), Radius.circular(r)),
+      Paint()..color = shade.withValues(alpha: 0.8),
+    );
+  }
+  // A mark at the right edge, so a sideways move shows too.
+  canvas.drawRect(Rect.fromLTWH(W * 0.9, H * 0.45, W * 0.1, H * 0.1), Paint()..color = const Color(0xFFEDEDEA));
+  final picture = recorder.endRecording();
+  final image = await tester.runAsync(() => picture.toImage(w, h));
+  picture.dispose();
+  return _DeterministicCoupleImage(image!, tag);
+}
+
+/// V3.11i: [n] photos drawn with [image], each at [focus].
+V3HomePhotoState _movedPhotos(int n, ImageProvider image, HomePhotoFocus focus) => V3HomePhotoState(
+  imageOverride: image,
+  memoryBytes: kTinyPng,
+  photos: [
+    for (var i = 0; i < n; i++)
+      V3HomePhoto(id: 'p$i', order: i, updatedAt: DateTime.utc(2026, 12, 1, 0, i), bytes: kTinyPng, focus: focus),
+  ],
+);
+
 class _GoldenPhotoKeys extends HomeKeyStore {
   final Uint8List key = Uint8List.fromList(List<int>.generate(32, (i) => i * 3));
   @override
@@ -345,6 +385,7 @@ Widget _halfColumnSlot(Widget child) {
 List<Override> buildPopulatedHomeOverrides({
   required ImageProvider couplePhoto,
   int photoCount = 1,
+  HomePhotoFocus? photoFocus,
   List<LocalExpense>? expenses,
   List<LocalSubscription>? subscriptions,
   List<LocalCalendarEvent>? calendarEvents,
@@ -446,9 +487,11 @@ List<Override> buildPopulatedHomeOverrides({
     ),
     v3HomePhotoProvider.overrideWith(
       () => _GoldenHomePhotoNotifier(
-        photoCount > 1
-            ? fixedHomePhotos(photoCount, image: couplePhoto)
-            : V3HomePhotoState(imageOverride: couplePhoto),
+        photoFocus != null
+            ? _movedPhotos(photoCount, couplePhoto, photoFocus)
+            : photoCount > 1
+                ? fixedHomePhotos(photoCount, image: couplePhoto)
+                : V3HomePhotoState(imageOverride: couplePhoto),
       ),
     ),
     activeHomeExpensesProvider.overrideWith(
@@ -1121,6 +1164,39 @@ void main() {
       );
     });
 
+    // V3.11i: a phone photo moved up so the heads show, at 393 and 320. The
+    // tile Home draws is the shape the adjust screen uses.
+    testWidgets('V3.11i Home with a moved photo (393 and 320)', (tester) async {
+      final tall = await _createHeadsPhotoFixture(tester, 750, 1000, 'heads_tall_v3_11i');
+      final drawn = <String, Size>{};
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_photo_moved',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: const [Size(393, 852), CoveWidth.cover],
+        textScales: const [1.0],
+        overrides: buildPopulatedHomeOverrides(couplePhoto: tall, photoFocus: const HomePhotoFocus(0.5, 0.2)),
+        clock: kHomeEveningClock,
+        onCapture: (tester, path, size, scale) async {
+          final card = tester.getSize(find.byKey(V3PhotoWidget.cardKey));
+          expect(V3PhotoWidget.lastTileSize, card, reason: 'Home records the tile it draws');
+          final image = tester.widget<Image>(
+            find.descendant(of: find.byKey(V3PhotoWidget.cardKey), matching: find.byType(Image)),
+          );
+          expect((image.alignment as Alignment).y, lessThan(0), reason: 'moved up');
+          drawn['${size.width.toInt()}'] = card;
+          await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+        },
+      );
+      expect(drawn['393'], const Size(170.5, 163));
+      expect(drawn['320'], const Size(134, 163));
+    });
+
     // V3.11e: Home with one photo is `v3_home_shared_photo` above.
     testWidgets('V3.11e Home with 3 photos: the carousel (393 and 320)', (tester) async {
       final shared = await createSharedHomePhotoFixture(tester);
@@ -1532,6 +1608,42 @@ void main() {
 
 /// V3.11e: the Home photos gallery (NO-FRAME) at 393 and 320.
 void _galleryGoldens() {
+  // V3.11i: the adjust screen (NO-FRAME) with a tall and a wide photo, and
+  // the gallery with moved thumbnails.
+  group('V3.11i — adjust a Home photo (393 / 320)', () {
+    for (final (name, w, h, focus) in [
+      ('tall', 750, 1000, const HomePhotoFocus(0.5, 0.2)),
+      ('wide', 1000, 600, const HomePhotoFocus(0.85, 0.5)),
+    ]) {
+      testWidgets('adjust screen, $name photo', (tester) async {
+        V3PhotoWidget.lastTileSize = null;
+        final photo = await _createHeadsPhotoFixture(tester, w, h, 'heads_${name}_v3_11i');
+        await v3ScreenGoldenMatrix(
+          tester,
+          'v3_home_photo_adjust_$name',
+          const V3HomePhotoAdjustPage(photoId: 'p0'),
+          widths: const [Size(393, 852), CoveWidth.cover],
+          textScales: const [1.0],
+          overrides: [fixedHomePhotosOverride(_movedPhotos(1, photo, focus))],
+          clock: kHomeEveningClock,
+        );
+      });
+    }
+
+    testWidgets('gallery with moved thumbnails', (tester) async {
+      final photo = await _createHeadsPhotoFixture(tester, 750, 1000, 'heads_tall_v3_11i');
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_photos_gallery_moved',
+        const V3HomePhotosPage(),
+        widths: const [Size(393, 852), CoveWidth.cover],
+        textScales: const [1.0],
+        overrides: [fixedHomePhotosOverride(_movedPhotos(4, photo, const HomePhotoFocus(0.5, 0.2)))],
+        clock: kHomeEveningClock,
+      );
+    });
+  });
+
   group('V3.11e — Home photos gallery (393 / 320)', () {
     for (final (name, n, arriving) in [
       ('empty', 0, 0),

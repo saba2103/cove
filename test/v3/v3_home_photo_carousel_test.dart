@@ -504,10 +504,10 @@ void main() {
       expect(find.semantics.byLabel('Photo 3 of 3'), findsOne);
       final middle = find.semantics.byLabel('Photo 2 of 3').evaluate().single;
       final actions = middle.getSemanticsData().customSemanticsActionIds ?? const <int>[];
-      expect(actions, hasLength(3), reason: 'Move earlier, Move later, Remove');
+      expect(actions, hasLength(4), reason: 'Move earlier, Move later, Adjust position (V3.11i), Remove');
       final firstActions =
           find.semantics.byLabel('Photo 1 of 3').evaluate().single.getSemanticsData().customSemanticsActionIds;
-      expect(firstActions, hasLength(2), reason: 'no Move earlier on the first');
+      expect(firstActions, hasLength(3), reason: 'no Move earlier on the first');
       expect(find.semantics.byLabel('Remove photo, Photo 2 of 3'), findsOne);
       expect(find.semantics.byLabel('Add photos'), findsOne);
       h.dispose();

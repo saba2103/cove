@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
@@ -6,6 +7,7 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../v3_home_actions.dart';
+import '../v3_home_grid.dart' show V3HomeGrid;
 import '../v3_home_photo_controller.dart';
 import 'photo_carousel.dart';
 
@@ -32,6 +34,19 @@ class V3PhotoWidget extends ConsumerWidget {
 
   static const double _kMinCardHeight =
       V3Size.spentTrackHeight + V3Size.illustrationSmall + V3Space.lg - V3Space.xxs;
+
+  /// The size Home last drew the photo at (`V3.11i`), so the adjust screen's
+  /// frame has exactly the tile's shape, even when a taller neighbour
+  /// stretches it. Null until Home has drawn a photo.
+  static Size? lastTileSize;
+
+  /// The tile's size before Home has drawn it: half the content width (the
+  /// whole width when Home stacks its cards), [_kMinCardHeight] tall.
+  static Size tileSizeFor(double viewportWidth, {double textScale = 1}) {
+    final content = viewportWidth - V3Space.pageMargin * 2;
+    final stacked = textScale >= 1.5 || viewportWidth < V3HomeGrid.singleColumnViewportBreakpoint;
+    return Size(stacked ? content : V3HomeGrid.halfColumnWidthFor(content), _kMinCardHeight);
+  }
 
   final V3HomePhotoState state;
   final bool isEditing;
@@ -66,6 +81,7 @@ class V3PhotoWidget extends ConsumerWidget {
     final photoImage = V3HomePhotoImage(
       key: ValueKey<Object>((resolvedImage, state.revision)),
       image: resolvedImage,
+      focus: state.focusFor(0),
       failedChild: _EmptyPhotoCard(
         onTap: onPickPhoto ?? () => pickV3HomePhoto(context, ref),
       ),
@@ -76,14 +92,16 @@ class V3PhotoWidget extends ConsumerWidget {
       if (state.photos.length > 1) {
         return KeyedSubtree(
           key: cardKey,
-          child: V3HomePhotoCarousel(
-            state: state,
-            height: _kMinCardHeight,
-            onOpen: handleTapPhoto,
+          child: _ReportTileSize(
+            child: V3HomePhotoCarousel(
+              state: state,
+              height: _kMinCardHeight,
+              onOpen: handleTapPhoto,
+            ),
           ),
         );
       }
-      return Semantics(
+      return _ReportTileSize(child: Semantics(
         key: cardKey,
         container: true,
         button: true,
@@ -113,7 +131,7 @@ class V3PhotoWidget extends ConsumerWidget {
             ),
           ),
         ),
-      );
+      ));
     }
 
     final handleReplace =
@@ -169,6 +187,23 @@ class V3PhotoWidget extends ConsumerWidget {
         smoothing: V3Radius.smoothing,
       ),
     );
+  }
+}
+
+/// Keeps the photo tile's laid-out size in [V3PhotoWidget.lastTileSize].
+/// Draws nothing of its own.
+class _ReportTileSize extends SingleChildRenderObjectWidget {
+  const _ReportTileSize({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderReportTileSize();
+}
+
+class _RenderReportTileSize extends RenderProxyBox {
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.width > 0 && size.height > 0) V3PhotoWidget.lastTileSize = size;
   }
 }
 

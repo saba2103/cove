@@ -20,7 +20,9 @@ import '../widgets/v3_photo_viewer.dart';
 import '../widgets/v3_scaffold.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart' show HomeNowWidgetRef;
+import 'home_photo_focus.dart';
 import 'home_photo_store.dart';
+import 'v3_home_photo_adjust_page.dart';
 import 'v3_home_photo_controller.dart';
 import 'widgets/photo_carousel.dart';
 
@@ -34,6 +36,7 @@ abstract final class V3HomePhotosCopy {
   static const String arrivingLabel = 'A photo on its way from the other phone';
   static const String moveEarlier = 'Move earlier';
   static const String moveLater = 'Move later';
+  static const String adjust = 'Adjust position';
   static const String remove = 'Remove photo';
   static const String removed = 'Photo taken off Home';
   static const String moved = 'Photo moved';
@@ -134,12 +137,42 @@ class _V3HomePhotosPageState extends ConsumerState<V3HomePhotosPage> {
   }
 
   void _open(V3HomePhotoState state, int i) {
+    final ids = [for (final p in state.photos) p.id];
     unawaited(V3PhotoViewerPage.push(
       context,
       pages: [for (final p in state.photos) () async => p.bytes],
       initialPage: i,
       counterNoun: 'Photo',
+      // The viewer closes, so Save comes back to the gallery and its toast.
+      onAdjust: (page) {
+        Navigator.of(context).pop();
+        unawaited(_adjust(ids[page]));
+      },
     ));
+  }
+
+  /// Opens the adjust screen for photo [id] (`V3.11i`); a save shows a
+  /// toast with Undo.
+  Future<void> _adjust(String id) async {
+    final before = _focusOf(id);
+    final saved = await V3HomePhotoAdjustPage.push(
+      context,
+      photoId: id,
+      hasBottomNav: widget.hasBottomNav,
+      onSelectNavPlace: widget.onSelectNavPlace,
+    );
+    if (!mounted || saved != true) return;
+    _toast(
+      V3HomePhotoAdjustCopy.saved,
+      onUndo: () => unawaited(_photos.setFocus(id, before)),
+    );
+  }
+
+  HomePhotoFocus _focusOf(String id) {
+    for (final p in ref.read(v3HomePhotoProvider).photos) {
+      if (p.id == id) return p.focus ?? HomePhotoFocus.centre;
+    }
+    return HomePhotoFocus.centre;
   }
 
   void _handleNavSelect(BuildContext context, V3NavPlace place) {
@@ -258,12 +291,14 @@ class _V3HomePhotosPageState extends ConsumerState<V3HomePhotosPage> {
                 key: V3HomePhotosPage.tileKey(photos[i].id),
                 id: photos[i].id,
                 image: state.imageFor(i),
+                focus: state.focusFor(i),
                 label: V3HomePhotoCarousel.label(i, n),
                 side: side,
                 onOpen: () => _open(state, i),
                 onRemove: () => _remove(photos[i].id),
                 onMoveEarlier: i > 0 ? () => _move(ids, photos[i].id, i - 1) : null,
                 onMoveLater: i < n - 1 ? () => _move(ids, photos[i].id, i + 1) : null,
+                onAdjust: () => _adjust(photos[i].id),
                 onDropped: (dragged) => _move(ids, dragged, i),
               )),
             for (final id in state.damagedIds)
@@ -385,22 +420,27 @@ class _EmptyCard extends StatelessWidget {
 
 /// One photo: tap to see it full screen, long-press and drag onto another
 /// to move it, the corner button to remove it. A screen reader and a
-/// keyboard get Move earlier and Move later (Alt + arrows), and Delete.
+/// keyboard get Move earlier and Move later (Alt + arrows), and Delete; a
+/// screen reader also gets Adjust position (`V3.11i`).
 class _PhotoTile extends StatefulWidget {
   final String id;
   final ImageProvider image;
+  final HomePhotoFocus? focus;
   final String label;
   final double side;
   final VoidCallback onOpen;
   final VoidCallback onRemove;
   final VoidCallback? onMoveEarlier;
   final VoidCallback? onMoveLater;
+  final VoidCallback onAdjust;
   final ValueChanged<String> onDropped;
 
   const _PhotoTile({
     super.key,
     required this.id,
     required this.image,
+    this.focus,
+    required this.onAdjust,
     required this.label,
     required this.side,
     required this.onOpen,
@@ -422,7 +462,7 @@ class _PhotoTileState extends State<_PhotoTile> {
     height: widget.side,
     child: CoveShape.clip(
       V3Radius.card,
-      V3HomePhotoImage(image: widget.image),
+      V3HomePhotoImage(image: widget.image, focus: widget.focus),
       smoothing: V3Radius.smoothing,
     ),
   );
@@ -449,6 +489,7 @@ class _PhotoTileState extends State<_PhotoTile> {
         customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
           if (w.onMoveEarlier != null) const CustomSemanticsAction(label: V3HomePhotosCopy.moveEarlier): w.onMoveEarlier!,
           if (w.onMoveLater != null) const CustomSemanticsAction(label: V3HomePhotosCopy.moveLater): w.onMoveLater!,
+          const CustomSemanticsAction(label: V3HomePhotosCopy.adjust): w.onAdjust,
           const CustomSemanticsAction(label: V3HomePhotosCopy.remove): w.onRemove,
         },
         excludeSemantics: true,

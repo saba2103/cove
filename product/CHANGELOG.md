@@ -4,6 +4,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [Unreleased] — toward 3.0.0
+
+### Added
+- **Phase 11 (`V3.11i`): move a Home photo inside its crop (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - A Home photo no longer has to be cut at its centre. In the gallery, open a photo and tap Adjust (or, with a screen reader, use Adjust position on its tile). Drag the photo under a frame shaped like the Home tile, or use Move up, down, left and right. Reset puts it back in the middle. Save shows "Photo position saved" with Undo.
+    - Home, the carousel and the gallery thumbnails all show the same part of the photo, and so does the other phone. The photo itself is not changed. A photo nobody has moved looks exactly as before.
+  - *Under the Hood*:
+    - `HomePhotoFocus` and one crop rule (`homePhotoCropRect` / `homePhotoAlignment`) used by `V3HomePhotoImage`, the only widget that crops a Home photo. Stored as a sealed `focus_<ms>_<id>.cvf` per photo. The later change wins, then the larger value. A removal keeps it for Undo. Included in backup and wiped by Delete everything.
+    - Sent inside the existing `home_photo_order` event (`photo_id`, `focus`, `updated_at`, no `order_id`). **No new event type and no `notify-partner` redeploy.** A beta-3 phone ignores it and keeps the centre (tested against a frozen beta-3 store). Schema stays v22.
+    - New NO-FRAME screen `V3HomePhotoAdjustPage` with Home's bar (in `kBarPages`). The viewer has an optional Adjust button (`onAdjust`). Home records the tile size it draws (`V3PhotoWidget.lastTileSize`) so the frame has its exact shape.
+    - Tests: `test/v3/v3_home_photo_adjust_test.dart` (maths, pixel-identical default, drag, buttons, Reset, Save and Undo, fits exactly, 320 × 568 at 2x, Reduce Motion, tile shape), a V3.11i group in `test/v3/v3_home_photo_share_test.dart` (sync, stale, removed, set again, restart, backup, wipe, beta-3). Goldens: `v3_home_photo_moved`, `v3_home_photo_adjust_tall` / `_wide`, `v3_home_photos_gallery_moved` (393 and 320). See `product/HOME_PHOTOS_V3.md`.
+
+---
+
 ## [3.0.0-beta.3] — 2026-12-05
 
 ### Release Summary — `v3-beta.3` (`3.0.0-beta.3+13`, Phase 11: review fixes after beta 2)

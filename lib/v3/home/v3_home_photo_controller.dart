@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/storage/app_file_stores.dart' show appDocumentsDirectory;
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import 'home_photo_focus.dart';
 import 'home_photo_image.dart';
 import 'home_photo_store.dart';
 
@@ -63,11 +64,15 @@ class V3HomePhoto {
   final DateTime updatedAt;
   final Uint8List bytes;
 
+  /// Where the photo is centred in its crop (`V3.11i`); null is the centre.
+  final HomePhotoFocus? focus;
+
   const V3HomePhoto({
     required this.id,
     required this.order,
     required this.updatedAt,
     required this.bytes,
+    this.focus,
   });
 }
 
@@ -112,6 +117,9 @@ class V3HomePhotoState {
 
   /// The picture for photo [i]: the golden override, else its bytes.
   ImageProvider imageFor(int i) => imageOverride ?? MemoryImage(photos[i].bytes);
+
+  /// The focus point of photo [i] (`V3.11i`); null is the centre.
+  HomePhotoFocus? focusFor(int i) => i < photos.length ? photos[i].focus : null;
 
   bool get hasPhoto =>
       imageOverride != null ||
@@ -212,6 +220,7 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
             order: p.order,
             updatedAt: DateTime.fromMillisecondsSinceEpoch(p.stamp.updatedAtMs, isUtc: true),
             bytes: bytes,
+            focus: p.focus,
           ),
       ];
 
@@ -373,6 +382,19 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
       homeId,
     );
     await _refresh(homeId);
+  }
+
+  /// Keeps [focus] for photo [id] on both phones (`V3.11i`) and returns the
+  /// focus it had, for Undo. Null when the photo is not here.
+  Future<HomePhotoFocus?> setFocus(String id, HomePhotoFocus focus) async {
+    final homeId = _homeId;
+    final store = _store;
+    final before = (await store.focusRecord(homeId, id))?.$2 ?? HomePhotoFocus.centre;
+    final stamp = await store.saveFocusLocal(homeId, id, focus);
+    if (stamp == null) return null;
+    await _send(HomePhotoEventTypes.order, HomePhotoStore.focusPayload(stamp, focus), homeId);
+    await _refresh(homeId);
+    return before;
   }
 
   // ---------------------------------------------------------------------------

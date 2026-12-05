@@ -161,8 +161,8 @@ class BackupFiles {
     return out;
   }
 
-  /// The Home photos of each home and their order (`V3.10d`, `V3.11d`),
-  /// sealed on the phone, so they go up as they are. Removal marks and parts
+  /// The Home photos of each home, their order and focus points (`V3.10d`,
+  /// `V3.11d`, `V3.11i`), sealed on the phone, so they go up as they are. Removal marks and parts
   /// still coming in stay behind.
   Future<List<BackupFileEntry>> _homePhotos(Directory root) async {
     final dir = Directory('${root.path}/${HomePhotoStore.folder}');
@@ -172,7 +172,7 @@ class BackupFiles {
       if (home is! Directory) continue;
       await for (final f in home.list(followLinks: false)) {
         final name = f.uri.pathSegments.last;
-        final kept = name.startsWith('photo_') || name.startsWith('order_');
+        final kept = name.startsWith('photo_') || name.startsWith('order_') || name.startsWith('focus_');
         if (f is! File || !kept || !name.endsWith('.cvf')) continue;
         if (!await _isSealedOnDisk(f)) continue;
         final homeName = home.uri.pathSegments.where((s) => s.isNotEmpty).last;
