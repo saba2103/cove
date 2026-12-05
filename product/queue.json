@@ -74,6 +74,22 @@
       "title": "Phase 11 release: beta 3",
       "needs_figma": false,
       "pause_after": true
+    },
+    {
+      "id": "V3.11i",
+      "title": "Move a Home photo inside its crop",
+      "needs_figma": false
+    },
+    {
+      "id": "V3.11j",
+      "title": "Delete everything cancels an open invite link",
+      "needs_figma": false
+    },
+    {
+      "id": "V3.11k",
+      "title": "Release 3.0.0",
+      "needs_figma": false,
+      "pause_after": true
     }
   ]
 }

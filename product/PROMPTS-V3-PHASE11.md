@@ -18,6 +18,7 @@
 5. Papers become screenshot-proof (FLAG_SECURE), and an animated loader while a photo thumbnail decrypts (22).
 6. The Home page's idea of "today" never refreshes on a phone left open across days (found by V3.11b), fixed at the start of the hardening prompt.
 7. Hardening and the release `3.0.0-beta.3`.
+8. Closing round after Saba's beta 3 review (6 Dec): choose what shows in a Home photo's crop (finding 23), "Delete everything" cancels an open invite link, and the release `3.0.0`.
 
 ## What exists today (read before you plan)
 - Version `3.0.0-beta.2+12`, schema v22 (`currentSchemaVersion` in `lib/sync/db/app_database.dart`, snapshots in `drift_schemas/`). Last commit of Phase 10 is `5c89b52`.
@@ -189,8 +190,58 @@ No Figma for this prompt.
 tool/check.sh exit 0. Commit: release: v3-beta.3.
 ````
 
+## V3.11i — Move a Home photo inside its crop
+
+````
+Do prompt V3.11i from product/PROMPTS-V3-PHASE11.md. Follow rules 1 to 11 at the top of product/PROMPTS-V3-PHASE0-1.md.
+
+Look first (rule 9): the Home frames with the photo widget, and the gallery and viewer you built in V3.11e (build/compare/V3.11e and build/reports/V3.11e.md). Read first: lib/v3/home/widgets/photo_widget.dart, lib/v3/home/home_photo_image.dart, lib/v3/home/v3_home_photos_page.dart, lib/v3/home/v3_home_photo_controller.dart, home_photo_store.dart, the V3.11d report (event shapes, stale rules, backup), supabase/functions/notify-partner/index.ts (how silent event types are listed), and every place a Home photo is drawn cropped (grep BoxFit.cover and the photo widgets). Say in 8 to 12 lines what you found and your plan before writing code.
+
+Problem (Saba, finding 23, from using beta 3): on Home the photo is cropped to the centre, so a head can be cut off. He wants to move the photo inside the crop to choose what shows.
+1. Behaviour: each Home photo has a focus point (x and y, each 0 to 1; 0.5 and 0.5 is the centre and is today's look). It is non-destructive: the stored file never changes. The Home carousel (and the single photo), the gallery thumbnails and every other place that crops a Home photo show the crop around that point, with one shared helper so they cannot disagree. A photo with no focus point looks exactly as it does today (goldens must not change).
+2. The adjust screen (NO-FRAME; flag it): "Adjust" in the gallery's full-screen viewer, and "Adjust position" next to Move earlier and Move later on the gallery tile. It opens a screen that shows the photo under a fixed frame with exactly the shape the Home photo has (read the real aspect ratio from the Home widget at 393 and 320 wide; say how you did it). Drag to move the photo; it only moves along the side that has spare room and never shows an empty edge; a photo that fits exactly cannot move and says so in a plain line. Buttons: Reset (back to the centre), Cancel and Save. Position only; no zoom in this prompt (say in the report whether adding zoom later would change the stored shape). Saving shows a toast with Undo.
+3. Accessibility: Move up, down, left and right buttons that nudge by 5 percent and say the new position; reduce motion respected; text at 200 percent and 320 by 568 with the Save button reachable; tap targets 44 by 44; the one-bar guard (add the page to kBarPages with the bar it should have, flag the choice).
+4. Data and sync: store the focus point with the photo's other details and send it so the other phone shows the same crop. Last change wins per photo, a stale one is ignored, a removed photo ignores it, a photo set again keeps its focus point, removing and Undo restores it, Delete everything wipes it, backup and restore include it. Prefer to carry it inside an existing event type (for example next to the order, with its own updatedAt so an old order never overwrites a newer focus point, or in the photo's set event) so notify-partner needs no redeploy; if you must add an event type, say so plainly at the top of the report and list the exact change in notify-partner, because Saba will have to redeploy it. A beta-3 phone that does not know the field must ignore it and keep the centre (test it). No photo, file name or position reaches a log, analytics event or crash report.
+5. Tests: the crop maths (centre, corners, tall, wide, square and tiny photos; the result never leaves the photo); the default is pixel-identical to today; drag and the four buttons; Reset; Save and Undo; it survives a restart; it syncs and converges on the other phone; stale and removed; the photo set again; backup and restore; Delete everything; a phone without the field. Goldens: Home with a moved photo at 393 and 320 wide, the adjust screen with a tall photo and a wide photo, the gallery with moved thumbnails.
+Compare after (rule 10): Home against its frames with the photo at the centre; nothing may differ.
+tool/check.sh exit 0. Commit: feat(v3): move a Home photo inside its crop.
+````
+
+## V3.11j — Delete everything cancels an open invite link
+
+````
+Do prompt V3.11j from product/PROMPTS-V3-PHASE11.md. Follow rules 1 to 11 at the top of product/PROMPTS-V3-PHASE0-1.md.
+
+Look first (rule 9): the Delete everything frames and the invite link frames and states in docs/figma-v3/. Read first: product/INVITE_LINK_V3.md, build/reports/V3.10h.md, lib/features/profile/delete_data_dialog.dart, lib/v3/joining/ (the invite screen and the service that creates, cancels, looks up and redeems a link), the cancel function in supabase/ (not applied to anything; read only), and how Delete everything is ordered today. Say in 6 to 8 lines your plan before writing code.
+
+Problem (decided by Saba on 5 Dec, deferred until now): a phone that taps Delete everything while an invite link it made is still open (not used, not expired) leaves a link that can still be used to join a home that no longer exists on that phone.
+1. When Delete everything runs on a phone that has an open link it created, cancel that link first, using the same cancel call the invite screen uses, and only then wipe. If the phone is offline or the cancel fails, do not block the wipe and do not pretend it worked: the wipe goes ahead and the sheet's result says plainly that the link may still work until it expires (PROPOSED wording; flag it; at most a line). A phone with no open link behaves exactly as today.
+2. The Delete everything sheet already explains what happens; add a line about the open link only when there is one (NO-FRAME; flag it). Update the Privacy page and About text only if one of them says something that is no longer true.
+3. Nothing about the link (token, link text, ids) reaches a log, analytics event or crash report. Do not apply any migration or deploy any function; there should be no server change.
+4. Tests: an open link is cancelled before the wipe; a used, expired or already cancelled link is not called again; offline or failing cancel still wipes and says so; no link, no change; the other phone's data is not touched (as today); the order of steps; a grep test for logs.
+Compare after (rule 10): the Delete everything sheet against its frame with no link: nothing may differ.
+tool/check.sh exit 0. Commit: feat(v3): delete everything cancels an open invite link.
+````
+
+## V3.11k — Release 3.0.0
+
+````
+Do prompt V3.11k from product/PROMPTS-V3-PHASE11.md. Follow rules 1 to 11 at the top of product/PROMPTS-V3-PHASE0-1.md.
+
+No Figma for this prompt. Do not push, merge, tag, force-push, deploy or install anything. Everything in step 4 is written for Saba to run himself.
+
+1. Run the whole test suite and tool/check.sh. Fix what is red. Run the v2 tests: with the v3 flag off, v2 is untouched.
+2. A web build check (Saba's closing step, "the Vercel web build check", done here as far as it can be done without deploying): run `flutter build web --release` as vercel.json builds it, and report whether it exits 0, how long it takes and the size of build/web. Search the built files for anything that must never be in a web build (a Supabase service role key, a private key, the encryption key material, any token from the invite link flow) and report what you searched for and found. Say plainly what the web build cannot do or shows differently from the phone (sign-in, files, photos, notifications) so Saba is not surprised. Do not deploy.
+3. Release: version 3.0.0+14 in pubspec, `kCoveCurrentAppVersion` set to `3.0.0` and the About display together (the display is `v3`, the same scheme with the beta suffix dropped; tool/check_version.dart must pass; say what the About row reads). Changelog entry "Cove 3.0.0" (Outcome and Under the Hood): the new Cove in one paragraph for people (the new look, Home, Money, Time, More, savings, accounts and cards, papers, mood, the shared Home photos you can reposition, the invite link, privacy and Delete everything) and the technical summary (schema v22, no new migration since beta 1's; the event types added since alpha 1). What still waits: 3.1 and 3.2 are separate updates.
+4. A new product/ROLLOUT_V3_0_0.md for Saba, in the order he must do it: Back up now on both phones; adb install -r on both phones (never uninstall; Ancy's phone needs at least 1 GB free outside Cove); any migration or function still to apply or deploy (list each one by file name and say whether it is applied; expected: only the ones he has already done, plus the invite link migration if he has not run it; notify-partner is current unless V3.11i says otherwise); then the end-of-v3 steps as commands to copy, each with what to check afterwards: merge feature/v3 into main and tag v3.0.0; force-push the rewritten history (all branches and tags, including feature/v3; the safety backup 'Claude outputs/backup-pre-rewrite-2026-12-03.git' stays until the check passes; he must not pull from origin before this); check the Vercel web build after the push; restrict the Firebase keys; optionally ask GitHub Support to purge the old commits; delete the backup last. Mark clearly which steps cannot be undone.
+5. Append every new "Built without a design" row from V3.11i and V3.11j to build/reports/V3.11_unframed.md and copy their screenshots (393 wide) into review/unframed-screens/phase11/ and its phase11-list.md. Append, do not replace; the folder is local to Saba's Mac and is not committed.
+6. Build the release APK and print the install commands; do not install.
+7. Report the numbers: files added, tests added, goldens added, check.sh result, web build result and size, APK size change.
+tool/check.sh exit 0. Commit: release: v3.0.0.
+````
+
 ## What comes next
-After Saba reviews beta 3: the invite link follow-ups (try it with a spare phone; "Delete everything cancels an open invite link"), his next handoff with the updated screens (Who pays it on bills, redrawn artwork), the unapplied Supabase migrations, the end-of-v3 steps (force-push the rewritten history, the Vercel web build check, restrict the Firebase keys), and `3.0.0`.
+After Saba reviews 3.0.0: trying the invite link with a spare phone, his next handoff with the updated screens (Who pays it on bills, redrawn artwork), the unapplied Supabase migrations, the end-of-v3 steps (force-push the rewritten history, the Vercel web build check, restrict the Firebase keys), and `3.0.0`.
 
 ## Findings map
 | # | Finding | Prompt |
@@ -202,3 +253,6 @@ After Saba reviews beta 3: the invite link follow-ups (try it with a spare phone
 | 21 | Several Home photos: carousel and gallery | V3.11d, V3.11e |
 | 22 | Papers screenshot-proof; animated loader on thumbnails | V3.11f |
 | found in V3.11b | Home's idea of "today" never refreshes | V3.11g (first step) |
+| 23 | Move a Home photo inside its crop (head cut off) | V3.11i |
+| deferred 5 Dec | Delete everything cancels an open invite link | V3.11j |
+| closing | Web build check, version 3.0.0, the end-of-v3 steps for Saba | V3.11k |
