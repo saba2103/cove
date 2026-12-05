@@ -1,6 +1,7 @@
 {
-  "doc": "product/PROMPTS-V3-PHASE10.md",
+  "doc": "product/PROMPTS-V3-PHASE11.md",
   "docs": [
+    "product/PROMPTS-V3-PHASE11.md",
     "product/PROMPTS-V3-PHASE10.md",
     "product/PROMPTS-V3-PHASE9.md",
     "product/PROMPTS-V3-PHASE8.md",
@@ -14,6 +15,7 @@
   ],
   "branch": "feature/v3",
   "allow_dirty": [
+    "product/PROMPTS-V3-PHASE11.md",
     "product/PROMPTS-V3-PHASE10.md",
     "docs/figma-v3/",
     "product/PROMPTS-V3-PHASE0-1.md",
@@ -33,53 +35,43 @@
   ],
   "items": [
     {
-      "id": "V3.10a",
-      "title": "One bottom bar, and the status bar area",
+      "id": "V3.11a",
+      "title": "Two lines under the menu text in the bottom bar",
       "needs_figma": false
     },
     {
-      "id": "V3.10b",
-      "title": "Money pages: back button, arrows, Left to pay",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.10c",
-      "title": "Salary paid for the same month or the month after",
-      "needs_figma": true
-    },
-    {
-      "id": "V3.10d",
-      "title": "The Home photo belongs to the home",
+      "id": "V3.11b",
+      "title": "An income vanishes after an edit (data bug, and a repair)",
       "needs_figma": false
     },
     {
-      "id": "V3.10e",
-      "title": "Edit and delete SIPs and investments",
-      "needs_figma": true
+      "id": "V3.11c",
+      "title": "Edit the start date, and delete a monthly income completely",
+      "needs_figma": false
     },
     {
-      "id": "V3.10f",
-      "title": "Photo previews: Mood and papers",
-      "needs_figma": true
+      "id": "V3.11d",
+      "title": "Many Home photos: data and sync",
+      "needs_figma": false
     },
     {
-      "id": "V3.10g",
-      "title": "Remove and rename categories, tap counter",
-      "needs_figma": true
+      "id": "V3.11e",
+      "title": "The Home carousel and the gallery page",
+      "needs_figma": false
     },
     {
-      "id": "V3.10h",
-      "title": "An invite link next to the code",
-      "needs_figma": true
+      "id": "V3.11f",
+      "title": "Papers screenshot-proof, and a loader for photo thumbnails",
+      "needs_figma": false
     },
     {
-      "id": "V3.10i",
-      "title": "Strip the SVG metadata, and Phase 10 hardening",
-      "needs_figma": true
+      "id": "V3.11g",
+      "title": "Phase 11 hardening",
+      "needs_figma": false
     },
     {
-      "id": "V3.10j",
-      "title": "Phase 10 release: beta 2",
+      "id": "V3.11h",
+      "title": "Phase 11 release: beta 3",
       "needs_figma": false,
       "pause_after": true
     }
