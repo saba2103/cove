@@ -65,6 +65,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `homeTodayProvider` (`lib/v3/home/home_today.dart`) holds the date: a timer to one second past the next local midnight (no polling) and `refresh()` from `V3Shell` on resume. It notifies only when the date changes, so only providers that watch `homeClockNowProvider` rebuild, and only then.
     - `ref.homeNow()` (`homeNowFrom`) returns the real moment for one-off reads (edits, sync stamps, sheet defaults) through the caller's own ref; every former `ref.read(homeClockNowProvider)` uses it. A test that pins `homeClockNowProvider` still gets its pinned value.
     - Tests: `test/v3/v3_home_today_test.dart` (fake clock: across midnight, a month end and a year end; back from the background the next day; two phones a day apart; no rebuild on the same day; an income edit after midnight stamped with the new day). `fake_async` is now a direct dev dependency.
+- **Phase 11 (`V3.11g`): hardening (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - In the Home photos gallery, a photo that will not open now shows all of "Can't open this file" on a small phone with large text. Before, the words were cut off.
+    - Nothing else changes on screen. Phase 11 was checked for screen reader order, large text, tap size, Reduce Motion, wording, privacy, data safety and speed.
+  - *Under the Hood*:
+    - `_QuietTile` (gallery) scales its icon and words down to fit instead of clipping.
+    - New surfaces in the accessibility and text-scale runs: the gallery (empty, six, at the limit, arriving with a failed photo), the carousel tile, the loader, the failed mark, and both income confirms (`test/a11y/v3_phase11_a11y_surfaces.dart`).
+    - Tests: `test/v3/v3_phase11_hardening_test.dart` (reading order, 320 by 568 at 200 percent, 44 dp targets, Move earlier and Move later, a silent loader that stays still with Reduce Motion and when not visible, words rather than colour), `test/v3/v3_phase11_privacy_tone_test.dart` (banned words, the one log line, no photo, paper or income content in logs, Privacy and Delete everything wording), `test/v3/v3_phase11_release_data_test.dart` (a lived-in v22 phone with a hidden income and an old Home photo; start-date change and delete leave every other figure the same; a beta-2 and a beta-3 phone exchanging events; Phase 11 server files), `test/performance/v3_phase11_perf_test.dart` (desktop frame times).
+    - No migration. The only server change in Phase 11 is `notify-partner` (adds `home_photo_order`, from `V3.11d`). It is not applied.
 
 ## [3.0.0-beta.2] — 2026-12-05
 

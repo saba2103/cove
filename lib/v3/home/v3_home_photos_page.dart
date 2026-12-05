@@ -596,21 +596,29 @@ class _QuietTile extends StatelessWidget {
     decoration: CoveShape.decoration(V3Radius.card, color: V3Colors.mist, smoothing: V3Radius.smoothing),
     child: Padding(
       padding: const EdgeInsets.all(V3Space.sm),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          V3Icons.of(icon, color: V3Colors.mid, excludeFromSemantics: true),
-          const SizedBox(height: V3Space.xs),
-          Flexible(
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: V3Text.small.copyWith(color: V3Colors.graphite),
+      // V3.11g: in a small tile with large text the words shrink to fit
+      // rather than being cut off (320 wide at 1.3x clipped before).
+      child: LayoutBuilder(
+        builder: (context, box) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: box.maxWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  V3Icons.of(icon, color: V3Colors.mid, excludeFromSemantics: true),
+                  const SizedBox(height: V3Space.xs),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: V3Text.small.copyWith(color: V3Colors.graphite),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       ),
     ),
   );
