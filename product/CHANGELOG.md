@@ -4,7 +4,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [Unreleased] — toward 3.0.0
+## [3.0.0] — 2026-12-06
+
+### Release Summary — Cove 3.0.0 (`3.0.0+14`, display `v3`)
+- **Outcome**:
+  - **The new Cove.** Cove has a calmer new look, light only, with words in Urbanist and every number in Space Mono Cove. Four places sit in the bottom bar. **Home** greets you by the time of day and shows the widgets you choose, the shared Home photos (up to 12, turning on their own, and you can move each one inside its frame so a head is never cut off), and a card when a payment was missed or the month is ending. **Money** holds spends, budgets, income and salaries with raises, bills and loans, accounts and cards (never a full number), and the monthly report. **Time** holds routines, plans and to-dos, and asks between the two of you. **More** holds savings and goals, papers (locked behind the phone's screen lock and blocked from screenshots), mood, export, and Profile and settings. A partner joins with the 6-digit code, the QR or an invite link that works once, for 7 days. The Privacy page says plainly what reaches the other phone and what never does (the mood line, the journal line and papers marked "just me"). Delete everything wipes this phone, and first cancels an invite link it made that still works.
+  - **Still waits:** 3.1 and 3.2 are separate updates (trying the invite link with a spare phone, Who pays it on bills, the redrawn artwork, Mood sharing).
+- **Under the Hood**:
+  - Database schema **v22** (v13 at alpha 1, v22 since Phase 10's salary "paid for"); no bump in Phase 11. The last Supabase migration is beta 2's `20261206000000_v3_invite_links.sql`; nothing new since. None of the v3 migrations is applied by a prompt (see [`ROLLOUT_V3_0_0.md`](./ROLLOUT_V3_0_0.md)).
+  - Event types added since alpha 1, all end-to-end encrypted through the existing `home_events` relay: `budget_month_*`; `income_*` (created, updated, deleted, amount deleted, receipt updated and deleted); `pay_allocation_*`; `money_date_mark_*`; `commitment_payment_*`; `account_*` and `statement_check*`; `saving_*` (kinds, goals, plans, entries, values, bring-in) and `saving_goal_reached`; `routine_tick_*`, `routine_skip_*`, `routine_owner_override_*`, `habit_rest_day_*`, `time_ask_*`; `mood_entry_saved` / `mood_entry_withdrawn`, `paper_saved` / `paper_withdrawn`; `home_photo_set`, `home_photo_removed`, `home_photo_order` (which also carries the photo focus point). All are silent in `notify-partner` except `saving_goal_reached`, `time_ask_created` and `time_ask_answered`.
+  - The v3 flag still gates everything: with it off, v2 is untouched (the whole v2 suite runs with it off). Version `3.0.0+14`; About reads `Cove v3 (14)`. `tool/check_version.dart` now drops `.0.0` from a version with no suffix, so `3.0.0` displays `v3`.
+  - **The web build compiles again.** It had failed since 25 Oct (3.14c, also on `main`): `app_database.dart` imported `drift/native.dart` and `package:sqlite3`, which pull in `dart:ffi`. The three background-isolate openers now live in `lib/sync/db/background_sqlite.dart`, imported only off the web (`background_sqlite_web.dart` stands in on the web). Phone behaviour is unchanged. `./build.sh` exits 0 in about a minute, `build/web` is 55 MB, and a scan found no service role key, private key, key material or invite token in it. Not deployed. Rollout and the end-of-v3 steps: [`ROLLOUT_V3_0_0.md`](./ROLLOUT_V3_0_0.md).
 
 ### Added
 - **Phase 11 (`V3.11j`): Delete everything cancels an open invite link (`Dec 6, 2026`)**:

@@ -3,13 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
-// ignore: depend_on_referenced_packages
 import '../../core/storage/app_file_stores.dart' show appDocumentsDirectory;
-// ignore: depend_on_referenced_packages
-import 'package:sqlite3/sqlite3.dart' show OpenMode, sqlite3;
+import 'background_sqlite.dart'
+    if (dart.library.js_interop) 'background_sqlite_web.dart';
 
 import '../../v3/commitments/commitment_backfill.dart';
 
@@ -1186,18 +1184,7 @@ class AppDatabase extends _$AppDatabase {
         targetFile.parent.createSync(recursive: true);
         targetFile.createSync();
       }
-      final rawDb = sqlite3.open(
-        targetFile.path,
-        mode: OpenMode.readOnly,
-      );
-      return NativeDatabase.opened(
-        rawDb,
-        enableMigrations: false,
-        closeUnderlyingOnClose: true,
-        setup: (db) {
-          db.execute('PRAGMA busy_timeout = 5000;');
-        },
-      );
+      return openReadOnlySqliteFile(targetFile.path);
     });
   }
 
@@ -1245,32 +1232,12 @@ class AppDatabase extends _$AppDatabase {
       return null;
     }
 
-    final rawDb = sqlite3.open(
+    final executor = openSqliteFileIfSchemaMatches(
       targetFile.path,
-      mode: OpenMode.readOnly,
+      writable: false,
+      schemaVersion: currentSchemaVersion,
     );
-    try {
-      rawDb.execute('PRAGMA busy_timeout = 5000;');
-      final rows = rawDb.select('PRAGMA user_version;');
-      final userVersion =
-          rows.isNotEmpty ? (rows.first['user_version'] as int? ?? 0) : 0;
-      if (userVersion != currentSchemaVersion) {
-        rawDb.close();
-        return null;
-      }
-    } catch (_) {
-      rawDb.close();
-      return null;
-    }
-
-    final executor = NativeDatabase.opened(
-      rawDb,
-      enableMigrations: false,
-      closeUnderlyingOnClose: true,
-      setup: (db) {
-        db.execute('PRAGMA busy_timeout = 5000;');
-      },
-    );
+    if (executor == null) return null;
     return AppDatabase(ReadOnlyQueryExecutor(executor));
   }
 
@@ -1296,32 +1263,12 @@ class AppDatabase extends _$AppDatabase {
       return null;
     }
 
-    final rawDb = sqlite3.open(
+    final executor = openSqliteFileIfSchemaMatches(
       targetFile.path,
-      mode: OpenMode.readWrite,
+      writable: true,
+      schemaVersion: currentSchemaVersion,
     );
-    try {
-      rawDb.execute('PRAGMA busy_timeout = 5000;');
-      final rows = rawDb.select('PRAGMA user_version;');
-      final userVersion =
-          rows.isNotEmpty ? (rows.first['user_version'] as int? ?? 0) : 0;
-      if (userVersion != currentSchemaVersion) {
-        rawDb.close();
-        return null;
-      }
-    } catch (_) {
-      rawDb.close();
-      return null;
-    }
-
-    final executor = NativeDatabase.opened(
-      rawDb,
-      enableMigrations: false,
-      closeUnderlyingOnClose: true,
-      setup: (db) {
-        db.execute('PRAGMA busy_timeout = 5000;');
-      },
-    );
+    if (executor == null) return null;
     return AppDatabase(executor);
   }
 

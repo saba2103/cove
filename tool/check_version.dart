@@ -10,8 +10,10 @@ void main() {
   final parts = full.split('+');
   final semver = parts.first;                // e.g. 3.0.0-alpha.1
   final build = parts.length > 1 ? parts[1] : null;
-  final display =
-      'v${semver.replaceFirst(".0.0-", "-").replaceFirst(".0-", "-")}';
+  // 3.0.0-beta.3 -> v3-beta.3; with no suffix, 3.0.0 -> v3 and 3.1.0 -> v3.1.
+  final display = semver.contains('-')
+      ? 'v${semver.replaceFirst(".0.0-", "-").replaceFirst(".0-", "-")}'
+      : 'v${semver.replaceFirst(RegExp(r'(\.0){1,2}$'), '')}';
 
   final models = File('lib/features/changelog/changelog_models.dart').readAsStringSync();
   final k = RegExp(r"kCoveCurrentAppVersion\s*=\s*'([^']+)'").firstMatch(models);

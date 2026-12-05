@@ -146,6 +146,10 @@ void main() {
         'At home since Jun 2026',
       );
       expect(v3DisplayVersion('3.0.0-alpha.7'), 'v3-alpha.7');
+      expect(v3DisplayVersion('3.0.0-beta.3'), 'v3-beta.3');
+      expect(v3DisplayVersion('3.0.0'), 'v3');
+      expect(v3DisplayVersion('3.1.0'), 'v3.1');
+      expect(v3DisplayVersion('3.1.2'), 'v3.1.2');
     });
   });
 

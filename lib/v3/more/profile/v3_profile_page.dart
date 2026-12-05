@@ -93,9 +93,12 @@ String v3ProfileSinceLine({String? partnerName, DateTime? since}) {
   return '$who since ${DateFormat('MMM yyyy').format(since)}';
 }
 
-/// "v3-beta.3" from `3.0.0-beta.3`, as `tool/check_version.dart` derives it.
+/// "v3" from `3.0.0` ("v3-beta.3" from `3.0.0-beta.3`), as
+/// `tool/check_version.dart` derives it.
 String v3DisplayVersion([String semver = kCoveCurrentAppVersion]) =>
-    'v${semver.replaceFirst('.0.0-', '-').replaceFirst('.0-', '-')}';
+    semver.contains('-')
+        ? 'v${semver.replaceFirst('.0.0-', '-').replaceFirst('.0-', '-')}'
+        : 'v${semver.replaceFirst(RegExp(r'(\.0){1,2}$'), '')}';
 
 /// Cove v3 **Profile and settings** (`V3.8i`, Figma `486:11950`).
 ///
