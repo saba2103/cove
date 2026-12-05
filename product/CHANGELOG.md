@@ -4,7 +4,29 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.0.0-beta.3] — Unreleased (Phase 11: review fixes after beta 2)
+## [3.0.0-beta.3] — 2026-12-05
+
+### Release Summary — `v3-beta.3` (`3.0.0-beta.3+13`, Phase 11: review fixes after beta 2)
+- **Outcome**:
+  - **No stray lines under the bottom bar.** While a page slides in or out, the selected place's name no longer has two thin lines under it.
+  - **An edited income never disappears, and the ones that did come back.** Edit salary will not save a "Comes in on" day that would make a month stop counting, and says why. On the first start of beta.3, a salary hidden by such an edit gets its old pay day back, on both phones.
+  - **Edit a salary's start date.** Edit salary has a Starts row. The line under it says which months will stop or start counting. If those months have marks, it asks first. Undo puts it back.
+  - **Delete a monthly income completely.** "Delete this salary" (or "Delete this income") removes it and its past records from Money, the reports and both phones, after a confirm, with Undo.
+  - **Several Home photos.** Up to 12, shared between both phones. On Home they turn every 5 seconds, can be swiped, and have page dots. Tapping one opens a gallery, "Photos of the two of you". Either of you can add several at once, remove one (with Undo), reorder, and open any photo full screen.
+  - **Papers are blocked from screenshots.** While a paper or its full-screen view is open, screenshots, screen recording and the app switcher show a blank screen.
+  - **A calm loader on photo thumbnails.** A photo that takes a moment to open shows a soft sweep in its own box, then fades in. A fast one shows no loader, and with Reduce Motion it stays still.
+  - **Still waits:**
+    - the invite link follow-ups: try it with a spare phone, and "Delete everything cancels an open invite link";
+    - Who pays it on bills and redrawn artwork (the next handoff);
+    - Mood sharing;
+    - the end of v3: force-push, the web build check, Firebase keys, the unapplied migrations, the notify-partner redeploy, and `3.0.0`.
+- **Under the Hood**:
+  - Schema stays **v22**. Several Home photos live in sealed files named by id and order, so V3.11d needed no bump. No migration in Phase 11.
+  - New silent event kind `home_photo_order`. Income edits, the start date and the delete use existing types; a deleted income's tombstone beats any later edit. The repair sends one ordinary `income_updated`, once per home, and logs counts only.
+  - Today refreshes at midnight and on resume (`homeTodayProvider`). One-off reads use `ref.homeNow()`.
+  - Supabase, **not applied**: `notify-partner` adds `home_photo_order` to its silent list (redeploy needed). No new migration or function.
+  - **Real-data check (V3.11h):** `test/v3/v3_beta3_release_data_test.dart` takes a copy of a lived-in v22 phone (more than 1,300 rows of v2 and v3 data, sealed paper photos, a beta-2 Home photo and a salary hidden by a beta-2 edit). On that file it runs the repair, a start-date edit, a delete with Undo, and four Home photos added, reordered and one removed. Every row that was there is still there, and a second start keeps every change. On the same copy a paper page marks the window secure and its photo shows the loader before the picture.
+  - **Docs:** rollout in [`ROLLOUT_V3_BETA3.md`](./ROLLOUT_V3_BETA3.md). Screens built without a design: `build/reports/V3.11_unframed.md` (screenshots from `test/compare/v3_phase11_unframed_render.dart`). Wording: `build/reports/V3.11g_wording.md`. Version `3.0.0-beta.3+13`.
 
 ### Fixed
 - **Phase 11 (`V3.11a`): no stray lines under the bottom bar while a page slides (`Dec 5, 2026`)**:
@@ -74,6 +96,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - New surfaces in the accessibility and text-scale runs: the gallery (empty, six, at the limit, arriving with a failed photo), the carousel tile, the loader, the failed mark, and both income confirms (`test/a11y/v3_phase11_a11y_surfaces.dart`).
     - Tests: `test/v3/v3_phase11_hardening_test.dart` (reading order, 320 by 568 at 200 percent, 44 dp targets, Move earlier and Move later, a silent loader that stays still with Reduce Motion and when not visible, words rather than colour), `test/v3/v3_phase11_privacy_tone_test.dart` (banned words, the one log line, no photo, paper or income content in logs, Privacy and Delete everything wording), `test/v3/v3_phase11_release_data_test.dart` (a lived-in v22 phone with a hidden income and an old Home photo; start-date change and delete leave every other figure the same; a beta-2 and a beta-3 phone exchanging events; Phase 11 server files), `test/performance/v3_phase11_perf_test.dart` (desktop frame times).
     - No migration. The only server change in Phase 11 is `notify-partner` (adds `home_photo_order`, from `V3.11d`). It is not applied.
+
+- **Phase 11 (`V3.11h`): release beta 3 (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Cove is `v3-beta.3` (`3.0.0-beta.3+13`). About shows `Cove v3-beta.3 (13)`.
+  - *Under the Hood*:
+    - Version moved in `pubspec.yaml`, `kCoveCurrentAppVersion` and About together; `tool/check_version.dart` passes unchanged. Only the goldens that print the version were re-recorded.
+    - New `test/v3/v3_beta3_release_data_test.dart` (the real-data check) and `test/compare/v3_phase11_unframed_render.dart` (by hand, not in check.sh).
+    - New `product/ROLLOUT_V3_BETA3.md`.
 
 ## [3.0.0-beta.2] — 2026-12-05
 
