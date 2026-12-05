@@ -35,6 +35,7 @@ import '../widgets/v3_toast.dart';
 import 'home_headline.dart';
 import 'v3_home_data.dart';
 import 'v3_home_photo_controller.dart';
+import 'v3_home_photos_page.dart';
 
 /// Shows an undo/info toast inside the nearest [V3ToastHost] (`3.2s` v3 dark
 /// ink pill), falling back to [CoveUndoToast.show] or [ScaffoldMessenger] when
@@ -289,6 +290,11 @@ Future<void> pickV3HomePhoto(BuildContext context, WidgetRef ref) async {
   final saved = await ref.read(v3HomePhotoProvider.notifier).pickAndSavePhoto();
   if (!saved || !context.mounted) return;
   showV3OrLegacyUndoToast(context, message: 'Photo added to Home');
+}
+
+/// Opens the Home photos gallery (`V3.11e`) from the photo tile.
+void openV3HomePhotos(BuildContext context) {
+  unawaited(V3HomePhotosPage.push(context));
 }
 
 /// Replaces the shared Home photo in Edit mode.

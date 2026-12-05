@@ -7,13 +7,9 @@ import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../v3_home_actions.dart';
 import '../v3_home_photo_controller.dart';
+import 'photo_carousel.dart';
 
-const ColorFilter _kPhotoGrayscaleFilter = ColorFilter.matrix(<double>[
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0, 0, 0, 1, 0,
-]);
+const ColorFilter _kPhotoGrayscaleFilter = kV3HomePhotoGrayscale;
 
 /// Half-width Home `Photo` widget (`486:11273`, `486:11275`, `486:11484`).
 ///
@@ -22,6 +18,8 @@ const ColorFilter _kPhotoGrayscaleFilter = ColorFilter.matrix(<double>[
 ///   and `"Pin a favourite to Home."`, opening `image_picker`. The chosen
 ///   photo is shared with the other phone (`V3.10d`, `home_photo_store.dart`).
 /// - **Filled state**: full-bleed black-and-white `r14` squircle photo.
+///   Two or more photos play as [V3HomePhotoCarousel] in the same box
+///   (`V3.11e`). A tap opens the gallery ([openV3HomePhotos]).
 /// - **Edit mode ([isEditing] == `true`)**: exposes accessible `48×48dp`
 ///   `Replace` and `Remove` controls.
 class V3PhotoWidget extends ConsumerWidget {
@@ -42,6 +40,9 @@ class V3PhotoWidget extends ConsumerWidget {
   final VoidCallback? onReplacePhoto;
   final VoidCallback? onRemovePhoto;
 
+  /// Tap on a photo; opens the gallery by default (`V3.11e`).
+  final VoidCallback? onOpenGallery;
+
   const V3PhotoWidget({
     super.key,
     required this.state,
@@ -49,6 +50,7 @@ class V3PhotoWidget extends ConsumerWidget {
     this.onPickPhoto,
     this.onReplacePhoto,
     this.onRemovePhoto,
+    this.onOpenGallery,
   });
 
   @override
@@ -75,9 +77,17 @@ class V3PhotoWidget extends ConsumerWidget {
     );
 
     if (!isEditing) {
-      final handleTapPhoto = onPickPhoto ??
-          onReplacePhoto ??
-          () => replaceV3HomePhoto(context, ref);
+      final handleTapPhoto = onOpenGallery ?? () => openV3HomePhotos(context);
+      if (state.photos.length > 1) {
+        return KeyedSubtree(
+          key: cardKey,
+          child: V3HomePhotoCarousel(
+            state: state,
+            height: _kMinCardHeight,
+            onOpen: handleTapPhoto,
+          ),
+        );
+      }
       return Semantics(
         key: cardKey,
         container: true,

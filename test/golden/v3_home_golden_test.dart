@@ -18,6 +18,7 @@ import 'package:cove/v3/charts/v3_week_dots.dart';
 import 'package:cove/v3/home/home_photo_image.dart';
 import 'package:cove/v3/home/home_photo_store.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/v3_home_photos_page.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fixed_home_photos.dart';
 import 'golden_harness.dart';
 
 class _GoldenAuthNotifier extends Notifier<AsyncValue<CoveUser?>>
@@ -342,6 +344,7 @@ Widget _halfColumnSlot(Widget child) {
 
 List<Override> buildPopulatedHomeOverrides({
   required ImageProvider couplePhoto,
+  int photoCount = 1,
   List<LocalExpense>? expenses,
   List<LocalSubscription>? subscriptions,
   List<LocalCalendarEvent>? calendarEvents,
@@ -443,7 +446,9 @@ List<Override> buildPopulatedHomeOverrides({
     ),
     v3HomePhotoProvider.overrideWith(
       () => _GoldenHomePhotoNotifier(
-        V3HomePhotoState(imageOverride: couplePhoto),
+        photoCount > 1
+            ? fixedHomePhotos(photoCount, image: couplePhoto)
+            : V3HomePhotoState(imageOverride: couplePhoto),
       ),
     ),
     activeHomeExpensesProvider.overrideWith(
@@ -605,6 +610,7 @@ List<Override> _buildEmptyHomeOverrides() {
 }
 
 void main() {
+  _galleryGoldens();
   setUp(() {
     SelectedHomeHabitIdNotifier.resetTestState();
     V3HomeLayoutNotifier.resetTestState();
@@ -1049,6 +1055,20 @@ void main() {
       );
     });
 
+    testWidgets('V3.11e carousel of 3 photos with dots', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_home_photo_carousel',
+        () => _halfColumnSlot(
+          V3PhotoWidget(state: fixedHomePhotos(3, image: couplePhoto)),
+        ),
+        height: 260,
+        widths: const [Size(393, 260), CoveWidth.cover],
+        clock: kHomeEveningClock,
+      );
+    });
+
     testWidgets('edit mode Replace and Remove overlay state', (tester) async {
       final couplePhoto = await _createCouplePhotoFixture(tester);
       await v3AtomGoldenMatrix(
@@ -1097,6 +1117,25 @@ void main() {
         widths: const [Size(393, 852), CoveWidth.cover],
         textScales: const [1.0],
         overrides: buildPopulatedHomeOverrides(couplePhoto: shared),
+        clock: kHomeEveningClock,
+      );
+    });
+
+    // V3.11e: Home with one photo is `v3_home_shared_photo` above.
+    testWidgets('V3.11e Home with 3 photos: the carousel (393 and 320)', (tester) async {
+      final shared = await createSharedHomePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_photos_3',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: const [Size(393, 852), CoveWidth.cover],
+        textScales: const [1.0],
+        overrides: buildPopulatedHomeOverrides(couplePhoto: shared, photoCount: 3),
         clock: kHomeEveningClock,
       );
     });
@@ -1488,5 +1527,30 @@ void main() {
         clock: monthEndClock,
       );
     });
+  });
+}
+
+/// V3.11e: the Home photos gallery (NO-FRAME) at 393 and 320.
+void _galleryGoldens() {
+  group('V3.11e — Home photos gallery (393 / 320)', () {
+    for (final (name, n, arriving) in [
+      ('empty', 0, 0),
+      ('six', 6, 0),
+      ('limit', 12, 0),
+      ('arriving', 4, 1),
+    ]) {
+      testWidgets('gallery $name', (tester) async {
+        final shared = await createSharedHomePhotoFixture(tester);
+        await v3ScreenGoldenMatrix(
+          tester,
+          'v3_home_photos_gallery_$name',
+          const V3HomePhotosPage(),
+          widths: const [Size(393, 852), CoveWidth.cover],
+          textScales: const [1.0],
+          overrides: [fixedHomePhotosOverride(fixedHomePhotos(n, image: shared, arriving: arriving))],
+          clock: kHomeEveningClock,
+        );
+      });
+    }
   });
 }

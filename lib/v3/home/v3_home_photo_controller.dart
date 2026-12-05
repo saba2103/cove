@@ -29,6 +29,14 @@ final v3PhotoPickerProvider = Provider<V3PhotoPickerFn>((ref) {
   };
 });
 
+/// Picks up to `limit` photos at once from the system gallery (`V3.11e`).
+typedef V3MultiPhotoPickerFn = Future<List<XFile>> Function(int limit);
+
+/// Default `image_picker` multi-select, capped at the room left on Home.
+final v3MultiPhotoPickerProvider = Provider<V3MultiPhotoPickerFn>((ref) {
+  return (limit) => ImagePicker().pickMultiImage(maxWidth: 2000, maxHeight: 2000, limit: limit);
+});
+
 /// Default application documents directory resolver.
 final v3PhotoDocumentsDirProvider = Provider<V3DocumentsDirectoryResolver>((ref) {
   return appDocumentsDirectory;
@@ -83,13 +91,27 @@ class V3HomePhotoState {
   /// Monotonic version counter so replacing a photo invalidates cached providers.
   final int revision;
 
+  /// Photos part-received from the other phone (`V3.11e`).
+  final int arriving;
+
+  /// Photos held here whose file will not open (`V3.11e`).
+  final List<String> damagedIds;
+
   const V3HomePhotoState({
     this.localFilePath,
     this.memoryBytes,
     this.photos = const <V3HomePhoto>[],
     this.imageOverride,
     this.revision = 0,
+    this.arriving = 0,
+    this.damagedIds = const <String>[],
   });
+
+  /// Photos Home holds, counting ones that will not open, for the limit.
+  int get heldCount => photos.length + damagedIds.length;
+
+  /// The picture for photo [i]: the golden override, else its bytes.
+  ImageProvider imageFor(int i) => imageOverride ?? MemoryImage(photos[i].bytes);
 
   bool get hasPhoto =>
       imageOverride != null ||
@@ -213,32 +235,60 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
           legacyPath = saved; // No key yet: shown as before.
         }
       }
-      final list = _toPhotos(await store.readAll(homeId));
+      final read = await store.readAllDetailed(homeId);
+      final arriving = await store.arrivingCount(homeId);
       if (!ref.mounted || _homeId != homeId || seq != _readSeq) return;
-      _show(homeId, list, legacyPath: legacyPath);
+      _show(homeId, _toPhotos(read.opened),
+          legacyPath: legacyPath, arriving: arriving, damaged: read.damaged);
     } catch (_) {}
   }
 
-  void _show(String homeId, List<V3HomePhoto> list, {String? legacyPath}) {
+  void _show(
+    String homeId,
+    List<V3HomePhoto> list, {
+    String? legacyPath,
+    int arriving = 0,
+    List<String> damaged = const <String>[],
+  }) {
     if (list.isEmpty) {
       cachedPhotos.remove(homeId);
     } else {
       cachedPhotos[homeId] = list;
     }
     if (!ref.mounted) return;
-    if (list.isEmpty && legacyPath == null && !state.hasPhoto) return;
+    if (list.isEmpty &&
+        legacyPath == null &&
+        !state.hasPhoto &&
+        arriving == state.arriving &&
+        damaged.isEmpty &&
+        state.damagedIds.isEmpty) {
+      return;
+    }
     state = V3HomePhotoState(
       memoryBytes: list.isEmpty ? null : list.first.bytes,
       photos: list,
       localFilePath: list.isEmpty ? legacyPath : null,
       revision: state.revision + 1,
+      arriving: arriving,
+      damagedIds: damaged,
     );
   }
 
   Future<void> _refresh(String homeId) async {
     final seq = ++_readSeq;
-    final list = _toPhotos(await _store.readAll(homeId));
-    if (seq == _readSeq) _show(homeId, list);
+    final read = await _store.readAllDetailed(homeId);
+    final arriving = await _store.arrivingCount(homeId);
+    if (seq == _readSeq) _show(homeId, _toPhotos(read.opened), arriving: arriving, damaged: read.damaged);
+  }
+
+  /// Opens the system picker for as many photos as Home has room for and
+  /// adds them (`V3.11e`). Null when nothing was picked.
+  Future<V3HomePhotoAddResult?> pickAndAddPhotos() async {
+    final room = HomePhotoStore.maxPhotos - (await _store.photos(_homeId)).length;
+    if (room <= 0) return const V3HomePhotoAddResult(added: 0, overLimit: true);
+    final picks = await ref.read(v3MultiPhotoPickerProvider)(room);
+    if (picks.isEmpty) return null;
+    return addPhotos(picks);
   }
 
   /// Adds [picks] after the photos Home has: each shrunk, stripped, sealed

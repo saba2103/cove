@@ -134,6 +134,11 @@ class HomePhotoStore {
   HomePhotoStore({required this.keyStore, MoreFilesRoot? root})
       : root = root ?? defaultMoreFilesRoot;
 
+  /// A folder's own name (its `uri` ends in a slash, so the last path
+  /// segment of the uri is empty).
+  static String _lastSegment(FileSystemEntity e) =>
+      e.uri.pathSegments.lastWhere((p) => p.isNotEmpty, orElse: () => '');
+
   static String safeSegment(String raw) => raw.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
   Future<Directory?> _dir(String homeId) async {
@@ -277,15 +282,46 @@ class HomePhotoStore {
 
   /// Every photo, opened, in the order Home shows them. A damaged file is
   /// left out.
-  Future<List<(HomePhotoCurrent, Uint8List)>> readAll(String homeId) async {
+  Future<List<(HomePhotoCurrent, Uint8List)>> readAll(String homeId) async =>
+      (await readAllDetailed(homeId)).opened;
+
+  /// [readAll], plus the ids of photos whose file will not open (`V3.11e`:
+  /// the gallery shows them so they can be removed).
+  Future<({List<(HomePhotoCurrent, Uint8List)> opened, List<String> damaged})> readAllDetailed(
+    String homeId,
+  ) async {
     final key = await _key(homeId);
-    if (key == null) return const [];
+    if (key == null) return (opened: const <(HomePhotoCurrent, Uint8List)>[], damaged: const <String>[]);
     final out = <(HomePhotoCurrent, Uint8List)>[];
+    final damaged = <String>[];
     for (final p in await photos(homeId)) {
       final bytes = await _open(key, p.file!);
-      if (bytes != null) out.add((p, bytes));
+      if (bytes != null) {
+        out.add((p, bytes));
+      } else {
+        damaged.add(p.id);
+      }
     }
-    return out;
+    return (opened: out, damaged: damaged);
+  }
+
+  /// How many photos are part-received from the other phone and newer than
+  /// what this phone holds for them (`V3.11e`: "still arriving").
+  Future<int> arrivingCount(String homeId) async {
+    final dir = await _dir(homeId);
+    if (dir == null) return 0;
+    final inc = Directory('${dir.path}/$_incoming');
+    if (!await inc.exists()) return 0;
+    final records = (await _scan(homeId)).$1;
+    final ids = <String>{};
+    await for (final e in inc.list(followLinks: false)) {
+      if (e is! Directory) continue;
+      final m = _incomingName.firstMatch(_lastSegment(e));
+      if (m == null) continue;
+      final s = HomePhotoStamp(int.parse(m[1]!), m[2]!);
+      if (HomePhotoCurrent(stamp: s, removed: false).beats(records[s.id])) ids.add(s.id);
+    }
+    return ids.length;
   }
 
   static Future<Uint8List?> _open(Uint8List key, File f) async {
@@ -409,7 +445,7 @@ class HomePhotoStore {
     final inc = Directory('${dir.path}/$_incoming');
     if (!await inc.exists()) return;
     await for (final e in inc.list(followLinks: false)) {
-      final m = _incomingName.firstMatch(e.uri.pathSegments.last);
+      final m = _incomingName.firstMatch(_lastSegment(e));
       if (m == null) {
         await _deleteQuietly(e);
       } else if (m[2] == upTo.id && int.parse(m[1]!) <= upTo.updatedAtMs) {
@@ -496,6 +532,7 @@ class HomePhotoStore {
     final dir = await _dir(homeId);
     if (dir == null) return false;
     final inc = Directory('${dir.path}/$_incoming/${s.key}');
+    final firstPart = !await inc.exists();
     await inc.create(recursive: true);
     final piece = File('${inc.path}/$part.of$parts');
     final tmp = File('${piece.path}.part');
@@ -505,7 +542,11 @@ class HomePhotoStore {
     final pieces = <File>[];
     for (var i = 0; i < parts; i++) {
       final f = File('${inc.path}/$i.of$parts');
-      if (!await f.exists()) return false; // Not all here yet.
+      if (!await f.exists()) {
+        // Not all here yet. The first part tells the gallery one is coming.
+        if (firstPart) _changes.add(homeId);
+        return false;
+      }
       pieces.add(f);
     }
     final builder = BytesBuilder(copy: false);

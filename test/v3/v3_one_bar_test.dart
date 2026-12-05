@@ -14,6 +14,7 @@ import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/gallery/v3_gallery_screen.dart';
+import 'package:cove/v3/home/v3_home_photos_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
@@ -44,6 +45,7 @@ import '../a11y/v3_phase6_a11y_surfaces.dart' show V3A11yCelebration, buildV3Pha
 import '../a11y/v3_phase7_a11y_surfaces.dart';
 import '../a11y/v3_phase8_a11y_surfaces.dart';
 import '../golden/golden_harness.dart' show loadV3GoldenAssets;
+import '../helpers/fixed_home_photos.dart';
 import 'one_bar_harness.dart';
 
 /// Every file in lib/v3 that builds a bottom bar, and the pages it draws one
@@ -62,6 +64,7 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/documents/v3_folder_page.dart': ['V3FolderPage'],
   'lib/v3/documents/v3_paper_page.dart': ['V3PaperPage'],
   'lib/v3/gallery/v3_gallery_screen.dart': ['V3GalleryScreen'],
+  'lib/v3/home/v3_home_photos_page.dart': ['V3HomePhotosPage'],
   'lib/v3/income/v3_income_page.dart': ['V3IncomePage'],
   'lib/v3/loans/v3_all_loans_page.dart': ['V3AllLoansPage'],
   'lib/v3/loans/v3_close_early_page.dart': ['V3CloseEarlyPage'],
@@ -125,6 +128,14 @@ List<A11ySurface> _allScreens() => [
         category: 'debug',
         build: () => const V3GalleryScreen(),
         overrides: () => const [],
+      ),
+      // V3.11e: the Home photos gallery, with Home's bar.
+      A11ySurface(
+        id: 'v3_home_photos',
+        title: 'Home photos',
+        category: 'home',
+        build: () => const V3HomePhotosPage(),
+        overrides: () => [fixedHomePhotosOverride(fixedHomePhotos(0))],
       ),
     ];
 

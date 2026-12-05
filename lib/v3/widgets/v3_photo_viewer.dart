@@ -101,20 +101,36 @@ class V3PhotoViewerPage extends StatefulWidget {
   /// The paper's name; none for Mood.
   final String? title;
 
-  const V3PhotoViewerPage({super.key, required this.pages, this.initialPage = 0, this.title});
+  /// The counter's word: "Page 1 of 3" for a paper, "Photo 1 of 3" for the
+  /// Home photos (`V3.11e`).
+  final String counterNoun;
+
+  const V3PhotoViewerPage({
+    super.key,
+    required this.pages,
+    this.initialPage = 0,
+    this.title,
+    this.counterNoun = 'Page',
+  });
 
   static Future<void> push(
     BuildContext context, {
     required List<V3PhotoLoader> pages,
     int initialPage = 0,
     String? title,
+    String counterNoun = 'Page',
   }) {
     final d = V3Motion.resolve(context, V3Motion.quick);
     return Navigator.of(context).push<void>(
       PageRouteBuilder<void>(
         transitionDuration: d,
         reverseTransitionDuration: d,
-        pageBuilder: (_, _, _) => V3PhotoViewerPage(pages: pages, initialPage: initialPage, title: title),
+        pageBuilder: (_, _, _) => V3PhotoViewerPage(
+          pages: pages,
+          initialPage: initialPage,
+          title: title,
+          counterNoun: counterNoun,
+        ),
         transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
       ),
     );
@@ -187,7 +203,7 @@ class _V3PhotoViewerPageState extends State<V3PhotoViewerPage> {
     final Widget? counter = n > 1
         ? V3InlineMonoText(
             key: V3PhotoViewerPage.counterKey,
-            text: 'Page ${_index + 1} of $n',
+            text: '${widget.counterNoun} ${_index + 1} of $n',
             proseStyle: V3Text.secondary.copyWith(color: V3Colors.paper),
             monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.paper),
           )

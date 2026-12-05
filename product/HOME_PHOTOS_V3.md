@@ -40,3 +40,19 @@
 - `remove(id)` → `RemovedV3HomePhoto`, and `restore(removed)` for Undo.
 - `reorder(ids)`.
 - The single-photo widget's calls (`pickAndSavePhoto`, `replacePhoto`, `savePhotoBytes`, `removePhoto`, `restoreRemovedPhoto`) act on the first photo until `V3.11e` replaces them.
+- `V3.11e` adds `pickAndAddPhotos()` (the system multi-picker, capped at the room left), and on the state `arriving` (photos part-received from the other phone), `damagedIds` (held but will not open), `heldCount` and `imageFor(i)`. Edit Home's Replace and Remove still act on the first photo.
+
+## Carousel and gallery (`V3.11e`)
+1. **Carousel on Home.** It uses the photo tile's box (same size, r14, B&W). With one photo nothing changes: no dots, no movement. With two or more it moves to the next photo every 5 s with a 400 ms ease (PROPOSED), loops from the last to the first, and can be swiped by hand. Dots over the bottom of the photo use the paper preview's dots (white on a soft ink pill, 6 dp from 7 photos on so 12 fit at 320 wide). NO-FRAME.
+2. **When it stops.** It pauses while a finger is on it and for 8 s after a swipe. It stops while Home is not the route on top (a page or sheet over it), while tickers are off, while the app is not resumed, with Reduce Motion on, and while a screen reader runs (`accessibleNavigation`). With the last two it is swipe only, so a screen reader never loses its place.
+3. **Screen reader.** The tile reads "Photo 2 of 5", a button. Adjust (increase/decrease) and scroll left/right move one photo.
+4. **Never half.** Photos reach the widget only once fully received and opened. Until a picture has decoded, the tile shows a still picture mark on mist. `V3.11f` replaces it with the loader.
+5. **Tap.** On a photo, a tap opens the gallery. On the empty card, a tap opens the picker, as before.
+6. **Gallery** (`V3HomePhotosPage`, NO-FRAME). Bills' header (Back top left, round + top right), "Photos of the two of you", "n of 12 photos", and a 3-column grid. Its bar is Home's with Home selected. It is in the one-bar guard's `kBarPages`.
+   - **Add:** + opens the system picker for up to the room left. A batch that would pass 12 adds nothing and shows the limit message.
+   - **Remove:** the × on a tile removes it at once, with a toast and Undo (no confirm).
+   - **Reorder:** long-press and drag onto another tile. Screen readers get Move earlier and Move later; keyboards get Alt + arrows (and Delete to remove). Each move shows "Photo moved".
+   - **View:** a tap opens `V3PhotoViewerPage` (the Mood and paper viewer), swiping between photos, with the counter "Photo 2 of 5".
+   - **States:** a photo still arriving is a mist tile, "On its way". A photo that will not open is a mist tile, "Can't open this file", and can still be removed. At 12 the + turns ghost and the limit line shows under the count. The empty gallery shows Home's empty photo card.
+   - **Live:** the page watches `v3HomePhotoProvider`, which reloads on every store change. The store now also signals on the first part of a photo, so "On its way" shows as soon as it starts.
+7. **Store fix.** Before this, finishing one incoming photo deleted every other photo's part-received folder, because a folder's uri ends in a slash and its name read as empty. Two photos arriving at once could then lose one until it was sent again. Fixed in `HomePhotoStore._lastSegment`, with a test.
