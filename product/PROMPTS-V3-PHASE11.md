@@ -8,7 +8,7 @@
 
 **This phase has no new design.** It fixes and finishes what Saba found in beta 2. Where a prompt sets a rule or a word Saba has not seen in a frame, it says **PROPOSED**: build it as written, flag it, make it easy to change.
 
-**Nothing else changes.** Do not touch the invite link, "Delete everything cancels an open invite link", "Who pays it" on bills, the redrawn artwork, Mood sharing, or the salary "paid for" rule. They are decided and wait for later.
+**Nothing else changes.** Do not touch the invite link itself (only V3.11j, the closing round, adds the one rule that Delete everything cancels an open link), "Who pays it" on bills, the redrawn artwork, Mood sharing, or the salary "paid for" rule. They are decided and wait for later.
 
 ## What Phase 11 builds (Saba's findings 17 to 22)
 1. Two lines under the menu text in the bottom bar while a page slides (17).
@@ -36,7 +36,8 @@ Decided by Saba on 5 Dec 2026:
 - **Delete a monthly income completely:** yes, with a confirmation, next to "Stop this salary" (which stays and keeps past records).
 - **Home photos:** many photos, a carousel on Home (auto and swipe), a gallery page to add, remove and reorder, for both of you.
 - **Papers:** screenshots and the app-switcher preview are blocked on paper pages and the paper viewer (accepted). An animated loader shows while any photo thumbnail decrypts.
-- **Not in this phase:** the invite link follow-ups, "Who pays it" on bills, redrawn artwork, Mood sharing.
+- **Not in this phase:** trying the invite link with a spare phone, "Who pays it" on bills, redrawn artwork, Mood sharing. (Delete everything cancelling an open link is in the closing round, V3.11j.)
+- **Closing round, decided 6 Dec after Saba checked beta 3:** everything in beta 3 works; he accepted the proposed choices as built (12 photos, carousel timings, "Cancel" on the delete confirm, wording, no screenshot note); new finding 23 (move a Home photo inside its crop); then 3.0.0 is released as `3.0.0+14`, display `v3`.
 - **Version:** Phase 11 ends as `3.0.0-beta.3+13` (display `v3-beta.3`). Schema stays v22 unless a prompt proves it needs v23, and then it says so. Never apply migrations to live Supabase; the v3 flag gates everything; with it off, v2 is untouched.
 
 ---
