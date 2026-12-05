@@ -975,7 +975,8 @@ void main() {
         // 6. Undo sets the same picture again, as a new change.
         await tapAndFlushIo(
           find.byKey(const ValueKey<String>('v3_toast_undo')),
-          () => sent.length == 4,
+          // V3.11d: the state follows the sealed file read back, after the send.
+          () => sent.length == 4 && find.byKey(V3PhotoWidget.emptyTileKey).evaluate().isEmpty,
         );
 
         expect(photos(), hasLength(1));

@@ -31,6 +31,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `editMonthlyIncome` takes a new `startsOn`: writes the start row a moved-earlier start needs (`monthlyIncomeStartRowFor`), runs the `V3.11b` check against the new start, deletes the marks in dropped months, and its Undo restores all of it. `describeMonthlyIncomeStartChange` drives the preview line. `deleteMonthlyIncome` wraps `_deleteIncomeInternal`.
     - Apply rule: an income tombstone always wins. `income_deleted` applies over a newer edit; `income_updated` and `income_receipt_updated` never revive a deleted income; only a newer `income_created` (Undo) does. No new event types or keys; schema stays v22.
     - Tests: `test/v3/v3_income_start_and_delete_test.dart` (earlier, later, same month, after a raise, future, several raises, paid for the month after, marks, start after stop, Undo, two phones, beta-2 payloads, delete and Undo, stale and newer edits after a delete, delete on both phones, totals, a goal link), plus two widget tests in `test/v3/v3_income_sheets_test.dart`. See `product/INCOME_V3.md` §15.
+- **Phase 11 (`V3.11d`): the home can have several photos, shared between both phones (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - The home now holds up to 12 photos (PROPOSED limit), each shared with the other phone: add, remove (with Undo) and reorder all reach the other phone, and both show the same photos in the same order. Two photos added at once on both phones both appear; a later reorder wins; a removed photo stays removed.
+    - Nothing looks different yet: Home still shows one photo (the first). The carousel and the page to manage them come in `V3.11e`. The photo you have today becomes the first, with nothing lost and nothing fetched again.
+    - Privacy and Delete everything now say "the Home photos" (NO-FRAME wording, Ancy to confirm).
+  - *Under the Hood*:
+    - `HomePhotoStore` keeps one record per photo id in file names (`photo_<ms>_<id>.o<order>.cvf`, `removed_<ms>_<id>`) plus a sealed `order_<ms>_<rid>.cvf`. A V3.10d file reads as order 0. Schema stays v22; no migration, no new server piece.
+    - Events: `home_photo_set` parts now carry `order`; new `home_photo_order` with the whole id list. Silent in the client and in `notify-partner` (`SILENT_SYNC_EVENTS`, redeploy needed).
+    - Controller API for `V3.11e`: `photos`, `addPhotos`, `remove` / `restore`, `reorder`, `v3HomePhotosProvider`. The single-photo widget's calls act on the first photo. Backup lists every photo and the order list.
+    - Tests: `test/v3/v3_home_photo_share_test.dart` (V3.11d groups: upgrade, add three, remove and Undo, reorder, stale set and order, both phones add at once, removed stays removed, limit, stripped, encrypted, chunked, a frozen beta-2 store and a v21 phone, Delete everything, backup and restore). See `product/HOME_PHOTOS_V3.md`.
 
 ## [3.0.0-beta.2] — 2026-12-05
 

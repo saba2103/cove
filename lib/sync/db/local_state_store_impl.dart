@@ -148,7 +148,7 @@ class LocalStateStoreImpl implements LocalStateStore {
         ...TimeEventTypes.all,
         // Mood and papers never enter the activity log (`V3.8a`).
         ...MoreEventTypes.all,
-        // Nor does the Home photo (`V3.10d`).
+        // Nor do the Home photos (`V3.10d`, `V3.11d`).
         ...HomePhotoEventTypes.all,
       };
 
@@ -2958,9 +2958,10 @@ class LocalStateStoreImpl implements LocalStateStore {
           );
           break;
 
-        // --- HOME PHOTO (V3.10d) --- Files, not rows: after the commit.
+        // --- HOME PHOTOS (V3.10d, order V3.11d) --- Files, not rows: after the commit.
         case HomePhotoEventTypes.set:
         case HomePhotoEventTypes.removed:
+        case HomePhotoEventTypes.order:
           final store = homePhotoStore;
           if (store != null) {
             postCommit = () async {

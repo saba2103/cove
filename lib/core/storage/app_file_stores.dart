@@ -61,7 +61,7 @@ const List<AppFileStore> kAppFileStores = [
   AppFileStore('database', AppFileRoot.documents, ''),
   AppFileStore('paper files', AppFileRoot.documents, 'cove_private/papers'),
   AppFileStore('Mood attachments', AppFileRoot.documents, 'cove_private/mood'),
-  AppFileStore('Home photo', AppFileRoot.documents, 'cove_private/home'),
+  AppFileStore('Home photos', AppFileRoot.documents, 'cove_private/home'),
   AppFileStore('Home photos before V3.10d', AppFileRoot.documents, 'v3_home_photos'),
   AppFileStore('goal photos', AppFileRoot.documents, 'v3_goal_photos'),
   AppFileStore('Mood playback', AppFileRoot.temp, 'cove_mood/play'),

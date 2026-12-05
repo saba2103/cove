@@ -43,15 +43,39 @@ final v3HomePhotoStoreProvider = Provider<HomePhotoStore>((ref) {
   );
 });
 
-/// What the Home `Photo` widget shows (`V3.1d`, shared since `V3.10d`).
+/// What a pick past the limit says (`V3.11d`, PROPOSED, NO-FRAME wording).
+const String kV3HomePhotoLimitMessage =
+    'Home holds up to ${HomePhotoStore.maxPhotos} photos. Remove one to add another.';
+
+/// One Home photo, decrypted, in memory only (`V3.11d`).
+@immutable
+class V3HomePhoto {
+  final String id;
+  final int order;
+  final DateTime updatedAt;
+  final Uint8List bytes;
+
+  const V3HomePhoto({
+    required this.id,
+    required this.order,
+    required this.updatedAt,
+    required this.bytes,
+  });
+}
+
+/// What the Home photo widgets show (`V3.1d`, shared since `V3.10d`,
+/// several since `V3.11d`).
 @immutable
 class V3HomePhotoState {
   /// A plain photo file from before V3.10d that could not be sealed yet (no
   /// home key). Shown as it is.
   final String? localFilePath;
 
-  /// The decrypted photo, in memory only.
+  /// The first photo, decrypted, in memory only.
   final Uint8List? memoryBytes;
+
+  /// Every photo in the order Home shows them (`V3.11d`).
+  final List<V3HomePhoto> photos;
 
   /// Optional in-memory [ImageProvider] override for golden tests.
   final ImageProvider? imageOverride;
@@ -62,6 +86,7 @@ class V3HomePhotoState {
   const V3HomePhotoState({
     this.localFilePath,
     this.memoryBytes,
+    this.photos = const <V3HomePhoto>[],
     this.imageOverride,
     this.revision = 0,
   });
@@ -84,25 +109,44 @@ class V3HomePhotoState {
   }
 }
 
-/// Removed-photo snapshot returned by [V3HomePhotoNotifier.removePhoto] so an
-/// Undo toast can put the same picture back (as a new change).
+/// A removed photo, so an Undo toast can put it back with the same id and
+/// place (as a new change).
 @immutable
 class RemovedV3HomePhoto {
+  final String? id;
+  final int? order;
   final String extension;
   final Uint8List bytes;
 
   const RemovedV3HomePhoto({
+    this.id,
+    this.order,
     required this.extension,
     required this.bytes,
   });
 }
 
-/// The Home photo of the active home, shared by both phones (`V3.10d`).
+/// What [V3HomePhotoNotifier.addPhotos] did.
+@immutable
+class V3HomePhotoAddResult {
+  final int added;
+
+  /// The picks would pass [HomePhotoStore.maxPhotos]: nothing was added.
+  final bool overLimit;
+
+  const V3HomePhotoAddResult({required this.added, this.overLimit = false});
+
+  String? get message => overLimit ? kV3HomePhotoLimitMessage : null;
+}
+
+/// The Home photos of the active home, shared by both phones (`V3.10d`,
+/// several since `V3.11d`).
 ///
-/// Setting, replacing or removing it seals the picture on this phone and
-/// sends `home_photo_set` parts or `home_photo_removed` through the outbox;
-/// the other phone shows it once every part is there. A photo set before
-/// V3.10d is sealed in place and not sent until it is changed.
+/// Adding, replacing or removing a photo seals it on this phone and sends
+/// `home_photo_set` parts or `home_photo_removed` through the outbox;
+/// reordering sends `home_photo_order`. The other phone shows a photo once
+/// every part is there. A photo set before V3.10d is sealed in place and not
+/// sent until it is changed.
 class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
   /// Preference key of a photo from before V3.10d (a plain file path).
   static const String prefKeyPrefix = 'v3_home_photo_path_';
@@ -111,10 +155,10 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
   static const String subFolderName = 'v3_home_photos';
 
   /// Decrypted photos by home, so a rebuild never flashes the empty card.
-  static final Map<String, Uint8List> cachedBytes = <String, Uint8List>{};
+  static final Map<String, List<V3HomePhoto>> cachedPhotos = <String, List<V3HomePhoto>>{};
 
   static void resetTestState() {
-    cachedBytes.clear();
+    cachedPhotos.clear();
   }
 
   static String prefKeyFor(String homeId) =>
@@ -122,19 +166,41 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
 
   String get _homeId => ref.read(activeHomeIdProvider) ?? 'default';
 
+  HomePhotoStore get _store => ref.read(v3HomePhotoStoreProvider);
+
+  /// The photos in the order Home shows them.
+  List<V3HomePhoto> get photos => state.photos;
+
   @override
   V3HomePhotoState build() {
     final homeId = ref.watch(activeHomeIdProvider) ?? 'default';
     final sub = HomePhotoStore.changes.where((h) => h == homeId).listen((_) => _load(homeId));
     ref.onDispose(sub.cancel);
     unawaited(_load(homeId));
-    final cached = cachedBytes[homeId];
-    return cached == null ? const V3HomePhotoState() : V3HomePhotoState(memoryBytes: cached);
+    final cached = cachedPhotos[homeId];
+    return cached == null || cached.isEmpty
+        ? const V3HomePhotoState()
+        : V3HomePhotoState(memoryBytes: cached.first.bytes, photos: cached);
   }
 
+  static List<V3HomePhoto> _toPhotos(List<(HomePhotoCurrent, Uint8List)> all) => [
+        for (final (p, bytes) in all)
+          V3HomePhoto(
+            id: p.id,
+            order: p.order,
+            updatedAt: DateTime.fromMillisecondsSinceEpoch(p.stamp.updatedAtMs, isUtc: true),
+            bytes: bytes,
+          ),
+      ];
+
+  /// Reads can overlap (a change event and a direct refresh); only the
+  /// latest one is shown.
+  int _readSeq = 0;
+
   Future<void> _load(String homeId) async {
+    final seq = ++_readSeq;
     try {
-      final store = ref.read(v3HomePhotoStoreProvider);
+      final store = _store;
       String? legacyPath;
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(prefKeyFor(homeId));
@@ -147,24 +213,124 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
           legacyPath = saved; // No key yet: shown as before.
         }
       }
-      final bytes = await store.readBytes(homeId);
-      if (!ref.mounted || _homeId != homeId) return;
-      if (bytes == null) {
-        cachedBytes.remove(homeId);
-      } else {
-        cachedBytes[homeId] = bytes;
-      }
-      if (bytes == null && legacyPath == null && !state.hasPhoto) return;
-      state = V3HomePhotoState(
-        memoryBytes: bytes,
-        localFilePath: bytes == null ? legacyPath : null,
-        revision: state.revision + 1,
-      );
+      final list = _toPhotos(await store.readAll(homeId));
+      if (!ref.mounted || _homeId != homeId || seq != _readSeq) return;
+      _show(homeId, list, legacyPath: legacyPath);
     } catch (_) {}
   }
 
-  /// Picks a photo, shrinks it, strips its metadata and sets it for the
-  /// home. Returns `true` if a photo was saved.
+  void _show(String homeId, List<V3HomePhoto> list, {String? legacyPath}) {
+    if (list.isEmpty) {
+      cachedPhotos.remove(homeId);
+    } else {
+      cachedPhotos[homeId] = list;
+    }
+    if (!ref.mounted) return;
+    if (list.isEmpty && legacyPath == null && !state.hasPhoto) return;
+    state = V3HomePhotoState(
+      memoryBytes: list.isEmpty ? null : list.first.bytes,
+      photos: list,
+      localFilePath: list.isEmpty ? legacyPath : null,
+      revision: state.revision + 1,
+    );
+  }
+
+  Future<void> _refresh(String homeId) async {
+    final seq = ++_readSeq;
+    final list = _toPhotos(await _store.readAll(homeId));
+    if (seq == _readSeq) _show(homeId, list);
+  }
+
+  /// Adds [picks] after the photos Home has: each shrunk, stripped, sealed
+  /// and sent. When they would pass [HomePhotoStore.maxPhotos], nothing is
+  /// added and the result says so.
+  Future<V3HomePhotoAddResult> addPhotos(List<XFile> picks) async {
+    if (!await _roomFor(picks.length)) {
+      return const V3HomePhotoAddResult(added: 0, overLimit: true);
+    }
+    final jpegs = <Uint8List>[];
+    for (final p in picks) {
+      final jpeg = await shrinkHomePhoto(await p.readAsBytes());
+      if (jpeg != null) jpegs.add(jpeg);
+    }
+    return addPhotoBytes(jpegs);
+  }
+
+  /// [addPhotos] for already shrunk JPEGs.
+  Future<V3HomePhotoAddResult> addPhotoBytes(List<Uint8List> jpegs) async {
+    if (!await _roomFor(jpegs.length)) {
+      return const V3HomePhotoAddResult(added: 0, overLimit: true);
+    }
+    final homeId = _homeId;
+    var added = 0;
+    for (final jpeg in jpegs) {
+      if (await _set(homeId, jpeg) != null) added++;
+    }
+    if (added > 0) await _refresh(homeId);
+    return V3HomePhotoAddResult(added: added);
+  }
+
+  Future<bool> _roomFor(int count) async =>
+      (await _store.photos(_homeId)).length + count <= HomePhotoStore.maxPhotos;
+
+  /// Seals and sends one photo; a new one when [id] is null.
+  Future<HomePhotoStamp?> _set(String homeId, Uint8List jpeg, {String? id, int? order}) async {
+    final store = _store;
+    final saved = await store.saveLocal(homeId, jpeg, id: id, order: order);
+    if (saved == null) return null;
+    final (stamp, sealed) = saved;
+    await _dropLegacy(homeId);
+    final o = (await store.record(homeId, stamp.id))?.order ?? 0;
+    for (final p in HomePhotoStore.setPayloads(stamp, sealed, order: o)) {
+      await _send(HomePhotoEventTypes.set, p, homeId);
+    }
+    return stamp;
+  }
+
+  /// Removes photo [id] on both phones and returns what [restore] puts back.
+  Future<RemovedV3HomePhoto?> remove(String id) async {
+    final homeId = _homeId;
+    final store = _store;
+    final held = await store.record(homeId, id);
+    if (held == null || held.removed) return null;
+    final bytes = await store.readBytes(homeId, id: id);
+    final stamp = await store.removeLocal(homeId, id: id);
+    await _dropLegacy(homeId);
+    if (stamp != null) {
+      await _send(HomePhotoEventTypes.removed, HomePhotoStore.removedPayload(stamp), homeId);
+    }
+    await _refresh(homeId);
+    return bytes == null
+        ? null
+        : RemovedV3HomePhoto(id: held.id, order: held.order, extension: 'jpg', bytes: bytes);
+  }
+
+  /// Puts a removed photo back, with its id and place (Undo).
+  Future<void> restore(RemovedV3HomePhoto removed) async {
+    final homeId = _homeId;
+    await _set(homeId, removed.bytes, id: removed.id, order: removed.order);
+    await _refresh(homeId);
+  }
+
+  /// Keeps [ids] as the order of the photos on both phones.
+  Future<void> reorder(List<String> ids) async {
+    final homeId = _homeId;
+    final stamp = await _store.saveOrderLocal(homeId, ids);
+    if (stamp == null) return;
+    await _send(
+      HomePhotoEventTypes.order,
+      HomePhotoStore.orderPayload(stamp, ids.map(HomePhotoStore.safeSegment).toList()),
+      homeId,
+    );
+    await _refresh(homeId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // The single-photo widget (until V3.11e): it works on the first photo.
+  // ---------------------------------------------------------------------------
+
+  /// Picks a photo, shrinks it, strips its metadata and sets it as the first
+  /// Home photo. Returns `true` if a photo was saved.
   Future<bool> pickAndSavePhoto() async {
     final picker = ref.read(v3PhotoPickerProvider);
     final picked = await picker();
@@ -174,52 +340,37 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
     return await savePhotoBytes(jpeg) != null;
   }
 
-  /// Replaces the Home photo via [v3PhotoPickerProvider].
+  /// Replaces the first Home photo via [v3PhotoPickerProvider].
   Future<bool> replacePhoto() => pickAndSavePhoto();
 
-  /// Sets [bytes] (an already shrunk JPEG) as the Home photo: sealed on this
-  /// phone, sent to the other. Returns the sealed file's path, or null when
-  /// there is no home key here.
+  /// Sets [bytes] (an already shrunk JPEG) as the first Home photo, replacing
+  /// it if there is one: sealed on this phone, sent to the other. Returns the
+  /// sealed file's path, or null when there is no home key here.
   Future<String?> savePhotoBytes(
     Uint8List bytes, {
     String extension = 'jpg',
   }) async {
     final homeId = _homeId;
-    final store = ref.read(v3HomePhotoStoreProvider);
-    final saved = await store.saveLocal(homeId, bytes);
-    if (saved == null) return null;
-    final (stamp, sealed) = saved;
-    await _dropLegacy(homeId);
-    cachedBytes[homeId] = bytes;
-    if (ref.mounted) {
-      state = V3HomePhotoState(memoryBytes: bytes, revision: state.revision + 1);
-    }
-    for (final p in HomePhotoStore.setPayloads(stamp, sealed)) {
-      await _send(HomePhotoEventTypes.set, p, homeId);
-    }
-    return (await store.current(homeId))?.file?.path;
+    final first = await _store.current(homeId);
+    final stamp = await _set(homeId, bytes, id: first?.id);
+    if (stamp == null) return null;
+    await _refresh(homeId);
+    return (await _store.record(homeId, stamp.id))?.file?.path;
   }
 
-  /// Removes the Home photo on both phones and returns a snapshot that
+  /// Removes the first Home photo on both phones and returns a snapshot that
   /// [restoreRemovedPhoto] can set again if the user taps Undo.
   Future<RemovedV3HomePhoto?> removePhoto() async {
     final homeId = _homeId;
-    final store = ref.read(v3HomePhotoStoreProvider);
-    final bytes = state.memoryBytes ?? await store.readBytes(homeId);
-    final stamp = await store.removeLocal(homeId);
+    final first = await _store.current(homeId);
+    if (first != null) return remove(first.id);
     await _dropLegacy(homeId);
-    cachedBytes.remove(homeId);
-    if (ref.mounted) state = V3HomePhotoState(revision: state.revision + 1);
-    if (stamp != null) {
-      await _send(HomePhotoEventTypes.removed, HomePhotoStore.removedPayload(stamp), homeId);
-    }
-    return bytes == null ? null : RemovedV3HomePhoto(extension: 'jpg', bytes: bytes);
+    _show(homeId, const <V3HomePhoto>[]);
+    return null;
   }
 
   /// Sets a removed photo again (Undo).
-  Future<void> restoreRemovedPhoto(RemovedV3HomePhoto removed) async {
-    await savePhotoBytes(removed.bytes, extension: removed.extension);
-  }
+  Future<void> restoreRemovedPhoto(RemovedV3HomePhoto removed) => restore(removed);
 
   Future<void> _dropLegacy(String homeId) async {
     try {
@@ -247,4 +398,9 @@ class V3HomePhotoNotifier extends Notifier<V3HomePhotoState> {
 final v3HomePhotoProvider =
     NotifierProvider<V3HomePhotoNotifier, V3HomePhotoState>(
   V3HomePhotoNotifier.new,
+);
+
+/// The ordered Home photos, for the carousel and the gallery (`V3.11e`).
+final v3HomePhotosProvider = Provider<List<V3HomePhoto>>(
+  (ref) => ref.watch(v3HomePhotoProvider.select((s) => s.photos)),
 );

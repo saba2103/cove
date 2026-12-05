@@ -144,8 +144,9 @@ class V3PrivacyCopy {
   static const String sharedPapers =
       'Papers marked Both of you: the name, folder, dates and reminder';
 
-  /// NO-FRAME (`V3.10d`): the Home photo is the home's; Ancy to confirm.
-  static const String sharedHomePhoto = 'The photo of you two on Home';
+  /// NO-FRAME (`V3.10d`, plural since `V3.11d`): the Home photos are the
+  /// home's; Ancy to confirm.
+  static const String sharedHomePhoto = 'The photos of you two on Home';
 
   static const String privateMood =
       'Mood. You share one day at a time, or none.';

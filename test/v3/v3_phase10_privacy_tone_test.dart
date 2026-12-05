@@ -172,7 +172,7 @@ void main() {
 
   test('(c) Privacy: the Home photo is shared with the partner, nothing says it stays on the phone', () {
     expect(V3PrivacyCopy.sharedLines, contains(V3PrivacyCopy.sharedHomePhoto));
-    expect(V3PrivacyCopy.sharedHomePhoto.toLowerCase(), contains('photo'));
+    expect(V3PrivacyCopy.sharedHomePhoto, 'The photos of you two on Home');
     for (final l in [...V3PrivacyCopy.privateLines, ...V3PrivacyCopy.neverLines]) {
       expect(l.toLowerCase().contains('home'), isFalse, reason: l);
     }
@@ -182,8 +182,10 @@ void main() {
     final src = File('lib/v3/more/profile/v3_profile_sheets.dart').readAsStringSync();
     final sheet = src.substring(src.indexOf('class _V3DeleteEverythingSheetState'));
     expect(sheet, contains("'This wipes what Cove keeps on this phone: your records, the Home '"));
-    expect(sheet, contains('keeps the home, its history and the Home photo.'));
-    expect(sheet, contains("'the Home photo.'"));
+    // V3.11d: plural, the home has several photos.
+    expect(sheet, contains("'photos, papers and their files"));
+    expect(sheet, contains('keeps the home, its history and the Home photos.'));
+    expect(sheet, contains("'the Home photos.'"));
   });
 
   test('(c) the invite page says how long the link works and that it works once', () {

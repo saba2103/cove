@@ -194,7 +194,7 @@ Future<void> wipeThisPhoneData(
   } catch (_) {}
   await wipeMoreFiles(root);
   await wipePhotoPrefs();
-  V3HomePhotoNotifier.cachedBytes.clear();
+  V3HomePhotoNotifier.cachedPhotos.clear();
   await wipeAppFiles(roots);
 }
 

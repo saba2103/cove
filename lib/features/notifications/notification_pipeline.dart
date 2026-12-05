@@ -535,9 +535,10 @@ class NotificationPipeline {
     'mood_entry_withdrawn',
     'paper_saved',
     'paper_withdrawn',
-    // V3.10d: a Home photo change never notifies.
+    // V3.10d: a Home photo change never notifies (and V3.11d's reorder).
     'home_photo_set',
     'home_photo_removed',
+    'home_photo_order',
   };
 
   final AppDatabase? database;

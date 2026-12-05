@@ -1,5 +1,6 @@
-// V3.10d: the Home photo belongs to the home. Two phones with the real sync
-// engine, encryption and appliers; the relay is the outbox rows handed over.
+// V3.10d: the Home photo belongs to the home; V3.11d: several of them. Two
+// phones with the real sync engine, encryption and appliers; the relay is the
+// outbox rows handed over.
 
 import 'dart:convert';
 import 'dart:io';
@@ -29,8 +30,10 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/beta2_home_photo_store.dart';
 import '../helpers/fake_backup_remote.dart';
 
 const String _home = 'home_photo';
@@ -73,7 +76,10 @@ class _Phone {
 
   Directory get privateRoot => Directory('${docs.path}/cove_private');
 
-  static Future<_Phone> start(String userId, {bool knowsPhotos = true}) async {
+  /// The frozen v3-beta.2 store, on a beta-2 phone.
+  Beta2HomePhotoStore? beta2;
+
+  static Future<_Phone> start(String userId, {bool knowsPhotos = true, bool beta2 = false}) async {
     final db = AppDatabase(NativeDatabase.memory());
     final docs = await Directory.systemTemp.createTemp('cove_photo_$userId');
     final keys = _Keys();
@@ -84,8 +90,14 @@ class _Phone {
       keyStore: keys,
       root: () async => Directory('${docs.path}/cove_private'),
     );
+    final old = beta2
+        ? Beta2HomePhotoStore(keyStore: keys, root: () async => Directory('${docs.path}/cove_private'))
+        : null;
     // A v21 phone has no case for the new kinds: no photo store.
-    final stateStore = LocalStateStoreImpl(db, homePhotoStore: knowsPhotos ? photos : null);
+    final stateStore = LocalStateStoreImpl(
+      db,
+      homePhotoStore: old != null ? _Beta2Applier(old, keys) : (knowsPhotos ? photos : null),
+    );
     final engine = SyncEngineImpl(
       eventStore: eventStore,
       localStateStore: stateStore,
@@ -107,9 +119,9 @@ class _Phone {
       ),
       v3PhotoDocumentsDirProvider.overrideWithValue(() async => docs),
     ]);
-    // Keep the notifier alive, as Home does.
-    container.listen(v3HomePhotoProvider, (_, _) {});
-    final phone = _Phone._(userId, db, docs, keys, engine, container);
+    // Keep the notifier alive, as Home does (a beta-2 phone runs its own).
+    if (old == null) container.listen(v3HomePhotoProvider, (_, _) {});
+    final phone = _Phone._(userId, db, docs, keys, engine, container)..beta2 = old;
     addTearDown(() async {
       container.dispose();
       await db.close();
@@ -126,6 +138,16 @@ class _Phone {
     return container.read(v3HomePhotoProvider).memoryBytes;
   }
 
+  /// Every photo Home shows, in order, once pending file work is done.
+  Future<List<V3HomePhoto>> list() async {
+    await _settle();
+    return container.read(v3HomePhotoProvider).photos;
+  }
+
+  Future<List<String>> ids() async => [for (final p in await list()) p.id];
+
+  Future<List<Uint8List>> bytes() async => [for (final p in await list()) p.bytes];
+
   Future<List<String>> photoFiles() async {
     final dir = Directory('${privateRoot.path}/home/$_home');
     if (!await dir.exists()) return const [];
@@ -139,6 +161,23 @@ class _Phone {
     final rows = await db.select(db.localOutboxEvents).get();
     rows.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return rows;
+  }
+}
+
+/// A beta-2 phone's applier: its `LocalStateStoreImpl` routed only the two
+/// V3.10d kinds to the store; `home_photo_order` fell to `default: break`.
+class _Beta2Applier extends HomePhotoStore {
+  final Beta2HomePhotoStore old;
+  _Beta2Applier(this.old, HomeKeyStore keys) : super(keyStore: keys, root: old.root);
+
+  @override
+  Future<bool> applyInbound({
+    required String homeId,
+    required String eventType,
+    required Map<String, dynamic> payload,
+  }) async {
+    if (!Beta2PhotoEventTypes.all.contains(eventType)) return false;
+    return old.applyInbound(homeId: homeId, eventType: eventType, payload: payload);
   }
 }
 
@@ -268,7 +307,8 @@ void main() {
       expect(jsonDecode(removed.payloadJson), isNot(contains('data')));
     });
 
-    test('two changes at once: the later updatedAt wins on both phones', () async {
+    test('V3.11d: two photos added at once both show on both phones, by updatedAt',
+        () async {
       final a = await _Phone.start('user_saba');
       final b = await _Phone.start('user_ancy');
       final fromA = _jpeg(1);
@@ -280,9 +320,10 @@ void main() {
       await _deliver(a, b);
       await _deliver(b, a);
 
-      expect(await a.shown(), fromB);
-      expect(await b.shown(), fromB);
-      expect(await a.photoFiles(), hasLength(1));
+      expect(await a.bytes(), [fromA, fromB]);
+      expect(await b.bytes(), [fromA, fromB]);
+      expect(await b.ids(), await a.ids());
+      expect(await a.photoFiles(), hasLength(2));
     });
 
     test('changes made here in the same millisecond still apply in order', () async {
@@ -455,7 +496,7 @@ void main() {
         expect(_contains(part, head), isFalse);
         expect(r.payloadJson.contains(headB64), isFalse);
         expect(body.keys.toSet(),
-            {'photo_id', 'updated_at', 'part', 'parts', 'data', 'actor_name'});
+            {'photo_id', 'order', 'updated_at', 'part', 'parts', 'data', 'actor_name'});
       }
     });
   });
@@ -510,7 +551,7 @@ void main() {
     });
 
     test('a photo set before V3.10d is sealed in place, shows as before, is not '
-        'sent, and any shared change wins over it', () async {
+        'sent; since V3.11d a shared photo is added after it', () async {
       final a = await _Phone.start('user_saba');
       final b = await _Phone.start('user_ancy');
       final old = _jpeg(7);
@@ -530,7 +571,8 @@ void main() {
       final shared = _jpeg(8);
       await a.notifier.savePhotoBytes(shared);
       await _deliver(a, b);
-      expect(await b.shown(), shared);
+      expect(await b.bytes(), [old, shared]);
+      expect(await a.bytes(), [shared]);
     });
   });
 
@@ -576,6 +618,358 @@ void main() {
         }
       }
       expect(leaks, isEmpty, reason: leaks.join('\n'));
+    });
+  });
+
+  group('V3.11d several Home photos', () {
+    Uint8List small(int seed) => _jpeg(seed, w: 80, h: 60);
+
+    test('upgrade: the photo held today becomes the first, nothing sent or '
+        'fetched again', () async {
+      final a = await _Phone.start('user_saba');
+      final today = _jpeg(1);
+      // A V3.10d file name (no order) and a V3.10d removal mark of an older
+      // change, as a beta-2 phone leaves them.
+      final dir = Directory('${a.privateRoot.path}/home/$_home')..createSync(recursive: true);
+      File('${dir.path}/photo_5000_beta2id.cvf')
+          .writeAsBytesSync(PaperCrypto.seal(PaperCrypto.fileKey(_homeKey), today));
+      File('${dir.path}/removed_4000_olderchange').writeAsBytesSync(const []);
+      a.container.invalidate(v3HomePhotoProvider);
+      a.container.read(v3HomePhotoProvider);
+
+      expect(await a.ids(), ['beta2id']);
+      expect(await a.shown(), today);
+      expect(await a.outbox(), isEmpty);
+      await _at(9000, () => a.notifier.addPhotoBytes([small(2), small(3)]));
+      final after = await a.list();
+      expect(after.first.id, 'beta2id');
+      expect(after, hasLength(3));
+      expect(File('${dir.path}/photo_5000_beta2id.cvf').existsSync(), isTrue,
+          reason: 'the file is kept as it is');
+    });
+
+    test('add three: each sent with its id, order and updatedAt; the other '
+        'phone shows them in the same order', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      final three = [small(1), small(2), small(3)];
+      final r = await _at(1000, () => a.notifier.addPhotoBytes(three));
+      expect(r.added, 3);
+      expect(r.overLimit, isFalse);
+      expect(await a.bytes(), three);
+
+      final sets = await a.outbox();
+      expect(sets.map((e) => e.eventType).toSet(), {HomePhotoEventTypes.set});
+      final bodies = [for (final e in sets) jsonDecode(e.payloadJson) as Map<String, dynamic>];
+      expect(bodies.map((b) => b['order']), [0, 1, 2]);
+      expect(bodies.map((b) => b['photo_id']), await a.ids());
+      await _deliver(a, b);
+      expect(await b.bytes(), three);
+      expect(await b.ids(), await a.ids());
+      expect(await b.outbox(), isEmpty);
+    });
+
+    test('remove one and Undo: it goes from both phones, and comes back in '
+        'its place with the same id', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      final three = [small(1), small(2), small(3)];
+      await _at(1000, () => a.notifier.addPhotoBytes(three));
+      await _deliver(a, b);
+      final ids = await a.ids();
+
+      final removed = await _at(2000, () => a.notifier.remove(ids[1]));
+      expect(removed, isNotNull);
+      expect(removed!.id, ids[1]);
+      expect(await a.bytes(), [three[0], three[2]]);
+      await _deliver(a, b);
+      expect(await b.ids(), [ids[0], ids[2]]);
+      final gone = (await a.outbox()).last;
+      expect(gone.eventType, HomePhotoEventTypes.removed);
+      expect(jsonDecode(gone.payloadJson)['photo_id'], ids[1]);
+
+      await _at(3000, () => a.notifier.restore(removed));
+      expect(await a.ids(), ids);
+      await _deliver(a, b);
+      expect(await b.ids(), ids);
+      expect(await b.bytes(), three);
+    });
+
+    test('reorder: the whole list travels and both phones agree', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2), small(3)]));
+      await _deliver(a, b);
+      final ids = await a.ids();
+      final wanted = [ids[2], ids[0], ids[1]];
+
+      await _at(2000, () => b.notifier.reorder(wanted));
+      expect(await b.ids(), wanted);
+      final order = (await b.outbox()).single;
+      expect(order.eventType, HomePhotoEventTypes.order);
+      final body = jsonDecode(order.payloadJson) as Map<String, dynamic>;
+      expect(body.keys.toSet(), {'order_id', 'photo_ids', 'updated_at', 'actor_name'});
+      expect(body['photo_ids'], wanted);
+      await _deliver(b, a);
+      expect(await a.ids(), wanted);
+      // A photo added after the reorder goes at the end on both.
+      await _at(3000, () => a.notifier.addPhotoBytes([small(4)]));
+      await _deliver(a, b);
+      expect((await b.ids()).take(3), wanted);
+      expect(await b.ids(), await a.ids());
+    });
+
+    test('a stale set and a stale order are ignored', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      await _deliver(a, b);
+      final ids = await a.ids();
+
+      // Both change the first photo; B's is later.
+      await _at(2000, () => a.notifier.savePhotoBytes(small(10)));
+      await _at(3000, () => b.notifier.savePhotoBytes(small(11)));
+      // Both reorder; A's is later.
+      await _at(4000, () => b.notifier.reorder([ids[0], ids[1]]));
+      await _at(5000, () => a.notifier.reorder([ids[1], ids[0]]));
+      await _deliver(a, b);
+      await _deliver(b, a);
+
+      for (final p in [a, b]) {
+        expect(await p.ids(), [ids[1], ids[0]]);
+        expect((await p.bytes()).last, small(11));
+      }
+      // Replays change nothing.
+      for (final e in [...await a.outbox(), ...await b.outbox()]) {
+        await a.engine.handleInboundEvent(_relayRow(e));
+        await b.engine.handleInboundEvent(_relayRow(e));
+      }
+      expect(await b.ids(), [ids[1], ids[0]]);
+      expect((await b.bytes()).last, small(11));
+    });
+
+    test('both phones add at once: both photos on both, by updatedAt; a later '
+        'reorder wins', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1)]));
+      await _deliver(a, b);
+      await _at(5000, () => a.notifier.addPhotoBytes([small(2)]));
+      await _at(6000, () => b.notifier.addPhotoBytes([small(3)]));
+      await _deliver(a, b);
+      await _deliver(b, a);
+      expect(await a.bytes(), [small(1), small(2), small(3)]);
+      expect(await b.ids(), await a.ids());
+
+      final ids = await a.ids();
+      await _at(6500, () => b.notifier.reorder([ids[0], ids[1], ids[2]]));
+      await _at(7000, () => a.notifier.reorder([ids[2], ids[1], ids[0]]));
+      await _deliver(a, b);
+      await _deliver(b, a);
+      expect(await a.ids(), [ids[2], ids[1], ids[0]]);
+      expect(await b.ids(), [ids[2], ids[1], ids[0]]);
+    });
+
+    test('a removed photo stays removed: a late, older set for it is ignored',
+        () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      await _at(1000, () => a.notifier.addPhotoBytes([small(1), small(2)]));
+      await _deliver(a, b);
+      final ids = await a.ids();
+
+      await _at(2000, () => a.notifier.savePhotoBytes(small(5))); // A changes it...
+      await _at(3000, () => b.notifier.remove(ids[0])); // ...B removes it.
+      await _deliver(a, b);
+      await _deliver(b, a);
+      expect(await a.ids(), [ids[1]]);
+      expect(await b.ids(), [ids[1]]);
+      expect((await b.photoFiles()), hasLength(1));
+      expect(Directory('${b.privateRoot.path}/home/$_home/incoming').listSync(), isEmpty);
+    });
+
+    test('the limit: 12 photos; a pick past it says so and does nothing else',
+        () async {
+      final a = await _Phone.start('user_saba');
+      expect(HomePhotoStore.maxPhotos, 12);
+      final r = await a.notifier.addPhotoBytes([for (var i = 0; i < 10; i++) small(i)]);
+      expect(r.added, 10);
+      final sent = (await a.outbox()).length;
+
+      final over = await a.notifier.addPhotoBytes([small(20), small(21), small(22)]);
+      expect(over.overLimit, isTrue);
+      expect(over.added, 0);
+      expect(over.message, 'Home holds up to 12 photos. Remove one to add another.');
+      expect(await a.list(), hasLength(10));
+      expect((await a.outbox()).length, sent);
+
+      expect((await a.notifier.addPhotoBytes([small(30), small(31)])).added, 2);
+      final full = await a.notifier.addPhotos([XFile.fromData(img.encodePng(img.Image(width: 4, height: 4)))]);
+      expect(full.overLimit, isTrue);
+      expect(await a.list(), hasLength(12));
+    });
+
+    test('a picked photo is shrunk and stripped before it is kept or sent',
+        () async {
+      final a = await _Phone.start('user_saba');
+      final im = img.Image(width: 2400, height: 1200);
+      im.exif.gpsIfd['GPSLatitudeRef'] = img.IfdValueAscii('N');
+      im.exif.imageIfd['Make'] = img.IfdValueAscii('PhoneMaker');
+      final raw = img.encodeJpg(im, quality: 90);
+      expect(_contains(raw, ascii.encode('PhoneMaker')), isTrue);
+      await a.notifier.addPhotos([XFile.fromData(raw), XFile.fromData(raw)]);
+      final kept = await a.bytes();
+      expect(kept, hasLength(2));
+      for (final k in kept) {
+        expect(_contains(k, ascii.encode('Exif')), isFalse);
+        expect(_contains(k, ascii.encode('PhoneMaker')), isFalse);
+        expect(img.decodeJpg(k)!.width, kHomePhotoLongestSide);
+      }
+    });
+
+    test('encrypted on the wire: no photo and no photo id in clear in any '
+        'relay row', () async {
+      final a = await _Phone.start('user_saba');
+      final three = [small(1), small(2), small(3)];
+      await a.notifier.addPhotoBytes(three);
+      final ids = await a.ids();
+      await a.notifier.reorder(ids.reversed.toList());
+      await a.notifier.remove(ids.first);
+      final rows = await a.outbox();
+      expect(rows.map((e) => e.eventType).toSet(), HomePhotoEventTypes.all.toSet());
+      for (final r in rows) {
+        final relay = _relayRow(r)['encrypted_payload'] as String;
+        for (final id in ids) {
+          expect(relay.contains(id), isFalse);
+        }
+        expect(relay.contains('/9j/'), isFalse);
+        final c = base64Decode((jsonDecode(relay) as Map)['c'] as String);
+        expect(_contains(c, const [0xFF, 0xD8, 0xFF]), isFalse);
+        for (final p in three) {
+          expect(_contains(c, p.sublist(0, 32)), isFalse);
+        }
+      }
+    });
+
+    test('chunked: a big photo next to a small one; the big one shows only '
+        'when its last part is here', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      final big = _jpeg(3, noisy: true, w: 700, h: 700);
+      final little = small(4);
+      await _at(1000, () => a.notifier.addPhotoBytes([little, big]));
+      final rows = await a.outbox();
+      expect(rows.length, greaterThan(3));
+      // The small one and all but the last part of the big one.
+      for (final r in rows.take(rows.length - 1)) {
+        a.delivered.add(r.id);
+        await b.engine.handleInboundEvent(_relayRow(r));
+      }
+      expect(await b.bytes(), [little]);
+      await _deliver(a, b);
+      expect(await b.bytes(), [little, big]);
+    });
+  });
+
+  group('V3.11d older phones', () {
+    test('a beta-2 phone takes the new events without a crash and shows one '
+        'photo: whichever changed last', () async {
+      final a = await _Phone.start('user_saba');
+      final old = await _Phone.start('user_ancy', beta2: true);
+      final three = [_jpeg(1, w: 80, h: 60), _jpeg(2, w: 80, h: 60), _jpeg(3, w: 80, h: 60)];
+      // Three picks a moment apart (in one millisecond beta-2 picks by id).
+      for (final (i, p) in three.indexed) {
+        await _at(1000 + i * 100, () => a.notifier.addPhotoBytes([p]));
+      }
+      final ids = await a.ids();
+      await _deliver(a, old);
+      expect(await old.beta2!.readBytes(_home), three.last, reason: 'the last one set');
+      expect(await old.photoFiles(), hasLength(1));
+
+      await _at(2000, () => a.notifier.reorder(ids.reversed.toList()));
+      await _deliver(a, old); // No case on beta-2: nothing changes.
+      expect(await old.beta2!.readBytes(_home), three.last);
+
+      await _at(3000, () => a.notifier.savePhotoBytes(_jpeg(9, w: 80, h: 60)));
+      await _deliver(a, old); // The first photo changed last.
+      expect(await old.beta2!.readBytes(_home), _jpeg(9, w: 80, h: 60));
+
+      await _at(4000, () => a.notifier.remove(ids[1]));
+      await _deliver(a, old); // A removal of any photo empties its tile.
+      expect(await old.beta2!.readBytes(_home), isNull);
+      // Every event was taken in.
+      expect(await old.db.select(old.db.localAppliedEvents).get(), hasLength((await a.outbox()).length));
+    });
+
+    test('a v21 phone ignores all three kinds; none notifies', () async {
+      final a = await _Phone.start('user_saba');
+      final old = await _Phone.start('user_ancy', knowsPhotos: false);
+      await a.notifier.addPhotoBytes([_jpeg(1, w: 80, h: 60), _jpeg(2, w: 80, h: 60)]);
+      await a.notifier.reorder((await a.ids()).reversed.toList());
+      await a.notifier.remove((await a.ids()).first);
+      final sent = (await a.outbox()).length;
+      expect(await _deliver(a, old), sent);
+      expect(Directory('${old.privateRoot.path}/home').existsSync(), isFalse);
+      expect(await old.db.select(old.db.localActivityEvents).get(), isEmpty);
+      expect(await old.db.select(old.db.localAppliedEvents).get(), hasLength(sent));
+      expect(NotificationPipeline.unconditionallySilentEventTypes, contains(HomePhotoEventTypes.order));
+      final ts = File('supabase/functions/notify-partner/index.ts').readAsStringSync();
+      final start = ts.indexOf('export const SILENT_SYNC_EVENTS');
+      expect(ts.substring(start, ts.indexOf(']);', start)), contains('"home_photo_order"'));
+    });
+  });
+
+  group('V3.11d this phone only', () {
+    test('Delete everything wipes every photo here and asks nothing of the '
+        'other phone', () async {
+      final a = await _Phone.start('user_saba');
+      final b = await _Phone.start('user_ancy');
+      final three = [_jpeg(1, w: 80, h: 60), _jpeg(2, w: 80, h: 60), _jpeg(3, w: 80, h: 60)];
+      await a.notifier.addPhotoBytes(three);
+      await a.notifier.reorder((await a.ids()).reversed.toList());
+      await _deliver(a, b);
+
+      await wipeThisPhoneData(
+        a.db,
+        () async => a.privateRoot,
+        roots: () async => {AppFileRoot.documents: a.docs},
+      );
+      expect(await a.photoFiles(), isEmpty);
+      expect(V3HomePhotoNotifier.cachedPhotos, isEmpty);
+      expect(await _deliver(a, b), 0, reason: 'nothing sent');
+      expect(await b.bytes(), three.reversed.toList());
+    });
+
+    test('backup carries every photo and the order; restore brings them back '
+        'in order', () async {
+      final a = await _Phone.start('user_saba');
+      final three = [_jpeg(1, w: 80, h: 60), _jpeg(2, w: 80, h: 60), _jpeg(3, w: 80, h: 60)];
+      await a.notifier.addPhotoBytes(three);
+      final ids = await a.ids();
+      await a.notifier.reorder([ids[1], ids[2], ids[0]]);
+
+      final files = BackupFiles(db: a.db, keyStore: a.keys, filesRoot: () async => a.privateRoot);
+      final list = await files.index();
+      final home = list.where((e) => e.path.startsWith('home/')).toList();
+      expect(home.where((e) => e.path.contains('/photo_')), hasLength(3));
+      expect(home.where((e) => e.path.contains('/order_')), hasLength(1));
+      final remote = FakeBackupRemote();
+      await files.upload(remote, list);
+      for (final c in remote.fileCopies.values) {
+        expect(PaperCrypto.isSealed(c.$2), isTrue);
+      }
+
+      final fresh = await _Phone.start('user_saba_new');
+      final back = await BackupFiles(
+        db: fresh.db,
+        keyStore: fresh.keys,
+        filesRoot: () async => fresh.privateRoot,
+      ).restore(remote, list);
+      expect(back.missing, isEmpty);
+      fresh.container.invalidate(v3HomePhotoProvider);
+      fresh.container.read(v3HomePhotoProvider);
+      expect(await fresh.ids(), [ids[1], ids[2], ids[0]]);
+      expect(await fresh.bytes(), [three[1], three[2], three[0]]);
     });
   });
 }

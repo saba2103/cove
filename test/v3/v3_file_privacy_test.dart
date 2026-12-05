@@ -407,7 +407,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getKeys().where((k) => kPhotoPrefPrefixes.any(k.startsWith)), isEmpty);
       expect(await SavingGoalPhotoStore.getAllPhotoPathsForHome(homeId: _home), isEmpty);
-      expect(V3HomePhotoNotifier.cachedBytes, isEmpty);
+      expect(V3HomePhotoNotifier.cachedPhotos, isEmpty);
       expect(await db.select(db.localMoodAttachments).get(), isEmpty);
     });
 
