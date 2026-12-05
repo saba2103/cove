@@ -4,7 +4,29 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.0.0-beta.2] — Unreleased (Phase 10: review fixes after beta 1)
+## [3.0.0-beta.2] — 2026-12-05
+
+### Release Summary — `v3-beta.2` (`3.0.0-beta.2+12`, Phase 10: review fixes after beta 1)
+- **Outcome**:
+  - **One bottom bar, and the status bar area.** Opening or leaving Profile, Habits, Loans, Savings and every other page with a bar shows exactly one bar. A scrolled page no longer shows under the clock and icons.
+  - **Back on the Money pages.** Spends, Income, Loans and Savings have the same Back button as Bills, top left, and return to where you came from.
+  - **The missing arrows.** Savings' "All history", a goal's two links and a kind's "All history" end in the arrow icon like every other link.
+  - **Left to pay.** On Loans the whole Left to pay card opens All loans.
+  - **Salary paid for the same month or the month after.** A monthly income has a "Paid for" choice. With "The month after", a salary landing on 28 Nov counts for December on Income, Money, Home and the report; the pay day and the bank page do not move. Every existing salary stays "The same month".
+  - **The shared Home photo.** Setting, changing or removing the Home photo shows on the other phone too, shrunk and stripped of location, sealed end to end, with no notification. A photo set before beta.2 stays on its phone until either of you changes it.
+  - **Edit and delete SIPs and investments.** Every SIP and saving row opens a detail with Edit and Delete. A SIP that has put money in can be deleted; what it put in stays in Savings.
+  - **Mood and paper previews.** A Mood photo opens full screen. A paper shows its photos (swipe, then tap for full screen) or its PDF's first page on its page.
+  - **Remove and rename categories.** On Categories, each category after the eight has a pencil: Rename, or Remove (with "Where should these go?" when it has spends or bills). One Undo puts everything back.
+  - **The tap counter.** From the third tap on the version tag a quiet toast counts down to the old Cove.
+  - **The invite link next to the code.** Bring Ancy in has Share the link and Copy link (7 days, once). Every link state has a screen. The QR and the 6-digit code work as before.
+  - **Leaner illustration files.** The 23 pictures lost their content-credential block; they look the same and the APK is 52 KB smaller.
+  - **Still waits:** Who pays it on bills and redrawn artwork (the next handoff), Mood sharing, and the end of v3 (force-push, the web build check, Firebase keys, the nine unapplied migrations, the notify-partner redeploy, `3.0.0`).
+- **Under the Hood**:
+  - Schema **v22**: `local_incomes.paid_for` and `paid_for_from`, additive. No other table changes.
+  - New event kinds `home_photo_set` and `home_photo_removed` (silent everywhere). Income events carry `paid_for`; category moves, SIP edits and deletes use existing types.
+  - Supabase, **not applied**: migration `20261206000000_v3_invite_links.sql` (the invite link needs it). `notify-partner` needs a redeploy (the two silent Home photo kinds). No new function.
+  - **Real-data check (V3.10j):** `test/v3/v3_beta2_release_data_test.dart` copies a lived-in v21 phone (more than 1,300 rows of v2 and v3 data, with sealed paper photos on disk) to a file, opens it with v22, then on that copy sets the Home photo, adds a salary paid for the month after, renames and removes a category, edits a SIP and opens a paper's photos. Every row that was there is still there, only the intended rows changed, and a second start keeps every change.
+  - **Docs:** rollout in [`ROLLOUT_V3_BETA2.md`](./ROLLOUT_V3_BETA2.md). Screens built without a design: `build/reports/V3.10_unframed.md` (screenshots from `test/compare/v3_phase10_unframed_render.dart`); wording: `build/reports/V3.10i_wording.md`. Version `3.0.0-beta.2+12`.
 
 ### Fixed
 - **Phase 10 (`V3.10i`): leaner illustration files, Phase 10 hardening (`Dec 5, 2026`)**:
@@ -121,6 +143,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - One rule: `incomeCreditMonthFor` (budget month to credit month) in `income_data.dart`; `resolveIncomeStatusForMonth` now takes a budget month and resolves through it, so every reader of `computeMonthIncomeFigures` follows. The unchanged pre-v22 resolver is `resolveIncomeStatusForCreditMonth` (bank landing, payday countdown, Export). Receipts stay keyed by the credit month. `incomeCountsForMonth`, `resolvePaidForFromOnChange`, `PaydaySummary.countsForMonth`, `IncomeMonthItem.paidForLabel`.
     - Sync: `income_created` / `income_updated` carry `paid_for` and `paid_for_from`; a payload without them (a v21 phone) keeps what the phone has. No Supabase change (the payload is sealed and `event_type` is plain text).
     - Tests: `test/v3/v3_salary_paid_for_test.dart` (real dates, edges, two phones, v21 payloads, backup, the v21 copy with identical numbers, semantics, golden `v3_income_add_paid_for.{320,393,840}dp[.2x].light.png`). Existing income tests unchanged; the Add and Edit income goldens updated for the new row.
+
+- **Phase 10 (`V3.10j`): release beta 2 (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Cove is `v3-beta.2` (`3.0.0-beta.2+12`). About shows `Cove v3-beta.2 (12)`.
+  - *Under the Hood*:
+    - Version moved in `pubspec.yaml`, `kCoveCurrentAppVersion` and About together; `tool/check_version.dart` passes unchanged. Only the goldens that print the version were re-recorded (`about_41c_changelog_screen`, `text_scale_52/changelog_screen`, `v3_profile_full`).
+    - New `test/v3/v3_beta2_release_data_test.dart` (the real-data check) and `test/compare/v3_phase10_unframed_render.dart` (by hand, not in check.sh).
+    - New `product/ROLLOUT_V3_BETA2.md`.
 
 ## [3.0.0-beta.1] — 2026-12-04
 
