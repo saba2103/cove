@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../accounts/account_providers.dart';
 import '../savings/saving_reminder_sync.dart';
 import '../commitments/commitment_providers.dart';
+import '../home/home_today.dart' show homeTodayProvider;
 import '../home/v3_home.dart';
 import '../home/v3_home_payday_reminder.dart';
 import '../money/v3_money_page.dart';
@@ -111,6 +112,10 @@ class _V3ShellState extends ConsumerState<V3Shell>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      // Back from the background: move "today" on if the date changed.
+      if (ref.exists(homeTodayProvider)) {
+        ref.read(homeTodayProvider.notifier).refresh();
+      }
       final targetCtx = _toastHostContext;
       if (targetCtx != null && targetCtx.mounted) {
         V3AutoPaymentOpenGate.maybePresentPostFrame(

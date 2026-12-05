@@ -148,7 +148,7 @@ class _V3UpdateValuesSheetState extends ConsumerState<V3UpdateValuesSheet> {
       context: context,
       initialDay: prefs.valuesDay.clamp(1, 31),
       initialLastDay: prefs.valuesDay >= 31,
-      today: ref.read(homeClockNowProvider),
+      today: ref.homeNow(),
     );
     if (picked == null || !mounted) return;
     await ref
@@ -173,7 +173,7 @@ class _V3UpdateValuesSheetState extends ConsumerState<V3UpdateValuesSheet> {
     setState(() => _busy = true);
     FocusManager.instance.primaryFocus?.unfocus();
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final result = await ref.read(savingsRepositoryProvider).recordTypedValues(
             asOn: formatSavingDateKey(DateTime(now.year, now.month, now.day)),
             items: typed,

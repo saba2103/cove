@@ -1213,7 +1213,7 @@ class _V3LoanAllEmisPageState extends ConsumerState<V3LoanAllEmisPage> {
   }
 
   Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 

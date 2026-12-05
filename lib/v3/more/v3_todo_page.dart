@@ -14,7 +14,7 @@ import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../add/v3_add_picker_sheet.dart' show V3AddFlow;
 import '../add/v3_inline_mono_text.dart';
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
@@ -268,7 +268,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
       partnerId: partnerId,
       partnerName: partnerName,
       addedBy: mine || partnerName == null ? 'you' : partnerName,
-      today: ref.read(homeClockNowProvider),
+      today: ref.homeNow(),
     );
     if (edit == null || !mounted) return;
 
@@ -411,7 +411,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
                 onSelect: (p) => _handleNavSelect(navContext, p),
                 onAdd: () => V3AddFlow.show(
                   navContext,
-                  anchor: ref.read(homeClockNowProvider),
+                  anchor: ref.homeNow(),
                 ),
               ),
             ),

@@ -5,7 +5,7 @@ import '../../../features/notifications/notification_controller.dart';
 import '../../../sync/db/app_database.dart';
 import '../../../sync/providers/active_home_provider.dart';
 import '../../home/home_headline.dart'
-    show homeClockNowProvider, homeTimeZoneOffsetProvider;
+    show HomeNowWidgetRef, homeTimeZoneOffsetProvider;
 import '../habit_maths.dart';
 import '../time_format.dart';
 import '../time_occurrences.dart';
@@ -103,7 +103,7 @@ Future<void> syncActiveHomeHabitReminders(WidgetRef ref) async {
     final homeId = ref.read(activeHomeIdProvider);
     final sources = ref.read(v3TimeSourcesProvider).value;
     if (homeId == null || homeId.isEmpty || sources == null) return;
-    final wall = ref.read(homeClockNowProvider);
+    final wall = ref.homeNow();
     final offset = ref.read(homeTimeZoneOffsetProvider);
     await ref
         .read(notificationServiceProvider)

@@ -9,7 +9,7 @@ import '../accounts/account_label_format.dart';
 import '../accounts/account_providers.dart';
 import '../commitments/commitment_backfill.dart' show kCommitmentLastDayOfMonth;
 import '../income/v3_income_pickers.dart' show V3IncomeDangerTextButton;
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../theme/v3_tokens.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_maths.dart';
@@ -105,7 +105,7 @@ class _V3SavingDetailSheetState extends ConsumerState<V3SavingDetailSheet> {
         context,
         sip: sip,
         entry: entry,
-        now: ref.read(homeClockNowProvider),
+        now: ref.homeNow(),
         toastHost: widget.toastHost,
         onDeleted: () {
           if (mounted) widget.onClose();

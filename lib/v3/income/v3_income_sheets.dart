@@ -652,7 +652,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
     if (!_canSave) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     final identity = _resolveHouseholdIdentity(ref);
     final whoUserId = _whose == V3IncomeWhose.partner
         ? identity.partnerUserId
@@ -1283,7 +1283,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
   @override
   void initState() {
     super.initState();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final curMonth = formatIncomeMonthKey(now);
     final currentScheduled = resolveIncomeAmountForMonth(
           income: widget.income,
@@ -1639,7 +1639,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     if (!_canSave) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     if (_previewHiddenMonths(today).isNotEmpty) return;
     if (_startAfterStop) return;
     // V3.11c (rule 6): a start date that removes marked months asks first.
@@ -1760,7 +1760,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     final confirmed = await V3StopSalaryConfirmSheet.show(context);
     if (!confirmed || !mounted) return;
 
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     final stopDate = computeDefaultStopSalaryDate(
       income: widget.income,
       today: today,
@@ -1803,7 +1803,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     );
     if (!confirmed || !mounted) return;
 
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     setState(() => _saving = true);
     try {
       final result =
@@ -2337,7 +2337,7 @@ class _V3EditOneTimeIncomeSheetState
   @override
   void initState() {
     super.initState();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     _initialAmount = widget.existingAmounts.lastOrNull?.amount ?? 0.0;
     final rawReceived = widget.income.receivedOn;
     _initialDate = (rawReceived != null && isValidIncomeDateKey(rawReceived))
@@ -2414,7 +2414,7 @@ class _V3EditOneTimeIncomeSheetState
     if (!_canSave) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     final amt = _amount;
     final dateKey = formatIncomeDateKey(_selectedDate);
 
@@ -2447,7 +2447,7 @@ class _V3EditOneTimeIncomeSheetState
     if (_saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     setState(() => _saving = true);
     try {
       final result =

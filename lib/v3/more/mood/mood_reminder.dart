@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/notifications/notification_controller.dart';
 import '../../../sync/providers/active_home_provider.dart';
-import '../../home/home_headline.dart' show homeClockNowProvider;
+import '../../home/home_headline.dart' show homeNowFrom;
 import 'mood_data.dart';
 import 'mood_providers.dart';
 
@@ -93,7 +93,7 @@ Future<void> _sync({
       await service.cancelMoodReminder();
       return;
     }
-    final now = read(homeClockNowProvider);
+    final now = homeNowFrom(read);
     final viewer = read(v3MoodPeopleProvider).viewerId;
     final entries = read(v3MoodEntriesProvider).value ?? const [];
     final todayKey = moodDateKey(now);

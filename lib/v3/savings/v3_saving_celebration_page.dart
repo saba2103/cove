@@ -113,7 +113,7 @@ Future<void> markSavingGoalUsed({
       .markGoalUsed(
         id: data.goalId,
         amount: data.usedAmount,
-        nowOverride: ref.read(homeClockNowProvider),
+        nowOverride: ref.homeNow(),
       );
   if (nav != null && nav.mounted) {
     nav.popUntil(
@@ -147,7 +147,7 @@ Future<void> raiseSavingFund({
       .raiseEmergencyFundGoal(
         goalId: data.goalId,
         newTargetAmount: to,
-        nowOverride: ref.read(homeClockNowProvider),
+        nowOverride: ref.homeNow(),
       );
   if (closePage && nav != null && nav.mounted && nav.canPop()) nav.pop();
   showV3SavingToast(
@@ -487,7 +487,7 @@ class _V3SavingCelebrationPageState
                   onSelect: (p) => _handleNavSelect(navContext, p),
                   onAdd: () => V3AddFlow.show(
                     navContext,
-                    anchor: ref.read(homeClockNowProvider),
+                    anchor: ref.homeNow(),
                   ),
                 ),
               ),

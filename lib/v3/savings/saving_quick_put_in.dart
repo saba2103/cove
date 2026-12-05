@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sync/db/app_database.dart';
 import '../commitments/commitment_providers.dart';
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show HomeNowWidgetRef;
 import 'saving_celebrations.dart';
 import 'saving_data.dart';
 import 'saving_models.dart';
@@ -53,7 +53,7 @@ Future<SavingMutationResult?> putOneTimeSavingIntoGoal({
   String? note,
 }) async {
   if (amount <= 0) return null;
-  final now = ref.read(homeClockNowProvider);
+  final now = ref.homeNow();
   final today = DateTime(now.year, now.month, now.day);
   final todayKey = formatSavingDateKey(today);
   final goal = ref.read(v3GoalMathsByIdProvider(goalId));

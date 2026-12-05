@@ -229,7 +229,7 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
     if (amount <= 0.0 || _saving) return;
 
     final allSpends = ref.read(v3AllDayToDaySpendsProvider);
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     final header = ref.read(v3HomeHeaderProvider);
 

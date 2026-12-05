@@ -177,3 +177,8 @@ Cove v3 (`lib/v3/**`, Figma `mElI3UntWaY9jLoFjymoA8` page **"Ancy's Cove"**, des
   - **Atoms (`v3AtomGoldenMatrix`)**: light-only across `320`, `411`, and `840` widths from `CoveWidth` at **`1.0x` text scale only** (`goldens/<name>.{320dp,411dp,840dp}.light.png` — `2.0x` reflow is asserted on full screens, not isolated atoms).
   - **Phase 0 Contact Sheet**: [`test/golden/v3_contact_sheet_test.dart`](../test/golden/v3_contact_sheet_test.dart) renders every `V3.0b`–`V3.0e` primitive into gitignored `build/v3_contact_sheet.png` on every `flutter test` run for single-glance visual review.
 - Before committing any v3 screen, render a `393dp` screenshot side-by-side against its Figma export in gitignored `build/compare/` to resolve any visual discrepancy, then run `./tool/check.sh` and require `all green` (`exit 0`).
+
+## 10. "Today" in v3 (`V3.11g`)
+- **Watch** `homeClockNowProvider` when what you build depends on the day (month shown, landed vs expected). It rebuilds only when the date changes: `homeTodayProvider` sets a timer to the next local midnight and `V3Shell` calls `refresh()` on resume.
+- **Read once** with `ref.homeNow()` (`container.homeNow()`, `homeNowFrom(read)`) for an action's moment (edit stamps, `nowOverride`, a sheet's default date). Never `ref.read(homeClockNowProvider)`: it is the day's value, not the real time now.
+- Tests pin the day with `homeClockNowProvider.overrideWithValue(...)`; the reader then returns the pinned value.

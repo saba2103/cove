@@ -737,7 +737,7 @@ class _V3DidYouPaySheetState extends ConsumerState<V3DidYouPaySheet> {
     setState(() => _busy = true);
     FocusManager.instance.primaryFocus?.unfocus();
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final tzOffset = ref.read(homeTimeZoneOffsetProvider);
       final controller = ref.read(commitmentsControllerProvider);
 
@@ -864,7 +864,7 @@ class _V3DidYouPaySheetState extends ConsumerState<V3DidYouPaySheet> {
     setState(() => _busy = true);
     FocusManager.instance.primaryFocus?.unfocus();
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final homeId = ref.read(activeHomeIdProvider) ?? data.subscription.homeId;
       await ref.read(notificationServiceProvider).scheduleMissedPaymentTonightReminder(
             subscriptionId: data.subscription.id,

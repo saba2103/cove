@@ -6,7 +6,7 @@ import '../../../features/app_shell.dart' show AppShell;
 import '../../add/v3_add_picker_sheet.dart' show V3AddFlow;
 import '../../add/v3_inline_mono_text.dart';
 import '../../charts/v3_tick_bar.dart';
-import '../../home/home_headline.dart' show homeClockNowProvider;
+import '../../home/home_headline.dart' show HomeNowWidgetRef;
 import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../shell/v3_nav.dart';
 import '../../shell/v3_shell.dart' show V3Shell;
@@ -129,7 +129,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
         selected: V3NavPlace.more,
         onSelect: (p) => _handleNavSelect(navContext, p),
         onAdd: () =>
-            V3AddFlow.show(navContext, anchor: ref.read(homeClockNowProvider)),
+            V3AddFlow.show(navContext, anchor: ref.homeNow()),
       ),
     );
   }

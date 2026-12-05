@@ -7,7 +7,7 @@ import '../../features/notifications/notification_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show homeClockNowProvider, homeNowFrom;
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../more/more_files.dart';
 import '../more/more_page_providers.dart' show v3MorePapersProvider;
@@ -86,7 +86,7 @@ Future<void> syncPaperReminders(T Function<T>(ProviderListenable<T> p) read) asy
     await read(notificationServiceProvider).syncPaperReminders(planPaperReminders(
       papers: papers,
       viewerId: read(v3PaperViewerIdProvider),
-      now: read(homeClockNowProvider),
+      now: homeNowFrom(read),
     ));
     await read(v3PaperFileStoreProvider).sweepOrphans();
   } catch (_) {}

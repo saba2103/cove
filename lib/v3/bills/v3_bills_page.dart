@@ -254,7 +254,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
   }
 
   Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(
       context,
       anchor: now,
@@ -299,7 +299,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
     BuildContext context,
     SubscriptionStillUsingNudge nudge,
   ) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     final today = resolveCommitmentToday(now, timeZoneOffset: tzOffset);
     final nextCheckDate = computeNextStillUsingCheckDate(today);

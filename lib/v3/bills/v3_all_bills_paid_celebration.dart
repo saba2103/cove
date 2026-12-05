@@ -70,7 +70,7 @@ abstract final class V3BillsCelebrationPresenter {
           .ensureHydrated();
       if (!context.mounted) return false;
 
-      final now = container.read(homeClockNowProvider);
+      final now = container.homeNow();
       final tzOffset = container.read(homeTimeZoneOffsetProvider);
       final month = formatCommitmentMonthKey(
         resolveCommitmentToday(now, timeZoneOffset: tzOffset),
@@ -319,7 +319,7 @@ class _V3AllBillsPaidCelebrationPageState
 
   Future<void> _handleNavAdd(BuildContext context) async {
     _markSeenOnce();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 

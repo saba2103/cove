@@ -40,7 +40,7 @@ Future<void> putInSavingInstalment({
   V3ToastHostState? toastHost,
 }) async {
   final repo = ref.read(savingsRepositoryProvider);
-  final now = ref.read(homeClockNowProvider);
+  final now = ref.homeNow();
   final role = ref.read(v3ViewerCommitmentRoleProvider);
   final paid = amount ?? item.amount;
   final goal = item.goalId == null
@@ -93,7 +93,7 @@ Future<void> skipSavingInstalment({
   required V3ComingUpSipItem item,
   V3ToastHostState? toastHost,
 }) async {
-  final now = ref.read(homeClockNowProvider);
+  final now = ref.homeNow();
   final goal = item.goalId == null
       ? null
       : ref.read(v3GoalMathsByIdProvider(item.goalId!));
@@ -269,7 +269,7 @@ class _V3DidYouPutItInSheetState extends ConsumerState<V3DidYouPutItInSheet> {
               homeId: ref.read(activeHomeIdProvider),
               homeName: ref.read(activeHomeProvider).value?.name ?? 'Home',
               currencySymbol: ref.read(currencyPreferenceProvider).symbol,
-              now: ref.read(homeClockNowProvider),
+              now: ref.homeNow(),
             );
       });
 

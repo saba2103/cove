@@ -252,7 +252,7 @@ class _V3MarkLoansClosedSheetState
   bool _showValidationError = false;
 
   DateTime _resolveToday() {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     return resolveCommitmentToday(now, timeZoneOffset: tzOffset);
   }
@@ -432,7 +432,7 @@ class _V3MarkLoansClosedSheetState
     FocusManager.instance.primaryFocus?.unfocus();
 
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final today = _resolveToday();
       final DateTime closedAtInstant = _selectedClosedOn == today
           ? now

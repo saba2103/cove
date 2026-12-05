@@ -534,7 +534,7 @@ class BudgetMonthsController {
 
     final isV3Enabled = ref.read(v3ShellProvider);
     final currentMonth = formatBudgetMonthKey(
-      nowOverride ?? ref.read(homeClockNowProvider),
+      nowOverride ?? ref.homeNow(),
     );
 
     final homeRow = await (_db.select(_db.localHomes)
@@ -657,7 +657,7 @@ class BudgetMonthsController {
     final deletedAtUtc = (nowOverride ?? clock.now()).toUtc();
     final isV3Enabled = ref.read(v3ShellProvider);
     final currentMonth = formatBudgetMonthKey(
-      nowOverride ?? ref.read(homeClockNowProvider),
+      nowOverride ?? ref.homeNow(),
     );
 
     final homeRow = await (_db.select(_db.localHomes)

@@ -57,6 +57,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3SecureScreen` (counter, `cove/secure` MethodChannel, silent without a platform) and `V3SecureScope` around `V3PaperPage` and `V3PaperViewerPage`. `MainActivity.kt` adds and clears `FLAG_SECURE`.
     - `V3PhotoReveal`, `V3PhotoLoading` and `V3PhotoFailed` (`lib/v3/widgets/v3_photo_loading.dart`). The decrypting and the decoded states share one loader through a `GlobalKey`, so the 120 ms delay counts from the start. `V3HomePhotoImage` and the single Home photo use it.
     - Tests: `test/v3/v3_secure_screen_test.dart` (enter and leave, stacked, replaced, removed, resume, no platform, a guard over every route that reads a paper file), a real paper page and viewer case in `test/v3/v3_documents_pages_test.dart`, `test/v3/v3_photo_loading_test.dart` (delay, fade, Reduce Motion, rest, failed, decode error, a guard over every place). Goldens: `v3_photo_loading` at 393 and 320. See `product/MORE_V3.md`.
+- **Phase 11 (`V3.11g`): home's idea of today refreshes (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - A phone left open overnight, or brought back from the background on a new day, now moves to the new day by itself: Home and Money open on the right month, "landed" and "expected" read against the right day, and Edit salary's "New amount from" and "Paid for" start from today. Both phones agree on the day again.
+    - Every edit is stamped with the real time it was made, so an edit just after midnight belongs to the new day. Figures and the "Paid for" rule are unchanged.
+  - *Under the Hood*:
+    - `homeTodayProvider` (`lib/v3/home/home_today.dart`) holds the date: a timer to one second past the next local midnight (no polling) and `refresh()` from `V3Shell` on resume. It notifies only when the date changes, so only providers that watch `homeClockNowProvider` rebuild, and only then.
+    - `ref.homeNow()` (`homeNowFrom`) returns the real moment for one-off reads (edits, sync stamps, sheet defaults) through the caller's own ref; every former `ref.read(homeClockNowProvider)` uses it. A test that pins `homeClockNowProvider` still gets its pinned value.
+    - Tests: `test/v3/v3_home_today_test.dart` (fake clock: across midnight, a month end and a year end; back from the background the next day; two phones a day apart; no rebuild on the same day; an income edit after midnight stamped with the new day). `fake_async` is now a direct dev dependency.
 
 ## [3.0.0-beta.2] — 2026-12-05
 

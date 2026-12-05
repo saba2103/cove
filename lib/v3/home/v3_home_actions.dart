@@ -208,7 +208,7 @@ Future<void> remindV3MissedPaymentTonight(
   LocalSubscription subscription, {
   int additionalCount = 0,
 }) async {
-  final now = ref.read(homeClockNowProvider);
+  final now = ref.homeNow();
   final homeId = ref.read(activeHomeIdProvider) ?? subscription.homeId;
   final currencySymbol = ref.read(currencyPreferenceProvider).symbol;
   await ref

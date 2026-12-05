@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../more/profile/v3_profile_page.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_free_strip.dart';
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show homeClockNowProvider, HomeNowWidgetRef;
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -176,7 +176,7 @@ class _V3TimePageState extends ConsumerState<V3TimePage> {
     unawaited(
       V3AddFlow.show(
         context,
-        anchor: widget.selectedCalendarDate ?? ref.read(homeClockNowProvider),
+        anchor: widget.selectedCalendarDate ?? ref.homeNow(),
         initialType: V3AddType.plan,
       ),
     );

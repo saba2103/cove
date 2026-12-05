@@ -715,7 +715,7 @@ V3ComingUpSipItem? findSavingSipItem(
       .where((s) => s.subscriptionId == subscriptionId)
       .firstOrNull;
   if (sip == null) return null;
-  final now = ref.read(homeClockNowProvider);
+  final now = ref.homeNow();
   final today = DateTime(now.year, now.month, now.day);
   final thisMonth = formatSavingMonthKey(today);
   final goals = ref.read(v3FilteredSavingGoalRowsProvider);

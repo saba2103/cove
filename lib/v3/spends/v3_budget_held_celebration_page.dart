@@ -217,7 +217,7 @@ class _V3BudgetHeldCelebrationPageState
     }
     final nav = Navigator.maybeOf(context);
     final rootCtx = nav?.context ?? context;
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     if (nav != null && nav.canPop()) {
       nav.pop();
     }
@@ -276,7 +276,7 @@ class _V3BudgetHeldCelebrationPageState
 
   Future<void> _handleNavAdd(BuildContext context) async {
     _markSeenOnce();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 

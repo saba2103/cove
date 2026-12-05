@@ -247,7 +247,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       widget.onAddWithContext!(context);
       return;
     }
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(
       context,
       anchor: now,
@@ -304,7 +304,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
   }
 
   Future<void> _openAddFirstSpend(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(
       context,
       initialType: V3AddType.spend,

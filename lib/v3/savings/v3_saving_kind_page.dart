@@ -208,7 +208,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
           onSelect: (p) => _handleNavSelect(navContext, p),
           onAdd: () => V3AddFlow.show(
             navContext,
-            anchor: ref.read(homeClockNowProvider),
+            anchor: ref.homeNow(),
           ),
         ),
       ),

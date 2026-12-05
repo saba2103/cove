@@ -96,7 +96,7 @@ Future<StatementCheckSheetOutcome?> openStatementCheckSheet(
   String? addedExpenseId;
   if (context.mounted) {
     final container = ProviderScope.containerOf(context, listen: false);
-    final now = container.read(homeClockNowProvider);
+    final now = container.homeNow();
     final prefilledWhen = DateTime(
       cycle.cycleTo.year,
       cycle.cycleTo.month,
@@ -377,7 +377,7 @@ class _V3StatementCheckSheetState extends ConsumerState<V3StatementCheckSheet> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final tzOffset = ref.read(homeTimeZoneOffsetProvider);
       final result = action == StatementCheckSheetAction.matched
           ? StatementCheckResult.matches

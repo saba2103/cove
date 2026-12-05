@@ -102,7 +102,7 @@ class V3DaySpendSheet extends ConsumerWidget {
 
     if (nextAction is _OpenAddForDayAction) {
       final container = ProviderScope.containerOf(context, listen: false);
-      final now = container.read(homeClockNowProvider);
+      final now = container.homeNow();
       final tzOffset = container.read(homeTimeZoneOffsetProvider);
       final zonedNow =
           (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;

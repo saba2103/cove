@@ -450,7 +450,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
   Future<void> _handleSaveChanges() async {
     if (_saving || !_hasPositiveAmount) return;
 
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     final header = ref.read(v3HomeHeaderProvider);
     final hasPartner =

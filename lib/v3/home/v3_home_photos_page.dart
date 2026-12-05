@@ -19,7 +19,7 @@ import '../widgets/v3_icons.dart';
 import '../widgets/v3_photo_viewer.dart';
 import '../widgets/v3_scaffold.dart';
 import '../widgets/v3_toast.dart';
-import 'home_headline.dart' show homeClockNowProvider;
+import 'home_headline.dart' show HomeNowWidgetRef;
 import 'home_photo_store.dart';
 import 'v3_home_photo_controller.dart';
 import 'widgets/photo_carousel.dart';
@@ -173,7 +173,7 @@ class _V3HomePhotosPageState extends ConsumerState<V3HomePhotosPage> {
       builder: (navContext) => V3Nav(
         selected: V3NavPlace.home,
         onSelect: (p) => _handleNavSelect(navContext, p),
-        onAdd: () => V3AddFlow.show(navContext, anchor: ref.read(homeClockNowProvider)),
+        onAdd: () => V3AddFlow.show(navContext, anchor: ref.homeNow()),
       ),
     );
   }

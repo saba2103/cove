@@ -324,7 +324,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
   Future<void> _attemptSave({required bool forceSave}) async {
     if (_saving) return;
 
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     final header = ref.read(v3HomeHeaderProvider);
     final hasPartner =

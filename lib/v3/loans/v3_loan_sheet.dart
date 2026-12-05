@@ -523,7 +523,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
   late final String? _initialOrderNumber;
 
   DateTime _currentToday() {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     return resolveCommitmentToday(now, timeZoneOffset: tzOffset);
   }
@@ -955,7 +955,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
     setState(() => _saving = true);
 
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final controller = ref.read(commitmentsControllerProvider);
       final effectiveWho = hasPartner ? _whoPays : CommitmentWhoPays.you;
       final effectiveMarked = _loanType == CommitmentLoanType.cardEmi
@@ -1130,7 +1130,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
 
     setState(() => _saving = true);
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final result = await ref
           .read(commitmentsControllerProvider)
           .deleteCommitment(

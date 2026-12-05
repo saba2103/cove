@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderBase, ProviderListenable;
 
 import '../../features/auth/auth_controller.dart';
 import '../../features/habits/habit_schedule.dart';
@@ -28,6 +28,8 @@ import '../time/free_together.dart';
 import '../time/time_occurrences.dart';
 import '../time/time_page_providers.dart' show v3TimeSourcesProvider;
 import 'v3_home_time.dart' show homeTimeOccurrencesOn;
+import 'home_today.dart';
+export 'home_today.dart' show homeTimeZoneOffsetProvider, homeTodayProvider;
 import 'home_headline_copy.dart';
 
 export '../time/free_together.dart' show BusySpan, FreeWindow;
@@ -611,18 +613,59 @@ HomeHeadline _composeNightHeadline(HomeSignals s) {
 /// Constant provider for "Month starts on" (defaulting to day `1` for now).
 final monthStartsOnProvider = Provider<int>((ref) => kDefaultMonthStartDay);
 
-/// Optional timezone offset override for deterministic multi-timezone tests.
-final homeTimeZoneOffsetProvider = Provider<Duration?>((ref) => null);
-
-/// Reads the current wall-clock [DateTime] from `package:clock`'s `clock.now()`.
+/// The app's "now". Rebuilds only when [homeTodayProvider]'s date changes
+/// (midnight, or the app returning on a new day), so every page that reads
+/// it moves to the new day together and nothing rebuilds otherwise.
 final homeClockNowProvider = Provider<DateTime>((ref) {
-  final offset = ref.watch(homeTimeZoneOffsetProvider);
-  final raw = clock.now();
-  if (offset != null) {
-    return raw.toUtc().add(offset);
-  }
-  return raw.toLocal();
+  ref.watch(homeTodayProvider);
+  return homeWallNow(ref.watch(homeTimeZoneOffsetProvider));
 });
+
+/// The moment of an action (an edit, its sync stamp, a sheet's default).
+///
+/// Call it at the moment of the action: `ref.homeNow()` (or
+/// `container.homeNow()`, `homeNowFrom(read)`). While [homeClockNowProvider]
+/// follows the live clock this is the real time now, refreshing "today"
+/// first if the date moved; when a scope pins [homeClockNowProvider] (tests,
+/// previews) it returns the pinned value. It reads through the caller's own
+/// ref, so a nested scope's pin is seen.
+DateTime homeNowFrom(
+  T Function<T>(ProviderListenable<T> provider) read, {
+  bool Function(ProviderBase<Object?> provider)? exists,
+}) {
+  final offset = read(homeTimeZoneOffsetProvider);
+  var seen = read(homeClockNowProvider);
+  // The real moment, in the same form (UTC or local) as the day value.
+  DateTime liveLike() {
+    final live = homeWallNow(offset);
+    return offset == null && seen.isUtc ? live.toUtc() : live;
+  }
+
+  if (!_homeSameDay(seen, liveLike()) && (exists?.call(homeTodayProvider) ?? false)) {
+    read(homeTodayProvider.notifier).refresh();
+    seen = read(homeClockNowProvider);
+  }
+  final live = liveLike();
+  return _homeSameDay(seen, live) ? live : seen;
+}
+
+extension HomeNowWidgetRef on WidgetRef {
+  /// See [homeNowFrom].
+  DateTime homeNow() => homeNowFrom(read, exists: exists);
+}
+
+extension HomeNowRef on Ref {
+  /// See [homeNowFrom].
+  DateTime homeNow() => homeNowFrom(read, exists: exists);
+}
+
+extension HomeNowContainer on ProviderContainer {
+  /// See [homeNowFrom].
+  DateTime homeNow() => homeNowFrom(read, exists: exists);
+}
+
+bool _homeSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 /// Assembles [HomeSignals] reactively from existing Cove streams and providers.
 final homeSignalsProvider = Provider<HomeSignals>((ref) {

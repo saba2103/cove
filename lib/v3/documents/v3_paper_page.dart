@@ -11,7 +11,7 @@ import 'package:pdfrx/pdfrx.dart' show PdfDocumentRefData, PdfDocumentViewBuilde
 import '../../core/shape/cove_shape.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_inline_mono_text.dart';
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show homeClockNowProvider, HomeNowWidgetRef;
 import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
@@ -157,7 +157,7 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
   }
 
   Future<void> _editDate(LocalPaper p) async {
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     final res = await V3SavingDatePickerSheet.show(
       context: context,
       title: p.kind == 'renews' ? 'Renews on' : 'Ends on',

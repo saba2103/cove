@@ -11,7 +11,7 @@ import '../../../sync/providers/active_home_provider.dart';
 import '../../../sync/providers/cove_sync_providers.dart';
 import '../../documents/documents_providers.dart';
 import '../../documents/paper_lock.dart';
-import '../../home/home_headline.dart' show homeClockNowProvider;
+import '../../home/home_headline.dart' show homeClockNowProvider, HomeNowWidgetRef;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../time/sheets/time_sheet_widgets.dart'
@@ -232,7 +232,7 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   Future<void> _save() async {
     final zip = _zip;
     if (zip == null) return;
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     bool saved;
     try {
       saved = await ref.read(v3ExportSaverProvider)(exportFileName(now), zip);

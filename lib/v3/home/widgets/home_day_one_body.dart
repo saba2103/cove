@@ -109,7 +109,7 @@ class V3HomeDayOneBody extends ConsumerWidget {
               onAddFirstPlan!();
               return;
             }
-            final now = ref.read(homeClockNowProvider);
+            final now = ref.homeNow();
             unawaited(
               V3AddFlow.show(
                 context,

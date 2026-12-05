@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/notifications/notification_controller.dart';
 import '../../../sync/providers/active_home_provider.dart';
 import '../../home/home_headline.dart'
-    show homeClockNowProvider, homeTimeZoneOffsetProvider;
+    show HomeNowWidgetRef, homeTimeZoneOffsetProvider;
 import '../time_occurrences.dart' show CoveTimeZone;
 import '../time_page_providers.dart';
 import 'routine_reminders.dart';
@@ -16,7 +16,7 @@ Future<void> syncActiveHomeRoutineReminders(WidgetRef ref) async {
     final homeId = ref.read(activeHomeIdProvider);
     final sources = ref.read(v3TimeSourcesProvider).value;
     if (homeId == null || homeId.isEmpty || sources == null) return;
-    final wall = ref.read(homeClockNowProvider);
+    final wall = ref.homeNow();
     final offset = ref.read(homeTimeZoneOffsetProvider);
     final now = (
       instant: offset == null ? wall : wall.subtract(offset),

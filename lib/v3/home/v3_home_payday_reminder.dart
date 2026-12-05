@@ -34,7 +34,7 @@ Future<void> syncPaydayGiveItAJobReminder(WidgetRef ref) async {
       return;
     }
     final at = DateTime(next.year, next.month, next.day, kAccountReminderHour);
-    if (!at.isAfter(ref.read(homeClockNowProvider))) return;
+    if (!at.isAfter(ref.homeNow())) return;
     await service.schedulePaydayGiveItAJobNotification(
       monthKey: monthKey,
       unplannedAmount: plan.noJobYet,

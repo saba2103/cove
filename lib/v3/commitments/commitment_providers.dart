@@ -939,7 +939,7 @@ abstract final class V3AutoPaymentOpenGate {
 
     _inFlight = true;
     try {
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final tzOffset = ref.read(homeTimeZoneOffsetProvider);
       final pendingDeletes = ref.read(
         pendingDeleteIdsProvider(PendingDeleteKind.commitment),

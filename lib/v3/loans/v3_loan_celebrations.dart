@@ -88,7 +88,7 @@ abstract final class V3LoanCelebrationPresenter {
           .ensureHydrated();
       if (!context.mounted) return false;
 
-      final now = container.read(homeClockNowProvider);
+      final now = container.homeNow();
       final tzOffset = container.read(homeTimeZoneOffsetProvider);
       final homeId = container.read(activeHomeIdProvider);
       final homeCreatorId = container.read(v3SafeActiveHomeCreatorIdProvider);
@@ -407,7 +407,7 @@ class _V3LoanClosedCelebrationPageState
 
   Future<void> _handleNavAdd(BuildContext context) async {
     _markSeenOnce();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 
@@ -816,7 +816,7 @@ class _V3LoanFreeCelebrationPageState
 
   Future<void> _handleNavAdd(BuildContext context) async {
     _markSeenOnce();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 

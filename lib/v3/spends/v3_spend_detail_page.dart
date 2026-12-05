@@ -159,7 +159,7 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
   }
 
   Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(
       context,
       anchor: now,

@@ -305,7 +305,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
   }
 
   Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 
@@ -451,7 +451,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       final result = await ref.read(savingsRepositoryProvider).raiseEmergencyFundGoal(
             goalId: summary.goal.id,
             newTargetAmount: summary.sizedForYou,
-            nowOverride: ref.read(homeClockNowProvider),
+            nowOverride: ref.homeNow(),
           );
       if (!context.mounted) return;
       showV3SavingToast(

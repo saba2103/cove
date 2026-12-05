@@ -484,7 +484,7 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         if (mounted) _close();
         return;
       }
-      final now = ref.read(homeClockNowProvider);
+      final now = ref.homeNow();
       final result = await commitBringIn(
         repo: ref.read(savingsRepositoryProvider),
         picks: _picks,

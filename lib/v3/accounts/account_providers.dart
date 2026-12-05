@@ -784,7 +784,7 @@ Future<void> syncActiveHomeAccountReminders(WidgetRef ref) async {
         header.partnerUserId ?? ref.read(partnerProfileProvider).userId;
     final homeName = ref.read(activeHomeProvider).value?.name ?? 'Home';
     final symbol = ref.read(currencyPreferenceProvider).symbol;
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final tzOffset = ref.read(homeTimeZoneOffsetProvider);
     final prefs = ref.read(accountReminderPreferencesProvider);
 

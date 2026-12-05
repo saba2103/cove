@@ -8,7 +8,7 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../commitments/commitment_providers.dart';
 import '../commitments/commitment_backfill.dart' show CommitmentWhoPays;
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import 'saving_data.dart';
 import 'saving_maths.dart';
@@ -336,7 +336,7 @@ Future<SavingMutationResult?> recordSavingGoalCrossing({
     goal: goal,
     beforePaise: beforePaise,
     afterPaise: afterPaise,
-    now: ref.read(homeClockNowProvider),
+    now: ref.homeNow(),
   );
 }
 

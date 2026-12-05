@@ -8,7 +8,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
-import '../home/home_headline.dart' show homeClockNowProvider;
+import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -153,7 +153,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
   }
 
   Future<void> _pickDate() async {
-    final today = ref.read(homeClockNowProvider);
+    final today = ref.homeNow();
     final res = await V3SavingDatePickerSheet.show(
       context: context,
       title: 'Runs out on',

@@ -230,7 +230,7 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
   }
 
   Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 
@@ -265,7 +265,7 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
     BuildContext context,
     LocalAccount account,
   ) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final result = await ref
         .read(accountsControllerProvider)
         .resumeTrackingAccount(id: account.id, nowOverride: now);

@@ -301,7 +301,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     try {
       final result = await ref.read(savingsRepositoryProvider).closeGoal(
             id: widget.goalId,
-            nowOverride: ref.read(homeClockNowProvider),
+            nowOverride: ref.homeNow(),
           );
       if (!context.mounted) return;
       showV3SavingToast(
@@ -346,7 +346,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
           onSelect: (p) => _handleNavSelect(navContext, p),
           onAdd: () => V3AddFlow.show(
             navContext,
-            anchor: ref.read(homeClockNowProvider),
+            anchor: ref.homeNow(),
           ),
         ),
       ),

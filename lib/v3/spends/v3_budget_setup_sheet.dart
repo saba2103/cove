@@ -227,7 +227,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
   @override
   void initState() {
     super.initState();
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final rawMonth = widget.monthOverride;
     _targetMonth = (rawMonth != null && isValidBudgetMonthKey(rawMonth))
         ? rawMonth

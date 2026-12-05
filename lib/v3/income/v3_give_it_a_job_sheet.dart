@@ -372,7 +372,7 @@ class V3GiveItAJobSheet extends ConsumerStatefulWidget {
     if (!container.read(v3HasSavingsGoalsProvider)) {
       return false;
     }
-    final now = container.read(homeClockNowProvider);
+    final now = container.homeNow();
     final month = monthOverride ?? formatIncomeMonthKey(now);
     final payPlan = container.read(v3PayPlanForMonthProvider(month));
     if (!payPlan.hasUnplannedPay) {

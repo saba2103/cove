@@ -267,7 +267,7 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
   }
 
   Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
   }
 
@@ -412,7 +412,7 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
     BuildContext context,
     LocalSubscription sub,
   ) async {
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
     final controller = ref.read(commitmentsControllerProvider);
     final mut = await controller.reopenClosedLoan(
       id: sub.id,
@@ -443,7 +443,7 @@ class _V3LoanPageState extends ConsumerState<V3LoanPage> {
 
     final sub = data.loan.subscription;
     final controller = ref.read(commitmentsControllerProvider);
-    final now = ref.read(homeClockNowProvider);
+    final now = ref.homeNow();
 
     switch (row.id) {
       case V3LoanDetailRowId.lender:

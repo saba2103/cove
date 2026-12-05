@@ -25,7 +25,7 @@ Future<void> syncActiveHomeSavingReminders(WidgetRef ref) async {
           goalMaths: ref.read(v3ActiveGoalsMathsProvider),
           hasTypedKindsWithMoney: rows.rows.isNotEmpty,
           viewerRole: ref.read(v3ViewerCommitmentRoleProvider),
-          now: ref.read(homeClockNowProvider),
+          now: ref.homeNow(),
           homeId: homeId,
           homeName: ref.read(activeHomeProvider).value?.name ?? 'Home',
           currencySymbol: ref.read(currencyPreferenceProvider).symbol,
