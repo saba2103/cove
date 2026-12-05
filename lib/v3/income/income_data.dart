@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -525,6 +526,78 @@ bool isMonthlyIncomeActiveInMonth({
   }
 
   return true;
+}
+
+/// `true` when the credit of a monthly [income] that arrives in calendar
+/// [month] counts: the month is active and an amount row resolves for it.
+bool _monthlyCreditCounts({
+  required LocalIncome income,
+  required String month,
+  required Iterable<LocalIncomeAmount> amounts,
+}) {
+  return isMonthlyIncomeActiveInMonth(income: income, month: month) &&
+      resolveIncomeAmountForMonth(
+            income: income,
+            month: month,
+            amounts: amounts,
+          ) !=
+          null;
+}
+
+/// `V3.11b` (finding 19): the calendar months an edit of a monthly income
+/// would hide, oldest first. A month is hidden when its credit counted
+/// [before] the edit and does not [after] it, or when it is active [after]
+/// the edit with no amount row on or before its payday.
+///
+/// Calendar (credit) months are compared, not budget months, so a "Paid for"
+/// change, which moves a credit to another budget month by the `V3.10c` rule,
+/// never reads as hidden. Months from the earlier `startsOn` through
+/// [throughMonth] are checked.
+List<String> monthsHiddenByMonthlyIncomeEdit({
+  required LocalIncome before,
+  required Iterable<LocalIncomeAmount> amountsBefore,
+  required LocalIncome after,
+  required Iterable<LocalIncomeAmount> amountsAfter,
+  required String throughMonth,
+}) {
+  if (after.kind != IncomeKind.monthly.wireValue) return const <String>[];
+  final starts = <String>[
+    for (final s in <String?>[before.startsOn, after.startsOn])
+      if (s != null && isValidIncomeDateKey(s)) s.substring(0, 7),
+  ]..sort();
+  if (starts.isEmpty) return const <String>[];
+  final hidden = <String>[];
+  var month = starts.first;
+  var guard = 0;
+  while (month.compareTo(throughMonth) <= 0 && guard < 600) {
+    final wasCounted = _monthlyCreditCounts(
+      income: before,
+      month: month,
+      amounts: amountsBefore,
+    );
+    final activeAfter = isMonthlyIncomeActiveInMonth(income: after, month: month);
+    final countsAfter = _monthlyCreditCounts(
+      income: after,
+      month: month,
+      amounts: amountsAfter,
+    );
+    if ((wasCounted && !countsAfter) || (activeAfter && !countsAfter)) {
+      hidden.add(month);
+    }
+    month = shiftIncomeMonthKey(month, 1);
+    guard += 1;
+  }
+  return hidden;
+}
+
+/// Thrown by [IncomeController.editMonthlyIncome] when the edit would hide
+/// [months] (`V3.11b`). Nothing is written.
+class IncomeEditHidesMonthsException implements Exception {
+  final List<String> months;
+  const IncomeEditHidesMonthsException(this.months);
+
+  @override
+  String toString() => 'IncomeEditHidesMonthsException(${months.length})';
 }
 
 /// Returns `true` when [income] (`'monthly'` or `'one_time'`) belongs to / is
@@ -1696,6 +1769,37 @@ class IncomeController {
       next: nextPaidFor,
       currentMonth: formatIncomeMonthKey(nowOverride ?? clock.now()),
     );
+
+    // V3.11b: an edit never hides an income. Checked on the rows this edit
+    // would leave, before anything is written or sent.
+    final amountsAfter = <LocalIncomeAmount>[
+      for (final row in existingAmounts)
+        if (row.effectiveFrom != targetEffectiveFrom) row,
+      if (targetEffectiveFrom != null)
+        LocalIncomeAmount(
+          incomeId: id,
+          effectiveFrom: targetEffectiveFrom,
+          amount: amount!,
+          updatedAt: nowUtc,
+          updatedBy: actorId,
+        ),
+    ];
+    final hidden = monthsHiddenByMonthlyIncomeEdit(
+      before: existing,
+      amountsBefore: existingAmounts,
+      after: existing.copyWith(
+        dayOfMonth: Value(nextDayOfMonth),
+        startsOn: Value(nextStartsOn),
+      ),
+      amountsAfter: amountsAfter,
+      throughMonth: shiftIncomeMonthKey(
+        formatIncomeMonthKey(nowOverride ?? clock.now()),
+        24,
+      ),
+    );
+    if (hidden.isNotEmpty) {
+      throw IncomeEditHidesMonthsException(hidden);
+    }
 
     final payload = _encodeIncomePayload(
       id: existing.id,

@@ -21,7 +21,7 @@ import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1146,6 +1146,75 @@ void main() {
         tester.getSize(find.byKey(V3IncomeCategoryChips.addNewChipKey)).height,
         greaterThanOrEqualTo(44.0),
       );
+    });
+  });
+
+  group('V3.11b — Edit salary never hides a month', () {
+    testWidgets(
+        'moving the day before Starts from shows the line and keeps Save off; a later day clears it',
+        (tester) async {
+      await loadV3GoldenAssets(tester);
+      final fixture = V3MoneyFixtures.today(); // Wed 21 Oct 2026
+      // Started 15 Oct, paid on the 25th: October counts.
+      final salary = fixture.incomes
+          .firstWhere((i) => i.id == 'i1')
+          .copyWith(dayOfMonth: const Value(25), startsOn: const Value('2026-10-15'));
+      final amounts = <LocalIncomeAmount>[
+        const LocalIncomeAmount(
+          incomeId: 'i1',
+          effectiveFrom: '2026-10-15',
+          amount: 320000,
+        ),
+      ];
+      await tester.pumpWidget(
+        _buildLauncherApp(
+          overrides: fixture.providerOverrides(),
+          builder: (_) => Align(
+            alignment: Alignment.bottomCenter,
+            child: V3EditSalarySheet(income: salary, existingAmounts: amounts),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3EditSalarySheet.hiddenMonthsLineKey), findsNothing);
+
+      Future<void> pickDay(int day) async {
+        await tester.ensureVisible(
+          find.byKey(V3EditSalarySheet.comesInOnRowKey),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3EditSalarySheet.comesInOnRowKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3IncomeDayOfMonthPickerSheet.dayKey(day)));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(V3IncomeDayOfMonthPickerSheet.doneButtonKey),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pickDay(1);
+      final line = find.byKey(V3EditSalarySheet.hiddenMonthsLineKey);
+      expect(line, findsOneWidget);
+      expect(
+        tester.widget<V3InlineMonoText>(line).text,
+        'With pay on the 1st, October would no longer count. '
+        'Pick the 15th or later.',
+      );
+      final save = tester.widget<V3Button>(
+        find.byKey(V3EditSalarySheet.saveButtonKey),
+      );
+      expect(save.onPressed, isNull);
+
+      await pickDay(15);
+      expect(find.byKey(V3EditSalarySheet.hiddenMonthsLineKey), findsNothing);
+      expect(
+        tester
+            .widget<V3Button>(find.byKey(V3EditSalarySheet.saveButtonKey))
+            .onPressed,
+        isNotNull,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 }

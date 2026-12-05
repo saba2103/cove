@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -1155,6 +1156,10 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_edit_salary_visibility_row');
   static const ValueKey<String> pastMonthsLineKey =
       ValueKey<String>('v3_edit_salary_past_months_line');
+
+  /// `V3.11b`: the line that says an edit would hide a month.
+  static const ValueKey<String> hiddenMonthsLineKey =
+      ValueKey<String>('v3_edit_salary_hidden_months_line');
   static const ValueKey<String> noteRowKey =
       ValueKey<String>('v3_edit_salary_note_row');
   static const ValueKey<String> saveButtonKey =
@@ -1326,6 +1331,43 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
   bool get _canSave =>
       !_saving && _hasPositiveAmount && isValidIncomeDayOfMonth(_dayOfMonth);
 
+  /// `V3.11b`: the calendar months this edit would hide, read from the same
+  /// rows [IncomeController.editMonthlyIncome] would write.
+  List<String> _previewHiddenMonths(DateTime today) {
+    if (!isValidIncomeDayOfMonth(_dayOfMonth)) return const <String>[];
+    final fromKey = formatIncomeDateKey(_effectiveNewAmountFrom(today));
+    final amountsAfter = <LocalIncomeAmount>[...widget.existingAmounts];
+    if (_hasPositiveAmount) {
+      LocalIncomeAmount? current;
+      for (final row in widget.existingAmounts) {
+        if (row.effectiveFrom.compareTo(fromKey) <= 0 &&
+            (current == null ||
+                row.effectiveFrom.compareTo(current.effectiveFrom) >= 0)) {
+          current = row;
+        }
+      }
+      current ??= widget.existingAmounts.lastOrNull;
+      if (current == null || !areSameMoneyAmounts(current.amount, _amount)) {
+        amountsAfter
+          ..removeWhere((r) => r.effectiveFrom == fromKey)
+          ..add(
+            LocalIncomeAmount(
+              incomeId: widget.income.id,
+              effectiveFrom: fromKey,
+              amount: _amount,
+            ),
+          );
+      }
+    }
+    return monthsHiddenByMonthlyIncomeEdit(
+      before: widget.income,
+      amountsBefore: widget.existingAmounts,
+      after: widget.income.copyWith(dayOfMonth: Value(_dayOfMonth)),
+      amountsAfter: amountsAfter,
+      throughMonth: shiftIncomeMonthKey(formatIncomeMonthKey(today), 24),
+    );
+  }
+
   /// How much the pay goes up (`0` when it does not).
   double get _raise {
     final paise = moneyAmountInPaise(_amount) -
@@ -1474,6 +1516,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final today = ref.read(homeClockNowProvider);
+    if (_previewHiddenMonths(today).isNotEmpty) return;
     final identity = _resolveHouseholdIdentity(ref);
     final initWhose = _initialWhose(
       viewerUserId: identity.viewerUserId,
@@ -1640,6 +1683,12 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
       today: today,
       initialWhose: initWhose,
     );
+    final hiddenLine = formatIncomeEditHiddenLine(
+      hiddenMonths: _previewHiddenMonths(today),
+      income: widget.income,
+      dayOfMonth: _dayOfMonth,
+      referenceYear: today.year,
+    );
 
     return V3IncomeSheetShell(
       key: V3EditSalarySheet.sheetKey,
@@ -1724,6 +1773,17 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             valueText: formatIncomeComesInOnLabel(_dayOfMonth),
             onTap: () => _openDayOfMonthPicker(today),
           ),
+          if (hiddenLine != null) ...[
+            const SizedBox(height: V3Space.xs),
+            // NO-FRAME: Edit salary, the line that says an edit would hide a
+            // month (V3.11b, PROPOSED wording for Ancy). Save stays off.
+            V3InlineMonoText(
+              key: V3EditSalarySheet.hiddenMonthsLineKey,
+              text: hiddenLine,
+              proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
+              monoStyle: V3Text.monoSmall.copyWith(color: V3Colors.burnt),
+            ),
+          ],
           const SizedBox(height: V3Space.md),
           V3IncomePaidForRow(
             value: _paidFor,
@@ -1931,7 +1991,8 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             key: V3EditSalarySheet.saveButtonKey,
             label: 'Save changes',
             expand: true,
-            onPressed: _canSave ? _handleSaveChanges : null,
+            onPressed:
+                _canSave && hiddenLine == null ? _handleSaveChanges : null,
           ),
           const SizedBox(height: V3Space.sm),
           V3IncomeDangerTextButton(

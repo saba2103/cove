@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, BooleanExpressionOperators;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -21,6 +21,7 @@ import '../v3/time/time_data.dart';
 import '../v3/time/time_projection.dart';
 import '../v3/more/more_data.dart';
 import '../v3/more/more_projection.dart';
+import '../v3/income/income_repair.dart';
 
 class SyncEngineImpl implements SyncEngine {
   @override
@@ -166,6 +167,10 @@ class SyncEngineImpl implements SyncEngine {
   static String incomeReconciledPrefKey(String homeId) =>
       'cove_v15_income_events_reconciled_$homeId';
 
+  /// `V3.11b`: the hidden-income repair has run for this home.
+  static String incomeRepairV311bPrefKey(String homeId) =>
+      'cove_v3_11b_income_repair_done_$homeId';
+
   static String v16ReportReconciledPrefKey(String homeId) =>
       'cove_v16_report_events_reconciled_$homeId';
 
@@ -283,7 +288,12 @@ class SyncEngineImpl implements SyncEngine {
     unawaited(reconcileDeliveryConfirmations());
     unawaited(reconcileUnprojectedPetEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedBudgetMonthEvents(homeId: resolvedHomeId));
-    unawaited(reconcileUnprojectedIncomeEvents(homeId: resolvedHomeId));
+    // V3.11b: the hidden-income repair runs once, after income events are
+    // caught up, so it reads the same rows the other phone has.
+    unawaited(
+      reconcileUnprojectedIncomeEvents(homeId: resolvedHomeId)
+          .then((_) => repairHiddenIncomesOnce(homeId: resolvedHomeId)),
+    );
     unawaited(reconcileUnprojectedV16ReportEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV17CommitmentEvents(homeId: resolvedHomeId));
     unawaited(reconcileUnprojectedV18AccountEvents(homeId: resolvedHomeId));
@@ -1071,6 +1081,111 @@ class SyncEngineImpl implements SyncEngine {
     }
   }
 
+
+  /// `V3.11b` (finding 19): runs [repairHiddenMonthlyIncomes] once per home
+  /// on the first start of beta 3. History is this phone's outbox plus the
+  /// relay's income events (what the other phone received); offline, the
+  /// outbox alone. Repairs go out like any edit. Writes one log line with
+  /// counts only. Returns `null` when it did not run.
+  Future<IncomeRepairCounts?> repairHiddenIncomesOnce({String? homeId}) async {
+    final targetHomeId = homeId ?? getActiveHomeId?.call();
+    if (targetHomeId == null || targetHomeId.isEmpty) return null;
+    final store = localStateStore;
+    if (store is! LocalStateStoreImpl) return null;
+    final actorId = getCurrentUserId?.call();
+    if (actorId == null || actorId.isEmpty) return null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefKey = incomeRepairV311bPrefKey(targetHomeId);
+      if (prefs.getBool(prefKey) == true) return null;
+
+      final db = store.db;
+      final history = <Map<String, dynamic>>[];
+      final outbox = await (db.select(db.localOutboxEvents)
+            ..where(
+              (t) =>
+                  t.homeId.equals(targetHomeId) &
+                  t.eventType.isIn(const <String>[
+                    'income_created',
+                    'income_updated',
+                  ]),
+            ))
+          .get();
+      for (final row in outbox) {
+        try {
+          final decoded = jsonDecode(row.payloadJson);
+          if (decoded is Map) history.add(Map<String, dynamic>.from(decoded));
+        } catch (_) {}
+      }
+      try {
+        history.addAll(await _fetchRemoteIncomePayloads(targetHomeId));
+      } catch (_) {
+        // Offline: the outbox alone.
+      }
+
+      final counts = await repairHiddenMonthlyIncomes(
+        db: db,
+        homeId: targetHomeId,
+        history: history,
+        actorId: actorId,
+        emit: (eventType, payload) => dispatchLocalEvent(
+          eventType: eventType,
+          payload: payload,
+          homeId: targetHomeId,
+        ),
+      );
+      debugPrint(counts.logLine);
+      await prefs.setBool(prefKey, true);
+      return counts;
+    } catch (_) {
+      // Not marked done: it tries again on the next start.
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchRemoteIncomePayloads(
+    String homeId,
+  ) async {
+    if (fetchRemoteIncomeEvents == null && supabaseClient == null) {
+      return const <Map<String, dynamic>>[];
+    }
+    final homeKey = await keyStore.getKey(homeId);
+    if (homeKey == null) return const <Map<String, dynamic>>[];
+    final List<Map<String, dynamic>> rows;
+    if (fetchRemoteIncomeEvents != null) {
+      rows = await fetchRemoteIncomeEvents!(homeId);
+    } else {
+      final rawRows = await supabaseClient!
+          .from('home_events')
+          .select()
+          .eq('home_id', homeId)
+          .inFilter('event_type', const <String>[
+            'income_created',
+            'income_updated',
+          ]);
+      rows = (rawRows as List)
+          .map((r) => Map<String, dynamic>.from(r as Map))
+          .toList(growable: false);
+    }
+    final out = <Map<String, dynamic>>[];
+    for (final record in rows) {
+      final eventType = record['event_type']?.toString() ?? '';
+      final raw = record['encrypted_payload']?.toString() ?? '';
+      if ((eventType != 'income_created' && eventType != 'income_updated') ||
+          raw.isEmpty) {
+        continue;
+      }
+      try {
+        final plaintext = await encryptionService.decrypt(
+          payload: encryptionService.deserializeFromTransportString(raw),
+          homeKey: homeKey,
+        );
+        final decoded = jsonDecode(plaintext);
+        if (decoded is Map) out.add(Map<String, dynamic>.from(decoded));
+      } catch (_) {}
+    }
+    return out;
+  }
 
   /// First-launch v16 safety net (`V3.3f`):
   ///

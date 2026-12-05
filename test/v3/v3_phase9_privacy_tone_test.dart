@@ -13,6 +13,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// The Phase 9 prompts commit; everything after it is Phase 9.
 const _phase9Base = 'c63d028';
 
+/// Later phases' sanctioned log lines (counts only, no names or amounts):
+/// the V3.11b hidden-income repair's one quiet line.
+const _laterPhaseLogLines = <String>{
+  'lib/sync/sync_engine_impl.dart: debugPrint(counts.logLine);',
+};
+
+
 const _banned = <String>[
   'overdue',
   'kept',
@@ -101,7 +108,7 @@ void main() {
             !line.trimLeft().startsWith('*') &&
             _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ];
+    ]..removeWhere(_laterPhaseLogLines.contains);
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 

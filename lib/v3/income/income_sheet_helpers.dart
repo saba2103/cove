@@ -497,3 +497,42 @@ String formatPaidForHelperLine({
   return 'Pay day ${payday.day} ${shortSpendMonthName(payday.month)}, '
       'paid for ${fullSpendMonthName(forMonth)}.';
 }
+
+/// `V3.11b` (finding 19, PROPOSED wording for Ancy): the line on **Edit
+/// salary** when the edit would hide [hiddenMonths] (from
+/// [monthsHiddenByMonthlyIncomeEdit]). Save stays off while it shows.
+///
+/// - Day of month moved before the start: `"With pay on the 1st, December
+///   would no longer count. Pick the 20th or later."`
+/// - Anything else: `"December would no longer count, so this can’t be
+///   saved."`
+String? formatIncomeEditHiddenLine({
+  required List<String> hiddenMonths,
+  required LocalIncome income,
+  required int dayOfMonth,
+  required int referenceYear,
+}) {
+  if (hiddenMonths.isEmpty) return null;
+  final names = <String>[
+    for (final m in hiddenMonths)
+      () {
+        final p = parseIncomeMonthKey(m);
+        final name = fullSpendMonthName(p.month);
+        return p.year == referenceYear ? name : '$name ${p.year}';
+      }(),
+  ];
+  final joined = names.length == 1
+      ? names.first
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  final startsOn = income.startsOn;
+  final dayCause = startsOn != null &&
+      isValidIncomeDateKey(startsOn) &&
+      hiddenMonths.contains(startsOn.substring(0, 7)) &&
+      dayOfMonth != (income.dayOfMonth ?? 1);
+  if (dayCause) {
+    final minDay = parseIncomeDateKey(startsOn).day;
+    return 'With pay on the ${formatIncomeOrdinal(dayOfMonth)}, $joined '
+        'would no longer count. Pick the ${formatIncomeOrdinal(minDay)} or later.';
+  }
+  return '$joined would no longer count, so this can’t be saved.';
+}

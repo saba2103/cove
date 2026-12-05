@@ -15,6 +15,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Cause: `V3NavHost` draws its bar above the Navigator, where there is no `Material`, so the labels took `WidgetsApp`'s fallback text style (double underline, yellow). The in-route bar sat under the page's `Scaffold` `Material` and never showed it.
     - Fix: `_V3NavBody` (shared by the in-route bar and the host bar) now builds inside one `Material(type: MaterialType.transparency)`, so both bars get the theme's text style from the same place. No per-label decoration. The in-route bar's pixels are unchanged.
     - Tests: `test/v3/v3_nav_host_text_style_test.dart` (decoration and text style mid-slide, failed before the fix; one indicator at the same rect at three points of push and pop; goldens of the host bar mid-slide at 393, 320 and compact icon-only at 393 with 2x text). The one-bar walk over all 42 bar pages (`test/v3/v3_one_bar_test.dart`) now loads real fonts and fails if any bar label has a decoration on any frame (84 failures without the fix).
+- **Phase 11 (`V3.11b`): an edited income never disappears, and a repair for the ones that did (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Moving a salary's "Comes in on" to a day before its Starts from day used to drop its first month (this month, for a salary that starts this month), so it vanished from Income, Money, Home and the report. Edit salary now says so under "Comes in on" and Save stays off until a day on or after the start is picked.
+    - On the first start of beta 3, a salary already hidden this way gets back the pay day and start it had before that edit, on both phones. Its amounts, raises and everything else stay as they are. A later edit from either phone still wins.
+  - *Under the Hood*:
+    - `monthsHiddenByMonthlyIncomeEdit` compares credit months before and after an edit (a month that counted must still count; an active month must have an amount row). `editMonthlyIncome` throws `IncomeEditHidesMonthsException` and writes nothing; the sheet reads the same check.
+    - `repairHiddenMonthlyIncomes` + `SyncEngineImpl.repairHiddenIncomesOnce`: once per home, history from the outbox and the relay, one `income_updated` per hidden income stamped one second after the hidden version, one log line with counts only. Schema stays v22; no migration, no function.
+    - Tests: `test/v3/v3_income_hidden_edit_test.dart` (each field alone and in pairs for four start dates, 12 fail without the fix; the beta-2 edit before the fix; the repair on the broken state and on a clean database; both directions of a stale copy; v22 and beta-3 phones exchanging edits; the real sync engine run once with its log line), plus the Edit salary line in `test/v3/v3_income_sheets_test.dart`. See `product/INCOME_V3.md` §14.
 
 ## [3.0.0-beta.2] — 2026-12-05
 
