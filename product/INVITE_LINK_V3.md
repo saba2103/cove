@@ -11,6 +11,11 @@ Saba's finding 15 and decision d27: the Invite frame (486:35379) promises a shar
 - **One link at a time per home:** making a new link cancels the old one (chosen over keeping several, so a link Saba lost track of stops working the moment a new one is made). **Cancel the link** ends it without a new one. A link is spent when Ancy taps Join, not when Ancy opens it; "Not now" leaves it working.
 - **Unknown tokens** count as failed lookups (the same 5 per hour as codes). Saba cannot redeem Saba's own link.
 
+## Delete everything (V3.11j, Saba 5 Dec)
+- If this phone has an open link it made, Delete everything cancels it first (the same `cancel_invite_link` call as Cancel the link), then wipes. The sheet adds "Your invite link still works. Cove cancels it first." only when there is one (NO-FRAME, PROPOSED).
+- Offline or a failed cancel never blocks the wipe. Afterwards the sheet says "Cove could not cancel your invite link, so it may still work until it expires." (PROPOSED) with Done.
+- How "open" is known: Saba's newest link row on the relay (open and not expired). If the relay cannot be asked, the link made in this session decides. A link made in an earlier session on a phone that is now offline cannot be seen, so it is not mentioned and may still work until it expires.
+
 ## How the link opens the app (smallest thing that works)
 - **Android:** a `cove://join` intent filter in the manifest. Cove reads links through `app_links`, already in the build through `supabase_flutter` (now named directly, same version). No https App Link yet: it needs a domain Saba owns and an `assetlinks.json` with the release key fingerprint. Once the domain is set, add an `autoVerify` intent filter for `https://<host>/join` and the file on the web build.
 - **The web build at `/join#token`** shows a landing page: **Open in Cove** (the `cove://` link), **Use Cove here** (the web sign-in), and the line "No Cove on this phone? Get Cove, then open this link again. On a computer, choose Use Cove here, sign in, and type the 6-digit code instead." No store link exists in the repo, so none is shown. The landing page never looks the link up or spends it.

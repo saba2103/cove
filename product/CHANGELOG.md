@@ -7,6 +7,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [Unreleased] — toward 3.0.0
 
 ### Added
+- **Phase 11 (`V3.11j`): Delete everything cancels an open invite link (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - If this phone made an invite link that still works, Delete everything says so ("Your invite link still works. Cove cancels it first.") and cancels the link before it wipes. Nobody can join with it afterwards.
+    - If the phone is offline or the cancel fails, the wipe still happens, and the sheet then says "Cove could not cancel your invite link, so it may still work until it expires." with Done. A phone with no open link sees and gets exactly what it did before.
+  - *Under the Hood*:
+    - `HomeController.hasOpenInviteLink` (the relay's newest own row, open and not expired, wins; if the relay cannot be asked, the link made in this session decides). `cancelOpenInviteLinkBeforeWipe` in `delete_data_dialog.dart` returns `none` / `cancelled` / `failed`, uses the invite screen's `cancelInviteLink`, has an 8 s timeout and never throws. `V3DeleteEverythingSheet` runs it, then `onDelete`. A used, expired or cancelled link is not called again.
+    - No server change, no migration, no deploy. Nothing about the link is logged. The v2 dialog is unchanged.
+    - Tests: `test/v3/v3_delete_cancels_invite_link_test.dart` (15). See `product/INVITE_LINK_V3.md`.
 - **Phase 11 (`V3.11i`): move a Home photo inside its crop (`Dec 6, 2026`)**:
   - *Outcome*:
     - A Home photo no longer has to be cut at its centre. In the gallery, open a photo and tap Adjust (or, with a screen reader, use Adjust position on its tile). Drag the photo under a frame shaped like the Home tile, or use Move up, down, left and right. Reset puts it back in the middle. Save shows "Photo position saved" with Undo.

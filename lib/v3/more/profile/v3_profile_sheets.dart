@@ -8,7 +8,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../../features/auth/auth_controller.dart';
 import '../../../features/home/home_controller.dart';
 import '../../../features/profile/delete_data_dialog.dart'
-    show purgeAllLocalData;
+    show
+        InviteLinkBeforeWipe,
+        cancelOpenInviteLinkBeforeWipe,
+        purgeAllLocalData;
 import '../../../features/profile/edit_profile_dialog.dart'
     show uploadProfilePhoto;
 import '../../../features/profile/partner_profile_controller.dart';
@@ -342,6 +345,18 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> fieldKey = ValueKey('v3_delete_everything_word');
   static const ValueKey<String> deleteKey = ValueKey('v3_delete_everything_go');
   static const ValueKey<String> keepKey = ValueKey('v3_delete_everything_keep');
+  static const ValueKey<String> doneKey = ValueKey('v3_delete_everything_done');
+
+  /// V3.11j, NO-FRAME (PROPOSED wording, Ancy to confirm): shown only while
+  /// this phone has an open invite link.
+  static const String openLinkLine =
+      'Your invite link still works. Cove cancels it first.';
+
+  /// V3.11j, PROPOSED wording: the result when the link could not be
+  /// cancelled. The wipe has already happened.
+  static const String linkMayWorkLine =
+      'Cove could not cancel your invite link, so it may still work until '
+      'it expires.';
 
   /// The word to type.
   static const String word = 'DELETE';
@@ -349,10 +364,39 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   /// Runs the wipe; tests replace it.
   final Future<void> Function(WidgetRef ref) onDelete;
 
+  /// Whether this phone has an open invite link (V3.11j); tests replace it.
+  final Future<bool> Function(WidgetRef ref) hasOpenLink;
+
+  /// Cancels that link before the wipe (V3.11j); tests replace it.
+  final Future<InviteLinkBeforeWipe> Function(WidgetRef ref) cancelLink;
+
   const V3DeleteEverythingSheet({
     super.key,
     this.onDelete = purgeAllLocalData,
+    this.hasOpenLink = _hasOpenLink,
+    this.cancelLink = _cancelLink,
   });
+
+  static Future<bool> _hasOpenLink(WidgetRef ref) async {
+    try {
+      final homeId = ref.read(activeHomeIdProvider) ?? '';
+      if (homeId.isEmpty) return false;
+      return await ref.read(homeControllerProvider).hasOpenInviteLink(homeId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<InviteLinkBeforeWipe> _cancelLink(WidgetRef ref) async {
+    try {
+      return await cancelOpenInviteLinkBeforeWipe(
+        ref.read(homeControllerProvider),
+        ref.read(activeHomeIdProvider) ?? '',
+      );
+    } catch (_) {
+      return InviteLinkBeforeWipe.none;
+    }
+  }
 
   static Future<void> show(BuildContext context) => V3Sheet.show<void>(
     context: context,
@@ -371,9 +415,22 @@ class _V3DeleteEverythingSheetState
   final TextEditingController _word = TextEditingController();
   final FocusNode _focus = FocusNode();
   bool _deleting = false;
+  bool _openLink = false;
+  bool _linkMayWork = false;
 
   bool get _typed =>
       _word.text.trim().toUpperCase() == V3DeleteEverythingSheet.word;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_checkLink());
+  }
+
+  Future<void> _checkLink() async {
+    final open = await widget.hasOpenLink(ref);
+    if (mounted && open) setState(() => _openLink = true);
+  }
 
   @override
   void dispose() {
@@ -382,15 +439,50 @@ class _V3DeleteEverythingSheetState
     super.dispose();
   }
 
+  // V3.11j: the open invite link is cancelled first, then the wipe runs. A
+  // failed cancel never blocks the wipe, and the sheet then says so.
   Future<void> _delete() async {
     setState(() => _deleting = true);
     final nav = Navigator.of(context);
+    final link = await widget.cancelLink(ref);
     await widget.onDelete(ref);
-    if (mounted) nav.pop();
+    if (!mounted) return;
+    if (link == InviteLinkBeforeWipe.failed) {
+      setState(() => _linkMayWork = true);
+      return;
+    }
+    nav.pop();
   }
+
+  Widget _linkResult(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        V3DeleteEverythingSheet.linkMayWorkLine,
+        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+      ),
+      const SizedBox(height: V3Space.pageMargin),
+      V3Button.secondary(
+        key: V3DeleteEverythingSheet.doneKey,
+        label: 'Done',
+        size: V3ButtonSize.compact,
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
+    if (_linkMayWork) {
+      return V3Sheet(
+        key: V3DeleteEverythingSheet.sheetKey,
+        title: 'Delete everything?',
+        onDismiss: () => Navigator.of(context).pop(),
+        child: _linkResult(context),
+      );
+    }
     final partner = ref.watch(partnerProfileProvider).displayName.trim();
     final lines = [
       // V3.10d, plural since V3.11d: the Home photos named on both lines
@@ -404,6 +496,7 @@ class _V3DeleteEverythingSheetState
       else
         "Your partner's phone, if connected, keeps the home, its history and "
             'the Home photos.',
+      if (_openLink) V3DeleteEverythingSheet.openLinkLine,
       'This cannot be undone.',
     ];
     return V3Sheet(

@@ -9,6 +9,7 @@ import '../../core/widgets/cove_pill_input.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../auth/auth_controller.dart';
+import '../home/home_controller.dart';
 import '../../v3/documents/paper_file_store.dart' show wipeMoreFiles;
 import '../../sync/db/app_database.dart';
 import '../../v3/documents/documents_providers.dart'
@@ -144,6 +145,39 @@ class _DeleteDataDialogState extends ConsumerState<DeleteDataDialog> {
   }
 
   Future<void> _purgeAllLocalData() => purgeAllLocalData(ref);
+}
+
+/// What happened to this phone's open invite link before Delete everything
+/// wiped it (V3.11j).
+enum InviteLinkBeforeWipe {
+  /// No open link (none made, or it was used, expired or cancelled).
+  none,
+
+  /// The open link was cancelled; it no longer works.
+  cancelled,
+
+  /// The phone had an open link and could not cancel it (offline, or the
+  /// call failed). It may still work until it expires.
+  failed,
+}
+
+/// V3.11j: cancels the open invite link this phone made for [homeId], with
+/// the call the invite screen uses, before Delete everything wipes. Never
+/// throws, so it never blocks the wipe. Logs nothing about the link.
+Future<InviteLinkBeforeWipe> cancelOpenInviteLinkBeforeWipe(
+  HomeController controller,
+  String homeId, {
+  Duration timeout = const Duration(seconds: 8),
+}) async {
+  if (homeId.isEmpty) return InviteLinkBeforeWipe.none;
+  final open = await controller.hasOpenInviteLink(homeId);
+  if (!open) return InviteLinkBeforeWipe.none;
+  try {
+    await controller.cancelInviteLink(homeId: homeId).timeout(timeout);
+    return InviteLinkBeforeWipe.cancelled;
+  } catch (_) {
+    return InviteLinkBeforeWipe.failed;
+  }
 }
 
 /// Wipes this phone: every table, the paper and mood files, the keys, the

@@ -747,6 +747,28 @@ class HomeController {
     _sessionInviteLinks.remove(homeId);
   }
 
+  /// V3.11j: whether this phone made a link for [homeId] that can still be
+  /// used (open and not expired). The relay's newest own row wins; when the
+  /// relay cannot be asked, the link made in this session decides.
+  Future<bool> hasOpenInviteLink(
+    String homeId, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final session = sessionInviteLinkFor(homeId) != null;
+    final relay = _pairingRelay;
+    if (relay == null) return session;
+    try {
+      final row = await relay
+          .watchOwnInviteLink(homeId: homeId, inviterId: _currentUserId())
+          .first
+          .timeout(timeout);
+      if (row == null) return session;
+      return row.stateAt(clock.now().toUtc()) == InviteLinkState.open;
+    } catch (_) {
+      return session;
+    }
+  }
+
   /// Saba's newest link row for [homeId] (its state, and the code it made
   /// once Ancy opened it).
   Stream<InviteLinkRecord?> watchOwnInviteLink(String homeId) {
