@@ -1,7 +1,11 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/cove_splash_screen.dart';
 import '../../sync/providers/active_home_provider.dart';
+import '../../v3/joining/invite_link_inbox.dart';
+import '../../v3/joining/v3_invite_link_screens.dart';
+import '../../v3/joining/v3_join_screen.dart';
 import '../../v3/joining/v3_welcome_screen.dart';
 import '../../v3/shell/v3_shell_flag.dart';
 import '../app_shell.dart';
@@ -26,6 +30,11 @@ class AuthGate extends ConsumerWidget {
     final content = authState.when(
       data: (user) {
         if (user == null) {
+          // V3.10h: opened with an invite link while signed out.
+          if (ref.watch(v3ShellProvider) &&
+              ref.watch(pendingInviteTokenProvider) != null) {
+            return const V3InviteSignedOutScreen(key: ValueKey('invite_signed_out'));
+          }
           return const SignInScreen(key: ValueKey('sign_in'));
         }
 
@@ -83,11 +92,46 @@ class AuthGate extends ConsumerWidget {
       error: (e, st) => const SignInScreen(key: ValueKey('sign_in_error')),
     );
 
-    return AnimatedSwitcher(
+    final switcher = AnimatedSwitcher(
       duration: const Duration(milliseconds: 500),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       child: content,
     );
+    if (!ref.watch(v3ShellProvider)) return switcher;
+    return InviteLinkRouter(child: switcher);
+  }
+}
+
+/// V3.10h: once Cove knows who is signed in and whether this phone has a
+/// home, an invite link waiting in memory opens the join (no home yet) or
+/// says the phone already has one (the home is not touched, the link not
+/// spent). The token is then dropped from memory.
+class InviteLinkRouter extends ConsumerWidget {
+  final Widget child;
+  const InviteLinkRouter({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final token = ref.watch(pendingInviteTokenProvider);
+    final user = ref.watch(authProvider).value;
+    final homes = token == null || user == null
+        ? null
+        : ref.watch(userHomesProvider).value;
+    if (token != null && user != null && homes != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (ref.read(pendingInviteTokenProvider) != token) return;
+        ref.read(pendingInviteTokenProvider.notifier).clear();
+        final nav = Navigator.of(context);
+        nav.push<void>(
+          CupertinoPageRoute<void>(
+            builder: (_) => homes.isEmpty
+                ? V3JoinScreen(inviteToken: token)
+                : const V3InviteAlreadyHomeScreen(),
+          ),
+        );
+      });
+    }
+    return child;
   }
 }

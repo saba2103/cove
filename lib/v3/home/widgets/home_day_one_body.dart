@@ -88,8 +88,8 @@ class V3HomeDayOneBody extends ConsumerWidget {
           key: stepInviteKey,
           icon: V3IconKey.user,
           title: state.inviteTitle,
-          // d27 (V3.9f): Cove has no join link; the frame's "A link" is "A code".
-          subtitle: 'A code or a QR. It’s her home too.',
+          // d27 (V3.10h): the link is built, so the frame's words are true.
+          subtitle: 'A link or a QR. It’s her home too.',
           onTap: () {
             if (onInvitePartner != null) {
               onInvitePartner!();

@@ -8,15 +8,18 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../features/home/home_controller.dart';
+import '../../sync/key_management/invite_link.dart';
 import '../../sync/key_management/pairing_payload.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'invite_link_inbox.dart';
 import 'join_problem.dart';
+import 'v3_invite_link_screens.dart';
 import 'v3_join_layout.dart';
 
 /// Where the joiner is in the flow.
-enum V3JoinPhase { enter, accept, waiting }
+enum V3JoinPhase { enter, accept, waiting, link }
 
 /// Joining on Ancy's phone (V3.8k). The joiner scans the QR or types the
 /// 6-digit code (the v2 behaviour, unchanged), then sees who invited them
@@ -39,10 +42,27 @@ class V3JoinScreen extends ConsumerStatefulWidget {
   static const ValueKey<String> problemKey = ValueKey<String>(
     'v3_join_problem',
   );
+  static const ValueKey<String> linkStateKey = ValueKey<String>(
+    'v3_join_link_state',
+  );
+  static const ValueKey<String> linkRetryKey = ValueKey<String>(
+    'v3_join_link_retry',
+  );
+  static const ValueKey<String> linkCodeKey = ValueKey<String>(
+    'v3_join_link_code',
+  );
 
   final bool initialShowManualInput;
 
-  const V3JoinScreen({super.key, this.initialShowManualInput = false});
+  /// V3.10h: opened from an invite link. The link is looked up (not spent)
+  /// first; "Join" spends it, and the join goes on as with a typed code.
+  final String? inviteToken;
+
+  const V3JoinScreen({
+    super.key,
+    this.initialShowManualInput = false,
+    this.inviteToken,
+  });
 
   @override
   ConsumerState<V3JoinScreen> createState() => _V3JoinScreenState();
@@ -64,11 +84,62 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   String? _inviterAvatar;
   PendingPairingJoinSession? _session;
 
+  // V3.10h: the invite link being joined, and why it cannot be (null while
+  // it is being read; `open` means no connection).
+  String? _pendingLink;
+  InviteLinkState? _linkState;
+
   @override
   void initState() {
     super.initState();
-    _manual = widget.initialShowManualInput || kIsWeb;
+    final token = widget.inviteToken;
+    _manual = widget.initialShowManualInput || kIsWeb || token != null;
     if (!_manual) _scanner = MobileScannerController();
+    if (token != null) {
+      _phase = V3JoinPhase.link;
+      unawaited(_openLink(token));
+    }
+  }
+
+  /// Reads the link (who invited) without spending it.
+  Future<void> _openLink(String token) async {
+    setState(() {
+      _busy = true;
+      _linkState = null;
+    });
+    try {
+      final lookup = await ref
+          .read(homeControllerProvider)
+          .previewInviteLink(token);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _pendingLink = token;
+        _pendingCode = null;
+        _pendingQr = null;
+        _inviterName = lookup.inviterName ?? '';
+        _inviterAvatar = null;
+        _phase = V3JoinPhase.accept;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _linkState = _linkStateOf(e);
+      });
+    }
+  }
+
+  /// The link's state for a failure; `open` stands for no connection.
+  InviteLinkState _linkStateOf(Object e) {
+    if (e is InviteLinkException) return e.state;
+    return joinProblemOf(e).kind == JoinProblem.badOrExpired
+        ? InviteLinkState.unknown
+        : InviteLinkState.open;
+  }
+
+  void _leaveLink() {
+    ref.read(pendingInviteTokenProvider.notifier).clear();
   }
 
   @override
@@ -131,6 +202,23 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
     });
     final controller = ref.read(homeControllerProvider);
     try {
+      final link = _pendingLink;
+      if (link != null) {
+        // The link is spent here and gives a 6-digit code; from here on the
+        // join is the code join, every step the same.
+        try {
+          _pendingCode = await controller.redeemInviteLink(link);
+          _pendingLink = null;
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _phase = V3JoinPhase.link;
+            _linkState = _linkStateOf(e);
+          });
+          return;
+        }
+      }
       if (_pendingQr != null) {
         await controller.joinHomeFromQr(_pendingQr!.toQrString());
       } else {
@@ -166,10 +254,20 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
       _phase = V3JoinPhase.enter;
       _pendingCode = null;
       _pendingQr = null;
+      _pendingLink = null;
       _code.clear();
     });
+    if (widget.inviteToken != null) _leaveLink();
     Navigator.of(context).maybePop();
   }
+
+  /// From a link that cannot be used: type the code instead.
+  void _toCode() => setState(() {
+    _phase = V3JoinPhase.enter;
+    _pendingLink = null;
+    _linkState = null;
+    _manual = true;
+  });
 
   void _toggle() => setState(() {
     _manual = !_manual;
@@ -185,6 +283,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
         V3JoinPhase.enter => _enter(context),
         V3JoinPhase.accept => _accept(context),
         V3JoinPhase.waiting => _waiting(context),
+        V3JoinPhase.link => _link(context),
       },
     );
   }
@@ -373,6 +472,68 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
         ),
       ),
       note: 'Cove never reads your bank, SMS or email.',
+    );
+  }
+
+  // --- an invite link that cannot be used (no frame, V3.10h) ----------------
+
+  // NO-FRAME: reading the link, or why it cannot be used (used, expired,
+  // cancelled, unknown, no connection). Ancy confirms wording.
+  Widget _link(BuildContext context) {
+    final state = _linkState;
+    if (state == null) {
+      return V3JoinLayout(
+        picture: V3Art.join,
+        title: 'Join Home',
+        body: const Center(
+          child: SizedBox(
+            height: V3Size.fabIcon,
+            width: V3Size.fabIcon,
+            child: CircularProgressIndicator(
+              strokeWidth: V3Size.hairline * 2,
+              color: V3Colors.ink,
+            ),
+          ),
+        ),
+      );
+    }
+    final offline = state == InviteLinkState.open;
+    final words = offline
+        ? InviteLinkWords.noConnection
+        : InviteLinkWords.of(state);
+    return KeyedSubtree(
+      key: V3JoinScreen.linkStateKey,
+      child: V3JoinLayout(
+        onBack: _notNow,
+        picture: V3Art.join,
+        title: words.title,
+        line: offline ? null : words.line,
+        body: offline
+            ? V3JoinProblemLine(words.line, key: V3JoinScreen.problemKey)
+            : null,
+        actions: V3JoinButtons(
+          stacked: !offline,
+          primary: offline
+              ? V3Button.primary(
+                  key: V3JoinScreen.linkRetryKey,
+                  label: 'Try again',
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(_openLink(widget.inviteToken!)),
+                )
+              : V3Button.primary(
+                  key: V3JoinScreen.linkCodeKey,
+                  label: 'Enter 6-digit code manually',
+                  monoFigures: true,
+                  onPressed: _toCode,
+                ),
+          secondary: V3Button.secondary(
+            key: V3JoinScreen.notNowKey,
+            label: 'Not now',
+            onPressed: _notNow,
+          ),
+        ),
+      ),
     );
   }
 

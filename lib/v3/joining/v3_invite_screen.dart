@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../features/home/home_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
+import '../../sync/key_management/invite_link.dart';
 import '../../sync/key_management/pairing_payload.dart';
 import '../../sync/key_management/pairing_relay.dart';
 import '../../sync/key_management/pairing_crypto.dart';
@@ -16,6 +18,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'join_problem.dart';
+import 'v3_invite_link_screens.dart';
 import 'v3_join_layout.dart';
 import 'v3_joined_screen.dart';
 
@@ -25,9 +28,10 @@ import 'v3_joined_screen.dart';
 /// checked here before the key is sealed to the joiner. On "Let them in",
 /// "Ancy is in" (486:35512) follows.
 ///
-/// The frame shows a link (`cove.app/join/8K2Q`, "Share the link", "Copy
-/// link", "The link works for 7 days, and only once."). Cove has no join
-/// link; the code stands in the link's place with the v2 words. Flagged.
+/// V3.10h (d27): the frame's link is built. "Share the link" and "Copy link"
+/// make a one-time link (7 days, once; a new link ends the old one). A
+/// request that comes through the link shows the same two words here as a
+/// code request. The QR and the 6-digit code (10 minutes) are unchanged.
 class V3InviteScreen extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_invite_screen');
   static const ValueKey<String> qrKey = ValueKey<String>('v3_invite_qr');
@@ -42,6 +46,21 @@ class V3InviteScreen extends ConsumerStatefulWidget {
   static const ValueKey<String> wordsKey = ValueKey<String>('v3_invite_words');
   static const ValueKey<String> problemKey = ValueKey<String>(
     'v3_invite_problem',
+  );
+  static const ValueKey<String> shareLinkKey = ValueKey<String>(
+    'v3_invite_share_link',
+  );
+  static const ValueKey<String> copyLinkKey = ValueKey<String>(
+    'v3_invite_copy_link',
+  );
+  static const ValueKey<String> cancelLinkKey = ValueKey<String>(
+    'v3_invite_cancel_link',
+  );
+  static const ValueKey<String> linkTextKey = ValueKey<String>(
+    'v3_invite_link_text',
+  );
+  static const ValueKey<String> linkStatusKey = ValueKey<String>(
+    'v3_invite_link_status',
   );
 
   final PairingPayload payload;
@@ -89,17 +108,159 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
   StreamSubscription<List<PairingRequestRecord>>? _sub;
   Timer? _copiedTimer;
 
+  // V3.10h: the link.
+  CoveInviteLink? _link;
+  InviteLinkRecord? _linkRow;
+  bool _linkBusy = false;
+  bool _linkCopied = false;
+  bool _linkCancelled = false;
+  String? _linkProblem;
+  String? _linkCode;
+  List<PairingRequestRecord> _codePending = const [];
+  List<PairingRequestRecord> _linkPending = const [];
+  StreamSubscription<InviteLinkRecord?>? _linkRowSub;
+  StreamSubscription<List<PairingRequestRecord>>? _linkReqSub;
+  Timer? _linkCopiedTimer;
+
   @override
   void initState() {
     super.initState();
     unawaited(_loadCode());
+    final c = ref.read(homeControllerProvider);
+    _link = c.sessionInviteLinkFor(widget.payload.homeId);
+    _linkRowSub = c
+        .watchOwnInviteLink(widget.payload.homeId)
+        .listen(_onLinkRow, onError: (_) {});
   }
 
   @override
   void dispose() {
     _sub?.cancel();
     _copiedTimer?.cancel();
+    _linkRowSub?.cancel();
+    _linkReqSub?.cancel();
+    _linkCopiedTimer?.cancel();
     super.dispose();
+  }
+
+  void _onLinkRow(InviteLinkRecord? row) {
+    if (!mounted) return;
+    setState(() => _linkRow = row);
+    // Once the link is redeemed, a request comes on the code it made.
+    final code = row?.redeemedCode;
+    if (code != null && code != _linkCode) {
+      _linkCode = code;
+      _linkReqSub?.cancel();
+      _linkReqSub = ref
+          .read(homeControllerProvider)
+          .watchPendingRequestsForCode(code)
+          .listen((pending) {
+            if (!mounted) return;
+            _linkPending = pending;
+            _showPending();
+          }, onError: (_) {});
+    }
+  }
+
+  /// The first pending request from the code or the link, with its words.
+  void _showPending() {
+    setState(() {
+      final all = [..._codePending, ..._linkPending];
+      final next = all.isNotEmpty ? all.first : null;
+      if (next == null) {
+        _request = null;
+        _shownKey = null;
+      } else if (_request == null || _request!.id != next.id) {
+        _request = next;
+        // Pin the key at the moment the two words show (v2).
+        _shownKey = Uint8List.fromList(next.joinerPublicKeyBytes);
+        _status = null;
+      } else {
+        _request = next;
+      }
+    });
+  }
+
+  InviteLinkState? get _linkState =>
+      _linkRow?.stateAt(clock.now().toUtc());
+
+  /// The session link if it still works; otherwise a new one (which ends any
+  /// older open link for this home).
+  Future<CoveInviteLink?> _ensureLink() async {
+    final current = _link;
+    final rowState = _linkState;
+    if (current != null &&
+        (rowState == null || rowState == InviteLinkState.open)) {
+      return current;
+    }
+    setState(() {
+      _linkBusy = true;
+      _linkProblem = null;
+    });
+    try {
+      final made = await ref
+          .read(homeControllerProvider)
+          .createInviteLink(homeId: widget.payload.homeId);
+      if (!mounted) return null;
+      setState(() {
+        _link = made;
+        _linkBusy = false;
+        _linkCancelled = false;
+      });
+      return made;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _linkBusy = false;
+          _linkProblem = kJoinNoConnection;
+        });
+      }
+      return null;
+    }
+  }
+
+  Future<void> _shareLink() async {
+    final link = await _ensureLink();
+    if (link == null || !mounted) return;
+    final shared = await CoveShare.text(link.url);
+    if (!shared) await _copyLink(link);
+  }
+
+  Future<void> _copyLink([CoveInviteLink? made]) async {
+    final link = made ?? await _ensureLink();
+    if (link == null || !mounted) return;
+    await Clipboard.setData(ClipboardData(text: link.url));
+    if (!mounted) return;
+    setState(() => _linkCopied = true);
+    _linkCopiedTimer?.cancel();
+    _linkCopiedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _linkCopied = false);
+    });
+  }
+
+  Future<void> _cancelLink() async {
+    setState(() {
+      _linkBusy = true;
+      _linkProblem = null;
+    });
+    try {
+      await ref
+          .read(homeControllerProvider)
+          .cancelInviteLink(homeId: widget.payload.homeId);
+      if (!mounted) return;
+      setState(() {
+        _link = null;
+        _linkBusy = false;
+        _linkCancelled = true;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _linkBusy = false;
+          _linkProblem = kJoinNoConnection;
+        });
+      }
+    }
   }
 
   Future<void> _loadCode() async {
@@ -128,20 +289,8 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
         .watchPendingRequestsForCode(code)
         .listen((pending) {
           if (!mounted) return;
-          setState(() {
-            final next = pending.isNotEmpty ? pending.first : null;
-            if (next == null) {
-              _request = null;
-              _shownKey = null;
-            } else if (_request == null || _request!.id != next.id) {
-              _request = next;
-              // Pin the key at the moment the two words show (v2).
-              _shownKey = Uint8List.fromList(next.joinerPublicKeyBytes);
-              _status = null;
-            } else {
-              _request = next;
-            }
-          });
+          _codePending = pending;
+          _showPending();
         }, onError: (_) {});
   }
 
@@ -234,18 +383,26 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
 
   Widget _invite(BuildContext context) {
     final name = _partnerName;
+    final who = name ?? 'your partner';
     final code = _code;
     final failed = !_loading && code == null;
+    final link = _link;
+    final linkState = _linkState;
+    final linkLive =
+        link != null && (linkState == null || linkState == InviteLinkState.open);
+    final caption = V3Text.small.copyWith(color: V3Colors.graphite);
+    final captionMono = V3Text.monoSmall.copyWith(
+      fontWeight: FontWeight.w400,
+      color: V3Colors.graphite,
+    );
     return V3JoinLayout(
       onBack: () => Navigator.of(context).maybePop(),
       // The frame uses the old name for home; the word is "Home" (decision 8).
       eyebrow: 'Home',
       title: name == null ? 'Bring your partner in' : 'Bring $name in',
-      // The frame's line speaks of a link; these are the v2 words for what
-      // Cove does (a QR or a 6-digit code).
-      line: name == null
-          ? 'Have your partner scan the QR code or enter the 6-digit pairing code on their device.'
-          : 'Have $name scan the QR code or enter the 6-digit pairing code on their device.',
+      // The frame's line, with the name in place of "her".
+      line:
+          'Cove works best with both of you. Send the link, or let $who scan the QR.',
       body: V3WidgetCard(
         variant: V3CardVariant.paper,
         padding: const EdgeInsets.all(V3Space.lg),
@@ -271,6 +428,29 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
                 ),
               ),
             ),
+            if (linkLive) ...[
+              const SizedBox(height: V3Space.md),
+              Text(
+                link.shortText,
+                key: V3InviteScreen.linkTextKey,
+                textAlign: TextAlign.center,
+                semanticsLabel: 'Invite link ready',
+                style: V3Text.monoRow.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.ink,
+                ),
+              ),
+            ],
+            if (!failed) ...[
+              const SizedBox(height: V3Space.xs),
+              Text(
+                name == null
+                    ? 'Your partner scans this, or taps the link.'
+                    : '$name scans this, or taps the link.',
+                textAlign: TextAlign.center,
+                style: caption,
+              ),
+            ],
             const SizedBox(height: V3Space.md),
             if (_loading)
               const SizedBox(
@@ -292,11 +472,8 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
               V3InlineMonoText(
                 text: 'Valid for 10 minutes',
                 textAlign: TextAlign.center,
-                proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-                monoStyle: V3Text.monoSmall.copyWith(
-                  fontWeight: FontWeight.w400,
-                  color: V3Colors.graphite,
-                ),
+                proseStyle: caption,
+                monoStyle: captionMono,
               ),
             ] else
               // NO-FRAME: the code could not be made (no connection).
@@ -319,27 +496,96 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
               ),
             )
           : V3JoinButtons(
-              // "Copy 6-digit code" wraps at half width.
-              stacked: true,
               primary: V3Button.primary(
+                key: V3InviteScreen.shareLinkKey,
+                label: 'Share the link',
+                onPressed: _linkBusy ? null : () => unawaited(_shareLink()),
+              ),
+              secondary: V3Button.secondary(
+                key: V3InviteScreen.copyLinkKey,
+                label: _linkCopied ? 'Copied to clipboard' : 'Copy link',
+                onPressed: _linkBusy ? null : () => unawaited(_copyLink()),
+              ),
+            ),
+      note: failed ? null : 'The link works for 7 days, and only once.',
+      footer: [
+        if (!failed) ..._linkFooter(link, linkLive, linkState, who),
+        if (_status != null) ...[
+          const SizedBox(height: V3Space.md),
+          V3JoinProblemLine(_status!, key: V3InviteScreen.problemKey),
+        ],
+        if (!failed) ...[
+          const SizedBox(height: V3Space.md),
+          // The code's own buttons (V3.8k), quiet under the link's.
+          Wrap(
+            spacing: V3Space.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              V3Button.quiet(
                 key: V3InviteScreen.copyKey,
                 label: _copied ? 'Copied to clipboard' : 'Copy 6-digit code',
                 monoFigures: true,
                 onPressed: code == null ? null : _copy,
               ),
-              secondary: V3Button.secondary(
+              V3Button.quiet(
                 key: V3InviteScreen.doneKey,
                 label: 'Done',
                 onPressed: _done,
               ),
-            ),
-      footer: [
-        if (_status != null) ...[
-          const SizedBox(height: V3Space.md),
-          V3JoinProblemLine(_status!, key: V3InviteScreen.problemKey),
+            ],
+          ),
         ],
       ],
     );
+  }
+
+  // NO-FRAME: what the link is doing now, and Cancel the link.
+  // Ancy confirms wording.
+  List<Widget> _linkFooter(
+    CoveInviteLink? link,
+    bool linkLive,
+    InviteLinkState? state,
+    String who,
+  ) {
+    String? status;
+    var canCancel = false;
+    if (_linkProblem != null) {
+      // Shown below as a problem line.
+    } else if (_linkCancelled) {
+      status = 'Link cancelled. It no longer works.';
+    } else if (state == InviteLinkState.used) {
+      status = 'The link was opened. When $who asks to join, the two words show here.';
+    } else if (state == InviteLinkState.open) {
+      canCancel = true;
+      if (!linkLive) {
+        status = 'A link you made earlier still works. A new link ends it.';
+      }
+    }
+    return [
+      if (status != null) ...[
+        const SizedBox(height: V3Space.sm),
+        Text(
+          status,
+          key: V3InviteScreen.linkStatusKey,
+          style: V3Text.small.copyWith(color: V3Colors.graphite),
+        ),
+      ],
+      if (_linkProblem != null) ...[
+        const SizedBox(height: V3Space.sm),
+        V3JoinProblemLine(_linkProblem!, key: V3InviteScreen.problemKey),
+      ],
+      if (canCancel) ...[
+        const SizedBox(height: V3Space.xs),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: V3Button.quiet(
+            key: V3InviteScreen.cancelLinkKey,
+            label: 'Cancel the link',
+            onPressed: _linkBusy ? null : () => unawaited(_cancelLink()),
+          ),
+        ),
+      ],
+    ];
   }
 
   // NO-FRAME: checking the two words before letting the joiner in (v2's

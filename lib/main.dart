@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async' show unawaited;
 import 'dart:ui' show IsolateNameServer;
 
@@ -44,6 +45,8 @@ import 'sync/pending_delete_service.dart';
 import 'sync/providers/active_home_provider.dart';
 import 'sync/providers/cove_sync_providers.dart';
 import 'v3/shell/v3_shell.dart' show V3NavHost, v3NavHostControllerProvider;
+import 'v3/joining/invite_link_inbox.dart';
+import 'v3/joining/v3_invite_link_screens.dart' show V3WebInviteGate;
 import 'v3/shell/v3_shell_flag.dart';
 import 'v3/more/mood/mood_providers.dart' show tidyMoodFiles, v3MoodFileVaultProvider;
 
@@ -123,6 +126,8 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerCoveFontLicenses();
+  // V3.10h: the web build at /join#<token> shows the invite landing page.
+  if (kIsWeb) WebInviteLaunch.capture(Uri.base);
 
   // Strictly lock app to portrait orientation and enable edge-to-edge system chrome
   await SystemChrome.setPreferredOrientations([
@@ -206,6 +211,9 @@ Future<void> main() async {
     container.read(appDatabaseProvider),
   ));
 
+  // V3.10h: invite links (cove://join#<token>) on phones.
+  if (!kIsWeb) listenForInviteLinks(container);
+
   runApp(
     UncontrolledProviderScope(
       container: container,
@@ -269,6 +277,13 @@ class CoveApp extends ConsumerWidget {
         case 'settings':
           return const _ProfilePreviewScaffold();
         default:
+          final webInvite = kIsWeb ? WebInviteLaunch.current : null;
+          if (webInvite != null) {
+            return V3WebInviteGate(
+              token: webInvite.token,
+              child: const AuthGate(),
+            );
+          }
           return const AuthGate();
       }
     }

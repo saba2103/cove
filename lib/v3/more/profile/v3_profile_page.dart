@@ -356,10 +356,10 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
           _row(
             V3ProfileRow.home,
             title: 'Home',
-            // d27 (V3.9f): Cove has no join link; the frame's "link" is "code".
+            // d27 (V3.10h): the link is built, so the frame's words are true.
             line: partnerWord == null
-                ? 'Invite by code or QR'
-                : 'You and $partnerWord · invite by code or QR',
+                ? 'Invite by link or QR'
+                : 'You and $partnerWord · invite by link or QR',
             icon: V3IconKey.home,
           ),
           _row(

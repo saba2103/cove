@@ -7,6 +7,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-beta.2] — Unreleased (Phase 10: review fixes after beta 1)
 
 ### Fixed
+- **Phase 10 (`V3.10h`): invite link next to the code (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - Bring Ancy in now has the frame's **Share the link** and **Copy link**, with "The link works for 7 days, and only once." and "Ancy scans this, or taps the link." The QR and the 6-digit code ("Valid for 10 minutes") stay exactly as they were; "Copy 6-digit code" and "Done" sit under the link as quiet buttons.
+    - Ancy opens the link on Ancy's phone and sees "Saba invited you"; **Join Saba** goes on as with a code: the two words on both phones, and **Let them in** on Saba's. Once used, a second open says "This link was already used"; after 7 days "This link has expired"; Saba can **Cancel the link**, and a new link ends the old one.
+    - Every state has a screen: valid, used, expired, cancelled, not working, no connection, a phone already in a home (nothing changes), signed out (sign in, then the invite opens). The web build at `/join` says how to open it in Cove, "Get Cove", and on a computer to type the 6-digit code.
+    - Home day one and Profile say "link" again, as the frames do ("A link or a QR", "invite by link or QR").
+    - NO-FRAME: the link states, Cancel the link and its lines, the web landing page. Wording for Ancy.
+  - *Under the Hood*:
+    - `InviteLink` (`lib/sync/key_management/invite_link.dart`): 256-bit libsodium token, base64url, in the URL fragment; SHA-256 hex hash; `cove://join#t` until `COVE_WEB_ORIGIN` is set. `PairingRelay` gains `createInviteLink`, `cancelInviteLinks`, `watchOwnInviteLink`, `lookupInviteLink`, `redeemInviteLink` (Supabase RPCs and the in-memory relay); `HomeController` gains the matching calls and a session-only cache of the token.
+    - Redeeming makes an ordinary 10-minute `pairing_codes` row; the join is `joinHomeFromCode` unchanged. `V3InviteScreen` also watches requests on the link's code.
+    - Opening: `cove://join` intent filter; `app_links` and `url_launcher` named directly (already in the build via `supabase_flutter`, same versions); `InviteLinkRouter` in `AuthGate` (v3 only); a `cove/share` channel in `MainActivity` for the share sheet.
+    - Migration `supabase/migrations/20261206000000_v3_invite_links.sql` (**not applied**): `invite_links` + `create_invite_link`, `cancel_invite_link`, `lookup_invite_link`, `redeem_invite_link`. No new function to deploy. Decision note: [`INVITE_LINK_V3.md`](./INVITE_LINK_V3.md).
+    - Tests: `test/v3/v3_invite_link_test.dart` (two in-memory phones end to end, used twice, expired, cancelled, a new link ends the old, unknown and rate limit, the code flow next to a link, the token), `test/v3/v3_invite_link_screens_test.dart`, `test/v3/v3_invite_link_privacy_test.dart`; the V3.9f "no link is promised" guard is now "every link and code claim is true". Goldens `v3h_*` (invite with link and nine link states, 393 and 320, 1x and 2x).
+
 - **Phase 10 (`V3.10g`): remove and rename categories, tap counter (`Dec 5, 2026`)**:
   - *Outcome*:
     - On Categories, each category after the eight has a pencil: Rename or Remove. The eight stay hide-only. Hidden categories can be renamed and removed too. A screen reader gets "Rename <name>" and "Remove <name>" on the row.

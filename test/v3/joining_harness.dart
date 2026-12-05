@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/home/home_controller.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
+import 'package:cove/sync/key_management/invite_link.dart';
 import 'package:cove/sync/key_management/pairing_payload.dart';
 import 'package:cove/sync/key_management/pairing_relay.dart';
 import 'package:flutter/foundation.dart';
@@ -50,7 +51,51 @@ class JoinScript {
       StreamController<List<PairingRequestRecord>>.broadcast();
 
   final List<String> calls = <String>[];
+
+  // --- V3.10h invite link ---------------------------------------------------
+
+  /// Thrown by previewInviteLink (an [InviteLinkException] for a state, or a
+  /// network error); null answers open, from Saba.
+  Object? linkPreviewError;
+
+  /// Thrown by redeemInviteLink; null answers [kLinkCode].
+  Object? linkRedeemError;
+
+  /// Thrown by createInviteLink / cancelInviteLink.
+  Object? linkCreateError;
+
+  /// Saba already made a link in this session (goldens).
+  bool linkMade = false;
+
+  /// Saba's link row as the relay shows it.
+  final StreamController<InviteLinkRecord?> linkRows =
+      StreamController<InviteLinkRecord?>.broadcast();
+
+  /// Requests on the code a redeemed link made.
+  final StreamController<List<PairingRequestRecord>> linkRequests =
+      StreamController<List<PairingRequestRecord>>.broadcast();
 }
+
+/// A fixed token (43 base64url characters) for the fakes.
+const String kLinkToken = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE';
+
+/// The code a redeemed link makes in the fakes.
+const String kLinkCode = '615204';
+
+InviteLinkRecord linkRow({
+  String status = 'open',
+  String? redeemedCode,
+  DateTime? expiresAt,
+}) => InviteLinkRecord(
+  id: 'link_1',
+  tokenHash: InviteLink.hashToken(kLinkToken),
+  homeId: 'home_saba',
+  inviterId: 'saba',
+  expiresAt: expiresAt ?? DateTime.utc(2100, 1, 1),
+  status: status,
+  createdAt: DateTime.utc(2026, 6, 1, 9),
+  redeemedCode: redeemedCode,
+);
 
 class FakeHomeController extends HomeController {
   final JoinScript script;
@@ -65,11 +110,6 @@ class FakeHomeController extends HomeController {
     if (script.codeError != null) throw script.codeError!;
     return kJoinCode;
   }
-
-  @override
-  Stream<List<PairingRequestRecord>> watchPendingRequestsForCode(
-    String code,
-  ) => script.requests.stream;
 
   @override
   Future<void> approvePairingRequest({
@@ -110,6 +150,59 @@ class FakeHomeController extends HomeController {
   @override
   Future<void> joinHomeFromQr(String qrString) async {
     script.calls.add('joinQr');
+  }
+
+  CoveInviteLink? _link;
+
+  @override
+  CoveInviteLink? sessionInviteLinkFor(String homeId) =>
+      _link ??
+      (script.linkMade
+          ? CoveInviteLink(token: kLinkToken, expiresAt: DateTime.utc(2100))
+          : null);
+
+  @override
+  Future<CoveInviteLink> createInviteLink({required String homeId}) async {
+    script.calls.add('createLink');
+    if (script.linkCreateError != null) throw script.linkCreateError!;
+    return _link = CoveInviteLink(
+      token: kLinkToken,
+      expiresAt: DateTime.utc(2100, 1, 1),
+    );
+  }
+
+  @override
+  Future<void> cancelInviteLink({required String homeId}) async {
+    script.calls.add('cancelLink');
+    if (script.linkCreateError != null) throw script.linkCreateError!;
+    _link = null;
+  }
+
+  @override
+  Stream<InviteLinkRecord?> watchOwnInviteLink(String homeId) =>
+      script.linkRows.stream;
+
+  @override
+  Stream<List<PairingRequestRecord>> watchPendingRequestsForCode(
+    String code,
+  ) => code == kLinkCode ? script.linkRequests.stream : script.requests.stream;
+
+  @override
+  Future<InviteLinkLookupResult> previewInviteLink(String token) async {
+    script.calls.add('previewLink');
+    if (script.linkPreviewError != null) throw script.linkPreviewError!;
+    return const InviteLinkLookupResult(
+      state: InviteLinkState.open,
+      homeName: 'Our home',
+      inviterName: 'Saba',
+    );
+  }
+
+  @override
+  Future<String> redeemInviteLink(String token) async {
+    script.calls.add('redeemLink');
+    if (script.linkRedeemError != null) throw script.linkRedeemError!;
+    return kLinkCode;
   }
 }
 

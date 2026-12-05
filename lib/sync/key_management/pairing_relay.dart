@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/utils/uuid_generator.dart';
 import '../providers/cove_sync_providers.dart';
+import 'invite_link.dart';
 import 'pairing_crypto.dart';
 
 /// Thrown when inserting a new 6-digit code into `public.pairing_codes`
@@ -259,6 +260,47 @@ abstract class PairingRelay {
     required DateTime nowUtc,
     String? actorUserId,
   });
+
+  // --- Invite links (V3.10h) -------------------------------------------------
+
+  /// `create_invite_link(home_id, token_hash)`: ends the inviter's other open
+  /// links for the home, then stores the new link's hash (7 days, open).
+  Future<InviteLinkRecord> createInviteLink({
+    required String homeId,
+    required String inviterId,
+    required String tokenHash,
+    required DateTime nowUtc,
+    String? homeName,
+    String? inviterName,
+  });
+
+  /// `cancel_invite_link(home_id)`: ends the inviter's open links for the home.
+  Future<void> cancelInviteLinks({
+    required String homeId,
+    required String inviterId,
+  });
+
+  /// The inviter's newest link for the home (RLS: inviter reads own rows).
+  Stream<InviteLinkRecord?> watchOwnInviteLink({
+    required String homeId,
+    required String inviterId,
+  });
+
+  /// `lookup_invite_link(token)`: the state, and the names while open; null
+  /// for a token that matches nothing (counted as a failed lookup).
+  Future<InviteLinkLookupResult?> lookupInviteLink({
+    required String token,
+    required String callerUserId,
+  });
+
+  /// `redeem_invite_link(token)`: spends an open link and returns a fresh
+  /// 10-minute 6-digit code for the link's home. Throws
+  /// [InviteLinkException] when the link is used, expired, cancelled or
+  /// unknown.
+  Future<String> redeemInviteLink({
+    required String token,
+    required String callerUserId,
+  });
 }
 
 /// Supabase-backed implementation of [PairingRelay].
@@ -474,6 +516,110 @@ class SupabasePairingRelay implements PairingRelay {
       }
     } catch (_) {}
   }
+
+  @override
+  Future<InviteLinkRecord> createInviteLink({
+    required String homeId,
+    required String inviterId,
+    required String tokenHash,
+    required DateTime nowUtc,
+    String? homeName,
+    String? inviterName,
+  }) async {
+    final res = await _supabase.rpc(
+      'create_invite_link',
+      params: <String, dynamic>{
+        'target_home_id': homeId,
+        'target_token_hash': tokenHash,
+      },
+    );
+    final row = res is List ? res.first : res;
+    return InviteLinkRecord.fromRow(Map<String, dynamic>.from(row as Map));
+  }
+
+  @override
+  Future<void> cancelInviteLinks({
+    required String homeId,
+    required String inviterId,
+  }) async {
+    await _supabase.rpc(
+      'cancel_invite_link',
+      params: <String, dynamic>{'target_home_id': homeId},
+    );
+  }
+
+  @override
+  Stream<InviteLinkRecord?> watchOwnInviteLink({
+    required String homeId,
+    required String inviterId,
+  }) {
+    return _supabase
+        .from('invite_links')
+        .stream(primaryKey: const ['id'])
+        .eq('home_id', homeId)
+        .order('created_at')
+        .map((rows) {
+          final own = rows
+              .where((r) => r['inviter_id'] == inviterId)
+              .map(InviteLinkRecord.fromRow)
+              .toList();
+          return own.isEmpty ? null : own.last;
+        });
+  }
+
+  @override
+  Future<InviteLinkLookupResult?> lookupInviteLink({
+    required String token,
+    required String callerUserId,
+  }) async {
+    final res = await _supabase.rpc(
+      'lookup_invite_link',
+      params: <String, dynamic>{'target_token': token},
+    );
+    if (res is List && res.isNotEmpty) {
+      return InviteLinkLookupResult.fromRow(
+        Map<String, dynamic>.from(res.first as Map),
+      );
+    }
+    if (res is Map) {
+      return InviteLinkLookupResult.fromRow(Map<String, dynamic>.from(res));
+    }
+    return null;
+  }
+
+  @override
+  Future<String> redeemInviteLink({
+    required String token,
+    required String callerUserId,
+  }) async {
+    try {
+      final res = await _supabase.rpc(
+        'redeem_invite_link',
+        params: <String, dynamic>{'target_token': token},
+      );
+      return res as String;
+    } on PostgrestException catch (e) {
+      throw inviteLinkExceptionFromMessage(e.message) ?? e;
+    }
+  }
+}
+
+/// Reads the reason `redeem_invite_link` raised (the SQL messages below).
+InviteLinkException? inviteLinkExceptionFromMessage(String message) {
+  final m = message.toLowerCase();
+  if (m.contains('invite link already used')) {
+    return const InviteLinkException(InviteLinkState.used);
+  }
+  if (m.contains('invite link expired')) {
+    return const InviteLinkException(InviteLinkState.expired);
+  }
+  if (m.contains('invite link cancelled')) {
+    return const InviteLinkException(InviteLinkState.cancelled);
+  }
+  if (m.contains('invite link unknown')) {
+    return const InviteLinkException(InviteLinkState.unknown);
+  }
+  return null;
 }
 
 /// Logged write operation recorded by [InMemoryPairingRelay] so tests can
@@ -965,6 +1111,155 @@ class InMemoryPairingRelay implements PairingRelay {
         _codes.remove(codeRow.code);
       }
     }
+  }
+
+  // --- Invite links (V3.10h): the SQL in
+  // supabase/migrations/20261206000000_v3_invite_links.sql, in memory. ------
+
+  final Map<String, InviteLinkRecord> _links = <String, InviteLinkRecord>{};
+  int _linkSeq = 0;
+
+  /// Rows as the server stores them, keyed by token hash (no plain token).
+  Map<String, InviteLinkRecord> get inviteLinks => Map.unmodifiable(_links);
+
+  @override
+  Future<InviteLinkRecord> createInviteLink({
+    required String homeId,
+    required String inviterId,
+    required String tokenHash,
+    required DateTime nowUtc,
+    String? homeName,
+    String? inviterName,
+  }) async {
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(tokenHash)) {
+      throw StateError('token_hash must be 64 hex characters');
+    }
+    await cancelInviteLinks(homeId: homeId, inviterId: inviterId);
+    final now = clock.now().toUtc();
+    final record = InviteLinkRecord(
+      id: 'link_${++_linkSeq}',
+      tokenHash: tokenHash,
+      homeId: homeId,
+      inviterId: inviterId,
+      expiresAt: now.add(InviteLink.lifetime),
+      status: 'open',
+      createdAt: now,
+      homeName: homeName,
+      inviterName: inviterName,
+    );
+    _links[tokenHash] = record;
+    _recordWrite('invite_links', 'insert', record.toRow());
+    return record;
+  }
+
+  @override
+  Future<void> cancelInviteLinks({
+    required String homeId,
+    required String inviterId,
+  }) async {
+    for (final l in _links.values.toList()) {
+      if (l.homeId == homeId && l.inviterId == inviterId && l.status == 'open') {
+        _links[l.tokenHash] = l.copyWith(status: 'cancelled');
+        _recordWrite('invite_links', 'cancel', {'id': l.id});
+      }
+    }
+  }
+
+  InviteLinkRecord? _newestOwn(String homeId, String inviterId) {
+    final own = _links.values
+        .where((l) => l.homeId == homeId && l.inviterId == inviterId)
+        .toList();
+    return own.isEmpty ? null : own.last;
+  }
+
+  @override
+  Stream<InviteLinkRecord?> watchOwnInviteLink({
+    required String homeId,
+    required String inviterId,
+  }) async* {
+    yield _newestOwn(homeId, inviterId);
+    await for (final _ in _changes.stream) {
+      yield _newestOwn(homeId, inviterId);
+    }
+  }
+
+  @override
+  Future<InviteLinkLookupResult?> lookupInviteLink({
+    required String token,
+    required String callerUserId,
+  }) async {
+    final now = clock.now().toUtc();
+    final cutoff = now.subtract(const Duration(hours: 1));
+    final failures =
+        (_failedLookupTimestampsByUser[callerUserId] ?? <DateTime>[])
+          ..removeWhere((t) => !t.isAfter(cutoff));
+    _failedLookupTimestampsByUser[callerUserId] = failures;
+    if (failures.length >= PairingRelay.maxFailedLookupsPerUserPerHour) {
+      throw StateError('Too many failed code lookups. Please try again later.');
+    }
+    final link = _links[InviteLink.hashToken(token)];
+    if (link == null) {
+      failures.add(now);
+      return null;
+    }
+    final state = link.stateAt(now);
+    return InviteLinkLookupResult(
+      state: state,
+      homeName: state == InviteLinkState.open ? (link.homeName ?? 'Our home') : null,
+      inviterName:
+          state == InviteLinkState.open ? (link.inviterName ?? 'Partner') : null,
+    );
+  }
+
+  @override
+  Future<String> redeemInviteLink({
+    required String token,
+    required String callerUserId,
+  }) async {
+    final now = clock.now().toUtc();
+    final hash = InviteLink.hashToken(token);
+    final link = _links[hash];
+    if (link == null) {
+      throw const InviteLinkException(InviteLinkState.unknown);
+    }
+    final state = link.stateAt(now);
+    if (state != InviteLinkState.open) throw InviteLinkException(state);
+    if (callerUserId == link.inviterId) {
+      throw const InviteLinkException(InviteLinkState.unknown);
+    }
+    String? code;
+    for (var retry = 0; retry <= 5 && code == null; retry++) {
+      final candidate = PairingCrypto.generateSixDigitCode();
+      if (_codes.containsKey(candidate)) continue;
+      await insertPairingCode(
+        PairingCodeRecord(
+          code: candidate,
+          homeId: link.homeId,
+          inviterId: link.inviterId,
+          expiresAt: now.add(const Duration(minutes: 10)),
+          status: 'open',
+          createdAt: now,
+          homeName: link.homeName,
+          inviterName: link.inviterName,
+        ),
+      );
+      code = candidate;
+    }
+    if (code == null) {
+      throw StateError('Could not allocate a unique pairing code');
+    }
+    _links[hash] = link.copyWith(
+      status: 'used',
+      usedBy: callerUserId,
+      redeemedCode: code,
+    );
+    _recordWrite('invite_links', 'redeem', {
+      'id': link.id,
+      'status': 'used',
+      'used_by': callerUserId,
+      'redeemed_code': code,
+    });
+    return code;
   }
 }
 

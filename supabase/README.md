@@ -51,6 +51,7 @@ These relay migrations are checked in but **not applied** to live Supabase yet. 
 | [`migrations/20261203000000_v3_savings_events.sql`](./migrations/20261203000000_v3_savings_events.sql) | Savings |
 | [`migrations/20261204000000_v3_time_events.sql`](./migrations/20261204000000_v3_time_events.sql) | Time |
 | [`migrations/20261205000000_v3_more_events.sql`](./migrations/20261205000000_v3_more_events.sql) | More (Mood, Documents, to-do estimates) |
+| [`migrations/20261206000000_v3_invite_links.sql`](./migrations/20261206000000_v3_invite_links.sql) | Invite link (`V3.10h`): a new table and four functions, not only indexes |
 
 `notify-partner` also needs a redeploy for the v3 silent event lists (see §5).
 

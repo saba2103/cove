@@ -50,6 +50,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="io.supabase.cove" android:host="login-callback" />
             </intent-filter>
+            <!-- V3.10h: the one-time invite link, cove://join#<token>. The token
+                 is in the fragment; Cove reads it through app_links (already
+                 in the build via supabase_flutter). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cove" android:host="join" />
+            </intent-filter>
             <!-- FCM Notification Tap Action Handler -->
             <intent-filter>
                 <action android:name="FLUTTER_NOTIFICATION_CLICK" />

@@ -1,0 +1,25 @@
+# Invite link next to the code (V3.10h, 5 Dec 2026)
+
+Saba's finding 15 and decision d27: the Invite frame (486:35379) promises a share link that works 7 days and once. Cove now has that link **and** keeps the 6-digit code and the QR exactly as they were (the code is what a laptop or another device uses).
+
+## How it works
+- **The link** is `<web origin>/join#<token>`, or `cove://join#<token>` until the web origin is set (`--dart-define=COVE_WEB_ORIGIN=https://...`). The token is 32 random bytes from libsodium, base64url (43 characters). It says nothing about the home or the people. It is in the URL fragment, so a browser never sends it to the web server.
+- **The relay** keeps only `sha256(token)` in `public.invite_links` (home, inviter, `expires_at` = +7 days, `open` / `used` / `cancelled`, the code a redeem made). The plain token reaches the relay only as the argument of `lookup_invite_link` and `redeem_invite_link`, which hash it.
+- **What a token lets the relay see:** which link row is opened (home id, inviter id, its dates and state) and the signed-in user who opens it, plus the 6-digit code made for it. That is what a code shows today. No key, no payload, nothing that decrypts.
+- **Opening it:** Ancy's phone calls `lookup_invite_link` (does not spend it) and shows "Saba invited you". On **Join Saba**, `redeem_invite_link` spends the link and makes an ordinary 10-minute code for Saba's home. From there it is the code flow, unchanged: a fresh key pair, a `pairing_requests` row, the two words on both phones, Saba's **Let them in**, the home key sealed to Ancy's key.
+- **Saba sees the request** on Bring Ancy in: the screen watches Saba's link row and, once it is used, the requests on the code it made. If that screen is closed, Saba opens Bring Ancy in to check the words (there is no push for it).
+- **One link at a time per home:** making a new link cancels the old one (chosen over keeping several, so a link Saba lost track of stops working the moment a new one is made). **Cancel the link** ends it without a new one. A link is spent when Ancy taps Join, not when Ancy opens it; "Not now" leaves it working.
+- **Unknown tokens** count as failed lookups (the same 5 per hour as codes). Saba cannot redeem Saba's own link.
+
+## How the link opens the app (smallest thing that works)
+- **Android:** a `cove://join` intent filter in the manifest. Cove reads links through `app_links`, already in the build through `supabase_flutter` (now named directly, same version). No https App Link yet: it needs a domain Saba owns and an `assetlinks.json` with the release key fingerprint. Once the domain is set, add an `autoVerify` intent filter for `https://<host>/join` and the file on the web build.
+- **The web build at `/join#token`** shows a landing page: **Open in Cove** (the `cove://` link), **Use Cove here** (the web sign-in), and the line "No Cove on this phone? Get Cove, then open this link again. On a computer, choose Use Cove here, sign in, and type the 6-digit code instead." No store link exists in the repo, so none is shown. The landing page never looks the link up or spends it.
+- **A phone without Cove:** with the https form, the landing page; with the `cove://` form, nothing opens (that is why the web origin matters).
+- **A laptop:** the landing page; the link is for a phone. On the laptop, Ancy signs in on the web and types the **6-digit code** from Saba's phone.
+
+## States (each has a screen)
+Valid (486:35448), used, expired, cancelled, unknown, no connection (Try again), opened on a phone already in a home (the link is not looked up or spent; the home is untouched), opened while signed out (the token waits in memory; after sign-in the join opens). Unframed ones are marked `NO-FRAME` with wording for Ancy.
+
+## Server pieces (not applied, not deployed)
+- `supabase/migrations/20261206000000_v3_invite_links.sql`: table `invite_links` (RLS: inviter reads own; writes only through the functions), realtime publication, `create_invite_link`, `cancel_invite_link`, `lookup_invite_link`, `redeem_invite_link`.
+- No new Edge Function.

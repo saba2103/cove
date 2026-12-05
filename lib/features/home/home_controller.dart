@@ -10,6 +10,7 @@ import '../../core/utils/uuid_generator.dart';
 import '../../sync/crypto/sodium_crypto_service.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
+import '../../sync/key_management/invite_link.dart';
 import '../../sync/key_management/pairing_crypto.dart';
 import '../../sync/key_management/pairing_payload.dart';
 import '../../sync/key_management/pairing_relay.dart';
@@ -44,10 +45,23 @@ class PendingPairingJoinSession {
   });
 }
 
+/// The invite link Saba made in this session (V3.10h). The token lives only
+/// here and in the link he shares; the relay keeps its hash.
+class CoveInviteLink {
+  final String token;
+  final DateTime expiresAt;
+  const CoveInviteLink({required this.token, required this.expiresAt});
+
+  String get url => InviteLink.urlFor(token);
+  String get shortText => InviteLink.shortFor(token);
+}
+
 class HomeController {
   final Ref ref;
   final Map<String, _SessionPairingCode> _cachedPairingCodes =
       <String, _SessionPairingCode>{};
+  final Map<String, CoveInviteLink> _sessionInviteLinks =
+      <String, CoveInviteLink>{};
   final ValueNotifier<int> pairingCodeRevision = ValueNotifier<int>(0);
 
   HomeController(this.ref);
@@ -285,6 +299,7 @@ class HomeController {
   /// Leaves a home, cleans up keys and local data.
   Future<void> leaveHome(String homeId) async {
     _cachedPairingCodes.remove(homeId);
+    _sessionInviteLinks.remove(homeId);
     _bumpPairingCodeRevision();
     await _keyStore.removeKey(homeId);
 
@@ -682,6 +697,99 @@ class HomeController {
     final session = await submitPairingJoinRequest(rawCode);
     onSessionCreated?.call(session);
     await waitForApprovedPairingJoin(session, timeout: timeout);
+  }
+
+  // --- Invite link (V3.10h) --------------------------------------------------
+  // Nothing here logs: no token, link or code reaches debugPrint.
+
+  /// The link made in this session for [homeId], while it can still work.
+  CoveInviteLink? sessionInviteLinkFor(String homeId) {
+    final l = _sessionInviteLinks[homeId];
+    if (l == null) return null;
+    if (!clock.now().toUtc().isBefore(l.expiresAt)) {
+      _sessionInviteLinks.remove(homeId);
+      return null;
+    }
+    return l;
+  }
+
+  /// Makes a new one-time link for [homeId] (7 days). Any open link Saba made
+  /// for this home before stops working (the server cancels it).
+  Future<CoveInviteLink> createInviteLink({required String homeId}) async {
+    final relay = _pairingRelay;
+    if (relay == null) {
+      throw StateError('Pairing service is not connected.');
+    }
+    final token = InviteLink.newToken();
+    final home = await (_db.select(_db.localHomes)
+          ..where((t) => t.id.equals(homeId)))
+        .getSingleOrNull();
+    final record = await relay.createInviteLink(
+      homeId: homeId,
+      inviterId: _currentUserId(),
+      tokenHash: InviteLink.hashToken(token),
+      nowUtc: clock.now().toUtc(),
+      homeName: home?.name,
+      inviterName: ref.read(userProfileProvider).displayName,
+    );
+    final link = CoveInviteLink(token: token, expiresAt: record.expiresAt);
+    _sessionInviteLinks[homeId] = link;
+    return link;
+  }
+
+  /// Ends Saba's open link for [homeId] without making a new one.
+  Future<void> cancelInviteLink({required String homeId}) async {
+    final relay = _pairingRelay;
+    if (relay == null) {
+      throw StateError('Pairing service is not connected.');
+    }
+    await relay.cancelInviteLinks(homeId: homeId, inviterId: _currentUserId());
+    _sessionInviteLinks.remove(homeId);
+  }
+
+  /// Saba's newest link row for [homeId] (its state, and the code it made
+  /// once Ancy opened it).
+  Stream<InviteLinkRecord?> watchOwnInviteLink(String homeId) {
+    final relay = _pairingRelay;
+    if (relay == null) return Stream<InviteLinkRecord?>.value(null);
+    return relay.watchOwnInviteLink(
+      homeId: homeId,
+      inviterId: _currentUserId(),
+    );
+  }
+
+  /// Joiner, before saying yes: who invited, for an open link. Sends no
+  /// request and does not spend the link. Throws [InviteLinkException] for a
+  /// used, expired, cancelled or unknown link.
+  Future<InviteLinkLookupResult> previewInviteLink(String token) async {
+    final relay = _pairingRelay;
+    if (relay == null) {
+      throw StateError('Authentication service is not connected.');
+    }
+    final lookup = await relay.lookupInviteLink(
+      token: token,
+      callerUserId: _currentUserId(fallback: 'local_joiner'),
+    );
+    if (lookup == null) {
+      throw const InviteLinkException(InviteLinkState.unknown);
+    }
+    if (lookup.state != InviteLinkState.open) {
+      throw InviteLinkException(lookup.state);
+    }
+    return lookup;
+  }
+
+  /// Joiner, on "Join Saba": spends the link and returns the 6-digit code it
+  /// made; the join then goes through [joinHomeFromCode] unchanged.
+  Future<String> redeemInviteLink(String token) async {
+    final relay = _pairingRelay;
+    if (relay == null) {
+      throw StateError('Authentication service is not connected.');
+    }
+    return relay.redeemInviteLink(
+      token: token,
+      callerUserId: _currentUserId(fallback: 'local_joiner'),
+    );
   }
 
   static bool _bytesEqual(Uint8List a, Uint8List b) {

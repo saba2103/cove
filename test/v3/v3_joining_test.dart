@@ -4,6 +4,7 @@
 // wide, reading order; and "The Nest" nowhere in the app.
 import 'dart:io';
 
+import 'package:cove/sync/key_management/invite_link.dart';
 import 'package:cove/v3/joining/join_problem.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
@@ -352,92 +353,54 @@ void main() {
     expect(hits, isEmpty);
   });
 
-  group('V3.9f (d27): no join link is promised', () {
-    final claim = RegExp(
-      r'\blinks?\b|7 days|seven days|one use|one-use|only once',
-      caseSensitive: false,
-    );
-    List<String> shown(WidgetTester tester) => [
-      for (final t in tester.widgetList<Text>(find.byType(Text)))
-        t.data ?? t.textSpan?.toPlainText() ?? '',
-    ].where(claim.hasMatch).toList();
-
-    testWidgets('every Joining state', (tester) async {
-      final seen = <String>[];
-      var script = JoinScript();
-      await _pump(tester, const V3WelcomeScreen(), script);
-      seen.addAll(shown(tester));
-
-      await _pump(tester, V3InviteScreen(payload: kJoinPayload), script);
-      seen.addAll(shown(tester));
-      script.requests.add([joinRequest()]);
-      await tester.pumpAndSettle();
-      seen.addAll(shown(tester));
-      await tester.tap(find.byKey(V3InviteScreen.letInKey));
-      await tester.pumpAndSettle();
-      seen.addAll(shown(tester)); // "Ancy is in"
-
-      script = JoinScript()
-        ..codeError = const SocketException('Failed host lookup');
-      await _pump(tester, V3InviteScreen(payload: kJoinPayload), script);
-      seen.addAll(shown(tester));
-
-      for (final error in <Object?>[
-        null,
-        StateError('Join request was cancelled or expired.'),
-        StateError('Join request was declined by the home owner.'),
-      ]) {
-        script = JoinScript()..joinError = error;
-        await _pump(
-          tester,
-          const V3JoinScreen(initialShowManualInput: true),
-          script,
-        );
-        seen.addAll(shown(tester));
-        await _typeCode(tester, kJoinCode);
-        seen.addAll(shown(tester));
-        await tester.tap(find.byKey(V3JoinScreen.joinKey));
-        await tester.pump();
-        seen.addAll(shown(tester));
-        if (error != null) {
-          await tester.pumpAndSettle();
-          seen.addAll(shown(tester));
-        } else {
-          script.approval.complete();
-          await tester.pumpAndSettle();
-        }
-      }
-      script = JoinScript()
-        ..previewError = StateError('Invalid or expired 6-digit code.');
-      await _pump(
-        tester,
-        const V3JoinScreen(initialShowManualInput: true),
-        script,
-      );
-      await _typeCode(tester, kJoinCode);
-      seen.addAll(shown(tester));
-      expect(seen, isEmpty);
+  // V3.10h replaces the V3.9f guard ("no join link is promised"): the link
+  // exists now, so every claim about it, or about the code, must be true.
+  group('V3.10h (d27): what the screens say about the link and code is true',
+      () {
+    test('the link lasts 7 days; the code 10 minutes', () {
+      expect(InviteLink.lifetime, const Duration(days: 7));
+      final sql = File(
+        'supabase/migrations/20261206000000_v3_invite_links.sql',
+      ).readAsStringSync();
+      expect(sql, contains("now() + interval '7 days'"));
+      expect(sql, contains("now() + interval '10 minutes'"));
+      final controller = File(
+        'lib/features/home/home_controller.dart',
+      ).readAsStringSync();
+      expect(controller, contains('const Duration(minutes: 10)'));
     });
 
-    test('no string in Joining, the invite rows or Home day one', () {
-      final files = [
-        ...Directory('lib/v3/joining').listSync().whereType<File>(),
-        File('lib/v3/home/widgets/home_day_one_body.dart'),
-        File('lib/v3/more/profile/v3_profile_page.dart'),
-      ];
+    test('every claim string in lib/ is one of the true ones', () {
+      final duration = RegExp(
+        r'\b(7|seven) days\b|only once|works once|one use|one-use|'
+        r'\b(10|ten) minutes\b|valid for',
+        caseSensitive: false,
+      );
+      final subject = RegExp(r'link|code|invite|valid', caseSensitive: false);
+      bool claim(String s) => duration.hasMatch(s) && subject.hasMatch(s);
+      const allowed = <String>{
+        "'The link works for 7 days, and only once.'",
+        "'Valid for 10 minutes'",
+        "'A link works once. Ask for a new link, or type the 6-digit code instead.'",
+        "'A link works for 7 days. Ask for a new link, or type the 6-digit code instead.'",
+      };
       final literal = RegExp(r"'[^'\n]*'" '|' r'"[^"\n]*"');
       final hits = <String>[];
-      for (final f in files) {
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
         final lines = f.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final code = lines[i].trimLeft();
           if (code.startsWith('//')) continue;
           for (final m in literal.allMatches(code)) {
-            if (claim.hasMatch(m.group(0)!)) hits.add('${f.path}:${i + 1}');
+            final s = m.group(0)!;
+            if (claim(s) && !allowed.contains(s)) {
+              hits.add('${f.path}:${i + 1} $s');
+            }
           }
         }
       }
-      expect(hits, isEmpty);
+      expect(hits, isEmpty, reason: hits.join('\n'));
     });
   });
 }

@@ -928,7 +928,7 @@ void main() {
         expect(find.byKey(V3HomeDayOneBody.stepInviteKey), findsOneWidget);
         expect(find.text('Invite Ancy'), findsOneWidget);
         expect(
-          find.text('A code or a QR. It’s her home too.'),
+          find.text('A link or a QR. It’s her home too.'),
           findsOneWidget,
         );
         expect(find.byKey(V3HomeDayOneBody.stepPlanKey), findsOneWidget);

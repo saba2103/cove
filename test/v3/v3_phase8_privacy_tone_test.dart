@@ -606,7 +606,8 @@ void main() {
         'go_router',
         'auto_route',
         'beamer',
-        'app_links',
+        // V3.10h: app_links is allowed for the invite link only; the next
+        // test checks it can reach nothing but the join.
         'uni_links',
         'receive_sharing_intent',
         'share_handler',
@@ -621,6 +622,32 @@ void main() {
           reason: pkg,
         );
       }
+    });
+
+    test('V3.10h: the only link into the app is the invite, and it can only '
+        'open the join (never Documents or Mood)', () {
+      final users = [
+        for (final f in _dartFiles('lib'))
+          if (f.readAsStringSync().contains('package:app_links/')) _path(f),
+      ];
+      expect(users, ['lib/v3/joining/invite_link_inbox.dart']);
+      final inbox = File(
+        'lib/v3/joining/invite_link_inbox.dart',
+      ).readAsStringSync();
+      // The inbox only keeps a join token; it opens no page itself.
+      expect(inbox.contains('InviteLink.tokenFrom'), isTrue);
+      expect(inbox.contains('Navigator'), isFalse);
+      for (final w in [...documentsWidgets, 'Mood', 'Paper']) {
+        expect(inbox.contains(w), isFalse, reason: w);
+      }
+      // The router pushes only the join or the "already in a home" page.
+      final gate = File('lib/features/auth/auth_gate.dart').readAsStringSync();
+      final router = gate.substring(gate.indexOf('class InviteLinkRouter'));
+      final pushed = RegExp(r'\b(V3\w+Screen|V3\w+Page)\(')
+          .allMatches(router)
+          .map((m) => m.group(1))
+          .toSet();
+      expect(pushed, {'V3JoinScreen', 'V3InviteAlreadyHomeScreen'});
     });
 
     test('the app has no named routes: nothing opens a page by a link', () {
@@ -667,11 +694,12 @@ void main() {
       final schemes = RegExp(
         r'android:scheme="([^"]+)"',
       ).allMatches(xml).map((m) => m.group(1)).toSet();
-      expect(schemes, {'io.supabase.cove'});
+      // V3.10h: cove://join is the invite link (the join only).
+      expect(schemes, {'io.supabase.cove', 'cove'});
       final hosts = RegExp(
         r'android:host="([^"]+)"',
       ).allMatches(xml).map((m) => m.group(1)).toSet();
-      expect(hosts, {'login-callback'});
+      expect(hosts, {'login-callback', 'join'});
       final actions = RegExp(
         r'<action android:name="([^"]+)"',
       ).allMatches(xml).map((m) => m.group(1)).toSet();

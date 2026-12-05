@@ -35,6 +35,12 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.17.2
+  # V3.10h: invite links. Already in the build through supabase_flutter;
+  # named here because Cove now reads links itself. Same version.
+  app_links: 7.2.1
+  # V3.10h: the web landing page's "Open in Cove". Already in the build
+  # through supabase_flutter (Google sign-in). Same version.
+  url_launcher: 6.3.2
   google_fonts: ^8.2.1
   flutter_riverpod: ^3.4.3
   google_sign_in: ^7.2.0
