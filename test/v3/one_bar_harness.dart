@@ -81,6 +81,7 @@ Future<OneBarApp> pumpOneBarApp(
   bool withHost = true,
   bool reduceMotion = false,
   Size size = const Size(393, 852),
+  TextScaler textScaler = TextScaler.noScaling,
   EdgeInsets insets = const EdgeInsets.only(top: 24, bottom: 16),
   Widget home = const StandInShell(),
 }) async {
@@ -102,6 +103,7 @@ Future<OneBarApp> pumpOneBarApp(
             padding: insets,
             viewPadding: insets,
             disableAnimations: reduceMotion,
+            textScaler: textScaler,
           ),
           child: MaterialApp(
             navigatorKey: app.navigatorKey,
@@ -115,6 +117,7 @@ Future<OneBarApp> pumpOneBarApp(
                   padding: insets,
                   viewPadding: insets,
                   disableAnimations: reduceMotion,
+                  textScaler: textScaler,
                 ),
                 child: child!,
               );
@@ -220,17 +223,42 @@ int visibleBars(WidgetTester tester, OneBarApp app) {
   return count;
 }
 
+/// V3.11a: every label in every bar (page bars and the host's) painted with a
+/// text decoration, as `label: decoration (style)`, plus how many labels were
+/// looked at. A bar with no Material above it gets Flutter's underlined
+/// fallback style.
+(Set<String>, int) decoratedBarText() {
+  final stray = <String>{};
+  var seen = 0;
+  final texts = find.descendant(
+    of: find.byKey(V3Nav.barKey, skipOffstage: false),
+    matching: find.byType(Text, skipOffstage: false),
+  );
+  for (final e in texts.evaluate()) {
+    final text = e.widget as Text;
+    final style = DefaultTextStyle.of(e).style.merge(text.style);
+    seen++;
+    final d = style.decoration ?? TextDecoration.none;
+    if (d != TextDecoration.none) {
+      stray.add('${text.data}: $d (${style.debugLabel})');
+    }
+  }
+  return (stray, seen);
+}
+
 /// Pumps frame by frame (16 ms) until nothing moves, returning the bar count
-/// of every frame.
+/// of every frame. [onFrame] runs after each frame.
 Future<List<int>> pumpFrames(
   WidgetTester tester,
   OneBarApp app, {
   int maxFrames = 90,
+  VoidCallback? onFrame,
 }) async {
   final counts = <int>[];
   for (var i = 0; i < maxFrames; i++) {
     await tester.pump(const Duration(milliseconds: 16));
     counts.add(visibleBars(tester, app));
+    onFrame?.call();
     if (!tester.binding.hasScheduledFrame) break;
   }
   return counts;
@@ -252,7 +280,21 @@ class BarWalk {
   final List<int> pop;
   final List<int> swipe;
   final bool pageHasBar;
-  const BarWalk(this.push, this.pop, this.swipe, this.pageHasBar);
+
+  /// Bar labels drawn with a text decoration on any frame (V3.11a).
+  final Set<String> decorated;
+
+  /// Bar labels checked for a decoration across all frames.
+  final int labelsChecked;
+
+  const BarWalk(
+    this.push,
+    this.pop,
+    this.swipe,
+    this.pageHasBar, {
+    this.decorated = const {},
+    this.labelsChecked = 0,
+  });
 
   int get most => [...push, ...pop, ...swipe].fold(0, (a, b) => a > b ? a : b);
   int get fewest =>
@@ -272,8 +314,16 @@ Future<BarWalk> walkPage(
   Future<T> run<T>(Future<T> Function() body) =>
       clock == null ? body() : withClock(clock, body);
   return run(() async {
+    final decorated = <String>{};
+    var labelsChecked = 0;
+    void check() {
+      final (stray, seen) = decoratedBarText();
+      decorated.addAll(stray);
+      labelsChecked += seen;
+    }
+
     app.navigator.push(v3PageRoute(page(), reduceMotion: reduceMotion));
-    final push = await pumpFrames(tester, app);
+    final push = await pumpFrames(tester, app, onFrame: check);
     await tester.pumpAndSettle();
     final top = app.recorder.routes.last as ModalRoute<Object?>;
     final hasBar = find
@@ -281,7 +331,7 @@ Future<BarWalk> walkPage(
         .evaluate()
         .any((e) => _isUnder(e, top.subtreeContext));
     app.navigator.pop();
-    final pop = await pumpFrames(tester, app);
+    final pop = await pumpFrames(tester, app, onFrame: check);
     await tester.pumpAndSettle();
     var swiped = <int>[];
     if (swipe && !reduceMotion) {
@@ -294,9 +344,10 @@ Future<BarWalk> walkPage(
         await gesture.moveBy(const Offset(24, 0));
         await tester.pump(const Duration(milliseconds: 16));
         swiped.add(visibleBars(tester, app));
+        check();
       }
       await gesture.up();
-      swiped = [...swiped, ...await pumpFrames(tester, app)];
+      swiped = [...swiped, ...await pumpFrames(tester, app, onFrame: check)];
       await tester.pumpAndSettle();
       // A swipe that did not take (a page that blocks it) pops here.
       if (app.navigator.canPop()) {
@@ -304,6 +355,13 @@ Future<BarWalk> walkPage(
         await tester.pumpAndSettle();
       }
     }
-    return BarWalk(push, pop, swiped, hasBar);
+    return BarWalk(
+      push,
+      pop,
+      swiped,
+      hasBar,
+      decorated: decorated,
+      labelsChecked: labelsChecked,
+    );
   });
 }

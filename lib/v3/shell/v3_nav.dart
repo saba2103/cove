@@ -134,7 +134,11 @@ class _V3NavState extends State<V3Nav> implements V3NavClaim {
   }
 }
 
-/// The bar itself: pill, indicator and Add circle.
+/// The bar itself: pill, indicator and Add circle. Both the in-route bar and
+/// [V3NavHost]'s bar are built from this, inside the same see-through
+/// [Material], so their labels get the same text style wherever the bar is
+/// drawn (V3.11a: the host sits above the Navigator, where there is no
+/// Material and text takes Flutter's underlined fallback style).
 class _V3NavBody extends StatelessWidget {
   final V3NavPlace selected;
   final ValueChanged<V3NavPlace> onSelect;
@@ -150,7 +154,12 @@ class _V3NavBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: _bar(context),
+      );
+
+  Widget _bar(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final duration = reduceMotion ? Duration.zero : V3Motion.navIndicator;
     final textScaler = MediaQuery.textScalerOf(context);

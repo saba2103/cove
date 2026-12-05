@@ -43,6 +43,7 @@ import '../a11y/v3_phase5_a11y_surfaces.dart';
 import '../a11y/v3_phase6_a11y_surfaces.dart' show V3A11yCelebration, buildV3Phase6ScreenA11ySurfaces;
 import '../a11y/v3_phase7_a11y_surfaces.dart';
 import '../a11y/v3_phase8_a11y_surfaces.dart';
+import '../golden/golden_harness.dart' show loadV3GoldenAssets;
 import 'one_bar_harness.dart';
 
 /// Every file in lib/v3 that builds a bottom bar, and the pages it draws one
@@ -289,6 +290,8 @@ void main() {
       for (final entry in kBarPages.entries) {
         for (final page in entry.value) {
           testWidgets(page, (tester) async {
+            // Real fonts, so the selected place shows its label (V3.11a).
+            await loadV3GoldenAssets(tester);
             final s = _surfaceByPage()[page];
             expect(s, isNotNull, reason: '$page has no surface');
             final app = await pumpOneBarApp(
@@ -317,6 +320,11 @@ void main() {
                 reason: '$page pop: ${walk.pop}');
             expect(walk.swipe.every((c) => c == 1), isTrue,
                 reason: '$page swipe back: ${walk.swipe}');
+            // V3.11a: no bar label is underlined on any frame.
+            expect(walk.labelsChecked, greaterThan(0),
+                reason: '$page: no bar label was checked');
+            expect(walk.decorated, isEmpty,
+                reason: '$page: bar labels with a decoration');
           });
         }
       }
