@@ -16,7 +16,8 @@
 3. Edit the start date of a monthly salary, and a real delete for a monthly income (18, 20).
 4. Several Home photos: a carousel on Home, and a gallery page to add, remove and reorder (21).
 5. Papers become screenshot-proof (FLAG_SECURE), and an animated loader while a photo thumbnail decrypts (22).
-6. Hardening and the release `3.0.0-beta.3`.
+6. The Home page's idea of "today" never refreshes on a phone left open across days (found by V3.11b), fixed at the start of the hardening prompt.
+7. Hardening and the release `3.0.0-beta.3`.
 
 ## What exists today (read before you plan)
 - Version `3.0.0-beta.2+12`, schema v22 (`currentSchemaVersion` in `lib/sync/db/app_database.dart`, snapshots in `drift_schemas/`). Last commit of Phase 10 is `5c89b52`.
@@ -153,12 +154,14 @@ Compare after (rule 10): each of those screens against its frame with the pictur
 tool/check.sh exit 0. Commit: feat(v3): papers are screenshot-proof, and photo thumbnails load with a calm animation.
 ````
 
-## V3.11g — Phase 11 hardening
+## V3.11g — Home's idea of today, then Phase 11 hardening
 
 ````
 Do prompt V3.11g from product/PROMPTS-V3-PHASE11.md. Follow rules 1 to 11 at the top of product/PROMPTS-V3-PHASE0-1.md.
 
 Look first (rule 9): every screen changed in this phase next to its frame (the bottom bar mid-slide, the Income page and both Income edit sheets with the new rows, Home with 1 and several photos, the gallery page, the paper page, the loader states).
+
+0. First, one fix found by V3.11b (see "Found also" in build/reports/V3.11b.md). `homeClockNowProvider` (lib/v3/home/home_headline.dart, about line 618) reads `clock.now()` once and is never refreshed, so a phone left open across days keeps an old "today". It drives the month Home and Money open on, landed against expected, the default "new amount from", `paid_for_from` and the time stamp on edits, and it may be why the two phones sometimes show different months. Say in 5 to 8 lines what depends on it and your plan, then fix it so "today" is right whenever the app is in use: it refreshes when the date changes while the app is open (a timer to the next local midnight, not a poll) and when the app returns from the background, and never rebuilds the whole tree for it (only what reads the date). Edits and sync stamps use the real time at the moment of the edit, not a stale value. Tests with a fake clock: open across midnight; return from the background the next day; across a month end and a year end; a salary edit made after midnight is stamped with the new day; two phones one day apart agree after both refresh; nothing rebuilds when the date has not changed. The V3.10c "paid for" rule and every figure stay as they are. Commit this on its own first: fix(v3): home's idea of today refreshes. Then do the rest of this prompt.
 
 1. Compare every changed screen with its frame (rule 10). Fix every difference that is not a decision; list the rest in build/reports/V3.11g_compare.md.
 2. Accessibility: screen reader names and order on every new row, sheet and screen (Starts from, Delete this salary and its confirm, the carousel and its dots, the gallery, Move earlier and Move later, the loader and failed state); text at 200 percent and 320 by 568 on every changed screen; tap targets 44 by 44; Reduce Motion; no colour-only meaning. Add the new screens to the contrast and text-scale tests.
@@ -166,7 +169,7 @@ Look first (rule 9): every screen changed in this phase next to its frame (the b
 4. Data safety: a copy of a realistic v22 database (hundreds of spends, bills, loans, several monthly incomes with raises and Starts from dates, one that is hidden the way V3.11b found, SIPs, papers, Mood entries with photos, a Home photo) upgrades with nothing lost; after the repair every figure on Income, Money, Reports and Home is right and the hidden income is back; a start-date change and a complete delete each leave every other figure identical; a beta-2 phone and a beta-3 phone exchanging events (income edit, start date, delete, Home photo set, remove and order) do not crash and do not lose a spend, bill, loan, income or saving. Write nothing to the live Supabase project; list any new migration or function (there should be none) and say it is not applied.
 5. Performance: Home with 12 photos and the carousel running, the gallery with 12 thumbnails and a drag, the paper page with the secure flag, the Income page with a long history, on the V3.1g-fix benchmark; report frame times. If no device is safely available, say so plainly, run the desktop figure labelled as such, and never run flutter drive against Saba's phone without --keep-app-running (an uninstall would wipe his data). Check that the carousel's timer and the loader's animation are stopped when Home or the page is not visible (no work in the background).
 6. Run the whole test suite and fix what is red. Run the v2 tests: with the v3 flag off, v2 is untouched.
-tool/check.sh exit 0. Commit: test(v3): phase 11 hardening.
+tool/check.sh exit 0. Commit: test(v3): phase 11 hardening. (Two commits in this prompt: the clock fix first, then hardening.)
 ````
 
 ## V3.11h — Phase 11 release: beta 3
@@ -198,3 +201,4 @@ After Saba reviews beta 3: the invite link follow-ups (try it with a spare phone
 | 20 | Delete a monthly income completely | V3.11c |
 | 21 | Several Home photos: carousel and gallery | V3.11d, V3.11e |
 | 22 | Papers screenshot-proof; animated loader on thumbnails | V3.11f |
+| found in V3.11b | Home's idea of "today" never refreshes | V3.11g (first step) |
