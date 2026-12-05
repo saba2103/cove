@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
@@ -8,14 +9,18 @@ import '../../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../shell/v3_nav.dart';
 import '../../spends/spend_maths.dart';
+import '../../spends/category_edits.dart';
 import '../../spends/spend_providers.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../time/sheets/time_sheet_widgets.dart' show V3TimeSwitch;
 import '../../widgets/v3_widgets.dart';
+import 'v3_category_edit_sheets.dart';
 import 'v3_profile_pages.dart' show V3SettingsPageShell;
 
 // `V3.9g`, PROPOSED (l01). Every string here is NO-FRAME (Ancy confirms).
+// `V3.10g`, PROPOSED: the pencil on each row after the eight (rename,
+// remove) and the named screen-reader actions. NO-FRAME.
 
 /// Words on the Categories page and the New category sheet.
 abstract final class V3CategoriesCopy {
@@ -41,6 +46,31 @@ abstract final class V3CategoriesCopy {
   static String sub(int n, bool hidden) =>
       hidden ? '${count(n)} · Hidden' : count(n);
   static String added(String name) => '$name added';
+
+  // `V3.10g`, PROPOSED: remove and rename (NO-FRAME, Ancy confirms).
+  static const String rename = 'Rename';
+  static const String remove = 'Remove';
+  static const String renameTitle = 'Rename category';
+  static const String save = 'Save';
+  static const String moveTitle = 'Where should these go?';
+  static const String moveCaps = 'MOVE TO';
+  static const String moveButton = 'Move and remove';
+  static const String cancel = 'Cancel';
+  static const String budgetGoes = 'Its budget goes with it.';
+  static String bills(int n) => n == 1 ? '1 bill' : '$n bills';
+  static String usageLine(String name, int spends, int billCount) {
+    final parts = [
+      if (spends > 0) count(spends),
+      if (billCount > 0) bills(billCount),
+    ];
+    return '$name has ${parts.join(' and ')}.';
+  }
+
+  static String removed(String name) => '$name removed';
+  static String renamed(String name) => 'Renamed to $name';
+  static String renameAction(String name) => 'Rename $name';
+  static String removeAction(String name) => 'Remove $name';
+  static String editButton(String name) => 'Rename or remove $name';
   static String hiddenToast(String name) => '$name hidden';
   static String shownToast(String name) => '$name shown';
 }
@@ -58,6 +88,8 @@ class V3CategoriesPage extends ConsumerWidget {
       ValueKey('v3_categories_up_${label.toLowerCase()}');
   static ValueKey<String> downKey(String label) =>
       ValueKey('v3_categories_down_${label.toLowerCase()}');
+  static ValueKey<String> editKey(String label) =>
+      ValueKey('v3_categories_edit_${label.toLowerCase()}');
 
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
@@ -86,6 +118,71 @@ class V3CategoriesPage extends ConsumerWidget {
         onUndo: () => unawaited(notifier.setHidden(c.label, !hide)),
       ),
     );
+  }
+
+  Future<void> _rename(
+    BuildContext context,
+    WidgetRef ref,
+    V3SpendCategoryOption c,
+  ) async {
+    final toast = V3ToastHost.maybeOf(context);
+    final to = await V3RenameCategorySheet.show(
+      context,
+      label: c.label,
+      existing: [for (final o in ref.read(v3CategoriesProvider)) o.label],
+    );
+    if (to == null) return;
+    final undo = await ref.read(v3CategoryEditorProvider).rename(c.label, to);
+    if (undo == null) return;
+    toast?.show(
+      CoveToastEntry(
+        message: V3CategoriesCopy.renamed(to),
+        undoLabel: 'Undo',
+        onUndo: () => unawaited(undo.undo()),
+      ),
+    );
+  }
+
+  Future<void> _remove(
+    BuildContext context,
+    WidgetRef ref,
+    V3SpendCategoryOption c,
+  ) async {
+    final toast = V3ToastHost.maybeOf(context);
+    final editor = ref.read(v3CategoryEditorProvider);
+    final usage = await editor.usage(c.label);
+    String? to;
+    if (usage.hasRecords) {
+      if (!context.mounted) return;
+      to = await V3MoveCategorySheet.show(
+        context,
+        label: c.label,
+        usage: usage,
+        options: ref.read(v3PickerCategoriesProvider),
+      );
+      if (to == null) return;
+    }
+    final undo = await editor.remove(c.label, moveTo: to);
+    toast?.show(
+      CoveToastEntry(
+        message: V3CategoriesCopy.removed(c.label),
+        undoLabel: 'Undo',
+        onUndo: () => unawaited(undo.undo()),
+      ),
+    );
+  }
+
+  Future<void> _actions(
+    BuildContext context,
+    WidgetRef ref,
+    V3SpendCategoryOption c,
+  ) async {
+    final action = await V3CategoryActionsSheet.show(context, c.label);
+    if (action == null || !context.mounted) return;
+    await switch (action) {
+      V3CategoryAction.rename => _rename(context, ref, c),
+      V3CategoryAction.remove => _remove(context, ref, c),
+    };
   }
 
   void _move(WidgetRef ref, List<String> others, int from, int to) {
@@ -145,6 +242,18 @@ class V3CategoriesPage extends ConsumerWidget {
       ],
     ),
     showSeparator: !last,
+    customSemanticsActions: c.isCanonicalV3
+        ? null
+        : {
+            CustomSemanticsAction(
+              label: V3CategoriesCopy.renameAction(c.label),
+            ): () =>
+                unawaited(_rename(context, ref, c)),
+            CustomSemanticsAction(
+              label: V3CategoriesCopy.removeAction(c.label),
+            ): () =>
+                unawaited(_remove(context, ref, c)),
+          },
     semanticLabel:
         '${c.label}, ${V3CategoriesCopy.sub(c.spendCount, c.hidden)}, '
         '${c.hidden ? 'hidden' : 'shown'}',
@@ -199,6 +308,12 @@ class V3CategoriesPage extends ConsumerWidget {
                     onTap: i == others.length - 1
                         ? null
                         : () => _move(ref, otherLabels, i, i + 1),
+                  ),
+                  _arrow(
+                    key: editKey(others[i].label),
+                    icon: V3IconKey.edit,
+                    label: V3CategoriesCopy.editButton(others[i].label),
+                    onTap: () => unawaited(_actions(context, ref, others[i])),
                   ),
                 ],
               ),

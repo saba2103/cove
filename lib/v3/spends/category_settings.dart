@@ -63,6 +63,39 @@ class V3CategorySettings {
     order: order ?? this.order,
   );
 
+  /// These choices with [label] renamed to [to] (`V3.10g`): its colour,
+  /// hidden flag and place in the order carry over.
+  V3CategorySettings renamed(String label, String to) {
+    final from = v3CategoryKey(label);
+    final next = v3CategoryKey(to);
+    return V3CategorySettings(
+      custom: [
+        for (final c in custom)
+          v3CategoryKey(c.name) == from
+              ? V3CustomCategory(name: to, swatch: c.swatch)
+              : c,
+      ],
+      hidden: {for (final h in hidden) h == from ? next : h},
+      order: [for (final o in order) o == from ? next : o],
+    );
+  }
+
+  /// These choices with [label] gone (`V3.10g`, remove).
+  V3CategorySettings without(String label) {
+    final key = v3CategoryKey(label);
+    return V3CategorySettings(
+      custom: [
+        for (final c in custom)
+          if (v3CategoryKey(c.name) != key) c,
+      ],
+      hidden: {...hidden}..remove(key),
+      order: [
+        for (final o in order)
+          if (o != key) o,
+      ],
+    );
+  }
+
   String encode() => jsonEncode({
     'custom': [for (final c in custom) c.toJson()],
     'hidden': hidden.toList(),
@@ -185,6 +218,9 @@ class V3CategorySettingsNotifier extends Notifier<V3CategorySettings> {
     );
     return true;
   }
+
+  /// Puts back a whole set of choices (`V3.10g`: remove, rename, Undo).
+  Future<void> replace(V3CategorySettings next) => _set(next);
 
   Future<void> setHidden(String label, bool hidden) {
     final key = v3CategoryKey(label);

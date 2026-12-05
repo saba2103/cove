@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shell/v3_shell_flag.dart';
+import '../../widgets/v3_widgets.dart' show CoveToastEntry, V3ToastHost;
 import 'v3_profile_sheets.dart' show V3ProfileConfirmSheet;
 
 /// The way back to v2 (`V3.9f`, PROPOSED d25).
@@ -24,14 +25,50 @@ class V3OldCoveSwitch {
   ];
   static const String confirmLabel = 'Use the old Cove';
 
+  /// `V3.10g` (finding 11), NO-FRAME: from this tap on, a quiet toast says
+  /// how many taps are left (Ancy confirms the words).
+  static const int countFrom = 3;
+
+  /// The count starts again after this long without a tap.
+  static const Duration resetAfter = Duration(seconds: 3);
+
+  static String left(int n) => n == 1
+      ? '1 more tap to use the old Cove'
+      : '$n more taps to use the old Cove';
+
   int _taps = 0;
+  Timer? _reset;
+  CoveToastEntry? _shown;
 
   /// Pass to `ChangelogScreen(onVersionTap: ...)`.
   void tap(BuildContext context) {
     _taps++;
-    if (_taps < tapsNeeded) return;
-    _taps = 0;
-    unawaited(confirm(context));
+    _reset?.cancel();
+    final toast = V3ToastHost.maybeOf(context);
+    void hide() {
+      if (toast != null && toast.mounted && toast.activeToast == _shown) {
+        toast.dismiss();
+      }
+    }
+
+    if (_taps >= tapsNeeded) {
+      _taps = 0;
+      hide();
+      unawaited(confirm(context));
+      return;
+    }
+    _reset = Timer(resetAfter, () {
+      _taps = 0;
+      hide();
+    });
+    if (_taps < countFrom) return;
+    // Not announced: the switch stays hidden from a screen reader.
+    _shown = CoveToastEntry(
+      message: left(tapsNeeded - _taps),
+      duration: resetAfter,
+      announce: false,
+    );
+    toast?.show(_shown!);
   }
 
   /// Asks once; on yes, back to the first screen and the flag goes off.

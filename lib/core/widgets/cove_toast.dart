@@ -17,12 +17,16 @@ class CoveToastEntry {
   /// its Undo for 5 seconds, `V3.7c`). Accessible navigation still extends it.
   final Duration? duration;
 
+  /// `false` keeps a screen reader quiet (`V3.10g`: the hidden tap counter).
+  final bool announce;
+
   const CoveToastEntry({
     required this.message,
     this.undoLabel = 'Undo',
     this.onUndo,
     this.onMessageTap,
     this.duration,
+    this.announce = true,
   });
 }
 

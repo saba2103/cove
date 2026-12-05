@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-beta.2] — Unreleased (Phase 10: review fixes after beta 1)
 
 ### Fixed
+- **Phase 10 (`V3.10g`): remove and rename categories, tap counter (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - On Categories, each category after the eight has a pencil: Rename or Remove. The eight stay hide-only. Hidden categories can be renamed and removed too. A screen reader gets "Rename <name>" and "Remove <name>" on the row.
+    - Rename: a small sheet with the name. A blank name or one another category has (case and spaces ignored) is refused with "That category already exists". Spends, bills, budgets, filters and Export follow the new name on both phones; Undo puts the old name back everywhere.
+    - Remove: a category with no spends or bills goes at once with its budget amounts, with Undo. One with spends or bills asks "Where should these go?" with the counts and the other categories; "Move and remove" moves them (date, amount and who paid unchanged) and one Undo puts everything back. The budget amount is not added to the destination.
+    - About: from the third tap on the version tag a quiet toast counts down ("4 more taps to use the old Cove"), in place, and resets after a pause; the seventh tap asks as before.
+    - NO-FRAME: the pencil, the actions sheet, the Rename sheet, "Where should these go?", the toasts and the counter. Wording for Ancy.
+  - *Under the Hood*:
+    - `V3CategoryEditor` (`lib/v3/spends/category_edits.dart`): usage counts, remove (with move), rename, Undo. Records are rewritten in one Drift transaction through `ExpenseController.setExpenseCategory` and `CommitmentsController.setCommitmentCategory` (new, existing event types) and `BudgetMonthsController.setMonthBudget`. No new event type, no migration. Lists on this phone: `V3CategorySettings.renamed/without`, `replace`, and `replaceAll` on the v2, bill and subscription custom lists.
+    - `V3Row.customSemanticsActions`; `CoveToastEntry.announce` / `V3Toast.announce` (a quiet toast); `V3OldCoveSwitch` counter (`countFrom` 3, `resetAfter` 3 s); About gets its own `V3ToastHost`.
+    - Tests: `test/v3/v3_category_edit_test.dart` (real databases, two phones through the real sync engine, v21 receiver, pickers), `test/v3/v3_category_edit_page_test.dart`, the tap counter group in `test/v3/v3_way_back_test.dart`. Goldens `v3_category_rename_sheet`, `v3_category_move_sheet` (393 and 320, 1x and 2x); `v3_categories` updated.
+
 - **Phase 10 (`V3.10f`): photo previews for Mood and papers (`Dec 5, 2026`)**:
   - *Outcome*:
     - Tapping the photo on a Mood entry opens it full screen on ink: fitted, pinch or double tap to zoom, drag to pan, Close at the top left, swipe down or Back to close. No share button. The screen reader says "Photo, full screen" and "Close". A photo stays on the phone it was added on, so on the other phone there is still nothing to open.

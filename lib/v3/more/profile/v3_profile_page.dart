@@ -187,8 +187,12 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
         V3NotificationsPage(onSelectNavPlace: nav),
       ),
       V3ProfileRow.currency => CurrencySelectorSheet.show(context),
+      // `V3.10g`: its own toast host, so the tap counter always shows.
       V3ProfileRow.about => _push(
-        ChangelogScreen(onVersionTap: V3OldCoveSwitch().tap),
+        V3ToastHost(
+          aboveNavBar: widget.hasBottomNav,
+          child: ChangelogScreen(onVersionTap: V3OldCoveSwitch().tap),
+        ),
       ),
       V3ProfileRow.roadmap => _push(const RoadmapScreen()),
       V3ProfileRow.howPrivate => _push(const AboutCoveScreen()),

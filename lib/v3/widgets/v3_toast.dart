@@ -30,6 +30,9 @@ class V3Toast extends StatefulWidget {
   final VoidCallback? onMessageTap;
   final ValueChanged<bool>? onFocusChanged;
 
+  /// `false`: drawn, never announced (`V3.10g` tap counter).
+  final bool announce;
+
   const V3Toast({
     super.key,
     required this.message,
@@ -37,6 +40,7 @@ class V3Toast extends StatefulWidget {
     this.onUndo,
     this.onMessageTap,
     this.onFocusChanged,
+    this.announce = true,
   });
 
   /// Resolves auto-dismiss duration: pauses (`null`) while Undo is focused,
@@ -171,6 +175,11 @@ class _V3ToastState extends State<V3Toast> {
       ],
     );
 
+    if (!widget.announce) {
+      return ExcludeSemantics(
+        child: Material(type: MaterialType.transparency, child: stack),
+      );
+    }
     return Semantics(
       container: true,
       liveRegion: true,
@@ -371,6 +380,7 @@ class V3ToastHostState extends State<V3ToastHost> {
                             cb();
                           },
                     onFocusChanged: _handleFocusChanged,
+                    announce: entry.announce,
                   ),
                 ),
               ),

@@ -327,6 +327,123 @@ void main() {
     });
   });
 
+  group('the tap counter (V3.10g, finding 11)', () {
+    Future<void> openAbout(WidgetTester tester) async {
+      await _pumpProfile(tester);
+      await tester.tap(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.about)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapOnce(WidgetTester tester) async {
+      await tester.tap(find.byKey(ChangelogScreen.versionKey));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('quiet for two taps, then counts down in place, one toast, '
+        'and the seventh opens the confirm', (tester) async {
+      await openAbout(tester);
+      await tapOnce(tester);
+      await tapOnce(tester);
+      expect(find.byType(V3Toast), findsNothing);
+      for (final left in [4, 3, 2]) {
+        await tapOnce(tester);
+        expect(find.byType(V3Toast), findsOneWidget);
+        expect(find.text('$left more taps to use the old Cove'), findsOneWidget);
+      }
+      await tapOnce(tester);
+      expect(find.byType(V3Toast), findsOneWidget);
+      expect(find.text('1 more tap to use the old Cove'), findsOneWidget);
+      expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsNothing);
+      await tapOnce(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(V3Toast), findsNothing);
+      expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsOneWidget);
+      await tester.tap(find.byKey(V3ProfileConfirmSheet.keepKey));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the count starts again after a pause', (tester) async {
+      await openAbout(tester);
+      for (var i = 0; i < 5; i++) {
+        await tapOnce(tester);
+      }
+      expect(find.text('2 more taps to use the old Cove'), findsOneWidget);
+      await tester.pump(V3OldCoveSwitch.resetAfter);
+      await tester.pumpAndSettle();
+      expect(find.byType(V3Toast), findsNothing);
+      // Two more taps would have opened it; after the pause they are quiet.
+      await tapOnce(tester);
+      await tapOnce(tester);
+      expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsNothing);
+      expect(find.byType(V3Toast), findsNothing);
+      await tapOnce(tester);
+      expect(find.text('4 more taps to use the old Cove'), findsOneWidget);
+      await tester.pump(V3OldCoveSwitch.resetAfter);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a screen reader hears nothing before the confirm', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await openAbout(tester);
+      for (var i = 0; i < 4; i++) {
+        await tapOnce(tester);
+      }
+      expect(find.byType(V3Toast), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('more tap')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(V3Toast),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.liveRegion ?? false),
+          ),
+        ),
+        findsNothing,
+      );
+      await tester.pump(V3OldCoveSwitch.resetAfter);
+      await tester.pumpAndSettle();
+      handle.dispose();
+    });
+
+    testWidgets('200 percent text and Reduce Motion: the toast fits, no '
+        'motion', (tester) async {
+      await loadV3GoldenAssets(tester);
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: profileOverrides(),
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 568),
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: CoveTheme.lightTheme,
+              home: Builder(
+                builder: (context) => V3ToastHost(
+                  child: ChangelogScreen(onVersionTap: V3OldCoveSwitch().tap),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tapOnce(tester);
+      }
+      expect(find.text('4 more taps to use the old Cove'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The toast has no animation: one frame shows it in place.
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pump(V3OldCoveSwitch.resetAfter);
+      await tester.pumpAndSettle();
+    });
+  });
+
   test('a v21 database written by v3 opens in v2 with every list, spend, '
       'bill, habit and paper, and back in v3 nothing is lost', () async {
     final dir = await Directory.systemTemp.createTemp('cove_v39f_');

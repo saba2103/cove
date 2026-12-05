@@ -1024,6 +1024,14 @@ class CustomBillCategoriesNotifier extends Notifier<List<String>> {
     } catch (_) {}
   }
 
+  /// Replaces the whole list (`V3.10g`: category remove, rename, Undo).
+  Future<void> replaceAll(List<String> next) async {
+    state = List<String>.unmodifiable(next);
+    try {
+      await storage.write(key: storageKey, value: jsonEncode(next));
+    } catch (_) {}
+  }
+
   Future<String> addCategory(String rawCategory) async {
     final clean = rawCategory.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (clean.isEmpty) return kCanonicalBillCategories.first;
@@ -1065,6 +1073,14 @@ class CustomSubscriptionCategoriesNotifier extends Notifier<List<String>> {
           );
         }
       }
+    } catch (_) {}
+  }
+
+  /// Replaces the whole list (`V3.10g`: category remove, rename, Undo).
+  Future<void> replaceAll(List<String> next) async {
+    state = List<String>.unmodifiable(next);
+    try {
+      await storage.write(key: storageKey, value: jsonEncode(next));
     } catch (_) {}
   }
 
@@ -1320,6 +1336,26 @@ class CommitmentsController {
       );
     }
     return candidate;
+  }
+
+  /// Files a bill or subscription under [category] (`V3.10g`: a category
+  /// removed or renamed on the Categories page). Only the category changes;
+  /// a shared one travels as an ordinary `subscription_updated`.
+  Future<void> setCommitmentCategory({
+    required String id,
+    required String? category,
+  }) async {
+    final existing = await _db.getSubscriptionById(id);
+    if (existing == null || existing.category == category) return;
+    await _applySubscriptionWrite(
+      previous: existing,
+      next: existing.copyWith(category: Value(category)),
+      updatedAtUtc: _monotonicTimestampAfter(
+        existing.createdAt,
+        subscriptionId: id,
+      ),
+      actorId: _resolveActorId(),
+    );
   }
 
   Future<void> _emitAndEnsureApplied({

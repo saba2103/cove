@@ -259,3 +259,11 @@
    - **Omitted Illustration Slot**: The `200×200dp` illustration slot (`486:15445`, centred above `"BUDGET HELD · <MONTH>"` in `V3Colors.goodTextOnBg` `4.61:1` on `bg`) is omitted until final artwork lands (`Decision #3`).
 
 
+
+## Remove and rename a category (`V3.10g`, PROPOSED, accepted by Saba)
+
+- **Storage.** Every record keeps its category as text: spends in `local_expenses.category` (with an optional ` • note`), bills and subscriptions in `local_subscriptions.category`, budgets as the keys of `local_budget_months.category_json`. Income uses its own kinds (Salary and so on), not this list, so it is not touched. The list itself (custom names, colours, hidden, order) stays on this phone (`V3.9g`).
+- **Sync.** A remove, a move and a rename rewrite each record through the event it already has (`expense_updated`, `subscription_updated`, `budget_month_updated`). No new event type and no migration, so a v21 phone applies them as ordinary edits. A private spend or bill is rewritten on this phone only. The other phone's own list is not changed; its records follow.
+- **One transaction.** `V3CategoryEditor` (`lib/v3/spends/category_edits.dart`) writes every record and outbox event in one Drift transaction, then updates the lists on this phone. Undo writes the old text back the same way (budget rows stamped a second later, so last-write-wins keeps them).
+- **Rules.** The eight are hide-only. A name that matches another category, ignoring case and spaces, or any of the eight, is refused. A category with spends or bills asks "Where should these go?"; its budget amounts are removed and **not** added to the destination's budget (a choice for Saba). Loans never move. A spend category with the same name as a bill chip (Shopping) never moves the bill.
+- **Tap counter (finding 11).** From the third tap on the About version tag a quiet toast counts down ("4 more taps to use the old Cove", "1 more tap ..."); it replaces itself in place, is never announced, and the count starts again after 3 s without a tap. `CoveToastEntry.announce: false` drives the quiet toast.

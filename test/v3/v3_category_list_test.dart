@@ -103,6 +103,8 @@ void main() {
         'lib/v3/spends/spend_maths.dart',
         'lib/v3/spends/spend_providers.dart',
         'lib/v3/spends/category_settings.dart',
+        // V3.10g: remove and rename edit the v2 custom list (no list built).
+        'lib/v3/spends/category_edits.dart',
         'lib/v3/spends/spend_fixtures.dart',
         'lib/v3/money/money_fixtures.dart',
         // The colour palette (not a category list).

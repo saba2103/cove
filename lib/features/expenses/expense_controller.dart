@@ -552,6 +552,63 @@ class ExpenseController {
     }
   }
 
+  /// Moves a spend to [rawCategory] (the stored text, a ` • note` suffix
+  /// included) without touching its date, amount, who paid or account
+  /// (`V3.10g`). A private spend is written on this phone only; any other
+  /// spend travels as an ordinary `expense_updated` a v21 phone already reads.
+  Future<void> setExpenseCategory({
+    required String id,
+    required String? rawCategory,
+  }) async {
+    final existing = await _db.getExpenseById(id);
+    if (existing == null || existing.category == rawCategory) return;
+    final visibility =
+        ExpenseVisibilityExtension.fromSplitRatio(existing.splitRatio);
+    if (visibility == ExpenseVisibility.privateToMe) {
+      await (_db.update(_db.localExpenses)..where((t) => t.id.equals(id)))
+          .write(LocalExpensesCompanion(category: Value(rawCategory)));
+      return;
+    }
+    final homeId = existing.homeId;
+    final userId = _currentUser?.id ?? 'local_user';
+    final cleanCat =
+        rawCategory == null ? null : cleanExpenseCategoryName(rawCategory);
+    final note = extractExpenseNotes(rawCategory);
+    final payload = <String, dynamic>{
+      'id': existing.id,
+      'home_id': homeId,
+      'title': existing.title,
+      'amount': existing.amount,
+      'currency': existing.currency,
+      'expense_date': existing.expenseDate.toIso8601String(),
+      'paid_by': existing.paidBy,
+      'split_ratio': existing.splitRatio,
+      'created_by': userId,
+      'is_transfer': existing.isTransfer,
+      if (cleanCat != null && cleanCat.isNotEmpty) 'category': cleanCat,
+      if (note != null && note.isNotEmpty) 'notes': note,
+      if (existing.paymentMethod != null &&
+          existing.paymentMethod!.trim().isNotEmpty)
+        'payment_method': existing.paymentMethod!.trim(),
+      'account_ref': ?existing.accountRef,
+      'visibility': visibility.wireName,
+    };
+    await ref.read(coveEmitActionProvider)(
+      eventType: 'expense_updated',
+      targetHomeId: homeId,
+      payload: payload,
+    );
+    if ((await _db.getExpenseById(id))?.category != rawCategory) {
+      await ref.read(localStateStoreProvider).applyEvent(
+            homeId: homeId,
+            eventType: 'expense_updated',
+            payload: payload,
+            timestamp: clock.now().toUtc(),
+            authorId: userId,
+          );
+    }
+  }
+
   /// Renames a category across all expenses in the active home, updates custom categories,
   /// and syncs the changes to the partner.
   Future<int> renameCategory(String oldCategory, String newCategory) async {
@@ -676,6 +733,12 @@ class CustomCategoriesNotifier extends Notifier<List<String>> {
     final updated = [...state, cat];
     state = updated;
     await _save(updated);
+  }
+
+  /// Replaces the whole list (`V3.10g`: remove, rename and their Undo).
+  Future<void> replaceAll(List<String> next) async {
+    state = List<String>.of(next);
+    await _save(state);
   }
 
   Future<void> renameCategory(String oldName, String newName) async {

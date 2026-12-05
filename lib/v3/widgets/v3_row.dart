@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
@@ -28,6 +29,9 @@ class V3Row extends StatelessWidget {
   final String? semanticLabel;
   final bool excludeSemanticsWhenLabeled;
 
+  /// Named screen-reader actions on the row (`V3.10g`: "Rename Books").
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
+
   const V3Row({
     super.key,
     required this.title,
@@ -44,6 +48,7 @@ class V3Row extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.excludeSemanticsWhenLabeled = false,
+    this.customSemanticsActions,
   }) : assert(
           leadingIcon == null || leading == null,
           'Pass either leadingIcon (for the 40dp icon plate) or leading, not both.',
@@ -174,6 +179,7 @@ class V3Row extends StatelessWidget {
       button: true,
       enabled: true,
       onTap: mergeExclusive ? onTap : null,
+      customSemanticsActions: customSemanticsActions,
       label: semanticLabel,
       excludeSemantics: mergeExclusive,
       child: GestureDetector(
