@@ -536,3 +536,102 @@ String? formatIncomeEditHiddenLine({
   }
   return '$joined would no longer count, so this can’t be saved.';
 }
+
+/// `V3.11c`: budget months as words. One month `"May"`, two `"May and June"`,
+/// three or more in a row `"May to August"`. A month outside
+/// [referenceYear] carries its year (`"November 2025"`).
+String formatIncomeMonthList(List<String> months, {required int referenceYear}) {
+  String name(String m) {
+    final p = parseIncomeMonthKey(m);
+    final n = fullSpendMonthName(p.month);
+    return p.year == referenceYear ? n : '$n ${p.year}';
+  }
+
+  if (months.isEmpty) return '';
+  if (months.length == 1) return name(months.first);
+  if (months.length == 2) return '${name(months[0])} and ${name(months[1])}';
+  var contiguous = true;
+  for (var i = 1; i < months.length; i++) {
+    if (shiftIncomeMonthKey(months[i - 1], 1) != months[i]) contiguous = false;
+  }
+  if (contiguous) return '${name(months.first)} to ${name(months.last)}';
+  return '${months.sublist(0, months.length - 1).map(name).join(', ')} '
+      'and ${name(months.last)}';
+}
+
+/// `V3.11c` (finding 18, PROPOSED wording for Ancy): the line under
+/// `"Starts"` on Edit salary saying which months a new start date changes.
+/// - `"May and June will no longer count."`
+/// - `"April will start to count at ₹85K."`
+/// - `"No month changes."` when the months that count stay the same.
+String formatIncomeStartChangeLine(
+  IncomeStartChange change, {
+  required int referenceYear,
+}) {
+  if (change.isEmpty) return 'No month changes.';
+  final parts = <String>[];
+  if (change.addedMonths.isNotEmpty) {
+    final names =
+        formatIncomeMonthList(change.addedMonths, referenceYear: referenceYear);
+    final amt = change.addedAmount;
+    parts.add(
+      amt != null && amt > 0
+          ? '$names will start to count at '
+              '${formatCoveAmount(amt, compact: true, symbol: '₹')}.'
+          : '$names will start to count.',
+    );
+  }
+  if (change.removedMonths.isNotEmpty) {
+    final names = formatIncomeMonthList(
+      change.removedMonths,
+      referenceYear: referenceYear,
+    );
+    parts.add('$names will no longer count.');
+  }
+  return parts.join(' ');
+}
+
+/// `V3.11c` (PROPOSED wording for Ancy): the line when the picked start is
+/// on or after the day the income stopped. Save stays off.
+String formatIncomeStartAfterStopLine({
+  required String stoppedOn,
+  required int referenceYear,
+}) {
+  final d = parseIncomeDateKey(stoppedOn);
+  return 'It stopped on ${formatIncomeDayMon(d, referenceYear: referenceYear)}, '
+      'so it has to start before that.';
+}
+
+/// `V3.11c` (rule 6, PROPOSED wording for Ancy): the body of the confirm
+/// shown before a start-date change removes marked months.
+String formatIncomeStartMarksConfirmBody(
+  List<LocalIncomeReceipt> receipts, {
+  required LocalIncome income,
+  required int referenceYear,
+}) {
+  final months = <String>{
+    for (final r in receipts)
+      incomeCountsForMonth(income: income, creditMonth: r.month),
+  }.toList()
+    ..sort();
+  final names = formatIncomeMonthList(months, referenceYear: referenceYear);
+  final verb = months.length == 1 ? 'has a mark' : 'have marks';
+  return '$names $verb that will be removed with the month. '
+      'You can undo right after.';
+}
+
+/// `V3.11c` (finding 20): `"salary"` for a salary, `"income"` otherwise.
+String incomeDeleteNoun(LocalIncome income) =>
+    income.category.trim().toLowerCase() ==
+            V3IncomeCategory.salary.label.toLowerCase()
+        ? 'salary'
+        : 'income';
+
+/// `V3.11c` (rule 6, PROPOSED wording for Ancy): the body of the confirm
+/// before a monthly income is deleted completely.
+String formatDeleteMonthlyIncomeBody(LocalIncome income) {
+  final name = income.name.trim().isNotEmpty ? income.name.trim() : 'It';
+  return '$name and all its past records go from Money, reports and both '
+      'phones. The months it counted in will change. '
+      'You can undo right after.';
+}

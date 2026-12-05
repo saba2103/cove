@@ -1610,10 +1610,14 @@ class LocalStateStoreImpl implements LocalStateStore {
           final incomeTombId = incomeTombstoneId(incId);
           final existingIncTomb = await db.getTombstone(incomeTombId);
           if (existingIncTomb != null) {
-            if (isIncomeBlockedByTombstone(
-              tombstoneDeletedAt: existingIncTomb.deletedAt,
-              incomingUpdatedAt: updatedAt,
-            )) {
+            // V3.11c: the tombstone wins. Only a restore (`income_created`,
+            // sent by Undo) written at or after the delete brings an income
+            // back; an edit never does, however late its stamp.
+            if (eventType != 'income_created' ||
+                isIncomeBlockedByTombstone(
+                  tombstoneDeletedAt: existingIncTomb.deletedAt,
+                  incomingUpdatedAt: updatedAt,
+                )) {
               break;
             }
             await db.clearTombstone(incomeTombId);
@@ -1939,14 +1943,8 @@ class LocalStateStoreImpl implements LocalStateStore {
                       ?.toUtc() ??
                   timestamp.toUtc();
 
-          final existingInc = await db.getIncome(incId);
-          if (!shouldIncomeDeleteApply(
-            existingUpdatedAt: existingInc?.updatedAt,
-            incomingDeletedAt: deletedAt,
-          )) {
-            break;
-          }
-
+          // V3.11c: a delete always applies (the tombstone wins over any
+          // edit, newer or not), so both phones end without the income.
           final incTombId = incomeTombstoneId(incId);
           final existingTomb = await db.getTombstone(incTombId);
           final effectiveDeletedAt = (existingTomb != null &&
@@ -2038,12 +2036,9 @@ class LocalStateStoreImpl implements LocalStateStore {
                   ? (payload['marked_by'] as String).trim()
                   : authorId;
 
+          // V3.11c: no mark for a deleted income (the tombstone wins).
           final parentTomb = await db.getTombstone(incomeTombstoneId(incId));
-          if (parentTomb != null &&
-              isIncomeBlockedByTombstone(
-                tombstoneDeletedAt: parentTomb.deletedAt,
-                incomingUpdatedAt: updatedAt,
-              )) {
+          if (parentTomb != null) {
             break;
           }
 

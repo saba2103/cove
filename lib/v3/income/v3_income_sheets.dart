@@ -1167,6 +1167,15 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
   static const ValueKey<String> stopButtonKey =
       ValueKey<String>('v3_edit_salary_stop_button');
 
+  /// `V3.11c`: the start date row, the line under it, and the complete
+  /// delete under `"Stop this salary"`.
+  static const ValueKey<String> startsRowKey =
+      ValueKey<String>('v3_edit_salary_starts_row');
+  static const ValueKey<String> startChangeLineKey =
+      ValueKey<String>('v3_edit_salary_start_change_line');
+  static const ValueKey<String> deleteButtonKey =
+      ValueKey<String>('v3_edit_salary_delete_button');
+
   static ValueKey<String> whoseChipKey(V3IncomeWhose whose) =>
       ValueKey<String>('v3_edit_salary_whose_${whose.name}');
 
@@ -1260,6 +1269,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
   String? _initialAccountRef;
   V3IncomeWhose? _whoseOverride;
   DateTime? _customNewAmountFrom;
+  DateTime? _customStartsOn;
   late IncomeVisibility _visibility;
   late String _noteDraft;
 
@@ -1331,12 +1341,70 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
   bool get _canSave =>
       !_saving && _hasPositiveAmount && isValidIncomeDayOfMonth(_dayOfMonth);
 
-  /// `V3.11b`: the calendar months this edit would hide, read from the same
-  /// rows [IncomeController.editMonthlyIncome] would write.
-  List<String> _previewHiddenMonths(DateTime today) {
-    if (!isValidIncomeDayOfMonth(_dayOfMonth)) return const <String>[];
+  /// `V3.11c`: the start date this sheet would save.
+  String? get _nextStartsOn => _customStartsOn != null
+      ? formatIncomeDateKey(incomeCalendarDateUtc(_customStartsOn!))
+      : widget.income.startsOn;
+
+  bool get _startChanged => _nextStartsOn != widget.income.startsOn;
+
+  DateTime _effectiveStartsOn(DateTime today) {
+    final key = _nextStartsOn;
+    if (key != null && isValidIncomeDateKey(key)) {
+      return parseIncomeDateKey(key);
+    }
+    return incomeCalendarDateUtc(today);
+  }
+
+  /// `true` when the picked start is on or after the day it stopped.
+  bool get _startAfterStop {
+    final stopped = widget.income.stoppedOn;
+    final next = _nextStartsOn;
+    return _startChanged &&
+        stopped != null &&
+        next != null &&
+        isValidIncomeDateKey(stopped) &&
+        next.compareTo(stopped) >= 0;
+  }
+
+  /// The amount rows before the edit, plus the start row a moved start needs
+  /// (as [IncomeController.editMonthlyIncome] writes it).
+  List<LocalIncomeAmount> get _baseAmounts {
+    final next = _nextStartsOn;
+    final startRow = _startChanged && next != null
+        ? monthlyIncomeStartRowFor(
+            incomeId: widget.income.id,
+            startsOn: next,
+            amounts: widget.existingAmounts,
+          )
+        : null;
+    return <LocalIncomeAmount>[...widget.existingAmounts, ?startRow];
+  }
+
+  LocalIncome get _incomeWithNextStart =>
+      widget.income.copyWith(startsOn: Value(_nextStartsOn));
+
+  /// `V3.11c`: which months the new start date changes, and the marks that
+  /// would go with them.
+  IncomeStartChange _previewStartChange(
+    DateTime today,
+    Iterable<LocalIncomeReceipt> receipts,
+  ) {
+    if (!_startChanged || _startAfterStop) return const IncomeStartChange();
+    return describeMonthlyIncomeStartChange(
+      before: widget.income,
+      amountsBefore: widget.existingAmounts,
+      after: _incomeWithNextStart.copyWith(dayOfMonth: Value(_dayOfMonth)),
+      amountsAfter: _amountsAfter(today),
+      receipts: receipts,
+    );
+  }
+
+  /// The rows the edit would leave (start row and the new amount row).
+  List<LocalIncomeAmount> _amountsAfter(DateTime today) {
+    final base = _baseAmounts;
     final fromKey = formatIncomeDateKey(_effectiveNewAmountFrom(today));
-    final amountsAfter = <LocalIncomeAmount>[...widget.existingAmounts];
+    final amountsAfter = <LocalIncomeAmount>[...base];
     if (_hasPositiveAmount) {
       LocalIncomeAmount? current;
       for (final row in widget.existingAmounts) {
@@ -1359,11 +1427,21 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
           );
       }
     }
+    return amountsAfter;
+  }
+
+  /// `V3.11b`: the calendar months this edit would hide, read from the same
+  /// rows [IncomeController.editMonthlyIncome] would write. A new start
+  /// date drops the months before it on purpose (`V3.11c`), so the check
+  /// reads the income as if it had always started there.
+  List<String> _previewHiddenMonths(DateTime today) {
+    if (!isValidIncomeDayOfMonth(_dayOfMonth)) return const <String>[];
+    if (_startAfterStop) return const <String>[];
     return monthsHiddenByMonthlyIncomeEdit(
-      before: widget.income,
-      amountsBefore: widget.existingAmounts,
-      after: widget.income.copyWith(dayOfMonth: Value(_dayOfMonth)),
-      amountsAfter: amountsAfter,
+      before: _incomeWithNextStart,
+      amountsBefore: _baseAmounts,
+      after: _incomeWithNextStart.copyWith(dayOfMonth: Value(_dayOfMonth)),
+      amountsAfter: _amountsAfter(today),
       throughMonth: shiftIncomeMonthKey(formatIncomeMonthKey(today), 24),
     );
   }
@@ -1423,6 +1501,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     if (_fromController.text.trim() != widget.income.source.trim()) return true;
     if (!areSameMoneyAmounts(_amount, _initialScheduledAmount)) return true;
     if (_dayOfMonth != (widget.income.dayOfMonth ?? 1)) return true;
+    if (_startChanged) return true;
     if (_markedHow != IncomeMarkedHow.fromWire(widget.income.markedHow)) {
       return true;
     }
@@ -1479,6 +1558,51 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     setState(() => _dayOfMonth = picked);
   }
 
+  /// `V3.11c`: the same `"Starts on"` picker and shortcuts as the Add sheet.
+  Future<void> _openStartsPicker(DateTime today) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final defaultNext = computeNextPaydayOnOrAfterToday(
+      today: today,
+      dayOfMonth: _dayOfMonth,
+    );
+    final thisMonthDay = resolveMonthlyPaydayDay(
+      year: today.year,
+      month: today.month,
+      dayOfMonth: _dayOfMonth.clamp(1, 31),
+    );
+    final thisMonthPayday = DateTime.utc(today.year, today.month, thisMonthDay);
+    final picked = await V3IncomeDatePickerSheet.show(
+      context: context,
+      title: 'Starts on',
+      initialDate: _effectiveStartsOn(today),
+      today: today,
+      shortcuts: <V3IncomeDateShortcut>[
+        V3IncomeDateShortcut(
+          label:
+              'Next payday · ${formatIncomeDayMon(defaultNext, referenceYear: today.year)}',
+          date: defaultNext,
+        ),
+        if (thisMonthPayday != defaultNext)
+          V3IncomeDateShortcut(
+            label:
+                'This month · ${formatIncomeDayMon(thisMonthPayday, referenceYear: today.year)}',
+            date: thisMonthPayday,
+          ),
+      ],
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _customStartsOn = picked);
+  }
+
+  List<LocalIncomeReceipt> _receipts() {
+    final all = ref.read(activeHomeIncomeReceiptsProvider).value ??
+        const <LocalIncomeReceipt>[];
+    return <LocalIncomeReceipt>[
+      for (final r in all)
+        if (r.incomeId == widget.income.id) r,
+    ];
+  }
+
   Future<void> _openNewAmountFromPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final defaultNext = _defaultNewAmountFrom(today);
@@ -1517,6 +1641,24 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
     final today = ref.read(homeClockNowProvider);
     if (_previewHiddenMonths(today).isNotEmpty) return;
+    if (_startAfterStop) return;
+    // V3.11c (rule 6): a start date that removes marked months asks first.
+    final marks = _previewStartChange(today, _receipts()).receiptsToRemove;
+    if (marks.isNotEmpty) {
+      final ok = await V3IncomeConfirmSheet.show(
+        context: context,
+        sheetKey: V3IncomeConfirmSheet.startSheetKey,
+        title: 'Change the start date?',
+        body: formatIncomeStartMarksConfirmBody(
+          marks,
+          income: widget.income,
+          referenceYear: today.year,
+        ),
+        confirmLabel: 'Change it',
+        keepLabel: 'Keep it',
+      );
+      if (!ok || !mounted) return;
+    }
     final identity = _resolveHouseholdIdentity(ref);
     final initWhose = _initialWhose(
       viewerUserId: identity.viewerUserId,
@@ -1569,6 +1711,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
                 amount: amt,
                 newAmountFrom: effectiveFromKey,
                 paidFor: _paidFor,
+                startsOn: _startChanged ? _nextStartsOn : null,
                 nowOverride: today,
               );
 
@@ -1644,6 +1787,43 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     }
   }
 
+  /// `V3.11c` (finding 20): deletes the monthly income and all its records
+  /// after a rule-6 confirm, with a `3.2 s` Undo toast.
+  Future<void> _handleDeleteSalary() async {
+    if (_saving) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final noun = incomeDeleteNoun(widget.income);
+    final confirmed = await V3IncomeConfirmSheet.show(
+      context: context,
+      sheetKey: V3IncomeConfirmSheet.deleteSheetKey,
+      title: 'Delete this $noun?',
+      body: formatDeleteMonthlyIncomeBody(widget.income),
+      confirmLabel: 'Delete',
+      keepLabel: 'Cancel',
+    );
+    if (!confirmed || !mounted) return;
+
+    final today = ref.read(homeClockNowProvider);
+    setState(() => _saving = true);
+    try {
+      final result =
+          await ref.read(incomeControllerProvider).deleteMonthlyIncome(
+                id: widget.income.id,
+                nowOverride: today,
+              );
+      if (!mounted) return;
+      showV3IncomeToast(
+        context: widget.hostContext ?? context,
+        toastHost: widget.toastHost,
+        message: '${widget.income.name} deleted',
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeSheet(true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(homeClockNowProvider);
@@ -1661,6 +1841,23 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     final visibilityDisplay = _visibility == IncomeVisibility.total
         ? 'Only the total'
         : 'The amount';
+    // V3.11c: the line under "Starts" (only once the start is changed).
+    String? startLine;
+    if (_startChanged) {
+      final stopped = widget.income.stoppedOn;
+      if (_startAfterStop && stopped != null) {
+        startLine = formatIncomeStartAfterStopLine(
+          stoppedOn: stopped,
+          referenceYear: today.year,
+        );
+      } else {
+        ref.watch(activeHomeIncomeReceiptsProvider);
+        startLine = formatIncomeStartChangeLine(
+          _previewStartChange(today, _receipts()),
+          referenceYear: today.year,
+        );
+      }
+    }
 
     final providerCategories = ref.watch(v3IncomeCategoriesProvider);
     final categories = buildIncomeCategoryList(
@@ -1685,7 +1882,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     );
     final hiddenLine = formatIncomeEditHiddenLine(
       hiddenMonths: _previewHiddenMonths(today),
-      income: widget.income,
+      income: _incomeWithNextStart,
       dayOfMonth: _dayOfMonth,
       referenceYear: today.year,
     );
@@ -1910,6 +2107,33 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
               ),
             ),
           V3IncomeActionRow(
+            rowKey: V3EditSalarySheet.startsRowKey,
+            label: 'Starts',
+            valueText: formatIncomeShortWeekdayDate(
+              _effectiveStartsOn(today),
+              referenceYear: today.year,
+            ),
+            showTopBorder: true,
+            onTap: () => _openStartsPicker(today),
+          ),
+          if (startLine != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+              // NO-FRAME: Edit salary, the line under "Starts" that says which
+              // months a new start date changes (V3.11c, PROPOSED wording for
+              // Ancy). Burnt when the start is after the stop (Save off).
+              child: V3InlineMonoText(
+                key: V3EditSalarySheet.startChangeLineKey,
+                text: startLine,
+                proseStyle: V3Text.small.copyWith(
+                  color: _startAfterStop ? V3Colors.burnt : V3Colors.graphite,
+                ),
+                monoStyle: V3Text.monoSmall.copyWith(
+                  color: _startAfterStop ? V3Colors.burnt : V3Colors.graphite,
+                ),
+              ),
+            ),
+          V3IncomeActionRow(
             rowKey: V3EditSalarySheet.newAmountFromRowKey,
             label: 'New amount from',
             valueText: formatIncomeNewAmountFromLabel(
@@ -1991,14 +2215,21 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             key: V3EditSalarySheet.saveButtonKey,
             label: 'Save changes',
             expand: true,
-            onPressed:
-                _canSave && hiddenLine == null ? _handleSaveChanges : null,
+            onPressed: _canSave && hiddenLine == null && !_startAfterStop
+                ? _handleSaveChanges
+                : null,
           ),
           const SizedBox(height: V3Space.sm),
           V3IncomeDangerTextButton(
             buttonKey: V3EditSalarySheet.stopButtonKey,
             label: 'Stop this salary',
             onPressed: _saving ? null : _handleStopSalary,
+          ),
+          // V3.11c (finding 20): styled like the one-time sheet's delete.
+          V3IncomeDangerTextButton(
+            buttonKey: V3EditSalarySheet.deleteButtonKey,
+            label: 'Delete this ${incomeDeleteNoun(widget.income)}',
+            onPressed: _saving ? null : _handleDeleteSalary,
           ),
         ],
       ),

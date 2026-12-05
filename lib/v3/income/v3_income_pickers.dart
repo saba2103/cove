@@ -1204,6 +1204,120 @@ class V3StopSalaryConfirmSheet extends StatelessWidget {
   }
 }
 
+/// NO-FRAME: rule-6 confirm sheets for a monthly income (`V3.11c`, PROPOSED
+/// wording for Ancy): `"Delete this salary?"` (Delete / Cancel) and
+/// `"Change the start date?"` (Change it / Keep it). Same layout as
+/// [V3StopSalaryConfirmSheet]: title, one graphite line, the burnt action
+/// and the white keep button side by side (Figma `486:14128` pattern).
+class V3IncomeConfirmSheet extends StatelessWidget {
+  static const ValueKey<String> deleteSheetKey =
+      ValueKey<String>('v3_delete_income_confirm_sheet');
+  static const ValueKey<String> startSheetKey =
+      ValueKey<String>('v3_income_start_confirm_sheet');
+  static const ValueKey<String> confirmButtonKey =
+      ValueKey<String>('v3_income_confirm_action');
+  static const ValueKey<String> keepButtonKey =
+      ValueKey<String>('v3_income_confirm_keep');
+
+  final String title;
+  final String body;
+  final String confirmLabel;
+  final String keepLabel;
+  final VoidCallback onConfirm;
+  final VoidCallback onKeep;
+
+  const V3IncomeConfirmSheet({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.confirmLabel,
+    required this.keepLabel,
+    required this.onConfirm,
+    required this.onKeep,
+  });
+
+  static Future<bool> show({
+    required BuildContext context,
+    required Key sheetKey,
+    required String title,
+    required String body,
+    required String confirmLabel,
+    required String keepLabel,
+  }) async {
+    final result = await V3Sheet.show<bool>(
+      context: context,
+      barrierLabel: keepLabel,
+      builder: (dialogContext) => V3IncomeConfirmSheet(
+        key: sheetKey,
+        title: title,
+        body: body,
+        confirmLabel: confirmLabel,
+        keepLabel: keepLabel,
+        onConfirm: () => Navigator.of(dialogContext).pop(true),
+        onKeep: () => Navigator.of(dialogContext).pop(false),
+      ),
+    );
+    return result == true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final confirmBtn = V3Button.primary(
+      key: confirmButtonKey,
+      label: confirmLabel,
+      size: V3ButtonSize.compact,
+      expand: true,
+      onPressed: onConfirm,
+    );
+    final keepBtn = V3Button.secondary(
+      key: keepButtonKey,
+      label: keepLabel,
+      size: V3ButtonSize.compact,
+      expand: true,
+      onPressed: onKeep,
+    );
+    return V3Sheet(
+      title: title,
+      onDismiss: onKeep,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            body,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.lg),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stack = textScale > 1.35 || constraints.maxWidth < 260.0;
+              if (stack) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    confirmBtn,
+                    const SizedBox(height: V3Space.gridGap),
+                    keepBtn,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: confirmBtn),
+                  const SizedBox(width: V3Space.gridGap),
+                  Expanded(child: keepBtn),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Day-of-month (`1..31`) picker bottom sheet opened from `"Comes in on"`
 /// (`V3.3c` item 1; prototype `money.js:322-329` `SHEETS.dueDay`).
 class V3IncomeDayOfMonthPickerSheet extends StatefulWidget {

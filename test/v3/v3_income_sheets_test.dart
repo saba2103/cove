@@ -1217,4 +1217,160 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('V3.11c — Edit salary: start date and a complete delete', () {
+    Future<void> openEdit(WidgetTester tester, _LiveIncomeHarness h, DateTime now) async {
+      await tester.pumpWidget(
+        _buildLauncherApp(
+          overrides: h.overrides(nowOverride: now),
+          builder: (ctx) => Center(
+            child: ElevatedButton(
+              key: const ValueKey('open_edit_v311c'),
+              onPressed: () => openEditIncome(ctx, 'i1'),
+              child: const Text('Edit salary'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open_edit_v311c')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'Starts shows the current date; a later start says which months stop counting, saves, syncs and Undo puts it back',
+        (tester) async {
+      await loadV3GoldenAssets(tester);
+      var now = DateTime(2026, 10, 21, 18, 30);
+      await withClock(Clock(() => now), () async {
+        final harness = await _LiveIncomeHarness.create();
+        addTearDown(harness.dispose);
+        final startBefore = (await harness.db.getIncome('i1'))!.startsOn!;
+        await openEdit(tester, harness, now);
+
+        final startsRow = find.byKey(V3EditSalarySheet.startsRowKey);
+        await Scrollable.ensureVisible(tester.element(startsRow));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: startsRow,
+            matching: find.text(
+              formatIncomeShortWeekdayDate(
+                parseIncomeDateKey(startBefore),
+                referenceYear: 2026,
+              ),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(V3EditSalarySheet.startChangeLineKey), findsNothing);
+
+        // Pay on the 1st from 1 Jun; a start of 15 Jun drops June.
+        await tester.tap(startsRow);
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3IncomeDatePickerSheet.sheetKey), findsOneWidget);
+        await tester.tap(
+          find.byKey(V3IncomeDatePickerSheet.dayCellKey(DateTime.utc(2026, 6, 15))),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3IncomeDatePickerSheet.doneButtonKey));
+        await tester.pumpAndSettle();
+
+        final line = find.byKey(V3EditSalarySheet.startChangeLineKey);
+        expect(line, findsOneWidget);
+        expect(
+          tester.widget<V3InlineMonoText>(line).text,
+          'June will no longer count.',
+        );
+
+        await Scrollable.ensureVisible(
+          tester.element(find.byKey(V3EditSalarySheet.saveButtonKey)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3EditSalarySheet.saveButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect((await harness.db.getIncome('i1'))!.startsOn, '2026-06-15');
+        final outbox =
+            await harness.db.select(harness.db.localOutboxEvents).get();
+        expect(outbox.first.eventType, IncomeEventTypes.updated);
+        expect(find.text('Saved changes'), findsOneWidget);
+
+        now = now.add(const Duration(seconds: 2));
+        await tester.tap(find.byKey(const ValueKey('v3_toast_undo')));
+        await tester.pumpAndSettle();
+        expect((await harness.db.getIncome('i1'))!.startsOn, startBefore);
+        await _unmountLive(tester);
+      });
+    });
+
+    testWidgets(
+        'Delete this salary asks first (Cancel keeps it), deletes everything with an Undo toast, and Undo restores it',
+        (tester) async {
+      await loadV3GoldenAssets(tester);
+      var now = DateTime(2026, 10, 21, 18, 30);
+      await withClock(Clock(() => now), () async {
+        final harness = await _LiveIncomeHarness.create();
+        addTearDown(harness.dispose);
+        final amountsBefore = await harness.db.getIncomeAmounts('i1');
+        final receiptsBefore = await harness.db.getIncomeReceipts('i1');
+        await openEdit(tester, harness, now);
+
+        final delete = find.byKey(V3EditSalarySheet.deleteButtonKey);
+        await Scrollable.ensureVisible(tester.element(delete));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: delete, matching: find.text('Delete this salary')),
+          findsOneWidget,
+        );
+        // Below "Stop this salary".
+        expect(
+          tester.getTopLeft(delete).dy,
+          greaterThan(
+            tester.getTopLeft(find.byKey(V3EditSalarySheet.stopButtonKey)).dy,
+          ),
+        );
+
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3IncomeConfirmSheet.deleteSheetKey), findsOneWidget);
+        expect(find.text('Delete this salary?'), findsOneWidget);
+        await tester.tap(find.byKey(V3IncomeConfirmSheet.keepButtonKey));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i1'), isNotNull);
+        expect(find.byKey(V3EditSalarySheet.sheetKey), findsOneWidget);
+
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3IncomeConfirmSheet.confirmButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(await harness.db.getIncome('i1'), isNull);
+        expect(await harness.db.getIncomeAmounts('i1'), isEmpty);
+        expect(await harness.db.getIncomeReceipts('i1'), isEmpty);
+        expect(await harness.db.isTombstoned(incomeTombstoneId('i1')), isTrue);
+        final outbox =
+            await harness.db.select(harness.db.localOutboxEvents).get();
+        expect(outbox.single.eventType, IncomeEventTypes.deleted);
+        expect(find.text('Salary deleted'), findsOneWidget);
+
+        now = now.add(const Duration(seconds: 2));
+        await tester.tap(find.byKey(const ValueKey('v3_toast_undo')));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i1'), isNotNull);
+        expect(
+          (await harness.db.getIncomeAmounts('i1'))
+              .map((a) => '${a.effectiveFrom}=${a.amount}'),
+          amountsBefore.map((a) => '${a.effectiveFrom}=${a.amount}'),
+        );
+        expect(
+          (await harness.db.getIncomeReceipts('i1')).map((r) => '${r.month}:${r.state}'),
+          receiptsBefore.map((r) => '${r.month}:${r.state}'),
+        );
+        await _unmountLive(tester);
+      });
+    });
+  });
 }

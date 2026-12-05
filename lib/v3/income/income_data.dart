@@ -600,6 +600,132 @@ class IncomeEditHidesMonthsException implements Exception {
   String toString() => 'IncomeEditHidesMonthsException(${months.length})';
 }
 
+// =============================================================================
+// EDIT THE START DATE (`V3.11c`, finding 18)
+// =============================================================================
+
+/// The amount row a monthly income needs when its start moves to
+/// [startsOn] (`V3.11c`), or `null` when a row on or before [startsOn]
+/// already exists. The new row carries the amount that was in effect first
+/// (the earliest row), so the new early months read that amount. Later rows
+/// are never touched.
+LocalIncomeAmount? monthlyIncomeStartRowFor({
+  required String incomeId,
+  required String startsOn,
+  required Iterable<LocalIncomeAmount> amounts,
+  DateTime? updatedAt,
+  String? updatedBy,
+}) {
+  LocalIncomeAmount? earliest;
+  for (final row in amounts) {
+    if (row.incomeId != incomeId || !isValidIncomeDateKey(row.effectiveFrom)) {
+      continue;
+    }
+    if (row.effectiveFrom.compareTo(startsOn) <= 0) return null;
+    if (earliest == null ||
+        row.effectiveFrom.compareTo(earliest.effectiveFrom) < 0) {
+      earliest = row;
+    }
+  }
+  if (earliest == null) return null;
+  return LocalIncomeAmount(
+    incomeId: incomeId,
+    effectiveFrom: startsOn,
+    amount: earliest.amount,
+    updatedAt: updatedAt,
+    updatedBy: updatedBy,
+  );
+}
+
+/// What a start-date edit changes (`V3.11c`): the budget months that stop
+/// counting, the budget months that start counting (with the amount the
+/// first of them counts at), and the stored marks in the credit months that
+/// stop counting (they are removed with the months).
+class IncomeStartChange {
+  final List<String> removedMonths;
+  final List<String> addedMonths;
+  final double? addedAmount;
+  final List<LocalIncomeReceipt> receiptsToRemove;
+
+  const IncomeStartChange({
+    this.removedMonths = const <String>[],
+    this.addedMonths = const <String>[],
+    this.addedAmount,
+    this.receiptsToRemove = const <LocalIncomeReceipt>[],
+  });
+
+  bool get isEmpty => removedMonths.isEmpty && addedMonths.isEmpty;
+}
+
+/// Compares [before] and [after] (a start-date edit of a monthly income)
+/// month by month from the earlier start through the month after the later
+/// start. Credit months are mapped to budget months with the "paid for" rule
+/// of each version, so a `next_month` salary names the budget month it
+/// counted for.
+IncomeStartChange describeMonthlyIncomeStartChange({
+  required LocalIncome before,
+  required Iterable<LocalIncomeAmount> amountsBefore,
+  required LocalIncome after,
+  required Iterable<LocalIncomeAmount> amountsAfter,
+  Iterable<LocalIncomeReceipt> receipts = const <LocalIncomeReceipt>[],
+}) {
+  if (after.kind != IncomeKind.monthly.wireValue) {
+    return const IncomeStartChange();
+  }
+  final starts = <String>[
+    for (final s in <String?>[before.startsOn, after.startsOn])
+      if (s != null && isValidIncomeDateKey(s)) s.substring(0, 7),
+  ]..sort();
+  if (starts.length < 2 || before.startsOn == after.startsOn) {
+    return const IncomeStartChange();
+  }
+  final removed = <String>{};
+  final added = <String>{};
+  final removedCredit = <String>{};
+  double? addedAmount;
+  final through = shiftIncomeMonthKey(starts.last, 1);
+  for (var m = starts.first;
+      m.compareTo(through) <= 0;
+      m = shiftIncomeMonthKey(m, 1)) {
+    final was = _monthlyCreditCounts(
+      income: before,
+      month: m,
+      amounts: amountsBefore,
+    );
+    final now = _monthlyCreditCounts(
+      income: after,
+      month: m,
+      amounts: amountsAfter,
+    );
+    if (was && !now) {
+      removed.add(incomeCountsForMonth(income: before, creditMonth: m));
+      removedCredit.add(m);
+    } else if (!was && now) {
+      added.add(incomeCountsForMonth(income: after, creditMonth: m));
+      addedAmount ??= resolveIncomeAmountForMonth(
+        income: after,
+        month: m,
+        amounts: amountsAfter,
+      );
+    }
+  }
+  return IncomeStartChange(
+    removedMonths: removed.toList()..sort(),
+    addedMonths: added.toList()..sort(),
+    addedAmount: addedAmount,
+    receiptsToRemove: <LocalIncomeReceipt>[
+      for (final r in receipts)
+        if (r.incomeId == after.id && removedCredit.contains(r.month)) r,
+    ]..sort((a, b) => a.month.compareTo(b.month)),
+  );
+}
+
+/// Thrown by [IncomeController.editMonthlyIncome] when a new start date is
+/// on or after the day the income stopped (`V3.11c`). Nothing is written.
+class IncomeStartAfterStopException implements Exception {
+  const IncomeStartAfterStopException();
+}
+
 /// Returns `true` when [income] (`'monthly'` or `'one_time'`) belongs to / is
 /// active in `'YYYY-MM'` [month].
 ///
@@ -1647,6 +1773,15 @@ class IncomeController {
         'Expected valid startsOn date in YYYY-MM-DD format.',
       );
     }
+    // V3.11c: a changed start date. It must stay before the day it stopped.
+    final startChanged = startsOn != null && startsOn != existing.startsOn;
+    final stoppedOn = existing.stoppedOn;
+    if (startChanged &&
+        stoppedOn != null &&
+        isValidIncomeDateKey(stoppedOn) &&
+        startsOn.compareTo(stoppedOn) >= 0) {
+      throw const IncomeStartAfterStopException();
+    }
 
     final existingAmounts = await _db.getIncomeAmounts(id);
     String? targetEffectiveFrom;
@@ -1770,10 +1905,39 @@ class IncomeController {
       currentMonth: formatIncomeMonthKey(nowOverride ?? clock.now()),
     );
 
+    // V3.11c: a start moved before every amount row writes the row the new
+    // early months need, with the amount that was in effect first. Later
+    // rows are never rewritten.
+    LocalIncomeAmount? startRow;
+    if (startChanged) {
+      final candidate = monthlyIncomeStartRowFor(
+        incomeId: id,
+        startsOn: startsOn,
+        amounts: existingAmounts,
+        updatedAt: nowUtc,
+        updatedBy: actorId,
+      );
+      if (candidate != null && candidate.effectiveFrom != targetEffectiveFrom) {
+        startRow = candidate;
+        upsertedAmounts.insert(0, <String, dynamic>{
+          'effective_from': candidate.effectiveFrom,
+          'amount': candidate.amount,
+          'updated_at': nowUtc.toIso8601String(),
+          'updated_by': actorId,
+        });
+      }
+    }
+    final baseAmounts = <LocalIncomeAmount>[
+      ...existingAmounts,
+      ?startRow,
+    ];
+
     // V3.11b: an edit never hides an income. Checked on the rows this edit
-    // would leave, before anything is written or sent.
+    // would leave, before anything is written or sent. A start-date change
+    // drops the months before the new start on purpose (V3.11c), so the
+    // check reads the income as if it had always started there.
     final amountsAfter = <LocalIncomeAmount>[
-      for (final row in existingAmounts)
+      for (final row in baseAmounts)
         if (row.effectiveFrom != targetEffectiveFrom) row,
       if (targetEffectiveFrom != null)
         LocalIncomeAmount(
@@ -1785,8 +1949,8 @@ class IncomeController {
         ),
     ];
     final hidden = monthsHiddenByMonthlyIncomeEdit(
-      before: existing,
-      amountsBefore: existingAmounts,
+      before: existing.copyWith(startsOn: Value(nextStartsOn)),
+      amountsBefore: baseAmounts,
       after: existing.copyWith(
         dayOfMonth: Value(nextDayOfMonth),
         startsOn: Value(nextStartsOn),
@@ -1800,6 +1964,23 @@ class IncomeController {
     if (hidden.isNotEmpty) {
       throw IncomeEditHidesMonthsException(hidden);
     }
+
+    // V3.11c: the marks in the months a later start drops go with them (a
+    // `landed` mark would otherwise keep the month counting).
+    final startChange = startChanged
+        ? describeMonthlyIncomeStartChange(
+            before: existing,
+            amountsBefore: existingAmounts,
+            after: existing.copyWith(
+              dayOfMonth: Value(nextDayOfMonth),
+              startsOn: Value(nextStartsOn),
+              paidFor: Value(nextPaidFor.wireValue),
+              paidForFrom: Value(nextPaidForFrom),
+            ),
+            amountsAfter: amountsAfter,
+            receipts: await _db.getIncomeReceipts(id),
+          )
+        : const IncomeStartChange();
 
     final payload = _encodeIncomePayload(
       id: existing.id,
@@ -1841,6 +2022,7 @@ class IncomeController {
         final rowSec = row.updatedAt.toUtc().millisecondsSinceEpoch ~/ 1000;
         if (rowSec < expectedSec) return false;
         if (row.accountRef != nextAccountRef) return false;
+        if (row.startsOn != nextStartsOn) return false;
         if (targetEffectiveFrom != null) {
           final amtRow = await _db.getIncomeAmount(id, targetEffectiveFrom);
           if (amtRow == null || !_sameIncomeAmount(amtRow.amount, amount)) {
@@ -1851,10 +2033,34 @@ class IncomeController {
       },
     );
 
+    var lastStamp = nowUtc;
+    for (final rec in startChange.receiptsToRemove) {
+      final delAt = _monotonicTimestampAfter(
+        rec.updatedAt ?? nowUtc,
+        nowOverride: nowUtc,
+      );
+      if (delAt.isAfter(lastStamp)) lastStamp = delAt;
+      await _emitAndEnsureApplied(
+        homeId: homeId,
+        eventType: IncomeEventTypes.receiptDeleted,
+        payload: <String, dynamic>{
+          'home_id': homeId,
+          'income_id': id,
+          'month': rec.month,
+          'deleted_at': delAt.toIso8601String(),
+          'marked_by': actorId,
+        },
+        timestampUtc: delAt,
+        actorId: actorId,
+        verifyApplied: () async =>
+            (await _db.getIncomeReceipt(id, rec.month)) == null,
+      );
+    }
+
     return IncomeMutationResult(
       incomeId: id,
       onUndo: () async {
-        final undoNow = _monotonicTimestampAfter(nowUtc);
+        final undoNow = _monotonicTimestampAfter(lastStamp);
         final undoActor = _resolveActorId();
         final restoreAmounts = <Map<String, dynamic>>[
           if (targetEffectiveFrom != null && previousRowAtTargetDate != null)
@@ -1909,9 +2115,53 @@ class IncomeController {
                 row.markedHow == existing.markedHow &&
                 row.visibility == existing.visibility &&
                 row.note == existing.note &&
-                row.accountRef == existing.accountRef;
+                row.accountRef == existing.accountRef &&
+                row.startsOn == existing.startsOn;
           },
         );
+
+        final addedStartRow = startRow;
+        if (addedStartRow != null) {
+          await _emitAndEnsureApplied(
+            homeId: homeId,
+            eventType: IncomeEventTypes.amountDeleted,
+            payload: <String, dynamic>{
+              'home_id': homeId,
+              'income_id': id,
+              'effective_from': addedStartRow.effectiveFrom,
+              'deleted_at': undoNow.toIso8601String(),
+              'updated_by': undoActor,
+            },
+            timestampUtc: undoNow,
+            actorId: undoActor,
+            verifyApplied: () async =>
+                (await _db.getIncomeAmount(id, addedStartRow.effectiveFrom)) ==
+                null,
+          );
+        }
+
+        for (final rec in startChange.receiptsToRemove) {
+          await _emitAndEnsureApplied(
+            homeId: homeId,
+            eventType: IncomeEventTypes.receiptUpdated,
+            payload: <String, dynamic>{
+              'home_id': homeId,
+              'income_id': id,
+              'month': rec.month,
+              'state': rec.state,
+              'landed_on': rec.landedOn,
+              'amount': rec.amount,
+              'marked_by':
+                  rec.markedBy.isNotEmpty ? rec.markedBy : undoActor,
+              'updated_at': undoNow.toIso8601String(),
+            },
+            timestampUtc: undoNow,
+            actorId: undoActor,
+            verifyApplied: () async =>
+                (await _db.getIncomeReceipt(id, rec.month))?.state ==
+                rec.state,
+          );
+        }
 
         if (targetEffectiveFrom != null && previousRowAtTargetDate == null) {
           final delAmtPayload = <String, dynamic>{
@@ -2351,6 +2601,26 @@ class IncomeController {
   /// Deletes a `'one_time'` income (`V3.3a` item 3), writing a tombstone in
   /// [LocalDeletedTombstones] and emitting `income_deleted`. Calling `.undo()`
   /// supersedes and clears the tombstone and restores the exact record.
+  /// Deletes a `'monthly'` income completely (`V3.11c`, finding 20): the
+  /// income, every amount row and every mark go from this phone, and the
+  /// `income:<id>` tombstone removes them from the other phone. Goals,
+  /// saving entries, pay allocations and accounts it fed are left as they
+  /// are. `.undo()` restores every row and sends the restore.
+  Future<IncomeMutationResult> deleteMonthlyIncome({
+    required String id,
+    DateTime? nowOverride,
+  }) async {
+    final existing = await _db.getIncome(id);
+    if (existing != null && existing.kind != IncomeKind.monthly.wireValue) {
+      throw StateError('Income $id is not a monthly income.');
+    }
+    return _deleteIncomeInternal(
+      id: id,
+      requireOneTime: false,
+      nowOverride: nowOverride,
+    );
+  }
+
   Future<IncomeMutationResult> deleteOneTimeIncome({
     required String id,
     DateTime? nowOverride,
