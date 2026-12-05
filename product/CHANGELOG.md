@@ -49,6 +49,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - New: `V3HomePhotoCarousel` (`lib/v3/home/widgets/photo_carousel.dart`) and `V3HomePhotosPage` (`lib/v3/home/v3_home_photos_page.dart`, in `kBarPages` with Home's bar). `V3PhotoViewerPage` has a `counterNoun`. The state has `arriving`, `damagedIds` and `heldCount`. The notifier has `pickAndAddPhotos` (`v3MultiPhotoPickerProvider`). The store has `readAllDetailed` and `arrivingCount`, and signals on a photo's first part.
     - Fixed an existing `V3.11d` bug: installing one incoming photo deleted other photos' part-received folders (the folder name read as empty).
     - Tests: `test/v3/v3_home_photo_carousel_test.dart` (1, 2 and 5 photos, timing with a fake clock, touch and swipe pauses, Reduce Motion, background, covered Home, screen reader, tap and empty tap, gallery add, limit, remove and Undo, drag, Move actions, keyboard, viewer, live changes, failed photo, 320 × 568 and 200 % text, the real store live path, part-received, two photos arriving at once). The one-bar walk covers the gallery. Goldens: `v3_home_photos_3`, `v3_home_photo_carousel`, and `v3_home_photos_gallery_{empty,six,limit,arriving}` at 393 and 320. See `product/HOME_PHOTOS_V3.md`.
+- **Phase 11 (`V3.11f`): papers are screenshot-proof, and photo thumbnails load with a calm animation (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - While a paper or its viewer is open, screenshots, screen recordings and the app switcher's picture come out blank. Every other screen, the Papers list included, can still be captured.
+    - Where a photo is still opening (a paper's pages, the PDF card, Mood's photo, Home's photos and the gallery, the full-screen viewer), a soft light now sweeps across the photo's own shape instead of a still icon. Fast photos never show it. The picture fades in over it. With Reduce Motion it stays still. A photo that will not open shows a quiet mark, never a loader for ever.
+  - *Under the Hood*:
+    - `V3SecureScreen` (counter, `cove/secure` MethodChannel, silent without a platform) and `V3SecureScope` around `V3PaperPage` and `V3PaperViewerPage`. `MainActivity.kt` adds and clears `FLAG_SECURE`.
+    - `V3PhotoReveal`, `V3PhotoLoading` and `V3PhotoFailed` (`lib/v3/widgets/v3_photo_loading.dart`). The decrypting and the decoded states share one loader through a `GlobalKey`, so the 120 ms delay counts from the start. `V3HomePhotoImage` and the single Home photo use it.
+    - Tests: `test/v3/v3_secure_screen_test.dart` (enter and leave, stacked, replaced, removed, resume, no platform, a guard over every route that reads a paper file), a real paper page and viewer case in `test/v3/v3_documents_pages_test.dart`, `test/v3/v3_photo_loading_test.dart` (delay, fade, Reduce Motion, rest, failed, decode error, a guard over every place). Goldens: `v3_photo_loading` at 393 and 320. See `product/MORE_V3.md`.
 
 ## [3.0.0-beta.2] — 2026-12-05
 

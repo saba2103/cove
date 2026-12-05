@@ -16,7 +16,9 @@ import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_photo_loading.dart';
 import '../widgets/v3_photo_viewer.dart';
+import '../widgets/v3_secure_screen.dart';
 import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
@@ -124,8 +126,9 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
         builder: (context) => _buildPage(context, bottomBar),
       );
     });
-    if (V3ToastHost.maybeOf(context) != null) return page;
-    return V3ToastHost(key: _localToastHost, aboveNavBar: widget.hasBottomNav, child: page);
+    // V3.11f: no screenshots while a paper is open.
+    if (V3ToastHost.maybeOf(context) != null) return V3SecureScope(child: page);
+    return V3SecureScope(child: V3ToastHost(key: _localToastHost, aboveNavBar: widget.hasBottomNav, child: page));
   }
 
   // --- edits ---------------------------------------------------------------
@@ -651,7 +654,6 @@ class _PreviewPage extends StatefulWidget {
 class _PreviewPageState extends State<_PreviewPage> {
   late Future<Uint8List?> _bytes = widget.read(widget.file);
   ImageProvider? _image;
-  bool _failed = false;
 
   @override
   void dispose() {
@@ -663,7 +665,6 @@ class _PreviewPageState extends State<_PreviewPage> {
         widget.forget(widget.file);
         unawaited(_image?.evict());
         _image = null;
-        _failed = false;
         _bytes = widget.read(widget.file);
       });
 
@@ -682,21 +683,22 @@ class _PreviewPageState extends State<_PreviewPage> {
         ),
       );
 
+  /// The same loader while the bytes decrypt and while they decode, so the
+  /// delay counts from the start (`V3.11f`).
+  final GlobalKey _reveal = GlobalKey();
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
         future: _bytes,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            // Still decrypting: a still picture mark, no spinner (Reduce Motion).
+            // Still decrypting: the calm loader (V3.11f), still with Reduce Motion.
             return ExcludeSemantics(
-              key: V3PaperPage.loadingKey,
-              child: Center(
-                child: V3Icons.of(V3IconKey.image, size: V3Size.avatar, color: V3Colors.mid, excludeFromSemantics: true),
-              ),
+              child: V3PhotoReveal(key: _reveal, image: null, loadingKey: V3PaperPage.loadingKey),
             );
           }
           final bytes = snap.data;
-          if (bytes == null || _failed) return _cannotOpen();
+          if (bytes == null) return _cannotOpen();
           return LayoutBuilder(builder: (context, c) {
             _image ??= v3PhotoProvider(bytes, v3PhotoDecodeBox(c.biggest, MediaQuery.devicePixelRatioOf(context)));
             return Semantics(
@@ -708,20 +710,16 @@ class _PreviewPageState extends State<_PreviewPage> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onOpen,
-                child: Image(
-                  image: _image!,
-                  fit: BoxFit.contain,
+                child: SizedBox(
                   width: c.maxWidth,
                   height: c.maxHeight,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) {
-                    if (!_failed) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) setState(() => _failed = true);
-                      });
-                    }
-                    return const SizedBox.shrink();
-                  },
+                  child: V3PhotoReveal(
+                    key: _reveal,
+                    image: _image,
+                    fit: BoxFit.contain,
+                    loadingKey: V3PaperPage.loadingKey,
+                    failedChild: _cannotOpen(),
+                  ),
                 ),
               ),
             );
@@ -849,6 +847,8 @@ class _PdfCardState extends State<_PdfCard> {
     return FutureBuilder<Uint8List?>(
       future: bytes,
       builder: (context, snap) {
+        // Still decrypting: the calm loader in the thumbnail's box (V3.11f).
+        if (snap.connectionState != ConnectionState.done) return _card(const V3PhotoLoading(), null);
         final b = snap.data;
         if (b == null) return _card(icon, null);
         return renderer.firstPage(
@@ -940,6 +940,11 @@ class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    // V3.11f: no screenshots while a paper is open.
+    return V3SecureScope(child: _build(context));
+  }
+
+  Widget _build(BuildContext context) {
     return V3DocumentsLockGate(
       hasBottomNav: false,
       builder: (context) {
@@ -980,7 +985,8 @@ class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
                           );
                         }
                         final bytes = snap.data;
-                        if (bytes == null) return const SizedBox.shrink();
+                        // Still decrypting: the calm loader (V3.11f).
+                        if (bytes == null) return const V3PhotoLoading();
                         if (files[i].mime == PaperFileLimits.pdf) {
                           return KeyedSubtree(key: V3PaperViewerPage.pdfKey(i), child: pdfView(bytes, files[i].id));
                         }
@@ -990,13 +996,20 @@ class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
                           child: Center(
                             // Decoded at the screen's size (twice, for zoom), not
                             // the file's full size (V3.10f item 3).
-                            child: Image(
+                            child: V3PhotoReveal(
                               image: v3PhotoProvider(
                                 bytes,
                                 v3PhotoDecodeBox(MediaQuery.sizeOf(context), MediaQuery.devicePixelRatioOf(context), zoom: 2),
                               ),
+                              fit: BoxFit.contain,
                               semanticLabel: 'Page ${i + 1}',
-                              gaplessPlayback: true,
+                              excludeFromSemantics: false,
+                              failedChild: Center(
+                                child: Text(
+                                  kV3PhotoCannotOpen,
+                                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                                ),
+                              ),
                             ),
                           ),
                         );

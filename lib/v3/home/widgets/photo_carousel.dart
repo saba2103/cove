@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/shape/cove_shape.dart';
 import '../../theme/v3_tokens.dart';
-import '../../widgets/v3_icons.dart';
+import '../../widgets/v3_photo_loading.dart';
 import '../v3_home_photo_controller.dart';
 
 /// Greyscale, as Home draws every photo (`486:11273`).
@@ -16,39 +16,29 @@ const ColorFilter kV3HomePhotoGrayscale = ColorFilter.matrix(<double>[
 ]);
 
 /// One Home photo, greyscale, cover-fitted. Until the picture has decoded
-/// it shows [V3HomePhotoPlaceholder], never a half-drawn photo (`V3.11e`;
-/// the animated loader comes with `V3.11f`).
+/// it shows the calm loader ([V3PhotoReveal], `V3.11f`), never a half-drawn
+/// photo; one that will not open shows [failedChild] (the still mark by
+/// default).
 class V3HomePhotoImage extends StatelessWidget {
   final ImageProvider image;
-  const V3HomePhotoImage({super.key, required this.image});
+  final Widget? failedChild;
+  const V3HomePhotoImage({super.key, required this.image, this.failedChild});
 
   @override
   Widget build(BuildContext context) => ColorFiltered(
     colorFilter: kV3HomePhotoGrayscale,
-    child: Image(
-      image: image,
-      fit: BoxFit.cover,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, sync) =>
-          sync || frame != null ? child : const V3HomePhotoPlaceholder(),
-      errorBuilder: (_, _, _) => const V3HomePhotoPlaceholder(),
-    ),
+    child: V3PhotoReveal(image: image, failedChild: failedChild ?? const V3HomePhotoPlaceholder()),
   );
 }
 
-/// The still picture mark on mist, while a photo decrypts or decodes.
+/// The still picture mark on mist: a photo that will not open, or one
+/// still arriving.
 class V3HomePhotoPlaceholder extends StatelessWidget {
   final String? label;
   const V3HomePhotoPlaceholder({super.key, this.label});
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: V3Colors.mist,
-    child: Center(
-      child: V3Icons.of(V3IconKey.image, size: V3Size.navIcon, color: V3Colors.mid, excludeFromSemantics: true),
-    ),
-  );
+  Widget build(BuildContext context) => const V3PhotoFailed();
 }
 
 /// Home's photos as a carousel (`V3.11e`, Saba's finding 21): two or more

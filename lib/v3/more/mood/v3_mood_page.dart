@@ -31,6 +31,7 @@ import '../v3_todo_page.dart' show V3StepCard;
 import 'mood_data.dart';
 import 'mood_files.dart';
 import 'mood_insights.dart';
+import '../../widgets/v3_photo_loading.dart';
 import '../../widgets/v3_photo_viewer.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
@@ -1236,6 +1237,9 @@ class _ThumbState extends State<_Thumb> {
     }
   }
 
+  /// The same loader while the bytes decrypt and while they decode (`V3.11f`).
+  final GlobalKey _reveal = GlobalKey();
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
     future: _bytes,
@@ -1258,6 +1262,24 @@ class _ThumbState extends State<_Thumb> {
           excludeFromSemantics: true,
         ),
       );
+      Widget thumb(ImageProvider? image, {bool failed = false}) => CoveShape.clip(
+        V3Radius.iconPlate,
+        smoothing: V3Radius.smoothing,
+        SizedBox(
+          width: size,
+          height: size,
+          child: V3PhotoReveal(
+            key: _reveal,
+            image: image,
+            failed: failed,
+            failedChild: placeholder,
+          ),
+        ),
+      );
+      // Still decrypting: the calm loader in the thumbnail's box (V3.11f).
+      if (snap.connectionState != ConnectionState.done) {
+        return Semantics(image: true, label: 'Photo', child: thumb(null));
+      }
       // No photo on this phone (missing or cannot open): nothing to open.
       if (bytes == null) {
         return Semantics(image: true, label: 'Photo', child: placeholder);
@@ -1275,19 +1297,10 @@ class _ThumbState extends State<_Thumb> {
           key: V3MoodPage.photoOpenKey,
           behavior: HitTestBehavior.opaque,
           onTap: open,
-          child: CoveShape.clip(
-            V3Radius.iconPlate,
-            smoothing: V3Radius.smoothing,
-            Image.memory(
-              bytes,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                  .round(),
-              errorBuilder: (_, _, _) => placeholder,
-            ),
-          ),
+          child: thumb(ResizeImage(
+            MemoryImage(bytes),
+            width: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+          )),
         ),
       );
     },

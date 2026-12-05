@@ -31,6 +31,7 @@ import 'package:cove/v3/more/more_writer.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart' show v3MoodWriterProvider;
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_photo_viewer.dart';
+import 'package:cove/v3/widgets/v3_secure_screen.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -742,6 +743,32 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
+  group('V3.11f papers are screenshot-proof', () {
+    _tw('the paper page and the viewer mark the window secure; leaving clears it', (tester) async {
+      final calls = <Object?>[];
+      V3SecureScreen.instance = V3SecureScreen();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(V3SecureScreen.defaultChannel, (call) async {
+        calls.add(call.arguments);
+        return true;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(V3SecureScreen.defaultChannel, null));
+      final phone = await _Phone.create(tester);
+      final paper = await _addWithFiles(tester, phone);
+      await _pump(tester, phone, V3PaperPage(paperId: paper.id, hasBottomNav: false));
+      expect(calls, [true]);
+      expect(V3SecureScreen.instance.count, 1);
+      await _tap(tester, find.byKey(V3PaperPage.fileCardKey));
+      expect(find.byKey(V3PaperViewerPage.pageKey), findsOneWidget);
+      expect(V3SecureScreen.instance.count, 2, reason: 'the viewer is secure too');
+      Navigator.of(tester.element(find.byKey(V3PaperViewerPage.pageKey))).pop();
+      await _settle(tester);
+      expect(V3SecureScreen.instance.count, 1);
+      expect(calls, [true], reason: 'the paper page is still open');
+      await tester.pumpWidget(const SizedBox());
+      expect(calls, [true, false]);
+    });
+  });
+
   group('V3.10f previews on the page', () {
     _tw('a photo paper shows its photo, decoded at the card size; a tap opens it full screen', (tester) async {
       final phone = await _Phone.create(tester);

@@ -9,7 +9,6 @@ import '../v3_home_actions.dart';
 import '../v3_home_photo_controller.dart';
 import 'photo_carousel.dart';
 
-const ColorFilter _kPhotoGrayscaleFilter = kV3HomePhotoGrayscale;
 
 /// Half-width Home `Photo` widget (`486:11273`, `486:11275`, `486:11484`).
 ///
@@ -63,16 +62,12 @@ class V3PhotoWidget extends ConsumerWidget {
       );
     }
 
-    final photoImage = ColorFiltered(
-      colorFilter: _kPhotoGrayscaleFilter,
-      child: Image(
-        key: ValueKey<Object>((resolvedImage, state.revision)),
-        image: resolvedImage,
-        fit: BoxFit.cover,
-        alignment: Alignment.center,
-        errorBuilder: (context, error, stackTrace) => _EmptyPhotoCard(
-          onTap: onPickPhoto ?? () => pickV3HomePhoto(context, ref),
-        ),
+    // V3.11f: the calm loader until the picture has decoded.
+    final photoImage = V3HomePhotoImage(
+      key: ValueKey<Object>((resolvedImage, state.revision)),
+      image: resolvedImage,
+      failedChild: _EmptyPhotoCard(
+        onTap: onPickPhoto ?? () => pickV3HomePhoto(context, ref),
       ),
     );
 

@@ -162,6 +162,9 @@ void main() {
       expect(find.byKey(V3HomePhotoCarousel.carouselKey), findsNothing);
       expect(find.byKey(V3HomePhotoCarousel.dotsKey), findsNothing);
       expect(tester.getSemantics(find.byKey(V3PhotoWidget.cardKey)).label, 'Photo of the two of you on Home.');
+      // The picture decodes and fades in (V3.11f); after that nothing moves.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 30));
       expect(tester.binding.hasScheduledFrame, isFalse);
       await _done(tester);

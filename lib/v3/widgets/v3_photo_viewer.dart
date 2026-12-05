@@ -9,7 +9,7 @@ import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import 'v3_back_button.dart';
-import 'v3_icons.dart';
+import 'v3_photo_loading.dart';
 
 /// Reads one photo's bytes into memory (decrypting it); null when it cannot.
 typedef V3PhotoLoader = Future<Uint8List?> Function();
@@ -350,15 +350,16 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> with SingleTickerProvide
     unawaited(_anim.forward(from: 0));
   }
 
+  /// The same loader while the bytes decrypt and while they decode (`V3.11f`).
+  final GlobalKey _reveal = GlobalKey();
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
     future: _bytes,
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
-        // Still decrypting: a still picture mark, no spinner (Reduce Motion).
-        return Center(
-          child: V3Icons.of(V3IconKey.image, size: V3Size.avatar, color: V3Colors.mid, excludeFromSemantics: true),
-        );
+        // Still decrypting: the calm loader on ink (V3.11f), still with Reduce Motion.
+        return V3PhotoReveal(key: _reveal, image: null, onDark: true);
       }
       final bytes = snap.data;
       if (bytes == null) return const _CannotOpen();
@@ -376,12 +377,12 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> with SingleTickerProvide
             // Not zoomed: one finger swipes pages or closes; pinch still zooms.
             panEnabled: _zoomed,
             child: SizedBox.expand(
-              child: Image(
-                image: _image!,
+              child: V3PhotoReveal(
+                key: _reveal,
+                image: _image,
                 fit: BoxFit.contain,
-                gaplessPlayback: true,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => const _CannotOpen(),
+                onDark: true,
+                failedChild: const _CannotOpen(),
               ),
             ),
           ),
