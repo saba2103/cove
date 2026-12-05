@@ -254,6 +254,7 @@ class V3CategoriesPage extends ConsumerWidget {
             ): () =>
                 unawaited(_remove(context, ref, c)),
           },
+    excludeTextWhenLabeled: true,
     semanticLabel:
         '${c.label}, ${V3CategoriesCopy.sub(c.spendCount, c.hidden)}, '
         '${c.hidden ? 'hidden' : 'shown'}',

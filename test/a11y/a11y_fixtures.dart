@@ -123,6 +123,7 @@ import 'v3_phase5_a11y_surfaces.dart';
 import 'v3_phase6_a11y_surfaces.dart';
 import 'v3_phase7_a11y_surfaces.dart';
 import 'v3_phase8_a11y_surfaces.dart';
+import 'v3_phase10_a11y_surfaces.dart';
 
 // ---------------------------------------------------------------------------
 // Deterministic Golden Seed Data
@@ -1728,6 +1729,7 @@ List<A11ySurface> buildScreenA11ySurfaces() {
     ...buildV3Phase6ScreenA11ySurfaces(),
     ...buildV3Phase7ScreenA11ySurfaces(),
     ...buildV3Phase8ScreenA11ySurfaces(),
+    ...buildV3Phase10ScreenA11ySurfaces(),
   ];
 }
 
@@ -2153,6 +2155,7 @@ List<A11ySurface> buildSheetA11ySurfaces() {
     ...buildV3Phase6SheetA11ySurfaces(),
     ...buildV3Phase7SheetA11ySurfaces(),
     ...buildV3Phase8SheetA11ySurfaces(),
+    ...buildV3Phase10SheetA11ySurfaces(),
   ];
 }
 

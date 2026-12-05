@@ -65,6 +65,14 @@ class V3Scaffold extends StatelessWidget {
     return math.max(V3Space.headerTop, topInset + V3Space.md);
   }
 
+  /// Top offset for a page whose header starts with the Back row (Bills
+  /// `486:16727`): the Back row sits higher than a bare title, at least
+  /// [V3Size.sheetTopClearance] (`54dp`) from the top (`V3.10i`).
+  static double backHeaderTopPaddingFor(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return math.max(V3Size.sheetTopClearance, topInset + V3Space.md);
+  }
+
   /// Bottom scroll padding clearing the floating nav bar (or standard bottom
   /// inset when [hasBottomNav] is `false`).
   static double bottomClearanceFor(

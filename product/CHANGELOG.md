@@ -7,6 +7,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.0.0-beta.2] — Unreleased (Phase 10: review fixes after beta 1)
 
 ### Fixed
+- **Phase 10 (`V3.10i`): leaner illustration files, Phase 10 hardening (`Dec 5, 2026`)**:
+  - *Outcome*:
+    - The 23 illustration files lost their content-credential block (about 7.7 KB each), and no longer log "unhandled element <metadata/>" when they load. They look exactly the same: every file was rendered at 140 and 200 before and after, and the pixels match. The files went from 394,833 to 216,031 bytes, and the release APK is 53,644 bytes smaller.
+    - On Loans, Savings and Income, Back and the title now sit where they do on Spends and Bills (10 dp higher than before), as on the Bills frame.
+    - Screen reader: a category on the Categories page is read once ("Groceries, 13 spends, shown"); before, its name and count were said twice. A paper's photo strip no longer says "Page 1 of 3" twice.
+    - Full-screen photo at 200% text on a narrow phone: the page counter moves under the title, so the paper's name is no longer cut short.
+    - Signing out no longer writes the phone's push token to the log.
+  - *Under the Hood*:
+    - `assets/v3/illustrations/*.svg`: removed `<metadata><c2pa:manifest>…</c2pa:manifest></metadata>` and its `xmlns:c2pa` attribute, and nothing else. `test/v3/v3_illustration_metadata_test.dart` checks the sha256 of the raw pixels of every file at 140 and 200 wide (recorded before the strip), that no file has `c2pa`, `jumd` or `<metadata`, and that each parses with `warningsAsErrors`.
+    - `V3Scaffold.backHeaderTopPaddingFor` and `V3Row.excludeTextWhenLabeled` (see `design_system_v3.md` §9). 129 goldens were re-recorded for the header move.
+    - New tests:
+      - `test/v3/v3_phase10_hardening_test.dart`: reading order, nothing said twice, 320 by 568 at 200%, 44 dp targets, reduce motion, words not colour.
+      - `test/v3/v3_phase10_privacy_tone_test.dart`: banned words; no log call names a photo, paper, mood, link, token or salary; no push for the Home photo; the Privacy and Delete everything lines.
+      - `test/v3/v3_phase10_release_data_test.dart`: a realistic v21 phone opened by v22 with every row and figure kept; v15 to v21 backups restore; a v22 backup on a v21 build is refused and changes nothing; v21 and v22 phones exchanging Phase 10 events; the list of new Supabase files.
+    - `test/a11y/v3_phase10_a11y_surfaces.dart` adds 14 screens and 4 sheets to the contrast, tap-target and text-scale tests.
+    - Benchmarks: `test/performance/v3_phase10_perf_test.dart` (desktop) and `integration_test/v3_phase10_perf_test.dart` (device, not run).
+    - Unchanged and not applied: migration `20261206000000_v3_invite_links.sql`, and the `notify-partner` change (the two silent `home_photo_*` events, needs a redeploy).
+
 - **Phase 10 (`V3.10h`): invite link next to the code (`Dec 5, 2026`)**:
   - *Outcome*:
     - Bring Ancy in now has the frame's **Share the link** and **Copy link**, with "The link works for 7 days, and only once." and "Ancy scans this, or taps the link." The QR and the 6-digit code ("Valid for 10 minutes") stay exactly as they were; "Copy 6-digit code" and "Done" sit under the link as quiet buttons.

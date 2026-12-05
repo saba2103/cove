@@ -29,6 +29,11 @@ class V3Row extends StatelessWidget {
   final String? semanticLabel;
   final bool excludeSemanticsWhenLabeled;
 
+  /// Keeps the title and sub-line out of the screen reader when
+  /// [semanticLabel] already says them, while the trailing controls stay
+  /// reachable (`V3.10i`: the Categories rows read their name once).
+  final bool excludeTextWhenLabeled;
+
   /// Named screen-reader actions on the row (`V3.10g`: "Rename Books").
   final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
@@ -48,11 +53,12 @@ class V3Row extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.excludeSemanticsWhenLabeled = false,
+    this.excludeTextWhenLabeled = false,
     this.customSemanticsActions,
   }) : assert(
-          leadingIcon == null || leading == null,
-          'Pass either leadingIcon (for the 40dp icon plate) or leading, not both.',
-        );
+         leadingIcon == null || leading == null,
+         'Pass either leadingIcon (for the 40dp icon plate) or leading, not both.',
+       );
 
   Widget? _buildLeading() {
     if (leading != null) return leading;
@@ -82,15 +88,12 @@ class V3Row extends StatelessWidget {
     final hasSubLine = subLine != null || subLineWidget != null;
     final minHeight = hasSubLine ? V3Size.rowHeight : V3Size.rowMinHeight;
 
-    final bodyColumn = Column(
+    final Widget bodyColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         titleWidget ??
-            Text(
-              title,
-              style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-            ),
+            Text(title, style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
         if (hasSubLine) ...[
           const SizedBox(height: V3Space.xxs),
           subLineWidget ??
@@ -102,6 +105,10 @@ class V3Row extends StatelessWidget {
       ],
     );
 
+    final body = excludeTextWhenLabeled && semanticLabel != null
+        ? ExcludeSemantics(child: bodyColumn)
+        : bodyColumn;
+
     final leadingBuilt = _buildLeading();
     final Widget rowLayout = isScaled
         ? CoveReflowRow(
@@ -110,7 +117,7 @@ class V3Row extends StatelessWidget {
             trailingGap: V3Space.gridGap,
             stackGap: V3Space.xs,
             allowStack: true,
-            body: bodyColumn,
+            body: body,
             trailing: trailing,
           )
         : Row(
@@ -120,7 +127,7 @@ class V3Row extends StatelessWidget {
                 leadingBuilt,
                 const SizedBox(width: V3Space.gridGap),
               ],
-              Expanded(child: bodyColumn),
+              Expanded(child: body),
               if (trailing != null) ...[
                 const SizedBox(width: V3Space.gridGap),
                 trailing!,
@@ -132,10 +139,7 @@ class V3Row extends StatelessWidget {
       constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: rowLayout,
-        ),
+        child: Align(alignment: Alignment.centerLeft, child: rowLayout),
       ),
     );
 
@@ -171,8 +175,7 @@ class V3Row extends StatelessWidget {
       return contentWithDivider;
     }
 
-    final mergeExclusive =
-        excludeSemanticsWhenLabeled && semanticLabel != null;
+    final mergeExclusive = excludeSemanticsWhenLabeled && semanticLabel != null;
 
     return Semantics(
       container: true,

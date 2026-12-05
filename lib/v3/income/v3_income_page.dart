@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -322,8 +321,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
     final String activeSpendMonth = ref.watch(v3EffectiveSpendMonthProvider);
     final String viewedMonth = widget.monthOverride ?? activeSpendMonth;
 
-    final topInset = MediaQuery.paddingOf(context).top;
-    final topPad = math.max(V3Space.headerTop, topInset + V3Space.md);
+    final topPad = V3Scaffold.backHeaderTopPaddingFor(context);
 
     final Widget bottomNav = widget.hasBottomNav
         ? Semantics(

@@ -171,6 +171,27 @@ class _V3PhotoViewerPageState extends State<V3PhotoViewerPage> {
       ),
     );
     final title = widget.title;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    final Widget? titleText = title == null
+        ? null
+        : Semantics(
+            header: true,
+            child: Text(
+              title,
+              key: V3PhotoViewerPage.titleKey,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: V3Text.pill.copyWith(color: V3Colors.paper),
+            ),
+          );
+    final Widget? counter = n > 1
+        ? V3InlineMonoText(
+            key: V3PhotoViewerPage.counterKey,
+            text: 'Page ${_index + 1} of $n',
+            proseStyle: V3Text.secondary.copyWith(color: V3Colors.paper),
+            monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.paper),
+          )
+        : null;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -221,27 +242,19 @@ class _V3PhotoViewerPageState extends State<V3PhotoViewerPage> {
                           ),
                           const SizedBox(width: V3Space.xs),
                           Expanded(
-                            child: title == null
-                                ? const SizedBox.shrink()
-                                : Semantics(
-                                    header: true,
-                                    child: Text(
-                                      title,
-                                      key: V3PhotoViewerPage.titleKey,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: V3Text.pill.copyWith(color: V3Colors.paper),
-                                    ),
-                                  ),
+                            // Large text (V3.10i): the counter drops under the
+                            // title so the title keeps the width.
+                            child: largeText
+                                ? Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [?titleText, ?counter],
+                                  )
+                                : (titleText ?? const SizedBox.shrink()),
                           ),
-                          if (n > 1) ...[
+                          if (!largeText && counter != null) ...[
                             const SizedBox(width: V3Space.sm),
-                            V3InlineMonoText(
-                              key: V3PhotoViewerPage.counterKey,
-                              text: 'Page ${_index + 1} of $n',
-                              proseStyle: V3Text.secondary.copyWith(color: V3Colors.paper),
-                              monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.paper),
-                            ),
+                            counter,
                           ],
                         ],
                       ),

@@ -512,7 +512,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
     final history = ref.watch(v3SavingHistoryGroupsProvider);
 
     final isDayOne = goals.isEmpty && !portfolio.hasData && sips.isEmpty;
-    final topPad = V3Scaffold.topPaddingFor(hostContext);
+    final topPad = V3Scaffold.backHeaderTopPaddingFor(hostContext);
 
     if (isDayOne) {
       return V3Scaffold(

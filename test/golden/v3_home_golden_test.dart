@@ -232,7 +232,7 @@ class _GoldenPhotoKeys extends HomeKeyStore {
 /// The couple fixture as the other phone receives it (`V3.10d`): shrunk and
 /// stripped to a JPEG, sealed and cut into `home_photo_set` parts on one
 /// phone, put together and opened on the other, then decoded for Home.
-Future<ImageProvider> _createSharedPhotoFixture(WidgetTester tester) async {
+Future<ImageProvider> createSharedHomePhotoFixture(WidgetTester tester) async {
   final source = await _createCouplePhotoFixture(tester) as _DeterministicCoupleImage;
   final image = await tester.runAsync(() async {
     final png = await source.image.toByteData(format: ui.ImageByteFormat.png);
@@ -269,7 +269,7 @@ final LocalHome _kGoldenHome = LocalHome(
 );
 
 final DateTime _kEveningNow = DateTime(2026, 10, 21, 18, 30);
-final Clock _kEveningClock = Clock.fixed(_kEveningNow);
+final Clock kHomeEveningClock = Clock.fixed(_kEveningNow);
 
 const V3AvatarPerson _kPriya = V3AvatarPerson(name: 'Priya');
 const V3AvatarPerson _kRohan = V3AvatarPerson(name: 'Rohan');
@@ -340,7 +340,7 @@ Widget _halfColumnSlot(Widget child) {
   );
 }
 
-List<Override> _buildPopulatedHomeOverrides({
+List<Override> buildPopulatedHomeOverrides({
   required ImageProvider couplePhoto,
   List<LocalExpense>? expenses,
   List<LocalSubscription>? subscriptions,
@@ -622,7 +622,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -636,7 +636,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -650,7 +650,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -680,7 +680,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -700,7 +700,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -719,7 +719,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -740,7 +740,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -754,7 +754,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -777,7 +777,7 @@ void main() {
           ),
         ),
         height: 210,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -789,7 +789,7 @@ void main() {
           data: V3NextPlanWidgetData(now: _kEveningNow),
         ),
         height: 120,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -821,7 +821,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -836,7 +836,7 @@ void main() {
           ),
         ),
         height: 150,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -893,7 +893,7 @@ void main() {
           ),
         ),
         height: 430,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -947,7 +947,7 @@ void main() {
           ),
         ),
         height: 430,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -961,7 +961,7 @@ void main() {
           ),
         ),
         height: 430,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -979,7 +979,7 @@ void main() {
           ),
         ),
         height: 360,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -1014,7 +1014,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -1030,7 +1030,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1045,7 +1045,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1061,7 +1061,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -1078,13 +1078,13 @@ void main() {
           onAdd: () {},
           enableAutoReport: false,
         ),
-        overrides: _buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
-        clock: _kEveningClock,
+        overrides: buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
+        clock: kHomeEveningClock,
       );
     });
 
     testWidgets('V3.10d Home with a shared photo (393 and 320)', (tester) async {
-      final shared = await _createSharedPhotoFixture(tester);
+      final shared = await createSharedHomePhotoFixture(tester);
       await v3ScreenGoldenMatrix(
         tester,
         'v3_home_shared_photo',
@@ -1096,8 +1096,8 @@ void main() {
         ),
         widths: const [Size(393, 852), CoveWidth.cover],
         textScales: const [1.0],
-        overrides: _buildPopulatedHomeOverrides(couplePhoto: shared),
-        clock: _kEveningClock,
+        overrides: buildPopulatedHomeOverrides(couplePhoto: shared),
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1112,7 +1112,7 @@ void main() {
           enableAutoReport: false,
         ),
         overrides: _buildEmptyHomeOverrides(),
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -1130,12 +1130,12 @@ void main() {
           enableAutoReport: false,
         ),
         overrides: <Override>[
-          ..._buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
+          ...buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
           v3HomeEditingProvider.overrideWith(
             () => _GoldenHomeEditingNotifier(true),
           ),
         ],
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1196,7 +1196,7 @@ void main() {
           ),
         ),
         height: 620,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1218,7 +1218,7 @@ void main() {
           ),
         ),
         height: 360,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
   });
@@ -1292,7 +1292,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1306,7 +1306,7 @@ void main() {
           ),
         ),
         height: 260,
-        clock: _kEveningClock,
+        clock: kHomeEveningClock,
       );
     });
 
@@ -1321,7 +1321,7 @@ void main() {
           onAdd: () {},
           enableAutoReport: false,
         ),
-        overrides: _buildPopulatedHomeOverrides(
+        overrides: buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,
           expenses: <LocalExpense>[
             LocalExpense(
@@ -1383,7 +1383,7 @@ void main() {
           onAdd: () {},
           enableAutoReport: false,
         ),
-        overrides: _buildPopulatedHomeOverrides(
+        overrides: buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,
           expenses: <LocalExpense>[
             LocalExpense(
@@ -1431,7 +1431,7 @@ void main() {
           onAdd: () {},
           enableAutoReport: false,
         ),
-        overrides: _buildPopulatedHomeOverrides(
+        overrides: buildPopulatedHomeOverrides(
           couplePhoto: couplePhoto,
           expenses: <LocalExpense>[
             LocalExpense(

@@ -180,7 +180,7 @@ class NotificationService {
           .delete()
           .eq('fcm_token', token);
       debugPrint(
-        '[NotificationService] Device token unregistered successfully: $token',
+        '[NotificationService] Device token unregistered successfully',
       );
       return true;
     } catch (e) {

@@ -359,8 +359,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
     final oldestMissedLoan = missedLoans.firstOrNull;
     final additionalMissedCount = math.max(0, missedLoans.length - 1);
 
-    final topInset = MediaQuery.paddingOf(hostContext).top;
-    final topPad = math.max(V3Space.headerTop, topInset + V3Space.md);
+    final topPad = V3Scaffold.backHeaderTopPaddingFor(hostContext);
 
     final insideShell =
         hostContext.findAncestorWidgetOfExactType<V3Shell>() != null;

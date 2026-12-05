@@ -587,11 +587,14 @@ class _PhotoStripState extends State<_PhotoStrip> {
           Row(
             children: [
               Expanded(
-                child: V3InlineMonoText(
+                // The page is in the strip's own label ("page 1 of 3").
+                child: ExcludeSemantics(
+                  child: V3InlineMonoText(
                   key: V3PaperPage.pageCounterKey,
                   text: 'Page ${_index + 1} of $n',
                   proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
                   monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+                  ),
                 ),
               ),
               ExcludeSemantics(
