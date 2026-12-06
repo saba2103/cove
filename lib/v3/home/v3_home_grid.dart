@@ -11,6 +11,7 @@ import '../theme/v3_tokens.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
 import 'v3_home_edit_sheets.dart';
+import 'v3_home_money_left_data.dart';
 import 'v3_home_more_widgets_data.dart';
 import 'v3_home_time_widgets_data.dart';
 import 'v3_home_photo_controller.dart';
@@ -22,6 +23,7 @@ import 'widgets/free_together_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
+import 'widgets/money_left_widget.dart';
 import 'widgets/mood_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
@@ -356,7 +358,9 @@ class _LiveHomeWidgetSlot extends ConsumerWidget {
           data: ref.watch(v3FreeTogetherWidgetDataProvider),
         );
       case HomeWidgetKind.moneyLeft:
-        return const SizedBox.shrink();
+        return V3MoneyLeftWidget(
+          data: ref.watch(v3MoneyLeftWidgetDataProvider),
+        );
     }
   }
 }

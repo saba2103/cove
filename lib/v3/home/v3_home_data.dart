@@ -40,6 +40,7 @@ import 'home_headline.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_savings_data.dart';
 import 'v3_home_layout_controller.dart';
+import 'v3_home_money_left_data.dart';
 import 'v3_home_more_widgets_data.dart';
 import 'v3_home_time_widgets_data.dart';
 import 'v3_home_photo_controller.dart';
@@ -773,6 +774,11 @@ class V3HomeData {
   final V3RoutinesWidgetData? routines;
   final V3FreeTogetherWidgetData? freeTogether;
 
+  /// Home `Money left` widget (`V3.12p`). Live [v3HomeDataProvider] fills it
+  /// (`Add a widget` offers Money left only with income); when `null` the
+  /// widget reads `v3MoneyLeftWidgetDataProvider` itself.
+  final V3MoneyLeftWidgetData? moneyLeft;
+
   /// First missed by-you SIP (`V3.6f`), the second top card in rule 5 order.
   final V3ComingUpSipItem? missedSaving;
   final bool isDayOne;
@@ -799,6 +805,7 @@ class V3HomeData {
     this.documents,
     this.routines,
     this.freeTogether,
+    this.moneyLeft,
     this.missedSaving,
     this.isDayOne = false,
     this.isEditing = false,
@@ -836,6 +843,7 @@ class V3HomeData {
     V3DocumentsWidgetData? documents,
     V3RoutinesWidgetData? routines,
     V3FreeTogetherWidgetData? freeTogether,
+    V3MoneyLeftWidgetData? moneyLeft,
     V3ComingUpSipItem? missedSaving,
     bool clearMissedSaving = false,
     bool? isDayOne,
@@ -868,6 +876,7 @@ class V3HomeData {
       documents: documents ?? this.documents,
       routines: routines ?? this.routines,
       freeTogether: freeTogether ?? this.freeTogether,
+      moneyLeft: moneyLeft ?? this.moneyLeft,
       missedSaving:
           clearMissedSaving ? null : (missedSaving ?? this.missedSaving),
       isDayOne: isDayOne ?? this.isDayOne,
@@ -1811,7 +1820,7 @@ final v3HomeWidgetAvailableProvider =
     case HomeWidgetKind.freeTogether:
       return true;
     case HomeWidgetKind.moneyLeft:
-      return false;
+      return true;
   }
 });
 
@@ -1838,6 +1847,7 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
   final savings = ref.watch(v3SavingsWidgetDataProvider);
   final goals = ref.watch(v3GoalWidgetDataProvider);
   final bigDays = ref.watch(v3BigDaysWidgetDataProvider);
+  final moneyLeft = ref.watch(v3MoneyLeftWidgetDataProvider);
   final missedSaving = ref.watch(v3HomeMissedSavingProvider);
   final isDayOne = ref.watch(v3HomeIsDayOneProvider);
   final isEditing = ref.watch(v3HomeEditingProvider);
@@ -1859,6 +1869,7 @@ final v3HomeDataProvider = Provider<V3HomeData>((ref) {
     savings: savings,
     goals: goals,
     bigDays: bigDays,
+    moneyLeft: moneyLeft,
     missedSaving: missedSaving,
     isDayOne: isDayOne,
     isEditing: isEditing,

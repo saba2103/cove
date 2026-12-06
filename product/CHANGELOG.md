@@ -169,6 +169,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Haptic: `HapticFeedback.selectionClick()` once in `_commit`, as Home's other ticks (the app has no haptics helper or setting).
     - Paint during a drag: per frame only the slot transforms and opacity layers change; the card pictures are reused (`debugSymmetricPaintCount` unchanged over 10 frames) and nothing above the stack rebuilds. No `saveLayer` in the cards.
     - Tests: `test/v3/v3_home_missed_stack_test.dart` (+21 in "swipe (V3.12o)"); goldens `v3_home_missed_stack_3_drag_up` and `_drag_down` at 393. The hardening test's rest check reads `V3StackSlot.isRest`.
+- **Phase 12 (`V3.12p`): the Money left widget on Home (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Add a widget lists **Money left** last, once this month's income has landed. On Home it shows what is left this month in full (the same number as the Add keypad), the days to payday, and how the income split into Expenses, Saved and Left.
+    - When more went out than came in, it reads as an error the way Spent over budget does: a red outline, a warning sign and the figure with a minus.
+    - Before any income lands, a Money left already on Home shows ₹0 and empty steps. Tap opens Money.
+  - *Under the Hood*:
+    - `V3MoneyLeftWidget` (`lib/v3/home/widgets/money_left_widget.dart`) from Figma 692:12914; data `V3MoneyLeftWidgetData` / `v3MoneyLeftWidgetDataProvider` (`lib/v3/home/v3_home_money_left_data.dart`) reads `v3KeypadMoneyLeftPairProvider(0)`, `v3CurrentMonthOverviewSplitProvider` and `v3PaydayProvider`; `V3HomeData.moneyLeft` feeds Add a widget.
+    - Registry: `moneyLeft` out of `defaultOrder`; `HomeWidgetSpec.offeredWhen` (Add a widget offers it only with income). Layouts: a `moneyLeft` saved by 3.0.0 from the old default order is dropped on read; one added now carries `options.added`. No schema change (still v22). See `HOME_LAYOUTS_V3.md` §6.
+    - Tests: `test/v3/v3_home_money_left_widget_test.dart` (new), registry, savings, 3.0.0-layout and wording tests updated; goldens `v3_money_left_widget_*`, `v3_home_money_left_*` (positive, negative, no data) and `v3_money_left_add_a_widget` at 393 and 320.
 
 ---
 

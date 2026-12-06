@@ -91,6 +91,13 @@ Map<String, dynamic> _fixture() => jsonDecode(
 /// [x] as it reads back from JSON (the fixture's types).
 Object? _json(Object? x) => jsonDecode(jsonEncode(x));
 
+/// V3.12p: Money left left the default order; a 3.0.0 layout's `moneyLeft`
+/// (seeded from the old default, never added by anyone) is dropped on read.
+List<dynamic> _noMoneyLeft(Object? items) => [
+      for (final i in items as List)
+        if ((i is List ? i.first : i is Map ? i['kind'] : i) != 'moneyLeft') i,
+    ];
+
 /// Every leaf where [a] and [b] differ, as `path -> (a, b)`.
 void _diff(Object? a, Object? b, String path, Map<String, (Object?, Object?)> out) {
   if (a is Map && b is Map) {
@@ -189,8 +196,8 @@ void main() {
     };
 
     test('the default (no saved row) is the same widgets, places and sizes', () async {
-      expect(_json(layoutItems(HomeLayoutState.defaults())), layouts['defaultItems']);
-      expect([for (final k in HomeWidgetRegistry.defaultOrder) k.name], layouts['registryDefaultOrder']);
+      expect(_json(layoutItems(HomeLayoutState.defaults())), _noMoneyLeft(layouts['defaultItems']));
+      expect([for (final k in HomeWidgetRegistry.defaultOrder) k.name], _noMoneyLeft(layouts['registryDefaultOrder']));
       for (final k in HomeWidgetRegistry.defaultOrder) {
         expect(HomeWidgetRegistry.specFor(k).size.name, layouts['registrySizes'][k.name], reason: k.name);
       }
@@ -201,7 +208,8 @@ void main() {
       await _settle();
       final s = c.read(v3HomeLayoutProvider);
       expect(s.hasPersistedRow, isFalse);
-      expect(_json(layoutItems(s)), layouts['defaultItems']);
+      expect(_json(layoutItems(s)), _noMoneyLeft(layouts['defaultItems']));
+      expect(s.orderedKinds, isNot(contains(HomeWidgetKind.moneyLeft)));
       expect(s.orderedKinds.toSet().intersection(newKinds), isEmpty);
       c.dispose();
       await db.close();
@@ -226,11 +234,13 @@ void main() {
       await _settle();
       final s = c.read(v3HomeLayoutProvider);
       expect(s.hasPersistedRow, isTrue);
-      expect(_json(layoutItems(s)), layouts['customItems']);
+      expect(_json(layoutItems(s)), _noMoneyLeft(layouts['customItems']));
+      expect(s.orderedKinds, isNot(contains(HomeWidgetKind.moneyLeft)));
       expect(s.orderedKinds.first, HomeWidgetKind.bills);
       expect(s.orderedKinds, isNot(contains(HomeWidgetKind.todo)));
       expect(s.selectedHabitId, 'h_walk');
-      expect(s.toLayoutJson(), stored, reason: 'saving it again writes the same row');
+      expect(s.toLayoutJson(), jsonEncode(_noMoneyLeft(jsonDecode(stored))),
+          reason: 'saving it again writes the same row, minus the old Money left');
       expect(s.orderedKinds.toSet().intersection(newKinds), isEmpty);
       expect(c.read(v3HomeOrderedKindsProvider).kinds, s.orderedKinds);
       // The four new kinds are offered in Add a widget, not placed.
@@ -243,7 +253,7 @@ void main() {
       await c.read(v3HomeLayoutProvider.notifier).addWidgetAtEnd(HomeWidgetKind.mood);
       await _settle();
       final added = c.read(v3HomeLayoutProvider);
-      expect(_json(layoutItems(added).take(s.items.length).toList()), layouts['customItems']);
+      expect(_json(layoutItems(added).take(s.items.length).toList()), _noMoneyLeft(layouts['customItems']));
       expect(added.orderedKinds.last, HomeWidgetKind.mood);
       c.dispose();
       await db.close();

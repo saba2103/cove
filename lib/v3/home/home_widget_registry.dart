@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'v3_home_data.dart';
+import 'v3_home_money_left_data.dart';
 import 'v3_home_more_widgets_data.dart';
 import 'v3_home_time_widgets_data.dart';
 import 'widgets/big_days_widget.dart';
@@ -12,6 +13,7 @@ import 'widgets/free_together_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
+import 'widgets/money_left_widget.dart';
 import 'widgets/mood_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
@@ -75,6 +77,11 @@ class HomeWidgetSpec {
   final HomeWidgetBuilder builder;
   final HomeWidgetAvailability isAvailable;
 
+  /// Whether `Add a widget` offers this kind. Defaults to [isAvailable];
+  /// `moneyLeft` (`V3.12p`) is offered only once income has landed this
+  /// month, while one already on Home stays and shows its day-one state.
+  final HomeWidgetAvailability? offeredWhen;
+
   const HomeWidgetSpec({
     required this.kind,
     required this.displayName,
@@ -82,14 +89,19 @@ class HomeWidgetSpec {
     this.isTall = false,
     required this.builder,
     required this.isAvailable,
+    this.offeredWhen,
   });
+
+  bool isOffered(V3HomeData data) => (offeredWhen ?? isAvailable)(data);
 }
 
 bool _alwaysAvailable(V3HomeData _) => true;
 
 bool _loanFreeAvailable(V3HomeData data) => data.loanFree != null;
 
-bool _unavailableUntilFuturePhase(V3HomeData _) => false;
+/// Money left is offered once income has landed this month (`V3.12p`, the
+/// Add keypad's rule).
+bool _moneyLeftOffered(V3HomeData data) => data.moneyLeft?.hasIncome ?? false;
 
 bool _goalAvailable(V3HomeData data) => data.goals != null;
 
@@ -100,17 +112,13 @@ bool _savingsAvailable(V3HomeData data) => data.savings != null;
 /// Documents never opens on the web build (`v3DocumentsAccessProvider`).
 bool _documentsAvailable(V3HomeData _) => !kIsWeb;
 
-Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
-    const SizedBox.shrink();
-
 /// Central registry for every [HomeWidgetKind] entry (`V3.1c`–`V3.1d`).
 ///
 /// - `goal` and `savings` (`V3.6i`) are available only when the home has an
 ///   open goal / savings records.
 /// - `bigDays` (`V3.7m`) is available only while a big day is ahead.
-/// - Kinds whose data layer does not exist yet (`moneyLeft`) report `isAvailable(data) == false` and are hidden everywhere
-///   (both in [V3HomeGrid] and in `V3.1e`'s `Add a widget` sheet) until their
-///   phase lands.
+/// - `moneyLeft` (`V3.12p`) is on Home only once added; `Add a widget` offers
+///   it only once income has landed this month ([HomeWidgetSpec.isOffered]).
 /// - `loanFree` reports `isAvailable(data) == (data.loanFree != null)` so it is
 ///   hidden automatically when the household has no active EMIs.
 abstract final class HomeWidgetRegistry {
@@ -130,13 +138,12 @@ abstract final class HomeWidgetRegistry {
     HomeWidgetKind.savings,
     HomeWidgetKind.photo,
     HomeWidgetKind.bigDays,
-    HomeWidgetKind.moneyLeft,
   ];
 
   /// Order of the `Add a widget` sheet (`V3.12i`, Figma 692:12858): the
   /// default kinds, then Mood, Documents, Routines and Free together, with
-  /// Money left last. The four new kinds are not in [defaultOrder]: they are
-  /// on Home only once added.
+  /// Money left last. These five are not in [defaultOrder]: they are on Home
+  /// only once added (Money left since `V3.12p`).
   static const List<HomeWidgetKind> addAWidgetOrder = <HomeWidgetKind>[
     HomeWidgetKind.spent,
     HomeWidgetKind.bills,
@@ -237,12 +244,19 @@ abstract final class HomeWidgetRegistry {
             ? const SizedBox.shrink()
             : V3SavingsWidget(data: data.savings!),
       ),
-      HomeWidgetKind.moneyLeft: const HomeWidgetSpec(
+      HomeWidgetKind.moneyLeft: HomeWidgetSpec(
         kind: HomeWidgetKind.moneyLeft,
         displayName: 'Money left',
         size: HomeWidgetSize.wide,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _alwaysAvailable,
+        offeredWhen: _moneyLeftOffered,
+        builder: (context, data) => data.moneyLeft != null
+            ? V3MoneyLeftWidget(data: data.moneyLeft!)
+            : Consumer(
+                builder: (context, ref, _) => V3MoneyLeftWidget(
+                  data: ref.watch(v3MoneyLeftWidgetDataProvider),
+                ),
+              ),
       ),
       HomeWidgetKind.photo: HomeWidgetSpec(
         kind: HomeWidgetKind.photo,

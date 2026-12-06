@@ -94,6 +94,18 @@ class HomeLayoutItem {
   int get hashCode => Object.hash(kind, size, Object.hashAll(options.entries));
 }
 
+/// Option set on a Money left item added from `Add a widget` (`V3.12p`).
+const String kMoneyLeftAddedOption = 'added';
+
+/// Before `V3.12p` Money left sat in [HomeWidgetRegistry.defaultOrder] while
+/// it could never show, so saved layouts may hold it without the person ever
+/// adding it. Such an item (no [kMoneyLeftAddedOption]) is dropped on read, so
+/// Money left is on Home only once added, like the four kinds from `V3.12i`.
+/// The layout JSON is unchanged (no schema change).
+bool isLegacyMoneyLeftItem(HomeLayoutItem item) =>
+    item.kind == HomeWidgetKind.moneyLeft &&
+    item.options[kMoneyLeftAddedOption] != true;
+
 /// Immutable per-person Home layout state resolved from `LocalHomeLayouts`.
 ///
 /// - When no database row exists yet for `(homeId, memberId)`, [items] starts
@@ -157,7 +169,8 @@ class HomeLayoutState {
         // from a backup) is skipped; the other widgets keep their order. It
         // is dropped from the row the next time this build saves the layout.
         final item = HomeLayoutItem.tryFromJson(element);
-        if (item == null || !seen.add(item.kind)) continue;
+        if (item == null || isLegacyMoneyLeftItem(item)) continue;
+        if (!seen.add(item.kind)) continue;
         parsed.add(item);
         if (item.options.isNotEmpty) {
           optionsByKind[item.kind] = item.options;
@@ -194,7 +207,7 @@ class HomeLayoutState {
           (kind) =>
               !placed.contains(kind) &&
               !HomeWidgetRegistry.notInAddAWidget.contains(kind) &&
-              HomeWidgetRegistry.specFor(kind).isAvailable(data),
+              HomeWidgetRegistry.specFor(kind).isOffered(data),
         )
         .toList(growable: false);
   }
@@ -381,8 +394,10 @@ class V3HomeLayoutNotifier extends Notifier<HomeLayoutState> {
       return previous;
     }
 
-    final restoredOptions =
-        previous.preservedOptions[kind] ?? const <String, Object?>{};
+    final restoredOptions = <String, Object?>{
+      ...?previous.preservedOptions[kind],
+      if (kind == HomeWidgetKind.moneyLeft) kMoneyLeftAddedOption: true,
+    };
     final appended = HomeLayoutItem(
       kind: kind,
       size: HomeWidgetRegistry.specFor(kind).size,

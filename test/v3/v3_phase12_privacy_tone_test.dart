@@ -330,4 +330,10 @@ const _wordingListed = <String>[
   'How much, who paid. Done.',
   'START HERE',
   'ALL SET',
+  // V3.12p: the Money left widget (Figma 692:12914, prototype home.js).
+  'Money left',
+  'MONEY LEFT',
+  'Payday today',
+  'days to payday',
+  'Money left, minus',
 ];

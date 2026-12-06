@@ -33,6 +33,8 @@ import 'package:cove/v3/launch/v3_launch_handoff.dart';
 import 'package:cove/v3/shell/v3_nav.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/v3_home_money_left_data.dart';
+import 'package:cove/v3/home/widgets/money_left_widget.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/theme/v3_type.dart';
 import 'package:cove/v3/more/v3_add_todo_sheet.dart';
@@ -444,7 +446,6 @@ void main() {
         HomeWidgetKind.bigDays,
         HomeWidgetKind.goal,
         HomeWidgetKind.savings,
-        HomeWidgetKind.moneyLeft,
       ]) {
         expect(
           HomeWidgetRegistry.specFor(unavailable).isAvailable(dummyData),
@@ -452,6 +453,30 @@ void main() {
           reason: '${unavailable.name} must report unavailable until its phase',
         );
       }
+
+      // V3.12p: Money left is not offered in Add a widget until income has
+      // landed this month; once on Home it stays (day-one state).
+      final moneyLeft = HomeWidgetRegistry.specFor(HomeWidgetKind.moneyLeft);
+      expect(moneyLeft.isOffered(dummyData), isFalse,
+          reason: 'no Money left data: not offered');
+      expect(
+        moneyLeft.isOffered(dummyData.copyWith(
+          moneyLeft: const V3MoneyLeftWidgetData.empty(),
+        )),
+        isFalse,
+        reason: 'no income yet: not offered',
+      );
+      expect(
+        moneyLeft.isOffered(dummyData.copyWith(
+          moneyLeft:
+              const V3MoneyLeftWidgetData(left: 207363, hasIncome: true),
+        )),
+        isTrue,
+      );
+      expect(moneyLeft.isAvailable(dummyData), isTrue,
+          reason: 'one already on Home shows its day-one state');
+      expect(HomeWidgetRegistry.defaultOrder,
+          isNot(contains(HomeWidgetKind.moneyLeft)));
 
       // V3.1d: habit and photo are available; loanFree is hidden when loanFree == null
       // and available when active EMIs exist.
@@ -782,6 +807,27 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(V3SpentWidget.cardKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ExpensesScreen), findsOneWidget);
+    });
+
+    testWidgets('V3.12p: tapping Money left opens the page Spent opens',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapMaterial(
+          const SizedBox(
+            width: 353,
+            child: V3MoneyLeftWidget(
+              data: V3MoneyLeftWidgetData(left: 207363, hasIncome: true),
+            ),
+          ),
+          overrides: _buildHomeOverrides(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(V3MoneyLeftWidget.cardKey));
       await tester.pumpAndSettle();
 
       expect(find.byType(ExpensesScreen), findsOneWidget);

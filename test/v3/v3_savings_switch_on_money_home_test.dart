@@ -281,13 +281,16 @@ void main() {
         hasPersistedRow: true,
       );
       // V3.12i / V3.12j: Mood, Documents, Routines and Free together are
-      // always addable, after Savings.
+      // always addable, after Savings. V3.12p: Money left last, offered
+      // because this month's income has landed.
+      expect(data.moneyLeft?.hasIncome, isTrue);
       expect(without.addableKindsFor(data), <HomeWidgetKind>[
         HomeWidgetKind.savings,
         HomeWidgetKind.mood,
         HomeWidgetKind.documents,
         HomeWidgetKind.routines,
         HomeWidgetKind.freeTogether,
+        HomeWidgetKind.moneyLeft,
       ]);
       final c2 = await _pump(tester, V3SavingsFixtures.none(), const V3Home());
       expect(without.addableKindsFor(c2.read(v3HomeDataProvider)), <HomeWidgetKind>[
@@ -295,6 +298,7 @@ void main() {
         HomeWidgetKind.documents,
         HomeWidgetKind.routines,
         HomeWidgetKind.freeTogether,
+        HomeWidgetKind.moneyLeft,
       ]);
     });
 
