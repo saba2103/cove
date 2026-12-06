@@ -13,6 +13,7 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- V3.12d: burnt until Flutter draws, so no white flash. -->
+        <item name="android:windowBackground">@color/cove_launch_background</item>
     </style>
 </resources>

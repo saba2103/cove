@@ -14,6 +14,29 @@ import '../home/onboarding_choice_screen.dart';
 import 'auth_controller.dart';
 import 'sign_in_screen.dart';
 
+/// V3.12d: true once [AuthGate] is past its loading states (auth, then the
+/// homes, then the active home's key), i.e. it shows a real page. The v3
+/// launch holds its finished lockup until this is true.
+final coveAppReadyProvider = Provider<bool>((ref) {
+  return ref.watch(authProvider).when(
+        data: (user) => user == null
+            ? true
+            : ref.watch(userHomesProvider).when(
+                  data: (homes) => homes.isEmpty
+                      ? true
+                      : ref.watch(activeHomeHasKeyProvider).when(
+                            data: (_) => true,
+                            loading: () => false,
+                            error: (_, _) => true,
+                          ),
+                  loading: () => false,
+                  error: (_, _) => true,
+                ),
+        loading: () => false,
+        error: (_, _) => true,
+      );
+});
+
 /// The routing nervous system of Cove.
 /// Coordinates transitions across:
 /// 1. Unauthenticated -> SignInScreen

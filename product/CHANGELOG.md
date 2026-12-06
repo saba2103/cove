@@ -33,6 +33,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3Nav`: the Home place draws `CoveLogo.mark(width: 21, outline: 0.22)`; `V3IconKey.home` stays for other screens.
     - Icons: `tool/gen_app_icon.dart` (run `flutter test tool/gen_app_icon.dart`) writes every PNG listed in `lib/v3/brand/cove_app_icon_specs.dart`; `ic_launcher_background` is #B3430F. Monochrome layer is PROPOSED. See [`BRAND_LOGO_V3.md`](./BRAND_LOGO_V3.md).
     - Tests: `test/v3/v3_cove_logo_test.dart` (geometry, the cut open at 17 px, the nav in four states, every icon file against a fresh render), the header group in `test/v3/v3_home_widgets_test.dart` (two members and one, 320 and 393, 1x and 2x). Goldens: `v3_cove_logo_lockup`, `v3_cove_logo_mark_21`, `v3_cove_app_icon`, `v3_home_header_loop.393dp`, and the `v3_nav_*` set redrawn.
+- **Phase 12 (`V3.12d`): launch on burnt, the logo draws itself once (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - With the new Cove on, opening the app shows the white Cove logo on burnt orange. One line draws the loop, then the v and e slide out from behind the o. The logo rests, and the app fades in. It takes 1.4 s plus a short hold, and it plays only when the app really starts: not when you come back to it, and not twice.
+    - It never makes Cove slower. The app loads underneath while the logo draws. If loading takes longer, the finished logo stays with no spinner. With Reduce Motion the still logo shows, then the app fades in. A screen reader hears "Cove" once.
+    - On Android the start screen before Cove draws is burnt too (with the white loop on Android 12 and later), so there is no white flash.
+  - *Under the Hood*:
+    - `lib/v3/launch/v3_launch.dart`: `CoveLaunchMotion` (numbers from `logo.js` `DRAW`), `CoveLaunchPainter` (a saveLayer with a `dstIn` pen mask over the real art; the last frame is pixel-equal to `CoveLogoPainter`), `V3LaunchPage`, `V3LaunchGate` (in `MaterialApp.builder`, once per process, flag on only) and the `V3LaunchExit` seam with `V3LaunchFadeExit` (0.38 s) for V3.12e. `coveAppReadyProvider` in `auth_gate.dart`. `main()` sets `V3Launch.enabled`; tests leave it off.
+    - Android: `cove_launch_background` #B3430F, plain burnt `launch_background`, `NormalTheme` window background burnt, and on Android 12+ `splash_loop.xml` (vector). The native window cannot read the flag, so v2 also starts on burnt; the v2 Flutter splash is unchanged. Web: same launch (PROPOSED); `index.html` untouched.
+    - Tests: `test/v3/v3_launch_test.dart` (19) and goldens `v3_launch_{200,500,950,1100,1400}ms.393dp`. See [`BRAND_LOGO_V3.md`](./BRAND_LOGO_V3.md).
 
 ---
 

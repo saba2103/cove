@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#B3430F</color>
-    <color name="cove_launch_background">#0B1F1E</color>
+    <!-- V3.12d: launch on burnt (change log 07). -->
+    <color name="cove_launch_background">#B3430F</color>
     <color name="cove_launch_background_light">#F4EDE3</color>
 </resources>

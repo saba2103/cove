@@ -39,6 +39,7 @@ import 'features/subscriptions/subscriptions_screen.dart';
 import 'features/widgets/cove_slip_widget.dart';
 import 'features/widgets/cove_widget_tick_service.dart';
 import 'firebase_options.dart';
+import 'v3/launch/v3_launch.dart';
 import 'sync/db/app_database.dart';
 import 'sync/key_management/pairing_crypto.dart';
 import 'sync/pending_delete_service.dart';
@@ -211,6 +212,9 @@ Future<void> main() async {
     container.read(appDatabaseProvider),
   ));
 
+  // V3.12d: a cold open plays the launch (v3 flag on only; off in tests).
+  V3Launch.enabled = true;
+
   // V3.10h: invite links (cove://join#<token>) on phones.
   if (!kIsWeb) listenForInviteLinks(container);
 
@@ -299,9 +303,13 @@ class CoveApp extends ConsumerWidget {
       navigatorObservers: [navHost],
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: CoveTheme.overlayStyleFor(Theme.of(context).brightness),
-        child: V3NavHost(
-          controller: navHost,
-          child: child ?? const SizedBox.shrink(),
+        // V3.12d: the launch sits above the Navigator and the bar, so it
+        // plays once per process and never on a Navigator rebuild.
+        child: V3LaunchGate(
+          child: V3NavHost(
+            controller: navHost,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
       home: resolveScreen(),

@@ -3,7 +3,7 @@
     <style name="LaunchTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/cove_launch_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_emblem</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_loop</item>
     </style>
     <style name="NormalTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/cove_launch_background</item>

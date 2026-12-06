@@ -23,3 +23,25 @@
 ## Open
 - **Loop colour between the names:** the prompt says ink; Figma 692:12689, change log 13 (2 Dec, "orange please") and the prototype CSS draw it burnt. Built ink as the prompt says; `CovePairNames.loopColor` is the one switch.
 - **Bell:** Ancy's 07 image and the prototype show a bell with a burnt dot beside the gear; the dot shows when there are unread notifications (`NOTIFS.filter(n => !n.read)` in `home.js`). Saba's Home frame 692:12683 has no bell. Not built.
+
+## Launch on burnt, motion A (V3.12d, 6 Dec 2026)
+
+- **What:** with the v3 flag on, a cold open shows the white lockup, 223 wide and centred, on burnt (Figma 692:47771). The logo draws itself once: the loop from 0 to 0.95 s, the v slides out from 0.70 to 1.20 s and the e from 0.79 to 1.36 s. It rests at 1.40 s, holds 0.36 s, then fades to the app over 0.38 s. With Reduce Motion it shows the still lockup, holds, then fades. TalkBack reads "Cove" once.
+- **Where:** `lib/v3/launch/v3_launch.dart`.
+  - `CoveLaunchMotion` holds the numbers, ported from `logo.js` `DRAW` and `render(t)`.
+  - `CoveLaunchPainter` draws the real logo art. A saveLayer takes the loop under a `dstIn` layer drawn by the pen (10.24 wide, butt caps, on the centre line). The v and e are clipped to the area outside the o's cover. From 1.4 s it makes the same draw calls as `CoveLogoPainter`, so the frame is pixel-equal to the still lockup.
+  - `V3LaunchGate` sits in `MaterialApp.builder`, above the Navigator and the bar.
+- **Cold open only:**
+  - It plays on the first mount in a process (`V3Launch.claim()`), only if `main()` set `V3Launch.enabled` and the v3 flag is on at that moment. Tests leave it off.
+  - Coming back from the background does not remount the gate, and a Navigator rebuild cannot reach it.
+  - When Android kills the process or the activity is finished (Back from Home), `main()` runs again and it plays again. That is a real start.
+- **Never slower:**
+  - `main()` is unchanged, and the launch only covers the app while the app loads underneath.
+  - The exit waits for `coveAppReadyProvider` (`auth_gate.dart`: AuthGate is past auth, homes and the home key). A late app keeps the finished lockup with no spinner.
+- **The seam for V3.12e:** `V3LaunchExit` (a duration and `build(context, V3LaunchExitDetails{progress, launch, lockupKey})`). The default is `V3LaunchFadeExit`. Pass another one to `V3LaunchGate(exit: ...)` in `main.dart`.
+- **Android start screen:**
+  - `cove_launch_background` is #B3430F, and `launch_background` is plain burnt (the old emblem was dropped, so nothing jumps).
+  - `NormalTheme`'s window background is burnt on every API level, so there is no white flash before the first Flutter frame.
+  - On Android 12 and later, the splash background is burnt and the icon is `drawable/splash_loop.xml`: the white loop as a vector at the launch lockup's scale, centred inside the 192 dp circle.
+  - The native window cannot read the v3 flag, so a phone with the flag off also starts on burnt before the v2 splash draws.
+- **Web (PROPOSED, polished in 3.2):** the Flutter launch plays the same. `web/index.html`'s own loading page and `manifest.json` colours (#0B1F1E) are unchanged.
