@@ -998,14 +998,14 @@ void main() {
           find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.documents)),
           findsOneWidget,
         );
-        // Routines and Free together arrive with V3.12j.
+        // Routines and Free together arrived with V3.12j.
         expect(
           find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.routines)),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.freeTogether)),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.text('More come with Routines, Mood and Documents.'),
@@ -1073,6 +1073,113 @@ void main() {
         );
         expect(
           find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.documents)),
+          findsOneWidget,
+        );
+      });
+    });
+  });
+
+  group('V3.12j — Routines and Free together: add, move and remove', () {
+    testWidgets('each is added from Add a widget, moved and removed like the others',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 3200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(() => tester.runAsync(db.close));
+
+      Future<List<HomeWidgetKind>> saved() async {
+        final row = await tester.runAsync(
+          () => db.getHomeLayout('home_edit_v3', 'user_priya'),
+        );
+        return HomeLayoutState.fromLayoutJson(row!.layoutJson).orderedKinds;
+      }
+
+      Future<void> openSheet() async {
+        await tester.ensureVisible(find.byKey(V3Home.addWidgetTileKey));
+        await tester.tap(find.byKey(V3Home.addWidgetTileKey));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> addFromSheet(HomeWidgetKind kind) async {
+        await openSheet();
+        final preview = find.byKey(V3AddWidgetSheet.previewKey(kind));
+        await tester.ensureVisible(preview);
+        await tester.pumpAndSettle();
+        await tester.tap(preview);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> removeKind(HomeWidgetKind kind) async {
+        final badge = find.byKey(V3HomeGrid.removeBadgeKey(kind));
+        await tester.ensureVisible(badge);
+        await tester.tap(badge);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+      }
+
+      await withClock(Clock.fixed(_kNow), () async {
+        await tester.pumpWidget(_wrapHome(overrides: _buildOverrides(db: db)));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.routines)), findsNothing);
+        expect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.freeTogether)),
+          findsNothing,
+        );
+
+        await tester.tap(find.byKey(V3Home.editHomePillKey));
+        await tester.pumpAndSettle();
+
+        await addFromSheet(HomeWidgetKind.routines);
+        expect(find.text('Routines added to Home'), findsOneWidget);
+        expect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.routines)),
+          findsOneWidget,
+        );
+        expect((await saved()).last, HomeWidgetKind.routines);
+
+        await addFromSheet(HomeWidgetKind.freeTogether);
+        expect(find.text('Free together added to Home'), findsOneWidget);
+        expect((await saved()).last, HomeWidgetKind.freeTogether);
+
+        expect(
+          find.byKey(V3HomeGrid.removeBadgeKey(HomeWidgetKind.routines)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(V3HomeGrid.removeBadgeKey(HomeWidgetKind.freeTogether)),
+          findsOneWidget,
+        );
+
+        final freeSlot =
+            find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.freeTogether));
+        await tester.ensureVisible(freeSlot);
+        await tester.tap(freeSlot);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3EditWidgetActionsSheet.moveEarlierKey));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+        final order = await saved();
+        expect(
+          order.indexOf(HomeWidgetKind.freeTogether),
+          lessThan(order.indexOf(HomeWidgetKind.routines)),
+        );
+
+        await removeKind(HomeWidgetKind.routines);
+        expect(find.text('Routines taken off Home'), findsOneWidget);
+        expect(await saved(), isNot(contains(HomeWidgetKind.routines)));
+        await removeKind(HomeWidgetKind.freeTogether);
+        expect(await saved(), isNot(contains(HomeWidgetKind.freeTogether)));
+
+        await openSheet();
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.routines)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.freeTogether)),
           findsOneWidget,
         );
       });

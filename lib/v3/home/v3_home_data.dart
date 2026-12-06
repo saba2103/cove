@@ -41,6 +41,7 @@ import 'home_widget_registry.dart';
 import 'v3_home_savings_data.dart';
 import 'v3_home_layout_controller.dart';
 import 'v3_home_more_widgets_data.dart';
+import 'v3_home_time_widgets_data.dart';
 import 'v3_home_photo_controller.dart';
 import 'v3_home_time.dart';
 
@@ -767,6 +768,11 @@ class V3HomeData {
   /// `v3DocumentsWidgetDataProvider`.
   final V3DocumentsWidgetData? documents;
 
+  /// Home `Routines` and `Free together` widgets (`V3.12j`); as [mood],
+  /// with `v3RoutinesWidgetDataProvider` / `v3FreeTogetherWidgetDataProvider`.
+  final V3RoutinesWidgetData? routines;
+  final V3FreeTogetherWidgetData? freeTogether;
+
   /// First missed by-you SIP (`V3.6f`), the second top card in rule 5 order.
   final V3ComingUpSipItem? missedSaving;
   final bool isDayOne;
@@ -791,6 +797,8 @@ class V3HomeData {
     this.bigDays,
     this.mood,
     this.documents,
+    this.routines,
+    this.freeTogether,
     this.missedSaving,
     this.isDayOne = false,
     this.isEditing = false,
@@ -826,6 +834,8 @@ class V3HomeData {
     V3BigDaysWidgetData? bigDays,
     V3MoodWidgetData? mood,
     V3DocumentsWidgetData? documents,
+    V3RoutinesWidgetData? routines,
+    V3FreeTogetherWidgetData? freeTogether,
     V3ComingUpSipItem? missedSaving,
     bool clearMissedSaving = false,
     bool? isDayOne,
@@ -856,6 +866,8 @@ class V3HomeData {
       bigDays: bigDays ?? this.bigDays,
       mood: mood ?? this.mood,
       documents: documents ?? this.documents,
+      routines: routines ?? this.routines,
+      freeTogether: freeTogether ?? this.freeTogether,
       missedSaving:
           clearMissedSaving ? null : (missedSaving ?? this.missedSaving),
       isDayOne: isDayOne ?? this.isDayOne,
@@ -1795,9 +1807,10 @@ final v3HomeWidgetAvailableProvider =
       return true;
     case HomeWidgetKind.documents:
       return !kIsWeb;
-    case HomeWidgetKind.moneyLeft:
     case HomeWidgetKind.routines:
     case HomeWidgetKind.freeTogether:
+      return true;
+    case HomeWidgetKind.moneyLeft:
       return false;
   }
 });

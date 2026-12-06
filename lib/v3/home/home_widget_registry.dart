@@ -4,15 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'v3_home_data.dart';
 import 'v3_home_more_widgets_data.dart';
+import 'v3_home_time_widgets_data.dart';
 import 'widgets/big_days_widget.dart';
 import 'widgets/bills_widget.dart';
 import 'widgets/documents_widget.dart';
+import 'widgets/free_together_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
 import 'widgets/mood_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
+import 'widgets/routines_widget.dart';
 import 'widgets/savings_widget.dart';
 import 'widgets/spent_widget.dart';
 import 'widgets/todo_widget.dart';
@@ -35,7 +38,7 @@ enum HomeWidgetKind {
   mood,
   documents,
 
-  /// Built in `V3.12j`; unavailable until then.
+  /// Added from Add a widget only (`V3.12j`).
   routines,
   freeTogether,
 }
@@ -276,19 +279,31 @@ abstract final class HomeWidgetRegistry {
                 ),
               ),
       ),
-      HomeWidgetKind.routines: const HomeWidgetSpec(
+      HomeWidgetKind.routines: HomeWidgetSpec(
         kind: HomeWidgetKind.routines,
         displayName: 'Routines',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => data.routines != null
+            ? V3RoutinesWidget(data: data.routines)
+            : Consumer(
+                builder: (context, ref, _) => V3RoutinesWidget(
+                  data: ref.watch(v3RoutinesWidgetDataProvider),
+                ),
+              ),
       ),
-      HomeWidgetKind.freeTogether: const HomeWidgetSpec(
+      HomeWidgetKind.freeTogether: HomeWidgetSpec(
         kind: HomeWidgetKind.freeTogether,
         displayName: 'Free together',
         size: HomeWidgetSize.half,
-        isAvailable: _unavailableUntilFuturePhase,
-        builder: _unbuiltPlaceholder,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => data.freeTogether != null
+            ? V3FreeTogetherWidget(data: data.freeTogether)
+            : Consumer(
+                builder: (context, ref, _) => V3FreeTogetherWidget(
+                  data: ref.watch(v3FreeTogetherWidgetDataProvider),
+                ),
+              ),
       ),
     },
   );

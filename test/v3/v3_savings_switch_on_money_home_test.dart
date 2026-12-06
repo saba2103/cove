@@ -279,16 +279,21 @@ void main() {
             .toList(),
         hasPersistedRow: true,
       );
-      // V3.12i: Mood and Documents are always addable, after Savings.
+      // V3.12i / V3.12j: Mood, Documents, Routines and Free together are
+      // always addable, after Savings.
       expect(without.addableKindsFor(data), <HomeWidgetKind>[
         HomeWidgetKind.savings,
         HomeWidgetKind.mood,
         HomeWidgetKind.documents,
+        HomeWidgetKind.routines,
+        HomeWidgetKind.freeTogether,
       ]);
       final c2 = await _pump(tester, V3SavingsFixtures.none(), const V3Home());
       expect(without.addableKindsFor(c2.read(v3HomeDataProvider)), <HomeWidgetKind>[
         HomeWidgetKind.mood,
         HomeWidgetKind.documents,
+        HomeWidgetKind.routines,
+        HomeWidgetKind.freeTogether,
       ]);
     });
 

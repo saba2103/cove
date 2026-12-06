@@ -7,6 +7,7 @@ import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/home/v3_home_edit_sheets.dart';
 import 'package:cove/v3/home/v3_home_layout_controller.dart';
 import 'package:cove/v3/home/v3_home_more_widgets_data.dart';
+import 'package:cove/v3/home/v3_home_time_widgets_data.dart';
 import 'package:cove/v3/home/widgets/documents_widget.dart';
 import 'package:cove/v3/home/widgets/mood_widget.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -103,6 +104,10 @@ V3HomeData _homeData({V3MoodWidgetData? mood, V3DocumentsWidgetData? documents})
     todo: const V3TodoWidgetData(openCount: 0, items: <V3TodoItemEntry>[]),
     mood: mood,
     documents: documents,
+    // V3.12j: the sheet now lists Routines and Free together too; a snapshot
+    // keeps them off the providers.
+    routines: const V3RoutinesWidgetData(hasRoutines: false),
+    freeTogether: const V3FreeTogetherWidgetData(hasCalendar: false),
   );
 }
 
@@ -141,10 +146,10 @@ void main() {
       expect(order.sublist(i, i + 4), added);
     });
 
-    test('Routines and Free together wait for V3.12j', () {
+    test('all four are available (Routines and Free together since V3.12j)', () {
       final data = _homeData();
-      expect(HomeWidgetRegistry.specFor(HomeWidgetKind.routines).isAvailable(data), isFalse);
-      expect(HomeWidgetRegistry.specFor(HomeWidgetKind.freeTogether).isAvailable(data), isFalse);
+      expect(HomeWidgetRegistry.specFor(HomeWidgetKind.routines).isAvailable(data), isTrue);
+      expect(HomeWidgetRegistry.specFor(HomeWidgetKind.freeTogether).isAvailable(data), isTrue);
       expect(HomeWidgetRegistry.specFor(HomeWidgetKind.mood).isAvailable(data), isTrue);
       expect(HomeWidgetRegistry.specFor(HomeWidgetKind.documents).isAvailable(data), isTrue);
     });
@@ -152,12 +157,21 @@ void main() {
     test('addable kinds: Mood and Documents after Savings, gone once placed', () {
       final data = _homeData();
       final state = HomeLayoutState.defaults();
-      expect(state.addableKindsFor(data), [HomeWidgetKind.mood, HomeWidgetKind.documents]);
+      expect(state.addableKindsFor(data), [
+        HomeWidgetKind.mood,
+        HomeWidgetKind.documents,
+        HomeWidgetKind.routines,
+        HomeWidgetKind.freeTogether,
+      ]);
       final withMood = state.copyWith(items: [
         ...state.items,
         HomeLayoutItem(kind: HomeWidgetKind.mood, size: HomeWidgetSize.half),
       ]);
-      expect(withMood.addableKindsFor(data), [HomeWidgetKind.documents]);
+      expect(withMood.addableKindsFor(data), [
+        HomeWidgetKind.documents,
+        HomeWidgetKind.routines,
+        HomeWidgetKind.freeTogether,
+      ]);
       expect(withMood.visibleKindsFor(data).last, HomeWidgetKind.mood);
     });
 

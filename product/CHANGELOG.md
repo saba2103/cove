@@ -92,6 +92,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3HomeGrid.columnGap` (Home 12, the sheet `V3AddWidgetSheet.columnGap` 11). A saved layout with a kind this build does not know skips it and keeps the rest (see `HOME_LAYOUTS_V3.md`).
     - Loading, empty and nothing-due states use the prototype's words, marked PROPOSED and NO-FRAME (see `build/reports/V3.12i.md`).
     - Tests: `test/v3/v3_home_mood_documents_widgets_test.dart`, plus a new add, move and remove group in `test/v3/v3_home_edit_test.dart`. Goldens: `v3_mood_widget_*` and `v3_documents_widget_*` at 171, and `v3_more_widgets_add_a_widget` at 393 and 320. The existing Add a widget goldens are redrawn for the 11 gap and the removed note.
+- **Phase 12 (`V3.12j`): Routines and Free together widgets (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - Two more small widgets in Add a widget: **Routines** and **Free together**. Like Mood and Documents, they are on Home only once you add them.
+    - Routines: "4 left today", the next routine's time large ("6:35 PM"), its name (LYLA AND CABO'S DINNER) and the owner's photo top right (both photos for a shared one). "Left today" is the Time page's own Routines today: today's routines not yet ticked done. The next one is the first still ahead; when every one left is earlier, the earliest of them. A tap opens Routines.
+    - Free together: "Today · 3 short gaps", the next window large ("1h", "1h 30", "45 min") and 23H THIS WEEK. It uses the same free-together rule as the Home headline, the Time page and the calendar (06:00 to Lights out or 23:00, windows of at least 30 minutes, both of you). The week total is the calendar's "Rest of the week": from now to Sunday. "short" shows only when every window left today is under 2 hours. A tap opens Time. What the three numbers count is PROPOSED for Ancy to confirm.
+    - Only a routine's name, time and owner reach Home.
+  - *Under the Hood*:
+    - `lib/v3/home/v3_home_time_widgets_data.dart`: `V3RoutinesWidgetData` / `buildRoutinesWidgetData` (from `computeTimePage().routinesLeft`) and `V3FreeTogetherWidgetData` / `buildFreeTogetherWidgetData` (`freeDaysBetween` in `free_together.dart`, the calendar's week via `weekStartOf`), with providers that are null while loading. `freeWeekFigure()` is moved out of `V3CalendarWeekData.figure` so the Week page and the widget share it. `V3HomeData.routines` and `.freeTogether`.
+    - Widgets: `widgets/routines_widget.dart`, `widgets/free_together_widget.dart`. `V3HomeSmallWidget.trailing` replaces the icon with the owner's photo. Both kinds are now available in the registry and `v3HomeWidgetAvailableProvider`.
+    - Loading, no-data and none-left states use the prototype's or the app's nearest words, marked PROPOSED and NO-FRAME (see `build/reports/V3.12j.md`).
+    - Tests: `test/v3/v3_home_routines_free_widgets_test.dart` (30), a V3.12j add, move and remove group in `test/v3/v3_home_edit_test.dart`, and the V3.12i expectations updated for the two new kinds. Goldens: `v3_routines_widget_*` and `v3_free_together_widget_*` at 171, and `v3_home_four_new_widgets` at 393 and 320.
 
 ---
 

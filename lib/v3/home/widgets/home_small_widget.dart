@@ -4,7 +4,8 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 
-/// The small Home widget build shared by Mood and Documents (change 18,
+/// The small Home widget build shared by Mood, Documents, Routines and Free
+/// together (change 18,
 /// Figma 692:12910 / 692:12911, 171 × 164): title (16 SemiBold) with an 18
 /// icon top right, one line (12 Medium), one big thing, a caps label. Same
 /// build as Big days.
@@ -20,6 +21,9 @@ class V3HomeSmallWidget extends StatelessWidget {
 
   final String title;
   final V3IconKey icon;
+
+  /// Replaces [icon] top right (the Routines owner photo, 692:12912).
+  final Widget? trailing;
   final InlineSpan? line;
   final Widget? big;
   final String? label;
@@ -32,6 +36,7 @@ class V3HomeSmallWidget extends StatelessWidget {
     required this.icon,
     required this.semanticLabel,
     required this.onTap,
+    this.trailing,
     this.line,
     this.big,
     this.label,
@@ -78,12 +83,13 @@ class V3HomeSmallWidget extends StatelessWidget {
                           style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
                         ),
                       ),
-                      V3Icons.of(
-                        icon,
-                        size: iconSize,
-                        color: V3Colors.ink,
-                        excludeFromSemantics: true,
-                      ),
+                      trailing ??
+                          V3Icons.of(
+                            icon,
+                            size: iconSize,
+                            color: V3Colors.ink,
+                            excludeFromSemantics: true,
+                          ),
                     ],
                   ),
                   if (line != null) ...[

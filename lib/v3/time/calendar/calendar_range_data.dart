@@ -502,6 +502,13 @@ class V3WeekBar {
   int get hashCode => Object.hash(day, minutes, isPast, isToday, lines);
 }
 
+/// A week's free time in whole hours (`23h`, 486:26961); `45 min` under an
+/// hour. The Week page and the Home Free together widget (`V3.12j`) share it.
+String freeWeekFigure(int minutes) {
+  final h = minutes ~/ 60;
+  return h == 0 ? '$minutes min' : '${h}h';
+}
+
 /// Everything the Week page shows.
 @immutable
 class V3CalendarWeekData {
@@ -544,10 +551,7 @@ class V3CalendarWeekData {
 
   /// The big figure in whole hours (`23h`, 486:26961); `45 min` under an
   /// hour.
-  String get figure {
-    final h = freeMinutes ~/ 60;
-    return h == 0 ? '$freeMinutes min' : '${h}h';
-  }
+  String get figure => freeWeekFigure(freeMinutes);
 
   /// `Most on Sunday: 10h`, or null with no free time.
   String? get mostLine {

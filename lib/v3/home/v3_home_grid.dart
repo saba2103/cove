@@ -12,17 +12,20 @@ import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
 import 'v3_home_edit_sheets.dart';
 import 'v3_home_more_widgets_data.dart';
+import 'v3_home_time_widgets_data.dart';
 import 'v3_home_photo_controller.dart';
 import 'v3_home_savings_data.dart';
 import 'widgets/big_days_widget.dart';
 import 'widgets/bills_widget.dart';
 import 'widgets/documents_widget.dart';
+import 'widgets/free_together_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
 import 'widgets/mood_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
+import 'widgets/routines_widget.dart';
 import 'widgets/savings_widget.dart';
 import 'widgets/spent_widget.dart';
 import 'widgets/todo_widget.dart';
@@ -346,9 +349,13 @@ class _LiveHomeWidgetSlot extends ConsumerWidget {
         return V3MoodWidget(data: ref.watch(v3MoodWidgetDataProvider));
       case HomeWidgetKind.documents:
         return V3DocumentsWidget(data: ref.watch(v3DocumentsWidgetDataProvider));
-      case HomeWidgetKind.moneyLeft:
       case HomeWidgetKind.routines:
+        return V3RoutinesWidget(data: ref.watch(v3RoutinesWidgetDataProvider));
       case HomeWidgetKind.freeTogether:
+        return V3FreeTogetherWidget(
+          data: ref.watch(v3FreeTogetherWidgetDataProvider),
+        );
+      case HomeWidgetKind.moneyLeft:
         return const SizedBox.shrink();
     }
   }
