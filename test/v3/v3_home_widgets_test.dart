@@ -22,11 +22,13 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
+import 'package:cove/v3/brand/cove_logo.dart';
 import 'package:cove/v3/charts/v3_time_strip.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/theme/v3_type.dart';
 import 'package:cove/v3/more/v3_add_todo_sheet.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
@@ -570,7 +572,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Live uppercase profile names — never hardcoded Saba/Ancy.
-        expect(find.text('MEERA & KABIR'), findsOneWidget);
+        // Saba ∞ Ancy (V3.12c): the loop sits between the names.
+        expect(find.text('MEERA\uFFFCKABIR'), findsOneWidget);
+        expect(find.byKey(CovePairNames.loopKey), findsOneWidget);
         expect(find.textContaining('SABA'), findsNothing);
         expect(find.textContaining('ANCY'), findsNothing);
 
@@ -648,6 +652,7 @@ void main() {
 
         expect(find.text('ANANYA'), findsOneWidget);
         expect(find.textContaining('&'), findsNothing);
+        expect(find.byKey(CovePairNames.loopKey), findsNothing);
       });
     });
   });
@@ -1146,6 +1151,90 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ListsScreen), findsOneWidget);
+    });
+  });
+
+  group('Saba ∞ Ancy header (V3.12c)', () {
+    Future<void> pumpHeader(
+      WidgetTester tester, {
+      required double width,
+      required double textScale,
+      required bool hasPartner,
+    }) async {
+      final size = Size(width, 852);
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await withClock(Clock.fixed(_kNow), () async {
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const V3Home(),
+            size: size,
+            textScale: textScale,
+            overrides: _buildHomeOverrides(
+              viewerName: 'Saba',
+              partnerName: 'Ancy',
+              hasPartner: hasPartner,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      });
+    }
+
+    for (final width in const [320.0, 393.0]) {
+      for (final scale in const [1.0, 2.0]) {
+        testWidgets('two members at ${width.toInt()} wide, ${scale}x text',
+            (tester) async {
+          final handle = tester.ensureSemantics();
+          await pumpHeader(tester,
+              width: width, textScale: scale, hasPartner: true);
+          expect(tester.takeException(), isNull);
+          expect(find.text('SABA\uFFFCANCY'), findsOneWidget);
+          final loop = find.byKey(CovePairNames.loopKey);
+          expect(loop, findsOneWidget);
+          // Cap height: 0.72 em of the caps, before text scaling.
+          final fs = V3Text.widgetCaps.fontSize!;
+          final logo = tester.widget<CoveLogo>(loop);
+          expect(logo.size.height, closeTo(0.72 * fs, 0.01));
+          expect(logo.outline, closeTo(0.017 * fs, 0.001));
+          expect(logo.color, V3Colors.ink);
+          // Read as "Saba and Ancy"; the loop is never read.
+          expect(find.bySemanticsLabel('Saba and Ancy'), findsOneWidget);
+          expect(find.bySemanticsLabel(RegExp('infinity|∞|&', caseSensitive: false)),
+              findsNothing);
+          expect(find.byKey(V3Home.headerAvatarsKey), findsOneWidget);
+          expect(find.byKey(V3Home.settingsButtonKey), findsOneWidget);
+          // The loop sits on the names' line, between them.
+          final names = tester.getRect(find.byKey(V3Home.headerNamesKey));
+          final l = tester.getRect(loop);
+          expect(l.left, greaterThan(names.left));
+          expect(l.right, lessThan(names.right));
+          handle.dispose();
+        });
+
+        testWidgets('one member (day one) at ${width.toInt()} wide, ${scale}x text',
+            (tester) async {
+          final handle = tester.ensureSemantics();
+          await pumpHeader(tester,
+              width: width, textScale: scale, hasPartner: false);
+          expect(tester.takeException(), isNull);
+          expect(find.text('SABA'), findsOneWidget);
+          expect(find.byKey(CovePairNames.loopKey), findsNothing);
+          expect(find.bySemanticsLabel('Saba'), findsWidgets);
+          handle.dispose();
+        });
+      }
+    }
+
+    testWidgets('Home header golden at 393', (tester) async {
+      await loadCoveFonts();
+      await pumpHeader(tester, width: 393, textScale: 1, hasPartner: true);
+      await expectLater(
+        find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_V3HomeHeaderBar',
+        ),
+        matchesGoldenFile('../golden/goldens/v3_home_header_loop.393dp.light.png'),
+      );
     });
   });
 }

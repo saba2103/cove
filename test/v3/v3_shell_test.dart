@@ -598,9 +598,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Home -> V3Home with live member names (ALEX & SOPHIA).
+        // 1. Home -> V3Home with live member names (ALEX ∞ SOPHIA).
         expect(find.byType(V3Home), findsOneWidget);
-        expect(find.text('ALEX & SOPHIA'), findsOneWidget);
+        expect(find.text('ALEX\uFFFCSOPHIA'), findsOneWidget);
         expect(
           tester.getTopLeft(find.byKey(V3Home.headerAvatarsKey)),
           equals(const Offset(20, 64)),

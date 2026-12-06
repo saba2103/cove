@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_max_width.dart';
+import '../brand/cove_logo.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_icons.dart';
@@ -52,6 +53,12 @@ class V3Nav extends StatefulWidget {
   static const ValueKey<String> indicatorKey =
       ValueKey<String>('v3_nav_indicator');
   static const ValueKey<String> addKey = ValueKey<String>('v3_nav_add');
+  static const ValueKey<String> homeLoopKey =
+      ValueKey<String>('v3_nav_home_loop');
+
+  /// The Home place draws the loop (07), not [V3IconKey.home].
+  static const double homeLoopWidth = 21;
+  static const double homeLoopOutline = 0.22;
 
   static ValueKey<String> placeKey(V3NavPlace place) =>
       ValueKey<String>('v3_nav_place_${place.name}');
@@ -458,12 +465,27 @@ class _V3NavPlaceButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        V3Icons.svg(
-          place.icon,
-          size: V3Size.navIcon,
-          color: iconColor,
-          excludeFromSemantics: true,
-        ),
+        if (place == V3NavPlace.home)
+          // The loop in place of the house (07): 21 wide, 0.22 outside
+          // stroke, centred in the 22 icon box (Figma 692:12759).
+          SizedBox.square(
+            dimension: V3Size.navIcon,
+            child: Center(
+              child: CoveLogo.mark(
+                key: V3Nav.homeLoopKey,
+                width: V3Nav.homeLoopWidth,
+                outline: V3Nav.homeLoopOutline,
+                color: iconColor,
+              ),
+            ),
+          )
+        else
+          V3Icons.svg(
+            place.icon,
+            size: V3Size.navIcon,
+            color: iconColor,
+            excludeFromSemantics: true,
+          ),
         if (showLabel) ...[
           SizedBox(width: iconLabelGap),
           Flexible(

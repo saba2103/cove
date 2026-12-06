@@ -23,6 +23,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
   - *Under the Hood*:
     - `V3HomePhotoCarousel` (`lib/v3/home/widgets/photo_carousel.dart`): `_Dots`, `dotsKey` and the V3.11e NO-FRAME dots note removed; the PageView sits straight in the clipped tile. Gallery and viewer untouched.
     - Tests: `test/v3/v3_home_photo_carousel_test.dart` checks no dots at 1, 2, 5 and 12 photos, and "Photo 1 of 12" with tap, adjust and scroll actions. Goldens: `v3_home_photo_carousel` and `v3_home_photos_3` redrawn, new `v3_home_photos_12` (393 and 320; at 320 the tile is scrolled into view). `HOME_PHOTOS_V3.md` item 1 updated.
+- **Phase 12 (`V3.12c`): the loop logo, Saba and Ancy header, the Home tab and the app icon (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - Home's header reads **SABA ∞ ANCY**: the Cove loop sits between the names in place of the "&". Before a partner joins it shows your name alone. A screen reader reads "Saba and Ancy".
+    - The Home place in the bottom bar is the loop instead of the house, selected or not.
+    - The app icon, the round icon, the themed icon, the notification icon and the web icons are the white loop on burnt.
+  - *Under the Hood*:
+    - `lib/v3/brand/cove_logo.dart`: `CoveLogo.lockup` / `CoveLogo.mark` (vector paths from the 5 Dec SVGs), `CoveLogoGeometry` (centres, radii, cuts, centre lines, v and e slides for V3.12d), `CovePairNames`, `CoveAppIconPainter`. `V3HomeHeaderData.namesLabel` reads "X and Y".
+    - `V3Nav`: the Home place draws `CoveLogo.mark(width: 21, outline: 0.22)`; `V3IconKey.home` stays for other screens.
+    - Icons: `tool/gen_app_icon.dart` (run `flutter test tool/gen_app_icon.dart`) writes every PNG listed in `lib/v3/brand/cove_app_icon_specs.dart`; `ic_launcher_background` is #B3430F. Monochrome layer is PROPOSED. See [`BRAND_LOGO_V3.md`](./BRAND_LOGO_V3.md).
+    - Tests: `test/v3/v3_cove_logo_test.dart` (geometry, the cut open at 17 px, the nav in four states, every icon file against a fresh render), the header group in `test/v3/v3_home_widgets_test.dart` (two members and one, 320 and 393, 1x and 2x). Goldens: `v3_cove_logo_lockup`, `v3_cove_logo_mark_21`, `v3_cove_app_icon`, `v3_home_header_loop.393dp`, and the `v3_nav_*` set redrawn.
 
 ---
 

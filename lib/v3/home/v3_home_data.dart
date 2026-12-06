@@ -686,7 +686,7 @@ class V3HomeHeaderData {
       ];
 
   String get namesLabel =>
-      partner != null ? '${viewer.name} & ${partner!.name}' : viewer.name;
+      partner != null ? '${viewer.name} and ${partner!.name}' : viewer.name;
 
   @override
   bool operator ==(Object other) =>
@@ -765,7 +765,7 @@ class V3HomeData {
       ];
 
   String get headerNamesLabel =>
-      partner != null ? '${viewer.name} & ${partner!.name}' : viewer.name;
+      partner != null ? '${viewer.name} and ${partner!.name}' : viewer.name;
 
   V3HomeData copyWith({
     V3AvatarPerson? viewer,

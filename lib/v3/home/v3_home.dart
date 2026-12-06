@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../brand/cove_logo.dart';
 import '../more/profile/v3_profile_page.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
@@ -69,6 +70,8 @@ class V3Home extends ConsumerWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_home_page');
   static const ValueKey<String> headerAvatarsKey =
       ValueKey<String>('v3_home_header_avatars');
+  static const ValueKey<String> headerNamesKey =
+      ValueKey<String>('v3_home_header_names');
   static const ValueKey<String> settingsButtonKey =
       ValueKey<String>('v3_home_settings_button');
   static const ValueKey<String> editHomePillKey =
@@ -423,7 +426,6 @@ class _V3HomeHeaderBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final header = ref.watch(v3HomeHeaderProvider);
-    final namesUpper = header.namesLabel.toUpperCase();
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
@@ -445,8 +447,13 @@ class _V3HomeHeaderBar extends ConsumerWidget {
                   ),
                   const SizedBox(width: V3Space.sheetTopPadding),
                   Flexible(
-                    child: Text(
-                      namesUpper,
+                    // Saba ∞ Ancy (07): the loop replaces the "&"; one
+                    // member alone shows the name with no loop.
+                    child: CovePairNames(
+                      key: V3Home.headerNamesKey,
+                      names: [
+                        for (final p in header.people) p.name.toUpperCase(),
+                      ],
                       style: V3Text.widgetCaps.copyWith(
                         color: V3Colors.graphite,
                       ),
