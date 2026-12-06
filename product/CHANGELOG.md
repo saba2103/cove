@@ -16,6 +16,13 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `tool/check_version.dart`: the display rule is `displayVersion()` and the check is `checkVersion()`, with the scheme at the top of the file; `test/tool/check_version_test.dart` (13) covers the label table and the failures. The 24 Nov rule in `PROMPTS-V3-PHASE0-1.md` is marked superseded; `ROLLOUT_V3_0_0.md` notes the new label and the withdrawn tag; `versioning_and_git_strategy.md` §1.2 has the v3 scheme.
     - Token `color.overText` #A8322F (`V3Colors.overText`, spend/over-text, `--over-t`): text in an error state, 6.64:1 on white. The contrast gate checks it as small text (and at 6.6:1 on paper). `status.spendOver` #D44C4C (4.25:1) is outline and lines only: the gate fails if it is listed as text, and `test/v3/v3_tokens_test.dart` fails if `lib/` uses it outside a border, outline or paint.
     - Icons `warning.svg` (`icon2/warning`) and `arrow.svg` (`icon2/arrow`, the same path as `arrow-right` but ink) in `assets/v3/icons/`, as `V3IconKey.warning` and `V3IconKey.arrow` with the ink default. `check.svg` replaced by the pack's `icon2/check` (same path on a 16 grid, stroke 1.47 instead of 1.0 at 16). Tests: `test/v3/v3_icons_v312a_test.dart`.
+- **Phase 12 (`V3.12b`): the Home carousel has no dots (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - The small dots over the Home photos are gone, as in the design. Everything else is the same: a new photo every 5 seconds, swipe left and right, a pause while you touch it and for 8 seconds after a swipe, still with Reduce Motion, and a tap opens the gallery.
+    - A screen reader still hears "Photo 2 of 5" and can move between photos. With Reduce Motion on, nothing on screen says there are more photos; swipe to see them.
+  - *Under the Hood*:
+    - `V3HomePhotoCarousel` (`lib/v3/home/widgets/photo_carousel.dart`): `_Dots`, `dotsKey` and the V3.11e NO-FRAME dots note removed; the PageView sits straight in the clipped tile. Gallery and viewer untouched.
+    - Tests: `test/v3/v3_home_photo_carousel_test.dart` checks no dots at 1, 2, 5 and 12 photos, and "Photo 1 of 12" with tap, adjust and scroll actions. Goldens: `v3_home_photo_carousel` and `v3_home_photos_3` redrawn, new `v3_home_photos_12` (393 and 320; at 320 the tile is scrolled into view). `HOME_PHOTOS_V3.md` item 1 updated.
 
 ---
 

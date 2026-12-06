@@ -108,6 +108,12 @@ Widget _tile(V3HomePhotoState state, {VoidCallback? onOpen, VoidCallback? onPick
   ),
 );
 
+/// V3.12b: no page dots anywhere on the Home tile.
+void _expectNoDots() {
+  expect(find.byKey(const ValueKey<String>('v3_home_photo_dots')), findsNothing);
+  expect(find.byType(AnimatedContainer), findsNothing, reason: 'the dots were AnimatedContainers');
+}
+
 String _label(WidgetTester tester) =>
     tester.getSemantics(find.byKey(V3HomePhotoCarousel.carouselKey)).label;
 
@@ -160,7 +166,7 @@ void main() {
       final h = tester.ensureSemantics();
       await _pumpTile(tester, _photos(1));
       expect(find.byKey(V3HomePhotoCarousel.carouselKey), findsNothing);
-      expect(find.byKey(V3HomePhotoCarousel.dotsKey), findsNothing);
+      _expectNoDots();
       expect(tester.getSemantics(find.byKey(V3PhotoWidget.cardKey)).label, 'Photo of the two of you on Home.');
       // The picture decodes and fades in (V3.11f); after that nothing moves.
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -171,11 +177,11 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('two photos: dots, and a slide every 5 seconds that loops', (tester) async {
+    testWidgets('two photos: no dots, and a slide every 5 seconds that loops', (tester) async {
       final h = tester.ensureSemantics();
       await _pumpTile(tester, _photos(2));
-      expect(find.byKey(V3HomePhotoCarousel.dotsKey), findsOneWidget);
-      expect(tester.widget<Row>(find.byKey(V3HomePhotoCarousel.dotsKey)).children, hasLength(2));
+      expect(find.byKey(V3HomePhotoCarousel.carouselKey), findsOneWidget);
+      _expectNoDots();
       expect(_label(tester), 'Photo 1 of 2');
       await tester.pump(_interval);
       await tester.pump(_slide);
@@ -190,7 +196,7 @@ void main() {
     testWidgets('five photos: nothing moves before 5 s; a 400 ms slide after', (tester) async {
       final h = tester.ensureSemantics();
       await _pumpTile(tester, _photos(5));
-      expect(tester.widget<Row>(find.byKey(V3HomePhotoCarousel.dotsKey)).children, hasLength(5));
+      _expectNoDots();
       await tester.pump(_interval - const Duration(milliseconds: 100));
       expect(_label(tester), 'Photo 1 of 5');
       await tester.pump(const Duration(milliseconds: 100));
@@ -203,6 +209,30 @@ void main() {
         await tester.pump(_slide);
       }
       expect(_label(tester), 'Photo 5 of 5');
+      await _done(tester);
+      h.dispose();
+    });
+
+    testWidgets('twelve photos: no dots; the reader still hears n of 12', (tester) async {
+      final h = tester.ensureSemantics();
+      await _pumpTile(tester, _photos(12));
+      _expectNoDots();
+      expect(_label(tester), 'Photo 1 of 12');
+      expect(
+        tester.getSemantics(find.byKey(V3HomePhotoCarousel.carouselKey)),
+        isSemantics(
+          label: 'Photo 1 of 12',
+          isButton: true,
+          hasTapAction: true,
+          hasIncreaseAction: true,
+          hasDecreaseAction: true,
+          hasScrollLeftAction: true,
+          hasScrollRightAction: true,
+        ),
+      );
+      tester.semantics.decrease(find.semantics.byLabel('Photo 1 of 12'));
+      await tester.pumpAndSettle();
+      expect(_label(tester), 'Photo 12 of 12', reason: 'back from the first goes to the last');
       await _done(tester);
       h.dispose();
     });
@@ -241,10 +271,10 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('Reduce Motion: never moves on its own; swipe and dots still work', (tester) async {
+    testWidgets('Reduce Motion: never moves on its own; swipe still works, no dots', (tester) async {
       final h = tester.ensureSemantics();
       await _pumpTile(tester, _photos(3), reduceMotion: true);
-      expect(find.byKey(V3HomePhotoCarousel.dotsKey), findsOneWidget);
+      _expectNoDots();
       await tester.pump(const Duration(seconds: 30));
       expect(_label(tester), 'Photo 1 of 3');
       await tester.fling(find.byKey(V3HomePhotoCarousel.carouselKey), const Offset(-150, 0), 800);

@@ -1,6 +1,6 @@
 // V3.11g item 2: Phase 11 accessibility. On every row, sheet and screen
 // Phase 11 added (Starts and Delete this salary on Edit salary, both income
-// confirms, the carousel and its dots, the gallery with Move earlier / Move
+// confirms, the carousel, the gallery with Move earlier / Move
 // later, the loader and the failed state):
 // - the screen reader's names and order, each said once;
 // - at 320 by 568 with 200 percent text nothing overflows, the primary
@@ -191,7 +191,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the carousel dots are silent; the slide says which photo in words', (tester) async {
+    testWidgets('the carousel has no dots; the slide says which photo in words', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, _surface('v3_home_photo_carousel'));
       expect(_readingOrder(tester), ['Photo 1 of 3']);

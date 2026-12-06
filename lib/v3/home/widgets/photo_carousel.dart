@@ -127,11 +127,10 @@ class V3HomePhotoPlaceholder extends StatelessWidget {
 ///   background, with Reduce Motion on, and while a screen reader runs (so
 ///   it never moves the reader's place). Then it is swipe only.
 /// - A screen reader hears "Photo 2 of 5" and can move with the adjust and
-///   scroll actions.
-// NO-FRAME: the page dots over the photo (built from the paper preview's dots).
+///   scroll actions. That is the only position cue: there are no dots
+///   (`V3.12b`).
 class V3HomePhotoCarousel extends StatefulWidget {
   static const ValueKey<String> carouselKey = ValueKey<String>('v3_home_photo_carousel');
-  static const ValueKey<String> dotsKey = ValueKey<String>('v3_home_photo_dots');
   static ValueKey<String> slideKey(int i) => ValueKey<String>('v3_home_photo_slide_$i');
 
   /// PROPOSED (`V3.11e`): time on each photo.
@@ -290,33 +289,20 @@ class _V3HomePhotoCarouselState extends State<V3HomePhotoCarousel> {
             height: widget.height,
             child: CoveShape.clip(
               V3Radius.card,
-              Stack(
-                fit: StackFit.expand,
-                children: [
-                  NotificationListener<ScrollNotification>(
-                    onNotification: _onScroll,
-                    child: PageView.builder(
-                      controller: _pages,
-                      onPageChanged: (p) => setState(() => _index = p % _n),
-                      itemBuilder: (context, p) {
-                        final k = p % _n;
-                        return V3HomePhotoImage(
-                          key: V3HomePhotoCarousel.slideKey(k),
-                          image: widget.state.imageFor(k),
-                          focus: widget.state.focusFor(k),
-                        );
-                      },
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: V3Space.sm,
-                    child: Center(
-                      child: FittedBox(fit: BoxFit.scaleDown, child: _Dots(count: n, index: i)),
-                    ),
-                  ),
-                ],
+              NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: PageView.builder(
+                  controller: _pages,
+                  onPageChanged: (p) => setState(() => _index = p % _n),
+                  itemBuilder: (context, p) {
+                    final k = p % _n;
+                    return V3HomePhotoImage(
+                      key: V3HomePhotoCarousel.slideKey(k),
+                      image: widget.state.imageFor(k),
+                      focus: widget.state.focusFor(k),
+                    );
+                  },
+                ),
               ),
               smoothing: V3Radius.smoothing,
             ),
@@ -330,51 +316,5 @@ class _V3HomePhotoCarouselState extends State<V3HomePhotoCarousel> {
     _touching = false;
     // A swipe sets its own quiet time when it settles.
     if (!_swiped) _schedule();
-  }
-}
-
-/// Small dots, as on a paper's preview, on a soft ink pill so they read
-/// over any photo.
-class _Dots extends StatelessWidget {
-  final int count;
-  final int index;
-  const _Dots({required this.count, required this.index});
-
-  @override
-  Widget build(BuildContext context) {
-    // Up to 12 dots fit the half tile at 320 wide.
-    final dot = count > 6 ? V3Space.navPadding : V3Space.sm;
-    return ExcludeSemantics(
-    child: DecoratedBox(
-      decoration: CoveShape.decoration(
-        V3Radius.pill,
-        color: V3Colors.ink.withValues(alpha: 0.32),
-        smoothing: V3Radius.smoothing,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: V3Space.xs, vertical: V3Space.xs),
-        child: Row(
-          key: V3HomePhotoCarousel.dotsKey,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < count; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: V3Space.xxs),
-                child: AnimatedContainer(
-                  duration: V3Motion.resolve(context, V3Motion.quick),
-                  width: dot,
-                  height: dot,
-                  decoration: CoveShape.decoration(
-                    V3Radius.pill,
-                    color: i == index ? V3Colors.paper : V3Colors.paper.withValues(alpha: 0.45),
-                    smoothing: V3Radius.smoothing,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
   }
 }

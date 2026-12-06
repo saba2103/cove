@@ -382,6 +382,16 @@ Widget _halfColumnSlot(Widget child) {
   );
 }
 
+/// V3.12b: at 320 the photo tile sits under the bar; scroll it into view so
+/// the golden shows the carousel (and that it has no dots).
+Future<void> _capturePhotoInView(WidgetTester tester, String path, Size size, double scale) async {
+  if (size.width < 393) {
+    await tester.ensureVisible(find.byKey(V3PhotoWidget.cardKey));
+    await tester.pump();
+  }
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+}
+
 List<Override> buildPopulatedHomeOverrides({
   required ImageProvider couplePhoto,
   int photoCount = 1,
@@ -1098,7 +1108,7 @@ void main() {
       );
     });
 
-    testWidgets('V3.11e carousel of 3 photos with dots', (tester) async {
+    testWidgets('V3.12b carousel of 3 photos, no dots', (tester) async {
       final couplePhoto = await _createCouplePhotoFixture(tester);
       await v3AtomGoldenMatrix(
         tester,
@@ -1198,6 +1208,7 @@ void main() {
     });
 
     // V3.11e: Home with one photo is `v3_home_shared_photo` above.
+    // V3.12b: the carousel draws no dots at 1, 3 or 12 photos.
     testWidgets('V3.11e Home with 3 photos: the carousel (393 and 320)', (tester) async {
       final shared = await createSharedHomePhotoFixture(tester);
       await v3ScreenGoldenMatrix(
@@ -1213,6 +1224,26 @@ void main() {
         textScales: const [1.0],
         overrides: buildPopulatedHomeOverrides(couplePhoto: shared, photoCount: 3),
         clock: kHomeEveningClock,
+        onCapture: _capturePhotoInView,
+      );
+    });
+
+    testWidgets('V3.12b Home with 12 photos: the carousel, no dots (393 and 320)', (tester) async {
+      final shared = await createSharedHomePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_photos_12',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: const [Size(393, 852), CoveWidth.cover],
+        textScales: const [1.0],
+        overrides: buildPopulatedHomeOverrides(couplePhoto: shared, photoCount: 12),
+        clock: kHomeEveningClock,
+        onCapture: _capturePhotoInView,
       );
     });
 

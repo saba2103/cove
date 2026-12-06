@@ -86,7 +86,7 @@ List<A11ySurface> buildV3Phase11ScreenA11ySurfaces() {
       ),
     screen(
       'v3_home_photo_carousel',
-      'V3PhotoWidget, carousel of 3 photos with dots (486:11462 tile)',
+      'V3PhotoWidget, carousel of 3 photos, no dots (486:11462 tile)',
       () => v3Phase11Tile(V3PhotoWidget(state: fixedHomePhotos(3, image: _photo), onOpenGallery: () {})),
       () => const <Override>[],
     ),
