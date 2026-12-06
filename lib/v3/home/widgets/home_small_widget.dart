@@ -59,6 +59,9 @@ class V3HomeSmallWidget extends StatelessWidget {
     return TextSpan(children: spans);
   }
 
+  static bool _scaled(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1.0) > 1.0;
+
   @override
   Widget build(BuildContext context) {
     return V3WidgetCard(
@@ -107,10 +110,12 @@ class V3HomeSmallWidget extends StatelessWidget {
               ],
               if (label != null) ...[
                 const SizedBox(height: V3Space.xs),
+                // Two lines at most at 1x (the frame); with larger text the
+                // label wraps in full, never cut short (V3.12l, WCAG 1.4.4).
                 Text(
                   label!.toUpperCase(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: _scaled(context) ? null : 2,
+                  overflow: _scaled(context) ? null : TextOverflow.ellipsis,
                   style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
                 ),
               ],

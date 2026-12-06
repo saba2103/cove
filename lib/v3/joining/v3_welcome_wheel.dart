@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderConstrainedBox;
 
 import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
@@ -350,10 +351,8 @@ class V3WelcomeWheelState extends State<V3WelcomeWheel>
             style: V3Text.welcomeFeature.copyWith(color: V3Colors.ink),
           ),
           const SizedBox(height: V3Space.sm),
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: V3WelcomeWheel.lineMaxWidth,
-            ),
+          _MaxWidth(
+            maxWidth: V3WelcomeWheel.lineMaxWidth,
             child: Text(
               f.line,
               key: V3WelcomeWheel.lineKey,
@@ -474,4 +473,35 @@ class V3WelcomeWheelState extends State<V3WelcomeWheel>
       ),
     );
   }
+}
+
+/// `ConstrainedBox(maxWidth:)` that also measures its child at the narrower
+/// width. Welcome's `SliverFillRemaining` sizes the page by intrinsic height;
+/// measured at the full width, a line that wraps once more at 264 made the
+/// page 48 too short at 200% text (V3.12l).
+class _MaxWidth extends SingleChildRenderObjectWidget {
+  final double maxWidth;
+  const _MaxWidth({required this.maxWidth, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMaxWidth(maxWidth);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMaxWidth renderObject) =>
+      renderObject.additionalConstraints = BoxConstraints(maxWidth: maxWidth);
+}
+
+class _RenderMaxWidth extends RenderConstrainedBox {
+  _RenderMaxWidth(double maxWidth)
+      : super(additionalConstraints: BoxConstraints(maxWidth: maxWidth));
+
+  double _w(double width) => math.min(width, additionalConstraints.maxWidth);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      super.computeMinIntrinsicHeight(_w(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      super.computeMaxIntrinsicHeight(_w(width));
 }

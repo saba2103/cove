@@ -117,6 +117,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `HomeSignals.slippedSavingCount` and new headline copy (`oneSavingSlippedLine1`, `oneBillSlippedLine1`, `paymentsSlippedLine2`); the "N EMIs slipped by." form is gone.
     - `V3BillsPage(focusSubscriptionId:)` with `focusDelay` 380 ms and `focusGlowDuration` 2.4 s: it scrolls to the row with `ensureVisible` and shows a `paper` glow 8 dp past each side, held for 60% of the time, then faded. `BillDateGroup.statusCapsSuffix` returns `MISSED`.
     - Tests: `test/v3/v3_home_missed_stack_test.dart` (21). Updated: the headline table, the Home state-card, a11y, savings-on-Home, nudge-order and pay-missed tests. Goldens: `v3_home_missed_stack_{1,3,5}` at 393 and 320, and `v3_bills_missed_focus_glow.393dp`. See [`HOME_MISSED_STACK_V3.md`](./HOME_MISSED_STACK_V3.md).
+- **Phase 12 (`V3.12l`): phase 12 hardening (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - A screen reader now gets one stop per widget in Edit Home (it was two, one of them unnamed), with its name, place, Move and Remove.
+    - With larger text, the caps line on the Mood, Documents, Routines and Free together widgets wraps in full instead of ending in "…".
+    - Welcome pages 2 and 3 no longer overflow at 200 percent text on a small phone.
+    - Nothing else changes on screen. This step changes no figure (the only differences from 3.0.0 are the ones V3.12c, V3.12f and V3.12k already list), the database stays at v22 (no migration), and a Home layout saved by 3.0.0 opens with the same widgets in the same places.
+  - *Under the Hood*:
+    - Fixes: `v3_home_grid.dart` (the Edit Home tile's inner `GestureDetector` is `excludeFromSemantics`), `home_small_widget.dart` (label `maxLines: 2` only at 1x text), `v3_welcome_wheel.dart` (`_MaxWidth` measures the feature line at the 264 it draws at).
+    - Tests: `test/a11y/v3_phase12_a11y_surfaces.dart` (19 screens and the Add a widget sheet, in the guideline and text-scale runs); `test/v3/v3_phase12_hardening_test.dart` (72: reading order, 320 by 568 at 200 percent, 44 by 44, Reduce Motion on the launch, flight, wheel, stack and rise, tickers off, words not colour); `test/v3/v3_phase12_privacy_tone_test.dart` (7: banned words, every new string listed, no log calls, no analytics SDK); `test/v3/v3_phase12_release_data_test.dart` with `test/helpers/phase12_figures.dart` and the 3.0.0 figures recorded at `1df0810d` in `test/v3/fixtures/phase12_figures_3_0_0.json` (7: no migration, layouts, figures before and after, missed stack against Bills, Loans and Savings); `test/performance/v3_phase12_perf_test.dart` (desktop frame times for Home with the four widgets and the carousel, the wheel, the launch and flight, the stack of 5).
 
 ---
 

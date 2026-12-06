@@ -1,0 +1,4129 @@
+{
+  "figures": {
+    "2026-07-20T10:00:00.000": {
+      "now": "2026-07-20T10:00:00.000",
+      "home": {
+        "headline": [
+          "Five payments slipped by.",
+          "Sort it today."
+        ],
+        "namesLabel": "Saba & Ancy",
+        "signals": {
+          "slippedEmiCount": 0,
+          "slippedPaymentCount": 5,
+          "totalSlippedCount": 5,
+          "monthlyBudget": 63500.0,
+          "monthlySpent": 55724.5,
+          "isOverBudget": false,
+          "isDayOne": false,
+          "hasUnseenMonthReport": true,
+          "isPaydayToday": false,
+          "noJobYetAmount": 379616.0
+        },
+        "spent": {
+          "spent": 55724.5,
+          "budget": 63500.0,
+          "isOverBudget": false,
+          "filledShare": 0.8775511811023622
+        },
+        "bills": {
+          "state": "toPay",
+          "leftAmount": 41998.0,
+          "totalMonthAmount": 48484.0,
+          "monthName": "July",
+          "next": "bill_rent",
+          "dueDate": "2026-07-01T00:00:00.000",
+          "upcomingBillCount": 0,
+          "firstUpcomingBillName": null
+        },
+        "loanFree": {
+          "remainingAmount": 329600.0,
+          "totalAmount": 758400.0,
+          "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+          "candleCounts": [
+            723200.0,
+            636000.0,
+            548800.0,
+            439200.0,
+            329600.0,
+            220000.0,
+            141400.0,
+            93800.0,
+            46200.0,
+            25200.0,
+            16800.0,
+            8400.0
+          ],
+          "paidCandleCount": 4
+        },
+        "savings": {
+          "savedSoFar": 396000.0,
+          "savedThisMonth": 28000.0
+        },
+        "goals": [
+          {
+            "goalId": "goal_0",
+            "name": "Goa trip",
+            "putIn": 107000.0,
+            "target": 80000.0,
+            "progress": 1.0,
+            "nextShare": null,
+            "byWhen": "Mar 2027"
+          },
+          {
+            "goalId": "goal_1",
+            "name": "Emergency",
+            "putIn": 24500.0,
+            "target": 300000.0,
+            "progress": 0.08166666666666667,
+            "nextShare": 0.09333333333333334,
+            "byWhen": "Apr 2027"
+          },
+          {
+            "goalId": "goal_2",
+            "name": "New car",
+            "putIn": 35000.0,
+            "target": 900000.0,
+            "progress": 0.03888888888888889,
+            "nextShare": 0.044444444444444446,
+            "byWhen": "May 2027"
+          }
+        ],
+        "missedPayment": {
+          "id": "bill_rent",
+          "dueDate": "2026-07-01T00:00:00.000",
+          "totalCount": 5
+        },
+        "missedSaving": null,
+        "giveItAJob": null
+      },
+      "money": {
+        "2026-07": {
+          "bills": {
+            "total": 48484.0,
+            "left": 41998.0,
+            "billCount": 12,
+            "next": [
+              "bill_rent",
+              32000.0,
+              "2026-07-01T00:00:00.000"
+            ],
+            "nextUpcomingDueDate": null,
+            "isAllPaid": false
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 32,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 329600.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 396000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 51600.0,
+            "expectedThisMonth": 510000.0,
+            "regularPay": 547000.0,
+            "countLine": "2 salaries · 1 gift · 2 on the way"
+          },
+          "split": {
+            "incomeLanded": 51600.0,
+            "left": -108008.5,
+            "saved": 28000.0,
+            "others": 55724.5,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 131608.5,
+            "billsShare": 37,
+            "loansShare": 21,
+            "otherShare": 42
+          },
+          "payPlan": {
+            "regularPay": 547000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 63500.0,
+            "savings": 28000.0,
+            "plannedTotal": 167384.0,
+            "noJobYet": 379616.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 41,
+            "spent": 55724.5,
+            "budget": 63500.0,
+            "left": 7775.5,
+            "overBy": 0.0,
+            "isOverBudget": false,
+            "isHeadingOver": true,
+            "pace": 2786,
+            "keepTo": 706,
+            "dailyBudget": 2048,
+            "isAheadOfProRataPace": true,
+            "runsOutDate": "2026-07-22T00:00:00.000",
+            "ranOutDate": null
+          }
+        },
+        "2026-06": {
+          "bills": {
+            "total": 48484.0,
+            "left": 0.0,
+            "billCount": 12,
+            "next": null,
+            "nextUpcomingDueDate": null,
+            "isAllPaid": true
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 32,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 329600.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 346250.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 662700.0,
+            "expectedThisMonth": 0.0,
+            "regularPay": 637000.0,
+            "countLine": "5 salaries · 2 one-time"
+          },
+          "split": {
+            "incomeLanded": 662700.0,
+            "left": 448783.0,
+            "saved": 28000.0,
+            "others": 110033.0,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 185917.0,
+            "billsShare": 26,
+            "loansShare": 15,
+            "otherShare": 59
+          },
+          "payPlan": {
+            "regularPay": 637000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 63000.0,
+            "savings": 28000.0,
+            "plannedTotal": 166884.0,
+            "noJobYet": 470116.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 41,
+            "spent": 110033.0,
+            "budget": 63000.0,
+            "left": -47033.0,
+            "overBy": 47033.0,
+            "isOverBudget": true,
+            "isHeadingOver": false,
+            "pace": 3668,
+            "keepTo": 0,
+            "dailyBudget": 2100,
+            "isAheadOfProRataPace": true,
+            "runsOutDate": null,
+            "ranOutDate": "2026-06-18T00:00:00.000"
+          }
+        },
+        "payday": {
+          "kind": "viewerNext",
+          "label": "Your pay in",
+          "days": 8,
+          "nextDate": "2026-07-28T00:00:00.000Z",
+          "valueLabel": "8 days",
+          "countsForMonth": "2026-07"
+        }
+      },
+      "billsPage": {
+        "2026-07": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 41998.0,
+          "paidSoFarThisMonth": 6486.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 5,
+          "paidCount": 7,
+          "scheduledCount": 12,
+          "nextBillLabel": "Rent, 1 Jul",
+          "heroSubline": "Last one is Sun 12 Jul. Then July is done.",
+          "stillToGo": [
+            {
+              "date": "1 JUL",
+              "status": null,
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "3 JUL",
+              "status": null,
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "6 JUL",
+              "status": null,
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "9 JUL",
+              "status": null,
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "12 JUL",
+              "status": null,
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  false,
+                  true
+                ]
+              ]
+            }
+          ],
+          "paid": [
+            {
+              "date": "25 JUL",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 JUL",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 JUL",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 JUL",
+              "status": "PAID",
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  true,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 JUL",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "4 JUL",
+              "status": "PAID",
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "2026-06": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 0.0,
+          "paidSoFarThisMonth": 48484.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 0,
+          "paidCount": 12,
+          "scheduledCount": 12,
+          "nextBillLabel": "All paid",
+          "heroSubline": "June is done.",
+          "stillToGo": [],
+          "paid": [
+            {
+              "date": "25 JUN",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 JUN",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 JUN",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 JUN",
+              "status": "PAID",
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  true,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 JUN",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 JUN",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 JUN",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 JUN",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "4 JUN",
+              "status": "PAID",
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 JUN",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 JUN",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "missedBills": [
+          {
+            "id": "bill_rent",
+            "name": "Rent",
+            "kind": "bill",
+            "dueOn": "2026-07-01",
+            "amount": 32000.0
+          },
+          {
+            "id": "bill_maid",
+            "name": "Help",
+            "kind": "bill",
+            "dueOn": "2026-07-03",
+            "amount": 6000.0
+          },
+          {
+            "id": "bill_power",
+            "name": "Power",
+            "kind": "bill",
+            "dueOn": "2026-07-06",
+            "amount": 2400.0
+          },
+          {
+            "id": "bill_net",
+            "name": "Internet",
+            "kind": "bill",
+            "dueOn": "2026-07-09",
+            "amount": 999.0
+          },
+          {
+            "id": "bill_phone",
+            "name": "Phone",
+            "kind": "bill",
+            "dueOn": "2026-07-12",
+            "amount": 599.0
+          }
+        ],
+        "missedLoans": []
+      },
+      "loansPage": {
+        "activeLoanCount": 4,
+        "monthlyEmis": 27400.0,
+        "leftToPay": 329600.0,
+        "totalPayable": 758400.0,
+        "paidSoFar": 428800.0,
+        "paidBackPercent": 57,
+        "latestEndMonth": "2029-03",
+        "loanFreeMonth": "2029-04",
+        "maxEmisLeft": 32,
+        "missedLoanCount": 0,
+        "oldestMissedLoan": null,
+        "running": [
+          [
+            "loan_1",
+            18,
+            6,
+            93000.0,
+            279000.0,
+            "2027-01",
+            "2026-08-06T00:00:00.000"
+          ],
+          [
+            "loan_2",
+            17,
+            19,
+            79800.0,
+            71400.0,
+            "2028-02",
+            "2026-08-07T00:00:00.000"
+          ],
+          [
+            "loan_3",
+            16,
+            32,
+            67200.0,
+            33600.0,
+            "2029-03",
+            "2026-08-08T00:00:00.000"
+          ],
+          [
+            "loan_gold",
+            8,
+            16,
+            89600.0,
+            44800.0,
+            "2028-02",
+            "2026-11-11T00:00:00.000"
+          ]
+        ]
+      },
+      "savingsPage": {
+        "portfolio": {
+          "grossPutInPaise": 39600000,
+          "usedPaise": 0,
+          "putInPaise": 39600000,
+          "worthNowPaise": 37585314,
+          "grownPaise": -2014686,
+          "grownPctRounded": -5,
+          "activeKindCount": 5
+        },
+        "goals": [
+          {
+            "id": "goal_0",
+            "putInPaise": 10700000,
+            "targetPaise": 8000000,
+            "leftPaise": 0,
+            "percent": 100,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 0,
+            "doneBy": "2026-06",
+            "behind": 0,
+            "isReached": true
+          },
+          {
+            "id": "goal_1",
+            "putInPaise": 2450000,
+            "targetPaise": 30000000,
+            "leftPaise": 27550000,
+            "percent": 8,
+            "everyMonthPaise": 350000,
+            "monthsLeft": 79,
+            "doneBy": "2033-02",
+            "behind": 0,
+            "isReached": false
+          },
+          {
+            "id": "goal_2",
+            "putInPaise": 3500000,
+            "targetPaise": 90000000,
+            "leftPaise": 86500000,
+            "percent": 4,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 173,
+            "doneBy": "2040-12",
+            "behind": 0,
+            "isReached": false
+          }
+        ],
+        "comingUp": {
+          "thisMonthOpenTotalPaise": 0,
+          "nextMonthTotalPaise": 0,
+          "display": [],
+          "missedThisMonth": []
+        },
+        "missed": [],
+        "savedFromPay": {
+          "savedPaise": 2800000,
+          "shareOfPayPct": 5,
+          "line": "5% of pay. 10% would be ₹54.7K a month."
+        },
+        "emergencyFund": {
+          "savedPaise": 2450000,
+          "goalTargetPaise": 30000000,
+          "coverageLabel": "covers 1 week"
+        }
+      }
+    },
+    "2026-11-28T10:00:00.000": {
+      "now": "2026-11-28T10:00:00.000",
+      "home": {
+        "headline": [
+          "One EMI slipped by.",
+          "Sort it today."
+        ],
+        "namesLabel": "Saba & Ancy",
+        "signals": {
+          "slippedEmiCount": 1,
+          "slippedPaymentCount": 0,
+          "totalSlippedCount": 1,
+          "monthlyBudget": 65500.0,
+          "monthlySpent": 169019.5,
+          "isOverBudget": true,
+          "isDayOne": false,
+          "hasUnseenMonthReport": true,
+          "isPaydayToday": true,
+          "noJobYetAmount": 402616.0
+        },
+        "spent": {
+          "spent": 169019.5,
+          "budget": 65500.0,
+          "isOverBudget": true,
+          "filledShare": 1.0
+        },
+        "bills": {
+          "state": "upcoming",
+          "leftAmount": 0.0,
+          "totalMonthAmount": 48484.0,
+          "monthName": "December",
+          "next": null,
+          "dueDate": "2026-12-01T00:00:00.000",
+          "upcomingBillCount": 12,
+          "firstUpcomingBillName": "Rent"
+        },
+        "loanFree": {
+          "remainingAmount": 242400.0,
+          "totalAmount": 758400.0,
+          "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+          "candleCounts": [
+            723200.0,
+            636000.0,
+            548800.0,
+            461600.0,
+            352000.0,
+            242400.0,
+            163800.0,
+            116200.0,
+            68600.0,
+            25200.0,
+            16800.0,
+            8400.0
+          ],
+          "paidCandleCount": 5
+        },
+        "savings": {
+          "savedSoFar": 697000.0,
+          "savedThisMonth": 28000.0
+        },
+        "goals": [
+          {
+            "goalId": "goal_0",
+            "name": "Goa trip",
+            "putIn": 187250.0,
+            "target": 80000.0,
+            "progress": 1.0,
+            "nextShare": null,
+            "byWhen": "Mar 2027"
+          },
+          {
+            "goalId": "goal_1",
+            "name": "Emergency",
+            "putIn": 38500.0,
+            "target": 300000.0,
+            "progress": 0.12833333333333333,
+            "nextShare": 0.14,
+            "byWhen": "Apr 2027"
+          },
+          {
+            "goalId": "goal_2",
+            "name": "New car",
+            "putIn": 55000.0,
+            "target": 900000.0,
+            "progress": 0.06111111111111111,
+            "nextShare": 0.06666666666666667,
+            "byWhen": "May 2027"
+          }
+        ],
+        "missedPayment": {
+          "id": "loan_gold",
+          "dueDate": "2026-11-11T00:00:00.000",
+          "totalCount": 1
+        },
+        "missedSaving": {
+          "sip": "sip_byyou",
+          "dueOn": "2026-10-08",
+          "amountPaise": 300000,
+          "goal": "Goa trip",
+          "isMissed": true,
+          "isPutIn": false,
+          "isSkipped": false
+        },
+        "giveItAJob": {
+          "month": "2026-11",
+          "unplanned": 402616.0
+        }
+      },
+      "money": {
+        "2026-11": {
+          "bills": {
+            "total": 48484.0,
+            "left": 0.0,
+            "billCount": 12,
+            "next": null,
+            "nextUpcomingDueDate": "2026-12-01T00:00:00.000",
+            "isAllPaid": true
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 28,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 242400.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 425400.0,
+            "expectedThisMonth": 190000.0,
+            "regularPay": 572000.0,
+            "countLine": "3 salaries · 2 one-time · 1 on the way"
+          },
+          "split": {
+            "incomeLanded": 425400.0,
+            "left": 152496.5,
+            "saved": 28000.0,
+            "others": 169019.5,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 244903.5,
+            "billsShare": 20,
+            "loansShare": 11,
+            "otherShare": 69
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 65500.0,
+            "savings": 28000.0,
+            "plannedTotal": 169384.0,
+            "noJobYet": 402616.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 40,
+            "spent": 169019.5,
+            "budget": 65500.0,
+            "left": -103519.5,
+            "overBy": 103519.5,
+            "isOverBudget": true,
+            "isHeadingOver": false,
+            "pace": 6036,
+            "keepTo": 0,
+            "dailyBudget": 2183,
+            "isAheadOfProRataPace": true,
+            "runsOutDate": null,
+            "ranOutDate": "2026-11-14T00:00:00.000"
+          }
+        },
+        "2026-10": {
+          "bills": {
+            "total": 48484.0,
+            "left": 0.0,
+            "billCount": 12,
+            "next": null,
+            "nextUpcomingDueDate": null,
+            "isAllPaid": true
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 28,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 242400.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 642750.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 610700.0,
+            "expectedThisMonth": 0.0,
+            "regularPay": 572000.0,
+            "countLine": "4 salaries · 2 one-time"
+          },
+          "split": {
+            "incomeLanded": 610700.0,
+            "left": 422420.5,
+            "saved": 28000.0,
+            "others": 84395.5,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 160279.5,
+            "billsShare": 30,
+            "loansShare": 17,
+            "otherShare": 53
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 65000.0,
+            "savings": 28000.0,
+            "plannedTotal": 168884.0,
+            "noJobYet": 403116.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 40,
+            "spent": 84395.5,
+            "budget": 65000.0,
+            "left": -19395.5,
+            "overBy": 19395.5,
+            "isOverBudget": true,
+            "isHeadingOver": false,
+            "pace": 2722,
+            "keepTo": 0,
+            "dailyBudget": 2097,
+            "isAheadOfProRataPace": true,
+            "runsOutDate": null,
+            "ranOutDate": "2026-10-26T00:00:00.000"
+          }
+        },
+        "payday": {
+          "kind": "viewerNext",
+          "label": "Your pay in",
+          "days": 0,
+          "nextDate": "2026-11-28T00:00:00.000Z",
+          "valueLabel": "Today",
+          "countsForMonth": "2026-11"
+        }
+      },
+      "billsPage": {
+        "2026-11": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 0.0,
+          "paidSoFarThisMonth": 48484.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 0,
+          "paidCount": 12,
+          "scheduledCount": 12,
+          "nextBillLabel": "All paid",
+          "heroSubline": "November is done.",
+          "stillToGo": [],
+          "paid": [
+            {
+              "date": "25 NOV",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 NOV",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 NOV",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 NOV",
+              "status": "PAID",
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  true,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 NOV",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 NOV",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 NOV",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 NOV",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "4 NOV",
+              "status": "PAID",
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 NOV",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 NOV",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "2026-10": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 0.0,
+          "paidSoFarThisMonth": 48484.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 0,
+          "paidCount": 12,
+          "scheduledCount": 12,
+          "nextBillLabel": "All paid",
+          "heroSubline": "October is done.",
+          "stillToGo": [],
+          "paid": [
+            {
+              "date": "25 OCT",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 OCT",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 OCT",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 OCT",
+              "status": "PAID",
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  true,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 OCT",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 OCT",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 OCT",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 OCT",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "4 OCT",
+              "status": "PAID",
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 OCT",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 OCT",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "missedBills": [],
+        "missedLoans": [
+          {
+            "id": "loan_gold",
+            "name": "Gold loan",
+            "kind": "loan",
+            "dueOn": "2026-11-11",
+            "amount": 5600.0
+          }
+        ]
+      },
+      "loansPage": {
+        "activeLoanCount": 4,
+        "monthlyEmis": 27400.0,
+        "leftToPay": 242400.0,
+        "totalPayable": 758400.0,
+        "paidSoFar": 516000.0,
+        "paidBackPercent": 68,
+        "latestEndMonth": "2029-03",
+        "loanFreeMonth": "2029-04",
+        "maxEmisLeft": 28,
+        "missedLoanCount": 1,
+        "oldestMissedLoan": {
+          "id": "loan_gold",
+          "name": "Gold loan",
+          "kind": "loan",
+          "dueOn": "2026-11-11",
+          "amount": 5600.0
+        },
+        "running": [
+          [
+            "loan_1",
+            22,
+            2,
+            31000.0,
+            341000.0,
+            "2027-01",
+            "2026-12-06T00:00:00.000"
+          ],
+          [
+            "loan_2",
+            21,
+            15,
+            63000.0,
+            88200.0,
+            "2028-02",
+            "2026-12-07T00:00:00.000"
+          ],
+          [
+            "loan_3",
+            20,
+            28,
+            58800.0,
+            42000.0,
+            "2029-03",
+            "2026-12-08T00:00:00.000"
+          ],
+          [
+            "loan_gold",
+            8,
+            16,
+            89600.0,
+            44800.0,
+            "2028-02",
+            "2026-11-11T00:00:00.000"
+          ]
+        ]
+      },
+      "savingsPage": {
+        "portfolio": {
+          "grossPutInPaise": 69700000,
+          "usedPaise": 0,
+          "putInPaise": 69700000,
+          "worthNowPaise": 56229218,
+          "grownPaise": -13470782,
+          "grownPctRounded": -19,
+          "activeKindCount": 5
+        },
+        "goals": [
+          {
+            "id": "goal_0",
+            "putInPaise": 18725000,
+            "targetPaise": 8000000,
+            "leftPaise": 0,
+            "percent": 100,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 0,
+            "doneBy": "2026-06",
+            "behind": 0,
+            "isReached": true
+          },
+          {
+            "id": "goal_1",
+            "putInPaise": 3850000,
+            "targetPaise": 30000000,
+            "leftPaise": 26150000,
+            "percent": 13,
+            "everyMonthPaise": 350000,
+            "monthsLeft": 75,
+            "doneBy": "2033-02",
+            "behind": 0,
+            "isReached": false
+          },
+          {
+            "id": "goal_2",
+            "putInPaise": 5500000,
+            "targetPaise": 90000000,
+            "leftPaise": 84500000,
+            "percent": 6,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 169,
+            "doneBy": "2040-12",
+            "behind": 0,
+            "isReached": false
+          }
+        ],
+        "comingUp": {
+          "thisMonthOpenTotalPaise": 0,
+          "nextMonthTotalPaise": 2800000,
+          "display": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2026-12-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_0",
+              "dueOn": "2026-12-10",
+              "amountPaise": 200000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_1",
+              "dueOn": "2026-12-11",
+              "amountPaise": 350000,
+              "goal": "Emergency",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_2",
+              "dueOn": "2026-12-12",
+              "amountPaise": 500000,
+              "goal": "New car",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_3",
+              "dueOn": "2026-12-13",
+              "amountPaise": 650000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_4",
+              "dueOn": "2026-12-14",
+              "amountPaise": 800000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ],
+          "missedThisMonth": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2026-11-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": true,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ]
+        },
+        "missed": [
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-10-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-11-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          }
+        ],
+        "savedFromPay": {
+          "savedPaise": 2800000,
+          "shareOfPayPct": 5,
+          "line": "5% of pay. 10% would be ₹57.2K a month."
+        },
+        "emergencyFund": {
+          "savedPaise": 3850000,
+          "goalTargetPaise": 30000000,
+          "coverageLabel": "covers 2 weeks"
+        }
+      }
+    },
+    "2026-12-05T10:00:00.000": {
+      "now": "2026-12-05T10:00:00.000",
+      "home": {
+        "headline": [
+          "Two payments slipped by.",
+          "Sort it today."
+        ],
+        "namesLabel": "Saba & Ancy",
+        "signals": {
+          "slippedEmiCount": 1,
+          "slippedPaymentCount": 1,
+          "totalSlippedCount": 2,
+          "monthlyBudget": 66000.0,
+          "monthlySpent": 9837.0,
+          "isOverBudget": false,
+          "isDayOne": false,
+          "hasUnseenMonthReport": true,
+          "isPaydayToday": true,
+          "noJobYetAmount": 402116.0
+        },
+        "spent": {
+          "spent": 9837.0,
+          "budget": 66000.0,
+          "isOverBudget": false,
+          "filledShare": 0.14904545454545454
+        },
+        "bills": {
+          "state": "toPay",
+          "leftAmount": 10484.0,
+          "totalMonthAmount": 48484.0,
+          "monthName": "December",
+          "next": "bill_water",
+          "dueDate": "2026-12-04T00:00:00.000",
+          "upcomingBillCount": 0,
+          "firstUpcomingBillName": null
+        },
+        "loanFree": {
+          "remainingAmount": 242400.0,
+          "totalAmount": 758400.0,
+          "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+          "candleCounts": [
+            723200.0,
+            636000.0,
+            548800.0,
+            461600.0,
+            352000.0,
+            242400.0,
+            163800.0,
+            116200.0,
+            68600.0,
+            25200.0,
+            16800.0,
+            8400.0
+          ],
+          "paidCandleCount": 5
+        },
+        "savings": {
+          "savedSoFar": 697000.0,
+          "savedThisMonth": 28000.0
+        },
+        "goals": [
+          {
+            "goalId": "goal_0",
+            "name": "Goa trip",
+            "putIn": 187250.0,
+            "target": 80000.0,
+            "progress": 1.0,
+            "nextShare": null,
+            "byWhen": "Mar 2027"
+          },
+          {
+            "goalId": "goal_1",
+            "name": "Emergency",
+            "putIn": 38500.0,
+            "target": 300000.0,
+            "progress": 0.12833333333333333,
+            "nextShare": 0.14,
+            "byWhen": "Apr 2027"
+          },
+          {
+            "goalId": "goal_2",
+            "name": "New car",
+            "putIn": 55000.0,
+            "target": 900000.0,
+            "progress": 0.06111111111111111,
+            "nextShare": 0.06666666666666667,
+            "byWhen": "May 2027"
+          }
+        ],
+        "missedPayment": {
+          "id": "loan_gold",
+          "dueDate": "2026-11-11T00:00:00.000",
+          "totalCount": 2
+        },
+        "missedSaving": {
+          "sip": "sip_byyou",
+          "dueOn": "2026-10-08",
+          "amountPaise": 300000,
+          "goal": "Goa trip",
+          "isMissed": true,
+          "isPutIn": false,
+          "isSkipped": false
+        },
+        "giveItAJob": {
+          "month": "2026-12",
+          "unplanned": 402116.0
+        }
+      },
+      "money": {
+        "2026-12": {
+          "bills": {
+            "total": 48484.0,
+            "left": 10484.0,
+            "billCount": 12,
+            "next": [
+              "bill_water",
+              800.0,
+              "2026-12-04T00:00:00.000"
+            ],
+            "nextUpcomingDueDate": null,
+            "isAllPaid": false
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 28,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 242400.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 0.0,
+            "expectedThisMonth": 572000.0,
+            "regularPay": 572000.0,
+            "countLine": "4 on the way"
+          },
+          "split": {
+            "incomeLanded": 0.0,
+            "left": -113721.0,
+            "saved": 28000.0,
+            "others": 9837.0,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 85721.0,
+            "billsShare": 57,
+            "loansShare": 32,
+            "otherShare": 11
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 66000.0,
+            "savings": 28000.0,
+            "plannedTotal": 169884.0,
+            "noJobYet": 402116.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 3,
+            "spent": 9837.0,
+            "budget": 66000.0,
+            "left": 56163.0,
+            "overBy": 0.0,
+            "isOverBudget": false,
+            "isHeadingOver": false,
+            "pace": 1967,
+            "keepTo": 2160,
+            "dailyBudget": 2129,
+            "isAheadOfProRataPace": false,
+            "runsOutDate": null,
+            "ranOutDate": null
+          }
+        },
+        "2026-11": {
+          "bills": {
+            "total": 48484.0,
+            "left": 0.0,
+            "billCount": 12,
+            "next": null,
+            "nextUpcomingDueDate": null,
+            "isAllPaid": true
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 28,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 242400.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 615400.0,
+            "expectedThisMonth": 0.0,
+            "regularPay": 572000.0,
+            "countLine": "4 salaries · 2 one-time"
+          },
+          "split": {
+            "incomeLanded": 615400.0,
+            "left": 342496.5,
+            "saved": 28000.0,
+            "others": 169019.5,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 244903.5,
+            "billsShare": 20,
+            "loansShare": 11,
+            "otherShare": 69
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 65500.0,
+            "savings": 28000.0,
+            "plannedTotal": 169384.0,
+            "noJobYet": 402616.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 40,
+            "spent": 169019.5,
+            "budget": 65500.0,
+            "left": -103519.5,
+            "overBy": 103519.5,
+            "isOverBudget": true,
+            "isHeadingOver": false,
+            "pace": 5634,
+            "keepTo": 0,
+            "dailyBudget": 2183,
+            "isAheadOfProRataPace": true,
+            "runsOutDate": null,
+            "ranOutDate": "2026-11-14T00:00:00.000"
+          }
+        },
+        "payday": {
+          "kind": "partnerNext",
+          "label": "Ancy’s pay in",
+          "days": 0,
+          "nextDate": "2026-12-05T00:00:00.000Z",
+          "valueLabel": "Today",
+          "countsForMonth": "2026-12"
+        }
+      },
+      "billsPage": {
+        "2026-12": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 10484.0,
+          "paidSoFarThisMonth": 38000.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 10,
+          "paidCount": 2,
+          "scheduledCount": 12,
+          "nextBillLabel": "Water, 4 Dec",
+          "heroSubline": "Last one is Fri 25 Dec. Then December is done.",
+          "stillToGo": [
+            {
+              "date": "4 DEC",
+              "status": null,
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "6 DEC",
+              "status": "TOMORROW",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 DEC",
+              "status": null,
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 DEC",
+              "status": null,
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 DEC",
+              "status": null,
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 DEC",
+              "status": null,
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  false,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 DEC",
+              "status": null,
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 DEC",
+              "status": null,
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "25 DEC",
+              "status": null,
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  false,
+                  false
+                ]
+              ]
+            }
+          ],
+          "paid": [
+            {
+              "date": "3 DEC",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 DEC",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "2026-11": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 0.0,
+          "paidSoFarThisMonth": 48484.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 0,
+          "paidCount": 12,
+          "scheduledCount": 12,
+          "nextBillLabel": "All paid",
+          "heroSubline": "November is done.",
+          "stillToGo": [],
+          "paid": [
+            {
+              "date": "25 NOV",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 NOV",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 NOV",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 NOV",
+              "status": "PAID",
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  true,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 NOV",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 NOV",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 NOV",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 NOV",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "4 NOV",
+              "status": "PAID",
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 NOV",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 NOV",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "missedBills": [
+          {
+            "id": "bill_water",
+            "name": "Water",
+            "kind": "bill",
+            "dueOn": "2026-12-04",
+            "amount": 800.0
+          }
+        ],
+        "missedLoans": [
+          {
+            "id": "loan_gold",
+            "name": "Gold loan",
+            "kind": "loan",
+            "dueOn": "2026-11-11",
+            "amount": 5600.0
+          }
+        ]
+      },
+      "loansPage": {
+        "activeLoanCount": 4,
+        "monthlyEmis": 27400.0,
+        "leftToPay": 242400.0,
+        "totalPayable": 758400.0,
+        "paidSoFar": 516000.0,
+        "paidBackPercent": 68,
+        "latestEndMonth": "2029-03",
+        "loanFreeMonth": "2029-04",
+        "maxEmisLeft": 28,
+        "missedLoanCount": 1,
+        "oldestMissedLoan": {
+          "id": "loan_gold",
+          "name": "Gold loan",
+          "kind": "loan",
+          "dueOn": "2026-11-11",
+          "amount": 5600.0
+        },
+        "running": [
+          [
+            "loan_1",
+            22,
+            2,
+            31000.0,
+            341000.0,
+            "2027-01",
+            "2026-12-06T00:00:00.000"
+          ],
+          [
+            "loan_2",
+            21,
+            15,
+            63000.0,
+            88200.0,
+            "2028-02",
+            "2026-12-07T00:00:00.000"
+          ],
+          [
+            "loan_3",
+            20,
+            28,
+            58800.0,
+            42000.0,
+            "2029-03",
+            "2026-12-08T00:00:00.000"
+          ],
+          [
+            "loan_gold",
+            8,
+            16,
+            89600.0,
+            44800.0,
+            "2028-02",
+            "2026-11-11T00:00:00.000"
+          ]
+        ]
+      },
+      "savingsPage": {
+        "portfolio": {
+          "grossPutInPaise": 69700000,
+          "usedPaise": 0,
+          "putInPaise": 69700000,
+          "worthNowPaise": 56293356,
+          "grownPaise": -13406644,
+          "grownPctRounded": -19,
+          "activeKindCount": 5
+        },
+        "goals": [
+          {
+            "id": "goal_0",
+            "putInPaise": 18725000,
+            "targetPaise": 8000000,
+            "leftPaise": 0,
+            "percent": 100,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 0,
+            "doneBy": "2026-06",
+            "behind": 0,
+            "isReached": true
+          },
+          {
+            "id": "goal_1",
+            "putInPaise": 3850000,
+            "targetPaise": 30000000,
+            "leftPaise": 26150000,
+            "percent": 13,
+            "everyMonthPaise": 350000,
+            "monthsLeft": 75,
+            "doneBy": "2033-02",
+            "behind": 0,
+            "isReached": false
+          },
+          {
+            "id": "goal_2",
+            "putInPaise": 5500000,
+            "targetPaise": 90000000,
+            "leftPaise": 84500000,
+            "percent": 6,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 169,
+            "doneBy": "2040-12",
+            "behind": 0,
+            "isReached": false
+          }
+        ],
+        "comingUp": {
+          "thisMonthOpenTotalPaise": 2800000,
+          "nextMonthTotalPaise": 2800000,
+          "display": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2026-12-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_0",
+              "dueOn": "2026-12-10",
+              "amountPaise": 200000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_1",
+              "dueOn": "2026-12-11",
+              "amountPaise": 350000,
+              "goal": "Emergency",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_2",
+              "dueOn": "2026-12-12",
+              "amountPaise": 500000,
+              "goal": "New car",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_3",
+              "dueOn": "2026-12-13",
+              "amountPaise": 650000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_4",
+              "dueOn": "2026-12-14",
+              "amountPaise": 800000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ],
+          "missedThisMonth": []
+        },
+        "missed": [
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-10-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-11-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          }
+        ],
+        "savedFromPay": {
+          "savedPaise": 2800000,
+          "shareOfPayPct": 5,
+          "line": "5% of pay. 10% would be ₹57.2K a month."
+        },
+        "emergencyFund": {
+          "savedPaise": 3850000,
+          "goalTargetPaise": 30000000,
+          "coverageLabel": "covers 2 weeks"
+        }
+      }
+    },
+    "2026-12-20T10:00:00.000": {
+      "now": "2026-12-20T10:00:00.000",
+      "home": {
+        "headline": [
+          "Three payments slipped by.",
+          "Sort it today."
+        ],
+        "namesLabel": "Saba & Ancy",
+        "signals": {
+          "slippedEmiCount": 1,
+          "slippedPaymentCount": 2,
+          "totalSlippedCount": 3,
+          "monthlyBudget": 66000.0,
+          "monthlySpent": 9837.0,
+          "isOverBudget": false,
+          "isDayOne": false,
+          "hasUnseenMonthReport": true,
+          "isPaydayToday": false,
+          "noJobYetAmount": 402116.0
+        },
+        "spent": {
+          "spent": 9837.0,
+          "budget": 66000.0,
+          "isOverBudget": false,
+          "filledShare": 0.14904545454545454
+        },
+        "bills": {
+          "state": "toPay",
+          "leftAmount": 5619.0,
+          "totalMonthAmount": 48484.0,
+          "monthName": "December",
+          "next": "bill_water",
+          "dueDate": "2026-12-04T00:00:00.000",
+          "upcomingBillCount": 0,
+          "firstUpcomingBillName": null
+        },
+        "loanFree": {
+          "remainingAmount": 220600.0,
+          "totalAmount": 758400.0,
+          "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+          "candleCounts": [
+            723200.0,
+            636000.0,
+            548800.0,
+            461600.0,
+            357600.0,
+            248000.0,
+            169400.0,
+            121800.0,
+            74200.0,
+            30800.0,
+            16800.0,
+            8400.0
+          ],
+          "paidCandleCount": 5
+        },
+        "savings": {
+          "savedSoFar": 697000.0,
+          "savedThisMonth": 28000.0
+        },
+        "goals": [
+          {
+            "goalId": "goal_0",
+            "name": "Goa trip",
+            "putIn": 187250.0,
+            "target": 80000.0,
+            "progress": 1.0,
+            "nextShare": null,
+            "byWhen": "Mar 2027"
+          },
+          {
+            "goalId": "goal_1",
+            "name": "Emergency",
+            "putIn": 38500.0,
+            "target": 300000.0,
+            "progress": 0.12833333333333333,
+            "nextShare": 0.14,
+            "byWhen": "Apr 2027"
+          },
+          {
+            "goalId": "goal_2",
+            "name": "New car",
+            "putIn": 55000.0,
+            "target": 900000.0,
+            "progress": 0.06111111111111111,
+            "nextShare": 0.06666666666666667,
+            "byWhen": "May 2027"
+          }
+        ],
+        "missedPayment": {
+          "id": "loan_gold",
+          "dueDate": "2026-11-11T00:00:00.000",
+          "totalCount": 3
+        },
+        "missedSaving": {
+          "sip": "sip_byyou",
+          "dueOn": "2026-10-08",
+          "amountPaise": 300000,
+          "goal": "Goa trip",
+          "isMissed": true,
+          "isPutIn": false,
+          "isSkipped": false
+        },
+        "giveItAJob": null
+      },
+      "money": {
+        "2026-12": {
+          "bills": {
+            "total": 48484.0,
+            "left": 5619.0,
+            "billCount": 12,
+            "next": [
+              "bill_water",
+              800.0,
+              "2026-12-04T00:00:00.000"
+            ],
+            "nextUpcomingDueDate": null,
+            "isAllPaid": false
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 27,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 220600.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 12000.0,
+            "expectedThisMonth": 560000.0,
+            "regularPay": 572000.0,
+            "countLine": "1 salary · 3 on the way"
+          },
+          "split": {
+            "incomeLanded": 12000.0,
+            "left": -101721.0,
+            "saved": 28000.0,
+            "others": 9837.0,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 85721.0,
+            "billsShare": 57,
+            "loansShare": 32,
+            "otherShare": 11
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 66000.0,
+            "savings": 28000.0,
+            "plannedTotal": 169884.0,
+            "noJobYet": 402116.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 3,
+            "spent": 9837.0,
+            "budget": 66000.0,
+            "left": 56163.0,
+            "overBy": 0.0,
+            "isOverBudget": false,
+            "isHeadingOver": false,
+            "pace": 492,
+            "keepTo": 5105,
+            "dailyBudget": 2129,
+            "isAheadOfProRataPace": false,
+            "runsOutDate": null,
+            "ranOutDate": null
+          }
+        },
+        "2026-11": {
+          "bills": {
+            "total": 48484.0,
+            "left": 0.0,
+            "billCount": 12,
+            "next": null,
+            "nextUpcomingDueDate": null,
+            "isAllPaid": true
+          },
+          "loans": {
+            "emisPerMonth": 27400.0,
+            "emisLeft": 27,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 4,
+            "remainingBalance": 220600.0,
+            "totalBalance": 758400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 615400.0,
+            "expectedThisMonth": 0.0,
+            "regularPay": 572000.0,
+            "countLine": "4 salaries · 2 one-time"
+          },
+          "split": {
+            "incomeLanded": 615400.0,
+            "left": 342496.5,
+            "saved": 28000.0,
+            "others": 169019.5,
+            "loans": 27400.0,
+            "bills": 48484.0,
+            "expenses": 244903.5,
+            "billsShare": 20,
+            "loansShare": 11,
+            "otherShare": 69
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 27400.0,
+            "spendBudget": 65500.0,
+            "savings": 28000.0,
+            "plannedTotal": 169384.0,
+            "noJobYet": 402616.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 40,
+            "spent": 169019.5,
+            "budget": 65500.0,
+            "left": -103519.5,
+            "overBy": 103519.5,
+            "isOverBudget": true,
+            "isHeadingOver": false,
+            "pace": 5634,
+            "keepTo": 0,
+            "dailyBudget": 2183,
+            "isAheadOfProRataPace": true,
+            "runsOutDate": null,
+            "ranOutDate": "2026-11-14T00:00:00.000"
+          }
+        },
+        "payday": {
+          "kind": "viewerNext",
+          "label": "Your pay in",
+          "days": 8,
+          "nextDate": "2026-12-28T00:00:00.000Z",
+          "valueLabel": "8 days",
+          "countsForMonth": "2026-12"
+        }
+      },
+      "billsPage": {
+        "2026-12": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 5619.0,
+          "paidSoFarThisMonth": 42865.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 4,
+          "paidCount": 8,
+          "scheduledCount": 12,
+          "nextBillLabel": "Water, 4 Dec",
+          "heroSubline": "Last one is Fri 25 Dec. Then December is done.",
+          "stillToGo": [
+            {
+              "date": "4 DEC",
+              "status": null,
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "18 DEC",
+              "status": null,
+              "dayTotal": 3200.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "22 DEC",
+              "status": null,
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "25 DEC",
+              "status": null,
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  false,
+                  false
+                ]
+              ]
+            }
+          ],
+          "paid": [
+            {
+              "date": "20 DEC",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 DEC",
+              "status": "PAID",
+              "dayTotal": 199.0,
+              "items": [
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 DEC",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 DEC",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 DEC",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 DEC",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 DEC",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 DEC",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "2026-11": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 0.0,
+          "paidSoFarThisMonth": 48484.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 0,
+          "paidCount": 12,
+          "scheduledCount": 12,
+          "nextBillLabel": "All paid",
+          "heroSubline": "November is done.",
+          "stillToGo": [],
+          "paid": [
+            {
+              "date": "25 NOV",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 NOV",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 NOV",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 NOV",
+              "status": "PAID",
+              "dayTotal": 3399.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  true,
+                  false
+                ],
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 NOV",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 NOV",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 NOV",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 NOV",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "4 NOV",
+              "status": "PAID",
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 NOV",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 NOV",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "missedBills": [
+          {
+            "id": "bill_water",
+            "name": "Water",
+            "kind": "bill",
+            "dueOn": "2026-12-04",
+            "amount": 800.0
+          },
+          {
+            "id": "bill_school",
+            "name": "School bus",
+            "kind": "bill",
+            "dueOn": "2026-12-18",
+            "amount": 3200.0
+          }
+        ],
+        "missedLoans": [
+          {
+            "id": "loan_gold",
+            "name": "Gold loan",
+            "kind": "loan",
+            "dueOn": "2026-11-11",
+            "amount": 5600.0
+          }
+        ]
+      },
+      "loansPage": {
+        "activeLoanCount": 4,
+        "monthlyEmis": 27400.0,
+        "leftToPay": 220600.0,
+        "totalPayable": 758400.0,
+        "paidSoFar": 537800.0,
+        "paidBackPercent": 71,
+        "latestEndMonth": "2029-03",
+        "loanFreeMonth": "2029-04",
+        "maxEmisLeft": 27,
+        "missedLoanCount": 1,
+        "oldestMissedLoan": {
+          "id": "loan_gold",
+          "name": "Gold loan",
+          "kind": "loan",
+          "dueOn": "2026-11-11",
+          "amount": 5600.0
+        },
+        "running": [
+          [
+            "loan_1",
+            23,
+            1,
+            15500.0,
+            356500.0,
+            "2027-01",
+            "2027-01-06T00:00:00.000"
+          ],
+          [
+            "loan_2",
+            22,
+            14,
+            58800.0,
+            92400.0,
+            "2028-02",
+            "2027-01-07T00:00:00.000"
+          ],
+          [
+            "loan_3",
+            21,
+            27,
+            56700.0,
+            44100.0,
+            "2029-03",
+            "2027-01-08T00:00:00.000"
+          ],
+          [
+            "loan_gold",
+            8,
+            16,
+            89600.0,
+            44800.0,
+            "2028-02",
+            "2026-11-11T00:00:00.000"
+          ]
+        ]
+      },
+      "savingsPage": {
+        "portfolio": {
+          "grossPutInPaise": 69700000,
+          "usedPaise": 0,
+          "putInPaise": 69700000,
+          "worthNowPaise": 56453724,
+          "grownPaise": -13246276,
+          "grownPctRounded": -19,
+          "activeKindCount": 5
+        },
+        "goals": [
+          {
+            "id": "goal_0",
+            "putInPaise": 18725000,
+            "targetPaise": 8000000,
+            "leftPaise": 0,
+            "percent": 100,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 0,
+            "doneBy": "2026-06",
+            "behind": 0,
+            "isReached": true
+          },
+          {
+            "id": "goal_1",
+            "putInPaise": 3850000,
+            "targetPaise": 30000000,
+            "leftPaise": 26150000,
+            "percent": 13,
+            "everyMonthPaise": 350000,
+            "monthsLeft": 75,
+            "doneBy": "2033-03",
+            "behind": 0,
+            "isReached": false
+          },
+          {
+            "id": "goal_2",
+            "putInPaise": 5500000,
+            "targetPaise": 90000000,
+            "leftPaise": 84500000,
+            "percent": 6,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 169,
+            "doneBy": "2041-01",
+            "behind": 0,
+            "isReached": false
+          }
+        ],
+        "comingUp": {
+          "thisMonthOpenTotalPaise": 0,
+          "nextMonthTotalPaise": 2800000,
+          "display": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2027-01-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_0",
+              "dueOn": "2027-01-10",
+              "amountPaise": 200000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_1",
+              "dueOn": "2027-01-11",
+              "amountPaise": 350000,
+              "goal": "Emergency",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_2",
+              "dueOn": "2027-01-12",
+              "amountPaise": 500000,
+              "goal": "New car",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_3",
+              "dueOn": "2027-01-13",
+              "amountPaise": 650000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_4",
+              "dueOn": "2027-01-14",
+              "amountPaise": 800000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ],
+          "missedThisMonth": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2026-12-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": true,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ]
+        },
+        "missed": [
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-10-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-11-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-12-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          }
+        ],
+        "savedFromPay": {
+          "savedPaise": 2800000,
+          "shareOfPayPct": 5,
+          "line": "5% of pay. 10% would be ₹57.2K a month."
+        },
+        "emergencyFund": {
+          "savedPaise": 3850000,
+          "goalTargetPaise": 30000000,
+          "coverageLabel": "covers 2 weeks"
+        }
+      }
+    },
+    "2027-01-20T10:00:00.000": {
+      "now": "2027-01-20T10:00:00.000",
+      "home": {
+        "headline": [
+          "Three payments slipped by.",
+          "Sort it today."
+        ],
+        "namesLabel": "Saba & Ancy",
+        "signals": {
+          "slippedEmiCount": 1,
+          "slippedPaymentCount": 2,
+          "totalSlippedCount": 3,
+          "monthlyBudget": 66000.0,
+          "monthlySpent": 0.0,
+          "isOverBudget": false,
+          "isDayOne": false,
+          "hasUnseenMonthReport": true,
+          "isPaydayToday": false,
+          "noJobYetAmount": 417616.0
+        },
+        "spent": {
+          "spent": 0.0,
+          "budget": 66000.0,
+          "isOverBudget": false,
+          "filledShare": 0.0
+        },
+        "bills": {
+          "state": "toPay",
+          "leftAmount": 5619.0,
+          "totalMonthAmount": 48484.0,
+          "monthName": "January",
+          "next": "bill_water",
+          "dueDate": "2027-01-04T00:00:00.000",
+          "upcomingBillCount": 0,
+          "firstUpcomingBillName": null
+        },
+        "loanFree": {
+          "remainingAmount": 198800.0,
+          "totalAmount": 386400.0,
+          "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+          "candleCounts": [
+            382200.0,
+            357000.0,
+            331800.0,
+            306600.0,
+            270200.0,
+            222600.0,
+            175000.0,
+            127400.0,
+            79800.0,
+            36400.0,
+            16800.0,
+            8400.0
+          ],
+          "paidCandleCount": 5
+        },
+        "savings": {
+          "savedSoFar": 697000.0,
+          "savedThisMonth": 28000.0
+        },
+        "goals": [
+          {
+            "goalId": "goal_0",
+            "name": "Goa trip",
+            "putIn": 187250.0,
+            "target": 80000.0,
+            "progress": 1.0,
+            "nextShare": null,
+            "byWhen": "Mar 2027"
+          },
+          {
+            "goalId": "goal_1",
+            "name": "Emergency",
+            "putIn": 38500.0,
+            "target": 300000.0,
+            "progress": 0.12833333333333333,
+            "nextShare": 0.14,
+            "byWhen": "Apr 2027"
+          },
+          {
+            "goalId": "goal_2",
+            "name": "New car",
+            "putIn": 55000.0,
+            "target": 900000.0,
+            "progress": 0.06111111111111111,
+            "nextShare": 0.06666666666666667,
+            "byWhen": "May 2027"
+          }
+        ],
+        "missedPayment": {
+          "id": "loan_gold",
+          "dueDate": "2026-11-11T00:00:00.000",
+          "totalCount": 3
+        },
+        "missedSaving": {
+          "sip": "sip_byyou",
+          "dueOn": "2026-10-08",
+          "amountPaise": 300000,
+          "goal": "Goa trip",
+          "isMissed": true,
+          "isPutIn": false,
+          "isSkipped": false
+        },
+        "giveItAJob": null
+      },
+      "money": {
+        "2027-01": {
+          "bills": {
+            "total": 48484.0,
+            "left": 5619.0,
+            "billCount": 12,
+            "next": [
+              "bill_water",
+              800.0,
+              "2027-01-04T00:00:00.000"
+            ],
+            "nextUpcomingDueDate": null,
+            "isAllPaid": false
+          },
+          "loans": {
+            "emisPerMonth": 11900.0,
+            "emisLeft": 26,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 3,
+            "remainingBalance": 198800.0,
+            "totalBalance": 386400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 12000.0,
+            "expectedThisMonth": 560000.0,
+            "regularPay": 572000.0,
+            "countLine": "1 salary · 3 on the way"
+          },
+          "split": {
+            "incomeLanded": 12000.0,
+            "left": -76384.0,
+            "saved": 28000.0,
+            "others": 0.0,
+            "loans": 11900.0,
+            "bills": 48484.0,
+            "expenses": 60384.0,
+            "billsShare": 80,
+            "loansShare": 20,
+            "otherShare": 0
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 11900.0,
+            "spendBudget": 66000.0,
+            "savings": 28000.0,
+            "plannedTotal": 154384.0,
+            "noJobYet": 417616.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 0,
+            "spent": 0.0,
+            "budget": 66000.0,
+            "left": 66000.0,
+            "overBy": 0.0,
+            "isOverBudget": false,
+            "isHeadingOver": false,
+            "pace": 0,
+            "keepTo": 6000,
+            "dailyBudget": 2129,
+            "isAheadOfProRataPace": false,
+            "runsOutDate": null,
+            "ranOutDate": null
+          }
+        },
+        "2026-12": {
+          "bills": {
+            "total": 48484.0,
+            "left": 0.0,
+            "billCount": 12,
+            "next": null,
+            "nextUpcomingDueDate": null,
+            "isAllPaid": true
+          },
+          "loans": {
+            "emisPerMonth": 11900.0,
+            "emisLeft": 26,
+            "loanFreeDate": "2029-04-01T00:00:00.000",
+            "activeLoanCount": 3,
+            "remainingBalance": 198800.0,
+            "totalBalance": 386400.0
+          },
+          "savings": {
+            "savedThisMonth": 28000.0,
+            "savedSoFar": 697000.0,
+            "hasData": true
+          },
+          "income": {
+            "incomeThisMonth": 547000.0,
+            "expectedThisMonth": 25000.0,
+            "regularPay": 572000.0,
+            "countLine": "3 salaries · 1 on the way"
+          },
+          "split": {
+            "incomeLanded": 547000.0,
+            "left": 448779.0,
+            "saved": 28000.0,
+            "others": 9837.0,
+            "loans": 11900.0,
+            "bills": 48484.0,
+            "expenses": 70221.0,
+            "billsShare": 69,
+            "loansShare": 17,
+            "otherShare": 14
+          },
+          "payPlan": {
+            "regularPay": 572000.0,
+            "bills": 48484.0,
+            "loans": 11900.0,
+            "spendBudget": 66000.0,
+            "savings": 28000.0,
+            "plannedTotal": 154384.0,
+            "noJobYet": 417616.0,
+            "overshoot": 0.0
+          },
+          "spends": {
+            "spendCount": 3,
+            "spent": 9837.0,
+            "budget": 66000.0,
+            "left": 56163.0,
+            "overBy": 0.0,
+            "isOverBudget": false,
+            "isHeadingOver": false,
+            "pace": 317,
+            "keepTo": 0,
+            "dailyBudget": 2129,
+            "isAheadOfProRataPace": false,
+            "runsOutDate": null,
+            "ranOutDate": null
+          }
+        },
+        "payday": {
+          "kind": "viewerNext",
+          "label": "Your pay in",
+          "days": 8,
+          "nextDate": "2027-01-28T00:00:00.000Z",
+          "valueLabel": "8 days",
+          "countsForMonth": "2027-01"
+        }
+      },
+      "billsPage": {
+        "2027-01": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 5619.0,
+          "paidSoFarThisMonth": 42865.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 4,
+          "paidCount": 8,
+          "scheduledCount": 12,
+          "nextBillLabel": "Water, 4 Jan",
+          "heroSubline": "Last one is Mon 25 Jan. Then January is done.",
+          "stillToGo": [
+            {
+              "date": "4 JAN",
+              "status": null,
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "18 JAN",
+              "status": null,
+              "dayTotal": 3200.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "22 JAN",
+              "status": null,
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  false,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "25 JAN",
+              "status": null,
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  false,
+                  false
+                ]
+              ]
+            }
+          ],
+          "paid": [
+            {
+              "date": "20 JAN",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 JAN",
+              "status": "PAID",
+              "dayTotal": 199.0,
+              "items": [
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 JAN",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 JAN",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 JAN",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 JAN",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 JAN",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 JAN",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "2026-12": {
+          "billsPerMonth": 48484.0,
+          "leftThisMonth": 4000.0,
+          "paidSoFarThisMonth": 44484.0,
+          "totalThisMonth": 48484.0,
+          "toGoCount": 2,
+          "paidCount": 10,
+          "scheduledCount": 12,
+          "nextBillLabel": "Water, 4 Dec",
+          "heroSubline": "Last one is Fri 18 Dec. Then December is done.",
+          "stillToGo": [
+            {
+              "date": "4 DEC",
+              "status": null,
+              "dayTotal": 800.0,
+              "items": [
+                [
+                  "bill_water",
+                  800.0,
+                  false,
+                  true
+                ]
+              ]
+            },
+            {
+              "date": "18 DEC",
+              "status": null,
+              "dayTotal": 3200.0,
+              "items": [
+                [
+                  "bill_school",
+                  3200.0,
+                  false,
+                  true
+                ]
+              ]
+            }
+          ],
+          "paid": [
+            {
+              "date": "25 DEC",
+              "status": "PAID",
+              "dayTotal": 1500.0,
+              "items": [
+                [
+                  "sub_gym",
+                  1500.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "22 DEC",
+              "status": "PAID",
+              "dayTotal": 119.0,
+              "items": [
+                [
+                  "sub_music",
+                  119.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "20 DEC",
+              "status": "PAID",
+              "dayTotal": 499.0,
+              "items": [
+                [
+                  "sub_vet",
+                  499.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "18 DEC",
+              "status": "PAID",
+              "dayTotal": 199.0,
+              "items": [
+                [
+                  "sub_audible",
+                  199.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "15 DEC",
+              "status": "PAID",
+              "dayTotal": 169.0,
+              "items": [
+                [
+                  "sub_kindle",
+                  169.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "12 DEC",
+              "status": "PAID",
+              "dayTotal": 599.0,
+              "items": [
+                [
+                  "bill_phone",
+                  599.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "9 DEC",
+              "status": "PAID",
+              "dayTotal": 999.0,
+              "items": [
+                [
+                  "bill_net",
+                  999.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "6 DEC",
+              "status": "PAID",
+              "dayTotal": 2400.0,
+              "items": [
+                [
+                  "bill_power",
+                  2400.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "3 DEC",
+              "status": "PAID",
+              "dayTotal": 6000.0,
+              "items": [
+                [
+                  "bill_maid",
+                  6000.0,
+                  true,
+                  false
+                ]
+              ]
+            },
+            {
+              "date": "1 DEC",
+              "status": "PAID",
+              "dayTotal": 32000.0,
+              "items": [
+                [
+                  "bill_rent",
+                  32000.0,
+                  true,
+                  false
+                ]
+              ]
+            }
+          ]
+        },
+        "missedBills": [
+          {
+            "id": "bill_water",
+            "name": "Water",
+            "kind": "bill",
+            "dueOn": "2026-12-04",
+            "amount": 800.0
+          },
+          {
+            "id": "bill_school",
+            "name": "School bus",
+            "kind": "bill",
+            "dueOn": "2026-12-18",
+            "amount": 3200.0
+          }
+        ],
+        "missedLoans": [
+          {
+            "id": "loan_gold",
+            "name": "Gold loan",
+            "kind": "loan",
+            "dueOn": "2026-11-11",
+            "amount": 5600.0
+          }
+        ]
+      },
+      "loansPage": {
+        "activeLoanCount": 3,
+        "monthlyEmis": 11900.0,
+        "leftToPay": 198800.0,
+        "totalPayable": 386400.0,
+        "paidSoFar": 187600.0,
+        "paidBackPercent": 49,
+        "latestEndMonth": "2029-03",
+        "loanFreeMonth": "2029-04",
+        "maxEmisLeft": 26,
+        "missedLoanCount": 1,
+        "oldestMissedLoan": {
+          "id": "loan_gold",
+          "name": "Gold loan",
+          "kind": "loan",
+          "dueOn": "2026-11-11",
+          "amount": 5600.0
+        },
+        "running": [
+          [
+            "loan_2",
+            23,
+            13,
+            54600.0,
+            96600.0,
+            "2028-02",
+            "2027-02-07T00:00:00.000"
+          ],
+          [
+            "loan_3",
+            22,
+            26,
+            54600.0,
+            46200.0,
+            "2029-03",
+            "2027-02-08T00:00:00.000"
+          ],
+          [
+            "loan_gold",
+            8,
+            16,
+            89600.0,
+            44800.0,
+            "2028-02",
+            "2026-11-11T00:00:00.000"
+          ]
+        ]
+      },
+      "savingsPage": {
+        "portfolio": {
+          "grossPutInPaise": 69700000,
+          "usedPaise": 0,
+          "putInPaise": 69700000,
+          "worthNowPaise": 57322868,
+          "grownPaise": -12377132,
+          "grownPctRounded": -18,
+          "activeKindCount": 5
+        },
+        "goals": [
+          {
+            "id": "goal_0",
+            "putInPaise": 18725000,
+            "targetPaise": 8000000,
+            "leftPaise": 0,
+            "percent": 100,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 0,
+            "doneBy": "2026-06",
+            "behind": 0,
+            "isReached": true
+          },
+          {
+            "id": "goal_1",
+            "putInPaise": 3850000,
+            "targetPaise": 30000000,
+            "leftPaise": 26150000,
+            "percent": 13,
+            "everyMonthPaise": 350000,
+            "monthsLeft": 75,
+            "doneBy": "2033-04",
+            "behind": 0,
+            "isReached": false
+          },
+          {
+            "id": "goal_2",
+            "putInPaise": 5500000,
+            "targetPaise": 90000000,
+            "leftPaise": 84500000,
+            "percent": 6,
+            "everyMonthPaise": 500000,
+            "monthsLeft": 169,
+            "doneBy": "2041-02",
+            "behind": 0,
+            "isReached": false
+          }
+        ],
+        "comingUp": {
+          "thisMonthOpenTotalPaise": 0,
+          "nextMonthTotalPaise": 2800000,
+          "display": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2027-02-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_0",
+              "dueOn": "2027-02-10",
+              "amountPaise": 200000,
+              "goal": "Goa trip",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_1",
+              "dueOn": "2027-02-11",
+              "amountPaise": 350000,
+              "goal": "Emergency",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_2",
+              "dueOn": "2027-02-12",
+              "amountPaise": 500000,
+              "goal": "New car",
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_3",
+              "dueOn": "2027-02-13",
+              "amountPaise": 650000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            },
+            {
+              "sip": "sip_4",
+              "dueOn": "2027-02-14",
+              "amountPaise": 800000,
+              "goal": null,
+              "isMissed": false,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ],
+          "missedThisMonth": [
+            {
+              "sip": "sip_byyou",
+              "dueOn": "2027-01-08",
+              "amountPaise": 300000,
+              "goal": "Goa trip",
+              "isMissed": true,
+              "isPutIn": false,
+              "isSkipped": false
+            }
+          ]
+        },
+        "missed": [
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-10-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-11-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2026-12-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          },
+          {
+            "sip": "sip_byyou",
+            "dueOn": "2027-01-08",
+            "amountPaise": 300000,
+            "goal": "Goa trip",
+            "isMissed": true,
+            "isPutIn": false,
+            "isSkipped": false
+          }
+        ],
+        "savedFromPay": {
+          "savedPaise": 2800000,
+          "shareOfPayPct": 5,
+          "line": "5% of pay. 10% would be ₹57.2K a month."
+        },
+        "emergencyFund": {
+          "savedPaise": 3850000,
+          "goalTargetPaise": 30000000,
+          "coverageLabel": "covers 2 weeks"
+        }
+      }
+    }
+  },
+  "layouts": {
+    "defaultItems": [
+      [
+        "spent",
+        "half",
+        {}
+      ],
+      [
+        "bills",
+        "half",
+        {}
+      ],
+      [
+        "nextPlan",
+        "wide",
+        {}
+      ],
+      [
+        "habit",
+        "half",
+        {}
+      ],
+      [
+        "goal",
+        "wide",
+        {}
+      ],
+      [
+        "todo",
+        "wide",
+        {}
+      ],
+      [
+        "loanFree",
+        "half",
+        {}
+      ],
+      [
+        "savings",
+        "half",
+        {}
+      ],
+      [
+        "photo",
+        "half",
+        {}
+      ],
+      [
+        "bigDays",
+        "half",
+        {}
+      ],
+      [
+        "moneyLeft",
+        "wide",
+        {}
+      ]
+    ],
+    "defaultHasRow": false,
+    "customStoredJson": "[{\"kind\":\"bills\",\"size\":\"half\",\"options\":{}},{\"kind\":\"nextPlan\",\"size\":\"wide\",\"options\":{}},{\"kind\":\"spent\",\"size\":\"half\",\"options\":{}},{\"kind\":\"habit\",\"size\":\"half\",\"options\":{\"habitId\":\"h_walk\"}},{\"kind\":\"goal\",\"size\":\"wide\",\"options\":{}},{\"kind\":\"loanFree\",\"size\":\"half\",\"options\":{}},{\"kind\":\"savings\",\"size\":\"half\",\"options\":{}},{\"kind\":\"photo\",\"size\":\"half\",\"options\":{}},{\"kind\":\"moneyLeft\",\"size\":\"wide\",\"options\":{}}]",
+    "customItems": [
+      [
+        "bills",
+        "half",
+        {}
+      ],
+      [
+        "nextPlan",
+        "wide",
+        {}
+      ],
+      [
+        "spent",
+        "half",
+        {}
+      ],
+      [
+        "habit",
+        "half",
+        {
+          "habitId": "h_walk"
+        }
+      ],
+      [
+        "goal",
+        "wide",
+        {}
+      ],
+      [
+        "loanFree",
+        "half",
+        {}
+      ],
+      [
+        "savings",
+        "half",
+        {}
+      ],
+      [
+        "photo",
+        "half",
+        {}
+      ],
+      [
+        "moneyLeft",
+        "wide",
+        {}
+      ]
+    ],
+    "registryDefaultOrder": [
+      "spent",
+      "bills",
+      "nextPlan",
+      "habit",
+      "goal",
+      "todo",
+      "loanFree",
+      "savings",
+      "photo",
+      "bigDays",
+      "moneyLeft"
+    ],
+    "registrySizes": {
+      "spent": "half",
+      "bills": "half",
+      "nextPlan": "wide",
+      "habit": "half",
+      "goal": "wide",
+      "todo": "wide",
+      "loanFree": "half",
+      "savings": "half",
+      "photo": "half",
+      "bigDays": "half",
+      "moneyLeft": "wide"
+    }
+  }
+}

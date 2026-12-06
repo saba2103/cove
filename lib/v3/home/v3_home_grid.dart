@@ -479,6 +479,9 @@ class _V3HomeGridState extends ConsumerState<V3HomeGrid> {
           '${spec.displayName}, position ${visibleIndex + 1} of $visibleCount',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // The Semantics above owns the tap; a second tap here split off an
+        // unlabelled node per slot (V3.12l).
+        excludeFromSemantics: true,
         onTap: handleBodyTap,
         child: Stack(
           fit: StackFit.passthrough,
