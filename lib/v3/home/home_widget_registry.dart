@@ -1,11 +1,16 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'v3_home_data.dart';
+import 'v3_home_more_widgets_data.dart';
 import 'widgets/big_days_widget.dart';
 import 'widgets/bills_widget.dart';
+import 'widgets/documents_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
+import 'widgets/mood_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
 import 'widgets/savings_widget.dart';
@@ -25,6 +30,14 @@ enum HomeWidgetKind {
   savings,
   moneyLeft,
   photo,
+
+  /// Added from Add a widget only (change 18, `V3.12i`).
+  mood,
+  documents,
+
+  /// Built in `V3.12j`; unavailable until then.
+  routines,
+  freeTogether,
 }
 
 /// Column span of a Home widget inside [V3HomeGrid].
@@ -81,10 +94,13 @@ bool _bigDaysAvailable(V3HomeData data) => data.bigDays != null;
 
 bool _savingsAvailable(V3HomeData data) => data.savings != null;
 
+/// Documents never opens on the web build (`v3DocumentsAccessProvider`).
+bool _documentsAvailable(V3HomeData _) => !kIsWeb;
+
 Widget _unbuiltPlaceholder(BuildContext _, V3HomeData data) =>
     const SizedBox.shrink();
 
-/// Central registry for all 11 [HomeWidgetKind] entries (`V3.1c`–`V3.1d`).
+/// Central registry for every [HomeWidgetKind] entry (`V3.1c`–`V3.1d`).
 ///
 /// - `goal` and `savings` (`V3.6i`) are available only when the home has an
 ///   open goal / savings records.
@@ -111,6 +127,28 @@ abstract final class HomeWidgetRegistry {
     HomeWidgetKind.savings,
     HomeWidgetKind.photo,
     HomeWidgetKind.bigDays,
+    HomeWidgetKind.moneyLeft,
+  ];
+
+  /// Order of the `Add a widget` sheet (`V3.12i`, Figma 692:12858): the
+  /// default kinds, then Mood, Documents, Routines and Free together, with
+  /// Money left last. The four new kinds are not in [defaultOrder]: they are
+  /// on Home only once added.
+  static const List<HomeWidgetKind> addAWidgetOrder = <HomeWidgetKind>[
+    HomeWidgetKind.spent,
+    HomeWidgetKind.bills,
+    HomeWidgetKind.nextPlan,
+    HomeWidgetKind.habit,
+    HomeWidgetKind.goal,
+    HomeWidgetKind.todo,
+    HomeWidgetKind.loanFree,
+    HomeWidgetKind.savings,
+    HomeWidgetKind.photo,
+    HomeWidgetKind.bigDays,
+    HomeWidgetKind.mood,
+    HomeWidgetKind.documents,
+    HomeWidgetKind.routines,
+    HomeWidgetKind.freeTogether,
     HomeWidgetKind.moneyLeft,
   ];
 
@@ -212,6 +250,45 @@ abstract final class HomeWidgetRegistry {
           state: data.photo,
           isEditing: data.isEditing,
         ),
+      ),
+      HomeWidgetKind.mood: HomeWidgetSpec(
+        kind: HomeWidgetKind.mood,
+        displayName: 'Mood',
+        size: HomeWidgetSize.half,
+        isAvailable: _alwaysAvailable,
+        builder: (context, data) => data.mood != null
+            ? V3MoodWidget(data: data.mood)
+            : Consumer(
+                builder: (context, ref, _) =>
+                    V3MoodWidget(data: ref.watch(v3MoodWidgetDataProvider)),
+              ),
+      ),
+      HomeWidgetKind.documents: HomeWidgetSpec(
+        kind: HomeWidgetKind.documents,
+        displayName: 'Documents',
+        size: HomeWidgetSize.half,
+        isAvailable: _documentsAvailable,
+        builder: (context, data) => data.documents != null
+            ? V3DocumentsWidget(data: data.documents)
+            : Consumer(
+                builder: (context, ref, _) => V3DocumentsWidget(
+                  data: ref.watch(v3DocumentsWidgetDataProvider),
+                ),
+              ),
+      ),
+      HomeWidgetKind.routines: const HomeWidgetSpec(
+        kind: HomeWidgetKind.routines,
+        displayName: 'Routines',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
+      ),
+      HomeWidgetKind.freeTogether: const HomeWidgetSpec(
+        kind: HomeWidgetKind.freeTogether,
+        displayName: 'Free together',
+        size: HomeWidgetSize.half,
+        isAvailable: _unavailableUntilFuturePhase,
+        builder: _unbuiltPlaceholder,
       ),
     },
   );

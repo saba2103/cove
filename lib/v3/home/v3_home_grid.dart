@@ -11,13 +11,16 @@ import '../theme/v3_tokens.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
 import 'v3_home_edit_sheets.dart';
+import 'v3_home_more_widgets_data.dart';
 import 'v3_home_photo_controller.dart';
 import 'v3_home_savings_data.dart';
 import 'widgets/big_days_widget.dart';
 import 'widgets/bills_widget.dart';
+import 'widgets/documents_widget.dart';
 import 'widgets/goal_widget.dart';
 import 'widgets/habit_widget.dart';
 import 'widgets/loan_free_widget.dart';
+import 'widgets/mood_widget.dart';
 import 'widgets/next_plan_widget.dart';
 import 'widgets/photo_widget.dart';
 import 'widgets/savings_widget.dart';
@@ -129,7 +132,12 @@ class V3HomeGrid extends ConsumerStatefulWidget {
     this.onMoveLater,
     this.onTapEditSlot,
     this.onTapPreview,
+    this.columnGap = V3Space.gridGap,
   });
+
+  /// Gap between the two half columns: `12` on Home, `11` in Add a widget
+  /// (692:12858: 171 + 11 + 171 = 353, `V3.12i`). Rows stay `12` apart.
+  final double columnGap;
 
   static ValueKey<String> slotKey(HomeWidgetKind kind) =>
       ValueKey<String>('v3_home_slot_${kind.name}');
@@ -141,8 +149,11 @@ class V3HomeGrid extends ConsumerStatefulWidget {
       ValueKey<String>('v3_home_drop_indicator_${kind.name}');
 
   /// Computes half-column card width for a given [contentWidth] (`(w - 12) / 2`).
-  static double halfColumnWidthFor(double contentWidth) =>
-      math.max(0.0, (contentWidth - V3Space.gridGap) / 2.0);
+  static double halfColumnWidthFor(
+    double contentWidth, {
+    double gap = V3Space.gridGap,
+  }) =>
+      math.max(0.0, (contentWidth - gap) / 2.0);
 
   /// Dense 2-column `(row, col)` placement matching `home.js` lines 111–114.
   static List<_PackedGridBlock> _packBlocks(
@@ -331,7 +342,13 @@ class _LiveHomeWidgetSlot extends ConsumerWidget {
         final bigDays = ref.watch(v3BigDaysWidgetDataProvider);
         if (bigDays == null) return const SizedBox.shrink();
         return V3BigDaysWidget(data: bigDays);
+      case HomeWidgetKind.mood:
+        return V3MoodWidget(data: ref.watch(v3MoodWidgetDataProvider));
+      case HomeWidgetKind.documents:
+        return V3DocumentsWidget(data: ref.watch(v3DocumentsWidgetDataProvider));
       case HomeWidgetKind.moneyLeft:
+      case HomeWidgetKind.routines:
+      case HomeWidgetKind.freeTogether:
         return const SizedBox.shrink();
     }
   }
@@ -622,7 +639,10 @@ class _V3HomeGridState extends ConsumerState<V3HomeGrid> {
           visibleKinds,
           stackHalfCards: stackHalfCards,
         );
-        final halfWidth = V3HomeGrid.halfColumnWidthFor(totalWidth);
+        final halfWidth = V3HomeGrid.halfColumnWidthFor(
+          totalWidth,
+          gap: widget.columnGap,
+        );
 
         Widget buildSlot(HomeWidgetKind kind, {required double slotWidth}) {
           final spec = HomeWidgetRegistry.specFor(kind);
@@ -711,7 +731,7 @@ class _V3HomeGridState extends ConsumerState<V3HomeGrid> {
               rowWidgets.add(
                 _EqualHeightPairRow(
                   halfWidth: halfWidth,
-                  gap: V3Space.gridGap,
+                  gap: widget.columnGap,
                   left: buildSlot(left, slotWidth: halfWidth),
                   right: buildSlot(right, slotWidth: halfWidth),
                 ),
@@ -724,7 +744,7 @@ class _V3HomeGridState extends ConsumerState<V3HomeGrid> {
               rowWidgets.add(
                 _TallTwoRowBlock(
                   halfWidth: halfWidth,
-                  gap: V3Space.gridGap,
+                  gap: widget.columnGap,
                   tallInLeftColumn: tallColumn == 0,
                   tallChild: buildSlot(tallKind, slotWidth: halfWidth),
                   companionChildren: companionHalfs

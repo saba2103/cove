@@ -153,6 +153,9 @@ class HomeLayoutState {
       final optionsByKind = <HomeWidgetKind, Map<String, Object?>>{};
 
       for (final element in decoded) {
+        // A kind this build does not know (a newer build's layout, restored
+        // from a backup) is skipped; the other widgets keep their order. It
+        // is dropped from the row the next time this build saves the layout.
         final item = HomeLayoutItem.tryFromJson(element);
         if (item == null || !seen.add(item.kind)) continue;
         parsed.add(item);
@@ -186,7 +189,7 @@ class HomeLayoutState {
   /// minus [HomeWidgetRegistry.notInAddAWidget].
   List<HomeWidgetKind> addableKindsFor(V3HomeData data) {
     final placed = orderedKinds.toSet();
-    return HomeWidgetRegistry.defaultOrder
+    return HomeWidgetRegistry.addAWidgetOrder
         .where(
           (kind) =>
               !placed.contains(kind) &&

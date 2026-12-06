@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/v3_tokens.dart';
+import '../../theme/v3_type.dart';
+import '../../widgets/v3_widgets.dart';
+
+/// The small Home widget build shared by Mood and Documents (change 18,
+/// Figma 692:12910 / 692:12911, 171 × 164): title (16 SemiBold) with an 18
+/// icon top right, one line (12 Medium), one big thing, a caps label. Same
+/// build as Big days.
+///
+/// While the data loads ([line] null) only the title and icon show
+/// (NO-FRAME: loading).
+class V3HomeSmallWidget extends StatelessWidget {
+  /// Icon top right (Figma `icon2/*`, 18 × 18 at (139, 13)).
+  static const double iconSize = 18;
+
+  static const double _kInnerMinHeight =
+      V3Size.spentTrackHeight + V3Size.illustrationSmall - V3Space.navPadding;
+
+  final String title;
+  final V3IconKey icon;
+  final InlineSpan? line;
+  final Widget? big;
+  final String? label;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  const V3HomeSmallWidget({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.semanticLabel,
+    required this.onTap,
+    this.line,
+    this.big,
+    this.label,
+  });
+
+  /// [text] in [words], with every run of digits in [digits] (rule 4).
+  static TextSpan monoDigits(String text, TextStyle words, TextStyle digits) {
+    final spans = <TextSpan>[];
+    text.splitMapJoin(
+      RegExp(r'\d+'),
+      onMatch: (m) {
+        spans.add(TextSpan(text: m[0], style: digits));
+        return '';
+      },
+      onNonMatch: (s) {
+        if (s.isNotEmpty) spans.add(TextSpan(text: s, style: words));
+        return '';
+      },
+    );
+    return TextSpan(children: spans);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return V3WidgetCard(
+      semanticLabel: semanticLabel,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _kInnerMinHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+                        ),
+                      ),
+                      V3Icons.of(
+                        icon,
+                        size: iconSize,
+                        color: V3Colors.ink,
+                        excludeFromSemantics: true,
+                      ),
+                    ],
+                  ),
+                  if (line != null) ...[
+                    const SizedBox(height: V3Space.xs),
+                    Text.rich(line!),
+                  ],
+                ],
+              ),
+              // Minimum gaps only: the column spreads the four parts over
+              // the card (Figma: big thing at 46.5, label at 124), and a
+              // two-line label still fits 164.
+              if (big != null) ...[
+                const SizedBox(height: V3Space.xs),
+                big!,
+              ],
+              if (label != null) ...[
+                const SizedBox(height: V3Space.xs),
+                Text(
+                  label!.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -776,7 +776,8 @@ void main() {
       }
     });
 
-    test('only the More page and the Privacy page open Documents, through '
+    test('only the More page, the Privacy page and the Home Documents widget '
+        '(V3.12i) open Documents, through '
         'V3DocumentsPage.push; the folder, paper and viewer open only from '
         'inside Documents', () {
       final hits = <String>[];
@@ -798,10 +799,12 @@ void main() {
       expect(summary, {
         'lib/v3/more/v3_more_page.dart V3DocumentsPage',
         'lib/v3/more/profile/v3_profile_pages.dart V3DocumentsPage',
+        'lib/v3/home/widgets/documents_widget.dart V3DocumentsPage',
       }, reason: hits.join('\n'));
       for (final f in [
         'lib/v3/more/v3_more_page.dart',
         'lib/v3/more/profile/v3_profile_pages.dart',
+        'lib/v3/home/widgets/documents_widget.dart',
       ]) {
         final src = File(f).readAsStringSync();
         expect(src.contains('V3DocumentsPage('), isFalse, reason: f);

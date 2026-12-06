@@ -422,8 +422,9 @@ void main() {
   });
 
   group('HomeWidgetRegistry', () {
-    test('registers all 11 HomeWidgetKind values and hides future-phase kinds', () {
-      expect(HomeWidgetKind.values.length, equals(11));
+    test('registers all 15 HomeWidgetKind values and hides future-phase kinds', () {
+      // V3.12i: mood, documents, routines and freeTogether.
+      expect(HomeWidgetKind.values.length, equals(15));
       for (final kind in HomeWidgetKind.values) {
         expect(HomeWidgetRegistry.entries.containsKey(kind), isTrue);
       }

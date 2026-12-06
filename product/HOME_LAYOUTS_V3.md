@@ -48,3 +48,12 @@ Edit Home supports long-press drag-to-reorder with a `1.5dp` dashed `V3Colors.bu
 1. Tapping any widget body in Edit mode opens [`V3EditWidgetActionsSheet`](../lib/v3/home/v3_home_edit_sheets.dart) (`Move earlier`, `Move later`, `Remove`).
 2. Every widget slot in Edit mode exposes `Move earlier`, `Move later`, and `Remove` as `CustomSemanticsAction`s.
 3. Haptics across Edit Home use `HapticFeedback.selectionClick()` exclusively.
+
+---
+
+## 5. More widgets and unknown kinds (`V3.12i`, 6 Dec 2026)
+
+1. **Added only from Add a widget.** `mood`, `documents`, `routines` and `freeTogether` are not in `HomeWidgetRegistry.defaultOrder`, so they are never on a fresh Home. `HomeWidgetRegistry.addAWidgetOrder` sets the order of the Add a widget sheet: the default kinds, then Mood, Documents, Routines and Free together, with Money left last (692:12858). Routines and Free together report `isAvailable == false` until `V3.12j`.
+2. **Add a widget column gap.** In the sheet, half widgets are 11 apart (171 + 11 + 171 = 353), set through `V3HomeGrid.columnGap`. On Home the gap stays 12.
+3. **Unknown kinds.** Layouts never sync, so an unknown kind can reach a phone only when an older build restores a newer build's backup. `HomeLayoutState.fromLayoutJson` skips an entry whose kind it does not know (and any malformed entry) and keeps every other widget in order. Nothing crashes. The unknown entry is dropped from the row the next time that build saves the layout. Tested in `test/v3/v3_home_mood_documents_widgets_test.dart`.
+4. **What reaches Home.** Mood shows the level word and face for you and, when it is shared for today, your partner. Documents shows only a paper's name and its date, never anything from inside it. Neither widget logs or sends anything.

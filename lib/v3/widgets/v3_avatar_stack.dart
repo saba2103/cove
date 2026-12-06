@@ -11,6 +11,8 @@ import '../theme/v3_type.dart';
 /// - [s28]: `28dp` ([V3Size.avatar], primary `Avatar` component `486:7976`, `Row` `486:7982`, and `Home` header `486:11466`).
 /// - [s32]: `32dp` ([V3Size.avatarMedium]).
 enum V3AvatarSize {
+  /// `18dp`, the photo on a Home Mood widget face (692:12910, `V3.12i`).
+  s18(18),
   s20(V3Size.avatarTiny),
   s24(V3Size.avatarSmall),
   s28(V3Size.avatar),

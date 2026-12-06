@@ -20,6 +20,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/native.dart';
@@ -248,6 +249,9 @@ List<Override> _buildOverrides({
       (ref) => Stream.value(const <LocalListItem>[]),
     ),
     activeHomeOutboxProvider.overrideWith((ref) => Stream.value(const [])),
+    // V3.12i: the Mood and Documents previews in Add a widget.
+    v3MoreMoodEntriesProvider.overrideWith((ref) => Stream.value(const <LocalMoodEntry>[])),
+    v3MorePapersProvider.overrideWith((ref) => Stream.value(const <LocalPaper>[])),
     expenseControllerProvider.overrideWithValue(_NoopExpenseController()),
     listControllerProvider.overrideWithValue(_NoopListController()),
     if (emitAction != null) coveEmitActionProvider.overrideWithValue(emitAction),
@@ -578,9 +582,10 @@ void main() {
             find.text('Tap one to add it. Ancy’s Home stays as it is.'),
             findsOneWidget,
           );
+          // V3.12i: the old foot note is gone.
           expect(
             find.text('More come with Routines, Mood and Documents.'),
-            findsOneWidget,
+            findsNothing,
           );
           expect(
             find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.bills)),
@@ -936,5 +941,141 @@ void main() {
         });
       },
     );
+  });
+
+  group('V3.12i — Mood and Documents: add, move and remove', () {
+    testWidgets('each is added from Add a widget, moved and removed like the others',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 3200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(() => tester.runAsync(db.close));
+
+      Future<List<HomeWidgetKind>> saved() async {
+        final row = await tester.runAsync(
+          () => db.getHomeLayout('home_edit_v3', 'user_priya'),
+        );
+        return HomeLayoutState.fromLayoutJson(row!.layoutJson).orderedKinds;
+      }
+
+      Future<void> openSheet() async {
+        await tester.ensureVisible(find.byKey(V3Home.addWidgetTileKey));
+        await tester.tap(find.byKey(V3Home.addWidgetTileKey));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> addFromSheet(HomeWidgetKind kind) async {
+        await openSheet();
+        final preview = find.byKey(V3AddWidgetSheet.previewKey(kind));
+        await tester.ensureVisible(preview);
+        await tester.pumpAndSettle();
+        await tester.tap(preview);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+        await tester.pumpAndSettle();
+      }
+
+      await withClock(Clock.fixed(_kNow), () async {
+        await tester.pumpWidget(_wrapHome(overrides: _buildOverrides(db: db)));
+        await tester.pumpAndSettle();
+
+        // Not on Home by default.
+        expect(find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.mood)), findsNothing);
+        expect(
+          find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.documents)),
+          findsNothing,
+        );
+
+        await tester.tap(find.byKey(V3Home.editHomePillKey));
+        await tester.pumpAndSettle();
+
+        await openSheet();
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.mood)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.documents)),
+          findsOneWidget,
+        );
+        // Routines and Free together arrive with V3.12j.
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.routines)),
+          findsNothing,
+        );
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.freeTogether)),
+          findsNothing,
+        );
+        expect(
+          find.text('More come with Routines, Mood and Documents.'),
+          findsNothing,
+        );
+        await tester.tapAt(const Offset(200, 20));
+        await tester.pumpAndSettle();
+
+        await addFromSheet(HomeWidgetKind.mood);
+        expect(find.text('Mood added to Home'), findsOneWidget);
+        expect(find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.mood)), findsOneWidget);
+        expect((await saved()).last, HomeWidgetKind.mood);
+
+        await addFromSheet(HomeWidgetKind.documents);
+        expect(find.text('Documents added to Home'), findsOneWidget);
+        expect((await saved()).last, HomeWidgetKind.documents);
+
+        // Each has the badge, like the others.
+        expect(
+          find.byKey(V3HomeGrid.removeBadgeKey(HomeWidgetKind.mood)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(V3HomeGrid.removeBadgeKey(HomeWidgetKind.documents)),
+          findsOneWidget,
+        );
+
+        // Move Documents earlier, before Mood.
+        final docsSlot = find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.documents));
+        await tester.ensureVisible(docsSlot);
+        await tester.tap(docsSlot);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3EditWidgetActionsSheet.moveEarlierKey));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+        final order = await saved();
+        expect(
+          order.indexOf(HomeWidgetKind.documents),
+          lessThan(order.indexOf(HomeWidgetKind.mood)),
+        );
+
+        // Remove Mood: it goes back into the sheet.
+        final moodBadge = find.byKey(V3HomeGrid.removeBadgeKey(HomeWidgetKind.mood));
+        await tester.ensureVisible(moodBadge);
+        await tester.tap(moodBadge);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+        expect(find.text('Mood taken off Home'), findsOneWidget);
+        expect(find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.mood)), findsNothing);
+        expect(await saved(), isNot(contains(HomeWidgetKind.mood)));
+
+        // Remove Documents too.
+        final docsBadge =
+            find.byKey(V3HomeGrid.removeBadgeKey(HomeWidgetKind.documents));
+        await tester.ensureVisible(docsBadge);
+        await tester.tap(docsBadge);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {});
+        expect(await saved(), isNot(contains(HomeWidgetKind.documents)));
+
+        await openSheet();
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.mood)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(V3AddWidgetSheet.previewKey(HomeWidgetKind.documents)),
+          findsOneWidget,
+        );
+      });
+    });
   });
 }

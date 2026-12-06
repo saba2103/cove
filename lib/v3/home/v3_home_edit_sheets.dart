@@ -198,14 +198,16 @@ class _EditActionRow extends StatelessWidget {
 ///   `"Tap one to add it."` when solo).
 /// - Body: live two-column preview of every available widget not currently on
 ///   the person's Home (`"Every widget is on your Home."` when none remain).
-/// - Foot line: `"More come with Routines, Mood and Documents."`
+/// - Half widgets sit two to a row, `11` apart (692:12858, `V3.12i`); the old
+///   foot line "More come with Routines, Mood and Documents." is gone.
 class V3AddWidgetSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_add_widget_sheet');
   static const ValueKey<String> subtitleKey =
       ValueKey<String>('v3_add_widget_subtitle');
-  static const ValueKey<String> footLineKey =
-      ValueKey<String>('v3_add_widget_foot_line');
+
+  /// Gap between the two columns of previews (692:12858).
+  static const double columnGap = 11;
 
   static ValueKey<String> previewKey(HomeWidgetKind kind) =>
       ValueKey<String>('v3_add_widget_preview_${kind.name}');
@@ -297,13 +299,8 @@ class V3AddWidgetSheet extends StatelessWidget {
             data: previewData,
             order: addableKinds,
             onTapPreview: onAddWidget,
+            columnGap: columnGap,
           ),
-        const SizedBox(height: V3Space.cardPadding),
-        Text(
-          'More come with Routines, Mood and Documents.',
-          key: footLineKey,
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
       ],
     );
   }
