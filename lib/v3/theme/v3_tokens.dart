@@ -43,13 +43,15 @@ abstract final class V3Colors {
   static const Color scrim = Color(0x6B111111);
   /// Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink).
   static const Color toastUndo = Color(0xFFF2B68F);
+  /// spend/over-text (CSS --over-t): text in an error state, e.g. the Spent widget over budget (change 01). 6.64:1 on paper, 6.03:1 on mist, 5.42:1 on bg. Use this, never status.spendOver, for small error text.
+  static const Color overText = Color(0xFFA8322F);
   /// Positive state mark, ticked dots, Daily spend under-budget outline, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper).
   static const Color good = Color(0xFF56933A);
   /// Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg).
   static const Color goodText = Color(0xFF3F7A2A);
   /// WCAG 4.5:1 substitute for status.goodText when small text sits directly on bg (4.61:1 on bg, 5.12:1 on mist, 5.64:1 on paper).
   static const Color goodTextOnBg = Color(0xFF3C7428);
-  /// Daily spend calendar over-budget cell and legend outline (486:13684, 486:13752; 3.44:1 on bg, 3.83:1 on mist, 4.25:1 on paper).
+  /// Daily spend calendar over-budget cell and legend outline (486:13684, 486:13752), and the Spent widget's over-budget outline and lines (change 01). 3.44:1 on bg, 3.83:1 on mist, 4.25:1 on paper: outlines and lines only, never text (use color.overText).
   static const Color spendOver = Color(0xFFD44C4C);
   /// Raw Figma bills teal fill (3.17:1 on mist, 3.50:1 on paper; 2.85:1 on bg — use billsFillMark for meaningful marks on bg).
   static const Color billsFill = Color(0xFF6C8F96);

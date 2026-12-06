@@ -49,10 +49,13 @@ class V3IconSpec {
   String? get assetPath => fileName == null ? null : 'assets/v3/icons/$fileName';
 }
 
-/// Every icon in Cove v3 ("Ancy's Cove"): all 43 cleaned SVGs in
+/// Every icon in Cove v3 ("Ancy's Cove"): all 47 cleaned SVGs in
 /// `assets/v3/icons/` plus the 3 code-drawn glyphs (`up`, `down`, `tick`).
 enum V3IconKey {
   alert,
+
+  /// Welcome's next arrow (`icon2/arrow`, 14 grid, 1.17 stroke; V3.12a).
+  arrow,
   arrowRight,
   backspace,
   bank,
@@ -97,6 +100,10 @@ enum V3IconKey {
   tasks,
   user,
   wallet,
+
+  /// Error-state mark (`icon2/warning`, 24-grid circle with "!", 1.5 stroke;
+  /// change 01, V3.12a).
+  warning,
 
   /// Green upward arrow (`#56933A`, `1.5` stroke, round caps) drawn in code.
   up,
@@ -148,13 +155,14 @@ class V3IconTheme extends InheritedWidget {
       oldWidget.color != color;
 }
 
-/// Typed registry and renderer for all 43 SVG files in `assets/v3/icons/` plus
+/// Typed registry and renderer for all 47 SVG files in `assets/v3/icons/` plus
 /// code-drawn `up`, `down` (green arrows), and `tick` (`486:8639`).
 abstract final class V3Icons {
   /// Complete typed map from every [V3IconKey] to its SVG file or code painter.
   static final Map<V3IconKey, V3IconSpec> entries =
       Map<V3IconKey, V3IconSpec>.unmodifiable(<V3IconKey, V3IconSpec>{
         V3IconKey.alert: const V3IconSpec.svg('alert.svg'),
+        V3IconKey.arrow: const V3IconSpec.svg('arrow.svg'),
         V3IconKey.arrowRight: const V3IconSpec.svg('arrow-right.svg'),
         V3IconKey.backspace: const V3IconSpec.svg('backspace.svg'),
         V3IconKey.bank: const V3IconSpec.svg('bank.svg'),
@@ -216,6 +224,7 @@ abstract final class V3Icons {
         V3IconKey.tasks: const V3IconSpec.svg('tasks.svg'),
         V3IconKey.user: const V3IconSpec.svg('user.svg'),
         V3IconKey.wallet: const V3IconSpec.svg('wallet.svg'),
+        V3IconKey.warning: const V3IconSpec.svg('warning.svg'),
         V3IconKey.up: V3IconSpec.painted(
           (color) => _V3CodeIconPainter(
             kind: _V3CodeIconKind.up,

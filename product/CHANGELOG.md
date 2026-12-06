@@ -4,9 +4,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.0.0] — 2026-12-06
+## [Unreleased] — toward 3.1.0-alpha.1
 
-### Release Summary — Cove 3.0.0 (`3.0.0+14`, display `v3`)
+### Added
+- **Phase 12 (`V3.12a`): the alpha label, one error-text colour and three icons (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - The build you have is now called what it is: an alpha only the two of you run. About reads **Cove v3-alpha.9 (14)** and Profile **v3-alpha.9**. It is the same build (14); only its name changed. Builds stay alpha until Cove launches to other people; the first public build will be 1.0.0-beta.1.
+    - The tick in pickers and lists is the 5 Dec design's tick, a little heavier at the same size. Nothing else on screen changes yet: the new red for error text and the warning and arrow icons are ready for the over-budget Spent widget and the new Welcome.
+  - *Under the Hood*:
+    - Version `3.0.0-alpha.9+14`, `kCoveCurrentAppVersion = '3.0.0-alpha.9'`, the entry below renamed from `[3.0.0]` (its text unchanged). No git tag made or deleted.
+    - `tool/check_version.dart`: the display rule is `displayVersion()` and the check is `checkVersion()`, with the scheme at the top of the file; `test/tool/check_version_test.dart` (13) covers the label table and the failures. The 24 Nov rule in `PROMPTS-V3-PHASE0-1.md` is marked superseded; `ROLLOUT_V3_0_0.md` notes the new label and the withdrawn tag; `versioning_and_git_strategy.md` §1.2 has the v3 scheme.
+    - Token `color.overText` #A8322F (`V3Colors.overText`, spend/over-text, `--over-t`): text in an error state, 6.64:1 on white. The contrast gate checks it as small text (and at 6.6:1 on paper). `status.spendOver` #D44C4C (4.25:1) is outline and lines only: the gate fails if it is listed as text, and `test/v3/v3_tokens_test.dart` fails if `lib/` uses it outside a border, outline or paint.
+    - Icons `warning.svg` (`icon2/warning`) and `arrow.svg` (`icon2/arrow`, the same path as `arrow-right` but ink) in `assets/v3/icons/`, as `V3IconKey.warning` and `V3IconKey.arrow` with the ink default. `check.svg` replaced by the pack's `icon2/check` (same path on a 16 grid, stroke 1.47 instead of 1.0 at 16). Tests: `test/v3/v3_icons_v312a_test.dart`.
+
+---
+
+## [3.0.0-alpha.9] — 2026-12-06
+
+### Release Summary — Cove 3.0.0-alpha.9 (`3.0.0+14`, display `v3`)
 - **Outcome**:
   - **The new Cove.** Cove has a calmer new look, light only, with words in Urbanist and every number in Space Mono Cove. Four places sit in the bottom bar. **Home** greets you by the time of day and shows the widgets you choose, the shared Home photos (up to 12, turning on their own, and you can move each one inside its frame so a head is never cut off), and a card when a payment was missed or the month is ending. **Money** holds spends, budgets, income and salaries with raises, bills and loans, accounts and cards (never a full number), and the monthly report. **Time** holds routines, plans and to-dos, and asks between the two of you. **More** holds savings and goals, papers (locked behind the phone's screen lock and blocked from screenshots), mood, export, and Profile and settings. A partner joins with the 6-digit code, the QR or an invite link that works once, for 7 days. The Privacy page says plainly what reaches the other phone and what never does (the mood line, the journal line and papers marked "just me"). Delete everything wipes this phone, and first cancels an invite link it made that still works.
   - **Still waits:** 3.1 and 3.2 are separate updates (trying the invite link with a spare phone, Who pays it on bills, the redrawn artwork, Mood sharing).

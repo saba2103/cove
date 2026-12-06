@@ -31,6 +31,8 @@ $$\text{Example: } \mathbf{1.0.0-alpha.1+1}$$
 | **In-App Display** | Clean Dropped `.0` | `v1.0-alpha.1 (1)` | About Cove screen, Settings, Profile footer |
 | **Changelog & Timeline** | Curated Release Tag | `v1.0-alpha.1`, `v0.6-alpha` | `kChangelogItems`, What's Fresh modal, Release Notes |
 
+> **Cove v3 labels (Saba, 6 Dec 2026; supersede the 24 Nov rule).** `MAJOR.MINOR.PATCH[-stage.N]+BUILD`. **alpha** until launch (builds only Saba and Ancy run), **beta** from launch (first public build `1.0.0-beta.1`), no suffix = stable. Display drops a zero patch and a zero minor: `3.0.0-alpha.9` → `v3-alpha.9`, `3.1.0-alpha.1` → `v3.1-alpha.1`, `1.0.0` → `v1`. The build once called `3.0.0+14` is `3.0.0-alpha.9+14`; 3.1 builds are `3.1.0-alpha.N`, 3.2 builds `3.2.0-alpha.N`. `displayVersion()` in `tool/check_version.dart` is the rule.
+
 > **Design Note (Apple / Spotify convention)**: In human-facing surfaces, trailing zero patches are dropped (e.g., `v1.0` instead of `v1.0.0`) to keep the typography calm, uncluttered, and editorial.
 
 ---

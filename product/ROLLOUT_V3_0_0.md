@@ -1,3 +1,5 @@
+*6 Dec 2026: the build this note describes is now labelled `3.0.0-alpha.9+14` (About `Cove v3-alpha.9 (14)`); its tag step was withdrawn, and no `v3.0.0` tag exists.*
+
 # Cove 3.0.0 (`3.0.0+14`) rollout note for Saba
 
 *Release:* `3.0.0+14` (About shows `Cove v3 (14) · Designed for Two`)

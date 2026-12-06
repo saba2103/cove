@@ -15,6 +15,8 @@
 - Light greys approved: where the design's grey fails contrast for small text, use the nearest passing substitute token and keep the design value for decoration only (V3.0a step 5).
 
 ## Version
+*Superseded 6 Dec 2026 by 'Version labels' in product/PROMPTS-V3-PHASE12.md: alpha until launch, 3.1 builds are 3.1.0-alpha.N, the first public build is 1.0.0-beta.1.*
+
 `3.0.0-alpha.1+3` (display `v3-alpha.1`). Phase 0 and Phase 1 together are alpha.1, the first build you install. Then one alpha per phase that ships (alpha.2 after Phase 2, and so on), `beta.1` at Phase 9, `3.0.0` when everything is done. The build number goes up by one on every install. V3.0a changes pubspec, `kCoveCurrentAppVersion` and the About display together, because `tool/check_version.dart` fails if they drift.
 
 ## Before you start

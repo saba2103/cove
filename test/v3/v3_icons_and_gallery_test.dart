@@ -208,11 +208,11 @@ void main() {
     });
 
     testWidgets('recolours every SVG except free and flag unless color is explicit, with graphite default on chevronUp/rest/refresh', (tester) async {
-      // Confirm check.svg has been centred inside its 24x24 viewBox at 1.5 stroke.
+      // check.svg is the 5 Dec pack's icon2/check (V3.12a): 16 grid, 1.47 stroke.
       final checkSvgSource = File('assets/v3/icons/check.svg').readAsStringSync();
-      expect(checkSvgSource, contains('viewBox="0 0 24 24"'));
-      expect(checkSvgSource, contains('d="M5.5 12.5L9.5 16.5L18.5 7.5"'));
-      expect(checkSvgSource, contains('stroke-width="1.5"'));
+      expect(checkSvgSource, contains('viewBox="0 0 16 16"'));
+      expect(checkSvgSource, contains('d="M3.67 8.33L6.33 11L12.33 5"'));
+      expect(checkSvgSource, contains('stroke-width="1.47"'));
 
       // Standalone without V3IconTheme: standard monochrome SVGs (home, check)
       // default to V3Colors.ink; chevronUp/rest/refresh default to V3Colors.graphite
@@ -444,7 +444,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final versionFinder = find.text('Cove v3 (14) · Designed for Two');
+      final versionFinder = find.text('Cove v3-alpha.9 (14) · Designed for Two');
       await tester.scrollUntilVisible(versionFinder, 300);
       await tester.pumpAndSettle();
       expect(versionFinder, findsOneWidget);

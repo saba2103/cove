@@ -296,6 +296,7 @@ RAW_V3_FIGMA_VALUES = [
     ('color', 'mist', '#f4f4f2'),
     ('color', 'paper', '#ffffff'),
     ('color', 'burnt', '#b3430f'),
+    ('color', 'overText', '#a8322f'),
     ('status', 'good', '#56933a'),
     ('status', 'goodText', '#3f7a2a'),
     ('status', 'spendOver', '#d44c4c'),
@@ -342,6 +343,7 @@ V3_TEXT = [
     ('color', 'graphite'),
     ('color', 'midText'),
     ('color', 'burnt'),
+    ('color', 'overText'),
     ('status', 'goodTextOnBg'),
     ('money', 'billsText'),
 ]
@@ -376,6 +378,17 @@ for g, n in V3_TEXT:
     c = v3_rgb(g, n)
     for sn, sv in v3_surfaces.items():
         require(f"v3 text: {g}.{n} on color.{sn}", c, sv, 4.5)
+
+# V3.12a: spend/over-text is the error-state text colour, 6.6:1 on white at
+# small sizes (change 01). spend/over (#d44c4c) is 4.25:1 on white, so it is
+# outline and lines only: it must never join V3_TEXT, and it must keep failing
+# the small-text floor (if it ever passed, its role would need a fresh decision).
+require("v3 error text: color.overText on color.paper (6.6:1)",
+        v3_rgb('color', 'overText'), v3_surfaces['paper'], 6.6)
+if ('status', 'spendOver') in V3_TEXT:
+    fails.append("v3 status.spendOver is listed as text; it is outline and lines only (use color.overText)")
+if cr(v3_rgb('status', 'spendOver'), v3_surfaces['paper']) >= 4.5:
+    fails.append("v3 status.spendOver now passes 4.5:1 on paper; recheck its outline-only role")
 
 # Raw status.goodText (#3f7a2a) passes small text on mist, paper, and goodTint (fails only on bg at 4.25)
 for sn in ('mist', 'paper', 'goodTint'):

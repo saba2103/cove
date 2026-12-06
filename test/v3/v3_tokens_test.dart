@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +109,47 @@ void main() {
         ),
       );
       expect(reducedDuration, Duration.zero);
+    });
+  });
+
+  group('V3.12a spend/over-text and spend/over', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    test('overText is #A8322F in tokens.v3.json and V3Colors, 6.6:1 on white', () {
+      final json = File('design/tokens.v3.json').readAsStringSync();
+      expect(json, contains('"overText":   {"\$type":"color","\$value":"#a8322f"'));
+      expect(V3Colors.overText, const Color(0xFFA8322F));
+      expect(contrast(V3Colors.overText, V3Colors.paper), greaterThanOrEqualTo(6.6));
+      expect(contrast(V3Colors.overText, V3Colors.bg), greaterThanOrEqualTo(4.5));
+    });
+
+    test('the contrast gate checks overText as small text at 6.6:1 on white', () {
+      final gate = File('tool/check_contrast.py').readAsStringSync();
+      expect(gate, contains("('color', 'overText', '#a8322f')"));
+      expect(gate, contains("v3_rgb('color', 'overText'), v3_surfaces['paper'], 6.6)"));
+    });
+
+    // spend/over (#D44C4C) is 4.25:1 on white: outline and lines only, never
+    // text. Every use in lib/ must be a border, an outline or a painted line.
+    test('spendOver stays below the text floor and is never used as text', () {
+      expect(V3Colors.spendOver, const Color(0xFFD44C4C));
+      expect(contrast(V3Colors.spendOver, V3Colors.paper), lessThan(4.5));
+      final allowed = RegExp(r'BorderSide|outlineColor|Paint\(|lineColor|strokeColor');
+      final offenders = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart') || f.path.endsWith('v3_tokens.dart')) continue;
+        final lines = f.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (!line.contains('V3Colors.spendOver') || line.trimLeft().startsWith('///')) continue;
+          final context = lines.sublist(math.max(0, i - 3), i + 1).join('\n');
+          if (!allowed.hasMatch(context)) offenders.add('${f.path}:${i + 1}');
+        }
+      }
+      expect(offenders, isEmpty, reason: 'spendOver is outline and lines only; use overText for text');
     });
   });
 }

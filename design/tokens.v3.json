@@ -30,14 +30,15 @@
     "planSolo":   {"$type":"color","$value":"#dbdbdb","$description":"Calendar plan card for one person (prototype --past; 486:27468). Ink 12.4:1, graphite 4.7:1."},
     "burntTint":  {"$type":"color","$value":"#f3e7e1","$description":"Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1)."},
     "scrim":      {"$type":"color","$value":"#1111116B","$description":"42% ink dim backdrop behind bottom sheets and modal overlays."},
-    "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."}
+    "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."},
+    "overText":   {"$type":"color","$value":"#a8322f","$description":"spend/over-text (CSS --over-t): text in an error state, e.g. the Spent widget over budget (change 01). 6.64:1 on paper, 6.03:1 on mist, 5.42:1 on bg. Use this, never status.spendOver, for small error text."}
   },
 
   "status": {
     "good":         {"$type":"color","$value":"#56933a","$description":"Positive state mark, ticked dots, Daily spend under-budget outline, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper)."},
     "goodText":     {"$type":"color","$value":"#3f7a2a","$description":"Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg)."},
     "goodTextOnBg": {"$type":"color","$value":"#3c7428","$description":"WCAG 4.5:1 substitute for status.goodText when small text sits directly on bg (4.61:1 on bg, 5.12:1 on mist, 5.64:1 on paper)."},
-    "spendOver":    {"$type":"color","$value":"#d44c4c","$description":"Daily spend calendar over-budget cell and legend outline (486:13684, 486:13752; 3.44:1 on bg, 3.83:1 on mist, 4.25:1 on paper)."}
+    "spendOver":    {"$type":"color","$value":"#d44c4c","$description":"Daily spend calendar over-budget cell and legend outline (486:13684, 486:13752), and the Spent widget's over-budget outline and lines (change 01). 3.44:1 on bg, 3.83:1 on mist, 4.25:1 on paper: outlines and lines only, never text (use color.overText)."}
   },
 
   "money": {
