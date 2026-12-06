@@ -666,7 +666,7 @@ void main() {
     });
   });
 
-  group('V3SpentWidget states, burnt-only-when-over rule, navigation & semantics', () {
+  group('V3SpentWidget states, over = ink and ahead of pace = burnt (V3.12f), navigation & semantics', () {
     Color extractAmountColor(WidgetTester tester) {
       final richTexts = tester.widgetList<RichText>(
         find.descendant(
@@ -677,10 +677,10 @@ void main() {
       return richTexts.first.text.style!.color!;
     }
 
-    testWidgets('ink figure when ahead of pace (under budget) and burnt ONLY when over budget', (tester) async {
+    testWidgets('ink figure on pace, burnt when ahead of pace, ink again when over budget', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       try {
-        // 1. Ahead of pace (₹38.4K of ₹50K on 15 Oct > pro-rata) -> STILL INK!
+        // 1. Under budget, not ahead of pace -> ink.
         await tester.pumpWidget(
           _wrapMaterial(
             const SizedBox(
@@ -700,26 +700,49 @@ void main() {
           equals('Spent ₹38.4K of ₹50K budget this month.'),
         );
 
-        // 2. Over budget (₹52.3K of ₹50K) -> BURNT!
+        // 2. Ahead of pace and under budget -> burnt, nothing else changes.
         await tester.pumpWidget(
           _wrapMaterial(
             const SizedBox(
               width: 170.5,
               child: V3SpentWidget(
-                data: V3SpentWidgetData(spent: 52300, budget: 50000),
+                data: V3SpentWidgetData(
+                  spent: 38400,
+                  budget: 50000,
+                  isAheadOfPace: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(extractAmountColor(tester), equals(V3Colors.burnt));
+        expect(find.byKey(V3SpentWidget.overOutlineKey), findsNothing);
+
+        // 3. Over budget (₹52.3K of ₹50K, also ahead of pace) -> ink (V3.12f).
+        await tester.pumpWidget(
+          _wrapMaterial(
+            const SizedBox(
+              width: 170.5,
+              child: V3SpentWidget(
+                data: V3SpentWidgetData(
+                  spent: 52300,
+                  budget: 50000,
+                  isAheadOfPace: true,
+                ),
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        expect(extractAmountColor(tester), equals(V3Colors.burnt));
+        expect(extractAmountColor(tester), equals(V3Colors.ink));
         expect(
           tester.getSemantics(find.byKey(V3SpentWidget.cardKey)).label,
-          equals('Spent ₹52.3K of ₹50K budget this month, ₹2.3K over budget.'),
+          equals('Spent ₹52.3K, ₹2.3K over the budget'),
         );
 
-        // 3. No budget -> budget pill hidden, figure is ink.
+        // 4. No budget -> budget text hidden, figure is ink.
         await tester.pumpWidget(
           _wrapMaterial(
             const SizedBox(

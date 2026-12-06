@@ -981,13 +981,14 @@ void main() {
       expect(find.text('October ran over budget.'), findsOneWidget);
       expect(find.text('Go slow till payday.'), findsOneWidget);
       expect(find.byKey(V3SpentWidget.cardKey), findsOneWidget);
-      expect(find.text('of ₹50K', findRichText: true), findsOneWidget);
+      // V3.12f: over budget reads "₹2.3K over" and the number stays ink.
+      expect(find.text('₹2.3K over', findRichText: true), findsOneWidget);
       expect(find.text('₹52.3K', findRichText: true), findsOneWidget);
 
       final homeAmountWidget = tester.widget<CoveAmount>(
         find.byKey(V3SpentWidget.amountKey),
       );
-      expect(homeAmountWidget.color, equals(V3Colors.burnt));
+      expect(homeAmountWidget.color, equals(V3Colors.ink));
 
       // 2) Pump V3SpendsPage with the EXACT same shared fixture.
       await _pumpV3App(

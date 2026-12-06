@@ -69,33 +69,50 @@ int _hashAvatarPeople(List<V3AvatarPerson> people) =>
 /// Immutable input model for `Widget/Spent` (`486:11051`, `486:11478`).
 @immutable
 class V3SpentWidgetData {
-  /// Non-transfer expenses logged in the active budget cycle.
+  /// Day-to-day spends logged in the active budget month (transfers and
+  /// bill/EMI mirrors excluded, the same set as the Spends page).
   final double spent;
 
   /// Active monthly spend budget (`null` or `<= 0` when unset).
   final double? budget;
 
+  /// Spent more than the pro-rata share of [budget] so far this month
+  /// (`MonthSpendTotals.isAheadOfProRataPace`). Draws the number in burnt
+  /// only while not over budget (change 01).
+  final bool isAheadOfPace;
+
   const V3SpentWidgetData({
     required this.spent,
     this.budget,
+    this.isAheadOfPace = false,
   });
 
   bool get hasBudget => budget != null && budget! > 0;
 
-  bool get isOverBudget => hasBudget && spent > budget!;
+  /// Signed `budget - spent` in paise, the same rule as
+  /// `computeMonthSpendTotals` (`leftPaise < 0` is over budget), so Home and
+  /// Spends always agree.
+  int get _leftPaise => spendAmountInPaise(budget! - spent);
 
-  double get filledShare =>
-      hasBudget ? (spent / budget!).clamp(0.0, 1.0) : 0.0;
+  /// Day-to-day spends are more than the budget (change 01). Exactly on
+  /// budget is not over.
+  bool get isOverBudget => hasBudget && _leftPaise < 0;
+
+  /// How far over the budget (`0.0` when not over).
+  double get overBy => isOverBudget ? -_leftPaise / 100.0 : 0.0;
+
+  double get filledShare => hasBudget ? (spent / budget!).clamp(0.0, 1.0) : 0.0;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is V3SpentWidgetData &&
           other.spent == spent &&
-          other.budget == budget);
+          other.budget == budget &&
+          other.isAheadOfPace == isAheadOfPace);
 
   @override
-  int get hashCode => Object.hash(spent, budget);
+  int get hashCode => Object.hash(spent, budget, isAheadOfPace);
 }
 
 /// Visual state variants of `Widget/Bills` (`486:11196`).
@@ -1511,6 +1528,7 @@ final v3SpentWidgetDataProvider = Provider<V3SpentWidgetData>((ref) {
     return V3SpentWidgetData(
       spent: totals.spent,
       budget: totals.hasBudget ? totals.budget : null,
+      isAheadOfPace: totals.isAheadOfProRataPace,
     );
   }
   final signals = ref.watch(homeSignalsProvider);
@@ -1518,6 +1536,9 @@ final v3SpentWidgetDataProvider = Provider<V3SpentWidgetData>((ref) {
   return V3SpentWidgetData(
     spent: signals.monthlySpent,
     budget: (monthlyBudget != null && monthlyBudget > 0) ? monthlyBudget : null,
+    isAheadOfPace: signals.isSpendAheadOfPaceAt(
+      ref.watch(homeClockNowProvider),
+    ),
   );
 });
 

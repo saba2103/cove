@@ -895,8 +895,15 @@ void main() {
               find.textContaining(compactSpentStr, findRichText: true),
               findsWidgets,
             );
+            // V3.12f: over budget, Home's Spent shows "₹X over" instead
+            // of the budget.
             expect(
-              find.textContaining(compactBudgetStr, findRichText: true),
+              find.textContaining(
+                spendTotals.isOverBudget
+                    ? '₹${formatCoveAmount(spendTotals.overBy, compact: true)} over'
+                    : compactBudgetStr,
+                findRichText: true,
+              ),
               findsWidgets,
             );
             expect(

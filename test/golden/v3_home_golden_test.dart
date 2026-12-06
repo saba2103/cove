@@ -662,6 +662,87 @@ List<Override> _buildEmptyHomeOverrides() {
   ];
 }
 
+/// The Over budget Home fixture (₹52.3K on ₹50K, 30 Oct), shared by the
+/// V3.1f Home golden and the V3.12f Edit Home / Add a widget goldens.
+List<Override> _overBudgetHomeOverrides(ImageProvider couplePhoto) {
+  return buildPopulatedHomeOverrides(
+    couplePhoto: couplePhoto,
+    expenses: <LocalExpense>[
+      LocalExpense(
+        id: 'exp_over',
+        homeId: 'home_golden',
+        title: 'October spends over budget',
+        amount: 52300,
+        currency: 'INR',
+        paidBy: 'user_priya',
+        splitRatio: 0.5,
+        isTransfer: false,
+        expenseDate: DateTime(2026, 10, 29),
+        createdAt: DateTime(2026, 10, 29),
+      ),
+    ],
+    subscriptions: <LocalSubscription>[
+      _bill(
+        id: 'sub_rent',
+        name: 'House rent & utilities',
+        amount: 146000,
+        due: DateTime(2026, 11, 2),
+      ),
+      _emi(
+        id: 'emi_wedding',
+        name: 'Wedding loan',
+        amount: 55000,
+        nextDue: DateTime(2026, 11, 5),
+        totalInstallments: 60,
+        paidInstallments: 26,
+      ),
+    ],
+  );
+}
+
+/// The Add a widget sheet's live-preview data (V3.1e), with [spent] swapped
+/// in so V3.12f can show the Spent preview over budget.
+V3HomeData _addWidgetSheetData(ImageProvider couplePhoto, V3SpentWidgetData spent) {
+  const readOption = V3HabitOptionItem(
+    id: 'h_read',
+    name: 'Read before bed',
+    streak: 17,
+    isDoneToday: false,
+    isDueToday: true,
+  );
+  return V3HomeData(
+    viewer: _kPriya,
+    partner: _kRohan,
+    headline: ('Free at 7:30.', 'Movie night?'),
+    spent: spent,
+    bills: const V3BillsWidgetData.empty(monthName: 'October'),
+    nextPlan: V3NextPlanWidgetData(now: _kEveningNow),
+    habit: V3HabitWidgetData(
+      now: _kEveningNow,
+      habits: const <V3HabitOptionItem>[readOption],
+      selectedHabit: readOption,
+      weekStates: const <V3WeekDotState>[
+        V3WeekDotState.ticked,
+        V3WeekDotState.ticked,
+        V3WeekDotState.today,
+        V3WeekDotState.empty,
+        V3WeekDotState.empty,
+        V3WeekDotState.empty,
+        V3WeekDotState.empty,
+      ],
+    ),
+    todo: const V3TodoWidgetData(openCount: 0, items: <V3TodoItemEntry>[]),
+    loanFree: V3LoanFreeWidgetData(
+      remainingAmount: 2330000,
+      totalAmount: 4390000,
+      lastInstalmentMonth: DateTime(2029, 8, 1),
+      candleCounts: const <num>[48, 44, 40, 34, 28, 22, 16, 11, 8, 5, 3, 1],
+      paidCandleCount: 3,
+    ),
+    photo: V3HomePhotoState(imageOverride: couplePhoto),
+  );
+}
+
 void main() {
   _galleryGoldens();
   setUp(() {
@@ -710,6 +791,108 @@ void main() {
         ),
         height: 260,
         clock: kHomeEveningClock,
+      );
+    });
+  });
+
+  group('V3.12f — Spent widget over budget (171 wide; Home, Edit Home, Add a widget at 393 / 320)', () {
+    const card171 = <Size>[Size(171, 168)];
+    for (final (name, data) in <(String, V3SpentWidgetData)>[
+      ('v3_spent_on_budget', const V3SpentWidgetData(spent: 38400, budget: 50000)),
+      (
+        'v3_spent_ahead_of_pace',
+        const V3SpentWidgetData(spent: 38400, budget: 50000, isAheadOfPace: true),
+      ),
+      (
+        'v3_spent_over_a_little',
+        const V3SpentWidgetData(spent: 52340, budget: 50000, isAheadOfPace: true),
+      ),
+      (
+        'v3_spent_over_a_lot',
+        const V3SpentWidgetData(spent: 97300, budget: 50000, isAheadOfPace: true),
+      ),
+    ]) {
+      testWidgets('$name at 171', (tester) async {
+        await v3AtomGoldenMatrix(
+          tester,
+          name,
+          () => V3SpentWidget(data: data),
+          widths: card171,
+          padding: EdgeInsets.zero,
+          constrainMaxWidth: false,
+          clock: kHomeEveningClock,
+        );
+      });
+    }
+
+    const phoneAndCover = <Size>[Size(393, 852), CoveWidth.cover];
+    final overNow = DateTime(2026, 10, 30, 8, 10);
+
+    testWidgets('Home over budget', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_spent_over_home',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: phoneAndCover,
+        textScales: const [1.0],
+        overrides: _overBudgetHomeOverrides(couplePhoto),
+        clock: Clock.fixed(overNow),
+      );
+    });
+
+    testWidgets('Edit Home over budget', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_spent_over_edit_home',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: phoneAndCover,
+        textScales: const [1.0],
+        overrides: <Override>[
+          ..._overBudgetHomeOverrides(couplePhoto),
+          v3HomeEditingProvider.overrideWith(
+            () => _GoldenHomeEditingNotifier(true),
+          ),
+        ],
+        clock: Clock.fixed(overNow),
+      );
+    });
+
+    testWidgets('Add a widget with Spent over budget', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      final sheetData = _addWidgetSheetData(
+        couplePhoto,
+        const V3SpentWidgetData(spent: 52340, budget: 50000, isAheadOfPace: true),
+      );
+      await v3AtomGoldenMatrix(
+        tester,
+        'v3_spent_over_add_a_widget',
+        () => V3Sheet(
+          onDismiss: () {},
+          child: V3AddWidgetSheet(
+            data: sheetData,
+            addableKinds: const <HomeWidgetKind>[
+              HomeWidgetKind.spent,
+              HomeWidgetKind.habit,
+              HomeWidgetKind.loanFree,
+            ],
+            onAddWidget: (_) {},
+          ),
+        ),
+        widths: phoneAndCover,
+        height: 620,
+        clock: Clock.fixed(overNow),
       );
     });
   });
@@ -1287,43 +1470,9 @@ void main() {
 
     testWidgets('Add a widget sheet with live previews', (tester) async {
       final couplePhoto = await _createCouplePhotoFixture(tester);
-      const readOption = V3HabitOptionItem(
-        id: 'h_read',
-        name: 'Read before bed',
-        streak: 17,
-        isDoneToday: false,
-        isDueToday: true,
-      );
-      final sheetData = V3HomeData(
-        viewer: _kPriya,
-        partner: _kRohan,
-        headline: ('Free at 7:30.', 'Movie night?'),
-        spent: const V3SpentWidgetData(spent: 38400, budget: 50000),
-        bills: const V3BillsWidgetData.empty(monthName: 'October'),
-        nextPlan: V3NextPlanWidgetData(now: _kEveningNow),
-        habit: V3HabitWidgetData(
-          now: _kEveningNow,
-          habits: const <V3HabitOptionItem>[readOption],
-          selectedHabit: readOption,
-          weekStates: const <V3WeekDotState>[
-            V3WeekDotState.ticked,
-            V3WeekDotState.ticked,
-            V3WeekDotState.today,
-            V3WeekDotState.empty,
-            V3WeekDotState.empty,
-            V3WeekDotState.empty,
-            V3WeekDotState.empty,
-          ],
-        ),
-        todo: const V3TodoWidgetData(openCount: 0, items: <V3TodoItemEntry>[]),
-        loanFree: V3LoanFreeWidgetData(
-          remainingAmount: 2330000,
-          totalAmount: 4390000,
-          lastInstalmentMonth: DateTime(2029, 8, 1),
-          candleCounts: const <num>[48, 44, 40, 34, 28, 22, 16, 11, 8, 5, 3, 1],
-          paidCandleCount: 3,
-        ),
-        photo: V3HomePhotoState(imageOverride: couplePhoto),
+      final sheetData = _addWidgetSheetData(
+        couplePhoto,
+        const V3SpentWidgetData(spent: 38400, budget: 50000),
       );
 
       await v3AtomGoldenMatrix(
@@ -1529,39 +1678,7 @@ void main() {
           onAdd: () {},
           enableAutoReport: false,
         ),
-        overrides: buildPopulatedHomeOverrides(
-          couplePhoto: couplePhoto,
-          expenses: <LocalExpense>[
-            LocalExpense(
-              id: 'exp_over',
-              homeId: 'home_golden',
-              title: 'October spends over budget',
-              amount: 52300,
-              currency: 'INR',
-              paidBy: 'user_priya',
-              splitRatio: 0.5,
-              isTransfer: false,
-              expenseDate: DateTime(2026, 10, 29),
-              createdAt: DateTime(2026, 10, 29),
-            ),
-          ],
-          subscriptions: <LocalSubscription>[
-            _bill(
-              id: 'sub_rent',
-              name: 'House rent & utilities',
-              amount: 146000,
-              due: DateTime(2026, 11, 2),
-            ),
-            _emi(
-              id: 'emi_wedding',
-              name: 'Wedding loan',
-              amount: 55000,
-              nextDue: DateTime(2026, 11, 5),
-              totalInstallments: 60,
-              paidInstallments: 26,
-            ),
-          ],
-        ),
+        overrides: _overBudgetHomeOverrides(couplePhoto),
         clock: overClock,
       );
     });
