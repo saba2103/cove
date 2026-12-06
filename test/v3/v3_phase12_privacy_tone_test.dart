@@ -125,6 +125,8 @@ void main() {
     for (final (file, line) in added) {
       if (!file.startsWith('lib/v3/') && !file.startsWith('lib/features/')) continue;
       if (file.contains('cove_logo.dart') || file.contains('v3_tokens.dart')) continue;
+      // V3.12n: a profile-build log line, never on screen.
+      if (file.contains('v3_launch_frame_log.dart')) continue;
       for (final s in _literalsOnLine(line)) {
         for (final piece in s.split(RegExp(r'\$\{[^}]*\}|\$\w+'))) {
           final p = piece.trim();
@@ -148,7 +150,7 @@ void main() {
       for (final (file, line) in _addedLines())
         if (!line.trimLeft().startsWith('//') && !line.trimLeft().startsWith('*') && _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ];
+    ]..remove('lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));'); // V3.12n: launch frame times, profile builds only, no user data.
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 
@@ -282,6 +284,7 @@ const _wordingListed = <String>[
   'Skip this month',
   'Remind me tonight',
   'Show next missed payment',
+  'Show previous missed payment', // V3.12o, PROPOSED
   'over the budget',
   'budget this month.',
   'Your pay plans the month',

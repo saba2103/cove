@@ -263,7 +263,7 @@ class _StackState extends State<_Stack> {
 }
 
 bool _topAtRest(WidgetTester tester) =>
-    find.descendant(of: find.byKey(V3MissedStack.topCardKey), matching: find.byType(Transform)).evaluate().isEmpty &&
+    tester.widget<V3StackSlot>(find.descendant(of: find.byKey(V3MissedStack.topCardKey), matching: find.byType(V3StackSlot))).isRest &&
     find.descendant(of: find.byKey(V3MissedStack.topCardKey), matching: find.byType(Opacity)).evaluate().isEmpty;
 
 void main() {
@@ -346,7 +346,10 @@ void main() {
           label: label,
           isButton: true,
           hasTapAction: true,
-          customActions: const [CustomSemanticsAction(label: 'Show next missed payment')],
+          customActions: const [
+            CustomSemanticsAction(label: 'Show next missed payment'),
+            CustomSemanticsAction(label: 'Show previous missed payment'),
+          ],
         ),
       );
       expect(_readingOrder(tester).where((l) => l.startsWith('Missed payment')).length, 1);
@@ -373,7 +376,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Missed payment 2 of 3, Amma & Appa’s gift saving, ₹4,000'), findsOneWidget);
-      expect(_actions(tester, 'Missed payment 2 of 3, Amma & Appa’s gift saving, ₹4,000'), ['Show next missed payment']);
+      expect(_actions(tester, 'Missed payment 2 of 3, Amma & Appa’s gift saving, ₹4,000'), [
+        'Show next missed payment',
+        'Show previous missed payment',
+      ]);
       handle.dispose();
     });
 

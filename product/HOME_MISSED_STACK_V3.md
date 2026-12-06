@@ -8,12 +8,17 @@
 - **Order:** EMIs, then savings, then bills, each oldest first (the prototype's and Figma's order: Wedding loan, Amma & Appa's gift, Laundry).
 - **Savings join the stack.** Before, the missed-saving card only showed once no bill or EMI was missed. Now it peeks under them. The `missedSaving` slot kind remains for a saving alone.
 - **Geometry.** Layer 2 sits 9 down at 95% width; layer 3 sits 18 down at 90% width and **70% opacity** (the prototype's `.hstk-b.b2 { opacity:.7 }`; the Figma widths are 335.35 and 317.7 of 353). Each layer is the same height as the top card, so 9 and 18 show below it. The space under the card is 30 (the Figma frame is 194 against a 164 card), or 28 with two cards. It includes the 16 gap, so the tap target on the edge is at least 44.
-- **Motion.** The top drops 10, scales to .97 and fades in 160 ms (ease-in). The next rises from 8 down, .96 scale and .4 opacity in 260 ms (`flowOut`). Reduce Motion uses a 150 ms cross-fade. A card that clears rises the same way.
+- **Motion (V3.12o).** Swipe up for the next card, down for the previous; the order loops. The top card follows the finger (one card = 150 px): up, it lifts 150, scales to .97 and fades out while each card behind moves to the slot in front (y, scale, opacity); down, the last card drops in from 70 above at .97 and the others go back a slot. Past one card the finger's travel halves. Release commits past 30% or on a fling above 0.5 px/ms past 5%, otherwise springs back; spring stiffness 520, damping 36, clamped to one card, a commit carries 0.6 of the fling. Tapping the edge and "Show next missed payment" run the same spring as a swipe up. One payment: it nudges 8 px at most and springs back. One `selectionClick` per commit, none on a spring back.
+- **Gestures.** The stack claims a vertical drag only when it starts on it, is at least twice as vertical as horizontal, and Home is not already scrolling. A touch during a spring stops it where it is; the finger takes over, or it settles from there. Buttons work while it settles.
+- **Motion at rest and on clearing.** A card that clears (Mark as paid) rises from 8 down, .96 scale and .4 opacity in 260 ms (`flowOut`). Reduce Motion: no follow and no spring; a swipe past 30% swaps with a 150 ms cross-fade.
+- **Cheap.** While moving, the cards behind are real cards scaled (not re-laid out) in `RepaintBoundary`s at the top card's height; only slot transforms and opacity layers change per frame. At rest they are plain peeks and no layer is added.
 - **Opening.** Pushed on Home's navigator, so Back returns to Home with the same card on top: Bills (`focusSubscriptionId`), the loan (`V3LoanPage`), the goal (`V3GoalPage`), or Savings when the SIP has no goal.
 - **Bill actions.** Mark as paid only. Skip this month (change 21, Phase 16) goes beside it in the same `Wrap`, so adding it does not move the card at 393.
 - **Remind me tonight** keeps today's behaviour: it schedules and toasts, and the card stays.
 
 ## PROPOSED (Saba to confirm)
+- Up is next, down is previous (V3.12o).
+- "Show previous missed payment" (screen-reader action, NO-FRAME copy, V3.12o).
 - "Two payments slipped by. Sort them today." (no frame for two).
 - One missed saving per SIP, not one per month (see above).
 - The Bills section is still titled "Still to go"; the prompt and the prototype say "Due".

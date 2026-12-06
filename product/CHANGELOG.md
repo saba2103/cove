@@ -155,6 +155,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `lib/v3/launch/v3_launch_frame_log.dart`: in profile builds only, one line per launch frame (`cove launch frame N build X ms raster Y ms`); compiled out of release.
     - Android: `drawable/splash_blank.xml` (transparent) replaces `splash_loop.xml` as the Android 12+ start-screen icon; new `values-night-v31/styles.xml` mirrors `values-v31`.
     - Tests: `test/v3/v3_launch_smooth_test.dart` (15), `test/v3/launch/launch_paint_ops.dart` (a counting canvas and the V3.12d reveal kept as the reference). Launch goldens at 0, 0.70, 0.79 and 1.2 s added from the V3.12d painter; 0, 0.95, 1.1, 1.2 and 1.4 s match exactly, 0.2, 0.5, 0.7 and 0.79 s within 0.05 percent of pixels (anti-aliasing where the pen's edge crosses the loop's edge; at 8x supersampling the two reveals cover the same ground). The launch-to-Home tests pump 16 ms frames to the exit.
+- **Phase 12 (`V3.12o`): swipe the missed stack up or down to change the card (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Swipe the missed-payments stack up for the next card, down for the previous one. The top card follows your finger and the cards behind slide forward as you drag; let go past about a third of the way (or flick) and it changes, otherwise it springs back. It loops both ways. The stack at rest looks exactly as before.
+    - Tapping the peeking edge and "Show next missed payment" run the same motion as a swipe up. A screen reader also gets "Show previous missed payment" (PROPOSED wording).
+    - One light tick when the card changes, nothing on a spring back. With one missed payment the card only nudges and springs back.
+    - Home still scrolls: the stack only takes a drag that starts on it, mostly up or down, and never a scroll already moving. With Reduce Motion a swipe past a third swaps the card with the short cross-fade.
+    - Up for next and down for previous is PROPOSED; Saba confirms or reverses it.
+  - *Under the Hood*:
+    - `V3MissedStack` (`lib/v3/home/widgets/missed_stack.dart`): one unbounded controller for the progress `p` (-1..1) and a `SpringSimulation` (stiffness 520, damping 36, clamped to one card) for every change; a commit inherits 0.6 of the fling. Commit at 30% of 150 px, or above 0.5 px/ms past 5%; past one card the finger's travel halves. `_showNext()` is `_go(1)`, the same spring; the 160 ms drop is gone, the 260 ms rise stays for a card that clears, the 150 ms fade for Reduce Motion.
+    - Layer poses are a pure function, `V3MissedStack.poseAt(k, p, count)` (slots 9 px / 95% and 18 px / 90% / 0.7, the leaving card up 150 at 97%, the previous card from 70 above at 97%). `V3StackSlot` moves, scales about the bottom centre and fades a layer, paints straight through with no layer at rest, and hit-tests where the card is drawn. While moving, the cards behind are real cards (scaled, not re-laid out) in `RepaintBoundary`s at the top card's height; at rest they are the V3.12k peeks, so the resting goldens are unchanged.
+    - `_StackDragRecognizer` (a `VerticalDragGestureRecognizer` via `RawGestureDetector`): refuses a pointer while the enclosing `Scrollable` is scrolling and accepts only when the vertical travel is at least twice the horizontal. A `Listener` stops a running spring on touch; if no drag takes over, it settles from where it was.
+    - Haptic: `HapticFeedback.selectionClick()` once in `_commit`, as Home's other ticks (the app has no haptics helper or setting).
+    - Paint during a drag: per frame only the slot transforms and opacity layers change; the card pictures are reused (`debugSymmetricPaintCount` unchanged over 10 frames) and nothing above the stack rebuilds. No `saveLayer` in the cards.
+    - Tests: `test/v3/v3_home_missed_stack_test.dart` (+21 in "swipe (V3.12o)"); goldens `v3_home_missed_stack_3_drag_up` and `_drag_down` at 393. The hardening test's rest check reads `V3StackSlot.isRest`.
 
 ---
 

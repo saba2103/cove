@@ -17,6 +17,8 @@ const _phase9Base = 'c63d028';
 /// the V3.11b hidden-income repair's one quiet line.
 const _laterPhaseLogLines = <String>{
   'lib/sync/sync_engine_impl.dart: debugPrint(counts.logLine);',
+  // V3.12n: launch frame times, profile builds only, no user data.
+  'lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));',
 };
 
 

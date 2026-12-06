@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
@@ -25,30 +28,47 @@ import 'missed_payment_card.dart' show V3DashedBurntCirclePainter;
 /// - One card on top; each other missed payment peeks out under it: the
 ///   first [kPeek1] down at 95% width, the next [kPeek2] down at 90% width
 ///   and 70% opacity. Three layers at most.
-/// - Tap the peeking edge (hit area [kPeekZoneHit] tall) to bring the next
-///   card up: the top drops and fades in [kDropDuration], the next rises in
-///   [kRiseDuration]. Reduce Motion: a [kReducedFade] cross-fade.
+/// - Swipe the stack up for the next card, down for the previous (`V3.12o`,
+///   PROPOSED direction). The top card follows the finger and the cards
+///   behind slide forward one slot as it goes; on release it commits or
+///   springs back ([kSpring]). The order loops both ways.
+/// - Tapping the peeking edge (hit area [kPeekZoneHit] tall) and the "Show
+///   next missed payment" action run the same spring as an up swipe.
+///   Reduce Motion: no follow and no spring, a [kReducedFade] cross-fade.
 /// - Tap the card to open the payment where it lives (Bills scrolled to the
-///   bill, the loan, the goal). Each action clears its card; the next rises.
+///   bill, the loan, the goal). Each action clears its card; the next rises
+///   in [kRiseDuration].
 /// - The Bills, Loans and Savings pages keep their own single missed cards.
 // NO-FRAME: missed stack of 2, and of 4 or more (only the stack of 3 has a
 // frame, 692:12931); built from the same geometry, three layers at most.
 class V3MissedStack extends ConsumerStatefulWidget {
   static const ValueKey<String> stackKey = ValueKey<String>('v3_missed_stack');
-  static const ValueKey<String> topCardKey =
-      ValueKey<String>('v3_missed_stack_top');
-  static const ValueKey<String> peek1Key =
-      ValueKey<String>('v3_missed_stack_peek_1');
-  static const ValueKey<String> peek2Key =
-      ValueKey<String>('v3_missed_stack_peek_2');
-  static const ValueKey<String> peekHitKey =
-      ValueKey<String>('v3_missed_stack_peek_hit');
-  static const ValueKey<String> chevronKey =
-      ValueKey<String>('v3_missed_stack_chevron');
-  static const ValueKey<String> primaryButtonKey =
-      ValueKey<String>('v3_missed_stack_primary');
-  static const ValueKey<String> secondaryButtonKey =
-      ValueKey<String>('v3_missed_stack_secondary');
+  static const ValueKey<String> topCardKey = ValueKey<String>(
+    'v3_missed_stack_top',
+  );
+  static const ValueKey<String> peek1Key = ValueKey<String>(
+    'v3_missed_stack_peek_1',
+  );
+  static const ValueKey<String> peek2Key = ValueKey<String>(
+    'v3_missed_stack_peek_2',
+  );
+  static const ValueKey<String> peekHitKey = ValueKey<String>(
+    'v3_missed_stack_peek_hit',
+  );
+  static const ValueKey<String> chevronKey = ValueKey<String>(
+    'v3_missed_stack_chevron',
+  );
+  static const ValueKey<String> primaryButtonKey = ValueKey<String>(
+    'v3_missed_stack_primary',
+  );
+  static const ValueKey<String> secondaryButtonKey = ValueKey<String>(
+    'v3_missed_stack_secondary',
+  );
+
+  /// A moving layer `k` slots behind the top (`-1` is the previous card
+  /// dropping in on a down swipe).
+  static ValueKey<String> layerKey(int k) =>
+      ValueKey<String>('v3_missed_stack_layer_$k');
 
   static const double kPeek1 = 9.0;
   static const double kPeek2 = 18.0;
@@ -65,9 +85,78 @@ class V3MissedStack extends ConsumerStatefulWidget {
   /// The peeking edge's tap target: zone plus the gap under the stack.
   static const double kPeekZoneHit = V3Size.minTapTarget;
 
-  static const Duration kDropDuration = Duration(milliseconds: 160);
+  /// Mark as paid: the next card rises in this time (`flowOut`).
   static const Duration kRiseDuration = Duration(milliseconds: 260);
   static const Duration kReducedFade = Duration(milliseconds: 150);
+
+  // V3.12o swipe. One card of drag is [kSwipeLift] px.
+  static const double kSwipeLift = 150.0;
+  static const double kSwipeDropFrom = 70.0;
+  static const double kSwipeAwayScale = 0.97;
+  static const double kCommitFraction = 0.30;
+  static const double kFlingFraction = 0.05;
+
+  /// Fling speed that commits, px per second (0.5 px per ms).
+  static const double kFlingVelocity = 500.0;
+  static const double kFlingCarry = 0.6;
+
+  /// A stack of one moves this far at most, then springs back.
+  static const double kLoneNudge = 8.0;
+  static const SpringDescription kSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 520.0,
+    damping: 36.0,
+  );
+
+  /// Resting place of layer [k] in a stack of [layers] layers; a slot past
+  /// the last is the last one, unseen.
+  static V3StackPose slot(int k, int layers) {
+    if (k <= 0) return kV3StackRest;
+    if (k >= layers) {
+      final last = slot(layers - 1, layers);
+      return (dy: last.dy, scale: last.scale, opacity: 0.0);
+    }
+    return k == 1
+        ? (dy: kPeek1, scale: kPeek1WidthFactor, opacity: 1.0)
+        : (dy: kPeek2, scale: kPeek2WidthFactor, opacity: kPeek2Opacity);
+  }
+
+  /// Where layer [k] is at drag progress [p] (`+1` one card up, `-1` one
+  /// card down) in a stack of [count]. Layer `-1` is the previous card.
+  static V3StackPose poseAt(int k, double p, int count) {
+    final layers = count >= 3 ? 3 : count;
+    if (count <= 1) {
+      return k == 0
+          ? (dy: -kSwipeLift * p, scale: 1.0, opacity: 1.0)
+          : kV3StackHidden;
+    }
+    if (p >= 0.0) {
+      if (k < 0) return kV3StackHidden;
+      if (k == 0) {
+        return (
+          dy: -kSwipeLift * p,
+          scale: 1.0 - (1.0 - kSwipeAwayScale) * p,
+          opacity: 1.0 - p,
+        );
+      }
+      return _lerp(slot(k, layers), slot(k - 1, layers), p);
+    }
+    final q = -p;
+    if (k < 0) {
+      return (
+        dy: -kSwipeDropFrom * (1.0 - q),
+        scale: kSwipeAwayScale + (1.0 - kSwipeAwayScale) * q,
+        opacity: q,
+      );
+    }
+    return _lerp(slot(k, layers), slot(k + 1, layers), q);
+  }
+
+  static V3StackPose _lerp(V3StackPose a, V3StackPose b, double t) => (
+    dy: a.dy + (b.dy - a.dy) * t,
+    scale: a.scale + (b.scale - a.scale) * t,
+    opacity: a.opacity + (b.opacity - a.opacity) * t,
+  );
 
   final List<V3MissedStackItem> items;
 
@@ -100,7 +189,9 @@ class V3MissedStack extends ConsumerStatefulWidget {
       V3MissedStackKind.bill => '${item.name} bill',
       V3MissedStackKind.saving => '${item.name} saving',
     };
-    final position = count > 1 ? 'Missed payment ${index + 1} of $count' : 'Missed payment';
+    final position = count > 1
+        ? 'Missed payment ${index + 1} of $count'
+        : 'Missed payment';
     return '$position, $what, ₹${formatCoveAmount(item.amount)}';
   }
 
@@ -108,26 +199,43 @@ class V3MissedStack extends ConsumerStatefulWidget {
   ConsumerState<V3MissedStack> createState() => _V3MissedStackState();
 }
 
+/// Offset down, scale (about the bottom centre) and opacity of one layer.
+typedef V3StackPose = ({double dy, double scale, double opacity});
+
+const V3StackPose kV3StackRest = (dy: 0.0, scale: 1.0, opacity: 1.0);
+const V3StackPose kV3StackHidden = (dy: 0.0, scale: 1.0, opacity: 0.0);
+
 class _V3MissedStackState extends ConsumerState<V3MissedStack>
     with TickerProviderStateMixin {
-  late final AnimationController _drop;
   late final AnimationController _rise;
+
+  /// Drag progress: `+1` is one card up (next), `-1` one card down.
+  late final AnimationController _p;
 
   String? _topId;
   int _topIndex = 0;
 
+  /// The moving tree (real cards behind) is on while a drag or spring runs.
+  bool _moving = false;
+  bool _dragging = false;
+
+  /// A touch stopped a spring; it settles again if no drag takes over.
+  bool _held = false;
+
+  /// Finger travel in px, up positive, after the rubber band.
+  double _drag = 0.0;
+  double _target = 0.0;
+  int _gen = 0;
+
   @override
   void initState() {
     super.initState();
-    _drop = AnimationController(
-      vsync: this,
-      duration: V3MissedStack.kDropDuration,
-    );
     _rise = AnimationController(
       vsync: this,
       duration: V3MissedStack.kRiseDuration,
       value: 1.0,
     );
+    _p = AnimationController.unbounded(vsync: this);
     _topId = widget.items.isEmpty ? null : widget.items.first.id;
   }
 
@@ -139,50 +247,175 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     final at = items.indexWhere((i) => i.id == _topId);
     if (at >= 0) {
       _topIndex = at;
+      if (items.length != oldWidget.items.length) _stopMoving();
       return;
     }
     // The top card cleared (paid, put in, skipped): the next one rises.
+    _stopMoving();
     _topIndex = _topIndex.clamp(0, items.length - 1);
     _topId = items[_topIndex].id;
     if (!_reduceMotion) _rise.forward(from: 0.0);
   }
 
+  void _stopMoving() {
+    _gen++;
+    _p.stop();
+    _p.value = 0.0;
+    _drag = 0.0;
+    _held = false;
+    _moving = false;
+  }
+
   @override
   void dispose() {
-    _drop.dispose();
     _rise.dispose();
+    _p.dispose();
     super.dispose();
   }
 
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
 
-  bool get _animating => _drop.isAnimating || _rise.isAnimating;
-
-  Future<void> _showNext() async {
-    final items = widget.items;
-    if (items.length < 2 || _animating) return;
-    void advance() {
-      setState(() {
-        _topIndex = (_topIndex + 1) % items.length;
-        _topId = items[_topIndex].id;
-      });
-    }
-
-    if (_reduceMotion) {
-      advance();
-      return;
-    }
-    await _drop.forward(from: 0.0);
-    if (!mounted) return;
-    advance();
-    _drop.value = 0.0;
-    unawaited(_rise.forward(from: 0.0));
-  }
+  int get _count => widget.items.length;
 
   int get _safeIndex {
     final at = widget.items.indexWhere((i) => i.id == _topId);
     return at >= 0 ? at : _topIndex.clamp(0, widget.items.length - 1);
   }
+
+  // ---- Changing the card: one path for swipe, tap, chevron and actions.
+
+  /// Next ([dir] `1`) or previous (`-1`), as an up or down swipe would.
+  void _go(int dir) {
+    if (_count < 2) return;
+    if (_reduceMotion) {
+      _commit(dir);
+      return;
+    }
+    if (_p.isAnimating && _target == dir) return;
+    _springTo(dir.toDouble(), 0.0);
+  }
+
+  void _showNext() => _go(1);
+  void _showPrevious() => _go(-1);
+
+  void _commit(int dir) {
+    final n = _count;
+    if (n < 2) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _topIndex = (_safeIndex + dir) % n;
+      _topId = widget.items[_topIndex].id;
+      _stopMoving();
+    });
+  }
+
+  void _springTo(double target, double velocity) {
+    final gen = ++_gen;
+    _target = target;
+    _rise.value = 1.0;
+    if (!_moving) setState(() => _moving = true);
+    final sim = SpringSimulation(
+      V3MissedStack.kSpring,
+      _p.value,
+      target,
+      velocity,
+    );
+    _p.animateWith(_ClampedSimulation(sim)).then((_) {
+      if (!mounted || gen != _gen) return;
+      if (target == 0.0) {
+        setState(_stopMoving);
+      } else {
+        _commit(target.sign.toInt());
+      }
+    });
+  }
+
+  // ---- The drag.
+
+  double _pFromDrag(double drag) => _count <= 1
+      ? (drag / 2.0).clamp(
+              -V3MissedStack.kLoneNudge,
+              V3MissedStack.kLoneNudge,
+            ) /
+            V3MissedStack.kSwipeLift
+      : (drag / V3MissedStack.kSwipeLift).clamp(-1.0, 1.0);
+
+  double _dragFromP(double p) =>
+      p * V3MissedStack.kSwipeLift * (_count <= 1 ? 2.0 : 1.0);
+
+  /// A drag already moving Home is not taken over.
+  bool _mayClaim() {
+    final scroll = context.findAncestorStateOfType<ScrollableState>();
+    return !(scroll?.position.isScrollingNotifier.value ?? false);
+  }
+
+  void _onPointerDown(PointerDownEvent _) {
+    if (!_p.isAnimating) return;
+    _gen++;
+    _p.stop();
+    _held = true;
+  }
+
+  void _onPointerUp(PointerEvent _) {
+    if (!_held || _dragging) return;
+    _held = false;
+    _drag = _dragFromP(_p.value);
+    _release(0.0);
+  }
+
+  void _onDragStart(DragStartDetails _) {
+    _gen++;
+    _p.stop();
+    _held = false;
+    _dragging = true;
+    _rise.value = 1.0;
+    _drag = _dragFromP(_p.value);
+    if (!_reduceMotion && !_moving) setState(() => _moving = true);
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    if (!_dragging) return;
+    final delta = -(d.primaryDelta ?? 0.0);
+    // Past one card the finger's resistance doubles.
+    _drag += _drag.abs() >= V3MissedStack.kSwipeLift ? delta / 2.0 : delta;
+    if (!_reduceMotion) _p.value = _pFromDrag(_drag);
+  }
+
+  void _onDragEnd(DragEndDetails d) {
+    if (!_dragging) return;
+    _dragging = false;
+    _release(-(d.primaryVelocity ?? 0.0));
+  }
+
+  void _onDragCancel() {
+    if (!_dragging) return;
+    _dragging = false;
+    _release(0.0);
+  }
+
+  /// [velocity] in px per second, up positive.
+  void _release(double velocity) {
+    final dir = _drag > 0.0 ? 1 : (_drag < 0.0 ? -1 : 0);
+    final dist = _drag.abs();
+    const lift = V3MissedStack.kSwipeLift;
+    final commit =
+        _count >= 2 &&
+        dir != 0 &&
+        (dist > V3MissedStack.kCommitFraction * lift ||
+            (velocity * dir > V3MissedStack.kFlingVelocity &&
+                dist > V3MissedStack.kFlingFraction * lift));
+    _drag = 0.0;
+    if (_reduceMotion) {
+      if (commit) _commit(dir);
+      return;
+    }
+    final carry = _count >= 2
+        ? V3MissedStack.kFlingCarry * velocity / lift
+        : 0.0;
+    _springTo(commit ? dir.toDouble() : 0.0, carry);
+  }
+
+  // ---- Actions.
 
   void _open(V3MissedStackItem item) {
     if (widget.onOpen != null) {
@@ -217,9 +450,8 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     }
   }
 
-  int get _otherCommitments => widget.items
-      .where((i) => i.kind != V3MissedStackKind.saving)
-      .length - 1;
+  int get _otherCommitments =>
+      widget.items.where((i) => i.kind != V3MissedStackKind.saving).length - 1;
 
   void _primary(V3MissedStackItem item) {
     if (widget.onPrimary != null) {
@@ -273,47 +505,28 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     );
   }
 
-  Widget _animatedTop(Widget card) {
-    if (_reduceMotion) {
-      return AnimatedSwitcher(
-        duration: V3MissedStack.kReducedFade,
-        child: card,
+  // ---- Build.
+
+  /// The top card's pose: the drag, or the rise after Mark as paid.
+  V3StackPose _topPose(double p) {
+    if (_moving) return V3MissedStack.poseAt(0, _signed(p), _count);
+    if (_rise.value < 1.0) {
+      final u = V3Motion.flowOut.transform(_rise.value);
+      return (
+        dy: 8.0 * (1.0 - u),
+        scale: 0.96 + 0.04 * u,
+        opacity: 0.4 + 0.6 * u,
       );
     }
-    return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[_drop, _rise]),
-      child: card,
-      builder: (context, child) {
-        final double dy;
-        final double scale;
-        final double opacity;
-        if (_drop.value > 0.0) {
-          final t = Curves.easeIn.transform(_drop.value);
-          dy = 10.0 * t;
-          scale = 1.0 - 0.03 * t;
-          opacity = 1.0 - t;
-        } else if (_rise.value < 1.0) {
-          final u = V3Motion.flowOut.transform(_rise.value);
-          dy = 8.0 * (1.0 - u);
-          scale = 0.96 + 0.04 * u;
-          opacity = 0.4 + 0.6 * u;
-        } else {
-          // At rest: no layer at all (an Opacity(1) wrapper shifts goldens).
-          return child!;
-        }
-        return Opacity(
-          opacity: opacity.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0.0, dy),
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.bottomCenter,
-              child: child,
-            ),
-          ),
-        );
-      },
-    );
+    return kV3StackRest;
+  }
+
+  /// A spring back can pass zero by a hair; keep the pose on its side.
+  double _signed(double p) {
+    if (_dragging) return p;
+    if (_target > 0.0) return p.clamp(0.0, 1.0);
+    if (_target < 0.0) return p.clamp(-1.0, 0.0);
+    return p;
   }
 
   @override
@@ -330,8 +543,10 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
       _ => 0.0,
     };
     final under = zone + widget.bottomGap;
+    final reduce = _reduceMotion;
+    final moving = _moving && !reduce;
 
-    final top = _MissedStackCard(
+    final Widget topCard = _MissedStackCard(
       key: ValueKey<String>('v3_missed_stack_card_${item.id}'),
       item: item,
       semanticLabel: V3MissedStack.semanticLabelFor(
@@ -340,18 +555,75 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
         count: n,
       ),
       onOpen: () => _open(item),
-      onNext: n > 1 ? () => unawaited(_showNext()) : null,
+      onNext: n > 1 ? _showNext : null,
+      onPrevious: n > 1 ? _showPrevious : null,
       onPrimary: () => _primary(item),
       onSecondary: item.kind == V3MissedStackKind.bill
           ? null
           : () => _secondary(item),
     );
+    final Widget top = RepaintBoundary(
+      child: reduce
+          ? AnimatedSwitcher(
+              duration: V3MissedStack.kReducedFade,
+              child: topCard,
+            )
+          : topCard,
+    );
 
-    return LayoutBuilder(
-      key: V3MissedStack.stackKey,
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        Widget behind(double down, double widthFactor, Key key) => Positioned(
+    // While moving, every layer is a real card (scaled, so its words do not
+    // reflow) the top card's height; at rest they are plain peeks.
+    final ghosts = <int, Widget>{};
+    if (moving && n > 1) {
+      for (final k in <int>[
+        layers,
+        for (var j = layers - 1; j >= 1; j--) j,
+        -1,
+      ]) {
+        final it = items[(index + k) % n];
+        ghosts[k] = RepaintBoundary(
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: _MissedStackCard(
+                item: it,
+                semanticLabel: '',
+                fillHeight: true,
+                shadows: _kPeekShadow,
+                onOpen: _noop,
+                onNext: null,
+                onPrevious: null,
+                onPrimary: _noop,
+                onSecondary: it.kind == V3MissedStackKind.bill ? null : _noop,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    return Listener(
+      onPointerDown: _onPointerDown,
+      onPointerUp: _onPointerUp,
+      onPointerCancel: _onPointerUp,
+      child: RawGestureDetector(
+        gestures: <Type, GestureRecognizerFactory>{
+          _StackDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<_StackDragRecognizer>(
+                () =>
+                    _StackDragRecognizer(debugOwner: this, mayClaim: _mayClaim),
+                (r) => r
+                  ..dragStartBehavior = DragStartBehavior.down
+                  ..onStart = _onDragStart
+                  ..onUpdate = _onDragUpdate
+                  ..onEnd = _onDragEnd
+                  ..onCancel = _onDragCancel,
+              ),
+        },
+        child: LayoutBuilder(
+          key: V3MissedStack.stackKey,
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            Widget peek(double down, double widthFactor, Key key) => Positioned(
               key: key,
               top: down,
               bottom: under - down,
@@ -364,48 +636,253 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
                     )
                   : const _PeekCard(),
             );
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (layers >= 3)
-              behind(
-                V3MissedStack.kPeek2,
-                V3MissedStack.kPeek2WidthFactor,
-                V3MissedStack.peek2Key,
-              ),
-            if (layers >= 2)
-              behind(
-                V3MissedStack.kPeek1,
-                V3MissedStack.kPeek1WidthFactor,
-                V3MissedStack.peek1Key,
-              ),
-            if (layers >= 2)
-              Positioned(
-                key: V3MissedStack.peekHitKey,
-                left: 0.0,
-                right: 0.0,
-                bottom: 0.0,
-                height: under < V3MissedStack.kPeekZoneHit
-                    ? V3MissedStack.kPeekZoneHit
-                    : under,
-                child: ExcludeSemantics(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => unawaited(_showNext()),
-                  ),
+            final hit = Positioned(
+              key: V3MissedStack.peekHitKey,
+              left: 0.0,
+              right: 0.0,
+              bottom: 0.0,
+              height: under < V3MissedStack.kPeekZoneHit
+                  ? V3MissedStack.kPeekZoneHit
+                  : under,
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _showNext,
                 ),
               ),
-            Padding(
-              padding: EdgeInsets.only(bottom: under),
-              child: KeyedSubtree(
-                key: V3MissedStack.topCardKey,
-                child: _animatedTop(top),
-              ),
-            ),
-          ],
-        );
-      },
+            );
+            return AnimatedBuilder(
+              animation: Listenable.merge(<Listenable>[_p, _rise]),
+              builder: (context, _) {
+                final p = _signed(_p.value);
+                Widget ghost(int k) => Positioned(
+                  key: V3MissedStack.layerKey(k),
+                  top: 0.0,
+                  bottom: under,
+                  left: 0.0,
+                  right: 0.0,
+                  child: V3StackSlot(
+                    pose: V3MissedStack.poseAt(k, p, n),
+                    child: ghosts[k]!,
+                  ),
+                );
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (moving)
+                      for (final k in ghosts.keys.where((k) => k > 0)) ghost(k)
+                    else ...[
+                      if (layers >= 3)
+                        peek(
+                          V3MissedStack.kPeek2,
+                          V3MissedStack.kPeek2WidthFactor,
+                          V3MissedStack.peek2Key,
+                        ),
+                      if (layers >= 2)
+                        peek(
+                          V3MissedStack.kPeek1,
+                          V3MissedStack.kPeek1WidthFactor,
+                          V3MissedStack.peek1Key,
+                        ),
+                    ],
+                    if (layers >= 2) hit,
+                    Padding(
+                      key: const ValueKey<String>('v3_missed_stack_top_slot'),
+                      padding: EdgeInsets.only(bottom: under),
+                      child: KeyedSubtree(
+                        key: V3MissedStack.topCardKey,
+                        child: V3StackSlot(pose: _topPose(p), child: top),
+                      ),
+                    ),
+                    if (moving && ghosts.containsKey(-1)) ghost(-1),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
     );
+  }
+}
+
+void _noop() {}
+
+/// Claims a vertical drag that starts on the stack, when it is at least
+/// twice as vertical as horizontal and Home is not already scrolling.
+class _StackDragRecognizer extends VerticalDragGestureRecognizer {
+  final bool Function() mayClaim;
+  Offset? _from;
+  Offset _to = Offset.zero;
+
+  _StackDragRecognizer({super.debugOwner, required this.mayClaim});
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      mayClaim() && super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _from = event.position;
+    _to = event.position;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) _to = event.position;
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    if (!super.hasSufficientGlobalDistanceToAccept(
+      pointerDeviceKind,
+      deviceTouchSlop,
+    )) {
+      return false;
+    }
+    final d = _to - (_from ?? _to);
+    return d.dy.abs() >= 2.0 * d.dx.abs();
+  }
+}
+
+/// Keeps a spring inside one card either way: no visible overshoot.
+class _ClampedSimulation extends Simulation {
+  final Simulation inner;
+  _ClampedSimulation(this.inner) : super(tolerance: inner.tolerance);
+
+  @override
+  double x(double time) => inner.x(time).clamp(-1.0, 1.0);
+
+  @override
+  double dx(double time) => inner.dx(time);
+
+  @override
+  bool isDone(double time) => inner.isDone(time);
+}
+
+/// One layer of the stack: moved down [V3StackPose.dy], scaled about its
+/// bottom centre and faded. At rest it paints straight through, with no
+/// layer (an `Opacity(1)` or a `Transform` wrapper shifts goldens).
+class V3StackSlot extends SingleChildRenderObjectWidget {
+  final V3StackPose pose;
+
+  const V3StackSlot({super.key, required this.pose, required super.child});
+
+  bool get isRest => pose.dy == 0.0 && pose.scale == 1.0 && pose.opacity >= 1.0;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderStackSlot(pose);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderStackSlot).pose = pose;
+  }
+}
+
+class _RenderStackSlot extends RenderProxyBox {
+  _RenderStackSlot(this._pose);
+
+  V3StackPose _pose;
+  set pose(V3StackPose v) {
+    if (v == _pose) return;
+    final wasLayer = alwaysNeedsCompositing;
+    final wasHidden = _alpha == 0;
+    _pose = v;
+    if (wasLayer != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
+    if (wasHidden != (_alpha == 0)) markNeedsSemanticsUpdate();
+    markNeedsPaint();
+  }
+
+  int get _alpha => (_pose.opacity.clamp(0.0, 1.0) * 255).round();
+
+  bool get _identity => _pose.dy == 0.0 && _pose.scale == 1.0;
+
+  Matrix4 get _transform {
+    final w = size.width / 2.0;
+    final h = size.height;
+    return Matrix4.identity()
+      ..translateByDouble(w, h + _pose.dy, 0.0, 1.0)
+      ..scaleByDouble(_pose.scale, _pose.scale, 1.0, 1.0)
+      ..translateByDouble(-w, -h, 0.0, 1.0);
+  }
+
+  @override
+  bool get alwaysNeedsCompositing =>
+      child != null && _alpha > 0 && _alpha < 255;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null || _alpha == 0) {
+      layer = null;
+      return;
+    }
+    void faded(PaintingContext c, Offset o) {
+      if (_alpha == 255) {
+        c.paintChild(child, o);
+      } else {
+        c.pushOpacity(o, _alpha, (cc, oo) => cc.paintChild(child, oo));
+      }
+    }
+
+    if (_identity) {
+      if (_alpha == 255) {
+        layer = null;
+        context.paintChild(child, offset);
+      } else {
+        layer = context.pushOpacity(
+          offset,
+          _alpha,
+          (c, o) => c.paintChild(child, o),
+          oldLayer: layer as OpacityLayer?,
+        );
+      }
+      return;
+    }
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _transform,
+      faded,
+      oldLayer: layer is TransformLayer ? layer as TransformLayer? : null,
+    );
+  }
+
+  /// A moved card is hit where it is drawn, not where it was laid out.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (_alpha == 0) return false;
+    if (!hitTestChildren(result, position: position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final child = this.child;
+    if (child == null) return false;
+    if (_identity) return child.hitTest(result, position: position);
+    return result.addWithPaintTransform(
+      transform: _transform,
+      position: position,
+      hitTest: (r, p) => child.hitTest(r, position: p),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    if (!_identity) transform.multiply(_transform);
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (_alpha > 0) super.visitChildrenForSemantics(visitor);
   }
 }
 
@@ -466,8 +943,14 @@ class _MissedStackCard extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback onOpen;
   final VoidCallback? onNext;
+  final VoidCallback? onPrevious;
   final VoidCallback onPrimary;
   final VoidCallback? onSecondary;
+
+  /// A card behind the top while the stack moves: it takes the top card's
+  /// height and clips its words to it.
+  final bool fillHeight;
+  final List<BoxShadow>? shadows;
 
   const _MissedStackCard({
     super.key,
@@ -475,27 +958,30 @@ class _MissedStackCard extends StatelessWidget {
     required this.semanticLabel,
     required this.onOpen,
     required this.onNext,
+    required this.onPrevious,
     required this.onPrimary,
     required this.onSecondary,
+    this.fillHeight = false,
+    this.shadows,
   });
 
   String get _title =>
       'Missed ₹${formatCoveAmount(item.amount)} for ${item.name}';
 
   String get _line => switch (item.kind) {
-        V3MissedStackKind.emi =>
-          'Due ${item.dueLabel}. Pay it today, then mark it paid.',
-        V3MissedStackKind.bill =>
-          'Due ${item.dueLabel}. Pay it, then mark it paid.',
-        V3MissedStackKind.saving =>
-          'Due ${item.dueLabel}. Put it in now, or skip this month.',
-      };
+    V3MissedStackKind.emi =>
+      'Due ${item.dueLabel}. Pay it today, then mark it paid.',
+    V3MissedStackKind.bill =>
+      'Due ${item.dueLabel}. Pay it, then mark it paid.',
+    V3MissedStackKind.saving =>
+      'Due ${item.dueLabel}. Put it in now, or skip this month.',
+  };
 
   String get _primaryLabel => switch (item.kind) {
-        V3MissedStackKind.emi => 'Mark it paid',
-        V3MissedStackKind.bill => 'Mark as paid',
-        V3MissedStackKind.saving => 'Put it in',
-      };
+    V3MissedStackKind.emi => 'Mark it paid',
+    V3MissedStackKind.bill => 'Mark as paid',
+    V3MissedStackKind.saving => 'Put it in',
+  };
 
   String get _secondaryLabel => item.kind == V3MissedStackKind.saving
       ? 'Skip this month'
@@ -526,114 +1012,135 @@ class _MissedStackCard extends StatelessWidget {
             V3Radius.card,
             color: V3Colors.paper,
             smoothing: V3Radius.smoothing,
-            shadows: _kTopShadow,
+            shadows: shadows ?? _kTopShadow,
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              V3Space.md,
-              V3Space.md,
-              V3Space.md,
-              V3Space.md - _overhang,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  container: true,
-                  button: true,
-                  label: semanticLabel,
-                  onTap: onOpen,
-                  customSemanticsActions: onNext == null
-                      ? null
-                      : <CustomSemanticsAction, VoidCallback>{
-                          const CustomSemanticsAction(
-                            label: 'Show next missed payment',
-                          ): onNext!,
-                        },
-                  excludeSemantics: true,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: V3Space.xxs),
-                        child: leading,
-                      ),
-                      const SizedBox(width: V3Space.gridGap),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            V3InlineMonoText(
-                              text: _title,
-                              proseStyle: V3Text.rowTitle
-                                  .copyWith(color: V3Colors.ink)
-                                  .withBoldText(boldText),
-                              monoStyle: V3Text.monoAmount
-                                  .copyWith(color: V3Colors.ink)
-                                  .withBoldText(boldText),
-                            ),
-                            const SizedBox(height: V3Space.xs),
-                            V3InlineMonoText(
-                              text: _line,
-                              proseStyle: V3Text.secondary
-                                  .copyWith(color: V3Colors.graphite)
-                                  .withBoldText(boldText),
-                              monoStyle: V3Text.monoRow
-                                  .copyWith(
-                                    fontWeight: FontWeight.w400,
-                                    color: V3Colors.graphite,
-                                  )
-                                  .withBoldText(boldText),
-                            ),
-                          ],
+          child: _clip(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                V3Space.md,
+                V3Space.md,
+                V3Space.md,
+                V3Space.md - _overhang,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: semanticLabel,
+                    onTap: onOpen,
+                    customSemanticsActions: onNext == null
+                        ? null
+                        : <CustomSemanticsAction, VoidCallback>{
+                            const CustomSemanticsAction(
+                              label: 'Show next missed payment',
+                            ): onNext!,
+                            // NO-FRAME: PROPOSED copy (V3.12o), Saba to confirm.
+                            const CustomSemanticsAction(
+                              label: 'Show previous missed payment',
+                            ): ?onPrevious,
+                          },
+                    excludeSemantics: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: V3Space.xxs),
+                          child: leading,
                         ),
-                      ),
-                      const SizedBox(width: V3Space.gridGap),
-                      const V3Icon(
-                        key: V3MissedStack.chevronKey,
-                        icon: V3IconKey.chevronRight,
-                        size: V3Size.chevron,
-                        color: V3Colors.mid,
-                        excludeFromSemantics: true,
-                      ),
-                    ],
+                        const SizedBox(width: V3Space.gridGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              V3InlineMonoText(
+                                text: _title,
+                                proseStyle: V3Text.rowTitle
+                                    .copyWith(color: V3Colors.ink)
+                                    .withBoldText(boldText),
+                                monoStyle: V3Text.monoAmount
+                                    .copyWith(color: V3Colors.ink)
+                                    .withBoldText(boldText),
+                              ),
+                              const SizedBox(height: V3Space.xs),
+                              V3InlineMonoText(
+                                text: _line,
+                                proseStyle: V3Text.secondary
+                                    .copyWith(color: V3Colors.graphite)
+                                    .withBoldText(boldText),
+                                monoStyle: V3Text.monoRow
+                                    .copyWith(
+                                      fontWeight: FontWeight.w400,
+                                      color: V3Colors.graphite,
+                                    )
+                                    .withBoldText(boldText),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: V3Space.gridGap),
+                        V3Icon(
+                          key: fillHeight ? null : V3MissedStack.chevronKey,
+                          icon: V3IconKey.chevronRight,
+                          size: V3Size.chevron,
+                          color: V3Colors.mid,
+                          excludeFromSemantics: true,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: V3Space.cardPadding - _overhang),
-                // A bill shows Mark as paid only for now; Skip this month
-                // (change 21, Phase 16) slots in beside it on the same line.
-                Padding(
-                  padding: EdgeInsets.only(left: indent),
-                  child: Wrap(
-                    spacing: V3Space.sm,
-                    runSpacing: V3Space.xxs,
-                    children: [
-                      V3Button.primary(
-                        key: V3MissedStack.primaryButtonKey,
-                        label: _primaryLabel,
-                        size: V3ButtonSize.small,
-                        semanticLabel: '$_primaryLabel, ${item.name}',
-                        onPressed: onPrimary,
-                      ),
-                      if (onSecondary != null)
-                        V3Button.secondary(
-                          key: V3MissedStack.secondaryButtonKey,
-                          label: _secondaryLabel,
+                  const SizedBox(height: V3Space.cardPadding - _overhang),
+                  // A bill shows Mark as paid only for now; Skip this month
+                  // (change 21, Phase 16) slots in beside it on the same line.
+                  Padding(
+                    padding: EdgeInsets.only(left: indent),
+                    child: Wrap(
+                      spacing: V3Space.sm,
+                      runSpacing: V3Space.xxs,
+                      children: [
+                        V3Button.primary(
+                          key: fillHeight
+                              ? null
+                              : V3MissedStack.primaryButtonKey,
+                          label: _primaryLabel,
                           size: V3ButtonSize.small,
-                          outlined: true,
-                          semanticLabel: '$_secondaryLabel, ${item.name}',
-                          onPressed: onSecondary,
+                          semanticLabel: '$_primaryLabel, ${item.name}',
+                          onPressed: onPrimary,
                         ),
-                    ],
+                        if (onSecondary != null)
+                          V3Button.secondary(
+                            key: fillHeight
+                                ? null
+                                : V3MissedStack.secondaryButtonKey,
+                            label: _secondaryLabel,
+                            size: V3ButtonSize.small,
+                            outlined: true,
+                            semanticLabel: '$_secondaryLabel, ${item.name}',
+                            onPressed: onSecondary,
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _clip(Widget child) => fillHeight
+      ? ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: 0.0,
+            maxHeight: double.infinity,
+            child: child,
+          ),
+        )
+      : child;
 }

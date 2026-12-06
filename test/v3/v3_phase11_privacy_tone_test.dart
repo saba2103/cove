@@ -112,7 +112,7 @@ void main() {
       for (final (file, line) in _addedLines())
         if (!line.trimLeft().startsWith('//') && !line.trimLeft().startsWith('*') && _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ];
+    ]..remove('lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));'); // V3.12n, profile only
     expect(hits, ['lib/sync/sync_engine_impl.dart: debugPrint(counts.logLine);']);
   });
 
