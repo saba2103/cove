@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V3.12n: Android 12+'s start screen icon, empty. The launch's first frame
+     is plain burnt (the pen has not started), and Android keeps its icon
+     within the central 192 dp, so it cannot show the loop where the launch draws
+     it (52.4 dp left of centre). Plain burnt matches the first frame to the
+     pixel, as the burnt launch_background does on Android 11 and below. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <size android:width="288dp" android:height="288dp" />
+</shape>

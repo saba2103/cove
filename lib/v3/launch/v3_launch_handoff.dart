@@ -436,8 +436,12 @@ class _RenderFadeBox extends RenderProxyBox {
       context.paintChild(child, at);
       return;
     }
-    layer = context.pushOpacity(at, _alpha, (c, o) => c.paintChild(child, o),
-        oldLayer: layer as OpacityLayer?);
+    layer = context.pushOpacity(
+      at,
+      _alpha,
+      (c, o) => c.paintChild(child, o),
+      oldLayer: layer as OpacityLayer?,
+    );
   }
 
   @override
@@ -895,6 +899,9 @@ class V3LaunchFlightPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// V3.12n: only when the flight moves (it reads the landing live, and the
+  /// landing only moves while the exit clock runs).
   @override
-  bool shouldRepaint(V3LaunchFlightPainter old) => true;
+  bool shouldRepaint(V3LaunchFlightPainter old) =>
+      old.ms != ms || !identical(old.handoff, handoff);
 }

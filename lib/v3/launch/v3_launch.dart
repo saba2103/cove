@@ -1,4 +1,4 @@
-import 'dart:ui' show PathMetric;
+import 'dart:ui' show PathMetric, Tangent;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import '../../features/auth/auth_gate.dart';
 import '../brand/cove_logo.dart';
 import '../shell/v3_shell_flag.dart';
 import '../theme/v3_tokens.dart';
+import 'v3_launch_frame_log.dart';
 import 'v3_launch_handoff.dart';
 
 typedef _G = CoveLogoGeometry;
@@ -50,8 +51,7 @@ abstract final class CoveLaunchMotion {
     _G.oCentreLine,
   ].map((p) => p.computeMetrics().first).toList(growable: false);
 
-  static final double penTotal =
-      penParts.fold(0.0, (sum, m) => sum + m.length);
+  static final double penTotal = penParts.fold(0.0, (sum, m) => sum + m.length);
 
   /// Drawn length at [t]: one continuous speed curve along the whole path.
   static double penLength(double t) =>
@@ -85,39 +85,127 @@ abstract final class CoveLaunchMotion {
     Path()..addRect(Rect.fromLTWH(_G.oCentre.dx, -60, 400, 180)),
     Path.combine(
       PathOperation.union,
-      Path()
-        ..addOval(Rect.fromCircle(
-          center: _G.oCentre,
-          radius: _G.outerRadius + coverGap,
-        )),
-      Path()
-        ..addRect(Rect.fromLTWH(
+      Path()..addOval(
+        Rect.fromCircle(center: _G.oCentre, radius: _G.outerRadius + coverGap),
+      ),
+      Path()..addRect(
+        Rect.fromLTWH(
           _G.oCentre.dx,
           _G.oCentre.dy,
           _G.outerRadius + coverGap,
           60,
-        )),
+        ),
+      ),
     ),
   );
 
   /// The e also hides behind the v's right edge (logo.js `cdMeV`), which
-  /// moves with the v: [tv] is [vOffset].
-  static Path eVisible(double tv) {
+  /// moves with the v: [tv] is [vOffset]. This is the side of that edge the
+  /// e may show on, a four-point clip.
+  static Path behindVEdge(double tv) {
     const k = -19.162 / 51.882, y0 = 1.293;
     final x0 = 154.799 + tv + 0.6;
-    final behindV = Path()
+    return Path()
       ..moveTo(x0 + k * (-60 - y0), -60)
       ..lineTo(x0 + k * (120 - y0), 120)
-      ..lineTo(-200, 120)
-      ..lineTo(-200, -60)
+      ..lineTo(600, 120)
+      ..lineTo(600, -60)
       ..close();
-    return Path.combine(PathOperation.difference, vVisible, behindV);
+  }
+
+  /// Where the e may show: [vVisible] on the right of the v's edge. The
+  /// painter clips by both in turn; this one path is for tests.
+  static Path eVisible(double tv) =>
+      Path.combine(PathOperation.intersect, vVisible, behindVEdge(tv));
+}
+
+/// V3.12n: the pen's ground, worked out once. Each pen part is sampled every
+/// [step] units along its centre line (position and the unit normal), so a
+/// frame builds the pen's outline from ready points: no `extractPath`, no
+/// layer. The pen is 10.24 wide and the loop's stroke 7.24, so the outline's
+/// sides lie 1.5 units outside the loop and only its leading (butt) edge
+/// shows, exactly as the V3.12d mask did.
+abstract final class CoveLaunchPen {
+  /// Sample spacing in lockup units (a 23.64 arc then strays 0.007 units
+  /// from its chord, 0.02 px at 3x).
+  static const double step = 1.0;
+
+  /// Per part: the samples along the centre line, 0 to its length.
+  static final List<List<Tangent>> samples = [
+    for (final m in CoveLaunchMotion.penParts)
+      [
+        for (var i = 0, n = (m.length / step).ceil(); i <= n; i++)
+          m.getTangentForOffset(i == n ? m.length : i * step)!,
+      ],
+  ];
+
+  static const double _half = _G.penWidth / 2;
+
+  static Offset _normal(Tangent t) => Offset(-t.vector.dy, t.vector.dx);
+
+  /// The centre-line point at [d] along part [part], interpolated between
+  /// the two samples either side.
+  static Offset centreAt(int part, double d) => _at(part, d).$1;
+
+  static (Offset, Offset) _at(int part, double d) {
+    final list = samples[part];
+    final x = (d / step).clamp(0.0, (list.length - 1).toDouble());
+    final i = x.floor().clamp(0, list.length - 2);
+    var f = x - i;
+    // The last gap is shorter than [step].
+    if (i == list.length - 2) {
+      final len = CoveLaunchMotion.penParts[part].length;
+      final gap = len - i * step;
+      f = gap <= 0 ? 1 : ((d - i * step) / gap).clamp(0.0, 1.0);
+    }
+    final a = list[i], b = list[i + 1];
+    final p = Offset.lerp(a.position, b.position, f)!;
+    final n = Offset.lerp(_normal(a), _normal(b), f)!;
+    return (p, n / n.distance);
+  }
+
+  /// The pen's outline over the first [d] units of part [part]: one side out,
+  /// the butt end, the other side back.
+  static List<Offset> outline(int part, double d) {
+    final list = samples[part];
+    final full = d >= CoveLaunchMotion.penParts[part].length;
+    final count = full ? list.length : (d / step).floor() + 1;
+    final left = <Offset>[], right = <Offset>[];
+    for (var i = 0; i < count; i++) {
+      final t = list[i];
+      final n = _normal(t) * _half;
+      left.add(t.position + n);
+      right.add(t.position - n);
+    }
+    if (!full) {
+      final (p, n) = _at(part, d);
+      left.add(p + n * _half);
+      right.add(p - n * _half);
+    }
+    return [...left, ...right.reversed];
+  }
+
+  /// The ground the pen has covered at [t] ms, or null before it starts.
+  static Path? region(double t) {
+    final lengths = CoveLaunchMotion.penPartLengths(t);
+    Path? path;
+    for (var i = 0; i < lengths.length; i++) {
+      if (lengths[i] <= 0) continue;
+      (path ??= Path()).addPolygon(outline(i, lengths[i]), true);
+    }
+    return path;
   }
 }
 
-/// One frame of motion A at [t] ms: the real logo art under a pen mask, so
-/// from [CoveLaunchMotion.totalMs] on it is the still lockup, pixel for pixel
-/// (the same calls as [CoveLogoPainter]).
+/// One frame of motion A at [t] ms: the real logo art revealed by the pen,
+/// so from [CoveLaunchMotion.totalMs] on it is the still lockup, pixel for
+/// pixel (the same calls as [CoveLogoPainter]).
+///
+/// V3.12n: the loop is drawn once under a clip of the pen's outline
+/// ([CoveLaunchPen]) instead of in two layers with a dstIn mask; the v and e
+/// share one clip ([CoveLaunchMotion.vVisible]) and the e adds the v's edge
+/// as a four-point clip, so no path is combined in a frame. Before their
+/// slides start the v and e are wholly hidden and not drawn.
 class CoveLaunchPainter extends CustomPainter {
   final double t;
   final Color color;
@@ -144,29 +232,7 @@ class CoveLaunchPainter extends CustomPainter {
       ..color = color
       ..isAntiAlias = true;
     if (parts.contains(CoveLaunchPart.loop)) _paintLoop(canvas, fill);
-    if (parts.contains(CoveLaunchPart.v)) {
-      if (t >= CoveLaunchMotion.vWindow.$2) {
-        canvas.drawPath(_G.v, fill);
-      } else {
-        canvas.save();
-        canvas.clipPath(CoveLaunchMotion.vVisible);
-        canvas.translate(CoveLaunchMotion.vOffset(t), 0);
-        canvas.drawPath(_G.v, fill);
-        canvas.restore();
-      }
-    }
-    if (parts.contains(CoveLaunchPart.e)) {
-      if (t >= CoveLaunchMotion.eWindow.$2) {
-        canvas.drawPath(_G.e, fill);
-      } else {
-        canvas.save();
-        canvas.clipPath(
-            CoveLaunchMotion.eVisible(CoveLaunchMotion.vOffset(t)));
-        canvas.translate(CoveLaunchMotion.eOffset(t), 0);
-        canvas.drawPath(_G.e, fill);
-        canvas.restore();
-      }
-    }
+    _paintVE(canvas, fill);
     canvas.restore();
   }
 
@@ -175,26 +241,38 @@ class CoveLaunchPainter extends CustomPainter {
       canvas.drawPath(_G.loop, fill);
       return;
     }
-    final lengths = CoveLaunchMotion.penPartLengths(t);
-    if (lengths.every((s) => s <= 0)) return;
-    final bounds = (Offset.zero & _G.markSize).inflate(_G.penWidth);
-    canvas.saveLayer(bounds, Paint());
+    final region = CoveLaunchPen.region(t);
+    if (region == null) return;
+    canvas.save();
+    canvas.clipPath(region);
     canvas.drawPath(_G.loop, fill);
-    // The pen: a butt-capped stroke on the centre line, kept as a mask.
-    canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.dstIn);
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _G.penWidth
-      ..strokeCap = StrokeCap.butt
-      ..color = V3Colors.paper;
-    for (var i = 0; i < lengths.length; i++) {
-      if (lengths[i] <= 0) continue;
-      canvas.drawPath(
-        CoveLaunchMotion.penParts[i].extractPath(0, lengths[i]),
-        pen,
-      );
-    }
     canvas.restore();
+  }
+
+  void _paintVE(Canvas canvas, Paint fill) {
+    final (v0, v1) = CoveLaunchMotion.vWindow;
+    final (e0, e1) = CoveLaunchMotion.eWindow;
+    final v = parts.contains(CoveLaunchPart.v) && t > v0;
+    final e = parts.contains(CoveLaunchPart.e) && t > e0;
+    final vClip = v && t < v1, eClip = e && t < e1;
+    if (v && !vClip) canvas.drawPath(_G.v, fill);
+    if (e && !eClip) canvas.drawPath(_G.e, fill);
+    if (!vClip && !eClip) return;
+    canvas.save();
+    canvas.clipPath(CoveLaunchMotion.vVisible);
+    if (vClip) {
+      final dx = CoveLaunchMotion.vOffset(t);
+      canvas.translate(dx, 0);
+      canvas.drawPath(_G.v, fill);
+      canvas.translate(-dx, 0);
+    }
+    if (eClip) {
+      canvas.clipPath(
+        CoveLaunchMotion.behindVEdge(CoveLaunchMotion.vOffset(t)),
+      );
+      canvas.translate(CoveLaunchMotion.eOffset(t), 0);
+      canvas.drawPath(_G.e, fill);
+    }
     canvas.restore();
   }
 
@@ -228,10 +306,13 @@ class V3LaunchPage extends StatelessWidget {
         child: Semantics(
           label: semanticLabel,
           image: true,
-          child: CustomPaint(
-            key: lockupKey,
-            size: Size(w, h),
-            painter: CoveLaunchPainter(t: t),
+          // V3.12n: only the lockup repaints while the pen draws.
+          child: RepaintBoundary(
+            child: CustomPaint(
+              key: lockupKey,
+              size: Size(w, h),
+              painter: CoveLaunchPainter(t: t),
+            ),
           ),
         ),
       ),
@@ -346,6 +427,14 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
   bool _done = true;
   bool _interactive = true;
 
+  /// V3.12n: the app below is not built until the v and e are at rest
+  /// ([CoveLaunchMotion.eWindow] ends), so its first build never shares a
+  /// frame with the draw. [coveAppReadyProvider] loads all along.
+  bool _appShown = true;
+
+  /// The app has been laid out once, so the exit can find Home's blocks.
+  bool _appLaidOut = true;
+
   @override
   void initState() {
     super.initState();
@@ -355,16 +444,25 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
     if (!first || !ref.read(v3ShellProvider)) return;
     _done = false;
     _interactive = false;
+    _appShown = false;
+    _appLaidOut = false;
+    V3LaunchFrameLog.start();
+    // The pen's samples and the v's cover are worked out here, before the
+    // first frame, not in the first frame that draws.
+    CoveLaunchPen.samples;
+    CoveLaunchMotion.vVisible;
     _motion =
         AnimationController(
-          vsync: this,
-          duration: Duration(
-            milliseconds: (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs)
-                .round(),
-          ),
-        )..addStatusListener((s) {
-          if (s == AnimationStatus.completed) _maybeExit();
-        });
+            vsync: this,
+            duration: Duration(
+              milliseconds: (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs)
+                  .round(),
+            ),
+          )
+          ..addListener(_checkAppTime)
+          ..addStatusListener((s) {
+            if (s == AnimationStatus.completed) _maybeExit();
+          });
     final exit = AnimationController(
       vsync: this,
       duration: widget.exit.duration,
@@ -375,6 +473,7 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
         if (s == AnimationStatus.completed && mounted) {
           _checkInteractive();
           _handoff.settle();
+          V3LaunchFrameLog.stop();
           setState(() => _done = true);
         }
       });
@@ -391,13 +490,41 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
     final motion = _motion;
     if (motion == null || motion.isAnimating || motion.value > 0) return;
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    // Reduce Motion shows the still lockup: nothing to keep clear of.
+    if (_reduceMotion) _showApp();
     motion.forward();
+  }
+
+  /// Ms into the motion and hold.
+  double get _motionMs =>
+      (_motion?.value ?? 1) *
+      (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs);
+
+  /// Once the frame with the v and e at rest has been drawn, the app is
+  /// built in the frame after it, under the still lockup.
+  void _checkAppTime() {
+    if (_motionMs < CoveLaunchMotion.eWindow.$2) return;
+    _motion?.removeListener(_checkAppTime);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_appShown) setState(_showApp);
+    });
+  }
+
+  void _showApp() {
+    if (_appShown) return;
+    _appShown = true;
+    _motion?.removeListener(_checkAppTime);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _appLaidOut = true;
+      _maybeExit();
+    });
   }
 
   void _maybeExit() {
     final exit = _exit;
     if (!mounted || exit == null || exit.isAnimating || exit.value > 0) return;
     if (!(_motion?.isCompleted ?? false)) return;
+    if (!_appLaidOut) return;
     if (!ref.read(coveAppReadyProvider)) return;
     final lockup = _lockupKey.currentContext?.findRenderObject();
     final self = context.findRenderObject();
@@ -430,6 +557,7 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
 
   @override
   void dispose() {
+    V3LaunchFrameLog.stop();
     _motion?.dispose();
     _exit?.dispose();
     _handoff.dispose();
@@ -439,7 +567,9 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
   @override
   Widget build(BuildContext context) {
     // One stable tree, so the app below keeps its state when the launch goes.
-    final app = ExcludeSemantics(excluding: !_interactive, child: widget.child);
+    final app = _appShown
+        ? ExcludeSemantics(excluding: !_interactive, child: widget.child)
+        : const SizedBox.shrink();
     if (_done) {
       return V3LaunchScope(
         handoff: _handoff,

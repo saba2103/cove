@@ -87,9 +87,10 @@ Future<void> _pumpLaunch(
 
 /// Plays motion A and the hold; returns once the exit's clock runs.
 Future<V3LaunchHandoff> _toExit(WidgetTester tester) async {
-  await tester.pump(const Duration(milliseconds: 1760));
+  // V3.12n: 16 ms frames, as on a phone: a frame shows the v and e at rest,
+  // the app is built in the next, and the hold runs out after that.
   final h = _handoffOf(tester);
-  for (var i = 0; i < 4 && h.mode == V3LaunchMode.pending; i++) {
+  for (var i = 0; i < 200 && h.mode == V3LaunchMode.pending; i++) {
     await tester.pump(const Duration(milliseconds: 16));
   }
   await tester.pump(const Duration(milliseconds: 16));
@@ -140,6 +141,13 @@ double _opacityOf(WidgetTester tester, Finder rise) => tester
         find.descendant(of: rise, matching: find.byType(V3LaunchFadeBox)).first)
     .opacity;
 
+/// V3.12n: Home is built when the v and e come to rest, after [pumpWidget],
+/// so the whole test runs at the fixed time, not just the first pump.
+void _clockedTest(String name, WidgetTesterCallback body) => testWidgets(
+      name,
+      (tester) => withClock(Clock.fixed(_kNow), () => body(tester)),
+    );
+
 void launchToHomeTests() {
   group('Launch to Home (V3.12e)', () {
     setUp(() {
@@ -154,10 +162,14 @@ void launchToHomeTests() {
     });
 
     for (final scale in const [1.0, 2.0]) {
-      testWidgets('the loop lands on the header loop, ${scale}x text',
+      _clockedTest('the loop lands on the header loop, ${scale}x text',
           (tester) async {
         await _pumpLaunch(tester, textScale: scale);
-        // Home is built under the launch, hidden.
+        // V3.12n: Home is not built while the pen draws; it is built, hidden,
+        // under the still lockup once the v and e are at rest.
+        expect(find.byType(V3Home), findsNothing);
+        await tester.pump(const Duration(milliseconds: 1360));
+        await tester.pump(const Duration(milliseconds: 16));
         expect(find.byType(V3Home), findsOneWidget);
         final h = await _toExit(tester);
         expect(h.mode, V3LaunchMode.flight);
@@ -188,7 +200,7 @@ void launchToHomeTests() {
       });
     }
 
-    testWidgets('last flight frame equals the real header loop, pixel for pixel',
+    _clockedTest('last flight frame equals the real header loop, pixel for pixel',
         (tester) async {
       await _pumpLaunch(tester);
       final h = await _toExit(tester);
@@ -212,7 +224,7 @@ void launchToHomeTests() {
       expect(diff, 0);
     });
 
-    testWidgets('nothing but the loop is drawn in its path while it flies',
+    _clockedTest('nothing but the loop is drawn in its path while it flies',
         (tester) async {
       await _pumpLaunch(tester);
       final h = await _toExit(tester);
@@ -244,7 +256,7 @@ void launchToHomeTests() {
       }
     });
 
-    testWidgets('widgets rise in order, 70 ms apart, then the bar',
+    _clockedTest('widgets rise in order, 70 ms apart, then the bar',
         (tester) async {
       await _pumpLaunch(tester);
       final blocks = find.byWidgetPredicate(
@@ -296,7 +308,7 @@ void launchToHomeTests() {
       expect(_opacityOf(tester, nav), 1);
     });
 
-    testWidgets('header: names slide out from the loop, then photos and gear',
+    _clockedTest('header: names slide out from the loop, then photos and gear',
         (tester) async {
       await _pumpLaunch(tester);
       final h = await _toExit(tester);
@@ -323,7 +335,7 @@ void launchToHomeTests() {
       expect(_opacityOf(tester, gear), 1);
     });
 
-    testWidgets('taps are blocked until the loop lands, then work',
+    _clockedTest('taps are blocked until the loop lands, then work',
         (tester) async {
       final log = <Object?>[];
       tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
@@ -336,7 +348,10 @@ void launchToHomeTests() {
               SystemChannels.accessibility, null));
       final sem = tester.ensureSemantics();
       await _pumpLaunch(tester);
-      await tester.pump(const Duration(milliseconds: 800));
+      // V3.12n: Home is there, hidden, once the v and e are at rest.
+      await tester.pump(const Duration(milliseconds: 1360));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
       await tester.tap(find.byKey(V3Home.settingsButtonKey),
           warnIfMissed: false);
       expect(_settingsTaps, 0);
@@ -361,7 +376,7 @@ void launchToHomeTests() {
       sem.dispose();
     });
 
-    testWidgets('a normal visit to Home never animates; not twice, not on resume',
+    _clockedTest('a normal visit to Home never animates; not twice, not on resume',
         (tester) async {
       await _pumpLaunch(tester);
       await _toExit(tester);
@@ -385,7 +400,7 @@ void launchToHomeTests() {
       expect(_handoffOf(tester).headerLoopShown, isTrue);
     });
 
-    testWidgets('first page not Home: the burnt fades, the page rises, no flight',
+    _clockedTest('first page not Home: the burnt fades, the page rises, no flight',
         (tester) async {
       await _pumpLaunch(tester,
           first: const Scaffold(body: Center(child: Text('the page'))));
@@ -403,17 +418,20 @@ void launchToHomeTests() {
       expect(_opacityOf(tester, page), 1);
     });
 
-    testWidgets('Home under another page: no flight', (tester) async {
+    _clockedTest('Home under another page: no flight', (tester) async {
       await _pumpLaunch(tester);
+      // V3.12n: the Navigator is there once the v and e are at rest.
+      await tester.pump(const Duration(milliseconds: 1360));
+      await tester.pump(const Duration(milliseconds: 16));
       final nav = tester.state<NavigatorState>(find.byType(Navigator));
       unawaited(nav.push(MaterialPageRoute<void>(
           builder: (_) => const Scaffold(body: Text('a link')))));
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 360));
       final h = await _toExit(tester);
       expect(h.mode, V3LaunchMode.page);
     });
 
-    testWidgets('no home yet: the burnt fades to Welcome (PROPOSED)',
+    _clockedTest('no home yet: the burnt fades to Welcome (PROPOSED)',
         (tester) async {
       await _pumpLaunch(tester,
           first: const V3LaunchWelcomeMark(
@@ -432,7 +450,7 @@ void launchToHomeTests() {
       expect(find.byType(V3LaunchPage), findsNothing);
     });
 
-    testWidgets('Reduce Motion: the still lockup fades, the page is there',
+    _clockedTest('Reduce Motion: the still lockup fades, the page is there',
         (tester) async {
       await _pumpLaunch(tester, reduceMotion: true);
       await tester.pump(const Duration(milliseconds: 100));
@@ -451,7 +469,7 @@ void launchToHomeTests() {
     });
 
     for (final width in const [393.0, 320.0]) {
-      testWidgets('goldens at ${width.toInt()} wide', (tester) async {
+      _clockedTest('goldens at ${width.toInt()} wide', (tester) async {
         await _pumpLaunch(tester, width: width);
         final h = await _toExit(tester);
         Future<void> shot(String tag) => expectLater(

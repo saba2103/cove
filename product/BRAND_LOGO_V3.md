@@ -42,7 +42,7 @@
 - **Android start screen:**
   - `cove_launch_background` is #B3430F, and `launch_background` is plain burnt (the old emblem was dropped, so nothing jumps).
   - `NormalTheme`'s window background is burnt on every API level, so there is no white flash before the first Flutter frame.
-  - On Android 12 and later, the splash background is burnt and the icon is `drawable/splash_loop.xml`: the white loop as a vector at the launch lockup's scale, centred inside the 192 dp circle.
+  - On Android 12 and later, the splash background is burnt and the icon is empty (`drawable/splash_blank.xml`), in light and Dark theme (`values-v31`, `values-night-v31`). V3.12d's white loop (`splash_loop.xml`) was dropped in V3.12n: the launch's first frame is plain burnt, and Android keeps the icon within its central 192 dp, so the loop could not sit where the launch draws it (52.4 dp left of centre at every width). It vanished and redrew there. Plain burnt matches the first frame to the pixel.
   - The native window cannot read the v3 flag, so a phone with the flag off also starts on burnt before the v2 splash draws.
 - **Web (PROPOSED, polished in 3.2):** the Flutter launch plays the same. `web/index.html`'s own loading page and `manifest.json` colours (#0B1F1E) are unchanged.
 
@@ -62,4 +62,11 @@
   - *page*: anything else, for example a notification or a link that opened another page, or Home with one member (no loop to land on). The burnt fades over 0.5 s and the page rises 18 px as one.
   - *still*: Reduce Motion. The still lockup fades over 0.38 s.
 - **Taps and screen readers:** both are blocked until the flight lands (0.76 s), or until the 0.5 s fade ends. Then focus goes to the Home names.
+
+## Launch performance (V3.12n, 7 Dec 2026)
+
+- **No layer, no path work in a frame.** The pen reveal is the loop drawn under a clip of the pen's outline (`CoveLaunchPen`: centre-line samples worked out once, before the first frame). Layers (`saveLayer`) are the costliest thing a frame can ask of a phone's GPU, so the launch uses none. `Path.combine` and `extractPath` do not run while it plays.
+- **Nothing else builds while the logo moves.** The app below the launch goes into the tree the frame after the v and e come to rest, hidden under the still logo, and has the 0.4 s before the exit to lay out. `coveAppReadyProvider` loads from the first frame and still gates the exit.
+- **Measuring on a phone:** a profile build logs each launch frame (`adb logcat -s flutter | grep "cove launch"`). Release builds log nothing.
+- **Goldens:** frames while the pen draws may differ from V3.12d's in at most 0.05% of pixels (clip versus mask anti-aliasing); every other frame matches exactly.
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- V3.12n: with Dark theme on, values-night outranks values-v31, so
+         without this file Android 12+ showed its default start screen (the
+         launcher icon on the theme's dark background) before the burnt
+         launch. Same as values-v31. -->
+    <style name="LaunchTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/cove_launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+    </style>
+    <style name="NormalTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/cove_launch_background</item>
+    </style>
+</resources>
