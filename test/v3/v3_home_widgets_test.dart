@@ -1291,6 +1291,37 @@ void main() {
           handle.dispose();
         });
 
+        testWidgets('V3.12q: the avatar ring is not clipped at ${width.toInt()} wide, ${scale}x text',
+            (tester) async {
+          await pumpHeader(tester,
+              width: width, textScale: scale, hasPartner: true);
+          final stack = find.byKey(V3Home.headerAvatarsKey);
+          final ovals = find.descendant(of: stack, matching: find.byType(ClipOval));
+          expect(ovals, findsNWidgets(2));
+          final photos = [for (final e in ovals.evaluate()) tester.getRect(find.byWidget(e.widget))];
+          for (final r in photos) {
+            expect(r.size, const Size(V3Size.avatar, V3Size.avatar));
+          }
+          // The second photo's ring, 2 dp outside it, must sit inside every
+          // ancestor that clips, and on screen.
+          final ring = photos[1].inflate(V3Size.avatarRing);
+          expect(Offset.zero & Size(width, 852), _contains(ring));
+          RenderObject? node = tester.renderObject(ovals.at(1)).parent;
+          while (node != null) {
+            final clips = switch (node) {
+              RenderClipRect() || RenderClipRRect() || RenderClipPath() || RenderClipOval() => true,
+              RenderViewportBase(:final clipBehavior) => clipBehavior != Clip.none,
+              RenderPhysicalShape(:final clipBehavior) => clipBehavior != Clip.none,
+              _ => false,
+            };
+            if (clips && node is RenderBox && node.hasSize) {
+              final box = node.localToGlobal(Offset.zero) & node.size;
+              expect(box, _contains(ring), reason: '${node.runtimeType} clips the ring');
+            }
+            node = node.parent;
+          }
+        });
+
         testWidgets('one member (day one) at ${width.toInt()} wide, ${scale}x text',
             (tester) async {
           final handle = tester.ensureSemantics();
@@ -1319,3 +1350,12 @@ void main() {
 
   launchToHomeTests();
 }
+
+Matcher _contains(Rect inner) => predicate<Rect>(
+      (outer) =>
+          outer.left <= inner.left + 0.01 &&
+          outer.top <= inner.top + 0.01 &&
+          outer.right >= inner.right - 0.01 &&
+          outer.bottom >= inner.bottom - 0.01,
+      'contains $inner',
+    );

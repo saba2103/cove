@@ -22,6 +22,7 @@ import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/home/v3_home_photo_adjust_page.dart';
 import 'package:cove/v3/home/v3_home_photos_page.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1335,6 +1336,46 @@ void main() {
           enableAutoReport: false,
         ),
         overrides: buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
+        clock: kHomeEveningClock,
+      );
+    });
+
+    testWidgets('V3.12q Home header: two photos, the ring outside (393)', (tester) async {
+      final couplePhoto = await _createCouplePhotoFixture(tester);
+      Future<ImageProvider> portrait(String tag, Color bg, Color fg) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawRect(const Rect.fromLTWH(0, 0, 64, 64), Paint()..color = bg);
+        canvas.drawCircle(const Offset(32, 23), 11, Paint()..color = fg);
+        canvas.drawOval(const Rect.fromLTWH(12, 39, 40, 30), Paint()..color = fg);
+        final picture = recorder.endRecording();
+        final image = await tester.runAsync(() => picture.toImage(64, 64));
+        picture.dispose();
+        return _DeterministicCoupleImage(image!, tag);
+      }
+
+      final saba = await portrait('saba', V3Colors.graphite, V3Colors.paper);
+      final ancy = await portrait('ancy', V3Colors.ghost, V3Colors.ink);
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_header_avatars',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: const <Size>[Size(393, 852)],
+        textScales: const [1.0],
+        overrides: [
+          ...buildPopulatedHomeOverrides(couplePhoto: couplePhoto),
+          v3HomeHeaderProvider.overrideWithValue(
+            V3HomeHeaderData(
+              viewer: V3AvatarPerson(name: 'Saba', imageProvider: saba),
+              partner: V3AvatarPerson(name: 'Ancy', imageProvider: ancy),
+            ),
+          ),
+        ],
         clock: kHomeEveningClock,
       );
     });

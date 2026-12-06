@@ -178,6 +178,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3MoneyLeftWidget` (`lib/v3/home/widgets/money_left_widget.dart`) from Figma 692:12914; data `V3MoneyLeftWidgetData` / `v3MoneyLeftWidgetDataProvider` (`lib/v3/home/v3_home_money_left_data.dart`) reads `v3KeypadMoneyLeftPairProvider(0)`, `v3CurrentMonthOverviewSplitProvider` and `v3PaydayProvider`; `V3HomeData.moneyLeft` feeds Add a widget.
     - Registry: `moneyLeft` out of `defaultOrder`; `HomeWidgetSpec.offeredWhen` (Add a widget offers it only with income). Layouts: a `moneyLeft` saved by 3.0.0 from the old default order is dropped on read; one added now carries `options.added`. No schema change (still v22). See `HOME_LAYOUTS_V3.md` §6.
     - Tests: `test/v3/v3_home_money_left_widget_test.dart` (new), registry, savings, 3.0.0-layout and wording tests updated; goldens `v3_money_left_widget_*`, `v3_home_money_left_*` (positive, negative, no data) and `v3_money_left_add_a_widget` at 393 and 320.
+- **Phase 12 (`V3.12q`): avatar rings outside the photo wherever avatars overlap (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Where your two photos sit together (the Home header, Next plan, To-do, Routines, the calendar, the Whose chips, Mood, sheets and lists), both photos are now the same size. The light ring around the second one sits outside it, as in the design, instead of eating into it.
+    - Nothing moves: the photos sit exactly where they did, and taps land the same.
+  - *Under the Hood*:
+    - `V3AvatarStack` (`lib/v3/widgets/v3_avatar_stack.dart`): the ring was a `CircleBorder` side, which padded the photo by 2 dp a side (24 inside 28). Now the photo is always `V3AvatarSize.diameter` and the ring is a disc `V3Size.avatarRing` wider on every side under it, positioned 2 dp up and left, so it paints over the first photo and past the box (`Clip.none`). Layout box, overlap and tap target unchanged.
+    - Every overlapping pair in `lib/v3` goes through `V3AvatarStack`; the Mood face's photo ring was already outside; no v2 `CoveAvatar` shows in v3. No parent clips a ring (the Home header's only clip is the screen; calendar routine cards never show two people).
+    - Tests: `test/v3/v3_avatar_ring_outside_test.dart` (42: both photo rects equal the nominal diameter at 18, 20, 24, 28 and 32, pixel probes inside and 1 dp outside the second photo, photos and initials, on `bg` and `paper`, old layout boxes), Home header ring not clipped at 393 and 320, 1x and 2x text (`v3_home_widgets_test.dart`). New goldens `v3_avatar_ring_sizes`, `v3_avatar_ring_home_widgets`, `v3_avatar_ring_savings_calendar`, `v3_home_header_avatars` at 393; 194 existing goldens with two avatars re-recorded.
 
 ---
 

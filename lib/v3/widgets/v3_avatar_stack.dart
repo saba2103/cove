@@ -81,6 +81,8 @@ class V3AvatarPerson {
 ///
 /// Defaults to `28dp` ([V3AvatarSize.s28]) with `6dp` overlap and a `2dp`
 /// [V3Colors.bg] separator ring on the second circle (`486:7976`, `486:11466`).
+/// Both photos are the full diameter; the ring is drawn outside the second
+/// photo and may paint 2dp past the layout box (V3.12q, Figma `692:12686`).
 /// When [onTap] is provided, expands its hit target to at least `48×48dp`
 /// ([V3Size.minTapTarget]) and exposes `Semantics(button: true)`.
 class V3AvatarStack extends StatelessWidget {
@@ -117,6 +119,7 @@ class V3AvatarStack extends StatelessWidget {
     final d = size.diameter;
     final effectiveOverlap = overlap ?? V3Space.navPadding;
     final totalWidth = people.length == 1 ? d : d * 2 - effectiveOverlap;
+    final ring = ringColor == null ? 0.0 : V3Size.avatarRing;
 
     final stack = SizedBox(
       width: totalWidth,
@@ -136,9 +139,12 @@ class V3AvatarStack extends StatelessWidget {
             ),
           ),
           if (people.length == 2)
+            // V3.12q: the ring is a band outside the photo, so both photos
+            // are the full diameter. It paints over the first photo's edge
+            // and past the box (Clip.none); the box itself does not grow.
             Positioned(
-              left: d - effectiveOverlap,
-              top: 0,
+              left: d - effectiveOverlap - ring,
+              top: -ring,
               child: _SingleAvatarCircle(
                 person: people[1],
                 diameter: d,
@@ -236,20 +242,18 @@ class _SingleAvatarCircle extends StatelessWidget {
           : rawImage;
     }
 
-    return Container(
-      width: diameter,
-      height: diameter,
-      decoration: ShapeDecoration(
-        shape: CircleBorder(
-          side: ringColor == null
-              ? BorderSide.none
-              : BorderSide(
-                  color: ringColor!,
-                  width: V3Size.avatarRing,
-                ),
-        ),
-      ),
+    final photo = SizedBox.square(
+      dimension: diameter,
       child: ClipOval(child: content),
+    );
+    if (ringColor == null) return photo;
+    // The ring is a disc one ring-width wider on every side, under the photo.
+    return Container(
+      width: diameter + V3Size.avatarRing * 2,
+      height: diameter + V3Size.avatarRing * 2,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(color: ringColor, shape: const CircleBorder()),
+      child: photo,
     );
   }
 }
