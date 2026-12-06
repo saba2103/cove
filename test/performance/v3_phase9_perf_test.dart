@@ -1,5 +1,5 @@
 // Deterministic frame-time benchmark for V3.9i item 4: the three pages with
-// the largest SVGs (Savings day one savings.svg, Welcome welcome.svg, Fund
+// the largest SVGs (Savings day one savings.svg, Fund (V3.12g: Welcome left, it has no picture now)
 // full fund-full.svg, about 25.8 KB each). It runs on the macOS desktop inside
 // ./tool/check.sh at a Pixel 6 sized 411 x 914 @ 2.625 DPR. It is a DESKTOP
 // figure (flutter test, debug JIT, the SVG parsed inline), not a phone figure:
@@ -15,7 +15,6 @@ import 'dart:io' show Directory, File;
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
-import 'package:cove/v3/joining/v3_welcome_screen.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +27,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
 import '../golden/v3_celebration_illustrations_golden_test.dart';
-import '../v3/joining_harness.dart';
 
 final Map<String, Object> _summary = <String, Object>{
   'platform': 'macos_desktop_darwin_arm64_flutter_test_debug',
@@ -174,17 +172,6 @@ void main() {
       const V3SavingsPage(),
       f.providerOverrides(),
       f.now,
-    );
-  });
-
-  testWidgets('V3.9i Welcome opens under 16ms per frame', (tester) async {
-    await _open(
-      tester,
-      'welcome',
-      V3Art.welcome,
-      const V3WelcomeScreen(),
-      joiningOverrides(JoinScript()),
-      DateTime(2026, 6, 1, 9),
     );
   });
 

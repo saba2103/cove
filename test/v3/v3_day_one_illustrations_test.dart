@@ -181,10 +181,11 @@ void main() {
   });
 
   group('Joining', () {
-    testWidgets('Welcome (486:35319): welcome at 200', (tester) async {
+    testWidgets('Welcome (692:47637) has no picture (V3.12g: the wheel)', (
+      tester,
+    ) async {
       await _pump(tester, const V3WelcomeScreen(), joiningOverrides(JoinScript()));
-      expect(tester.widget<V3Illustration>(_art(V3Art.welcome)).size,
-          V3Size.illustrationLarge);
+      expect(find.byType(V3Illustration), findsNothing);
     });
 
     testWidgets("On Ancy's phone (486:35448): join at 200", (tester) async {
@@ -228,7 +229,7 @@ void main() {
         size: const Size(320, 568),
         textScale: 2.0,
       );
-      expect(tester.getTopLeft(find.text('Welcome to Cove')).dy, lessThan(568));
+      expect(tester.getTopLeft(find.text('Welcome to')).dy, lessThan(568));
     });
   });
 

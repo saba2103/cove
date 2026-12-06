@@ -31,7 +31,9 @@
     "burntTint":  {"$type":"color","$value":"#f3e7e1","$description":"Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1)."},
     "scrim":      {"$type":"color","$value":"#1111116B","$description":"42% ink dim backdrop behind bottom sheets and modal overlays."},
     "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."},
-    "overText":   {"$type":"color","$value":"#a8322f","$description":"spend/over-text (CSS --over-t): text in an error state, e.g. the Spent widget over budget (change 01). 6.64:1 on paper, 6.03:1 on mist, 5.42:1 on bg. Use this, never status.spendOver, for small error text."}
+    "overText":   {"$type":"color","$value":"#a8322f","$description":"spend/over-text (CSS --over-t): text in an error state, e.g. the Spent widget over budget (change 01). 6.64:1 on paper, 6.03:1 on mist, 5.42:1 on bg. Use this, never status.spendOver, for small error text."},
+    "welcomeEdge": {"$type":"color","$value":"#c9561f","$description":"Welcome wheel (change 02): the 0.6dp edge drawn inside the tile in focus. Decoration only, never text."},
+    "welcomeGlow": {"$type":"color","$value":"#ff6924","$description":"Welcome wheel (change 02): the warm glow behind the tile in focus, drawn at 22% with blur sigma 20. Decoration only, never text."}
   },
 
   "status": {
@@ -225,6 +227,11 @@
       "$type": "shadow",
       "$value": [{"x": 0, "y": 10, "blur": 15, "spread": 0, "color": "#0000001F"}],
       "$description": "Floating menu card drop shadow: 0 10 15 rgba(0, 0, 0, 0.12) (486:8105)."
+    },
+    "welcomeTile": {
+      "$type": "shadow",
+      "$value": [{"x": 0, "y": 10, "blur": 30, "spread": 0, "color": "#1111110F"}],
+      "$description": "Welcome wheel tile shadow (change 02, prototype .wel-tile): 0 10 30 rgba(17, 17, 17, 0.06)."
     }
   },
 
@@ -265,6 +272,9 @@
     "monoAmount": {"$type":"typography","$value":{"family":"mono","size":17,"weight":400,"lineHeight":20,"letterSpacing":-0.02},"$description":"Standard Row trailing amount (SpaceMonoCove Regular 17/20, -2% tracking; 486:7986, 486:13524, handoff rowAmount)."},
     "monoRow":    {"$type":"typography","$value":{"family":"mono","size":15,"weight":600,"lineHeight":20,"letterSpacing":-0.02},"$description":"Compact Spends ranked/stat amounts (SpaceMonoCove SemiBold 15/20, -2% tracking; 486:8511)."},
     "monoCaps":   {"$type":"typography","$value":{"family":"mono","size":12,"weight":700,"lineHeight":16,"letterSpacing":0.07,"upper":true},"$description":"Bold mono uppercase caption (snapped from Figma 10.5 to 12 floor, SpaceMonoCove Bold, +7% tracking)."},
-    "monoSmall":  {"$type":"typography","$value":{"family":"mono","size":13,"weight":500,"lineHeight":16,"letterSpacing":-0.02},"$description":"Section readout, share %, and compact pills (snapped from Figma 12-13 to 13, SpaceMonoCove Medium; 486:7989, 486:13489)."}
+    "monoSmall":  {"$type":"typography","$value":{"family":"mono","size":13,"weight":500,"lineHeight":16,"letterSpacing":-0.02},"$description":"Section readout, share %, and compact pills (snapped from Figma 12-13 to 13, SpaceMonoCove Medium; 486:7989, 486:13489)."},
+    "welcomeHello":   {"$type":"typography","$value":{"family":"ui","size":20,"weight":600,"lineHeight":26,"letterSpacing":0},"$description":"Welcome \"Welcome to\" (change 02 and V3.12g: Urbanist SemiBold 20; off the handoff steps by the prompt's words)."},
+    "welcomeFeature": {"$type":"typography","$value":{"family":"ui","size":24,"weight":700,"lineHeight":30,"letterSpacing":-0.01},"$description":"Welcome wheel feature title (change 02, prototype .wel-bt: Urbanist Bold 24/30, -1% tracking; off the handoff steps by the prompt's words)."},
+    "welcomeLine":    {"$type":"typography","$value":{"family":"ui","size":17,"weight":500,"lineHeight":24,"letterSpacing":0},"$description":"Welcome promise and feature line (change 02, prototype .wel-tag and .wel-bl: Urbanist Medium 17/24)."}
   }
 }

@@ -111,12 +111,13 @@ List<_Screen> _joining() {
   final now = DateTime(2026, 6, 1, 9);
   return [
     _Screen(
-      'Welcome (486:35319)',
-      [V3Art.welcome],
+      // V3.12g: the Welcome wheel has no picture (V3Art.welcome left it).
+      'Welcome (692:47637)',
+      const [],
       () => const V3WelcomeScreen(),
       () => joiningOverrides(JoinScript()),
       now,
-      heading: 'Welcome to Cove',
+      heading: 'Welcome to',
     ),
     _Screen(
       "On Ancy's phone (486:35448)",

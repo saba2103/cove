@@ -646,8 +646,10 @@ void main() {
       }
       await _pumpSurface(tester, byId('v3_join_welcome'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('Welcome to Cove'),
-        _is('Start our home'),
+        _is('Welcome to'),
+        _is('Cove'),
+        _is('A shared diary for the two of you.'),
+        _is('Start your shared diary'),
         _is('I have an invite'),
       ]);
       await _pumpSurface(tester, byId('v3_join_accept'), size: tall);

@@ -40,7 +40,7 @@ class V3Illustration extends StatefulWidget {
   @visibleForTesting
   static bool? debugReleaseBuildOverride;
 
-  /// Artwork name, one of the `V3Art` constants (e.g. `V3Art.welcome`).
+  /// Artwork name, one of the `V3Art` constants (e.g. `V3Art.join`).
   final String name;
 
   /// Square fallback dimension (`140dp` [V3Size.illustrationMedium] by default;

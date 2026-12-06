@@ -45,6 +45,10 @@ abstract final class V3Colors {
   static const Color toastUndo = Color(0xFFF2B68F);
   /// spend/over-text (CSS --over-t): text in an error state, e.g. the Spent widget over budget (change 01). 6.64:1 on paper, 6.03:1 on mist, 5.42:1 on bg. Use this, never status.spendOver, for small error text.
   static const Color overText = Color(0xFFA8322F);
+  /// Welcome wheel (change 02): the 0.6dp edge drawn inside the tile in focus. Decoration only, never text.
+  static const Color welcomeEdge = Color(0xFFC9561F);
+  /// Welcome wheel (change 02): the warm glow behind the tile in focus, drawn at 22% with blur sigma 20. Decoration only, never text.
+  static const Color welcomeGlow = Color(0xFFFF6924);
   /// Positive state mark, ticked dots, Daily spend under-budget outline, and free icon (3.04:1 on bg, 3.39:1 on mist, 3.73:1 on paper).
   static const Color good = Color(0xFF56933A);
   /// Raw Figma good-text (4.73:1 on mist, 5.21:1 on paper; 4.25:1 on bg — use goodTextOnBg for small text on bg).
@@ -386,6 +390,10 @@ abstract final class V3Shadow {
   static const List<BoxShadow> menu = [
     BoxShadow(offset: Offset(0.0, 10.0), blurRadius: 15.0, spreadRadius: 0.0, color: Color(0x1F000000)),
   ];
+  /// Welcome wheel tile shadow (change 02, prototype .wel-tile): 0 10 30 rgba(17, 17, 17, 0.06).
+  static const List<BoxShadow> welcomeTile = [
+    BoxShadow(offset: Offset(0.0, 10.0), blurRadius: 30.0, spreadRadius: 0.0, color: Color(0x0F111111)),
+  ];
 }
 
 /// Motion durations and easing curves authored in design/tokens.v3.json.
@@ -631,5 +639,32 @@ abstract final class V3TypeTokens {
     height: 1.230769,
     letterSpacing: -0.26,
     fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Welcome "Welcome to" (change 02 and V3.12g: Urbanist SemiBold 20; off the handoff steps by the prompt's words).
+  static const TextStyle welcomeHello = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 20.0,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: 0.0,
+  );
+  /// Welcome wheel feature title (change 02, prototype .wel-bt: Urbanist Bold 24/30, -1% tracking; off the handoff steps by the prompt's words).
+  static const TextStyle welcomeFeature = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 24.0,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+    letterSpacing: -0.24,
+  );
+  /// Welcome promise and feature line (change 02, prototype .wel-tag and .wel-bl: Urbanist Medium 17/24).
+  static const TextStyle welcomeLine = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 17.0,
+    fontWeight: FontWeight.w500,
+    height: 1.411765,
+    letterSpacing: 0.0,
   );
 }

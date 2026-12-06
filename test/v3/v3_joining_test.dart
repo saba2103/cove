@@ -80,17 +80,14 @@ Future<void> _typeCode(WidgetTester tester, String code) async {
 void main() {
   setUp(TestWidgetsFlutterBinding.ensureInitialized);
 
-  group('first open (486:35319)', () {
+  group('first open (692:47637)', () {
     testWidgets('the frame words and the two ways in', (tester) async {
       final script = JoinScript();
       await _pump(tester, const V3WelcomeScreen(), script);
-      expect(find.text('Welcome to Cove'), findsOneWidget);
-      expect(
-        find.text('Money and time, for the two of you. One calm home.'),
-        findsOneWidget,
-      );
+      expect(find.text('Welcome to'), findsOneWidget);
+      expect(find.text('A shared diary for the two of you.'), findsOneWidget);
       expect(find.byKey(V3WelcomeScreen.startKey), findsOneWidget);
-      expect(find.text('Start our home'), findsOneWidget);
+      expect(find.text('Start your shared diary'), findsOneWidget);
       expect(find.text('I have an invite'), findsOneWidget);
       expect(find.byKey(V3WelcomeScreen.signOutKey), findsOneWidget);
     });

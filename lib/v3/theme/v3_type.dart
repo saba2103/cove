@@ -92,6 +92,15 @@ abstract final class V3Text {
   /// Section readout, share %, and compact pills — SpaceMonoCove Medium `13`.
   static const TextStyle monoSmall = V3TypeTokens.monoSmall;
 
+  /// Welcome "Welcome to": Urbanist SemiBold `20` (change 02).
+  static const TextStyle welcomeHello = V3TypeTokens.welcomeHello;
+
+  /// Welcome wheel feature title: Urbanist Bold `24/30` (change 02).
+  static const TextStyle welcomeFeature = V3TypeTokens.welcomeFeature;
+
+  /// Welcome promise and feature line: Urbanist Medium `17/24` (change 02).
+  static const TextStyle welcomeLine = V3TypeTokens.welcomeLine;
+
   /// Ordered map of every [V3Text] style for verification tests and the v3 gallery.
   static const Map<String, TextStyle> allStyles = <String, TextStyle>{
     'pageTitle': pageTitle,

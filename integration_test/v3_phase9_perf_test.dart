@@ -19,7 +19,6 @@ import 'dart:convert' show jsonEncode;
 
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
-import 'package:cove/v3/joining/v3_welcome_screen.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/widgets/v3_icons.dart';
 import 'package:cove/v3/widgets/v3_illustration.dart';
@@ -35,7 +34,6 @@ import 'package:integration_test/integration_test.dart';
 
 import '../test/golden/v3_celebration_illustrations_golden_test.dart'
     show celebrationFrames;
-import '../test/v3/joining_harness.dart';
 
 double _pct(List<double> sorted, double p) => sorted.isEmpty
     ? 0
@@ -90,8 +88,6 @@ void main() {
       final pages = [
         _Page('savings_day_one', V3Art.savings, () => const V3SavingsPage(),
             savings.providerOverrides, savings.now),
-        _Page('welcome', V3Art.welcome, () => const V3WelcomeScreen(),
-            () => joiningOverrides(JoinScript()), DateTime(2026, 6, 1, 9)),
         _Page('fund_full', V3Art.fundFull, fund.page, fund.overrides, fund.now),
       ];
       final report = <String, dynamic>{};
