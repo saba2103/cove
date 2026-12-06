@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../brand/cove_logo.dart';
+import '../launch/v3_launch_handoff.dart';
 import '../more/profile/v3_profile_page.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
@@ -374,13 +375,15 @@ class _V3HomeContent extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const V3DayOnePicture(V3Art.home),
-                const _V3HomeHeadlineSlot(),
-                V3HomeDayOneBody(
-                  state: dayOneState,
-                  onAddIncome: onDayOneAddIncome,
-                  onInvitePartner: onDayOneInvitePartner,
-                  onAddFirstPlan: onDayOneAddPlan,
+                const V3LaunchRise(child: V3DayOnePicture(V3Art.home)),
+                const V3LaunchRise(child: _V3HomeHeadlineSlot()),
+                V3LaunchRise(
+                  child: V3HomeDayOneBody(
+                    state: dayOneState,
+                    onAddIncome: onDayOneAddIncome,
+                    onInvitePartner: onDayOneInvitePartner,
+                    onAddFirstPlan: onDayOneAddPlan,
+                  ),
                 ),
               ],
             )
@@ -388,29 +391,37 @@ class _V3HomeContent extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const _V3HomeHeadlineSlot(),
+                // V3.12e: each block rises in after a cold open; the grid
+                // wraps each widget itself.
+                const V3LaunchRise(child: _V3HomeHeadlineSlot()),
                 const SizedBox(height: V3Space.pageMargin),
-                const V3HomeStateCardSlot(
-                  semanticsSortKey: OrdinalSortKey(2.0),
+                const V3LaunchRise(
+                  child: V3HomeStateCardSlot(
+                    semanticsSortKey: OrdinalSortKey(2.0),
+                  ),
                 ),
                 V3HomeGrid(
                   order: widgetOrder,
                   onLongPressEnterEdit: enterEditMode,
                 ),
                 const SizedBox(height: V3Space.pageMargin),
-                Center(
-                  child: _EditHomePill(
-                    key: V3Home.editHomePillKey,
-                    semanticsSortKey: const OrdinalSortKey(10.0),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      enterEditMode();
-                    },
+                V3LaunchRise(
+                  child: Center(
+                    child: _EditHomePill(
+                      key: V3Home.editHomePillKey,
+                      semanticsSortKey: const OrdinalSortKey(10.0),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        enterEditMode();
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: V3Space.lg),
-                const _V3HomeFootLine(
-                  semanticsSortKey: OrdinalSortKey(11.0),
+                const V3LaunchRise(
+                  child: _V3HomeFootLine(
+                    semanticsSortKey: OrdinalSortKey(11.0),
+                  ),
                 ),
               ],
             ),
@@ -440,22 +451,29 @@ class _V3HomeHeaderBar extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  V3AvatarStack(
-                    key: V3Home.headerAvatarsKey,
-                    size: V3AvatarSize.s28,
-                    people: header.people,
+                  V3LaunchHeaderFade(
+                    delayMs: V3LaunchHomeMotion.avatarDelay,
+                    child: V3AvatarStack(
+                      key: V3Home.headerAvatarsKey,
+                      size: V3AvatarSize.s28,
+                      people: header.people,
+                    ),
                   ),
                   const SizedBox(width: V3Space.sheetTopPadding),
                   Flexible(
                     // Saba ∞ Ancy (07): the loop replaces the "&"; one
                     // member alone shows the name with no loop.
-                    child: CovePairNames(
-                      key: V3Home.headerNamesKey,
-                      names: [
-                        for (final p in header.people) p.name.toUpperCase(),
-                      ],
-                      style: V3Text.widgetCaps.copyWith(
-                        color: V3Colors.graphite,
+                    // V3.12e: the launch's loop lands on this one.
+                    child: V3LaunchPairNames(
+                      builder: (loopBoxKey) => CovePairNames(
+                        key: V3Home.headerNamesKey,
+                        loopBoxKey: loopBoxKey,
+                        names: [
+                          for (final p in header.people) p.name.toUpperCase(),
+                        ],
+                        style: V3Text.widgetCaps.copyWith(
+                          color: V3Colors.graphite,
+                        ),
                       ),
                     ),
                   ),
@@ -464,10 +482,13 @@ class _V3HomeHeaderBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: V3Space.sm),
-          _V3HomeSettingsButton(
-            key: V3Home.settingsButtonKey,
-            semanticsSortKey: const OrdinalSortKey(0.1),
-            onTap: onOpenSettings,
+          V3LaunchHeaderFade(
+            delayMs: V3LaunchHomeMotion.trailingDelay,
+            child: _V3HomeSettingsButton(
+              key: V3Home.settingsButtonKey,
+              semanticsSortKey: const OrdinalSortKey(0.1),
+              onTap: onOpenSettings,
+            ),
           ),
         ],
       ),

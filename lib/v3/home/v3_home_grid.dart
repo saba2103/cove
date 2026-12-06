@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../launch/v3_launch_handoff.dart';
 import '../theme/v3_tokens.dart';
 import 'home_widget_registry.dart';
 import 'v3_home_data.dart';
@@ -670,11 +671,14 @@ class _V3HomeGridState extends ConsumerState<V3HomeGrid> {
               child: normalSlot,
             );
           }
-          return Semantics(
-            sortKey: OrdinalSortKey(3.0 + math.max(0, visibleIndex) * 0.01),
-            container: true,
-            explicitChildNodes: true,
-            child: normalSlot,
+          // V3.12e: each widget rises in on its own after a cold open.
+          return V3LaunchRise(
+            child: Semantics(
+              sortKey: OrdinalSortKey(3.0 + math.max(0, visibleIndex) * 0.01),
+              container: true,
+              explicitChildNodes: true,
+              child: normalSlot,
+            ),
           );
         }
 

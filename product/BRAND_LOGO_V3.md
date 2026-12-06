@@ -45,3 +45,21 @@
   - On Android 12 and later, the splash background is burnt and the icon is `drawable/splash_loop.xml`: the white loop as a vector at the launch lockup's scale, centred inside the 192 dp circle.
   - The native window cannot read the v3 flag, so a phone with the flag off also starts on burnt before the v2 splash draws.
 - **Web (PROPOSED, polished in 3.2):** the Flutter launch plays the same. `web/index.html`'s own loading page and `manifest.json` colours (#0B1F1E) are unchanged.
+
+## Launch to Home (V3.12e, 6 Dec 2026)
+
+- **What (change log 10):** the timeline below starts at the end of motion A plus the 0.36 s hold, and replaces V3.12d's 0.38 s fade.
+  - 0 to 0.76 s: the lockup lifts. The loop flies (cubic-bezier .6,0,.2,1) onto the header loop and shrinks to it. The v and e fade over the first 0.26 s.
+  - 0.14 to 0.56 s: the loop goes white to ink (`ease`) and its outline grows to the header's 0.017 em.
+  - 0.10 to 0.60 s: the burnt fades (`ease`).
+  - From 0.50 s: each Home block on screen, top to bottom, rises 18 px and fades in over 0.64 s (cubic-bezier .22,1,.36,1). They start at 0.54 s + i × 70 ms, i capped at 7 (the prototype's 40 ms lead). The bar rises 14 px over 0.56 s after the last block on screen.
+  - 0.76 s: the header loop replaces the flier. The names slide 8 px out from it and fade in (0.46 s), then the photos (+80 ms) and the gear (+120 ms).
+- **Pattern:** a `V3LaunchHandoff` sits above the app (`V3LaunchScope`). Pieces that take part register while the launch plays: `V3LaunchRise` around each Home block, the bar and the Navigator, `V3LaunchPairNames` for the header, and `V3LaunchWelcomeMark` on Welcome. The wrappers are always Opacity and Transform (1 and zero at rest), so the tree never changes shape and a normal visit costs nothing.
+- **Where the flight lands:** on every frame, from the header loop's render box (`getTransformTo(null)`, which includes the text scale). So it lands right at any width and at 200% text.
+- **Modes, decided when the exit begins:**
+  - *flight*: the Home header is on the current route and on screen.
+  - *welcome*: Welcome is current. The burnt fades over 0.5 s (PROPOSED).
+  - *page*: anything else, for example a notification or a link that opened another page, or Home with one member (no loop to land on). The burnt fades over 0.5 s and the page rises 18 px as one.
+  - *still*: Reduce Motion. The still lockup fades over 0.38 s.
+- **Taps and screen readers:** both are blocked until the flight lands (0.76 s), or until the 0.5 s fade ends. Then focus goes to the Home names.
+

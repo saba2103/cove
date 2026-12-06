@@ -40,6 +40,7 @@ import 'features/widgets/cove_slip_widget.dart';
 import 'features/widgets/cove_widget_tick_service.dart';
 import 'firebase_options.dart';
 import 'v3/launch/v3_launch.dart';
+import 'v3/launch/v3_launch_handoff.dart';
 import 'sync/db/app_database.dart';
 import 'sync/key_management/pairing_crypto.dart';
 import 'sync/pending_delete_service.dart';
@@ -305,10 +306,15 @@ class CoveApp extends ConsumerWidget {
         value: CoveTheme.overlayStyleFor(Theme.of(context).brightness),
         // V3.12d: the launch sits above the Navigator and the bar, so it
         // plays once per process and never on a Navigator rebuild.
+        // V3.12e: the exit is the flight into the Home header.
         child: V3LaunchGate(
+          exit: const V3LaunchHomeExit(),
           child: V3NavHost(
             controller: navHost,
-            child: child ?? const SizedBox.shrink(),
+            // A first page that is not Home rises in as one.
+            child: V3LaunchRise.page(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

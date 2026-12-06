@@ -6,6 +6,7 @@ import '../../features/auth/auth_controller.dart';
 import '../../features/backup/drive_backup_controller.dart';
 import '../../features/backup/drive_backup_section.dart';
 import '../../features/home/create_home_screen.dart';
+import '../launch/v3_launch_handoff.dart';
 import '../theme/v3_tokens.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_invite_screen.dart';
@@ -33,56 +34,60 @@ class V3WelcomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canRestore = ref.watch(driveBackupProvider).isSupported;
+    // NO-FRAME: launch to Welcome. V3.12e: a cold open with no home fades
+    // from the launch to here, no flight (PROPOSED).
     return KeyedSubtree(
       key: pageKey,
-      child: V3JoinLayout(
-        picture: V3Art.welcome,
-        title: 'Welcome to Cove',
-        line: 'Money and time, for the two of you. One calm home.',
-        actions: V3JoinButtons(
-          primary: V3Button.primary(
-            key: startKey,
-            label: 'Start our home',
-            onPressed: () => Navigator.of(context).push<void>(
-              CupertinoPageRoute<void>(
-                builder: (_) => CreateHomeScreen(
-                  inviteBuilder: (payload, onDone) =>
-                      V3InviteScreen(payload: payload, onDone: onDone),
+      child: V3LaunchWelcomeMark(
+          child: V3JoinLayout(
+          picture: V3Art.welcome,
+          title: 'Welcome to Cove',
+          line: 'Money and time, for the two of you. One calm home.',
+          actions: V3JoinButtons(
+            primary: V3Button.primary(
+              key: startKey,
+              label: 'Start our home',
+              onPressed: () => Navigator.of(context).push<void>(
+                CupertinoPageRoute<void>(
+                  builder: (_) => CreateHomeScreen(
+                    inviteBuilder: (payload, onDone) =>
+                        V3InviteScreen(payload: payload, onDone: onDone),
+                  ),
                 ),
               ),
             ),
-          ),
-          secondary: V3Button.secondary(
-            key: inviteKey,
-            label: 'I have an invite',
-            onPressed: () => Navigator.of(context).push<void>(
-              CupertinoPageRoute<void>(builder: (_) => const V3JoinScreen()),
+            secondary: V3Button.secondary(
+              key: inviteKey,
+              label: 'I have an invite',
+              onPressed: () => Navigator.of(context).push<void>(
+                CupertinoPageRoute<void>(builder: (_) => const V3JoinScreen()),
+              ),
             ),
           ),
-        ),
-        note:
-            'You add everything yourself. Cove never reads your bank, SMS or email.',
-        // NO-FRAME: Restore and Sign out (kept from the v2 first-open page).
-        footer: [
-          const SizedBox(height: V3Space.lg),
-          if (canRestore)
+          note:
+              'You add everything yourself. Cove never reads your bank, SMS or email.',
+          // NO-FRAME: Restore and Sign out (kept from the v2 first-open page).
+          footer: [
+            const SizedBox(height: V3Space.lg),
+            if (canRestore)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: V3Button.quiet(
+                  key: restoreKey,
+                  label: 'Restore from Google Drive backup',
+                  onPressed: () => DriveBackupSection.runRestoreFlow(context),
+                ),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: V3Button.quiet(
-                key: restoreKey,
-                label: 'Restore from Google Drive backup',
-                onPressed: () => DriveBackupSection.runRestoreFlow(context),
+                key: signOutKey,
+                label: 'Sign out',
+                onPressed: () => ref.read(authProvider.notifier).signOut(),
               ),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: V3Button.quiet(
-              key: signOutKey,
-              label: 'Sign out',
-              onPressed: () => ref.read(authProvider.notifier).signOut(),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_max_width.dart';
 import '../brand/cove_logo.dart';
+import '../launch/v3_launch_handoff.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_icons.dart';
@@ -137,7 +138,11 @@ class _V3NavState extends State<V3Nav> implements V3NavClaim {
     final visible = host == null || host.drawsInRoute(this);
     // Offstage keeps the bar's state, and when shown paints it exactly as
     // before (no extra layer); when hidden it takes no taps and is not read.
-    return Offstage(offstage: !visible, child: bar);
+    return Offstage(
+      offstage: !visible,
+      // V3.12e: after a cold open the bar rises in after Home's widgets.
+      child: V3LaunchRise.nav(child: bar),
+    );
   }
 }
 

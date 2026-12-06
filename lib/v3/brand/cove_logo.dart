@@ -327,11 +327,15 @@ class CovePairNames extends StatelessWidget {
   final TextStyle style;
   final Color loopColor;
 
+  /// V3.12e: marks the loop so the launch can land on it.
+  final GlobalKey? loopBoxKey;
+
   const CovePairNames({
     super.key,
     required this.names,
     required this.style,
     this.loopColor = V3Colors.ink,
+    this.loopBoxKey,
   });
 
   static const double loopHeightEm = 0.72;
@@ -353,14 +357,17 @@ class CovePairNames extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: loopGapEm * size),
               child: _BaselineAtBottom(
-                child: CoveLogo.mark(
-                  key: loopKey,
-                  width: loopHeightEm *
-                      size *
-                      CoveLogoGeometry.markSize.width /
-                      CoveLogoGeometry.markSize.height,
-                  color: loopColor,
-                  outline: loopOutlineEm * size,
+                child: KeyedSubtree(
+                  key: loopBoxKey,
+                  child: CoveLogo.mark(
+                    key: loopKey,
+                    width: loopHeightEm *
+                        size *
+                        CoveLogoGeometry.markSize.width /
+                        CoveLogoGeometry.markSize.height,
+                    color: loopColor,
+                    outline: loopOutlineEm * size,
+                  ),
                 ),
               ),
             ),

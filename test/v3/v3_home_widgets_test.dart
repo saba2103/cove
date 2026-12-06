@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:cove/features/add/add_flow.dart';
 import 'package:cove/features/auth/auth_controller.dart';
+import 'package:cove/features/auth/auth_gate.dart';
 import 'package:cove/features/calendar/calendar_screen.dart';
 import 'package:cove/features/expenses/expense_controller.dart';
 import 'package:cove/features/expenses/expenses_screen.dart';
@@ -25,6 +28,9 @@ import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/brand/cove_logo.dart';
 import 'package:cove/v3/charts/v3_time_strip.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
+import 'package:cove/v3/launch/v3_launch.dart';
+import 'package:cove/v3/launch/v3_launch_handoff.dart';
+import 'package:cove/v3/shell/v3_nav.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -34,11 +40,14 @@ import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
+
+part 'launch_to_home_cases.dart';
 
 class _EnabledV3ShellFlag extends V3ShellFlagNotifier {
   @override
@@ -1237,4 +1246,6 @@ void main() {
       );
     });
   });
+
+  launchToHomeTests();
 }

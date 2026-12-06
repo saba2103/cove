@@ -9,6 +9,7 @@ import '../../features/auth/auth_gate.dart';
 import '../brand/cove_logo.dart';
 import '../shell/v3_shell_flag.dart';
 import '../theme/v3_tokens.dart';
+import 'v3_launch_handoff.dart';
 
 typedef _G = CoveLogoGeometry;
 
@@ -246,10 +247,14 @@ class V3LaunchExitDetails {
   final Widget launch;
   final GlobalKey lockupKey;
 
+  /// V3.12e: the mode, the clock and where the Home header loop is.
+  final V3LaunchHandoff handoff;
+
   const V3LaunchExitDetails({
     required this.progress,
     required this.launch,
     required this.lockupKey,
+    required this.handoff,
   });
 }
 
@@ -259,6 +264,16 @@ abstract class V3LaunchExit {
   const V3LaunchExit();
 
   Duration get duration;
+
+  /// Whether this exit is the V3.12e hand-off: Home's blocks wait hidden
+  /// while the launch plays and rise in with it.
+  bool get choreographed => false;
+
+  /// How long the exit runs in [mode].
+  Duration durationFor(V3LaunchMode mode) => duration;
+
+  /// From when the app takes taps and is read out.
+  Duration interactiveAfter(V3LaunchMode mode) => durationFor(mode);
 
   /// Builds what sits over the app while the exit plays. The app is already
   /// laid out underneath.
@@ -325,31 +340,49 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
   final GlobalKey _lockupKey = GlobalKey(debugLabel: 'v3_launch_lockup');
   AnimationController? _motion;
   AnimationController? _exit;
+  late V3LaunchHandoff _handoff;
+  V3LaunchMode _mode = V3LaunchMode.settled;
   bool _reduceMotion = false;
   bool _done = true;
+  bool _interactive = true;
 
   @override
   void initState() {
     super.initState();
+    _handoff = V3LaunchHandoff.settled();
     if (!V3Launch.enabled) return;
     final first = V3Launch.claim();
     if (!first || !ref.read(v3ShellProvider)) return;
     _done = false;
-    _motion = AnimationController(
+    _interactive = false;
+    _motion =
+        AnimationController(
+          vsync: this,
+          duration: Duration(
+            milliseconds: (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs)
+                .round(),
+          ),
+        )..addStatusListener((s) {
+          if (s == AnimationStatus.completed) _maybeExit();
+        });
+    final exit = AnimationController(
       vsync: this,
-      duration: Duration(
-        milliseconds:
-            (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs).round(),
-      ),
-    )..addStatusListener((s) {
-        if (s == AnimationStatus.completed) _maybeExit();
-      });
-    _exit = AnimationController(vsync: this, duration: widget.exit.duration)
+      duration: widget.exit.duration,
+    );
+    _exit = exit
+      ..addListener(_checkInteractive)
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed && mounted) {
+          _checkInteractive();
+          _handoff.settle();
           setState(() => _done = true);
         }
       });
+    _handoff = V3LaunchHandoff(
+      playing: true,
+      clock: exit,
+      choreographed: widget.exit.choreographed,
+    );
   }
 
   @override
@@ -366,23 +399,51 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
     if (!mounted || exit == null || exit.isAnimating || exit.value > 0) return;
     if (!(_motion?.isCompleted ?? false)) return;
     if (!ref.read(coveAppReadyProvider)) return;
+    final lockup = _lockupKey.currentContext?.findRenderObject();
+    final self = context.findRenderObject();
+    _mode = _handoff.begin(
+      reduceMotion: _reduceMotion,
+      lockup: lockup is RenderBox && lockup.hasSize
+          ? lockup.localToGlobal(Offset.zero) & lockup.size
+          : null,
+      screen: self is RenderBox && self.hasSize
+          ? self.size
+          : MediaQuery.sizeOf(context),
+    );
+    exit.duration = widget.exit.durationFor(_mode);
     exit.forward();
+  }
+
+  void _checkInteractive() {
+    final exit = _exit;
+    if (_interactive || exit == null || !mounted) return;
+    final d = exit.duration ?? Duration.zero;
+    final at = widget.exit.interactiveAfter(_mode);
+    if (exit.value * d.inMicroseconds + 0.5 < at.inMicroseconds &&
+        !exit.isCompleted) {
+      return;
+    }
+    setState(() => _interactive = true);
+    // The screen reader hears the page, from Home's first element.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handoff.landed());
   }
 
   @override
   void dispose() {
     _motion?.dispose();
     _exit?.dispose();
+    _handoff.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     // One stable tree, so the app below keeps its state when the launch goes.
+    final app = ExcludeSemantics(excluding: !_interactive, child: widget.child);
     if (_done) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [ExcludeSemantics(excluding: false, child: widget.child)],
+      return V3LaunchScope(
+        handoff: _handoff,
+        child: Stack(fit: StackFit.expand, children: [app]),
       );
     }
     ref.listen<bool>(coveAppReadyProvider, (_, ready) {
@@ -392,8 +453,8 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
     final launch = AnimatedBuilder(
       animation: motion,
       builder: (context, _) {
-        final ms = motion.value *
-            (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs);
+        final ms =
+            motion.value * (CoveLaunchMotion.totalMs + CoveLaunchMotion.holdMs);
         return V3LaunchPage(
           lockupKey: _lockupKey,
           t: _reduceMotion
@@ -402,28 +463,38 @@ class _V3LaunchGateState extends ConsumerState<V3LaunchGate>
         );
       },
     );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ExcludeSemantics(child: widget.child),
-
-        AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light.copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: V3Colors.burnt,
-          ),
-          child: AbsorbPointer(
-            child: widget.exit.build(
-              context,
-              V3LaunchExitDetails(
-                progress: _exit!,
-                launch: launch,
-                lockupKey: _lockupKey,
+    return V3LaunchScope(
+      handoff: _handoff,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          app,
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: V3Colors.burnt,
+            ),
+            child: IgnorePointer(
+              ignoring: _interactive,
+              child: AbsorbPointer(
+                absorbing: !_interactive,
+                child: ExcludeSemantics(
+                  excluding: _interactive,
+                  child: widget.exit.build(
+                    context,
+                    V3LaunchExitDetails(
+                      progress: _exit!,
+                      launch: launch,
+                      lockupKey: _lockupKey,
+                      handoff: _handoff,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
