@@ -110,6 +110,7 @@ class V3HomeDayOneBody extends ConsumerWidget {
       ),
       // PROPOSED 1 (Phase 12): the invite stays as a line while no partner
       // has joined; Phase 20 moves it to sign-up.
+      // NO-FRAME: Home day one with four steps (the frame has three).
       if (!state.hasPartner)
         V3DayOneStep(
           key: stepInviteKey,

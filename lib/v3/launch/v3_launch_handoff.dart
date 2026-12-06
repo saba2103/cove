@@ -193,6 +193,8 @@ class V3LaunchHandoff extends ChangeNotifier {
     } else if (_welcome.any((w) => w.isCurrent)) {
       _mode = V3LaunchMode.welcome;
     } else {
+      // NO-FRAME: also Home with one member (no loop between the names to
+      // land on), which takes the page path.
       _mode = V3LaunchMode.page;
     }
     if (_mode == V3LaunchMode.flight) {

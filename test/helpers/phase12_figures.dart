@@ -204,8 +204,9 @@ class _Partner extends PartnerProfileNotifier {
       PartnerProfileState(userId: p12Ancy, displayName: 'Ancy');
 }
 
-/// Saba's phone over [db] with the clock pinned at [now].
-Future<ProviderContainer> phase12Container(AppDatabase db, DateTime now) async {
+/// Saba's phone over [db] with the clock pinned at [now], plus [extra].
+Future<ProviderContainer> phase12Container(AppDatabase db, DateTime now,
+    {List<Override> extra = const <Override>[]}) async {
   final keys = _Keys();
   await keys.saveKey(p12Home, _homeKey);
   final crypto = SodiumCryptoService();
@@ -230,6 +231,7 @@ Future<ProviderContainer> phase12Container(AppDatabase db, DateTime now) async {
     authProvider.overrideWith(_Auth.new),
     partnerProfileProvider.overrideWith(_Partner.new),
     homeClockNowProvider.overrideWithValue(now),
+    ...extra,
   ]);
 }
 

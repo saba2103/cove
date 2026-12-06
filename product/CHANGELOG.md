@@ -4,7 +4,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [Unreleased] — toward 3.1.0-alpha.1
+## [3.1.0-alpha.1] — 2026-12-07
+
+### Release Summary — Cove 3.1.0-alpha.1 (`3.1.0-alpha.1+15`, display `v3.1-alpha.1`)
+- **Outcome**:
+  - **The new loop and launch.** Cove's logo is the new loop: on the app icon (white on burnt), between your names in the Home header (SABA ∞ ANCY) and as the Home place in the bottom bar. A cold open shows burnt, the loop draws itself once, then flies into the header while Home rises in. Coming back from the background replays nothing. With Reduce Motion the still logo fades.
+  - **The Welcome wheel.** A fresh install opens on a wheel of what Cove does with money, loans and time. Start and I have an invite work as before.
+  - **Day one with one clear first step.** Every tab's day one is a list of lines with one burnt first step; the rest wait below under THEN, and a done step shows a check and "Done".
+  - **Four more widgets.** Mood, Documents, Routines and Free together, from Add a widget.
+  - **Missed payments as a stack.** One card on top with the others peeking under it. Tap a card to open the payment where it lives (a bill in Bills, marked for a moment; an EMI on its loan; a saving on its goal). Mark as paid clears it and the next rises.
+  - **A Spent widget that reads as an error when you go over:** a red outline, a warning sign, and "₹2.3K over" in words.
+  - **No dots on the photo carousel.** Swipe, auto play and tap to open the gallery stay.
+  - **Still waits for the rest of 3.1:** the one orange +, shared basics, sheets and pickers, who pays, money, time, file sync, documents, joining and the release of 3.1.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.1+15`, `kCoveCurrentAppVersion = '3.1.0-alpha.1'`; About reads `Cove v3.1-alpha.1 (15) · Designed for Two`, Profile `v3.1-alpha.1`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**. Phase 12 adds no migration, no Supabase migration and no change to `notify-partner`.
+  - The real-data check (`test/v3/v3_alpha1_release_data_test.dart`): the lived-in v22 copy draws the new Home with real numbers (Spent over on 28 Nov and under on 20 Dec, a stack holding a bill, an EMI and a saving, the four new widgets) and loses nothing; a fresh database shows day one on all 14 tabs; a fresh install shows Welcome.
+  - Screens built without a design in Phase 12 are collected in `build/reports/V3.12_unframed.md`, and their 393-wide renders come from `test/compare/v3_12m_unframed_render.dart`. Rollout: [`ROLLOUT_V3_1_ALPHA1.md`](./ROLLOUT_V3_1_ALPHA1.md).
 
 ### Added
 - **Phase 12 (`V3.12a`): the alpha label, one error-text colour and three icons (`Dec 6, 2026`)**:

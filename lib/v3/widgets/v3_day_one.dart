@@ -307,6 +307,8 @@ class _V3DayOneRow extends StatelessWidget {
       numberStyle.fontSize!,
     );
     final ring = math.max(_kRing, scaled + V3Space.md);
+    // NO-FRAME: a done step, a green ring with a white check and "Done"
+    // (prototype `.d1-n.done`; no frame shows one).
     final done = step.done;
     return Semantics(
       container: true,
