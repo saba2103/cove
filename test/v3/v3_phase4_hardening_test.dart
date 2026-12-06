@@ -1498,8 +1498,8 @@ void main() {
             'Bills',
             'Every bill, never late',
             'START HERE',
-            'Step 01: Add a monthly bill',
-            'Step 02: Add a subscription',
+            'Step 1 of 2, Add a monthly bill',
+            'Step 2 of 2, Add a subscription',
             'Bills stay out of your spends budget.',
           ], 'Bills, Day one');
 
@@ -1540,8 +1540,8 @@ void main() {
             'Loans',
             'See the day you’re loan-free',
             'START HERE',
-            'Step 01: Add a bank loan',
-            'Step 02: Add a card EMI',
+            'Step 1 of 2, Add a bank loan',
+            'Step 2 of 2, Add a card EMI',
             'No account numbers. Ever.',
           ], 'Loans, Day one');
 

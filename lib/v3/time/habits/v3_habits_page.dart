@@ -1047,14 +1047,12 @@ class _DayOne extends StatelessWidget {
     steps: [
       V3DayOneStep(
         key: V3HabitsPage.emptyAddKey,
-        icon: V3IconKey.flame,
         title: 'Start a habit',
         subtitle: 'A walk, reading, cooking at home.',
         onTap: onAdd,
       ),
       V3DayOneStep(
         key: V3HabitsPage.dayOneWithKey,
-        icon: V3IconKey.user,
         title: withTitle,
         subtitle: 'Keep each other going.',
         onTap: onWith,

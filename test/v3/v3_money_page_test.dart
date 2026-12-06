@@ -859,7 +859,7 @@ void main() {
 
   group('V3MoneyPage — Day-one progressive row hiding & live v2 SQLite flows', () {
     testWidgets(
-        'live SQLite Day-one: Add your income (v3), Add your bills (v3), and Add your loans (v3) each hide their row as data appears and open normal overview when all three exist',
+        'live SQLite Day-one: Add your income (v3), Add your bills (v3), and Add your loans (v3) each show as done as data appears and open normal overview when all three exist',
         (tester) async {
       PendingDeleteService.resetBackgroundIsolateMarkForTest();
       final seed = V3MoneyFixtures.dayOne();
@@ -942,9 +942,11 @@ void main() {
         await tester.tap(find.byKey(V3AddIncomeSheet.saveButtonKey));
         await tester.pumpAndSettle();
 
-        // Income row hides; Bills & Loans rows remain on Day-one.
+        // V3.12h: income shows as done; the button moves to bills.
         expect(find.byKey(V3MoneyPage.dayOneBodyKey), findsOneWidget);
-        expect(find.byKey(V3MoneyPage.dayOneStepKey(1)), findsNothing);
+        expect(find.byKey(V3MoneyPage.dayOneStepKey(1)), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
+        expect(find.text('STEP 2 OF 3', findRichText: true), findsOneWidget);
         expect(find.byKey(V3MoneyPage.dayOneStepKey(2)), findsOneWidget);
         expect(find.byKey(V3MoneyPage.dayOneStepKey(3)), findsOneWidget);
 
@@ -976,10 +978,10 @@ void main() {
         await tester.tap(find.byKey(V3BillSheet.saveButtonKey));
         await tester.pumpAndSettle();
 
-        // Bills row hides; only Loans row remains!
+        // Income and bills done; loans is the button.
         expect(find.byKey(V3MoneyPage.dayOneBodyKey), findsOneWidget);
-        expect(find.byKey(V3MoneyPage.dayOneStepKey(1)), findsNothing);
-        expect(find.byKey(V3MoneyPage.dayOneStepKey(2)), findsNothing);
+        expect(find.text('Done'), findsNWidgets(2));
+        expect(find.text('STEP 3 OF 3', findRichText: true), findsOneWidget);
         expect(find.byKey(V3MoneyPage.dayOneStepKey(3)), findsOneWidget);
 
         // Step 3: Tap "Add your loans" -> save ₹45,000 loan ("Home loan", 24 EMIs, 0 paid, due 10th) via V3LoanSheet (`V3.4h`).

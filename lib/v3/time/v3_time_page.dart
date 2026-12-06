@@ -919,21 +919,18 @@ class V3TimeDayOneBody extends StatelessWidget {
     steps: [
       V3DayOneStep(
         key: V3TimePage.dayOneCardKey(1),
-        icon: V3IconKey.calendar,
         title: 'Add a plan',
         subtitle: 'Dinner, a call, a trip.',
         onTap: onAddPlan,
       ),
       V3DayOneStep(
         key: V3TimePage.dayOneCardKey(2),
-        icon: V3IconKey.repeat,
         title: 'Set up routines',
         subtitle: 'Jobs at home, one owner each.',
         onTap: onAddRoutine,
       ),
       V3DayOneStep(
         key: V3TimePage.dayOneCardKey(3),
-        icon: V3IconKey.flame,
         title: 'Start a habit',
         subtitle: 'Something small, every day.',
         onTap: onStartHabit,

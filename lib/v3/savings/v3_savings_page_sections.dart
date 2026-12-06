@@ -13,7 +13,7 @@ import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../spends/spend_maths.dart' show fullSpendMonthName;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_day_one.dart' show V3DayOnePicture;
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
@@ -2124,127 +2124,29 @@ class V3SavingsDayOneBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const V3DayOnePicture(V3Art.savings),
-        Text(
-          'Watch it grow',
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.navPadding),
-        Text(
-          'Bring in what you have, then the SIPs that keep it going.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pickerSectionTop),
-        Semantics(
-          header: true,
-          child: Text('START HERE', style: _capsStyle),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        _V3DayOneStepCard(
-          key: V3SavingsPage.dayOneStepKey(1),
-          icon: V3IconKey.folder,
-          title: 'Bring in what you have',
-          subtitle: 'Mutual funds, FDs, gold. Totals are enough.',
-          step: '01',
-          onTap: onBringIn,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3DayOneStepCard(
-          key: V3SavingsPage.dayOneStepKey(2),
-          icon: V3IconKey.repeat,
-          title: 'Start a SIP',
-          subtitle: 'Cove marks it saved each month.',
-          step: '02',
-          onTap: onStartSip,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3DayOneStepCard(
-          key: V3SavingsPage.dayOneStepKey(3),
-          icon: V3IconKey.flag,
-          title: 'Set a goal',
-          subtitle: 'A trip, a gift, a safety net.',
-          step: '03',
-          onTap: onSetGoal,
-        ),
-      ],
-    );
-  }
-}
-
-class _V3DayOneStepCard extends StatelessWidget {
-  final V3IconKey icon;
-  final String title;
-  final String subtitle;
-  final String step;
-  final VoidCallback onTap;
-
-  const _V3DayOneStepCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.step,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(1.0);
-    final iconBox = Container(
-      width: V3Size.primaryIcon,
-      height: V3Size.primaryIcon,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.mist,
-        smoothing: V3Radius.smoothing,
+  Widget build(BuildContext context) => V3DayOneBody(
+    picture: V3Art.savings,
+    headline: 'Watch it grow',
+    line: 'Bring in what you have, then the SIPs that keep it going.',
+    steps: [
+      V3DayOneStep(
+        key: V3SavingsPage.dayOneStepKey(1),
+        title: 'Bring in what you have',
+        subtitle: 'Mutual funds, FDs, gold. Totals are enough.',
+        onTap: onBringIn,
       ),
-      child: Center(
-        child: V3Icons.of(
-          icon,
-          size: V3Size.fabIcon,
-          color: V3Colors.ink,
-          excludeFromSemantics: true,
-        ),
+      V3DayOneStep(
+        key: V3SavingsPage.dayOneStepKey(2),
+        title: 'Start a SIP',
+        subtitle: 'Cove marks it saved each month.',
+        onTap: onStartSip,
       ),
-    );
-    final badge = Text(step, style: _monoTick.copyWith(color: V3Colors.midText));
-    final texts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: V3Text.rowTitle.copyWith(color: V3Colors.ink)),
-        const SizedBox(height: V3Space.xxs),
-        Text(subtitle, style: V3Text.small.copyWith(color: V3Colors.graphite)),
-      ],
-    );
-    return V3WidgetCard(
-      padding: const EdgeInsets.all(V3Space.md),
-      semanticLabel: 'Step $step: $title. $subtitle',
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: scale > 1.35
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [iconBox, const Spacer(), badge]),
-                  const SizedBox(height: V3Space.sm),
-                  texts,
-                ],
-              )
-            : Row(
-                children: [
-                  iconBox,
-                  const SizedBox(width: V3Space.cardPadding),
-                  Expanded(child: texts),
-                  const SizedBox(width: V3Space.sm),
-                  badge,
-                ],
-              ),
+      V3DayOneStep(
+        key: V3SavingsPage.dayOneStepKey(3),
+        title: 'Set a goal',
+        subtitle: 'A trip, a gift, a safety net.',
+        onTap: onSetGoal,
       ),
-    );
-  }
+    ],
+  );
 }

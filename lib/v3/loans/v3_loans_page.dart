@@ -1951,14 +1951,12 @@ class V3LoansDayOneBody extends StatelessWidget {
     steps: [
       V3DayOneStep(
         key: V3LoansPage.dayOneStepKey(1),
-        icon: V3IconKey.bank,
         title: 'Add a bank loan',
         subtitle: 'Car, home, personal, education.',
         onTap: onTapAddBankLoan,
       ),
       V3DayOneStep(
         key: V3LoansPage.dayOneStepKey(2),
-        icon: V3IconKey.card,
         title: 'Add a card EMI',
         subtitle: 'Phones, laptops, no-cost EMIs.',
         onTap: onTapAddCardEmi,

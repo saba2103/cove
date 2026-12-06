@@ -27,7 +27,6 @@ import 'v3_add_todo_sheet.dart';
 import 'v3_todo_archived_page.dart';
 import 'v3_todo_sheets.dart';
 
-export '../widgets/v3_day_one.dart' show V3StepCard;
 
 /// Cove v3 **To-do** page (`V3.8c`; Figma `486:33064` General, `486:33108`
 /// Goa packing, `486:36075` day one). It replaces the v2 Lists screen when
@@ -1116,46 +1115,23 @@ class _V3TodoDayOne extends StatelessWidget {
   const _V3TodoDayOne({required this.onAddTodo, required this.onStartList});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => V3DayOneBody(
     key: V3TodoPage.dayOneKey,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const SizedBox(height: V3Space.md),
-      const V3DayOnePicture(V3Art.todo),
-      Semantics(
-        header: true,
-        child: Text(
-          'Nothing to do. Nice.',
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-      ),
-      const SizedBox(height: V3Space.navPadding),
-      Text(
-        'Lists for groceries, packing or the house. Tick things off together.',
-        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-      ),
-      const SizedBox(height: V3Space.pickerSectionTop),
-      Semantics(
-        header: true,
-        child: Text(
-          'START HERE',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-        ),
-      ),
-      const SizedBox(height: V3Space.gridGap),
-      V3StepCard(
+    topGap: V3Space.md,
+    picture: V3Art.todo,
+    headline: 'Nothing to do. Nice.',
+    line: 'Lists for groceries, packing or the house. Tick things off together.',
+    steps: [
+      V3DayOneStep(
         key: V3TodoPage.dayOneStepKey(1),
         title: 'Add a to-do',
         subtitle: 'Type it, press enter. Done.',
-        step: '01',
         onTap: onAddTodo,
       ),
-      const SizedBox(height: V3Space.sheetTopPadding),
-      V3StepCard(
+      V3DayOneStep(
         key: V3TodoPage.dayOneStepKey(2),
         title: 'Start a list',
         subtitle: 'Groceries, Goa packing.',
-        step: '02',
         onTap: onStartList,
       ),
     ],

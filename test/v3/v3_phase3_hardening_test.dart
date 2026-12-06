@@ -458,8 +458,8 @@ void main() {
           );
           expect(find.text('START HERE'), findsOneWidget);
           expect(find.text('Add your income'), findsOneWidget);
-          expect(find.text('Ancy adds hers'), findsOneWidget);
-          expect(find.text('From her phone, once she joins.'), findsOneWidget);
+          // V3.12h (change 06): no partner step.
+          expect(find.text('Ancy adds hers'), findsNothing);
           expect(find.text('Add one-time money'), findsOneWidget);
 
           // 3. Opening V3MonthReportSheet on an empty first month renders ₹0 with

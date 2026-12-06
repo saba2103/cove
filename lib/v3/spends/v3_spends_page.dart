@@ -18,6 +18,7 @@ import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
 import '../income/v3_income_page.dart';
+import '../money/money_providers.dart' show v3FilteredIncomesProvider;
 import '../reports/report_data.dart';
 import '../reports/report_maths.dart';
 import '../reports/report_providers.dart';
@@ -25,7 +26,7 @@ import '../reports/v3_month_report_sheet.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_day_one.dart' show V3DayOnePicture;
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
@@ -555,6 +556,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
             builder: (bodyCtx) => _V3SpendsDayOneBody(
               totals: totals,
               displayDate: displayDate,
+              hasIncome: ref.watch(v3FilteredIncomesProvider).isNotEmpty,
               onTapAddIncome: () => _openAddIncomeStub(bodyCtx),
               onTapSetBudget: () => _openBudgetSetup(bodyCtx),
               onTapAddFirstSpend: () => _openAddFirstSpend(bodyCtx),
@@ -1347,6 +1349,9 @@ class _V3SpendsTabsHeader extends StatelessWidget {
 class _V3SpendsDayOneBody extends StatelessWidget {
   final MonthSpendTotals totals;
   final DateTime displayDate;
+
+  /// Income exists: the first step shows as done (V3.12h).
+  final bool hasIncome;
   final VoidCallback onTapAddIncome;
   final VoidCallback onTapSetBudget;
   final VoidCallback onTapAddFirstSpend;
@@ -1354,6 +1359,7 @@ class _V3SpendsDayOneBody extends StatelessWidget {
   const _V3SpendsDayOneBody({
     required this.totals,
     required this.displayDate,
+    this.hasIncome = false,
     required this.onTapAddIncome,
     required this.onTapSetBudget,
     required this.onTapAddFirstSpend,
@@ -1393,129 +1399,32 @@ class _V3SpendsDayOneBody extends StatelessWidget {
           style: V3Text.secondary.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xl),
-        Semantics(
-          header: true,
-          child: Text(
-            'START HERE',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        _V3DayOneStepCard(
-          key: V3SpendsPage.dayOneStepKey(1),
-          icon: V3PrimaryIconKey.income,
-          title: 'Add your income',
-          subtitle: 'Cove fits the budget to your pay.',
-          stepNumber: '01',
-          onTap: onTapAddIncome,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3DayOneStepCard(
-          key: V3SpendsPage.dayOneStepKey(2),
-          icon: V3PrimaryIconKey.budget,
-          title: 'Set a monthly budget',
-          subtitle: 'Cove turns it into a daily amount.',
-          stepNumber: '02',
-          onTap: onTapSetBudget,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3DayOneStepCard(
-          key: V3SpendsPage.dayOneStepKey(3),
-          icon: V3PrimaryIconKey.spend,
-          title: 'Add your first spend',
-          subtitle: 'How much, who paid. Done.',
-          stepNumber: '03',
-          onTap: onTapAddFirstSpend,
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        Text(
-          'You add everything yourself. Cove never reads your bank, SMS or email.',
-          style: V3Text.small.copyWith(color: V3Colors.midText),
+        V3DayOneSteps(
+          steps: [
+            V3DayOneStep(
+              key: V3SpendsPage.dayOneStepKey(1),
+              title: 'Add your income',
+              subtitle: 'Cove fits the budget to your pay.',
+              done: hasIncome,
+              onTap: onTapAddIncome,
+            ),
+            V3DayOneStep(
+              key: V3SpendsPage.dayOneStepKey(2),
+              title: 'Set a monthly budget',
+              subtitle: 'Cove turns it into a daily amount.',
+              onTap: onTapSetBudget,
+            ),
+            V3DayOneStep(
+              key: V3SpendsPage.dayOneStepKey(3),
+              title: 'Add your first spend',
+              subtitle: 'How much, who paid. Done.',
+              onTap: onTapAddFirstSpend,
+            ),
+          ],
+          note:
+              'You add everything yourself. Cove never reads your bank, SMS or email.',
         ),
       ],
-    );
-  }
-}
-
-class _V3DayOneStepCard extends StatelessWidget {
-  final V3PrimaryIconKey icon;
-  final String title;
-  final String subtitle;
-  final String stepNumber;
-  final VoidCallback onTap;
-
-  const _V3DayOneStepCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.stepNumber,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final iconWidget = V3PrimaryIcon(
-      icon: icon,
-      size: V3Size.primaryIcon,
-      excludeFromSemantics: true,
-    );
-    final stepBadge = Text(
-      stepNumber,
-      style: V3Text.monoSmall.copyWith(
-        color: V3Colors.midText,
-        fontWeight: FontWeight.w400,
-      ),
-    );
-    final textColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.xxs),
-        Text(
-          subtitle,
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-      ],
-    );
-
-    return V3WidgetCard(
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.all(V3Space.md),
-      semanticLabel: 'Step $stepNumber: $title. $subtitle',
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: textScale > 1.65
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      iconWidget,
-                      stepBadge,
-                    ],
-                  ),
-                  const SizedBox(height: V3Space.sm),
-                  textColumn,
-                ],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  iconWidget,
-                  const SizedBox(width: V3Space.cardPadding),
-                  Expanded(child: textColumn),
-                  const SizedBox(width: V3Space.sm),
-                  stepBadge,
-                ],
-              ),
-      ),
     );
   }
 }

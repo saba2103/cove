@@ -495,7 +495,6 @@ class _DayOne extends StatelessWidget {
     steps: [
       V3DayOneStep(
         key: V3RoutinesPage.emptyAddKey,
-        icon: V3IconKey.repeat,
         title: 'Add a routine',
         subtitle: 'Dinner, laundry, the plants.',
         onTap: onAdd,
@@ -503,7 +502,6 @@ class _DayOne extends StatelessWidget {
       // The prototype's step: nothing to hand over yet, so a toast says so.
       V3DayOneStep(
         key: V3RoutinesPage.dayOneHandOverKey,
-        icon: V3IconKey.user,
         title: 'Hand one over',
         subtitle: 'Just tonight, or from now on.',
         onTap: onHandOver,

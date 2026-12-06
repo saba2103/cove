@@ -23,11 +23,10 @@ import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../time/habits/habits_data.dart' show formatDayMonth;
-import '../../widgets/v3_day_one.dart' show V3DayOnePicture;
+import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
 import '../more_files.dart';
 import '../more_writer.dart';
-import '../v3_todo_page.dart' show V3StepCard;
 import 'mood_data.dart';
 import 'mood_files.dart';
 import 'mood_insights.dart';
@@ -1143,48 +1142,26 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
           style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
         ),
       ),
-      body: Column(
+      body: V3DayOneBody(
         key: V3MoodPage.dayOneKey,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: V3Space.md),
-          const V3DayOnePicture(V3Art.mood),
-          Semantics(
-            header: true,
-            child: Text(
-              'How was today?',
-              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.navPadding),
-          Text(
-            'A face, a few words, three good things. Only you two see this.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.pickerSectionTop),
-          Semantics(
-            header: true,
-            child: Text(
-              'START HERE',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            ),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          V3StepCard(
+        topGap: V3Space.md,
+        picture: V3Art.mood,
+        headline: 'How was today?',
+        line: 'A face, a few words, three good things. Only you two see this.',
+        steps: [
+          // Change 35: the first step is "Add today's mood". It opens
+          // today's check-in, as "Check in tonight" did.
+          V3DayOneStep(
             key: V3MoodPage.checkInKey,
-            title: 'Check in tonight',
-            subtitle: 'Takes a minute before bed.',
-            step: '01',
-            icon: V3IconKey.smile,
+            title: 'Add today’s mood',
+            subtitle: 'A face and a few words. It takes a minute.',
             onTap: () => setState(() => _started = true),
           ),
-          const SizedBox(height: V3Space.sheetTopPadding),
-          V3StepCard(
+          V3DayOneStep(
             key: V3MoodPage.reminderKey,
             title: 'Set a reminder',
             subtitle: '9:30 PM works for most.',
-            step: '02',
-            icon: V3IconKey.clock,
+            done: reminder != null,
             onTap: () => unawaited(_setReminder(reminder)),
           ),
         ],

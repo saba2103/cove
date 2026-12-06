@@ -462,8 +462,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Check in tonight'), findsOneWidget);
-      expect(find.text('9:30 PM works for most.'), findsOneWidget);
+      // Change 35: the first step is "Add today’s mood".
+      expect(find.text('Check in tonight'), findsNothing);
+      expect(find.text('Add today’s mood'), findsOneWidget);
+      expect(
+        find.text('A face and a few words. It takes a minute.', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('9:30 PM works for most.', findRichText: true), findsOneWidget);
       await _tap(tester, find.byKey(V3MoodPage.checkInKey));
       expect(find.byKey(V3MoodPage.dayOneKey), findsNothing);
       expect(find.text('Saves as you go'), findsOneWidget);

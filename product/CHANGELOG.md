@@ -71,6 +71,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Tokens: `color.welcomeEdge` #C9561F, `color.welcomeGlow` #FF6924 (decoration only), `shadow.welcomeTile`, and type `welcomeHello` (20 SemiBold), `welcomeFeature` (24 Bold), `welcomeLine` (17 Medium).
     - `V3Art.welcome` is no longer drawn anywhere. The asset stays registered (gallery and illustration tests use it). The Welcome case is gone from the art release walk and the perf benchmarks (desktop and `integration_test`).
     - Tests: `test/v3/v3_welcome_wheel_test.dart` (24). Goldens: `v3_welcome_wheel_{money,loans,time}.393dp`, `v3_welcome_wheel_money.320dp`, and `v3k_join_welcome` redrawn.
+- **Phase 12 (`V3.12h`): day one as lines with one clear first step (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - On every tab's first-day page, under the headline: START HERE with "Step 1 of 3", the first thing to do as one burnt button ("Add your income"), its one line under it, then THEN and the other steps as plain lines with a number in a ring and an arrow. No cards. When a step is done its ring turns green with a tick and it says "Done", and the button moves on to the next step.
+    - Home: Add your income, **Set a monthly budget** (new; opens the same Budget sheet as Spends) and Add your first plan, plus "Invite Ancy" as a line until Ancy joins (then it reads "Four steps, in any order."). Done steps stay on the page, marked done, until Home moves on.
+    - Income has two steps: the "Ancy adds hers" step is gone. Mood starts with **Add today’s mood**. Money and Spends show a done step as done instead of hiding it. Every other tab keeps its steps and words.
+  - *Under the Hood*:
+    - `lib/v3/widgets/v3_day_one.dart`: new `V3DayOneSteps` (the steps block, used on its own by Home and Spends) inside `V3DayOneBody` (now with `note`, `noteKey`, `topGap`, `allSetLabel`, `onAllSet`). `V3DayOneStep` has `done`; `icon` is optional and unused. `V3StepCard` and the six private step cards in Money, Income, Spends, Savings, Accounts and Home are gone; To-do, Mood, Documents, Money, Income, Savings and Accounts now build on `V3DayOneBody`. New keys: `V3DayOneSteps.startHereKey`, `stepCountKey`, `firstButtonKey`, `firstLineKey`, `thenKey`, `allSetKey`, `allSetButtonKey`, `rowKey(i)`, and `V3HomeDayOneBody.stepBudgetKey`. The pages' own step keys stay on the button or the row.
+    - Home: `V3HomeDayOneState.hasBudget` (a budget above 0 this month), `V3Home.onDayOneSetBudget`. The exit rule `showDayOneBody` is unchanged; a budget still counts as a record, so setting one ends Home's day one. Spends' income step is done once an income exists (`v3FilteredIncomesProvider`). Mood's reminder step is done once a reminder is on.
+    - Tests: `test/v3/v3_day_one_steps_test.dart` (15: 1 to 4 steps, done steps, All set, names, targets, 200% at 320 x 568, Home's steps and invite rule, the exit rule, words), plus the Home, Money, Income, Spends, Mood and Accounts tests updated. Goldens: every day-one golden redrawn (see `build/reports/V3.12h.md`), new `v3_home_day_one_first_step.320dp.2x`. Decision note: [`DAY_ONE_V3.md`](./DAY_ONE_V3.md).
 
 ---
 

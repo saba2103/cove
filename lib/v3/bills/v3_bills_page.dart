@@ -500,7 +500,6 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
               steps: [
                 V3DayOneStep(
                   key: V3BillsPage.dayOneStepKey(1),
-                  icon: V3IconKey.doc,
                   title: 'Add a monthly bill',
                   subtitle: 'Rent, the cook, house help, Wi-Fi.',
                   onTap: () => _handleOpenAddBill(
@@ -510,7 +509,6 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
                 ),
                 V3DayOneStep(
                   key: V3BillsPage.dayOneStepKey(2),
-                  icon: V3IconKey.repeat,
                   title: 'Add a subscription',
                   subtitle: 'Netflix, Spotify, the gym.',
                   onTap: () => _handleOpenAddBill(

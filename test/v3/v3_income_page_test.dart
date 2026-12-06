@@ -294,7 +294,7 @@ void main() {
     });
 
     testWidgets(
-        '2. Day one (486:35726): exact copy, 3 START HERE cards with v3 line icons, the income illustration, card 02 non-tappable',
+        '2. Day one (692:48135): exact copy, two steps (no partner step), the income illustration',
         (tester) async {
       final handle = tester.ensureSemantics();
       try {
@@ -326,25 +326,11 @@ void main() {
 
         expect(find.text('Add your income'), findsOneWidget);
         expect(find.text('Fixed salary, or money that varies.'), findsOneWidget);
-        expect(find.text('Ancy adds hers'), findsOneWidget);
-        expect(find.text('From her phone, once she joins.'), findsOneWidget);
-        expect(find.text('Add one-time money'), findsOneWidget);
-        expect(find.text('Freelance, a bonus or rent. Any day.'), findsOneWidget);
-
-        // Card 02 ("Ancy adds hers") is NOT tappable.
-        final step2Card = tester.widget<V3WidgetCard>(
-          find.descendant(
-            of: find.byKey(V3IncomePage.dayOneStepKey(2)),
-            matching: find.byType(V3WidgetCard),
-          ),
-        );
-        expect(step2Card.onTap, isNull);
-        await tester.tap(
-          find.byKey(V3IncomePage.dayOneStepKey(2)),
-          warnIfMissed: false,
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(V3AddIncomeSheet.sheetKey), findsNothing);
+        // V3.12h (change 06): no partner step.
+        expect(find.textContaining('adds hers'), findsNothing);
+        expect(find.text('From her phone, once she joins.'), findsNothing);
+        expect(find.byKey(V3IncomePage.dayOneStepKey(2)), findsNothing);
+        expect(find.text('STEP 1 OF 2'), findsOneWidget);
 
         // Card 01 opens New income in "Every month" mode.
         await tester.tap(find.byKey(V3IncomePage.dayOneStepKey(1)));

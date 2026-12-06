@@ -343,8 +343,8 @@ void main() {
         final order = _readingOrder(tester);
         final heading = _indexWhere(order, (l) => l.startsWith(s.heading!));
         final start = order.indexOf('START HERE');
-        final step1 = _indexWhere(order, (l) => l.startsWith('Step 01: '));
-        final step2 = _indexWhere(order, (l) => l.startsWith('Step 02: '));
+        final step1 = _indexWhere(order, (l) => l.startsWith('Step 1 of '));
+        final step2 = _indexWhere(order, (l) => l.startsWith('Step 2 of '));
         expect(heading, greaterThanOrEqualTo(0), reason: order.join(' | '));
         expect(start, greaterThan(heading), reason: order.join(' | '));
         expect(step1, greaterThan(start), reason: order.join(' | '));
@@ -399,7 +399,7 @@ void main() {
         final handle = tester.ensureSemantics();
         await _pump(tester, s, size: small, textScale: 2.0);
         expect(tester.takeException(), isNull);
-        final step1 = find.bySemanticsLabel(RegExp(r'^Step 01: '));
+        final step1 = find.bySemanticsLabel(RegExp(r'^Step 1 of '));
         expect(step1, findsOneWidget);
         await tester.ensureVisible(step1);
         await tester.pumpAndSettle();

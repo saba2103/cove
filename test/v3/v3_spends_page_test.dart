@@ -219,13 +219,15 @@ void main() {
       expect(find.text('START HERE'), findsOneWidget);
       expect(find.text('Add your income'), findsOneWidget);
       expect(find.text('Cove fits the budget to your pay.'), findsOneWidget);
-      expect(find.text('01'), findsOneWidget);
+      // V3.12h: the first step is the burnt button, the rest are lines.
+      expect(find.text('STEP 1 OF 3', findRichText: true), findsOneWidget);
+      expect(find.text('THEN'), findsOneWidget);
       expect(find.text('Set a monthly budget'), findsOneWidget);
       expect(find.text('Cove turns it into a daily amount.'), findsOneWidget);
-      expect(find.text('02'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
       expect(find.text('Add your first spend'), findsOneWidget);
       expect(find.text('How much, who paid. Done.'), findsOneWidget);
-      expect(find.text('03'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
       expect(
         find.text(
           'You add everything yourself. Cove never reads your bank, SMS or email.',

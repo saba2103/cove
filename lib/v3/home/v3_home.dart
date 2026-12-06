@@ -95,6 +95,7 @@ class V3Home extends ConsumerWidget {
   final VoidCallback? onDayOneAddIncome;
   final VoidCallback? onDayOneInvitePartner;
   final VoidCallback? onDayOneAddPlan;
+  final VoidCallback? onDayOneSetBudget;
   final ScrollController? scrollController;
   final List<HomeWidgetKind>? widgetOrder;
   final bool? isEditingOverride;
@@ -106,6 +107,7 @@ class V3Home extends ConsumerWidget {
     this.onDayOneAddIncome,
     this.onDayOneInvitePartner,
     this.onDayOneAddPlan,
+    this.onDayOneSetBudget,
     this.scrollController,
     this.widgetOrder,
     this.isEditingOverride,
@@ -119,6 +121,7 @@ class V3Home extends ConsumerWidget {
       onDayOneAddIncome: onDayOneAddIncome,
       onDayOneInvitePartner: onDayOneInvitePartner,
       onDayOneAddPlan: onDayOneAddPlan,
+      onDayOneSetBudget: onDayOneSetBudget,
       scrollController: scrollController,
       widgetOrder: widgetOrder,
       isEditingOverride: isEditingOverride,
@@ -135,6 +138,7 @@ class _V3HomeScopeHost extends ConsumerWidget {
   final VoidCallback? onDayOneAddIncome;
   final VoidCallback? onDayOneInvitePartner;
   final VoidCallback? onDayOneAddPlan;
+  final VoidCallback? onDayOneSetBudget;
   final ScrollController? scrollController;
   final List<HomeWidgetKind>? widgetOrder;
   final bool? isEditingOverride;
@@ -145,6 +149,7 @@ class _V3HomeScopeHost extends ConsumerWidget {
     this.onDayOneAddIncome,
     this.onDayOneInvitePartner,
     this.onDayOneAddPlan,
+    this.onDayOneSetBudget,
     this.scrollController,
     this.widgetOrder,
     this.isEditingOverride,
@@ -160,6 +165,7 @@ class _V3HomeScopeHost extends ConsumerWidget {
       onDayOneAddIncome: onDayOneAddIncome,
       onDayOneInvitePartner: onDayOneInvitePartner,
       onDayOneAddPlan: onDayOneAddPlan,
+      onDayOneSetBudget: onDayOneSetBudget,
       scrollController: scrollController,
       widgetOrder: widgetOrder,
       isEditingOverride: isEditingOverride,
@@ -182,6 +188,7 @@ class _V3HomeContent extends ConsumerWidget {
   final VoidCallback? onDayOneAddIncome;
   final VoidCallback? onDayOneInvitePartner;
   final VoidCallback? onDayOneAddPlan;
+  final VoidCallback? onDayOneSetBudget;
   final ScrollController? scrollController;
   final List<HomeWidgetKind>? widgetOrder;
   final bool? isEditingOverride;
@@ -192,6 +199,7 @@ class _V3HomeContent extends ConsumerWidget {
     this.onDayOneAddIncome,
     this.onDayOneInvitePartner,
     this.onDayOneAddPlan,
+    this.onDayOneSetBudget,
     this.scrollController,
     this.widgetOrder,
     this.isEditingOverride,
@@ -383,6 +391,7 @@ class _V3HomeContent extends ConsumerWidget {
                     onAddIncome: onDayOneAddIncome,
                     onInvitePartner: onDayOneInvitePartner,
                     onAddFirstPlan: onDayOneAddPlan,
+                    onSetBudget: onDayOneSetBudget,
                   ),
                 ),
               ],

@@ -9,11 +9,10 @@ import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart' show homeClockNowProvider;
-import '../more/v3_todo_page.dart' show V3StepCard;
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_day_one.dart' show V3DayOnePicture;
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
@@ -323,47 +322,27 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
         // Never breaks inside the word at large text (V3.8l).
         child: V3PageTitleText('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
       ),
-      body: Column(
+      body: V3DayOneBody(
         key: V3DocumentsPage.dayOneKey,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: V3Space.md),
-          const V3DayOnePicture(V3Art.documents),
-          Semantics(
-            header: true,
-            child: Text('Papers, safe and findable', style: V3Text.sheetTitle.copyWith(color: V3Colors.ink)),
-          ),
-          const SizedBox(height: V3Space.navPadding),
-          Text(
-            'IDs, insurance, warranties. Cove reminds you before anything runs out.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.pickerSectionTop),
-          Semantics(
-            header: true,
-            child: Text('START HERE', style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite)),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          V3StepCard(
+        topGap: V3Space.md,
+        picture: V3Art.documents,
+        headline: 'Papers, safe and findable',
+        line: 'IDs, insurance, warranties. Cove reminds you before anything runs out.',
+        note: "Locked with your phone's lock.",
+        steps: [
+          V3DayOneStep(
             key: V3DocumentsPage.dayOneAddKey,
             title: 'Add a paper',
             subtitle: 'Take a photo or pick a file.',
-            step: '01',
-            icon: V3IconKey.doc,
             onTap: () => _openAdd(context),
           ),
-          const SizedBox(height: V3Space.sheetTopPadding),
-          V3StepCard(
+          V3DayOneStep(
             key: V3DocumentsPage.dayOneWhoKey,
             title: 'Pick who sees it',
             subtitle: 'Just you, or both of you.',
-            step: '02',
-            icon: V3IconKey.user,
             // "Who sees it" is part of adding a paper.
             onTap: () => _openAdd(context),
           ),
-          const SizedBox(height: V3Space.lg),
-          Text("Locked with your phone's lock.", style: V3Text.small.copyWith(color: V3Colors.midText)),
         ],
       ),
     );

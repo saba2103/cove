@@ -9,11 +9,9 @@ import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
-import '../../features/profile/partner_profile_controller.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_split_bars.dart';
 import '../home/home_headline.dart';
-import '../home/v3_home_data.dart';
 import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../shell/v3_nav.dart';
@@ -21,7 +19,7 @@ import '../spends/spend_providers.dart';
 import '../spends/v3_budget_setup_sheet.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_day_one.dart' show V3DayOnePicture;
+import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
 import 'v3_give_it_a_job_sheet.dart';
@@ -80,9 +78,8 @@ abstract final class V3DebugIncome {
 ///   `"Change budget"` is the sole action and uses the primary `burnt` pill
 ///   (opening [V3BudgetSetupSheet] from `V3.2k`).
 /// - **Day one (`486:35726`)**: `"Your pay plans the month"`, `"A fixed salary
-///   or money that varies. Cove plans around both."`, `"START HERE"`, and the
-///   three white `r14` cards using v3 line icons (`V3Icons`) under the `140dp`
-///   income illustration (`486:35738`).
+///   or money that varies. Cove plans around both."`, then the shared
+///   [V3DayOneBody] with two steps (V3.12h, Figma 692:48135).
 class V3IncomePage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_income_page');
   static const ValueKey<String> backButtonKey =
@@ -299,16 +296,6 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
     );
   }
 
-  String _resolvePartnerDisplayName() {
-    final header = ref.watch(v3HomeHeaderProvider);
-    final partnerProfile = ref.watch(partnerProfileProvider);
-    final fromHeader = header.partner?.name.trim() ?? '';
-    if (fromHeader.isNotEmpty) return fromHeader;
-    final fromProfile = partnerProfile.displayName.trim();
-    if (fromProfile.isNotEmpty) return fromProfile;
-    return 'Partner';
-  }
-
   @override
   Widget build(BuildContext context) {
     final allIncomes = ref.watch(v3FilteredIncomesProvider);
@@ -342,7 +329,6 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
 
     final Widget scaffold;
     if (isDayOne) {
-      final partnerName = _resolvePartnerDisplayName();
       scaffold = V3Scaffold(
         key: V3IncomePage.pageKey,
         controller: _effectiveScrollController,
@@ -366,7 +352,6 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           explicitChildNodes: true,
           child: Builder(
             builder: (bodyContext) => _V3IncomeDayOneBody(
-              partnerName: partnerName,
               onTapAddMonthly: () => _handleAddIncome(
                 bodyContext,
                 kind: IncomeKind.monthly,
@@ -1145,183 +1130,35 @@ class _V3WhereThePayGoesSection extends StatelessWidget {
   }
 }
 
-/// Day-one empty body for [V3IncomePage] (`Figma 486:35726`): the income
-/// illustration (`486:35738`), then the headline. The frame's isometric row
-/// icons are not on the artwork sheet; the rows keep v3 line icons on mist
-/// plates.
+/// Day-one body for [V3IncomePage] (Figma 692:48135): two steps, no partner
+/// step (changes 06 and 35). The one-time step keeps its old key (`_3`).
 class _V3IncomeDayOneBody extends StatelessWidget {
-  final String partnerName;
   final VoidCallback onTapAddMonthly;
   final VoidCallback onTapAddOneTime;
 
   const _V3IncomeDayOneBody({
-    required this.partnerName,
     required this.onTapAddMonthly,
     required this.onTapAddOneTime,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const V3DayOnePicture(V3Art.income),
-        Text(
-          'Your pay plans the month',
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.navPadding),
-        Text(
-          'A fixed salary or money that varies. Cove plans around both.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pickerSectionTop),
-        Semantics(
-          header: true,
-          child: Text(
-            'START HERE',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        _V3IncomeDayOneStepCard(
-          key: V3IncomePage.dayOneStepKey(1),
-          icon: V3IconKey.money,
-          title: 'Add your income',
-          subtitle: 'Fixed salary, or money that varies.',
-          stepNumber: '01',
-          onTap: onTapAddMonthly,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3IncomeDayOneStepCard(
-          key: V3IncomePage.dayOneStepKey(2),
-          icon: V3IconKey.user,
-          title: '$partnerName adds hers',
-          subtitle: 'From her phone, once she joins.',
-          stepNumber: '02',
-          onTap: null,
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        _V3IncomeDayOneStepCard(
-          key: V3IncomePage.dayOneStepKey(3),
-          icon: V3IconKey.wallet,
-          title: 'Add one-time money',
-          subtitle: 'Freelance, a bonus or rent. Any day.',
-          stepNumber: '03',
-          onTap: onTapAddOneTime,
-        ),
-      ],
-    );
-  }
-}
-
-class _V3IncomeDayOneStepCard extends StatelessWidget {
-  final V3IconKey icon;
-  final String title;
-  final String subtitle;
-  final String stepNumber;
-  final VoidCallback? onTap;
-
-  const _V3IncomeDayOneStepCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.stepNumber,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final iconBox = Container(
-      width: V3Size.primaryIcon,
-      height: V3Size.primaryIcon,
-      decoration: CoveShape.decoration(
-        V3Radius.iconPlate,
-        color: V3Colors.mist,
-        smoothing: V3Radius.smoothing,
+  Widget build(BuildContext context) => V3DayOneBody(
+    picture: V3Art.income,
+    headline: 'Your pay plans the month',
+    line: 'A fixed salary or money that varies. Cove plans around both.',
+    steps: [
+      V3DayOneStep(
+        key: V3IncomePage.dayOneStepKey(1),
+        title: 'Add your income',
+        subtitle: 'Fixed salary, or money that varies.',
+        onTap: onTapAddMonthly,
       ),
-      child: Center(
-        child: V3Icons.of(
-          icon,
-          size: V3Size.fabIcon,
-          color: V3Colors.ink,
-          excludeFromSemantics: true,
-        ),
+      V3DayOneStep(
+        key: V3IncomePage.dayOneStepKey(3),
+        title: 'Add one-time money',
+        subtitle: 'Freelance, a bonus or rent. Any day.',
+        onTap: onTapAddOneTime,
       ),
-    );
-
-    final stepBadge = Text(
-      stepNumber,
-      style: V3Text.monoSmall.copyWith(
-        color: V3Colors.midText,
-        fontWeight: FontWeight.w400,
-      ),
-    );
-
-    final textColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-        ),
-        const SizedBox(height: V3Space.xs),
-        Text(
-          subtitle,
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-      ],
-    );
-
-    final innerContent = textScale > 1.65
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  iconBox,
-                  stepBadge,
-                ],
-              ),
-              const SizedBox(height: V3Space.sm),
-              textColumn,
-            ],
-          )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              iconBox,
-              const SizedBox(width: V3Space.cardPadding),
-              Expanded(child: textColumn),
-              const SizedBox(width: V3Space.sm),
-              stepBadge,
-            ],
-          );
-
-    final spoken = 'Step $stepNumber: $title. $subtitle';
-    if (onTap == null) {
-      return Semantics(
-        container: true,
-        label: spoken,
-        excludeSemantics: true,
-        child: V3WidgetCard(
-          variant: V3CardVariant.paper,
-          padding: const EdgeInsets.all(V3Space.md),
-          child: innerContent,
-        ),
-      );
-    }
-
-    return V3WidgetCard(
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.all(V3Space.md),
-      semanticLabel: spoken,
-      onTap: onTap,
-      child: ExcludeSemantics(child: innerContent),
-    );
-  }
+    ],
+  );
 }

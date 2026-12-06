@@ -928,7 +928,7 @@ void main() {
       });
     });
 
-    testWidgets('Day one Home renders day-one headline, START HERE step cards with v3 line icons, privacy footnote, and the home illustration', (tester) async {
+    testWidgets('Day one Home renders day-one headline, START HERE steps as lines, privacy footnote, and the home illustration', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -951,9 +951,11 @@ void main() {
         expect(find.text('PRIYA'), findsOneWidget);
         expect(find.text('Welcome home, Priya.'), findsOneWidget);
         expect(find.text('Let’s set up money first.'), findsOneWidget);
-        expect(find.text('Three steps, in any order.'), findsOneWidget);
+        // V3.12h: no partner yet, so the invite line makes four steps.
+        expect(find.text('Four steps, in any order.'), findsOneWidget);
         expect(find.text('START HERE'), findsOneWidget);
         expect(find.text('Add your income'), findsOneWidget);
+        expect(find.text('Set a monthly budget'), findsOneWidget);
         expect(find.text('Invite your partner'), findsOneWidget);
         expect(find.text('Add your first plan'), findsOneWidget);
         expect(

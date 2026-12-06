@@ -36,6 +36,7 @@ import 'package:cove/v3/reports/v3_reports.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_day_one.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -897,7 +898,7 @@ void main() {
     );
 
     testWidgets(
-      'Day one Home (486:35617): renders exact copy, opens New income / Pairing QR / Add plan, and drops cards one by one as steps complete',
+      'Day one Home (692:48018): exact copy, opens New income / Budget / Pairing QR / Add plan, done steps stay as done until Home leaves day one',
       (tester) async {
         final dayOneSeed = V3MoneyFixtures.dayOne(
           viewerName: 'Saba',
@@ -917,9 +918,15 @@ void main() {
 
         expect(find.text('Welcome home, Saba.'), findsOneWidget);
         expect(find.text('Let’s set up money first.'), findsOneWidget);
-        expect(find.text('Three steps, in any order.'), findsOneWidget);
+        // V3.12h: income, budget and plan, plus the invite (PROPOSED 1)
+        // while no partner has joined.
+        expect(find.text('Four steps, in any order.'), findsOneWidget);
         expect(find.text('START HERE'), findsOneWidget);
+        expect(find.text('STEP 1 OF 4', findRichText: true), findsOneWidget);
         expect(find.byKey(V3HomeDayOneBody.stepIncomeKey), findsOneWidget);
+        expect(find.byKey(V3HomeDayOneBody.stepBudgetKey), findsOneWidget);
+        expect(find.text('Set a monthly budget'), findsOneWidget);
+        expect(find.text('Cove turns it into a daily amount.'), findsOneWidget);
         expect(find.text('Add your income'), findsOneWidget);
         expect(
           find.text('Salary or freelance. Cove plans around it.'),
@@ -947,14 +954,26 @@ void main() {
         );
         expect(find.byType(V3PrimaryIcon), findsNothing);
 
-        // Tap Card 2 ("Invite Ancy") -> opens the v3 invite page (V3.8k).
+        // The budget step opens the Budget sheet Spends uses.
+        await tester.ensureVisible(find.byKey(V3HomeDayOneBody.stepBudgetKey));
+        await tester.tap(find.byKey(V3HomeDayOneBody.stepBudgetKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsOneWidget);
+        Navigator.of(
+          tester.element(find.byKey(V3BudgetSetupSheet.sheetKey)),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        // The invite line opens the v3 invite page (V3.8k).
+        await tester.ensureVisible(find.byKey(V3HomeDayOneBody.stepInviteKey));
         await tester.tap(find.byKey(V3HomeDayOneBody.stepInviteKey));
         await tester.pumpAndSettle();
         expect(find.byType(V3InviteScreen), findsOneWidget);
         Navigator.of(tester.element(find.byType(V3InviteScreen))).pop();
         await tester.pumpAndSettle();
 
-        // Tap Card 3 ("Add your first plan") -> opens V3AddSheetFrame wrapping AddFlow!
+        // The plan line opens V3AddSheetFrame wrapping AddFlow.
+        await tester.ensureVisible(find.byKey(V3HomeDayOneBody.stepPlanKey));
         await tester.tap(find.byKey(V3HomeDayOneBody.stepPlanKey));
         await tester.pumpAndSettle();
         expect(find.byType(V3AddSheetFrame), findsOneWidget);
@@ -965,7 +984,8 @@ void main() {
         Navigator.of(tester.element(find.byType(V3AddSheetFrame))).pop();
         await tester.pumpAndSettle();
 
-        // Tap Card 1 ("Add your income") -> opens New income -> save ₹3,20,000 -> Card 1 drops!
+        // The burnt button ("Add your income") opens New income -> save.
+        await tester.ensureVisible(find.byKey(V3HomeDayOneBody.stepIncomeKey));
         await tester.tap(find.byKey(V3HomeDayOneBody.stepIncomeKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3AddIncomeSheet.sheetKey), findsOneWidget);
@@ -979,19 +999,29 @@ void main() {
         await tester.tap(find.byKey(V3AddIncomeSheet.saveButtonKey));
         await tester.pumpAndSettle();
 
-        // Step 1 complete: "Add your income" dropped; "Invite Ancy" & "Add your first plan" remain!
-        expect(find.byKey(V3HomeDayOneBody.stepIncomeKey), findsNothing);
+        // Income done: it stays as a done line and the button moves on.
+        expect(find.byKey(V3HomeDayOneBody.stepIncomeKey), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
+        expect(find.text('STEP 2 OF 4', findRichText: true), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(V3DayOneSteps.firstButtonKey),
+            matching: find.text('Set a monthly budget'),
+          ),
+          findsOneWidget,
+        );
         expect(find.byKey(V3HomeDayOneBody.stepInviteKey), findsOneWidget);
         expect(find.byKey(V3HomeDayOneBody.stepPlanKey), findsOneWidget);
 
-        // Step 2 complete: Partner joins (`hasPartnerOverride: true`) -> "Invite Ancy" drops; only "Add your first plan" remains!
+        // Partner joins (`hasPartnerOverride: true`) -> the invite line goes.
         await _pumpTestApp(
           tester,
           now: dayOneSeed.now,
           overrides: harness.overrides(hasPartnerOverride: true),
           home: const V3Home(),
         );
-        expect(find.byKey(V3HomeDayOneBody.stepIncomeKey), findsNothing);
+        expect(find.text('Three steps, in any order.'), findsOneWidget);
+        expect(find.byKey(V3HomeDayOneBody.stepIncomeKey), findsOneWidget);
         expect(find.byKey(V3HomeDayOneBody.stepInviteKey), findsNothing);
         expect(find.byKey(V3HomeDayOneBody.stepPlanKey), findsOneWidget);
 

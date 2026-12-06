@@ -636,16 +636,22 @@ class V3HomeDayOneState {
   final bool hasOtherRecords;
   final String partnerDisplayName;
 
+  /// A monthly budget is set: the "Set a monthly budget" step is done
+  /// (V3.12h). A budget also counts in [hasOtherRecords], so the exit rule
+  /// below is unchanged.
+  final bool hasBudget;
+
   const V3HomeDayOneState({
     required this.hasIncome,
     required this.hasPartner,
     required this.hasPlan,
     required this.hasOtherRecords,
     this.partnerDisplayName = 'Partner',
+    this.hasBudget = false,
   });
 
   /// `true` while the home has no non-onboarding records and at least one of
-  /// the three `START HERE` steps is still incomplete.
+  /// income, partner and plan is still missing (unchanged in V3.12h).
   bool get showDayOneBody =>
       !hasOtherRecords && !(hasIncome && hasPartner && hasPlan);
 
@@ -669,6 +675,7 @@ class V3HomeDayOneState {
           other.hasPartner == hasPartner &&
           other.hasPlan == hasPlan &&
           other.hasOtherRecords == hasOtherRecords &&
+          other.hasBudget == hasBudget &&
           other.partnerDisplayName == partnerDisplayName);
 
   @override
@@ -678,6 +685,7 @@ class V3HomeDayOneState {
         hasPlan,
         hasOtherRecords,
         partnerDisplayName,
+        hasBudget,
       );
 }
 
@@ -1211,13 +1219,14 @@ final v3HomeDayOneStateProvider = Provider<V3HomeDayOneState>((ref) {
           .toList(growable: false);
   final monthlyBudget = ref.watch(v3CurrentMonthBudgetProvider).effectiveTotal;
 
+  final hasBudget = monthlyBudget != null && monthlyBudget > 0;
   final hasOtherRecords = subscriptions.isNotEmpty ||
       expenses.isNotEmpty ||
       habits.isNotEmpty ||
       checkins.isNotEmpty ||
       routineEvents.isNotEmpty ||
       listItems.isNotEmpty ||
-      (monthlyBudget != null && monthlyBudget > 0);
+      hasBudget;
 
   return V3HomeDayOneState(
     hasIncome: incomes.isNotEmpty,
@@ -1225,6 +1234,7 @@ final v3HomeDayOneStateProvider = Provider<V3HomeDayOneState>((ref) {
     hasPlan: calendarEvents.isNotEmpty,
     hasOtherRecords: hasOtherRecords,
     partnerDisplayName: partnerProfile.displayName,
+    hasBudget: hasBudget,
   );
 });
 

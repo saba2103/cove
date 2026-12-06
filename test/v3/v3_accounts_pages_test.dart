@@ -913,13 +913,13 @@ void main() {
           find.text('Cove checks each statement with you.'),
           findsOneWidget,
         );
-        expect(find.text('01'), findsOneWidget);
+        expect(find.text('STEP 1 OF 2', findRichText: true), findsOneWidget);
         expect(find.text('Add a bank account'), findsOneWidget);
         expect(
           find.text('So EMIs and bills find money waiting.'),
           findsOneWidget,
         );
-        expect(find.text('02'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
         expect(
           find.text(
             'Nickname and last 4 only. Cove never connects to your bank.',

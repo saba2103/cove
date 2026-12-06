@@ -640,8 +640,8 @@ void main() {
         _expectInOrder(_traversal(tester), [
           _is(title),
           _is('START HERE'),
-          _starts('Step 01: '),
-          _starts('Step 02: '),
+          _starts('Step 1 of '),
+          _starts('Step 2 of '),
         ]);
       }
       await _pumpSurface(tester, byId('v3_join_welcome'), size: tall);

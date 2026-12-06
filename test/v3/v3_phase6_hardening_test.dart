@@ -362,13 +362,13 @@ void main() {
           'START HERE',
           'Bring in what you have',
           'Mutual funds, FDs, gold. Totals are enough.',
-          '01',
+          'THEN',
+          '2',
           'Start a SIP',
           'Cove marks it saved each month.',
-          '02',
+          '3',
           'Set a goal',
           'A trip, a gift, a safety net.',
-          '03',
         ], 'Day one');
         expect(texts.where((t) => t.contains('₹')), isEmpty,
             reason: 'Day one shows no amounts');

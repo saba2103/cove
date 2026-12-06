@@ -17,6 +17,7 @@ import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
+import 'package:cove/v3/widgets/v3_day_one.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -308,6 +309,40 @@ void main() {
           includePopulatedWidgets: false,
         ),
         clock: Clock.fixed(dayOne.now),
+      );
+    });
+
+    // V3.12h: at 200 percent on 320 x 568 the first step's burnt button is
+    // reachable: scrolled into view, nothing clipped.
+    testWidgets('Home — Day one, first step at 200% on 320 x 568', (tester) async {
+      final dayOne = V3MoneyFixtures.dayOne(
+        viewerName: 'Saba',
+        partnerName: 'Ancy',
+      );
+      await v3ScreenGoldenMatrix(
+        tester,
+        'v3_home_day_one_first_step',
+        V3Shell(
+          selected: V3NavPlace.home,
+          onSelect: (_) {},
+          onAdd: () {},
+          enableAutoReport: false,
+        ),
+        widths: const [Size(320, 568)],
+        textScales: const [2.0],
+        overrides: _buildHomeShellOverrides(
+          dayOne,
+          includePopulatedWidgets: false,
+        ),
+        clock: Clock.fixed(dayOne.now),
+        onCapture: (tester, path, size, scale) async {
+          final button = find.byKey(V3DayOneSteps.firstButtonKey);
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+          expect(tester.getRect(button).right, lessThanOrEqualTo(size.width));
+          await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+        },
       );
     });
   });
