@@ -152,6 +152,10 @@ class V3BillsPage extends ConsumerStatefulWidget {
   final ValueChanged<LocalSubscription>? onOpenBillDetail;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
+  /// Opened from Home's missed stack (`V3.12k`): scroll to this bill and mark
+  /// it for [focusGlowDuration] with a `paper` glow that fades.
+  final String? focusSubscriptionId;
+
   const V3BillsPage({
     super.key,
     this.scrollController,
@@ -161,7 +165,17 @@ class V3BillsPage extends ConsumerStatefulWidget {
     this.onOpenAddBill,
     this.onOpenBillDetail,
     this.onSelectNavPlace,
+    this.focusSubscriptionId,
   });
+
+  static const ValueKey<String> focusGlowKey =
+      ValueKey<String>('v3_bills_focus_glow');
+
+  /// How long the opened bill stays marked (prototype `.row.flash`, 2.4 s).
+  static const Duration focusGlowDuration = Duration(milliseconds: 2400);
+
+  /// Wait for the push to settle before scrolling (prototype: 380 ms).
+  static const Duration focusDelay = Duration(milliseconds: 380);
 
   /// Default route name of a pushed [V3BillsPage], so the "All bills paid"
   /// celebration can tell when the Bills page is already open underneath it.
@@ -175,6 +189,7 @@ class V3BillsPage extends ConsumerStatefulWidget {
     String? routeName,
     bool hasBottomNav = true,
     ValueChanged<V3NavPlace>? onSelectNavPlace,
+    String? focusSubscriptionId,
   }) {
     return Navigator.of(context).push<void>(
       CupertinoPageRoute<void>(
@@ -183,6 +198,7 @@ class V3BillsPage extends ConsumerStatefulWidget {
           monthOverride: monthOverride,
           hasBottomNav: hasBottomNav,
           onSelectNavPlace: onSelectNavPlace,
+          focusSubscriptionId: focusSubscriptionId,
         ),
       ),
     );
@@ -192,8 +208,49 @@ class V3BillsPage extends ConsumerStatefulWidget {
   ConsumerState<V3BillsPage> createState() => _V3BillsPageState();
 }
 
-class _V3BillsPageState extends ConsumerState<V3BillsPage> {
+class _V3BillsPageState extends ConsumerState<V3BillsPage>
+    with SingleTickerProviderStateMixin {
   static const int _kCollapsedPaidGroupLimit = 3;
+
+  final GlobalKey _focusRowKey = GlobalKey();
+  late final AnimationController _focusGlow;
+  Timer? _focusTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusGlow = AnimationController(
+      vsync: this,
+      duration: V3BillsPage.focusGlowDuration,
+    );
+    if (widget.focusSubscriptionId == null) return;
+    if (ref.read(v3SelectedBillsTabProvider) != BillsTabFilter.all) {
+      Future<void>.microtask(() {
+        if (mounted) {
+          ref
+              .read(v3SelectedBillsTabProvider.notifier)
+              .select(BillsTabFilter.all);
+        }
+      });
+    }
+    _focusTimer = Timer(V3BillsPage.focusDelay, _runFocus);
+  }
+
+  void _runFocus() {
+    if (!mounted) return;
+    final rowContext = _focusRowKey.currentContext;
+    if (rowContext == null) return;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    unawaited(
+      Scrollable.ensureVisible(
+        rowContext,
+        alignment: 0.5,
+        duration: reduce ? Duration.zero : V3Motion.sheet,
+        curve: V3Motion.easing,
+      ),
+    );
+    unawaited(_focusGlow.forward(from: 0.0));
+  }
 
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
@@ -205,6 +262,8 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
 
   @override
   void dispose() {
+    _focusTimer?.cancel();
+    _focusGlow.dispose();
     _fallbackScrollController.dispose();
     super.dispose();
   }
@@ -645,6 +704,9 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage> {
                     groups: overview.stillToGoGroups,
                     partnerRole: partnerRole,
                     isPaidSection: false,
+                    focusSubscriptionId: widget.focusSubscriptionId,
+                    focusRowKey: _focusRowKey,
+                    focusGlow: _focusGlow,
                     onTapBill: (sub) => _handleOpenBillDetail(bodyContext, sub),
                   ),
                 ),
@@ -1656,6 +1718,9 @@ class _V3BillsGroupedListSection extends StatelessWidget {
   final bool isPaidSection;
   final Widget? expandButton;
   final ValueChanged<LocalSubscription> onTapBill;
+  final String? focusSubscriptionId;
+  final GlobalKey? focusRowKey;
+  final Animation<double>? focusGlow;
 
   const _V3BillsGroupedListSection({
     super.key,
@@ -1666,7 +1731,30 @@ class _V3BillsGroupedListSection extends StatelessWidget {
     required this.isPaidSection,
     this.expandButton,
     required this.onTapBill,
+    this.focusSubscriptionId,
+    this.focusRowKey,
+    this.focusGlow,
   });
+
+  Widget _row(BillDateGroup group, int iIdx) {
+    final item = group.items[iIdx];
+    final row = _V3BillListRow(
+      key: V3BillsPage.billRowKey(item.subscription.id),
+      item: item,
+      partnerRole: partnerRole,
+      showSeparator: iIdx < group.items.length - 1,
+      onTap: () => onTapBill(item.subscription),
+    );
+    if (focusSubscriptionId == null ||
+        item.subscription.id != focusSubscriptionId ||
+        focusGlow == null) {
+      return row;
+    }
+    return KeyedSubtree(
+      key: focusRowKey,
+      child: _V3BillFocusGlow(animation: focusGlow!, child: row),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1693,18 +1781,54 @@ class _V3BillsGroupedListSection extends StatelessWidget {
             isFirstGroup: gIdx == 0,
           ),
           for (var iIdx = 0; iIdx < groups[gIdx].items.length; iIdx++)
-            _V3BillListRow(
-              key: V3BillsPage.billRowKey(
-                groups[gIdx].items[iIdx].subscription.id,
-              ),
-              item: groups[gIdx].items[iIdx],
-              partnerRole: partnerRole,
-              showSeparator: iIdx < groups[gIdx].items.length - 1,
-              onTap: () => onTapBill(groups[gIdx].items[iIdx].subscription),
-            ),
+            _row(groups[gIdx], iIdx),
         ],
         ?expandButton,
       ],
+    );
+  }
+}
+
+/// The bill opened from Home's missed stack: a `paper` glow (8 dp past the
+/// row on each side) held for 60% of [V3BillsPage.focusGlowDuration], then faded out
+/// (prototype `.row.flash`). Reduce Motion holds it, then drops it.
+// NO-FRAME: Bills opened on a missed bill with the glow (692:20199 shows the
+// bill sheet instead); built from the prototype's `.row.flash`.
+class _V3BillFocusGlow extends StatelessWidget {
+  final Animation<double> animation;
+  final Widget child;
+
+  const _V3BillFocusGlow({required this.animation, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final v = animation.value;
+        if (v <= 0.0 || v >= 1.0) return child!;
+        final alpha = reduce || v <= 0.6 ? 1.0 : 1.0 - (v - 0.6) / 0.4;
+        // Drawn behind the row and 8 dp past it on each side only, so the
+        // day label above stays readable.
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              key: V3BillsPage.focusGlowKey,
+              top: 0.0,
+              bottom: 0.0,
+              left: -V3Space.sm,
+              right: -V3Space.sm,
+              child: ColoredBox(
+                color: V3Colors.paper.withValues(alpha: alpha),
+              ),
+            ),
+            child!,
+          ],
+        );
+      },
     );
   }
 }

@@ -51,6 +51,8 @@ import 'package:cove/v3/money/money_providers.dart';
 import 'package:cove/v3/reports/report_providers.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:cove/v3/savings/saving_maths.dart' show V3ComingUpSipItem;
+import 'package:cove/v3/savings/saving_providers.dart' show v3MissedSavingItemsProvider;
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
@@ -1067,11 +1069,16 @@ void main() {
           final baseFix = acctFix.base;
 
           await withClock(Clock.fixed(acctFix.now), () async {
+            // V3.12k: the headline counts missed savings too. The two
+            // fixtures carry different saving rows, so hold missed savings
+            // at none; this test is about bills, loans and spends.
+            final noMissedSavings = v3MissedSavingItemsProvider
+                .overrideWithValue(const <V3ComingUpSipItem>[]);
             final cPhase4 = ProviderContainer(
-              overrides: baseFix.providerOverrides(),
+              overrides: [...baseFix.providerOverrides(), noMissedSavings],
             );
             final cPhase5 = ProviderContainer(
-              overrides: acctFix.providerOverrides(),
+              overrides: [...acctFix.providerOverrides(), noMissedSavings],
             );
             addTearDown(cPhase4.dispose);
             addTearDown(cPhase5.dispose);

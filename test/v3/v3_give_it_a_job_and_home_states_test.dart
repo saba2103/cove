@@ -30,6 +30,7 @@ import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/charts/v3_tick_bar.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/widgets/missed_stack.dart';
 import 'package:cove/v3/income/v3_income.dart';
 import 'package:cove/v3/money/v3_money.dart';
 import 'package:cove/v3/reports/v3_reports.dart';
@@ -746,7 +747,7 @@ void main() {
           ),
           home: const V3Home(),
         );
-        expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
+        expect(find.byKey(V3MissedStack.topCardKey), findsOneWidget);
         expect(find.byKey(V3MonthReportReadyCard.cardKey), findsNothing);
         expect(find.byKey(V3PaydayGiveItAJobCard.cardKey), findsNothing);
         expect(find.text('One EMI slipped by.'), findsOneWidget);
@@ -772,7 +773,7 @@ void main() {
         );
         expect(find.text('Payday! A fresh month.'), findsOneWidget);
         expect(find.text('Plan it together today.'), findsOneWidget);
-        expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+        expect(find.byKey(V3MissedStack.topCardKey), findsNothing);
         expect(find.byKey(V3MonthReportReadyCard.cardKey), findsOneWidget);
         expect(find.byKey(V3PaydayGiveItAJobCard.cardKey), findsNothing);
         expect(find.text('October report is ready'), findsOneWidget);

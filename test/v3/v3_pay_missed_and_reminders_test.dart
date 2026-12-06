@@ -28,6 +28,8 @@ import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/widgets/missed_stack.dart';
+import 'package:cove/v3/home/v3_home_missed_stack_data.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -423,13 +425,13 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
+          expect(find.byKey(V3MissedStack.topCardKey), findsOneWidget);
           expect(
             find.text('Missed ₹25,201 for Wedding loan', findRichText: true),
             findsOneWidget,
           );
 
-          await tester.tap(find.byKey(V3MissedPaymentCard.markPaidButtonKey));
+          await tester.tap(find.byKey(V3MissedStack.primaryButtonKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 
@@ -437,7 +439,7 @@ void main() {
           await tester.tap(find.byKey(V3DidYouPaySheet.notYetButtonKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsNothing);
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
+          expect(find.byKey(V3MissedStack.topCardKey), findsOneWidget);
           expect(sink.scheduled, hasLength(1));
           expect(
             sink.scheduled.single.scheduledAt,
@@ -449,24 +451,28 @@ void main() {
           );
 
           // Re-open and tap "Not yet" a second time + tap "Remind me tonight" on card -> still scheduled ONCE!
-          await tester.tap(find.byKey(V3MissedPaymentCard.markPaidButtonKey));
+          await tester.tap(find.byKey(V3MissedStack.primaryButtonKey));
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(V3DidYouPaySheet.notYetButtonKey));
           await tester.pumpAndSettle();
           await tester
-              .tap(find.byKey(V3MissedPaymentCard.remindTonightButtonKey));
+              .tap(find.byKey(V3MissedStack.secondaryButtonKey));
           await tester.pumpAndSettle();
           expect(sink.scheduled, hasLength(1));
 
           // --- B. HOME MISSED CARD -> "Yes, I paid it" (rapid double-tap marks strictly once) + Undo ---
-          await tester.tap(find.byKey(V3MissedPaymentCard.markPaidButtonKey));
+          await tester.tap(find.byKey(V3MissedStack.primaryButtonKey));
           await tester.pumpAndSettle();
           final yesFinder = find.byKey(V3DidYouPaySheet.yesButtonKey);
           await tester.tap(yesFinder);
           await tester.tap(yesFinder, warnIfMissed: false);
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+          // V3.12k: the EMI's card clears; the seed's missed savings stay.
+          expect(
+            find.text('Missed ₹25,201 for Wedding loan', findRichText: true),
+            findsNothing,
+          );
           expect(find.textContaining('Saved.'), findsOneWidget);
           final e1PayAfterHome = await db.getCommitmentPayments('e1');
           expect(
@@ -492,7 +498,14 @@ void main() {
           await tester.tap(find.text('Undo'));
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
+          expect(find.byKey(V3MissedStack.topCardKey), findsOneWidget);
+          expect(
+            container
+                .read(v3HomeMissedStackProvider)
+                .where((i) => i.kind == V3MissedStackKind.emi)
+                .map((i) => i.subscription!.id),
+            <String>['e1'],
+          );
           final e1PayAfterUndo = await db.getCommitmentPayments('e1');
           expect(
             e1PayAfterUndo.where((p) => p.dueOn == '2026-10-25'),
@@ -699,7 +712,7 @@ void main() {
             seed: seed,
           );
 
-          // 1. On Home: shows oldest missed by-you item (`Car insurance`, 20 Oct) + `· +1 more`
+          // 1. On Home: a stack of the two missed by-you items (`Wedding loan`, then `Car insurance`)
           // (`Wedding loan`, 25 Oct); excludes `Studio subscription` (`ancy`) and `Auto broadband` (`auto`)!
           await tester.pumpWidget(
             _buildTestApp(
@@ -709,16 +722,26 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          // V3.12k: a stack, the EMI on top, Car insurance under it.
           expect(
-            find.text(
-              'Missed ₹3,600 for Car insurance · +1 more',
-              findRichText: true,
-            ),
+            find.text('Missed ₹25,201 for Wedding loan', findRichText: true),
+            findsOneWidget,
+          );
+          expect(find.byKey(V3MissedStack.peek1Key), findsOneWidget);
+          // Bills come last in the stack (after the seed's missed savings).
+          final carInsurance =
+              find.text('Missed ₹3,600 for Car insurance', findRichText: true);
+          for (var k = 0; k < 8 && carInsurance.evaluate().isEmpty; k++) {
+            await tester.tap(find.byKey(V3MissedStack.peekHitKey));
+            await tester.pumpAndSettle();
+          }
+          expect(
+            find.text('Missed ₹3,600 for Car insurance', findRichText: true),
             findsOneWidget,
           );
           expect(
             find.text(
-              'Due Tue 20 Oct. Pay it today, then mark it paid.',
+              'Due Tue 20 Oct. Pay it, then mark it paid.',
               findRichText: true,
             ),
             findsOneWidget,
@@ -944,7 +967,7 @@ void main() {
           // 1. Both due auto items were backdated paid & single toast "Marked 2 as paid · Undo" shown:
           expect(find.text('Marked 2 as paid'), findsOneWidget);
           expect(find.text('Undo'), findsOneWidget);
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+          expect(find.byKey(V3MissedStack.topCardKey), findsNothing);
 
           final elecPaid =
               await db.getCommitmentPaymentByDueOn('auto_elec', '2026-10-18');

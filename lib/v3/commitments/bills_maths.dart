@@ -926,9 +926,12 @@ class BillDateGroup {
   String get dateCapsPrefix =>
       '$dayOfMonth ${shortSpendMonthName(date.month).toUpperCase()}';
 
-  /// Trailing status word (`'PAID'`, `'TODAY'`, `'TOMORROW'`, or `null`).
+  /// Trailing status word (`'PAID'`, `'MISSED'`, `'TODAY'`, `'TOMORROW'`, or
+  /// `null`). A by-you bill past its day and not marked paid reads
+  /// `'20 OCT · MISSED'` (`V3.12k`, prototype `wave1.js` day label).
   String? get statusCapsSuffix {
     if (isPaidGroup) return 'PAID';
+    if (items.any((i) => i.isMissed)) return 'MISSED';
     if (daysFromToday == 0) return 'TODAY';
     if (daysFromToday == 1) return 'TOMORROW';
     return null;

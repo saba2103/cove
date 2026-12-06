@@ -24,6 +24,8 @@ import '../reports/report_maths.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
+import '../savings/saving_providers.dart' show v3MissedSavingItemsProvider;
+import 'v3_home_missed_stack_data.dart' show oneMissedSavingPerSip;
 import '../time/free_together.dart';
 import '../time/time_occurrences.dart';
 import '../time/time_page_providers.dart' show v3TimeSourcesProvider;
@@ -102,6 +104,10 @@ class HomeSignals {
   /// strictly before today and not marked paid.
   final int slippedPaymentCount;
 
+  /// By-you savings whose day passed with no put in, skip or tick (`V3.12k`:
+  /// Home's missed stack holds them too, so the headline counts them).
+  final int slippedSavingCount;
+
   /// Day of the month (`1..28`) on which a new budget cycle starts.
   final int monthStartDay;
 
@@ -151,6 +157,7 @@ class HomeSignals {
   const HomeSignals({
     this.slippedEmiCount = 0,
     this.slippedPaymentCount = 0,
+    this.slippedSavingCount = 0,
     this.monthStartDay = kDefaultMonthStartDay,
     this.monthlyBudget,
     this.monthlySpent = 0.0,
@@ -167,7 +174,8 @@ class HomeSignals {
     this.noJobYetAmount,
   });
 
-  int get totalSlippedCount => slippedEmiCount + slippedPaymentCount;
+  int get totalSlippedCount =>
+      slippedEmiCount + slippedPaymentCount + slippedSavingCount;
 
   int get totalDailyHabitCount =>
       remainingDailyHabitNames.length + completedDailyHabitCount;
@@ -231,6 +239,7 @@ class HomeSignals {
     CommitmentWhoPays? viewerCommitmentRole,
     bool onlyMissedWhenPayableByViewer = false,
     String? homeCreatorId,
+    int missedSavingCount = 0,
     List<LocalExpense> expenses = const <LocalExpense>[],
     List<LocalHabit> habits = const <LocalHabit>[],
     List<LocalHabitCheckin> habitCheckins = const <LocalHabitCheckin>[],
@@ -397,6 +406,7 @@ class HomeSignals {
     return HomeSignals(
       slippedEmiCount: slippedEmis,
       slippedPaymentCount: slippedPayments,
+      slippedSavingCount: missedSavingCount,
       monthStartDay: safeStartDay,
       monthlyBudget: monthlyBudget,
       monthlySpent: spentThisCycle,
@@ -418,6 +428,7 @@ class HomeSignals {
       other is HomeSignals &&
           slippedEmiCount == other.slippedEmiCount &&
           slippedPaymentCount == other.slippedPaymentCount &&
+          slippedSavingCount == other.slippedSavingCount &&
           monthStartDay == other.monthStartDay &&
           monthlyBudget == other.monthlyBudget &&
           monthlySpent == other.monthlySpent &&
@@ -440,6 +451,7 @@ class HomeSignals {
   int get hashCode => Object.hash(
         slippedEmiCount,
         slippedPaymentCount,
+        slippedSavingCount,
         monthStartDay,
         monthlyBudget,
         monthlySpent,
@@ -484,17 +496,19 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
   // 1. A payment slipped.
   final totalSlipped = s.totalSlippedCount;
   if (totalSlipped > 0) {
-    final String line1;
+    // V3.12k: one names what slipped; two or more count "payments".
     if (totalSlipped == 1) {
-      line1 = s.slippedEmiCount == 1
+      final line1 = s.slippedEmiCount == 1
           ? HomeHeadlineCopy.oneEmiSlippedLine1
-          : HomeHeadlineCopy.onePaymentSlippedLine1;
-    } else if (s.slippedPaymentCount == 0) {
-      line1 = HomeHeadlineCopy.manyEmisSlippedLine1(totalSlipped);
-    } else {
-      line1 = HomeHeadlineCopy.manyPaymentsSlippedLine1(totalSlipped);
+          : s.slippedSavingCount == 1
+              ? HomeHeadlineCopy.oneSavingSlippedLine1
+              : HomeHeadlineCopy.oneBillSlippedLine1;
+      return (line1, HomeHeadlineCopy.paymentSlippedLine2);
     }
-    return (line1, HomeHeadlineCopy.paymentSlippedLine2);
+    return (
+      HomeHeadlineCopy.manyPaymentsSlippedLine1(totalSlipped),
+      HomeHeadlineCopy.paymentsSlippedLine2,
+    );
   }
 
   // 2. Day one (beats payday and over budget: with no records there is nothing to plan).
@@ -818,6 +832,8 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
     viewerCommitmentRole: viewerCommitmentRole,
     onlyMissedWhenPayableByViewer: true,
     homeCreatorId: homeCreatorId,
+    missedSavingCount:
+        oneMissedSavingPerSip(ref.watch(v3MissedSavingItemsProvider)).length,
     expenses: expenses,
     habits: habits,
     habitCheckins: checkins,

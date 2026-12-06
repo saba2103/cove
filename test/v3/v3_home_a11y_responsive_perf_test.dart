@@ -1229,9 +1229,9 @@ void main() {
 
             final headlineIdx = indexMatching('One EMI slipped by. Sort it today.');
             final stateCardIdx = indexMatching(
-              'Missed ₹25,201 for Wedding loan.',
+              'Missed payment, Wedding loan EMI, ₹25,201',
             );
-            final stateMarkBtnIdx = indexMatching('Mark Wedding loan paid');
+            final stateMarkBtnIdx = indexMatching('Mark it paid, Wedding loan');
             final habitIdx = indexMatching('Habit: Read before bed');
             final loanFreeIdx = indexMatching('Loan-free in ');
             final photoIdx = indexMatching('Photo of the two of you on Home.');

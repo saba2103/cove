@@ -139,7 +139,7 @@ class V3MissedPaymentCard extends ConsumerWidget {
                             width: V3Size.avatarSmall,
                             height: V3Size.avatarSmall,
                             child: CustomPaint(
-                              painter: _DashedBurntCirclePainter(),
+                              painter: V3DashedBurntCirclePainter(),
                             ),
                           ),
                         ),
@@ -265,8 +265,8 @@ class V3MissedPaymentCard extends ConsumerWidget {
   }
 }
 
-class _DashedBurntCirclePainter extends CustomPainter {
-  const _DashedBurntCirclePainter();
+class V3DashedBurntCirclePainter extends CustomPainter {
+  const V3DashedBurntCirclePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -299,5 +299,5 @@ class _DashedBurntCirclePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DashedBurntCirclePainter oldDelegate) => false;
+  bool shouldRepaint(covariant V3DashedBurntCirclePainter oldDelegate) => false;
 }

@@ -7,14 +7,16 @@ abstract final class HomeHeadlineCopy {
   // --- 1. When a payment slipped ---
 
   static const String oneEmiSlippedLine1 = 'One EMI slipped by.';
-  static const String onePaymentSlippedLine1 = 'One payment slipped by.';
+  static const String oneSavingSlippedLine1 = 'One saving slipped by.';
+  static const String oneBillSlippedLine1 = 'One bill slipped by.';
   static const String paymentSlippedLine2 = 'Sort it today.';
 
-  static String manyEmisSlippedLine1(int count) =>
-      '${countWord(count)} EMIs slipped by.';
-
+  // NO-FRAME: "Two payments slipped by." has no frame (PROPOSED).
+  /// Two or more (`V3.12k`). "Two payments slipped by." is PROPOSED (no
+  /// frame for two); three is `692:12915`.
   static String manyPaymentsSlippedLine1(int count) =>
       '${countWord(count)} payments slipped by.';
+  static const String paymentsSlippedLine2 = 'Sort them today.';
 
   // --- 2. The 1st of the month ---
 

@@ -25,6 +25,7 @@ import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/widgets/missed_stack.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show Value;
@@ -658,8 +659,8 @@ void main() {
           // Rule 1 headline + pinned missed-payment card above the widget grid.
           expect(find.text('One EMI slipped by.'), findsOneWidget);
           expect(find.text('Sort it today.'), findsOneWidget);
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
-          expect(find.byKey(V3MissedPaymentCard.dashedCircleKey), findsOneWidget);
+          expect(find.byKey(V3MissedStack.topCardKey), findsOneWidget);
+          expect(find.byKey(V3MissedStack.chevronKey), findsOneWidget);
           expect(
             find.text('Missed ₹25,201 for Wedding loan', findRichText: true),
             findsOneWidget,
@@ -673,16 +674,16 @@ void main() {
           );
 
           final cardRect =
-              tester.getRect(find.byKey(V3MissedPaymentCard.cardKey));
+              tester.getRect(find.byKey(V3MissedStack.topCardKey));
           final spentRect = tester.getRect(
             find.byKey(V3HomeGrid.slotKey(HomeWidgetKind.spent)),
           );
           expect(cardRect.bottom, lessThan(spentRect.top));
 
           // Accessible >= 48x48dp tap targets on both buttons.
-          final markBtn = find.byKey(V3MissedPaymentCard.markPaidButtonKey);
+          final markBtn = find.byKey(V3MissedStack.primaryButtonKey);
           final remindBtn =
-              find.byKey(V3MissedPaymentCard.remindTonightButtonKey);
+              find.byKey(V3MissedStack.secondaryButtonKey);
           expect(tester.getSize(markBtn).height, greaterThanOrEqualTo(48.0));
           expect(tester.getSize(remindBtn).height, greaterThanOrEqualTo(48.0));
 
@@ -707,7 +708,7 @@ void main() {
 
           expect(commitCtrl.markedIds, equals(<String>['emi_wedding']));
           expect(subCtrl.renewedIds, isEmpty);
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+          expect(find.byKey(V3MissedStack.topCardKey), findsNothing);
           expect(find.textContaining('Saved.'), findsOneWidget);
           expect(find.text('Undo'), findsOneWidget);
 
@@ -716,14 +717,14 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(commitCtrl.undoCount, equals(1));
-          expect(find.byKey(V3MissedPaymentCard.cardKey), findsOneWidget);
+          expect(find.byKey(V3MissedStack.topCardKey), findsOneWidget);
         });
       } finally {
         semanticsHandle.dispose();
       }
     });
 
-    testWidgets('shows oldest missed item plus count when several payments slipped, and hides card in Edit mode', (tester) async {
+    testWidgets('stacks several slipped payments (V3.12k), and hides the card in Edit mode', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -764,16 +765,24 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // V3.12k: a stack, EMIs first; the others peek out under it.
+        expect(find.text('Three payments slipped by.'), findsOneWidget);
+        expect(find.text('Sort them today.'), findsOneWidget);
         expect(
-          find.text(
-            'Missed ₹3,600 for Car insurance · +2 more',
-            findRichText: true,
-          ),
+          find.text('Missed ₹25,201 for Wedding loan', findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.byKey(V3MissedStack.peek1Key), findsOneWidget);
+        expect(find.byKey(V3MissedStack.peek2Key), findsOneWidget);
+        await tester.tap(find.byKey(V3MissedStack.peekHitKey));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Missed ₹3,600 for Car insurance', findRichText: true),
           findsOneWidget,
         );
         expect(
           find.text(
-            'Due Tue 20 Oct. Pay it today, then mark it paid.',
+            'Due Tue 20 Oct. Pay it, then mark it paid.',
             findRichText: true,
           ),
           findsOneWidget,
@@ -795,7 +804,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+        expect(find.byKey(V3MissedStack.topCardKey), findsNothing);
       });
     });
   });
@@ -967,7 +976,7 @@ void main() {
 
         // No widget grid, no state cards.
         expect(find.byKey(V3SpentWidget.cardKey), findsNothing);
-        expect(find.byKey(V3MissedPaymentCard.cardKey), findsNothing);
+        expect(find.byKey(V3MissedStack.topCardKey), findsNothing);
         // V3.9b: the Day one picture is the home illustration.
         expect(
           find.byWidgetPredicate((w) => w is V3Illustration && w.name == V3Art.home),

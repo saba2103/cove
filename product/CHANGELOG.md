@@ -103,6 +103,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Widgets: `widgets/routines_widget.dart`, `widgets/free_together_widget.dart`. `V3HomeSmallWidget.trailing` replaces the icon with the owner's photo. Both kinds are now available in the registry and `v3HomeWidgetAvailableProvider`.
     - Loading, no-data and none-left states use the prototype's or the app's nearest words, marked PROPOSED and NO-FRAME (see `build/reports/V3.12j.md`).
     - Tests: `test/v3/v3_home_routines_free_widgets_test.dart` (30), a V3.12j add, move and remove group in `test/v3/v3_home_edit_test.dart`, and the V3.12i expectations updated for the two new kinds. Goldens: `v3_routines_widget_*` and `v3_free_together_widget_*` at 171, and `v3_home_four_new_widgets` at 393 and 320.
+- **Phase 12 (`V3.12k`): missed payments as a stack that opens the payment (`Dec 6, 2026`)**:
+  - *Outcome*:
+    - When more than one payment has slipped, Home shows one card on top with the others peeking out under it, instead of "+2 more". Tap the edge underneath to bring the next one up. Paying one clears its card and the next rises; paying the last clears the card.
+    - Missed savings join the same stack. Before, a missed saving waited until the missed bills and EMIs were sorted.
+    - Tap a card to go to the payment: a bill opens Bills, scrolled to it and lit up for a moment under "20 OCT · MISSED"; an EMI opens its loan; a saving opens its goal. Back brings you to Home with the same card on top.
+    - The headline counts them: "Three payments slipped by. Sort them today.", or for one, "One EMI / saving / bill slipped by. Sort it today." Two reads "Two payments slipped by." (PROPOSED).
+    - A bill's card has Mark as paid only for now (Skip this month comes in Phase 16). An EMI keeps Mark it paid and Remind me tonight, and a saving keeps Put it in and Skip this month.
+    - On Bills, a by-you bill past its day now reads "MISSED" in its day label. The Bills, Loans and Savings pages keep their own missed cards.
+  - *Under the Hood*:
+    - `lib/v3/home/v3_home_missed_stack_data.dart`: `V3MissedStackItem`, `buildV3MissedStackItems` (EMIs, then savings, then bills, oldest first), `oneMissedSavingPerSip` (one card per SIP, its oldest instalment, like commitments), `v3HomeMissedStackProvider` (same evaluator and inputs as before).
+    - `lib/v3/home/widgets/missed_stack.dart` `V3MissedStack`: peeks 9 down at 95% and 18 down at 90% with 70% opacity, at most three layers. The top drops in 160 ms and the next rises in 260 ms; Reduce Motion uses a 150 ms cross-fade. The edge hit area is 46 tall. A screen reader hears one stop per card ("Missed payment 1 of 3, Wedding loan EMI, ₹25,201"), with "Show next missed payment" as an action. `V3HomeStateCardSlot` shows it for both missed kinds. `V3MissedPaymentCard` is unchanged (Bills only); its painter is public as `V3DashedBurntCirclePainter`.
+    - `HomeSignals.slippedSavingCount` and new headline copy (`oneSavingSlippedLine1`, `oneBillSlippedLine1`, `paymentsSlippedLine2`); the "N EMIs slipped by." form is gone.
+    - `V3BillsPage(focusSubscriptionId:)` with `focusDelay` 380 ms and `focusGlowDuration` 2.4 s: it scrolls to the row with `ensureVisible` and shows a `paper` glow 8 dp past each side, held for 60% of the time, then faded. `BillDateGroup.statusCapsSuffix` returns `MISSED`.
+    - Tests: `test/v3/v3_home_missed_stack_test.dart` (21). Updated: the headline table, the Home state-card, a11y, savings-on-Home, nudge-order and pay-missed tests. Goldens: `v3_home_missed_stack_{1,3,5}` at 393 and 320, and `v3_bills_missed_focus_glow.393dp`. See [`HOME_MISSED_STACK_V3.md`](./HOME_MISSED_STACK_V3.md).
 
 ---
 

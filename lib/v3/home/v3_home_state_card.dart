@@ -5,8 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../savings/saving_maths.dart' show V3ComingUpSipItem;
-import '../savings/v3_did_you_put_it_in_sheet.dart';
-import '../savings/v3_savings_page_sections.dart' show V3MissedSavingCard;
 import '../theme/v3_tokens.dart';
 import '../time/asks/ask_providers.dart';
 import '../time/asks/v3_ask_card.dart';
@@ -14,11 +12,11 @@ import '../time/asks/v3_clash_card.dart';
 import '../time/sheets/v3_plan_sheet.dart';
 import '../time/time_occurrences.dart' show civilDate;
 import 'home_headline.dart' show homeClockNowProvider;
-import '../widgets/v3_toast.dart';
 import 'v3_home_savings_data.dart';
 import 'v3_home_data.dart';
 import 'v3_home_layout_controller.dart';
-import 'widgets/missed_payment_card.dart';
+import 'v3_home_missed_stack_data.dart';
+import 'widgets/missed_stack.dart';
 import 'widgets/month_report_ready_card.dart';
 import 'widgets/payday_give_it_a_job_card.dart';
 
@@ -141,10 +139,11 @@ class V3HomeStateCardSlot extends ConsumerWidget {
   Widget _wrapSlot({
     required Key key,
     required Widget child,
+    double bottom = V3Space.md,
   }) {
     Widget slot = Padding(
       key: key,
-      padding: const EdgeInsets.only(bottom: V3Space.md),
+      padding: EdgeInsets.only(bottom: bottom),
       child: RepaintBoundary(child: child),
     );
     if (semanticsSortKey != null) {
@@ -156,6 +155,28 @@ class V3HomeStateCardSlot extends ConsumerWidget {
       );
     }
     return slot;
+  }
+
+  bool get _hasActionOverrides =>
+      onMarkPaid != null ||
+      onRemindTonight != null ||
+      onPutSavingIn != null ||
+      onSkipSaving != null;
+
+  void _primaryOverride(V3MissedStackItem item) {
+    if (item.kind == V3MissedStackKind.saving) {
+      onPutSavingIn?.call(item.saving!);
+    } else {
+      onMarkPaid?.call();
+    }
+  }
+
+  void _secondaryOverride(V3MissedStackItem item) {
+    if (item.kind == V3MissedStackKind.saving) {
+      onSkipSaving?.call(item.saving!);
+    } else {
+      onRemindTonight?.call();
+    }
   }
 
   @override
@@ -215,39 +236,25 @@ class V3HomeStateCardSlot extends ConsumerWidget {
     }
     switch (activeKind) {
       case V3HomeStateCardKind.missedPayment:
-        return _wrapSlot(
-          key: missedPaymentSlotKey,
-          child: V3MissedPaymentCard(
-            data: missedPayment!,
-            onMarkPaid: onMarkPaid,
-            onRemindTonight: onRemindTonight,
-          ),
-        );
       case V3HomeStateCardKind.missedSaving:
-        final item = missedSaving!;
+        // V3.12k: every missed bill, EMI and saving in one stack. The live
+        // list comes from the same evaluator as the headline's count.
+        final items = data != null
+            ? missedStackFromSnapshot(
+                missedPayment: missedPayment,
+                missedSaving: missedSaving,
+              )
+            : ref.watch(v3HomeMissedStackProvider);
+        if (items.isEmpty) return const SizedBox.shrink();
         return _wrapSlot(
-          key: missedSavingSlotKey,
-          child: V3MissedSavingCard(
-            item: item,
-            onPutItIn: () => onPutSavingIn != null
-                ? onPutSavingIn!(item)
-                : unawaited(
-                    openDidYouPutItInSheet(
-                      context,
-                      item: item,
-                      toastHost: V3ToastHost.maybeOf(context),
-                    ),
-                  ),
-            onSkip: () => onSkipSaving != null
-                ? onSkipSaving!(item)
-                : unawaited(
-                    skipSavingInstalment(
-                      ref: ref,
-                      context: context,
-                      item: item,
-                      toastHost: V3ToastHost.maybeOf(context),
-                    ),
-                  ),
+          key: activeKind == V3HomeStateCardKind.missedPayment
+              ? missedPaymentSlotKey
+              : missedSavingSlotKey,
+          bottom: 0.0,
+          child: V3MissedStack(
+            items: items,
+            onPrimary: _hasActionOverrides ? _primaryOverride : null,
+            onSecondary: _hasActionOverrides ? _secondaryOverride : null,
           ),
         );
       case V3HomeStateCardKind.monthReportReady:

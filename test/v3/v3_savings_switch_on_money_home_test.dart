@@ -5,6 +5,7 @@ import 'package:cove/features/notifications/notification_service.dart';
 import 'package:cove/v3/charts/v3_split_bars.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/home/v3_home_payday_reminder.dart';
+import 'package:cove/v3/home/widgets/missed_stack.dart';
 import 'package:cove/v3/money/money_providers.dart';
 import 'package:cove/v3/money/money_sources.dart' show MoneyGoalSummary;
 import 'package:cove/v3/money/v3_money_page.dart';
@@ -298,14 +299,15 @@ void main() {
     });
 
     testWidgets(
-        'missed saving card follows a missed payment (rule 5) and opens Did '
-        'you put it in', (tester) async {
+        'missed saving sits under a missed payment in the stack (V3.12k) and '
+        'opens Did you put it in', (tester) async {
       final f = V3SavingsFixtures.missedPayment();
-      // With the missed bill on top, the missed saving waits.
+      // V3.12k: the missed EMI is on top, the missed saving peeks out under it.
       await _pump(tester, f, const V3Home());
       expect(find.byKey(V3HomeStateCardSlot.missedPaymentSlotKey),
           findsOneWidget);
       expect(find.byKey(V3HomeStateCardSlot.missedSavingSlotKey), findsNothing);
+      expect(find.byKey(V3MissedStack.peek1Key), findsOneWidget);
 
       // Once the slipped EMI (`e1`) is gone, the missed saving takes the top.
       final c = await _pump(
@@ -325,7 +327,7 @@ void main() {
         V3HomeStateCardKind.missedSaving,
       );
       await withClock(Clock.fixed(f.now), () async {
-        await tester.tap(find.byKey(V3SavingsPage.missedPutItInKey));
+        await tester.tap(find.byKey(V3MissedStack.primaryButtonKey));
         await tester.pumpAndSettle();
       });
       expect(find.text('Did you put in ₹4,000?', findRichText: true),
