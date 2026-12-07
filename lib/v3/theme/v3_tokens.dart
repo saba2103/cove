@@ -415,6 +415,11 @@ abstract final class V3Shadow {
   static const List<BoxShadow> welcomeTile = [
     BoxShadow(offset: Offset(0.0, 10.0), blurRadius: 30.0, spreadRadius: 0.0, color: Color(0x0F111111)),
   ];
+  /// Centred pop-up card, two soft shadows (change 59, prototype .sw-wrap.pop .sheet): 0 2 6 rgba(17, 17, 17, 0.06), 0 20 48 rgba(17, 17, 17, 0.18).
+  static const List<BoxShadow> popup = [
+    BoxShadow(offset: Offset(0.0, 2.0), blurRadius: 6.0, spreadRadius: 0.0, color: Color(0x0F111111)),
+    BoxShadow(offset: Offset(0.0, 20.0), blurRadius: 48.0, spreadRadius: 0.0, color: Color(0x2E111111)),
+  ];
 }
 
 /// Motion durations and easing curves authored in design/tokens.v3.json.
@@ -425,6 +430,8 @@ abstract final class V3Motion {
   static const Duration navIndicator = Duration(milliseconds: 200);
   /// Chart and progress bar eased fill duration (150-250ms window).
   static const Duration chart = Duration(milliseconds: 220);
+  /// Pop-up scale-in from 96% and fade-in duration (260ms, change 59, prototype .sw-wrap.pop).
+  static const Duration popup = Duration(milliseconds: 260);
   /// Bottom sheet entrance and exit duration (340ms, handoff motion.sheet).
   static const Duration sheet = Duration(milliseconds: 340);
   /// Floating nav active pill indicator glide duration (450ms, handoff motion.tabPill).

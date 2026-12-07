@@ -5,7 +5,8 @@ import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
-import 'package:cove/v3/time/calendar/calendar_day_data.dart' show V3CalendarWho;
+import 'package:cove/v3/time/calendar/calendar_day_data.dart'
+    show V3CalendarWho;
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/time/habit_maths.dart';
@@ -548,6 +549,22 @@ void main() {
       expect(writer.keeps, isEmpty);
     });
 
+    test('the Stop habit line names the streak and its unit', () {
+      expect(
+        V3StopHabitConfirmSheet.lineFor(23),
+        'The 23-day streak ends. It moves to Stopped habits, and you can '
+        'start it again.',
+      );
+      expect(
+        V3StopHabitConfirmSheet.lineFor(4, isWeek: true),
+        startsWith('The 4-week streak ends.'),
+      );
+      expect(
+        V3StopHabitConfirmSheet.lineFor(0),
+        'It moves to Stopped habits, and you can start it again.',
+      );
+    });
+
     testWidgets('Stop asks once, writes, and offers Undo', (tester) async {
       final writer = FakeHabitWriter();
       await _pump(tester, writer: writer);
@@ -555,7 +572,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3HabitPage.stopKey));
       await tester.pumpAndSettle();
-      expect(find.text('Stop this habit?'), findsOneWidget);
+      // A centred pop-up now (V3.14a), not a sheet.
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
+      expect(find.text('STOP THIS HABIT?'), findsOneWidget);
+      expect(find.text('Stop habit'), findsOneWidget);
       await tester.tap(find.byKey(V3StopHabitConfirmSheet.keepKey));
       await tester.pumpAndSettle();
       expect(writer.stops, isEmpty);
@@ -665,7 +686,9 @@ void main() {
   });
 
   group('states', () {
-    testWidgets('day one (486:36024): headline, line, two rows', (tester) async {
+    testWidgets('day one (486:36024): headline, line, two rows', (
+      tester,
+    ) async {
       await _pump(tester, sources: const V3TimeSources());
       expect(find.byKey(V3HabitsPage.dayOneKey), findsOneWidget);
       expect(find.text('Small things, every day'), findsOneWidget);

@@ -165,7 +165,7 @@ void main() {
     );
   });
 
-  testWidgets('V3SameSpendSheet and V3DiscardConfirmSheet atom goldens across 320, 411, and 840', (tester) async {
+  testWidgets('V3SameSpendSheet atom goldens across 320, 411, and 840', (tester) async {
     final fixture = V3SpendFixtures.today();
     final duplicate = _diwaliGiftsToday(fixture.now);
 
@@ -238,16 +238,7 @@ void main() {
       },
     );
 
-    await v3AtomGoldenMatrix(
-      tester,
-      'v3_discard_confirm_sheet',
-      () => const V3DiscardConfirmSheet(
-        onDiscard: _noop,
-        onKeep: _noop,
-      ),
-      height: 280,
-      padding: EdgeInsets.zero,
-      alignment: Alignment.bottomCenter,
-    );
+    // V3.14a: Discard this? is a pop-up now; its golden lives in
+    // v3_14a_popup_golden_test.dart.
   });
 }

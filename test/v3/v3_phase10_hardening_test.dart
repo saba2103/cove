@@ -50,7 +50,7 @@ const Map<String, List<String>> _order = {
     'Books, No spends, shown', 'Add a category',
   ],
   'v3_category_rename_sheet': ['Close sheet', 'Rename category', 'Category name', 'Save'],
-  'v3_category_move_sheet': ['Close sheet', 'Where should these go?', 'Shopping has 3 spends and 1 bill.', 'MOVE TO', 'Groceries', 'Move and remove', 'Cancel'],
+  'v3_category_move_sheet': ['Where should these go?', 'Shopping has 3 spends and 1 bill.', 'MOVE TO', 'Groceries', 'Move and remove', 'Cancel'],
   'v3h_invite_link': [
     'Back', 'HOME', 'Bring Ancy in', 'Cove works best', 'QR code to join', 'Invite link ready',
     'Ancy scans this', 'Share the link', 'Copy link', 'The link works for 7 days, and only once.',

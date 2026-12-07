@@ -12,7 +12,6 @@ import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
-import 'package:cove/v3/add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import 'package:cove/v3/documents/documents_copy.dart';
 import 'package:cove/v3/documents/documents_providers.dart';
 import 'package:cove/v3/documents/paper_file_store.dart';
@@ -647,7 +646,9 @@ void main() {
       expect(phone.sealedFiles(), hasLength(2));
       await _pump(tester, phone, V3PaperPage(paperId: paper.id, hasBottomNav: false));
       await _tap(tester, find.byKey(V3PaperPage.deleteKey));
-      expect(find.text('Delete Bike insurance?'), findsOneWidget);
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.text('DELETE THIS PAPER?'), findsOneWidget);
+      expect(find.text('Bike insurance'), findsWidgets);
       expect(find.textContaining('its 2 pages go from this phone'), findsOneWidget);
       expect(find.textContaining('This cannot be undone.'), findsOneWidget);
       await _tap(tester, find.byKey(V3DeletePaperSheet.deleteKey));
@@ -737,7 +738,7 @@ void main() {
       final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
       nav.maybePop();
       await _settle(tester);
-      expect(find.byType(V3DiscardConfirmSheet), findsOneWidget);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
       expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget, reason: 'the entries are still there');
     });
   });

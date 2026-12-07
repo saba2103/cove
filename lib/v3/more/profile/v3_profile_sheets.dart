@@ -18,7 +18,6 @@ import '../../../features/profile/partner_profile_controller.dart';
 import '../../../features/profile/user_profile_controller.dart';
 import '../../../sync/key_management/pairing_qr_view.dart';
 import '../../../sync/providers/active_home_provider.dart';
-import '../../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
@@ -33,7 +32,10 @@ import 'v3_profile_page.dart' show V3ProfilePhoto;
 void _toast(BuildContext context, String message) =>
     V3ToastHost.maybeOf(context)?.show(CoveToastEntry(message: message));
 
-/// A plain confirm sheet: a title, lines, a burnt action and a quiet one.
+/// A plain confirm: a question, lines, a burnt action and a quiet one. A
+/// [V3ConfirmPopup] in a [V3Popup] (V3.14a).
+// NO-FRAME: its users (Sign out, Leave home) keep today's words; V3.14b
+// rewrites them.
 class V3ProfileConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_profile_confirm');
   static const ValueKey<String> confirmKey = ValueKey('v3_profile_confirm_go');
@@ -59,7 +61,7 @@ class V3ProfileConfirmSheet extends StatelessWidget {
     required String confirmLabel,
     String keepLabel = 'Cancel',
   }) async {
-    final res = await V3Sheet.show<bool>(
+    final res = await V3Popup.show<bool>(
       context: context,
       barrierLabel: keepLabel,
       builder: (_) => V3ProfileConfirmSheet(
@@ -73,37 +75,14 @@ class V3ProfileConfirmSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
+  Widget build(BuildContext context) => V3ConfirmPopup(
     key: sheetKey,
-    title: title,
-    onDismiss: () => Navigator.of(context).pop(false),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final l in lines) ...[
-          Text(l, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
-          const SizedBox(height: V3Space.sm),
-        ],
-        const SizedBox(height: V3Space.md),
-        V3TimeSheetActions(
-          first: V3Button.primary(
-            key: confirmKey,
-            label: confirmLabel,
-            size: V3ButtonSize.compact,
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-          second: V3Button.secondary(
-            key: keepKey,
-            label: keepLabel,
-            size: V3ButtonSize.compact,
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ),
-      ],
-    ),
+    question: title,
+    line: lines.isEmpty ? null : lines.join(' '),
+    yesLabel: confirmLabel,
+    noLabel: keepLabel,
+    yesKey: confirmKey,
+    noKey: keepKey,
   );
 }
 
@@ -124,7 +103,6 @@ class V3EditProfileSheet extends ConsumerStatefulWidget {
   static Future<void> show(BuildContext context) async {
     final saved = await V3Sheet.show<bool>(
       context: context,
-      barrierDismissible: false,
       barrierLabel: 'Close',
       builder: (_) => const V3EditProfileSheet(),
     );
@@ -156,11 +134,11 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
     super.dispose();
   }
 
-  Future<void> _close() async {
-    final nav = Navigator.of(context);
-    if (_changed && !await V3DiscardConfirmSheet.show(context)) return;
-    nav.pop(false);
-  }
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
+
+  Future<void> _close() async =>
+      _guard.currentState?.requestClose<bool>(false);
 
   Future<void> _pick(ImageSource source) async {
     setState(() {
@@ -201,6 +179,15 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
       name: _name.text.trim().isEmpty ? _initial.displayName : _name.text,
       avatarUrl: _photo,
     );
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _changed,
+      onClose: () => Navigator.of(context).pop(false),
+      child: _buildSheet(person, email),
+    );
+  }
+
+  Widget _buildSheet(V3AvatarPerson person, String email) {
     return V3Sheet(
       key: V3EditProfileSheet.sheetKey,
       title: 'Your profile',
@@ -282,21 +269,36 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
 
 // --- Pair a new phone ---------------------------------------------------------------
 
-/// NO-FRAME: Pair a new phone (Profile and settings › Home): the existing
-/// pairing QR in a v3 sheet.
+/// Pair a new phone (Profile and settings › Home): the existing pairing QR
+/// in a v3 pop-up (V3.14a).
+// NO-FRAME: Pair a device pop-up (PROPOSED 6)
 Future<void> openV3PairNewPhoneSheet(BuildContext context, WidgetRef ref) async {
   final homeId = ref.read(activeHomeIdProvider);
   if (homeId == null || homeId.isEmpty) return;
   final homeController = ref.read(homeControllerProvider);
   final payload = await homeController.getPairingPayload(homeId);
   if (payload == null || !context.mounted) return;
-  await V3Sheet.show<void>(
+  await V3Popup.show<void>(
     context: context,
     barrierLabel: 'Close',
-    builder: (_) => V3Sheet(
+    builder: (_) => V3Popup(
       key: const ValueKey('v3_pair_phone_sheet'),
-      title: 'Pair a new phone',
-      child: PairingQrView(payload: payload),
+      semanticLabel: 'Pair a new phone',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Pair a new phone',
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.md),
+          PairingQrView(payload: payload),
+        ],
+      ),
     ),
   );
   homeController.pairingCodeRevision.value++;
@@ -304,7 +306,8 @@ Future<void> openV3PairNewPhoneSheet(BuildContext context, WidgetRef ref) async 
 
 // --- Sign out, Leave home -------------------------------------------------------------
 
-/// NO-FRAME: Sign out confirm (Profile and settings › More settings).
+// NO-FRAME: Sign out confirm (Profile and settings › More settings); a
+// pop-up now (V3.14a), today's words until V3.14b.
 class V3SignOutSheet {
   static Future<void> show(BuildContext context, WidgetRef ref) async {
     final ok = await V3ProfileConfirmSheet.show(
@@ -317,7 +320,8 @@ class V3SignOutSheet {
   }
 }
 
-/// NO-FRAME: Leave home confirm (Profile and settings › More settings).
+// NO-FRAME: Leave home confirm (Profile and settings › More settings); a
+// pop-up now (V3.14a), today's words until V3.14b.
 class V3LeaveHomeSheet {
   static Future<void> show(BuildContext context, WidgetRef ref) async {
     final home = ref.read(activeHomeProvider).value;

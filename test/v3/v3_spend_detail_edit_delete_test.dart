@@ -955,7 +955,7 @@ void main() {
 
       await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsNothing);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
       expect(find.byKey(V3EditSpendSheet.sheetKey), findsNothing);
 
       // 2. Open Edit, change payment method to UPI, then tap grabber to close -> asks "Discard this?".
@@ -966,18 +966,18 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey<String>('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsOneWidget);
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
 
       // "Keep it" stays on Edit spend with UPI still selected.
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3EditSpendSheet.sheetKey), findsOneWidget);
 
       // Tap `<` back again and confirm "Discard" -> closes without writing any outbox event.
       await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
 
       expect(find.byKey(V3EditSpendSheet.sheetKey), findsNothing);
@@ -1133,6 +1133,9 @@ void main() {
 
         expect(find.byKey(V3DeleteSpendSheet.sheetKey), findsOneWidget);
         expect(find.text('DELETE THIS SPEND?'), findsOneWidget);
+        // V3.14a: a centred pop-up, not a bottom sheet.
+        expect(find.byType(V3ConfirmPopup), findsOneWidget);
+        expect(find.byType(V3Sheet), findsNothing);
         await tester.tap(find.byKey(V3DeleteSpendSheet.keepButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3DeleteSpendSheet.sheetKey), findsNothing);

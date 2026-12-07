@@ -1432,7 +1432,26 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     if (sip == null || _busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final confirmed = await V3StopSipConfirmSheet.show(context);
+    final goal = sip.goalRef == null
+        ? null
+        : ref.read(v3GoalMathsByIdProvider(sip.goalRef!));
+    final symbol = ref.read(currencyPreferenceProvider).symbol;
+    final confirmed = await V3StopSipConfirmSheet.show(
+      context,
+      name: goal?.name ?? sip.name,
+      hasGoal: goal != null,
+      rows: [
+        V3ConfirmRow(
+          'Stops',
+          '${formatCoveAmount(sip.amount, symbol: symbol)} a month',
+        ),
+        if (goal != null)
+          V3ConfirmRow(
+            'Stays in it',
+            formatCoveAmount(goal.putIn, symbol: symbol),
+          ),
+      ],
+    );
     if (!confirmed || !mounted) return;
 
     setState(() => _busy = true);

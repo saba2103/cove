@@ -8,7 +8,6 @@ import '../../core/shape/cove_shape.dart';
 import '../../features/lists/list_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/cove_sync_providers.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -102,7 +101,8 @@ class _V3AddTodoSheetState extends ConsumerState<V3AddTodoSheet> {
 
   bool _naming = false;
   bool _saving = false;
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
   @override
   void initState() {
@@ -127,8 +127,7 @@ class _V3AddTodoSheetState extends ConsumerState<V3AddTodoSheet> {
   V3ToastHostState? get _host =>
       widget.toastHost ?? V3ToastHost.maybeOf(context);
 
-  void _toast(String message) =>
-      _host?.show(CoveToastEntry(message: message));
+  void _toast(String message) => _host?.show(CoveToastEntry(message: message));
 
   void _close() {
     if (widget.onClose != null) {
@@ -139,13 +138,12 @@ class _V3AddTodoSheetState extends ConsumerState<V3AddTodoSheet> {
   }
 
   Future<void> _requestClose() async {
-    if (_promptOpen) return;
-    if (!_hasInput) return _close();
-    _promptOpen = true;
-    final discard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (discard && mounted) _close();
+    final guard = _guard.currentState;
+    if (guard == null) return _close();
+    await guard.requestClose<void>();
   }
+
+  bool get _changed => _guard.currentState?.changed ?? _hasInput;
 
   List<LocalList> _shown(List<LocalList> lists) {
     final ids = {for (final l in lists) l.id};
@@ -340,31 +338,39 @@ class _V3AddTodoSheetState extends ConsumerState<V3AddTodoSheet> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (!_hasInput && widget.onBack != null) return widget.onBack!();
+        if (!_changed && widget.onBack != null) return widget.onBack!();
         _requestClose();
       },
-      child: V3Sheet(
-        key: V3AddTodoSheet.sheetKey,
-        onDismiss: _requestClose,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // The frame's field row is chip-high (486:33171); 48 here so the
-            // field is a full tap target at the top of the sheet (V3.8l).
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-              child: field,
-            ),
-            chips,
-            const SizedBox(height: V3Space.cardPadding),
-            V3Button.primary(
-              key: V3AddTodoSheet.addKey,
-              label: 'Add',
-              expand: true,
-              onPressed: () => _add(shown, selectedId),
-            ),
-          ],
+      child: V3DiscardGuard(
+        key: _guard,
+        isChanged: () => _hasInput,
+        onClose: _close,
+        interceptBack: false,
+        child: V3Sheet(
+          key: V3AddTodoSheet.sheetKey,
+          onDismiss: _requestClose,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The frame's field row is chip-high (486:33171); 48 here so the
+              // field is a full tap target at the top of the sheet (V3.8l).
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: V3Size.minTapTarget,
+                ),
+                child: field,
+              ),
+              chips,
+              const SizedBox(height: V3Space.cardPadding),
+              V3Button.primary(
+                key: V3AddTodoSheet.addKey,
+                label: 'Add',
+                expand: true,
+                onPressed: () => _add(shown, selectedId),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
-import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../spends/spend_maths.dart';
 import '../theme/v3_tokens.dart';
@@ -60,7 +59,7 @@ void showV3IncomeToast({
 /// - Top bar with the `48×48dp` isometric [V3PrimaryIconKey.income] icon on the
 ///   left and an optional [topTrailing] widget (`Every month / One-time`
 ///   segmented switch or `<OWNER> · <DATE>` caps label) on the right.
-/// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
+/// - Rule 6 `"Discard this?"` ([V3DiscardGuard]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with
 ///   [hasUnsavedInput] `== true`.
 class V3IncomeSheetShell extends StatefulWidget {
@@ -85,25 +84,19 @@ class V3IncomeSheetShell extends StatefulWidget {
 }
 
 class V3IncomeSheetShellState extends State<V3IncomeSheetShell> {
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
-  /// Requests closing the sheet, asking `"Discard this?"` when
-  /// [V3IncomeSheetShell.hasUnsavedInput] is `true`.
+  void _performClose() {
+    if (mounted) widget.onCloseConfirmed();
+  }
+
+  /// Requests closing the sheet through [V3DiscardGuard]: `"Discard this?"`
+  /// once the form was tapped or [V3IncomeSheetShell.hasUnsavedInput] is `true`.
   Future<void> requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (!widget.hasUnsavedInput) {
-      if (mounted) widget.onCloseConfirmed();
-      return;
-    }
-
-    _promptOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (shouldDiscard && mounted) {
-      widget.onCloseConfirmed();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return _performClose();
+    await guard.requestClose<void>();
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -145,12 +138,10 @@ class V3IncomeSheetShellState extends State<V3IncomeSheetShell> {
       child: widget.child,
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        requestClose();
-      },
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => widget.hasUnsavedInput,
+      onClose: _performClose,
       child: sheet,
     );
   }
@@ -1110,8 +1101,9 @@ class V3IncomeDangerTextButton extends StatelessWidget {
   }
 }
 
-/// Quick `"Discard this?"`-style confirmation sheet for `"Stop this salary"`
-/// (`V3.3c` item 3 & Rule 6, `design-decisions-log.md:408`).
+/// Confirm pop-up (change 49) for `"Stop this salary"` (`V3.3c` item 3 &
+/// Rule 6, `design-decisions-log.md:408`).
+// NO-FRAME: today's words in the confirm shape.
 class V3StopSalaryConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_stop_salary_confirm_sheet');
@@ -1131,7 +1123,7 @@ class V3StopSalaryConfirmSheet extends StatelessWidget {
 
   /// Shows `"Stop this salary?"` and resolves to `true` when confirmed.
   static Future<bool> show(BuildContext context) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep salary',
       builder: (dialogContext) => V3StopSalaryConfirmSheet(
@@ -1144,71 +1136,25 @@ class V3StopSalaryConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-
-    final stopBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: 'Stop salary',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirmStop,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: 'Stop this salary?',
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Past months keep their income.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stack =
-                  textScale > 1.35 || constraints.maxWidth < 260.0;
-              if (stack) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    stopBtn,
-                    const SizedBox(height: V3Space.gridGap),
-                    keepBtn,
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: stopBtn),
-                  const SizedBox(width: V3Space.gridGap),
-                  Expanded(child: keepBtn),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+      question: 'Stop this salary?',
+      line: 'Past months keep their income.',
+      yesLabel: 'Stop salary',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirmStop,
+      onNo: onKeep,
     );
   }
 }
 
-/// NO-FRAME: rule-6 confirm sheets for a monthly income (`V3.11c`, PROPOSED
+/// NO-FRAME: rule-6 confirms for a monthly income (`V3.11c`, PROPOSED
 /// wording for Ancy): `"Delete this salary?"` (Delete / Cancel) and
-/// `"Change the start date?"` (Change it / Keep it). Same layout as
-/// [V3StopSalaryConfirmSheet]: title, one graphite line, the burnt action
-/// and the white keep button side by side (Figma `486:14128` pattern).
+/// `"Change the start date?"` (Change it / Keep it). A [V3ConfirmPopup]
+/// since change 49: the question in caps, one graphite line, the burnt action
+/// and the white keep button side by side.
 class V3IncomeConfirmSheet extends StatelessWidget {
   static const ValueKey<String> deleteSheetKey =
       ValueKey<String>('v3_delete_income_confirm_sheet');
@@ -1244,7 +1190,7 @@ class V3IncomeConfirmSheet extends StatelessWidget {
     required String confirmLabel,
     required String keepLabel,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: keepLabel,
       builder: (dialogContext) => V3IncomeConfirmSheet(
@@ -1262,58 +1208,15 @@ class V3IncomeConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final confirmBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: confirmLabel,
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirm,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: keepLabel,
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-    return V3Sheet(
-      title: title,
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            body,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stack = textScale > 1.35 || constraints.maxWidth < 260.0;
-              if (stack) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    confirmBtn,
-                    const SizedBox(height: V3Space.gridGap),
-                    keepBtn,
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: confirmBtn),
-                  const SizedBox(width: V3Space.gridGap),
-                  Expanded(child: keepBtn),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+    return V3ConfirmPopup(
+      question: title,
+      line: body,
+      yesLabel: confirmLabel,
+      noLabel: keepLabel,
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirm,
+      onNo: onKeep,
     );
   }
 }

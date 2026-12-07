@@ -104,7 +104,12 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
   Future<void> _stop(BuildContext context, HabitDetailData d) async {
     final host = widget.toastHost ?? _toastHost(context);
     final nav = Navigator.of(context);
-    final ok = await V3StopHabitConfirmSheet.show(context);
+    final ok = await V3StopHabitConfirmSheet.show(
+      context,
+      habitName: d.habit.name,
+      streak: d.streak.current,
+      isWeek: d.isWeek,
+    );
     if (!ok || !mounted) return;
     final writer = ref.read(v3HabitWriterProvider);
     await writer.stop(d.row, stopped: true);

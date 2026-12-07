@@ -736,6 +736,9 @@ void main() {
 
     testWidgets('says what goes in and what never does', (tester) async {
       await pumpSheet(tester);
+      // V3.14a: a centred pop-up, not a bottom sheet.
+      expect(find.byType(V3Popup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
       expect(find.text(ExportCopy.goesInLine), findsOneWidget);
       expect(find.text(ExportCopy.neverInLine), findsOneWidget);
       expect(find.text(ExportCopy.files), findsOneWidget);
@@ -774,6 +777,13 @@ void main() {
       expect(fake.saved!.$2, fake.zip);
       expect(find.byKey(V3ExportSheet.sheetKey), findsNothing);
       expect(find.text(ExportCopy.saved), findsOneWidget);
+    });
+
+    testWidgets('a tap on the dim closes it (V3.14a)', (tester) async {
+      await pumpSheet(tester);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3ExportSheet.sheetKey), findsNothing);
     });
 
     testWidgets('failed, then try again', (tester) async {

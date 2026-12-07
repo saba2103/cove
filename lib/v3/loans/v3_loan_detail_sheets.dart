@@ -57,7 +57,7 @@ class V3LoanInterestSelection {
 /// Inline text editor sheet for `Lender`, `Card`, `Loan account` (`<= 4` digits),
 /// and `Order number` (`V3.4g` item 4).
 ///
-/// Enforces Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) when dismissed
+/// Enforces Rule 6 `"Discard this?"` ([V3DiscardGuard]) when dismissed
 /// with unsaved text edits, and Rule 7 (`"No account numbers. Ever."`) by
 /// rejecting more than 4 digits on `Loan account`.
 class V3LoanTextFieldSheet extends StatefulWidget {
@@ -172,7 +172,8 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
   String? _selectedAccountRef;
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
   @override
   void initState() {
@@ -213,18 +214,9 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
   }
 
   Future<void> _requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (!_hasUnsavedChanges) {
-      if (mounted) widget.onCancel();
-      return;
-    }
-    _promptOpen = true;
-    final discard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (discard && mounted) {
-      widget.onCancel();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return widget.onCancel();
+    await guard.requestClose<void>();
   }
 
   @override
@@ -436,11 +428,11 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
       ),
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _requestClose();
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasUnsavedChanges,
+      onClose: () {
+        if (mounted) widget.onCancel();
       },
       child: sheet,
     );
@@ -500,7 +492,8 @@ class _V3LoanAmountFieldSheetState extends State<V3LoanAmountFieldSheet> {
   late final String _initialText;
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
   @override
   void initState() {
@@ -543,18 +536,9 @@ class _V3LoanAmountFieldSheetState extends State<V3LoanAmountFieldSheet> {
   }
 
   Future<void> _requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (!_hasUnsavedChanges) {
-      if (mounted) widget.onCancel();
-      return;
-    }
-    _promptOpen = true;
-    final discard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (discard && mounted) {
-      widget.onCancel();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return widget.onCancel();
+    await guard.requestClose<void>();
   }
 
   @override
@@ -603,11 +587,11 @@ class _V3LoanAmountFieldSheetState extends State<V3LoanAmountFieldSheet> {
       ),
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _requestClose();
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasUnsavedChanges,
+      onClose: () {
+        if (mounted) widget.onCancel();
       },
       child: sheet,
     );
@@ -674,7 +658,8 @@ class _V3LoanInterestSheetState extends State<V3LoanInterestSheet> {
   late final bool _hadInitialValue;
   late final TextEditingController _rateCtrl;
   late final FocusNode _rateFocus;
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
   @override
   void initState() {
@@ -739,18 +724,9 @@ class _V3LoanInterestSheetState extends State<V3LoanInterestSheet> {
   }
 
   Future<void> _requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (!_hasUnsavedChanges) {
-      if (mounted) widget.onCancel();
-      return;
-    }
-    _promptOpen = true;
-    final discard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (discard && mounted) {
-      widget.onCancel();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return widget.onCancel();
+    await guard.requestClose<void>();
   }
 
   @override
@@ -877,11 +853,11 @@ class _V3LoanInterestSheetState extends State<V3LoanInterestSheet> {
       ),
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _requestClose();
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasUnsavedChanges,
+      onClose: () {
+        if (mounted) widget.onCancel();
       },
       child: sheet,
     );

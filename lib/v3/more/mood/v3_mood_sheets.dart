@@ -8,9 +8,8 @@ import '../../widgets/v3_widgets.dart';
 import 'mood_data.dart';
 import 'mood_providers.dart';
 
-/// Where the photo comes from (`V3.8e` item 4).
-// NO-FRAME: Mood photo choice (built from the V3.2c sheet pattern and the
-// To-do list menu sheet, V3.8c).
+/// Where the photo comes from (`V3.8e` item 4). A pop-up (V3.14a; frame
+/// `692:46306`); today's words stay.
 class V3MoodPhotoSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_mood_photo_sheet');
   static const ValueKey<String> cameraKey = ValueKey('v3_mood_photo_camera');
@@ -19,36 +18,51 @@ class V3MoodPhotoSheet extends StatelessWidget {
   const V3MoodPhotoSheet({super.key});
 
   /// True for the camera, false for the phone's photos, null if closed.
-  static Future<bool?> show(BuildContext context) => V3Sheet.show<bool>(
+  static Future<bool?> show(BuildContext context) => V3Popup.show<bool>(
     context: context,
     barrierLabel: 'Close',
     builder: (_) => const V3MoodPhotoSheet(),
   );
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
+  Widget build(BuildContext context) => V3Popup(
     key: sheetKey,
-    title: 'Add a photo',
-    onDismiss: () => Navigator.of(context).pop(),
+    semanticLabel: 'Add a photo',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'It stays on this phone.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        Semantics(
+          header: true,
+          child: Text(
+            'ADD A PHOTO',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
         ),
         const SizedBox(height: V3Space.sm),
         V3Row(
           key: cameraKey,
           title: 'Take a photo',
+          leadingIcon: const V3Icon(
+            icon: V3IconKey.camera,
+            excludeFromSemantics: true,
+          ),
           onTap: () => Navigator.of(context).pop(true),
         ),
         V3Row(
           key: galleryKey,
-          title: 'Choose a photo',
+          title: 'Choose from your phone',
+          leadingIcon: const V3Icon(
+            icon: V3IconKey.image,
+            excludeFromSemantics: true,
+          ),
           showSeparator: false,
           onTap: () => Navigator.of(context).pop(false),
+        ),
+        const SizedBox(height: V3Space.sm),
+        Text(
+          'It stays on this phone.',
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
         ),
       ],
     ),

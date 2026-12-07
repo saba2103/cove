@@ -15,7 +15,6 @@ import '../../features/subscriptions/commitment_models.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../bills/v3_all_bills_paid_celebration.dart';
@@ -673,7 +672,7 @@ class _V3DidYouPaySheetState extends ConsumerState<V3DidYouPaySheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     if (_hasDirtyDifferentAmount) {
       _discardPromptOpen = true;
-      final discard = await V3DiscardConfirmSheet.show(context);
+      final discard = await V3DiscardPopup.ask(context);
       _discardPromptOpen = false;
       if (!discard || !mounted) return;
     }

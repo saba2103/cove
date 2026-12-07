@@ -9,7 +9,6 @@ import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
-import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../income/income_sheet_helpers.dart'
@@ -91,7 +90,7 @@ void showV3SavingToast({
 ///   `+ New` kind, Bring in);
 ///   optional `<` back button when hosted inside `V3AddFlow`, and an optional
 ///   [topTrailing] widget (`SIP / One-time` switch or Edit caps label).
-/// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
+/// - Rule 6 `"Discard this?"` ([V3DiscardGuard]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with
 ///   [hasUnsavedInput] `== true`.
 class V3SavingSheetShell extends StatefulWidget {
@@ -138,29 +137,26 @@ class V3SavingSheetShell extends StatefulWidget {
 }
 
 class V3SavingSheetShellState extends State<V3SavingSheetShell> {
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
-  /// Requests closing the sheet, prompting `"Discard this?"` when
-  /// [V3SavingSheetShell.hasUnsavedInput] is `true`.
-  Future<void> requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
+  bool get _changed =>
+      _guard.currentState?.changed ?? widget.hasUnsavedInput;
 
-    if (!widget.hasUnsavedInput) {
-      if (mounted) widget.onCloseConfirmed();
-      return;
-    }
-
-    _promptOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (shouldDiscard && mounted) {
-      widget.onCloseConfirmed();
-    }
+  void _performClose() {
+    if (mounted) widget.onCloseConfirmed();
   }
 
-  bool get _backSkipsPrompt =>
-      !widget.hasUnsavedInput || !widget.confirmDiscardOnBack;
+  /// Requests closing the sheet through [V3DiscardGuard]: `"Discard this?"`
+  /// once the form was tapped or [V3SavingSheetShell.hasUnsavedInput] is
+  /// `true`.
+  Future<void> requestClose() async {
+    final guard = _guard.currentState;
+    if (guard == null) return _performClose();
+    await guard.requestClose<void>();
+  }
+
+  bool get _backSkipsPrompt => !_changed || !widget.confirmDiscardOnBack;
 
   Future<void> _handleBackTap() async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -168,14 +164,10 @@ class V3SavingSheetShellState extends State<V3SavingSheetShell> {
       widget.onBack!();
       return;
     }
-    if (widget.hasUnsavedInput && widget.onBack != null) {
-      if (_promptOpen) return;
-      _promptOpen = true;
-      final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-      _promptOpen = false;
-      if (shouldDiscard && mounted) {
-        widget.onBack!();
-      }
+    if (widget.onBack != null) {
+      final guard = _guard.currentState;
+      final leave = guard == null || await guard.confirmLeave();
+      if (leave && mounted) widget.onBack!();
       return;
     }
     await requestClose();
@@ -282,7 +274,13 @@ class V3SavingSheetShellState extends State<V3SavingSheetShell> {
         }
         requestClose();
       },
-      child: sheet,
+      child: V3DiscardGuard(
+        key: _guard,
+        isChanged: () => widget.hasUnsavedInput,
+        onClose: _performClose,
+        interceptBack: false,
+        child: sheet,
+      ),
     );
   }
 }
@@ -2095,7 +2093,8 @@ class _V3SavingFolioSheetState extends State<V3SavingFolioSheet> {
   }
 }
 
-/// `"+ New"` custom saving kind sheet (`V3.6c` item 3):
+/// `"+ New"` custom saving kind pop-up (`V3.6c` item 3; change 59, Figma
+/// `692:33044`: caps NEW SAVING KIND, "What is it?"):
 /// - `NAME` (required)
 /// - `"Grows at a rate a year"` (optional annual `%` rate for rate-based kinds)
 /// - Writes immediately through [SavingsRepository.addCustomKind] (or
@@ -2134,17 +2133,13 @@ class V3NewSavingKindSheet extends ConsumerStatefulWidget {
     Future<String?> Function(String name, double? ratePct)? onCreateOverride,
   }) {
     final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
-    return V3Sheet.show<String>(
+    return V3Popup.show<String>(
       context: context,
-      barrierDismissible: false,
       barrierLabel: 'Close new kind',
-      builder: (dialogContext) => _buildNewKindBackdrop(
-        dialogContext: dialogContext,
-        sheet: V3NewSavingKindSheet(
-          toastHost: resolvedHost,
-          onCreateOverride: onCreateOverride,
-          onCompleted: (kindKey) => Navigator.of(dialogContext).pop(kindKey),
-        ),
+      builder: (dialogContext) => V3NewSavingKindSheet(
+        toastHost: resolvedHost,
+        onCreateOverride: onCreateOverride,
+        onCompleted: (kindKey) => Navigator.of(dialogContext).pop(kindKey),
       ),
     );
   }
@@ -2154,45 +2149,9 @@ class V3NewSavingKindSheet extends ConsumerStatefulWidget {
       _V3NewSavingKindSheetState();
 }
 
-Widget _buildNewKindBackdrop({
-  required BuildContext dialogContext,
-  required Widget sheet,
-}) {
-  return Stack(
-    fit: StackFit.expand,
-    children: [
-      GestureDetector(
-        key: const ValueKey<String>('v3_new_saving_kind_scrim'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          V3SavingSheetShellState? found;
-          void visitor(Element el) {
-            if (found != null) return;
-            if (el is StatefulElement && el.state is V3SavingSheetShellState) {
-              found = el.state as V3SavingSheetShellState;
-              return;
-            }
-            el.visitChildren(visitor);
-          }
-
-          dialogContext.visitChildElements(visitor);
-          if (found != null) {
-            found!.requestClose();
-          } else {
-            Navigator.of(dialogContext).pop();
-          }
-        },
-        child: const SizedBox.expand(),
-      ),
-      Align(
-        alignment: Alignment.bottomCenter,
-        child: sheet,
-      ),
-    ],
-  );
-}
-
 class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
   late final TextEditingController _nameController;
   late final TextEditingController _rateController;
   late final FocusNode _nameFocusNode;
@@ -2309,144 +2268,154 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
         .copyWith(color: V3Colors.midText)
         .resolveBold(context);
 
-    return V3SavingSheetShell(
-      key: V3NewSavingKindSheet.sheetKey,
-      iconKey: V3IconKey.tag,
-      hasUnsavedInput: _hasUnsavedInput,
-      onCloseConfirmed: _close,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'New kind',
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasUnsavedInput,
+      onClose: _close,
+      child: V3Popup(
+        key: V3NewSavingKindSheet.sheetKey,
+        semanticLabel: 'New saving kind',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'NEW SAVING KIND',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
             ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          V3IncomeUnderlineTextField(
-            fieldKey: V3NewSavingKindSheet.nameInputKey,
-            capsLabel: 'NAME',
-            semanticLabel: 'Kind name',
-            hintText: 'Recurring deposit',
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
-          if (showNameError) ...[
-            const SizedBox(height: V3Space.xs),
+            const SizedBox(height: V3Space.sm),
             Text(
-              validation.nameError!,
-              key: V3NewSavingKindSheet.nameErrorKey,
-              style: V3Text.small.copyWith(color: V3Colors.burnt),
+              'What is it?',
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
             ),
-          ],
-          const SizedBox(height: V3Space.lg),
-          Text(
-            'Grows at a rate a year',
-            style: V3Text.rowTitle
-                .copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink)
-                .resolveBold(context),
-          ),
-          const SizedBox(height: V3Space.xxs),
-          Text(
-            'Optional. Leave blank if you type values yourself.',
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xs),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _rateFocusNode.requestFocus,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: showRateError ? V3Colors.burnt : V3Colors.ink,
-                      width: V3Size.hairline,
+            const SizedBox(height: V3Space.lg),
+            V3IncomeUnderlineTextField(
+              fieldKey: V3NewSavingKindSheet.nameInputKey,
+              capsLabel: 'NAME',
+              semanticLabel: 'Kind name',
+              hintText: 'Recurring deposit',
+              controller: _nameController,
+              focusNode: _nameFocusNode,
+              onChanged: (_) => setState(() {}),
+            ),
+            if (showNameError) ...[
+              const SizedBox(height: V3Space.xs),
+              Text(
+                validation.nameError!,
+                key: V3NewSavingKindSheet.nameErrorKey,
+                style: V3Text.small.copyWith(color: V3Colors.burnt),
+              ),
+            ],
+            const SizedBox(height: V3Space.lg),
+            Text(
+              'Grows at a rate a year',
+              style: V3Text.rowTitle
+                  .copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink)
+                  .resolveBold(context),
+            ),
+            const SizedBox(height: V3Space.xxs),
+            Text(
+              'Optional. Leave blank if you type values yourself.',
+              style: V3Text.small.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _rateFocusNode.requestFocus,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: showRateError ? V3Colors.burnt : V3Colors.ink,
+                        width: V3Size.hairline,
+                      ),
                     ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        label: 'Grows at a rate a year',
-                        child: TextField(
-                          key: V3NewSavingKindSheet.rateInputKey,
-                          controller: _rateController,
-                          focusNode: _rateFocusNode,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                            signed: false,
-                          ),
-                          inputFormatters: <TextInputFormatter>[
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.]'),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          label: 'Grows at a rate a year',
+                          child: TextField(
+                            key: V3NewSavingKindSheet.rateInputKey,
+                            controller: _rateController,
+                            focusNode: _rateFocusNode,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                              signed: false,
                             ),
-                          ],
-                          textInputAction: TextInputAction.done,
-                          style: digitStyle,
-                          cursorColor: V3Colors.burnt,
-                          decoration: InputDecoration(
-                            isCollapsed: true,
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(
-                              vertical: ratePad,
+                            inputFormatters: <TextInputFormatter>[
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.]'),
+                              ),
+                            ],
+                            textInputAction: TextInputAction.done,
+                            style: digitStyle,
+                            cursorColor: V3Colors.burnt,
+                            decoration: InputDecoration(
+                              isCollapsed: true,
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                vertical: ratePad,
+                              ),
+                              hintText: '7.5',
+                              hintStyle: hintStyle,
                             ),
-                            hintText: '7.5',
-                            hintStyle: hintStyle,
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) => _handleSave(validation, now),
                           ),
-                          onChanged: (_) => setState(() {}),
-                          onSubmitted: (_) => _handleSave(validation, now),
                         ),
                       ),
-                    ),
-                    Text(
-                      '%',
-                      style: V3Text.monoAmount.copyWith(
-                        color: V3Colors.graphite,
+                      Text(
+                        '%',
+                        style: V3Text.monoAmount.copyWith(
+                          color: V3Colors.graphite,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (showRateError) ...[
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3NewSavingKindSheet.rateErrorKey,
-              text: validation.rateError!,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
-              monoStyle: V3Text.small.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: V3Colors.burnt,
+            if (showRateError) ...[
+              const SizedBox(height: V3Space.xs),
+              V3InlineMonoText(
+                key: V3NewSavingKindSheet.rateErrorKey,
+                text: validation.rateError!,
+                proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
+                monoStyle: V3Text.small.copyWith(
+                  fontFamily: V3Text.monoFamily,
+                  fontWeight: FontWeight.w400,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: V3Colors.burnt,
+                ),
               ),
+            ],
+            const SizedBox(height: V3Space.xl),
+            V3Button.primary(
+              key: V3NewSavingKindSheet.saveButtonKey,
+              label: 'Save',
+              expand: true,
+              onPressed: _busy ? null : () => _handleSave(validation, now),
             ),
           ],
-          const SizedBox(height: V3Space.xl),
-          V3Button.primary(
-            key: V3NewSavingKindSheet.saveButtonKey,
-            label: 'Save',
-            expand: true,
-            onPressed: _busy ? null : () => _handleSave(validation, now),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Confirmation sheet for `"Stop this SIP"` (`V3.6c` item 4 & Rule 6).
+/// "Stop the monthly put-in?" (`V3.6c` item 4 & Rule 6; a pop-up since
+/// changes 49 and 57, Figma `1125:13772`): the goal's name alone, quiet
+/// **Stops** and **Stays in it** rows, one line.
 class V3StopSipConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_stop_sip_confirm_sheet');
@@ -2455,20 +2424,42 @@ class V3StopSipConfirmSheet extends StatelessWidget {
   static const ValueKey<String> keepButtonKey =
       ValueKey<String>('v3_stop_sip_confirm_keep');
 
+  /// Change 57's line, for a put-in that feeds a goal.
+  static const String goalLine =
+      'The goal date moves out. Start it again any time.';
+
+  /// Today's line for a put-in with no goal (no frame).
+  static const String noGoalLine = 'Past months keep what you put in.';
+
+  /// The goal's name (or the SIP's when it has no goal).
+  final String? name;
+  final List<V3ConfirmRow> rows;
+  final bool hasGoal;
   final VoidCallback onConfirmStop;
   final VoidCallback onKeep;
 
   const V3StopSipConfirmSheet({
     super.key,
+    this.name,
+    this.rows = const [],
+    this.hasGoal = true,
     required this.onConfirmStop,
     required this.onKeep,
   });
 
-  static Future<bool> show(BuildContext context) async {
-    final res = await V3Sheet.show<bool>(
+  static Future<bool> show(
+    BuildContext context, {
+    String? name,
+    List<V3ConfirmRow> rows = const [],
+    bool hasGoal = true,
+  }) async {
+    final res = await V3Popup.show<bool>(
       context: context,
-      barrierLabel: 'Keep SIP',
+      barrierLabel: 'Keep it',
       builder: (dialogContext) => V3StopSipConfirmSheet(
+        name: name,
+        rows: rows,
+        hasGoal: hasGoal,
         onConfirmStop: () => Navigator.of(dialogContext).pop(true),
         onKeep: () => Navigator.of(dialogContext).pop(false),
       ),
@@ -2478,67 +2469,26 @@ class V3StopSipConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stopBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: 'Stop SIP',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirmStop,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
+    final clean = name?.trim();
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: 'Stop this SIP?',
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Past months keep what you put in.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stack =
-                  textScale > 1.35 || constraints.maxWidth < 260.0;
-              if (stack) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    stopBtn,
-                    const SizedBox(height: V3Space.gridGap),
-                    keepBtn,
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: stopBtn),
-                  const SizedBox(width: V3Space.gridGap),
-                  Expanded(child: keepBtn),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+      question: 'Stop the monthly put-in?',
+      title: (clean == null || clean.isEmpty) ? null : clean,
+      rows: rows,
+      line: hasGoal ? goalLine : noGoalLine,
+      yesLabel: 'Stop it',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirmStop,
+      onNo: onKeep,
     );
   }
 }
 
-/// Confirmation sheet before deleting an unlinked SIP, one-time saving, or goal
-/// (`V3.6c` item 4 & Rule 6).
+/// Confirm pop-up (change 49) before deleting an unlinked SIP, one-time
+/// saving, or goal (`V3.6c` item 4 & Rule 6).
+// NO-FRAME: today's words in the confirm shape.
 class V3DeleteSavingConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_delete_saving_confirm_sheet');
@@ -2570,7 +2520,7 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
     required String title,
     String? body,
   }) async {
-    final res = await V3Sheet.show<bool>(
+    final res = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3DeleteSavingConfirmSheet(
@@ -2585,82 +2535,17 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final deleteBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: 'Delete',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirmDelete,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    final buttons = _DeleteSavingConfirmButtons(
-      deleteBtn: deleteBtn,
-      keepBtn: keepBtn,
-      textScale: textScale,
-    );
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: title,
-      onDismiss: onKeep,
-      child: body == null ? buttons : Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            body!,
-            key: bodyKey,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
-          buttons,
-        ],
-      ),
-    );
-  }
-}
-
-class _DeleteSavingConfirmButtons extends StatelessWidget {
-  final Widget deleteBtn;
-  final Widget keepBtn;
-  final double textScale;
-  const _DeleteSavingConfirmButtons({
-    required this.deleteBtn,
-    required this.keepBtn,
-    required this.textScale,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-        builder: (context, constraints) {
-          final stack = textScale > 1.35 || constraints.maxWidth < 260.0;
-          if (stack) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                deleteBtn,
-                const SizedBox(height: V3Space.gridGap),
-                keepBtn,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: deleteBtn),
-              const SizedBox(width: V3Space.gridGap),
-              Expanded(child: keepBtn),
-            ],
-          );
-        },
+      question: title,
+      line: body,
+      lineKey: bodyKey,
+      yesLabel: 'Delete',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirmDelete,
+      onNo: onKeep,
     );
   }
 }

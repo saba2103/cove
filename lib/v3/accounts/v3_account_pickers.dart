@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
-import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -50,7 +49,7 @@ void showV3AccountToast({
 ///   [V3IconKey.card] per Phase 5 Decision 6; these sheets have no frame, so
 ///   no illustration) on the left, and an optional [topTrailing] (`"Bank account / Card"` switch on
 ///   Add, or `"BANK ACCOUNT"` / `"CARD"` caps on Edit) on the right.
-/// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
+/// - Rule 6 `"Discard this?"` ([V3DiscardGuard]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with
 ///   [hasUnsavedInput] `== true`.
 class V3AccountSheetShell extends StatefulWidget {
@@ -79,25 +78,19 @@ class V3AccountSheetShell extends StatefulWidget {
 }
 
 class V3AccountSheetShellState extends State<V3AccountSheetShell> {
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
-  /// Requests closing the sheet, prompting `"Discard this?"` when
-  /// [V3AccountSheetShell.hasUnsavedInput] is `true`.
+  void _performClose() {
+    if (mounted) widget.onCloseConfirmed();
+  }
+
+  /// Requests closing the sheet through [V3DiscardGuard]: `"Discard this?"`
+  /// once the form was tapped or [V3AccountSheetShell.hasUnsavedInput] is `true`.
   Future<void> requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (!widget.hasUnsavedInput) {
-      if (mounted) widget.onCloseConfirmed();
-      return;
-    }
-
-    _promptOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (shouldDiscard && mounted) {
-      widget.onCloseConfirmed();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return _performClose();
+    await guard.requestClose<void>();
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -157,12 +150,10 @@ class V3AccountSheetShellState extends State<V3AccountSheetShell> {
       child: widget.child,
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        requestClose();
-      },
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => widget.hasUnsavedInput,
+      onClose: _performClose,
       child: sheet,
     );
   }
@@ -832,7 +823,19 @@ class _V3AccountDayPickerSheetState extends State<V3AccountDayPickerSheet> {
   }
 }
 
-/// Rule 6 confirmation sheet for `"Stop tracking"` (`V3.5b` item 2).
+/// The account's label as a pop-up title: words in [V3Text.sheetTitle],
+/// digits (`··4410`) mono.
+Widget _accountTitle(String label) => V3InlineMonoText(
+      text: label,
+      proseStyle: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+      monoStyle: V3Text.monoCard.copyWith(
+        fontWeight: FontWeight.w700,
+        color: V3Colors.ink,
+      ),
+    );
+
+/// Rule 6 confirm for `"Stop tracking"` (`V3.5b` item 2), a pop-up since
+/// change 49 (Figma `692:32829`).
 class V3StopTrackingAccountConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_stop_tracking_account_confirm_sheet');
@@ -856,9 +859,9 @@ class V3StopTrackingAccountConfirmSheet extends StatelessWidget {
     required BuildContext context,
     required String displayLabel,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
-      barrierLabel: 'Keep tracking',
+      barrierLabel: 'Keep it',
       builder: (dialogContext) => V3StopTrackingAccountConfirmSheet(
         displayLabel: displayLabel,
         onConfirm: () => Navigator.of(dialogContext).pop(true),
@@ -870,76 +873,25 @@ class V3StopTrackingAccountConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackButtons =
-        textScale > 1.35 || MediaQuery.sizeOf(context).width < 320.0;
-
-    final stopBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: 'Stop tracking',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirm,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: V3InlineMonoText(
-              text: 'Stop tracking $displayLabel?',
-              proseStyle: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-              monoStyle: V3Text.monoCard.copyWith(
-                fontWeight: FontWeight.w700,
-                color: V3Colors.ink,
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.md),
-          V3InlineMonoText(
-            text:
-                'Past spends, bills and EMIs keep their link to $displayLabel.',
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          if (stackButtons) ...[
-            stopBtn,
-            const SizedBox(height: V3Space.gridGap),
-            keepBtn,
-          ] else
-            Row(
-              children: [
-                Expanded(child: stopBtn),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: keepBtn),
-              ],
-            ),
-        ],
-      ),
+      question: 'Stop tracking this account?',
+      titleWidget: _accountTitle(displayLabel),
+      line: 'Nothing leaves it in Cove anymore. Its page stays, read only, '
+          'under Stopped.',
+      yesLabel: 'Stop tracking',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirm,
+      onNo: onKeep,
     );
   }
 }
 
-/// Rule 6 confirmation sheet when deleting an account with zero linked records
-/// (`V3.5a` item 3 & `V3.5b` item 2).
+/// Rule 6 confirm when deleting an account with zero linked records
+/// (`V3.5a` item 3 & `V3.5b` item 2), a pop-up since change 49.
+// NO-FRAME: the delete account confirm; today's words in the confirm shape.
 class V3DeleteAccountConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_delete_account_confirm_sheet');
@@ -963,7 +915,7 @@ class V3DeleteAccountConfirmSheet extends StatelessWidget {
     required BuildContext context,
     required String displayLabel,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3DeleteAccountConfirmSheet(
@@ -977,76 +929,26 @@ class V3DeleteAccountConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackButtons =
-        textScale > 1.35 || MediaQuery.sizeOf(context).width < 320.0;
-
-    final deleteBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: 'Delete',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirmDelete,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: V3InlineMonoText(
-              text: 'Delete $displayLabel?',
-              proseStyle: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-              monoStyle: V3Text.monoCard.copyWith(
-                fontWeight: FontWeight.w700,
-                color: V3Colors.ink,
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.md),
-          V3InlineMonoText(
-            text: 'Removes $displayLabel from Cove.',
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          if (stackButtons) ...[
-            deleteBtn,
-            const SizedBox(height: V3Space.gridGap),
-            keepBtn,
-          ] else
-            Row(
-              children: [
-                Expanded(child: deleteBtn),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: keepBtn),
-              ],
-            ),
-        ],
-      ),
+      question: 'Delete this account?',
+      titleWidget: _accountTitle(displayLabel),
+      line: 'Removes $displayLabel from Cove.',
+      yesLabel: 'Delete',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirmDelete,
+      onNo: onKeep,
     );
   }
 }
 
-/// Sheet shown when the user attempts to delete an account that has linked
+/// Shown when the user attempts to delete an account that has linked
 /// records (`V3.5a` item 3: *"delete (only when nothing links to it, otherwise
-/// offer stop tracking)"*).
+/// offer stop tracking)"*), a pop-up since change 49.
+// NO-FRAME: the stop tracking instead confirm; today's words in the confirm
+// shape.
 class V3CannotDeleteAccountSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_cannot_delete_account_sheet');
@@ -1073,7 +975,7 @@ class V3CannotDeleteAccountSheet extends StatelessWidget {
     required String displayLabel,
     required AccountLinkCounts linkCounts,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3CannotDeleteAccountSheet(
@@ -1088,70 +990,28 @@ class V3CannotDeleteAccountSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackButtons =
-        textScale > 1.35 || MediaQuery.sizeOf(context).width < 320.0;
-
-    final body = formatAccountLinkedRecordsSummary(
-      displayLabel: displayLabel,
-      counts: linkCounts,
-    );
-
-    final stopBtn = V3Button.primary(
-      key: stopTrackingButtonKey,
-      label: 'Stop tracking',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onStopTracking,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: 'Stop tracking instead?',
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          V3InlineMonoText(
-            text: body,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          if (stackButtons) ...[
-            stopBtn,
-            const SizedBox(height: V3Space.gridGap),
-            keepBtn,
-          ] else
-            Row(
-              children: [
-                Expanded(child: stopBtn),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: keepBtn),
-              ],
-            ),
-        ],
+      question: 'Stop tracking instead?',
+      titleWidget: _accountTitle(displayLabel),
+      line: formatAccountLinkedRecordsSummary(
+        displayLabel: displayLabel,
+        counts: linkCounts,
       ),
+      yesLabel: 'Stop tracking',
+      noLabel: 'Keep it',
+      yesKey: stopTrackingButtonKey,
+      noKey: keepButtonKey,
+      onYes: onStopTracking,
+      onNo: onKeep,
     );
   }
 }
 
-/// Small sheet presented after saving a credit card whose nickname matches one
-/// or more unlinked card EMIs (`V3.5b` item 3:
-/// `"Link 2 EMIs to Amex?"` with the list, `"Link them"` and `"Not now"`).
+/// Pop-up shown after saving a credit card whose nickname matches one or
+/// more unlinked card EMIs (`V3.5b` item 3; change 49, Figma `692:32631`):
+/// caps `CARD ADDED`, `"Link 2 EMIs to Amex?"` with the list, `"Link them"`
+/// and `"Not now"`.
 class V3EmiLinkOfferSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_emi_link_offer_sheet');
@@ -1177,12 +1037,12 @@ class V3EmiLinkOfferSheet extends StatelessWidget {
   });
 
   /// Shows `"Link N EMIs to <Card>?"` and resolves to `true` when the user
-  /// confirms `"Link them"` (`false` on `"Not now"` or sheet dismissal).
+  /// confirms `"Link them"` (`false` on `"Not now"` or a tap on the dim).
   static Future<bool> show({
     required BuildContext context,
     required CardEmiLinkOffer offer,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Not now',
       builder: (dialogContext) => V3EmiLinkOfferSheet(
@@ -1198,131 +1058,93 @@ class V3EmiLinkOfferSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final viewportWidth = MediaQuery.sizeOf(context).width;
-    final stackButtons = textScale > 1.35 || viewportWidth < 320.0;
     final stackRowAmounts = textScale > 1.2 || viewportWidth < 340.0;
 
-    final linkBtn = V3Button.primary(
-      key: linkThemButtonKey,
-      label: 'Link them',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onLinkThem,
-    );
-    final notNowBtn = V3Button.secondary(
-      key: notNowButtonKey,
-      label: 'Not now',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onNotNow,
+    final list = DecoratedBox(
+      key: listCardKey,
+      decoration: CoveShape.decoration(
+        V3Radius.card,
+        color: V3Colors.paper,
+        smoothing: V3Radius.smoothing,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: V3Space.cardPadding,
+          vertical: V3Space.xs,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < offer.matchingEmis.length; i++) ...[
+              if (i > 0)
+                const Divider(
+                  height: V3Size.hairline,
+                  thickness: V3Size.hairline,
+                  color: V3Colors.line,
+                ),
+              Padding(
+                key: emiRowKey(offer.matchingEmis[i].id),
+                padding: const EdgeInsets.symmetric(
+                  vertical: V3Space.gridGap,
+                ),
+                child: CoveReflowRow(
+                  allowStack: stackRowAmounts,
+                  trailingGap: V3Space.gridGap,
+                  stackGap: V3Space.xxs,
+                  body: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        offer.matchingEmis[i].name,
+                        style: V3Text.rowTitle
+                            .copyWith(color: V3Colors.ink)
+                            .resolveBold(context),
+                      ),
+                      if ((offer.matchingEmis[i].lender ??
+                              offer.matchingEmis[i].financedThrough ??
+                              '')
+                          .trim()
+                          .isNotEmpty) ...[
+                        const SizedBox(height: V3Space.xxs),
+                        Text(
+                          (offer.matchingEmis[i].lender ??
+                                  offer.matchingEmis[i].financedThrough ??
+                                  '')
+                              .trim(),
+                          style: V3Text.small
+                              .copyWith(color: V3Colors.graphite)
+                              .resolveBold(context),
+                        ),
+                      ],
+                    ],
+                  ),
+                  trailing: CoveAmount(
+                    amount: offer.matchingEmis[i].amount,
+                    compact: false,
+                    style: V3Text.monoAmount.resolveBold(context),
+                    color: V3Colors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
 
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      onDismiss: onNotNow,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: V3InlineMonoText(
-              text: offer.promptTitle,
-              proseStyle: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-              monoStyle: V3Text.monoCard.copyWith(
-                fontWeight: FontWeight.w700,
-                color: V3Colors.ink,
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.md),
-          DecoratedBox(
-            key: listCardKey,
-            decoration: CoveShape.decoration(
-              V3Radius.card,
-              color: V3Colors.paper,
-              smoothing: V3Radius.smoothing,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: V3Space.cardPadding,
-                vertical: V3Space.xs,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < offer.matchingEmis.length; i++) ...[
-                    if (i > 0)
-                      const Divider(
-                        height: V3Size.hairline,
-                        thickness: V3Size.hairline,
-                        color: V3Colors.line,
-                      ),
-                    Padding(
-                      key: emiRowKey(offer.matchingEmis[i].id),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: V3Space.gridGap,
-                      ),
-                      child: CoveReflowRow(
-                        allowStack: stackRowAmounts,
-                        trailingGap: V3Space.gridGap,
-                        stackGap: V3Space.xxs,
-                        body: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              offer.matchingEmis[i].name,
-                              style: V3Text.rowTitle
-                                  .copyWith(color: V3Colors.ink)
-                                  .resolveBold(context),
-                            ),
-                            if ((offer.matchingEmis[i].lender ??
-                                    offer.matchingEmis[i].financedThrough ??
-                                    '')
-                                .trim()
-                                .isNotEmpty) ...[
-                              const SizedBox(height: V3Space.xxs),
-                              Text(
-                                (offer.matchingEmis[i].lender ??
-                                        offer.matchingEmis[i].financedThrough ??
-                                        '')
-                                    .trim(),
-                                style: V3Text.small
-                                    .copyWith(color: V3Colors.graphite)
-                                    .resolveBold(context),
-                              ),
-                            ],
-                          ],
-                        ),
-                        trailing: CoveAmount(
-                          amount: offer.matchingEmis[i].amount,
-                          compact: false,
-                          style: V3Text.monoAmount.resolveBold(context),
-                          color: V3Colors.ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          if (stackButtons) ...[
-            linkBtn,
-            const SizedBox(height: V3Space.gridGap),
-            notNowBtn,
-          ] else
-            Row(
-              children: [
-                Expanded(child: linkBtn),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: notNowBtn),
-              ],
-            ),
-        ],
-      ),
+      question: 'Card added',
+      titleWidget: Semantics(header: true, child: _accountTitle(offer.promptTitle)),
+      extra: list,
+      yesLabel: 'Link them',
+      noLabel: 'Not now',
+      yesKey: linkThemButtonKey,
+      noKey: notNowButtonKey,
+      onYes: onLinkThem,
+      onNo: onNotNow,
     );
   }
 }

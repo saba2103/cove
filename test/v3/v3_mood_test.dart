@@ -677,6 +677,9 @@ void main() {
       await _pump(tester, h);
       await _tap(tester, find.byKey(V3MoodPage.photoKey));
       expect(find.text('It stays on this phone.'), findsOneWidget);
+      // V3.14a: Add a photo is a centred pop-up.
+      expect(find.byType(V3Popup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
       await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
       await _settleFiles(tester);
       final a = (await h.attachments()).single;

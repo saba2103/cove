@@ -711,7 +711,7 @@ void main() {
         await _flushDbStreams(tester);
         await _tapVisible(tester, find.byKey(V3SavingDetailSheet.deleteButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Delete this saving?'), findsOneWidget);
+        expect(find.text('DELETE THIS SAVING?'), findsOneWidget);
         await _tapAndFlush(tester, find.byKey(V3DeleteSavingConfirmSheet.confirmButtonKey));
         expect(find.byKey(V3SavingDetailSheet.sheetKey), findsNothing);
         expect(find.text('Saving deleted'), findsOneWidget);
@@ -728,7 +728,8 @@ void main() {
         await _flushDbStreams(tester);
         await _tapVisible(tester, find.byKey(V3SavingDetailSheet.deleteButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Delete this SIP?'), findsOneWidget);
+        expect(find.byType(V3ConfirmPopup), findsOneWidget);
+        expect(find.text('DELETE THIS SIP?'), findsOneWidget);
         expect(find.text('What it put in stays in Savings and in Goa trip.'),
             findsOneWidget);
         await tester.tap(find.byKey(V3DeleteSavingConfirmSheet.keepButtonKey));

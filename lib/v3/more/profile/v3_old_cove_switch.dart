@@ -4,7 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shell/v3_shell_flag.dart';
-import '../../widgets/v3_widgets.dart' show CoveToastEntry, V3ToastHost;
+import '../../widgets/v3_widgets.dart'
+    show CoveToastEntry, V3ConfirmPopup, V3ToastHost;
 import 'v3_profile_sheets.dart' show V3ProfileConfirmSheet;
 
 /// The way back to v2 (`V3.9f`, PROPOSED d25).
@@ -14,16 +15,15 @@ import 'v3_profile_sheets.dart' show V3ProfileConfirmSheet;
 /// same v21 database (the schema is additive), so nothing moves or is lost;
 /// the v2 Profile's "Try the new Cove" switches forward again. Hidden: no
 /// row, no hint, no semantics action. One counter per About page opened.
-// NO-FRAME: hidden switch and its confirm sheet (About, version tag × 7).
+// NO-FRAME: the hidden switch (About, version tag × 7). Its confirm is a
+// pop-up with the words of Figma `692:47368` (V3.14a).
 class V3OldCoveSwitch {
   static const int tapsNeeded = 7;
-  static const String title = 'Use the old Cove on this phone';
-  static const List<String> lines = [
-    'The old screens come back.',
-    'Nothing is deleted.',
-    'You can switch again from the old Profile.',
-  ];
+  static const String question = 'Go back to the old Cove?';
+  static const String line =
+      'Your data stays. You can come back to this one any time.';
   static const String confirmLabel = 'Use the old Cove';
+  static const String keepLabel = 'Stay';
 
   /// `V3.10g` (finding 11), NO-FRAME: from this tap on, a quiet toast says
   /// how many taps are left (Ancy confirms the words).
@@ -74,11 +74,15 @@ class V3OldCoveSwitch {
   /// Asks once; on yes, back to the first screen and the flag goes off.
   static Future<bool> confirm(BuildContext context) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final ok = await V3ProfileConfirmSheet.show(
+    final ok = await V3ConfirmPopup.ask(
       context,
-      title: title,
-      lines: lines,
-      confirmLabel: confirmLabel,
+      key: V3ProfileConfirmSheet.sheetKey,
+      question: question,
+      line: line,
+      yesLabel: confirmLabel,
+      noLabel: keepLabel,
+      yesKey: V3ProfileConfirmSheet.confirmKey,
+      noKey: V3ProfileConfirmSheet.keepKey,
     );
     if (!ok || !context.mounted) return false;
     final root = Navigator.of(context, rootNavigator: true);

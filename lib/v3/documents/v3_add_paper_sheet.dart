@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
@@ -102,7 +101,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
   DateTime? _endsOn;
   late bool _both = widget.initialBoth;
   bool _saving = false;
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard = GlobalKey<V3DiscardGuardState>();
 
   bool get _renew => widget.renewPaperId != null;
 
@@ -119,12 +118,9 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
   bool get _hasInput => _pages.isNotEmpty || _name.text.trim().isNotEmpty || _endsOn != null;
 
   Future<void> _requestClose() async {
-    if (_promptOpen) return;
-    if (!_hasInput) return Navigator.of(context).pop();
-    _promptOpen = true;
-    final discard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (discard && mounted) Navigator.of(context).pop();
+    final guard = _guard.currentState;
+    if (guard == null) return Navigator.of(context).pop();
+    await guard.requestClose<void>();
   }
 
   Future<void> _pick({required bool photo}) async {
@@ -436,11 +432,9 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       ],
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_requestClose());
-      },
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasInput,
       child: V3Sheet(
         key: V3AddPaperSheet.sheetKey,
         topBar: topBar,

@@ -17,6 +17,10 @@ import 'v3_13g_log_lines.dart';
 /// Release 3.0.0; everything after it is Phase 12.
 const _phase12Base = '1df0810d';
 
+// V3.14a: Phases 12 and 13 end at the alpha.4 release; later phases check
+// their own strings.
+const _phase12End = '810705e7';
+
 const _banned = <String>['overdue', 'kept', 'fixed costs', 'went out', 'came in', 'the nest'];
 
 /// The one allowed string with a banned word (V3.8l, Saba decides).
@@ -51,6 +55,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _phase12Base,
+    _phase12End,
     '--',
     'lib',
     'supabase',

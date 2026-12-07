@@ -94,8 +94,9 @@ abstract final class ExportCopy {
   static const close = 'Close';
 }
 
-/// NO-FRAME: Export sheet (Profile and settings › Your data › Export). Built
-/// from the V3.2c sheet pattern and rule 6: what goes in, what never does,
+/// Export (Profile and settings › Your data › Export), a pop-up (V3.14a;
+/// frames `692:47382`, `692:47418`, `692:47434`, `692:47448`; words stay
+/// NO-FRAME as listed on [ExportCopy]): what goes in, what never does,
 /// the dates, the paper files switch behind the phone's lock, and the five
 /// states (nothing to export, working, ready, failed, cancelled).
 class V3ExportSheet extends ConsumerStatefulWidget {
@@ -116,7 +117,7 @@ class V3ExportSheet extends ConsumerStatefulWidget {
 
   static Future<void> show(BuildContext context) {
     final toasts = V3ToastHost.maybeOf(context);
-    return V3Sheet.show<void>(
+    return V3Popup.show<void>(
       context: context,
       barrierLabel: ExportCopy.close,
       builder: (_) => V3ExportSheet(toasts: toasts),
@@ -150,6 +151,8 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
 
   @override
   void dispose() {
+    // Closing (the dim, back) stops a file being made.
+    _cancel = true;
     // V3.8l item 6: an unlock made here for the paper files ends with the
     // sheet, so Documents asks again (as leaving Documents does).
     if (_unlockedHere) {
@@ -267,17 +270,20 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
     final showFiles = lock != PaperLockState.web;
     final filesOn = _files && lock == PaperLockState.unlocked;
 
-    return V3Sheet(
+    return V3Popup(
       key: V3ExportSheet.sheetKey,
-      title: ExportCopy.title,
-      onDismiss: () {
-        _cancel = true;
-        Navigator.of(context).pop();
-      },
+      semanticLabel: ExportCopy.title,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          Semantics(
+            header: true,
+            child: Text(
+              ExportCopy.title,
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
           label(ExportCopy.goesIn),
           Text(ExportCopy.goesInLine, style: body),
           label(ExportCopy.neverIn),

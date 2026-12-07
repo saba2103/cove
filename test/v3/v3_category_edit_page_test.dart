@@ -224,6 +224,41 @@ void main() {
     });
   });
 
+  testWidgets('rename asks "Discard this?" once touched (V3.14a)', (
+    tester,
+  ) async {
+    await withClock(Clock.fixed(_fixture().now), () async {
+      await pump(tester);
+      // Untouched: the dim closes it silently.
+      await openActions(tester, 'Books');
+      await tester.tap(find.byKey(V3CategoryActionsSheet.renameKey));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsNothing);
+
+      // A tap in the field, then the dim: asks.
+      await openActions(tester, 'Books');
+      await tester.tap(find.byKey(V3CategoryActionsSheet.renameKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3RenameCategorySheet.nameKey));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsOneWidget);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsNothing);
+      expect(editor.calls, isEmpty);
+    });
+  });
+
   testWidgets('remove with no records: at once, toast with Undo', (
     tester,
   ) async {
@@ -249,6 +284,9 @@ void main() {
       await tester.tap(find.byKey(V3CategoryActionsSheet.removeKey));
       await tester.pumpAndSettle();
       expect(find.text('Where should these go?'), findsOneWidget);
+      // V3.14a: a centred pop-up, not a bottom sheet.
+      expect(find.byType(V3Popup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
       expect(find.text('Shopping has 3 spends and 1 bill.'), findsOneWidget);
       expect(find.text('Its budget goes with it.'), findsOneWidget);
       // Never the one being removed; the other categories are offered.

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../income/income_sheet_helpers.dart' show V3IndianAmountInputFormatter;
@@ -87,7 +86,8 @@ class _V3UpdateValuesSheetState extends ConsumerState<V3UpdateValuesSheet> {
       <String, TextEditingController>{};
   final Map<String, FocusNode> _focus = <String, FocusNode>{};
   bool _busy = false;
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
   TextEditingController _controllerFor(String key) => _controllers.putIfAbsent(
         key,
@@ -131,14 +131,11 @@ class _V3UpdateValuesSheetState extends ConsumerState<V3UpdateValuesSheet> {
   }
 
   Future<void> _requestDismiss() async {
-    if (_busy || _promptOpen) return;
+    if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_hasTyped) {
-      _promptOpen = true;
-      final discard = await V3DiscardConfirmSheet.show(context);
-      _promptOpen = false;
-      if (!discard || !mounted) return;
-    }
+    final guard = _guard.currentState;
+    if (guard != null && !await guard.confirmLeave()) return;
+    if (!mounted) return;
     _finish(false);
   }
 
@@ -275,7 +272,12 @@ class _V3UpdateValuesSheetState extends ConsumerState<V3UpdateValuesSheet> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _requestDismiss();
       },
-      child: sheet,
+      child: V3DiscardGuard(
+        key: _guard,
+        isChanged: () => _hasTyped,
+        interceptBack: false,
+        child: sheet,
+      ),
     );
   }
 }

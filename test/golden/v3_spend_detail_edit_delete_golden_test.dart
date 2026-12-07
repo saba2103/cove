@@ -78,21 +78,26 @@ void main() {
             child: V3SpendDetailPage(expenseId: 's35'),
           ),
           const ColoredBox(color: V3Colors.scrim),
-          Align(
-            alignment: Alignment.bottomCenter,
+          // V3.14a: a centred pop-up, 20 from each side.
+          Center(
             child: Builder(
               builder: (context) => ConstrainedBox(
                 constraints: CoveMaxWidth.constraintsFor(context),
-                child: V3DeleteSpendSheet(
-                  expense: toit,
-                  onConfirmDelete: () {},
-                  onKeepIt: () {},
+                child: Padding(
+                  padding: const EdgeInsets.all(V3Space.pageMargin),
+                  child: V3DeleteSpendSheet(
+                    expense: toit,
+                    onConfirmDelete: () {},
+                    onKeepIt: () {},
+                  ),
                 ),
               ),
             ),
           ),
         ],
       ),
+      // V3.14a: Delete this spend at 393 and 320.
+      widths: const [Size(393, 852), Size(320, 568)],
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

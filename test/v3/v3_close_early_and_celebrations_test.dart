@@ -565,7 +565,7 @@ void main() {
       // Dirty dismiss asks first.
       await tester.tap(find.byKey(V3MarkLoansClosedSheet.scrimKey));
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
     });
   });
 

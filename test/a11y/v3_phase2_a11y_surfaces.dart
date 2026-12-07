@@ -8,6 +8,8 @@ import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/widgets/v3_dropdown_menu.dart';
+import 'package:cove/v3/widgets/v3_discard_guard.dart' show V3DiscardPopup;
+import 'package:cove/v3/widgets/v3_popup.dart' show V3ConfirmPopup;
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -291,14 +293,17 @@ List<A11ySurface> buildV3Phase2SheetA11ySurfaces() {
       ),
     ),
     _v3Surface(
-      id: 'v3_discard_confirm_sheet',
-      title: 'V3DiscardConfirmSheet',
+      id: 'v3_discard_popup',
+      title: 'V3DiscardPopup (Discard this?)',
       category: 'Sheets & Dialogs',
       fixture: today,
       build: () => _wrapV3SheetSurface(
-        V3DiscardConfirmSheet(
-          onDiscard: () {},
-          onKeep: () {},
+        const V3ConfirmPopup(
+          question: V3DiscardPopup.question,
+          title: V3DiscardPopup.title,
+          line: V3DiscardPopup.line,
+          yesLabel: 'Discard',
+          noLabel: 'Keep editing',
         ),
       ),
     ),

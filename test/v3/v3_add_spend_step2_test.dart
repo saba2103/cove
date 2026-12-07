@@ -1363,15 +1363,15 @@ void main() {
           // Grabber dismissal triggers "Discard this?".
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
           await tester.pumpAndSettle();
-          expect(find.text('Discard this?'), findsOneWidget);
+          expect(find.text('DISCARD THIS?'), findsOneWidget);
 
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+          await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
           await tester.pumpAndSettle();
           expect(find.byType(V3AddSpendStep2Sheet), findsOneWidget);
 
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+          await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
           await tester.pumpAndSettle();
           expect(find.byType(V3AddSpendStep2Sheet), findsNothing);
         });

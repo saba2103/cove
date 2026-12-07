@@ -511,12 +511,23 @@ void main() {
 
       await tester.tap(find.byKey(V3TodoPage.listMenuKey));
       await tester.pumpAndSettle();
+      // V3.14a: the list menu is a pop-up.
+      expect(find.byType(V3TodoListMenuSheet), findsOneWidget);
+      expect(find.byType(V3Popup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
       await tester.tap(
         find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.delete)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Delete Goa packing?'), findsOneWidget);
-      expect(find.text('Its 4 to-dos go too, for you and Ancy.'), findsOneWidget);
+      // V3.14a: a pop-up with the words of frame 692:46201.
+      expect(find.byKey(V3TodoDeleteListSheet.popupKey), findsOneWidget);
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
+      expect(find.text('DELETE THIS LIST?'), findsOneWidget);
+      expect(find.text('Goa packing'), findsWidgets);
+      expect(find.text('Its 4 to-dos go too, for both of you.'), findsOneWidget);
+      expect(find.text('Delete list'), findsOneWidget);
+      expect(find.text('Keep it'), findsOneWidget);
       await tester.tap(find.byKey(V3TodoDeleteListSheet.confirmKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3TodoPage.chipKey('list_goa')), findsNothing);
@@ -574,13 +585,37 @@ void main() {
       await _pump(tester, h);
       await tester.tap(find.byKey(V3TodoPage.dayOneStepKey(2)));
       await tester.pumpAndSettle();
+      // V3.14a: the name is a pop-up; a tap on the dim asks once typed.
+      expect(find.byType(V3Popup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
       await tester.enterText(find.byKey(V3TodoListNameSheet.fieldKey), 'X');
-      final sheet = tester.widget<V3Sheet>(
-        find.byKey(V3TodoListNameSheet.sheetKey),
-      );
-      sheet.onDismiss!();
+      await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoListNameSheet.sheetKey), findsOneWidget);
+      expect(find.text('X'), findsOneWidget);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoListNameSheet.sheetKey), findsNothing);
+    });
+
+    _testPage('an untouched new list closes silently (V3.14a)', (
+      tester,
+    ) async {
+      final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
+      addTearDown(h.db.close);
+      await _pump(tester, h);
+      await tester.tap(find.byKey(V3TodoPage.dayOneStepKey(2)));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+      expect(find.byKey(V3TodoListNameSheet.sheetKey), findsNothing);
     });
   });
 

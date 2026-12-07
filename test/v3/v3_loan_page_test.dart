@@ -18,7 +18,6 @@ import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
-import 'package:cove/v3/add/v3_add.dart' show V3DiscardConfirmSheet;
 import 'package:cove/v3/bills/v3_bill_pickers.dart'
     show V3BillRemindMeSheet, V3BillWhoPaysSheet;
 import 'package:cove/v3/commitments/v3_commitments.dart';
@@ -562,8 +561,8 @@ void main() {
           // Attempt back/dismiss -> prompts "Discard this?":
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
-          expect(find.text('Discard this?'), findsOneWidget);
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+          expect(find.text('DISCARD THIS?'), findsOneWidget);
+          await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
           await tester.pumpAndSettle();
           await tester.enterText(
             find.byKey(V3LoanTextFieldSheet.inputKey),

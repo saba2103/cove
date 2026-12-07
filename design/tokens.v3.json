@@ -245,6 +245,11 @@
       "$type": "shadow",
       "$value": [{"x": 0, "y": 10, "blur": 30, "spread": 0, "color": "#1111110F"}],
       "$description": "Welcome wheel tile shadow (change 02, prototype .wel-tile): 0 10 30 rgba(17, 17, 17, 0.06)."
+    },
+    "popup": {
+      "$type": "shadow",
+      "$value": [{"x": 0, "y": 2, "blur": 6, "spread": 0, "color": "#1111110F"}, {"x": 0, "y": 20, "blur": 48, "spread": 0, "color": "#1111112E"}],
+      "$description": "Centred pop-up card, two soft shadows (change 59, prototype .sw-wrap.pop .sheet): 0 2 6 rgba(17, 17, 17, 0.06), 0 20 48 rgba(17, 17, 17, 0.18)."
     }
   },
 
@@ -252,6 +257,7 @@
     "quick":        {"$type":"duration","$value":150,"$description":"Short eased fill and micro-interaction duration (150ms)."},
     "navIndicator": {"$type":"duration","$value":200,"$description":"Active black pill indicator glide between V3Nav places (200ms ease)."},
     "chart":        {"$type":"duration","$value":220,"$description":"Chart and progress bar eased fill duration (150-250ms window)."},
+    "popup":   {"$type":"duration","$value":260,"$description":"Pop-up scale-in from 96% and fade-in duration (260ms, change 59, prototype .sw-wrap.pop)."},
     "sheet":   {"$type":"duration","$value":340,"$description":"Bottom sheet entrance and exit duration (340ms, handoff motion.sheet)."},
     "nav":     {"$type":"duration","$value":450,"$description":"Floating nav active pill indicator glide duration (450ms, handoff motion.tabPill)."},
     "toast":   {"$type":"duration","$value":3200,"$description":"Default auto-dismiss duration for v3 toasts (3.2s)."},

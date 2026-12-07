@@ -2,91 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_button.dart';
+import '../widgets/v3_discard_guard.dart';
 import '../widgets/v3_icons.dart';
 import '../widgets/v3_primary_icons.dart';
 import '../widgets/v3_sheet.dart';
-
-/// Quick confirmation sheet shown when closing an Add sheet that has unsaved
-/// user input (`PROMPTS-V3-PHASE0-1.md` Rule 6 & `02-design/components.md`:
-/// `"Discard this?"`).
-class V3DiscardConfirmSheet extends StatelessWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_discard_confirm_sheet');
-  static const ValueKey<String> discardButtonKey =
-      ValueKey<String>('v3_discard_confirm_discard');
-  static const ValueKey<String> keepButtonKey =
-      ValueKey<String>('v3_discard_confirm_keep');
-
-  final VoidCallback onDiscard;
-  final VoidCallback onKeep;
-
-  const V3DiscardConfirmSheet({
-    super.key,
-    required this.onDiscard,
-    required this.onKeep,
-  });
-
-  /// Shows the `"Discard this?"` quick sheet and resolves to `true` when the
-  /// user confirms `"Discard"` (or `false` when `"Keep it"` / dismissed).
-  static Future<bool> show(BuildContext context) async {
-    final result = await V3Sheet.show<bool>(
-      context: context,
-      barrierLabel: 'Keep editing',
-      builder: (dialogContext) => V3DiscardConfirmSheet(
-        onDiscard: () => Navigator.of(dialogContext).pop(true),
-        onKeep: () => Navigator.of(dialogContext).pop(false),
-      ),
-    );
-    return result == true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackButtons =
-        textScale > 1.5 || MediaQuery.sizeOf(context).width < 300.0;
-
-    final discardBtn = V3Button.primary(
-      key: discardButtonKey,
-      label: 'Discard',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onDiscard,
-    );
-
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
-      key: sheetKey,
-      title: 'Discard this?',
-      onDismiss: onKeep,
-      child: stackButtons
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                discardBtn,
-                const SizedBox(height: V3Space.gridGap),
-                keepBtn,
-              ],
-            )
-          : Row(
-              children: [
-                Expanded(child: discardBtn),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: keepBtn),
-              ],
-            ),
-    );
-  }
-}
 
 /// Shared Add sheet frame used by all four v3 Add types (`Spend`, `Saving`,
 /// `Plan`, `To-do`) and `Add again` (`V3.2c` item 2, Figma `486:15469` &
@@ -98,8 +17,8 @@ class V3DiscardConfirmSheet extends StatelessWidget {
 /// - Shared top bar: `48×48dp` `<` back chevron ([backButtonKey]), optional
 ///   isometric [typeIcon], and [headerTitle] + optional [stepLabel]
 ///   (e.g. `"New spend · 1/2"` or `"Add again"`).
-/// - Rule 6 `"Discard this?"` guard whenever closing with [hasUnsavedInput]
-///   (`true` only when the user has typed or entered something).
+/// - Rule 6 `"Discard this?"` through [V3DiscardGuard]: closing after a tap
+///   or typing inside the form, or with [hasUnsavedInput], asks first.
 class V3AddSheetFrame extends StatefulWidget {
   static const ValueKey<String> frameKey =
       ValueKey<String>('v3_add_sheet_frame');
@@ -172,7 +91,11 @@ class V3AddSheetFrame extends StatefulWidget {
 }
 
 class V3AddSheetFrameState extends State<V3AddSheetFrame> {
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
+
+  bool get _changed =>
+      _guard.currentState?.changed ?? widget.hasUnsavedInput;
 
   void _performClose() {
     if (!mounted) return;
@@ -186,20 +109,9 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
   /// Requests closing the sheet, presenting `"Discard this?"` only when
   /// [V3AddSheetFrame.hasUnsavedInput] is `true`.
   Future<void> requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (!widget.hasUnsavedInput) {
-      _performClose();
-      return;
-    }
-
-    _promptOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (shouldDiscard && mounted) {
-      _performClose();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return _performClose();
+    await guard.requestClose<void>();
   }
 
   void _handleBackTap() {
@@ -322,8 +234,16 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
       child: widget.child,
     );
 
+    final guarded = V3DiscardGuard(
+      key: _guard,
+      isChanged: () => widget.hasUnsavedInput,
+      onClose: _performClose,
+      interceptBack: !widget.interceptSystemBack,
+      child: sheet,
+    );
+
     if (!widget.interceptSystemBack) {
-      return sheet;
+      return guarded;
     }
 
     return PopScope(
@@ -333,13 +253,13 @@ class V3AddSheetFrameState extends State<V3AddSheetFrame> {
         if (widget.onTryStepBack != null && widget.onTryStepBack!()) {
           return;
         }
-        if (!widget.hasUnsavedInput && widget.onBack != null) {
+        if (!_changed && widget.onBack != null) {
           widget.onBack!();
           return;
         }
         requestClose();
       },
-      child: sheet,
+      child: guarded,
     );
   }
 }

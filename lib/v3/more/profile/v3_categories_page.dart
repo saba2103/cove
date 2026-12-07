@@ -5,7 +5,6 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../shell/v3_nav.dart';
 import '../../spends/spend_maths.dart';
@@ -358,7 +357,6 @@ class V3NewCategorySheet extends ConsumerStatefulWidget {
   static Future<void> show(BuildContext context) async {
     final name = await V3Sheet.show<String>(
       context: context,
-      barrierDismissible: false,
       barrierLabel: 'Close',
       builder: (_) => const V3NewCategorySheet(),
     );
@@ -386,14 +384,10 @@ class _V3NewCategorySheetState extends ConsumerState<V3NewCategorySheet> {
     super.dispose();
   }
 
-  Future<void> _close() async {
-    final nav = Navigator.of(context);
-    if (_name.text.trim().isNotEmpty &&
-        !await V3DiscardConfirmSheet.show(context)) {
-      return;
-    }
-    nav.pop();
-  }
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
+
+  Future<void> _close() async => _guard.currentState?.requestClose();
 
   Future<void> _add() async {
     final name = _name.text.trim();
@@ -446,6 +440,14 @@ class _V3NewCategorySheetState extends ConsumerState<V3NewCategorySheet> {
 
   @override
   Widget build(BuildContext context) {
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _name.text.trim().isNotEmpty,
+      child: _buildSheet(),
+    );
+  }
+
+  Widget _buildSheet() {
     return V3Sheet(
       key: V3NewCategorySheet.sheetKey,
       title: V3CategoriesCopy.sheetTitle,

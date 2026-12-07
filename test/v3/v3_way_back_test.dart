@@ -263,10 +263,16 @@ void main() {
       expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsNothing);
       await _tapVersion(tester, 1);
       expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsOneWidget);
-      expect(find.text(V3OldCoveSwitch.title), findsOneWidget);
-      for (final l in V3OldCoveSwitch.lines) {
-        expect(find.text(l), findsOneWidget);
-      }
+      // V3.14a: a centred pop-up with the words of Figma 692:47368.
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
+      expect(
+        find.text(V3OldCoveSwitch.question.toUpperCase()),
+        findsOneWidget,
+      );
+      expect(find.text(V3OldCoveSwitch.line), findsOneWidget);
+      expect(find.text('Use the old Cove'), findsOneWidget);
+      expect(find.text('Stay'), findsOneWidget);
 
       await tester.tap(find.byKey(V3ProfileConfirmSheet.keepKey));
       await tester.pumpAndSettle();

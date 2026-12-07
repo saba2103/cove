@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../add/v3_inline_mono_text.dart';
@@ -48,6 +49,14 @@ class V3Button extends StatelessWidget {
   final bool monoFigures;
   final String? semanticLabel;
 
+  /// Takes keyboard focus when it first shows (a pop-up's first button);
+  /// Enter or Space then presses it.
+  final bool autofocus;
+
+  /// Opacity when [onPressed] is `null` (a confirm's typed-word Yes uses
+  /// 0.4, prototype `.btn[disabled]`).
+  final double disabledOpacity;
+
   const V3Button({
     super.key,
     required this.label,
@@ -61,6 +70,8 @@ class V3Button extends StatelessWidget {
     this.expand = false,
     this.monoFigures = false,
     this.semanticLabel,
+    this.autofocus = false,
+    this.disabledOpacity = 0.35,
   });
 
   const V3Button.primary({
@@ -73,6 +84,8 @@ class V3Button extends StatelessWidget {
     this.expand = false,
     this.monoFigures = false,
     this.semanticLabel,
+    this.autofocus = false,
+    this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.primary,
         outlined = false,
         foregroundColor = null;
@@ -87,6 +100,8 @@ class V3Button extends StatelessWidget {
     this.expand = false,
     this.monoFigures = false,
     this.semanticLabel,
+    this.autofocus = false,
+    this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.ink,
         outlined = false,
         foregroundColor = null;
@@ -102,6 +117,8 @@ class V3Button extends StatelessWidget {
     this.expand = false,
     this.monoFigures = false,
     this.semanticLabel,
+    this.autofocus = false,
+    this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.secondary,
         foregroundColor = null;
 
@@ -116,6 +133,8 @@ class V3Button extends StatelessWidget {
     this.expand = false,
     this.monoFigures = false,
     this.semanticLabel,
+    this.autofocus = false,
+    this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.quiet,
         outlined = false;
 
@@ -260,7 +279,7 @@ class V3Button extends StatelessWidget {
       );
     }
 
-    return Semantics(
+    final Widget result = Semantics(
       container: true,
       button: true,
       enabled: enabled,
@@ -270,9 +289,26 @@ class V3Button extends StatelessWidget {
       child: enabled
           ? buttonVisual
           : Opacity(
-              opacity: 0.35,
+              opacity: disabledOpacity,
               child: buttonVisual,
             ),
+    );
+    if (!autofocus) return result;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        final key = event.logicalKey;
+        if (event is KeyDownEvent &&
+            onPressed != null &&
+            (key == LogicalKeyboardKey.enter ||
+                key == LogicalKeyboardKey.space ||
+                key == LogicalKeyboardKey.numpadEnter)) {
+          onPressed!();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: result,
     );
   }
 }

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
-import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../commitments/commitment_backfill.dart';
@@ -51,7 +50,7 @@ void showV3LoanToast({
 /// - Top bar with the `48×48dp` isometric [V3PrimaryIconKey.loan] icon on the
 ///   left and an optional [topTrailing] widget (`BANK LOAN` / `CARD EMI` /
 ///   `MERCHANT EMI` caps on Edit) on the right.
-/// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
+/// - Rule 6 `"Discard this?"` ([V3DiscardGuard]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with
 ///   [hasUnsavedInput] `== true`.
 class V3LoanSheetShell extends StatefulWidget {
@@ -76,25 +75,19 @@ class V3LoanSheetShell extends StatefulWidget {
 }
 
 class V3LoanSheetShellState extends State<V3LoanSheetShell> {
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
-  /// Requests closing the sheet, prompting `"Discard this?"` when
-  /// [V3LoanSheetShell.hasUnsavedInput] is `true`.
+  void _performClose() {
+    if (mounted) widget.onCloseConfirmed();
+  }
+
+  /// Requests closing the sheet through [V3DiscardGuard]: `"Discard this?"`
+  /// once the form was tapped or [V3LoanSheetShell.hasUnsavedInput] is `true`.
   Future<void> requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (!widget.hasUnsavedInput) {
-      if (mounted) widget.onCloseConfirmed();
-      return;
-    }
-
-    _promptOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (shouldDiscard && mounted) {
-      widget.onCloseConfirmed();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return _performClose();
+    await guard.requestClose<void>();
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -136,12 +129,10 @@ class V3LoanSheetShellState extends State<V3LoanSheetShell> {
       child: widget.child,
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        requestClose();
-      },
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => widget.hasUnsavedInput,
+      onClose: _performClose,
       child: sheet,
     );
   }
@@ -721,9 +712,10 @@ class _V3LoanFirstEmiPickerSheetState extends State<V3LoanFirstEmiPickerSheet> {
   }
 }
 
-/// Discard-style confirmation sheet shown before deleting a loan that has paid
-/// history (`V3.4h` item 3: *"deleting a loan with paid history asks first,
-/// Discard-style"*).
+/// Confirm pop-up shown before deleting a loan that has paid history
+/// (`V3.4h` item 3: *"deleting a loan with paid history asks first,
+/// Discard-style"*; a pop-up since change 49).
+// NO-FRAME: the delete loan confirm; today's words in the confirm shape.
 class V3DeleteLoanConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_delete_loan_confirm_sheet');
@@ -750,7 +742,7 @@ class V3DeleteLoanConfirmSheet extends StatelessWidget {
     required String loanName,
     required int paidCount,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3DeleteLoanConfirmSheet(
@@ -771,39 +763,17 @@ class V3DeleteLoanConfirmSheet extends StatelessWidget {
         ? 'Removes $cleanName and its $paidCount paid $countWord from Loans.'
         : 'Removes $cleanName from Loans.';
 
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: 'Delete this loan?',
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          V3InlineMonoText(
-            text: body,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: confirmButtonKey,
-            label: 'Delete',
-            expand: true,
-            onPressed: onConfirmDelete,
-          ),
-          const SizedBox(height: V3Space.sm),
-          V3Button.secondary(
-            key: keepButtonKey,
-            label: 'Keep it',
-            expand: true,
-            onPressed: onKeep,
-          ),
-        ],
-      ),
+      question: 'Delete this loan?',
+      title: loanName.trim().isNotEmpty ? loanName.trim() : null,
+      line: body,
+      yesLabel: 'Delete',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirmDelete,
+      onNo: onKeep,
     );
   }
 }

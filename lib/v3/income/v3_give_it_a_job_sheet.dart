@@ -404,12 +404,24 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
   double? _selectedAmount;
   bool _saving = false;
 
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
+
   void _close() {
+    if (!mounted) return;
     if (widget.onDismiss != null) {
       widget.onDismiss!();
-    } else {
-      Navigator.of(context).maybePop();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     }
+  }
+
+  /// `"Not now"`, the grabber and the dim: `"Discard this?"` once a choice
+  /// was tapped (change 49).
+  Future<void> _requestClose() async {
+    final guard = _guard.currentState;
+    if (guard == null) return _close();
+    await guard.requestClose<void>();
   }
 
   List<GiveItAJobTarget> _buildTargets(
@@ -570,243 +582,248 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
       ],
     );
 
-    return V3Sheet(
-      key: V3GiveItAJobSheet.sheetKey,
-      scrollController: widget.scrollController,
-      onDismiss: _close,
-      topBar: topBar,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Give it a job',
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.navPadding),
-          V3InlineMonoText(
-            key: V3GiveItAJobSheet.subtitleKey,
-            text: subtitleText,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoAmount.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          for (var i = 0; i < breakdownRows.length; i++) ...[
-            _GiveItAJobBreakdownRowWidget(
-              key: V3GiveItAJobSheet.breakdownRowKey(breakdownRows[i].title),
-              row: breakdownRows[i],
-            ),
-            if (i < breakdownRows.length - 1)
-              const ColoredBox(
-                color: V3Colors.line,
-                child: SizedBox(
-                  height: V3Size.hairline,
-                  width: double.infinity,
-                ),
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _selectedTargetKey != null || _selectedAmount != null,
+      onClose: _close,
+      child: V3Sheet(
+        key: V3GiveItAJobSheet.sheetKey,
+        scrollController: widget.scrollController,
+        onDismiss: _requestClose,
+        topBar: topBar,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Give it a job',
+                style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
               ),
-          ],
-          const SizedBox(height: V3Space.pageMargin),
-          CoveReflowRow(
-            allowStack: textScale > 1.35,
-            stackGap: V3Space.xxs,
-            trailingGap: V3Space.sm,
-            body: Text(
-              'NO JOB YET',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            ),
-            trailing: V3InlineMonoText(
-              key: V3GiveItAJobSheet.shareOfPayKey,
-              text: '${payPlan.noJobYetSharePercent}% OF PAY',
-              proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.monoCaps.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.sheetTopPadding),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: V3MonoFloorBox.figureOnly(
-              child: CoveAmount(
-                key: V3GiveItAJobSheet.heroAmountKey,
-                amount: payPlan.noJobYet,
-                compact: false,
-                style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
-                color: V3Colors.ink,
-              ),
-            ),
-          ),
-          if (selectedTarget != null && presets.isNotEmpty) ...[
-            const SizedBox(height: V3Space.md),
-            V3TickBar(
-              key: V3GiveItAJobSheet.tickBarKey,
-              count: _kTickBarCount,
-              filledShare: filledShare,
-              color: V3Colors.good,
-              unfilledColor: V3Colors.ghost,
-              height: V3Size.fabIcon,
-              expand: true,
-              semanticLabel:
-                  '${formatCoveCurrency(selectedAmount, '₹', compact: true)} to ${selectedTarget.label}, '
-                  '${remainingBufferPaise > 0 ? '${formatCoveCurrency(remainingBuffer, '₹', compact: true)} stays as a buffer' : 'nothing left unplanned'}',
             ),
             const SizedBox(height: V3Space.navPadding),
-            CoveReflowRow(
-              key: V3GiveItAJobSheet.splitCaptionKey,
-              allowStack: textScale > 1.25,
-              stackGap: V3Space.xxs,
-              trailingGap: V3Space.sm,
-              body: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: formatCoveCurrency(
-                        selectedAmount,
-                        '₹',
-                        compact: true,
-                      ),
-                      style: V3Text.monoSmall
-                          .copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: V3Colors.goodTextOnBg,
-                          )
-                          .withBoldText(boldText),
-                    ),
-                    TextSpan(
-                      text: ' to ${selectedTarget.label}',
-                      style: V3Text.small
-                          .copyWith(color: V3Colors.graphite)
-                          .withBoldText(boldText),
-                    ),
-                  ],
-                ),
-              ),
-              trailing: remainingBufferPaise > 0
-                  ? Text.rich(
-                      textAlign: TextAlign.right,
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: formatCoveCurrency(
-                              remainingBuffer,
-                              '₹',
-                              compact: true,
-                            ),
-                            style: V3Text.monoSmall
-                                .copyWith(
-                                  fontWeight: FontWeight.w400,
-                                  color: V3Colors.ink,
-                                )
-                                .withBoldText(boldText),
-                          ),
-                          TextSpan(
-                            text: ' stays as a buffer',
-                            style: V3Text.small
-                                .copyWith(color: V3Colors.graphite)
-                                .withBoldText(boldText),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Text(
-                      'Nothing left unplanned',
-                      textAlign: TextAlign.right,
-                      style: V3Text.small.copyWith(color: V3Colors.graphite),
-                    ),
-            ),
-            const SizedBox(height: V3Space.pageMargin),
-            Text(
-              'GIVE SOME OF IT TO',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            ),
-            const SizedBox(height: V3Space.sm),
-            Wrap(
-              spacing: V3Space.sm,
-              runSpacing: V3Space.xs,
-              children: [
-                for (final target in targets)
-                  V3Chip(
-                    key: V3GiveItAJobSheet.targetChipKey(target.key),
-                    label: target.label,
-                    selected: target.key == selectedTarget.key,
-                    onSelected: (_) {
-                      setState(() => _selectedTargetKey = target.key);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: V3Space.pageMargin),
-            Text(
-              'HOW MUCH, EVERY MONTH',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            ),
-            const SizedBox(height: V3Space.sm),
-            Wrap(
-              spacing: V3Space.sm,
-              runSpacing: V3Space.xs,
-              children: [
-                for (final preset in presets)
-                  V3Chip(
-                    key: V3GiveItAJobSheet.amountChipKey(preset.round()),
-                    label: formatGiveItAJobChipAmount(preset),
-                    monoFigures: true,
-                    selected: areSameMoneyAmounts(preset, selectedAmount),
-                    onSelected: (_) {
-                      setState(() => _selectedAmount = preset);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: V3Space.sheetTopPadding),
             V3InlineMonoText(
-              key: V3GiveItAJobSheet.projectionLineKey,
-              text: computeGiveItAJobProjectionLine(
-                target: selectedTarget,
-                selectedAmount: selectedAmount,
-                loansSnapshot: loansSnapshot,
-              ),
-              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.monoSmall.copyWith(
+              key: V3GiveItAJobSheet.subtitleKey,
+              text: subtitleText,
+              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoAmount.copyWith(
                 fontWeight: FontWeight.w400,
                 color: V3Colors.graphite,
               ),
             ),
             const SizedBox(height: V3Space.lg),
-            V3Button.primary(
-              key: V3GiveItAJobSheet.primaryButtonKey,
-              expand: true,
-              monoFigures: true,
-              label:
-                  'Give ${formatGiveItAJobChipAmount(selectedAmount)} a job',
-              onPressed: _saving
-                  ? null
-                  : () => unawaited(
-                        _handleSaveAllocation(
-                          month: month,
-                          target: selectedTarget,
-                          amount: selectedAmount,
-                        ),
-                      ),
+            for (var i = 0; i < breakdownRows.length; i++) ...[
+              _GiveItAJobBreakdownRowWidget(
+                key: V3GiveItAJobSheet.breakdownRowKey(breakdownRows[i].title),
+                row: breakdownRows[i],
+              ),
+              if (i < breakdownRows.length - 1)
+                const ColoredBox(
+                  color: V3Colors.line,
+                  child: SizedBox(
+                    height: V3Size.hairline,
+                    width: double.infinity,
+                  ),
+                ),
+            ],
+            const SizedBox(height: V3Space.pageMargin),
+            CoveReflowRow(
+              allowStack: textScale > 1.35,
+              stackGap: V3Space.xxs,
+              trailingGap: V3Space.sm,
+              body: Text(
+                'NO JOB YET',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
+              trailing: V3InlineMonoText(
+                key: V3GiveItAJobSheet.shareOfPayKey,
+                text: '${payPlan.noJobYetSharePercent}% OF PAY',
+                proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                monoStyle: V3Text.monoCaps.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
+              ),
             ),
-            const SizedBox(height: V3Space.xs),
-          ] else
-            const SizedBox(height: V3Space.lg),
-          V3Button.quiet(
-            key: V3GiveItAJobSheet.notNowButtonKey,
-            expand: true,
-            label: 'Not now',
-            foregroundColor: V3Colors.ink,
-            onPressed: _close,
-          ),
-        ],
+            const SizedBox(height: V3Space.sheetTopPadding),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: V3MonoFloorBox.figureOnly(
+                child: CoveAmount(
+                  key: V3GiveItAJobSheet.heroAmountKey,
+                  amount: payPlan.noJobYet,
+                  compact: false,
+                  style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
+                  color: V3Colors.ink,
+                ),
+              ),
+            ),
+            if (selectedTarget != null && presets.isNotEmpty) ...[
+              const SizedBox(height: V3Space.md),
+              V3TickBar(
+                key: V3GiveItAJobSheet.tickBarKey,
+                count: _kTickBarCount,
+                filledShare: filledShare,
+                color: V3Colors.good,
+                unfilledColor: V3Colors.ghost,
+                height: V3Size.fabIcon,
+                expand: true,
+                semanticLabel:
+                    '${formatCoveCurrency(selectedAmount, '₹', compact: true)} to ${selectedTarget.label}, '
+                    '${remainingBufferPaise > 0 ? '${formatCoveCurrency(remainingBuffer, '₹', compact: true)} stays as a buffer' : 'nothing left unplanned'}',
+              ),
+              const SizedBox(height: V3Space.navPadding),
+              CoveReflowRow(
+                key: V3GiveItAJobSheet.splitCaptionKey,
+                allowStack: textScale > 1.25,
+                stackGap: V3Space.xxs,
+                trailingGap: V3Space.sm,
+                body: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: formatCoveCurrency(
+                          selectedAmount,
+                          '₹',
+                          compact: true,
+                        ),
+                        style: V3Text.monoSmall
+                            .copyWith(
+                              fontWeight: FontWeight.w400,
+                              color: V3Colors.goodTextOnBg,
+                            )
+                            .withBoldText(boldText),
+                      ),
+                      TextSpan(
+                        text: ' to ${selectedTarget.label}',
+                        style: V3Text.small
+                            .copyWith(color: V3Colors.graphite)
+                            .withBoldText(boldText),
+                      ),
+                    ],
+                  ),
+                ),
+                trailing: remainingBufferPaise > 0
+                    ? Text.rich(
+                        textAlign: TextAlign.right,
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: formatCoveCurrency(
+                                remainingBuffer,
+                                '₹',
+                                compact: true,
+                              ),
+                              style: V3Text.monoSmall
+                                  .copyWith(
+                                    fontWeight: FontWeight.w400,
+                                    color: V3Colors.ink,
+                                  )
+                                  .withBoldText(boldText),
+                            ),
+                            TextSpan(
+                              text: ' stays as a buffer',
+                              style: V3Text.small
+                                  .copyWith(color: V3Colors.graphite)
+                                  .withBoldText(boldText),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Text(
+                        'Nothing left unplanned',
+                        textAlign: TextAlign.right,
+                        style: V3Text.small.copyWith(color: V3Colors.graphite),
+                      ),
+              ),
+              const SizedBox(height: V3Space.pageMargin),
+              Text(
+                'GIVE SOME OF IT TO',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
+              const SizedBox(height: V3Space.sm),
+              Wrap(
+                spacing: V3Space.sm,
+                runSpacing: V3Space.xs,
+                children: [
+                  for (final target in targets)
+                    V3Chip(
+                      key: V3GiveItAJobSheet.targetChipKey(target.key),
+                      label: target.label,
+                      selected: target.key == selectedTarget.key,
+                      onSelected: (_) {
+                        setState(() => _selectedTargetKey = target.key);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: V3Space.pageMargin),
+              Text(
+                'HOW MUCH, EVERY MONTH',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
+              const SizedBox(height: V3Space.sm),
+              Wrap(
+                spacing: V3Space.sm,
+                runSpacing: V3Space.xs,
+                children: [
+                  for (final preset in presets)
+                    V3Chip(
+                      key: V3GiveItAJobSheet.amountChipKey(preset.round()),
+                      label: formatGiveItAJobChipAmount(preset),
+                      monoFigures: true,
+                      selected: areSameMoneyAmounts(preset, selectedAmount),
+                      onSelected: (_) {
+                        setState(() => _selectedAmount = preset);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: V3Space.sheetTopPadding),
+              V3InlineMonoText(
+                key: V3GiveItAJobSheet.projectionLineKey,
+                text: computeGiveItAJobProjectionLine(
+                  target: selectedTarget,
+                  selectedAmount: selectedAmount,
+                  loansSnapshot: loansSnapshot,
+                ),
+                proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                monoStyle: V3Text.monoSmall.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
+              ),
+              const SizedBox(height: V3Space.lg),
+              V3Button.primary(
+                key: V3GiveItAJobSheet.primaryButtonKey,
+                expand: true,
+                monoFigures: true,
+                label:
+                    'Give ${formatGiveItAJobChipAmount(selectedAmount)} a job',
+                onPressed: _saving
+                    ? null
+                    : () => unawaited(
+                          _handleSaveAllocation(
+                            month: month,
+                            target: selectedTarget,
+                            amount: selectedAmount,
+                          ),
+                        ),
+              ),
+              const SizedBox(height: V3Space.xs),
+            ] else
+              const SizedBox(height: V3Space.lg),
+            V3Button.quiet(
+              key: V3GiveItAJobSheet.notNowButtonKey,
+              expand: true,
+              label: 'Not now',
+              foregroundColor: V3Colors.ink,
+              onPressed: _requestClose,
+            ),
+          ],
+        ),
       ),
     );
   }

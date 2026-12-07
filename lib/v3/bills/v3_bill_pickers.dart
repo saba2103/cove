@@ -4,7 +4,6 @@ import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
-import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
@@ -52,7 +51,7 @@ void showV3BillToast({
 ///   [V3PrimaryIconKey.subscription] icon on the left and an optional
 ///   [topTrailing] widget (`"Monthly bill / Subscription"` segmented switch on
 ///   Add, or category caps on Edit) on the right.
-/// - Rule 6 `"Discard this?"` ([V3DiscardConfirmSheet]) confirmation whenever
+/// - Rule 6 `"Discard this?"` ([V3DiscardGuard]) confirmation whenever
 ///   dismissing via drag-down, grabber, scrim, or system Back with
 ///   [hasUnsavedInput] `== true`.
 class V3BillSheetShell extends StatefulWidget {
@@ -79,25 +78,19 @@ class V3BillSheetShell extends StatefulWidget {
 }
 
 class V3BillSheetShellState extends State<V3BillSheetShell> {
-  bool _promptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
 
-  /// Requests closing the sheet, prompting `"Discard this?"` when
-  /// [V3BillSheetShell.hasUnsavedInput] is `true`.
+  void _performClose() {
+    if (mounted) widget.onCloseConfirmed();
+  }
+
+  /// Requests closing the sheet through [V3DiscardGuard]: `"Discard this?"`
+  /// once the form was tapped or [V3BillSheetShell.hasUnsavedInput] is `true`.
   Future<void> requestClose() async {
-    if (_promptOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (!widget.hasUnsavedInput) {
-      if (mounted) widget.onCloseConfirmed();
-      return;
-    }
-
-    _promptOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _promptOpen = false;
-    if (shouldDiscard && mounted) {
-      widget.onCloseConfirmed();
-    }
+    final guard = _guard.currentState;
+    if (guard == null) return _performClose();
+    await guard.requestClose<void>();
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -142,12 +135,10 @@ class V3BillSheetShellState extends State<V3BillSheetShell> {
       child: widget.child,
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        requestClose();
-      },
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => widget.hasUnsavedInput,
+      onClose: _performClose,
       child: sheet,
     );
   }
@@ -1572,7 +1563,7 @@ class _V3BillRemindMeSheetState extends State<V3BillRemindMeSheet> {
   }
 }
 
-/// Rule 6 confirmation sheet for `"Stop this bill"` or `"Cancel subscription"`
+/// Rule 6 confirm pop-up (change 49) for `"Stop this bill"` or `"Cancel this subscription"`
 /// (`V3.4d` item 4).
 class V3StopBillConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
@@ -1600,7 +1591,7 @@ class V3StopBillConfirmSheet extends StatelessWidget {
     required CommitmentKind kind,
     required String name,
   }) async {
-    final result = await V3Sheet.show<bool>(
+    final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3StopBillConfirmSheet(
@@ -1616,54 +1607,20 @@ class V3StopBillConfirmSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSub = kind == CommitmentKind.subscription;
-    final title = isSub ? 'Cancel subscription?' : 'Stop this bill?';
-    final body = isSub
-        ? 'Cove stops counting $name from next month. Past payments stay.'
-        : 'Cove stops counting $name from next month. Past payments stay.';
-    final confirmLabel = isSub ? 'Cancel subscription' : 'Stop bill';
-
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final confirmBtn = V3Button.primary(
-      key: confirmButtonKey,
-      label: confirmLabel,
-      expand: true,
-      onPressed: onConfirm,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      outlined: true,
-      expand: true,
-      onPressed: onKeep,
-    );
-
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: title,
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            body,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xl),
-          if (textScale > 1.35) ...[
-            confirmBtn,
-            const SizedBox(height: V3Space.sm),
-            keepBtn,
-          ] else
-            Row(
-              children: [
-                Expanded(child: keepBtn),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: confirmBtn),
-              ],
-            ),
-        ],
-      ),
+      question: isSub ? 'Cancel this subscription?' : 'Stop this bill?',
+      title: name,
+      line: isSub
+          ? 'Cove stops counting it from next month. Cancel it with $name too.'
+          : 'No reminders from next month. Payments already made stay in '
+              'History.',
+      yesLabel: isSub ? 'Cancel it' : 'Stop bill',
+      noLabel: 'Keep it',
+      yesKey: confirmButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirm,
+      onNo: onKeep,
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_add_sheet_frame.dart';
 import 'package:cove/v3/time/habit_maths.dart';
@@ -407,13 +408,26 @@ void main() {
       await _tap(tester, TimeSheetLauncher.openKey);
       await _tap(tester, V3HabitForm.dayKey(7));
       await _tap(tester, V3AddSheetFrame.backButtonKey);
-      expect(find.text('Discard this?'), findsOneWidget);
-      await _tap(tester, V3DiscardConfirmSheet.keepButtonKey);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await _tap(tester, V3DiscardPopup.keepButtonKey);
       await _tap(tester, V3HabitForm.saveKey);
       final s = writer.saves.single;
       expect(s.wasId, 'h_walk');
       expect(s.draft.days, [1, 2, 3, 4, 5, 6]);
       expect(find.text('Morning walk saved'), findsOneWidget);
+    });
+
+    testWidgets('a tap then Close asks, and Discard closes (V3.14a)', (
+      tester,
+    ) async {
+      final writer = FakeHabitWriter();
+      await _openForm(tester, id: 'h_walk', writer: writer);
+      await _tap(tester, V3HabitForm.dayKey(7));
+      await _tap(tester, V3AddSheetFrame.backButtonKey);
+      expect(find.text('Keep editing'), findsOneWidget);
+      await _tap(tester, V3DiscardPopup.discardButtonKey);
+      expect(find.byKey(V3HabitForm.formKey), findsNothing);
+      expect(writer.saves, isEmpty);
     });
 
     testWidgets('a week habit opens on its stepper', (tester) async {

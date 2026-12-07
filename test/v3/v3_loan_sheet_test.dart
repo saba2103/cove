@@ -19,7 +19,6 @@ import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
-import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
@@ -850,7 +849,7 @@ void main() {
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsNothing);
+      expect(find.text('DISCARD THIS?'), findsNothing);
       expect(find.byKey(V3LoanSheet.sheetKey), findsNothing);
 
       // 2. Open again, type inputs, verify validation errors & Discard prompt:
@@ -954,17 +953,17 @@ void main() {
       // Closing dirty sheet prompts "Discard this?":
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
 
       // "Keep editing" keeps sheet open:
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3LoanSheet.sheetKey), findsOneWidget);
 
       // "Discard" closes without saving:
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3LoanSheet.sheetKey), findsNothing);
       expect(
@@ -1072,7 +1071,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(V3DeleteLoanConfirmSheet.sheetKey), findsOneWidget);
-        expect(find.text('Delete this loan?'), findsOneWidget);
+        expect(find.byType(V3ConfirmPopup), findsOneWidget);
+        expect(find.text('DELETE THIS LOAN?'), findsOneWidget);
         expect(
           find.text(
             'Removes Car loan and its 15 paid EMIs from Loans.',

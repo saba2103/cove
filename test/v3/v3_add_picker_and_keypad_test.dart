@@ -322,7 +322,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(V3AddPickerSheet.sheetKey), findsNothing);
-        expect(find.text('Discard this?'), findsNothing);
+        expect(find.text('DISCARD THIS?'), findsNothing);
       });
 
       // Day one (no spends) -> Add again section is hidden.
@@ -378,7 +378,7 @@ void main() {
           const Offset(0, 140),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsNothing);
+        expect(find.text('DISCARD THIS?'), findsNothing);
         expect(find.byKey(V3AddSheetFrame.frameKey), findsNothing);
 
         // Re-open Spend, type ₹84, and drag down -> asks "Discard this?".
@@ -397,21 +397,21 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Discard this?'), findsOneWidget);
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
 
         // "Keep it" keeps the sheet open with ₹84 intact.
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsNothing);
+        expect(find.text('DISCARD THIS?'), findsNothing);
         expect(find.text('New spend · 1/2'), findsOneWidget);
         expect(find.text('₹84'), findsOneWidget);
 
         // Grabber / close again -> "Discard" closes the sheet completely.
         await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsOneWidget);
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
 
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+        await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3AddSheetFrame.frameKey), findsNothing);
       });
@@ -469,9 +469,9 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsOneWidget);
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
 
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+        await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
         await tester.pumpAndSettle();
         expect(find.byType(V3AddTodoSheet), findsNothing);
       });

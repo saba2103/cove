@@ -408,6 +408,7 @@ class V3PaperTextSheet extends StatefulWidget {
 }
 
 class _V3PaperTextSheetState extends State<V3PaperTextSheet> {
+  final GlobalKey<V3DiscardGuardState> _guard = GlobalKey<V3DiscardGuardState>();
   late final TextEditingController _c = TextEditingController(text: widget.initial);
 
   @override
@@ -426,64 +427,71 @@ class _V3PaperTextSheetState extends State<V3PaperTextSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
-        title: widget.title,
-        onDismiss: () => Navigator.of(context).pop(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Named by the sheet's title, also when it holds text (V3.8l).
-            MergeSemantics(
-              child: Semantics(
-                label: widget.title,
-                child: TextField(
-                  key: V3PaperTextSheet.fieldKey,
-                  controller: _c,
-                  autofocus: true,
-                  inputFormatters: widget.formatters,
-                  keyboardType: widget.keyboard,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _save(),
-                  cursorColor: V3Colors.burnt,
-                  style: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
-                  decoration: InputDecoration(
-                    hintText: widget.hint,
-                    hintStyle: V3Text.rowTitle.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: V3Colors.midText,
+  Widget build(BuildContext context) => V3DiscardGuard(
+        key: _guard,
+        isChanged: () => _c.text.trim() != widget.initial.trim(),
+        child: V3Sheet(
+          title: widget.title,
+          onDismiss: () => _guard.currentState?.requestClose<String>(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Named by the sheet's title, also when it holds text (V3.8l).
+              MergeSemantics(
+                child: Semantics(
+                  label: widget.title,
+                  child: TextField(
+                    key: V3PaperTextSheet.fieldKey,
+                    controller: _c,
+                    autofocus: true,
+                    inputFormatters: widget.formatters,
+                    keyboardType: widget.keyboard,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _save(),
+                    cursorColor: V3Colors.burnt,
+                    style: V3Text.rowTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
+                    decoration: InputDecoration(
+                      hintText: widget.hint,
+                      hintStyle: V3Text.rowTitle.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: V3Colors.midText,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: V3Space.lg),
-            V3Button.primary(
-              key: V3PaperTextSheet.saveKey,
-              label: 'Save',
-              expand: true,
-              onPressed: _ok ? _save : null,
-            ),
-          ],
+              const SizedBox(height: V3Space.lg),
+              V3Button.primary(
+                key: V3PaperTextSheet.saveKey,
+                label: 'Save',
+                expand: true,
+                onPressed: _ok ? _save : null,
+              ),
+            ],
+          ),
         ),
       );
 }
 
-/// "Delete this paper?" saying what goes (rule 6). No Undo: the file's bytes
-/// are gone once deleted, so the sheet says so. Returns true to delete.
-// NO-FRAME: the delete confirmation.
+/// "Delete this paper?" saying what goes (rule 6; change 49 pop-up). No Undo:
+/// the file's bytes are gone once deleted, so the pop-up says so. Returns
+/// true to delete.
 class V3DeletePaperSheet extends StatelessWidget {
   static const ValueKey<String> deleteKey = ValueKey('v3_delete_paper_confirm');
   static const ValueKey<String> keepKey = ValueKey('v3_delete_paper_keep');
+
+  /// Change 49's line for a paper both of you see.
+  static const String sharedLine = 'The file goes too, for both of you. You can’t undo this.';
 
   final String name;
   final String body;
   const V3DeletePaperSheet({super.key, required this.name, required this.body});
 
   static Future<bool> show(BuildContext context, {required String name, required String body}) async {
-    final r = await V3Sheet.show<bool>(
+    final r = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (_) => V3DeletePaperSheet(name: name, body: body),
@@ -492,30 +500,14 @@ class V3DeletePaperSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
-        title: 'Delete $name?',
-        onDismiss: () => Navigator.of(context).pop(false),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(body, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
-            const SizedBox(height: V3Space.lg),
-            V3Button.primary(
-              key: deleteKey,
-              label: 'Delete',
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-            const SizedBox(height: V3Space.gridGap),
-            V3Button.secondary(
-              key: keepKey,
-              label: 'Keep it',
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => V3ConfirmPopup(
+        question: 'Delete this paper?',
+        title: name,
+        line: body,
+        yesLabel: 'Delete',
+        noLabel: 'Keep it',
+        yesKey: deleteKey,
+        noKey: keepKey,
       );
 }
 

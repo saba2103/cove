@@ -77,7 +77,8 @@ class V3EditedTitleAndNote {
 ///    numbers, the budget card, and `"Add again"` update on the exact same frame
 ///    with zero flicker, closes the sheet, and shows `'Saved changes'` (`3.2s`).
 /// 4. Closing with unsaved edits (`hasChanges == true`) asks `"Discard this?"`
-///    via [V3DiscardConfirmSheet]; closing without edits dismisses immediately.
+///    via [V3DiscardGuard] (inside [V3AddSheetFrame]); an untouched sheet
+///    closes at once.
 class V3EditSpendSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_edit_spend_sheet');

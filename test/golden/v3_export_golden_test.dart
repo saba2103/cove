@@ -6,6 +6,7 @@ import 'package:cove/v3/documents/paper_lock.dart';
 import 'package:cove/v3/home/home_headline.dart' show homeClockNowProvider;
 import 'package:cove/v3/more/export/cove_export.dart';
 import 'package:cove/v3/more/export/v3_export_sheet.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,7 +46,7 @@ class _Locked extends PaperLockController {
   PaperLockState build() => PaperLockState.locked;
 }
 
-/// The Export sheet (`V3.8j`). NO-FRAME: built from the V3.2c sheet pattern.
+/// The Export pop-up (`V3.8j`, V3.14a).
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,9 +59,12 @@ void main() {
         tester,
         e.key,
         timeSheetBackdrop(
-          const Align(
-            alignment: Alignment.bottomCenter,
-            child: V3ExportSheet(),
+          // V3.14a: a centred pop-up, 20 from each side.
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(V3Space.pageMargin),
+              child: V3ExportSheet(),
+            ),
           ),
         ),
         widths: widths,

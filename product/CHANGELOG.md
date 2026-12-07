@@ -4,6 +4,32 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.5] — in progress (Phase 14)
+
+### Added
+- **Phase 14 (`V3.14a`): one pop-up, one confirm, and "Discard this?" (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Quick decisions now open as a card in the middle of the screen instead of sliding up from the bottom. The card scales in and fades over 260 ms, or only fades with Reduce Motion. A tap on the dim or Back closes it, the same as No.
+    - Every confirm has one calm shape: the question in caps, the thing's name, any amounts as quiet rows, one line on what happens, then a burnt Yes and a white No. This covers Delete this spend, Delete list, Stop tracking, Go back to the old Cove, Delete account, the loan's delete, Close this goal, Stop the monthly put-in (with Stops and Stays in it), Delete saving, Stop bill and Cancel subscription, Stop salary, Delete paper (no Undo), Cancel plan, Stop this habit (with the real streak), Stop this routine, Sign out and Leave home.
+    - Small choices are pop-ups too: Link EMIs, New saving kind, Your own clash (when only your own plans clash), New list, Rename list, the list menu, Add a photo, Export and its results, Pair a new phone, and moving a category's spends.
+    - "Discard this?" (Your changes · What you typed goes. Nothing is saved. · Discard / Keep editing) now covers every add and edit form. It asks once you have typed or tapped anything inside, whether you close with Close, Cancel, the dim or Back. An untouched form closes without asking.
+  - *Under the Hood*:
+    - New `V3Popup`, `V3Popup.show` and `V3PopupRoute` in `lib/v3/widgets/v3_popup.dart`:
+      - The card is 20 from each side, radius 24, padded 24/20/24, with the new `V3Shadow.popup` and `V3Motion.popup` tokens.
+      - The dim is `V3Colors.scrim` and is not a screen-reader stop. The card scrolls inside when it is taller than the screen, and the keyboard lifts it.
+      - The sheet's tracker is now the public `V3ModalTracker`, so `V3Sheet.hasOpenModalSheet` stays true while a pop-up is open.
+    - New `V3ConfirmPopup` and `V3ConfirmPopup.ask`, with `rows`, `requireTyped` (Yes at 40%) and `undoToast`. `V3Button` gains `autofocus` (Enter and Space press it) and `disabledOpacity`.
+    - New `V3DiscardGuard` and `V3DiscardPopup` in `lib/v3/widgets/v3_discard_guard.dart`. They replace `V3DiscardConfirmSheet`, which is removed:
+      - A tap inside marks the form changed. The mark is committed after the tap's own handler, so the Close tap never counts.
+      - A `PopScope` catches the dim and Back.
+      - `V3AddSheetFrame` and the Account, Bill, Income, Loan and Saving shells use the guard once. Other forms are wrapped by hand.
+    - Your own clash is the new `V3OwnClashPopup`. Clashes that involve the partner keep the clash step (free times, Ask, Add it anyway).
+    - Decisions: [`POPUPS_V3.md`](./POPUPS_V3.md).
+    - Tests:
+      - New: `test/v3/v3_popup_test.dart` (size, radius, shadows, dim, animation, Reduce Motion, dim tap, Back, keyboard, tracking, dialog semantics and focus, 200% text at 320 x 568, confirm with and without rows, `requireTyped`, `undoToast`, Discard) and `test/v3/v3_money_popups_and_discard_test.dart`.
+      - Pop-up and Discard cases added to the Time, To-do, Profile, Categories, Export and Mood tests, plus the one-bar test with a pop-up open.
+      - Goldens: `v3_14a_popup`, `v3_14a_confirm_rows`, `v3_14a_discard` and `v3_delete_spend_sheet` at 393 and 320. Export, category move and EMI link were re-recorded; the old `v3_discard_confirm_sheet` goldens were removed.
+
 ## [3.1.0-alpha.4] — 2026-12-07
 
 ### Release Summary — Cove 3.1.0-alpha.4 (`3.1.0-alpha.4+18`, display `v3.1-alpha.4`)

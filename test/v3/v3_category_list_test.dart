@@ -538,5 +538,38 @@ void main() {
         expect(find.byKey(V3CategoriesPage.rowKey('Plants')), findsOneWidget);
       });
     });
+
+    testWidgets('New category asks "Discard this?" once a name is typed '
+        '(V3.14a)', (tester) async {
+      final f = _todayWithOthers();
+      await withClock(Clock.fixed(f.now), () async {
+        await pump(tester, f, size: const Size(393, 2400));
+        // Untouched: the dim closes it silently.
+        await tester.tap(find.byKey(V3CategoriesPage.addKey));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+        expect(find.byKey(V3NewCategorySheet.sheetKey), findsNothing);
+
+        await tester.tap(find.byKey(V3CategoriesPage.addKey));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(V3NewCategorySheet.nameKey), 'Pl');
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3NewCategorySheet.sheetKey), findsOneWidget);
+        expect(find.text('Pl'), findsOneWidget);
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3NewCategorySheet.sheetKey), findsNothing);
+        expect(find.byKey(V3CategoriesPage.rowKey('Pl')), findsNothing);
+      });
+    });
   });
 }

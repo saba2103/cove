@@ -1,5 +1,6 @@
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart' show V3ConfirmPopup;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -386,7 +387,8 @@ void main() {
       );
       await tester.tap(find.byKey(V3GoalPage.closeLinkKey));
       await tester.pumpAndSettle();
-      expect(find.text('Close this goal?'), findsOneWidget);
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.text('CLOSE THIS GOAL?'), findsOneWidget);
       expect(find.text('The money stays in Savings.'), findsOneWidget);
       await tester.tap(find.byKey(V3CloseGoalConfirmSheet.keepKey));
       await tester.pumpAndSettle();

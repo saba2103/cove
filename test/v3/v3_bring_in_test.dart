@@ -12,7 +12,6 @@ import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
-import 'package:cove/v3/add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
@@ -392,8 +391,8 @@ void main() {
         // Close with picks: "Discard this?" then nothing is written.
         await tester.tapAt(const Offset(200, 20));
         await _flush(tester);
-        expect(find.byType(V3DiscardConfirmSheet), findsOneWidget);
-        await _tap(tester, find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+        expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+        await _tap(tester, find.byKey(V3DiscardPopup.discardButtonKey));
         expect(find.byType(V3BringInSheet), findsNothing);
         expect(await tester.runAsync(env.entries), isEmpty);
         expect(await tester.runAsync(env.values), isEmpty);
@@ -624,12 +623,12 @@ void main() {
         await _type(tester, V3BringInSheet.putInKey, '56000');
         await tester.tapAt(const Offset(200, 20));
         await _flush(tester);
-        expect(find.byType(V3DiscardConfirmSheet), findsOneWidget);
-        await _tap(tester, find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+        expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+        await _tap(tester, find.byKey(V3DiscardPopup.keepButtonKey));
         expect(find.byType(V3BringInSheet), findsOneWidget);
         await tester.tapAt(const Offset(200, 20));
         await _flush(tester);
-        await _tap(tester, find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+        await _tap(tester, find.byKey(V3DiscardPopup.discardButtonKey));
         expect(find.byType(V3BringInSheet), findsNothing);
         expect(await tester.runAsync(env.entries), isEmpty);
         expect(await tester.runAsync(env.values), isEmpty);

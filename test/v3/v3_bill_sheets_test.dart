@@ -869,7 +869,8 @@ void main() {
         await tester.tap(find.byKey(V3BillSheet.stopButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3StopBillConfirmSheet.sheetKey), findsOneWidget);
-        expect(find.text('Cancel subscription?'), findsOneWidget);
+        expect(find.byType(V3ConfirmPopup), findsOneWidget);
+        expect(find.text('CANCEL THIS SUBSCRIPTION?'), findsOneWidget);
 
         // "Keep it" dismisses confirmation without cancelling:
         await tester.tap(find.byKey(V3StopBillConfirmSheet.keepButtonKey));
@@ -925,7 +926,7 @@ void main() {
 
         await tester.tapAt(const Offset(20, 20));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsNothing);
+        expect(find.text('DISCARD THIS?'), findsNothing);
         expect(find.byKey(V3BillSheet.sheetKey), findsNothing);
 
         // 2. Open, type name, tap scrim -> asks "Discard this?":
@@ -939,10 +940,10 @@ void main() {
 
         await tester.tapAt(const Offset(20, 20));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsOneWidget);
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
 
         // Keep it keeps the sheet open with typed text intact:
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
         expect(find.text('Broadband'), findsOneWidget);
@@ -950,7 +951,7 @@ void main() {
         // Tap scrim -> Discard closes without writing to DB:
         await tester.tapAt(const Offset(20, 20));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+        await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3BillSheet.sheetKey), findsNothing);
         expect(

@@ -8,6 +8,7 @@
 //
 // `ONE_BAR_BASELINE=1 flutter test test/v3/v3_one_bar_test.dart` prints what
 // each page did before V3.10a (no host), for the report.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cove/v3/documents/v3_documents_page.dart';
@@ -32,6 +33,7 @@ import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/commitments/commitment_providers.dart' show V3AutoPaymentOpenGate;
 import 'package:cove/v3/shell/v3_shell.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_popup.dart';
 import 'package:cove/v3/widgets/v3_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -415,6 +417,31 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.text('Sheet'), findsOneWidget);
+  });
+
+  testWidgets('a pop-up over a bar page covers the page bar; the host stays out (V3.14a)', (
+    tester,
+  ) async {
+    final s = _surfaceByPage()['V3ProfilePage']!;
+    final app = await pumpOneBarApp(tester, overrides: s.overrides());
+    app.navigator.push(v3PageRoute(s.build(), reduceMotion: false));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byType(V3Nav).last);
+    unawaited(V3Popup.show<void>(
+      context: ctx,
+      builder: (_) => const V3Popup(child: Text('Pop-up')),
+    ));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(app.host.hostDrawsForTest, isFalse);
+      expect(visibleBars(tester, app), lessThanOrEqualTo(1));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Pop-up'), findsOneWidget);
+    expect(V3Sheet.hasOpenModalSheet, isTrue);
+    app.navigator.pop();
+    await tester.pumpAndSettle();
+    expect(V3Sheet.hasOpenModalSheet, isFalse);
   });
 
   testWidgets('the bar is read once, last, at rest and mid-slide', (

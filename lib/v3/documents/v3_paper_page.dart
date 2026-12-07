@@ -227,7 +227,11 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
     final ok = await V3DeletePaperSheet.show(
       context,
       name: p.name,
-      body: paperDeleteBody(pages: pages, earlier: earlier, shared: p.visibility == 'both'),
+      // Change 49's line for a shared paper; a "just me" paper keeps the
+      // line that says what goes from this phone.
+      body: p.visibility == 'both'
+          ? V3DeletePaperSheet.sharedLine
+          : paperDeleteBody(pages: pages, earlier: earlier, shared: false),
     );
     if (!ok || !mounted) return;
     final host = _host;

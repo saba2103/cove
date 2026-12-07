@@ -33,8 +33,9 @@ const Map<String, List<String>> _order = {
     'Close sheet', 'Edit salary', 'Comes in on', 'Paid for', 'Starts, Mon 1 Jun', 'New amount from',
     'Save changes', 'Stop this salary', 'Delete this salary',
   ],
-  'v3_income_delete_confirm': ['Close sheet', 'Delete this salary?', 'Salary and all its past records', 'Delete', 'Cancel'],
-  'v3_income_start_confirm': ['Close sheet', 'Change the start date?', 'September and October have marks', 'Change it', 'Keep it'],
+  // Change 49: pop-ups, the question in caps, no grabber.
+  'v3_income_delete_confirm': ['DELETE THIS SALARY?', 'Salary and all its past records', 'Delete', 'Cancel'],
+  'v3_income_start_confirm': ['CHANGE THE START DATE?', 'September and October have marks', 'Change it', 'Keep it'],
   'v3_home_photo_carousel': ['Photo 1 of 3'],
   'v3_home_photos_gallery_empty': ['Back', 'Add photos', 'Photos of the two of you', 'Add a photo of you two.', 'Home'],
   'v3_home_photos_gallery_six': [

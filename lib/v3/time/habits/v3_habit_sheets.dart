@@ -5,7 +5,6 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../habit_maths.dart' show kRestDaysPerMonth;
-import '../sheets/time_sheet_widgets.dart' show V3TimeSheetActions;
 import '../time_occurrences.dart';
 import 'habits_data.dart';
 
@@ -130,9 +129,8 @@ class _V3HabitPauseSheetState extends State<V3HabitPauseSheet> {
   );
 }
 
-/// "Stop this habit" asks once (rule 6).
-// NO-FRAME: the stop-habit confirmation (built from the stop-routine
-// confirm, V3.7i).
+/// "Stop this habit" asks once (rule 6), as a centred pop-up (change 49,
+/// V3.14a): the habit's name, the streak that ends, and where it goes.
 class V3StopHabitConfirmSheet extends StatelessWidget {
   static const ValueKey<String> confirmKey = ValueKey<String>(
     'v3_stop_habit_confirm',
@@ -141,19 +139,43 @@ class V3StopHabitConfirmSheet extends StatelessWidget {
     'v3_stop_habit_keep',
   );
 
+  final String habitName;
+
+  /// The current streak (days, or weeks for a week habit).
+  final int streak;
+  final bool isWeek;
   final VoidCallback onConfirm;
   final VoidCallback onKeep;
   const V3StopHabitConfirmSheet({
     super.key,
+    required this.habitName,
+    this.streak = 0,
+    this.isWeek = false,
     required this.onConfirm,
     required this.onKeep,
   });
 
-  static Future<bool> show(BuildContext context) async {
-    final r = await V3Sheet.show<bool>(
+  /// "The 23-day streak ends. It moves to Stopped habits, and you can start
+  /// it again."; the second sentence alone with no streak.
+  static String lineFor(int streak, {bool isWeek = false}) {
+    const rest = 'It moves to Stopped habits, and you can start it again.';
+    if (streak <= 0) return rest;
+    return 'The $streak-${isWeek ? 'week' : 'day'} streak ends. $rest';
+  }
+
+  static Future<bool> show(
+    BuildContext context, {
+    required String habitName,
+    int streak = 0,
+    bool isWeek = false,
+  }) async {
+    final r = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (ctx) => V3StopHabitConfirmSheet(
+        habitName: habitName,
+        streak: streak,
+        isWeek: isWeek,
         onConfirm: () => Navigator.of(ctx).pop(true),
         onKeep: () => Navigator.of(ctx).pop(false),
       ),
@@ -162,35 +184,16 @@ class V3StopHabitConfirmSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: 'Stop this habit?',
-    onDismiss: onKeep,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Its history stays.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3TimeSheetActions(
-          first: V3Button.secondary(
-            key: keepKey,
-            label: 'Keep it',
-            outlined: true,
-            expand: true,
-            onPressed: onKeep,
-          ),
-          second: V3Button.primary(
-            key: confirmKey,
-            label: 'Stop it',
-            expand: true,
-            onPressed: onConfirm,
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => V3ConfirmPopup(
+    question: 'Stop this habit?',
+    title: habitName,
+    line: lineFor(streak, isWeek: isWeek),
+    yesLabel: 'Stop habit',
+    noLabel: 'Keep it',
+    yesKey: confirmKey,
+    noKey: keepKey,
+    onYes: onConfirm,
+    onNo: onKeep,
   );
 }
 

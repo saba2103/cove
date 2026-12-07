@@ -896,11 +896,11 @@ void main() {
       // Tap grabber -> prompts "Discard this?".
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')).first);
       await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsOneWidget);
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
 
       // Tap "Keep it" -> stays on sheet with 55,000 intact.
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsOneWidget);
       expect(find.text('55,000'), findsOneWidget);
@@ -908,7 +908,7 @@ void main() {
       // Tap grabber again -> "Discard" closes without saving.
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
 
       expect(find.byKey(V3BudgetSetupSheet.sheetKey), findsNothing);

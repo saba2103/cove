@@ -6,7 +6,6 @@ import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/add/v3_add_picker_sheet.dart';
-import 'package:cove/v3/add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/home/widgets/todo_widget.dart';
@@ -304,8 +303,8 @@ void main() {
       ]) {
         await dismiss();
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsOneWidget);
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
         await tester.pumpAndSettle();
         expect(find.byType(V3AddTodoSheet), findsOneWidget);
         expect(find.text('Renew the gym pass'), findsOneWidget);
@@ -315,7 +314,7 @@ void main() {
       // Discard closes it and writes nothing.
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
       expect(find.byType(V3AddTodoSheet), findsNothing);
       expect(await h.itemsTitled('Renew the gym pass'), isEmpty);
@@ -328,13 +327,24 @@ void main() {
       await _pump(tester, h, _launcher());
       await tester.tap(find.byKey(_openSheet));
       await tester.pumpAndSettle();
+      // Untouched: closes at once.
+      await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
+      await tester.pumpAndSettle();
+      expect(find.text('DISCARD THIS?'), findsNothing);
+      expect(find.byType(V3AddTodoSheet), findsNothing);
+
+      await tester.tap(find.byKey(_openSheet));
+      await tester.pumpAndSettle();
       await _tapAdd(tester);
       expect(find.text('Type what needs doing'), findsOneWidget);
       expect(find.byType(V3AddTodoSheet), findsOneWidget);
 
+      // V3.14a: a tap inside counts as a change, so closing now asks.
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsNothing);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+      await tester.pumpAndSettle();
       expect(find.byType(V3AddTodoSheet), findsNothing);
     });
 

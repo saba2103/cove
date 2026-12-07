@@ -7,7 +7,6 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/notifications/notification_controller.dart';
 import '../../features/profile/preferences_controller.dart';
 import '../../sync/providers/active_home_provider.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
@@ -229,7 +228,7 @@ class _V3DidYouPutItInSheetState extends ConsumerState<V3DidYouPutItInSheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     if (_dirty) {
       _promptOpen = true;
-      final discard = await V3DiscardConfirmSheet.show(context);
+      final discard = await V3DiscardPopup.ask(context);
       _promptOpen = false;
       if (!discard || !mounted) return;
     }

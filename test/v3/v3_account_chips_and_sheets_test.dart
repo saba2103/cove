@@ -15,7 +15,6 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
 import 'package:cove/v3/add/v3_add_picker_sheet.dart';
-import 'package:cove/v3/add/v3_add_sheet_frame.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/gallery/v3_gallery_screen.dart';
 import 'package:cove/v3/home/home_headline.dart';
@@ -906,15 +905,27 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // 1. Open, switch segment without typing, tap scrim -> closes without prompt:
+          // 1. Open, touch nothing, tap scrim -> closes without prompt:
+          await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
+          await tester.pumpAndSettle();
+          await tester.tapAt(const Offset(20, 20));
+          await tester.pumpAndSettle();
+          expect(find.byKey(V3AccountSheet.sheetKey), findsNothing);
+          expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+
+          // 1b. Change 49: a tap inside (the segment) counts as a change, so
+          // the scrim asks; Discard closes.
           await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(V3AccountKindSwitch.bankSegmentKey));
           await tester.pumpAndSettle();
           await tester.tapAt(const Offset(20, 20));
           await tester.pumpAndSettle();
+          expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+          expect(find.byType(V3Popup), findsOneWidget);
+          await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+          await tester.pumpAndSettle();
           expect(find.byKey(V3AccountSheet.sheetKey), findsNothing);
-          expect(find.text('Discard this?'), findsNothing);
 
           // 2. Open, type nickname, tap scrim -> asks "Discard this?" -> "Keep it":
           await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
@@ -927,19 +938,19 @@ void main() {
 
           await tester.tapAt(const Offset(20, 20));
           await tester.pumpAndSettle();
-          expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsOneWidget);
-          expect(find.text('Discard this?'), findsOneWidget);
+          expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+          expect(find.text('DISCARD THIS?'), findsOneWidget);
 
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+          await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
           await tester.pumpAndSettle();
-          expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsNothing);
+          expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
           expect(find.byKey(V3AccountSheet.sheetKey), findsOneWidget);
           expect(find.text('Axis Atlas'), findsOneWidget);
 
           // 3. Tap scrim again -> "Discard" closes without saving:
           await tester.tapAt(const Offset(20, 20));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+          await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3AccountSheet.sheetKey), findsNothing);
           expect(
@@ -1045,7 +1056,10 @@ void main() {
               find.byKey(V3DeleteAccountConfirmSheet.sheetKey),
               findsOneWidget,
             );
-            expect(find.text('Delete Main bank ··7781?'), findsOneWidget);
+            // Change 49: a pop-up, the question in caps, the name alone.
+            expect(find.byType(V3ConfirmPopup), findsOneWidget);
+            expect(find.text('DELETE THIS ACCOUNT?'), findsOneWidget);
+            expect(find.text('Main bank ··7781'), findsOneWidget);
             await _tapVisibleAndSettle(
               tester,
               find.byKey(V3DeleteAccountConfirmSheet.confirmButtonKey),
@@ -1097,7 +1111,8 @@ void main() {
               find.byKey(V3CannotDeleteAccountSheet.sheetKey),
               findsOneWidget,
             );
-            expect(find.text('Stop tracking instead?'), findsOneWidget);
+            expect(find.byType(V3ConfirmPopup), findsOneWidget);
+            expect(find.text('STOP TRACKING INSTEAD?'), findsOneWidget);
             expect(
               find.textContaining('Main bank ··7781 is linked to 1 spend'),
               findsOneWidget,

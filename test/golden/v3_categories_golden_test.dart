@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:cove/v3/more/profile/v3_categories_page.dart';
 import 'package:cove/v3/more/profile/v3_category_edit_sheets.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,11 +74,22 @@ void main() {
     );
   });
 
+  // V3.14a: Where should these go? is a centred pop-up.
+  Widget centred(Widget popup) => Scaffold(
+    backgroundColor: Colors.transparent,
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(V3Space.pageMargin),
+        child: popup,
+      ),
+    ),
+  );
+
   testWidgets('v3_category_move_sheet', (tester) async {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_category_move_sheet',
-      atBottom(
+      centred(
         Consumer(
           builder: (context, ref, _) => V3MoveCategorySheet(
             label: 'Shopping',

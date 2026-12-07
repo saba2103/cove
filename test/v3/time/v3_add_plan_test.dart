@@ -1,8 +1,10 @@
+import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_add_picker_sheet.dart';
 import 'package:cove/v3/add/v3_add_sheet_frame.dart';
 import 'package:cove/v3/time/add_plan/add_plan_data.dart';
 import 'package:cove/v3/time/add_plan/v3_add_plan_flow.dart';
+import 'package:cove/v3/time/add_plan/v3_own_clash_popup.dart';
 import 'package:cove/v3/time/add_plan/v3_pick_a_day_sheet.dart';
 import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/sheets/time_sheet_widgets.dart';
@@ -98,7 +100,7 @@ void main() {
       await openAddPlan(tester);
       await tester.enterText(find.byKey(V3AddPlanFlow.nameKey), 'Coffee');
       await tapKey(tester, V3AddSheetFrame.backButtonKey);
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
     });
 
     testWidgets('back on step 2 goes back to step 1 and keeps the choices', (
@@ -182,8 +184,10 @@ void main() {
       expect(p.createdBy, _you);
       expect(writer.remindHere.single, isTrue);
       expect(find.byKey(V3AddPlanFlow.flowKey), findsNothing);
-      expect(find.text('Coffee with Meera and Arjun is on the calendar'),
-          findsOneWidget);
+      expect(
+        find.text('Coffee with Meera and Arjun is on the calendar'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a plan for Ancy alone is hers and is not reminded here', (
@@ -203,10 +207,7 @@ void main() {
       final writer = FakeAddPlanWriter();
       await openAddPlan(tester, writer: writer);
       await tapKey(tester, V3AddPlanFlow.bigDayKey);
-      expect(
-        tester.widget<V3TimeSwitch>(find.byType(V3TimeSwitch)).on,
-        isTrue,
-      );
+      expect(tester.widget<V3TimeSwitch>(find.byType(V3TimeSwitch)).on, isTrue);
       await nameAndNext(tester);
       await tapKey(tester, V3AddPlanFlow.windowKey(1));
       await tapKey(tester, V3AddPlanFlow.saveKey);
@@ -251,7 +252,10 @@ void main() {
       await tapKey(tester, V3TimePickerKeys.done);
       expect(_text('Thu 22 · 10:30 AM to 12:15 PM'), findsOneWidget);
       await tapKey(tester, V3AddPlanFlow.saveKey);
-      expect(writer.rows.single.startTime.toLocal(), DateTime(2026, 10, 22, 10, 30));
+      expect(
+        writer.rows.single.startTime.toLocal(),
+        DateTime(2026, 10, 22, 10, 30),
+      );
     });
   });
 
@@ -290,7 +294,10 @@ void main() {
       await tapKey(tester, V3PickADaySheet.doneKey);
       expect(_text('Tue 27 · 8 to 9 PM'), findsOneWidget);
       await tapKey(tester, V3AddPlanFlow.saveKey);
-      expect(writer.rows.single.startTime.toLocal(), DateTime(2026, 10, 27, 20));
+      expect(
+        writer.rows.single.startTime.toLocal(),
+        DateTime(2026, 10, 27, 20),
+      );
     });
 
     testWidgets('says when someone is busy, and still lets you add it', (
@@ -350,10 +357,11 @@ void main() {
         of: find.byKey(V3PickADaySheet.dayKey(DateTime.utc(2026, 10, 29))),
         matching: find.byType(InkResponse),
       );
-      Focus.of(tester.element(find.descendant(
-        of: cell,
-        matching: find.byType(Container),
-      ).first)).requestFocus();
+      Focus.of(
+        tester.element(
+          find.descendant(of: cell, matching: find.byType(Container)).first,
+        ),
+      ).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -402,7 +410,10 @@ void main() {
       await tapKey(tester, V3AddPlanFlow.saveKey);
       expect(writer.rows.single.recurrence, 'weekly');
       expect(writer.rows.single.daysJson, '[1,2,3,4,5]');
-      expect(writer.rows.single.startTime.toLocal(), DateTime(2026, 10, 21, 20));
+      expect(
+        writer.rows.single.startTime.toLocal(),
+        DateTime(2026, 10, 21, 20),
+      );
     });
 
     testWidgets('Every day stores daily', (tester) async {
@@ -474,9 +485,119 @@ void main() {
     });
 
     test('the busy title for both, you and Ancy', () {
-      expect(addPlanBusyTitle({_you, _ancy}, _people), "You're both busy then.");
+      expect(
+        addPlanBusyTitle({_you, _ancy}, _people),
+        "You're both busy then.",
+      );
       expect(addPlanBusyTitle({_you}, _people), "You're busy then.");
       expect(addPlanBusyTitle({_ancy}, _people), 'Ancy is busy then.');
+    });
+  });
+
+  group('Your own clash, a pop-up (692:42189, V3.14a)', () {
+    Future<void> toOwnClash(
+      WidgetTester tester,
+      FakeAddPlanWriter writer,
+    ) async {
+      await openAddPlan(
+        tester,
+        writer: writer,
+        sources: _busyFriday(),
+        day: _fri,
+      );
+      await tapKey(tester, V3AddPlanFlow.whoKey(AddPlanWho.you));
+      await nameAndNext(tester, name: 'Movie night');
+      await tapKey(tester, V3AddPlanFlow.saveKey);
+    }
+
+    testWidgets('Save on your own plans opens the pop-up over When', (
+      tester,
+    ) async {
+      final writer = FakeAddPlanWriter();
+      await toOwnClash(tester, writer);
+      expect(writer.rows, isEmpty);
+      expect(find.byKey(V3OwnClashPopup.popupKey), findsOneWidget);
+      expect(find.byType(V3Popup), findsOneWidget);
+      expect(find.text('CLASH'), findsOneWidget);
+      expect(_text('You already have plans at 6 AM'), findsOneWidget);
+      expect(
+        _text(
+          "Dinner at Riya and Karan's, Fri 23 Oct · 6 AM. Your new plan, "
+          'Movie night, is at the same time.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Movie night · new'), findsOneWidget);
+      expect(find.text('Move one'), findsOneWidget);
+      expect(find.text('Keep both'), findsOneWidget);
+      // The step is not used for your own clash.
+      expect(find.text('Add it anyway'), findsNothing);
+    });
+
+    testWidgets('Move one goes back to When and saves nothing', (tester) async {
+      final writer = FakeAddPlanWriter();
+      await toOwnClash(tester, writer);
+      await tapKey(tester, V3OwnClashPopup.moveKey);
+      expect(find.byKey(V3OwnClashPopup.popupKey), findsNothing);
+      expect(find.text('When?'), findsOneWidget);
+      expect(writer.rows, isEmpty);
+    });
+
+    testWidgets('Keep both saves it as it is', (tester) async {
+      final writer = FakeAddPlanWriter();
+      await toOwnClash(tester, writer);
+      await tapKey(tester, V3OwnClashPopup.keepKey);
+      final p = writer.rows.single;
+      expect(p.title, 'Movie night');
+      expect(p.startTime.toLocal(), DateTime(2026, 10, 23, 19));
+      expect(find.byKey(V3AddPlanFlow.flowKey), findsNothing);
+    });
+
+    testWidgets('opened on the clash step, it opens at When with the pop-up', (
+      tester,
+    ) async {
+      await openAddPlan(
+        tester,
+        sources: _busyFriday(),
+        open: (ctx) => V3Sheet.show<void>(
+          context: ctx,
+          builder: (_) => V3AddPlanFlow(
+            initialName: 'Movie night',
+            initialWho: AddPlanWho.you,
+            initialStep: V3AddPlanStep.clash,
+            initialDay: _fri,
+          ),
+        ),
+      );
+      expect(find.text('When?'), findsOneWidget);
+      expect(find.byKey(V3OwnClashPopup.popupKey), findsOneWidget);
+    });
+  });
+
+  group('Discard this? (V3.14a)', () {
+    testWidgets('a tap inside, then back, asks; Keep editing stays', (
+      tester,
+    ) async {
+      await openAddPlan(tester);
+      await tapKey(tester, V3AddPlanFlow.whoKey(AddPlanWho.you));
+      await tapKey(tester, V3AddSheetFrame.backButtonKey);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      expect(find.text('Keep editing'), findsOneWidget);
+      await tapKey(tester, V3DiscardPopup.keepButtonKey);
+      expect(find.byKey(V3AddPlanFlow.flowKey), findsOneWidget);
+      await tapKey(tester, V3AddSheetFrame.backButtonKey);
+      await tapKey(tester, V3DiscardPopup.discardButtonKey);
+      expect(find.byKey(V3AddPlanFlow.flowKey), findsNothing);
+    });
+
+    testWidgets('a tap on the dim of an untouched form closes it', (
+      tester,
+    ) async {
+      await openAddPlan(tester);
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+      expect(find.byKey(V3AddPlanFlow.flowKey), findsNothing);
     });
   });
 
@@ -578,9 +699,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the screen reader reads step 1 top to bottom', (
-      tester,
-    ) async {
+    testWidgets('the screen reader reads step 1 top to bottom', (tester) async {
       final handle = tester.ensureSemantics();
       await openAddPlan(tester);
       final order = <String>[];
@@ -593,7 +712,15 @@ void main() {
         }
       }
 
-      visit(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      visit(
+        tester
+            .binding
+            .renderViews
+            .first
+            .owner!
+            .semanticsOwner!
+            .rootSemanticsNode!,
+      );
       printOnFailure(order.join(' | '));
       int at(String l) => order.indexWhere((s) => s.contains(l));
       final seq = [

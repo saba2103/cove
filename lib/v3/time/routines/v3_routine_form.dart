@@ -248,7 +248,10 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
   Future<void> _stop() async {
     final was = _was;
     if (was == null) return;
-    final ok = await V3StopRoutineConfirmSheet.show(context);
+    final ok = await V3StopRoutineConfirmSheet.show(
+      context,
+      routineName: was.title,
+    );
     if (!ok || !mounted) return;
     final writer = ref.read(v3RoutineWriterProvider);
     final host = widget.toastHost;
@@ -588,9 +591,8 @@ class _RemindPickerState extends State<_RemindPicker> {
   }
 }
 
-/// "Stop this routine" asks once (rule 6).
-// NO-FRAME: the stop-routine confirmation (built from the cancel-plan
-// confirm).
+/// "Stop this routine" asks once (rule 6), as a centred pop-up (change 49,
+/// V3.14a): the routine's name and what stopping it means.
 class V3StopRoutineConfirmSheet extends StatelessWidget {
   static const ValueKey<String> confirmKey = ValueKey<String>(
     'v3_stop_routine_confirm',
@@ -598,20 +600,27 @@ class V3StopRoutineConfirmSheet extends StatelessWidget {
   static const ValueKey<String> keepKey = ValueKey<String>(
     'v3_stop_routine_keep',
   );
+  static const String line = 'Nobody gets reminded anymore. Its history stays.';
 
+  final String routineName;
   final VoidCallback onConfirm;
   final VoidCallback onKeep;
   const V3StopRoutineConfirmSheet({
     super.key,
+    required this.routineName,
     required this.onConfirm,
     required this.onKeep,
   });
 
-  static Future<bool> show(BuildContext context) async {
-    final r = await V3Sheet.show<bool>(
+  static Future<bool> show(
+    BuildContext context, {
+    required String routineName,
+  }) async {
+    final r = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (ctx) => V3StopRoutineConfirmSheet(
+        routineName: routineName,
         onConfirm: () => Navigator.of(ctx).pop(true),
         onKeep: () => Navigator.of(ctx).pop(false),
       ),
@@ -620,30 +629,15 @@ class V3StopRoutineConfirmSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: 'Stop this routine?',
-    onDismiss: onKeep,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: V3Space.sm),
-        V3TimeSheetActions(
-          first: V3Button.secondary(
-            key: keepKey,
-            label: 'Keep it',
-            outlined: true,
-            expand: true,
-            onPressed: onKeep,
-          ),
-          second: V3Button.primary(
-            key: confirmKey,
-            label: 'Stop it',
-            expand: true,
-            onPressed: onConfirm,
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => V3ConfirmPopup(
+    question: 'Stop this routine?',
+    title: routineName,
+    line: line,
+    yesLabel: 'Stop routine',
+    noLabel: 'Keep it',
+    yesKey: confirmKey,
+    noKey: keepKey,
+    onYes: onConfirm,
+    onNo: onKeep,
   );
 }

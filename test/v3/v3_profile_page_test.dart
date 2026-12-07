@@ -7,7 +7,6 @@ import 'package:cove/features/notifications/notification_models.dart';
 import 'package:cove/features/notifications/notification_pipeline.dart';
 import 'package:cove/features/notifications/quiet_hours.dart';
 import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/v3/add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import 'package:cove/v3/add/v3_inline_mono_text.dart';
 import 'package:flutter/rendering.dart'
     show DebugSemanticsDumpOrder, SemanticsNode;
@@ -354,7 +353,71 @@ void main() {
           .widget<V3Sheet>(find.byKey(V3EditProfileSheet.sheetKey))
           .onDismiss!();
       await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsOneWidget);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      // V3.14a: Keep editing keeps the form and the name typed.
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3EditProfileSheet.sheetKey), findsOneWidget);
+      expect(find.text('Sab'), findsOneWidget);
+      // A tap on the dim asks too; Discard closes it.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3EditProfileSheet.sheetKey), findsNothing);
+    });
+
+    testWidgets('an untouched Edit profile closes silently (V3.14a)', (
+      tester,
+    ) async {
+      await _pump(tester, profileOverrides());
+      await _tapRow(tester, V3ProfileRow.profile);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+      expect(find.byKey(V3EditProfileSheet.sheetKey), findsNothing);
+    });
+
+    testWidgets('the profile confirm (Sign out, Leave home) is a pop-up '
+        'and keeps its answer (V3.14a)', (tester) async {
+      final answers = <bool>[];
+      await _pump(
+        tester,
+        profileOverrides(),
+        home: Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () async => answers.add(
+                await V3ProfileConfirmSheet.show(
+                  context,
+                  title: 'Sign out?',
+                  lines: const ['Signs out of your account on this phone.'],
+                  confirmLabel: 'Sign out',
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsOneWidget);
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsNothing);
+      expect(find.text('SIGN OUT?'), findsOneWidget);
+      expect(
+        find.text('Signs out of your account on this phone.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(V3ProfileConfirmSheet.keepKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3ProfileConfirmSheet.confirmKey));
+      await tester.pumpAndSettle();
+      expect(answers, [false, true]);
     });
 
     testWidgets('Delete everything needs the typed word and says no Undo', (

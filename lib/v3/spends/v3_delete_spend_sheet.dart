@@ -13,7 +13,7 @@ import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 
-/// Confirmation bottom sheet for deleting a spend (`V3.2i` item 3;
+/// Confirmation pop-up for deleting a spend (`V3.2i` item 3, V3.14a;
 /// Figma `486:14128` `Cove · Spends · Delete this spend? (Toit)` and
 /// `03-prototype/src/spends.js` `SHEETS.delSpend`):
 ///
@@ -23,8 +23,8 @@ import 'spend_providers.dart';
 /// - Attribution & impact sentence:
 ///   `"<Title> · <Dow d Mon> · by <you|Partner>. It comes off <Month> and <Category>, for both of you."`
 ///   (omitting `", for both of you"` in solo homes or for private spends).
-/// - Side-by-side compact `48dp` pill buttons (`10dp` gap, stacking above `1.35x`
-///   text scale): `"Delete"` (`burnt` primary) and `"Keep it"` (`paper` secondary).
+/// - Rendered as a [V3ConfirmPopup] in a [V3Popup] (V3.14a): `"Delete"`
+///   (`burnt` primary) and `"Keep it"` (`paper` secondary) side by side.
 /// - Optional category budget drop footnote when the spend's category has a
 ///   positive budget in that month (`486:14149`, `spends.js:195`):
 ///   - Crossing back to or under budget:
@@ -64,7 +64,7 @@ class V3DeleteSpendSheet extends ConsumerWidget {
     required BuildContext context,
     required LocalExpense expense,
   }) async {
-    final confirmed = await V3Sheet.show<bool>(
+    final confirmed = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep spend',
       builder: (sheetContext) => V3DeleteSpendSheet(
@@ -109,7 +109,6 @@ class V3DeleteSpendSheet extends ConsumerWidget {
       timeZoneOffset: tzOffset,
     );
 
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final proseMeta = V3Text.secondary.copyWith(color: V3Colors.graphite);
     final monoMeta = V3Text.secondary.copyWith(
       fontFamily: V3Text.monoFamily,
@@ -118,89 +117,35 @@ class V3DeleteSpendSheet extends ConsumerWidget {
       color: V3Colors.graphite,
     );
 
-    final deleteBtn = V3Button.primary(
-      key: deleteButtonKey,
-      label: 'Delete',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirmDelete,
-    );
-    final keepBtn = V3Button.secondary(
-      key: keepButtonKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeepIt,
-    );
-
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: sheetKey,
-      onDismiss: onKeepIt,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'DELETE THIS SPEND?',
-              key: capsLabelKey,
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            ),
-          ),
-          const SizedBox(height: V3Space.sm),
-          V3MonoFloorBox.figureOnly(
-            child: CoveAmount(
-              key: amountKey,
-              amount: detail.amount,
-              compact: false,
-              style: V3Text.monoCard,
-              color: V3Colors.ink,
-            ),
-          ),
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            key: summaryKey,
-            text: detail.deleteSummaryLine,
-            proseStyle: proseMeta,
-            monoStyle: monoMeta,
-          ),
-          const SizedBox(height: V3Space.xl + V3Space.gridGap),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stackButtons =
-                  textScale > 1.35 || constraints.maxWidth < 260.0;
-              if (stackButtons) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    deleteBtn,
-                    const SizedBox(height: V3Space.sheetTopPadding),
-                    keepBtn,
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: deleteBtn),
-                  const SizedBox(width: V3Space.sheetTopPadding),
-                  Expanded(child: keepBtn),
-                ],
-              );
-            },
-          ),
-          if (detail.deleteBudgetDropLine != null) ...[
-            const SizedBox(height: V3Space.gridGap),
-            V3InlineMonoText(
+      question: 'Delete this spend?',
+      questionKey: capsLabelKey,
+      titleWidget: V3MonoFloorBox.figureOnly(
+        child: CoveAmount(
+          key: amountKey,
+          amount: detail.amount,
+          compact: false,
+          style: V3Text.monoCard,
+          color: V3Colors.ink,
+        ),
+      ),
+      line: detail.deleteSummaryLine,
+      lineKey: summaryKey,
+      yesLabel: 'Delete',
+      noLabel: 'Keep it',
+      yesKey: deleteButtonKey,
+      noKey: keepButtonKey,
+      onYes: onConfirmDelete,
+      onNo: onKeepIt,
+      footer: detail.deleteBudgetDropLine == null
+          ? null
+          : V3InlineMonoText(
               key: budgetDropKey,
               text: detail.deleteBudgetDropLine!,
               proseStyle: proseMeta,
               monoStyle: monoMeta,
             ),
-          ],
-        ],
-      ),
     );
   }
 }

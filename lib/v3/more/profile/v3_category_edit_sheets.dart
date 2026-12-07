@@ -93,6 +93,8 @@ class V3RenameCategorySheet extends StatefulWidget {
 }
 
 class _V3RenameCategorySheetState extends State<V3RenameCategorySheet> {
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
   late final TextEditingController _name = TextEditingController(
     text: widget.label,
   );
@@ -120,10 +122,16 @@ class _V3RenameCategorySheetState extends State<V3RenameCategorySheet> {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
+  Widget build(BuildContext context) => V3DiscardGuard(
+    key: _guard,
+    isChanged: () => _name.text != widget.label,
+    child: _buildSheet(),
+  );
+
+  Widget _buildSheet() => V3Sheet(
     key: V3RenameCategorySheet.sheetKey,
     title: V3CategoriesCopy.renameTitle,
-    onDismiss: () => Navigator.of(context).pop(),
+    onDismiss: () => _guard.currentState?.requestClose(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -156,9 +164,10 @@ class _V3RenameCategorySheetState extends State<V3RenameCategorySheet> {
   );
 }
 
-/// NO-FRAME: "Where should these go?" (Categories › Remove, on a category
-/// that has spends or bills): how many records use it, the other categories
-/// to move them to, "Move and remove" and "Cancel".
+/// "Where should these go?" (Categories › Remove, on a category that has
+/// spends or bills): how many records use it, the other categories to move
+/// them to, "Move and remove" and "Cancel". A pop-up (V3.14a; Figma
+/// `692:13408` draws it; its words stay NO-FRAME until Ancy confirms).
 class V3MoveCategorySheet extends StatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_move_category');
   static const ValueKey<String> moveKey = ValueKey('v3_move_category_go');
@@ -183,7 +192,7 @@ class V3MoveCategorySheet extends StatefulWidget {
     required String label,
     required V3CategoryUsage usage,
     required List<V3SpendCategoryOption> options,
-  }) => V3Sheet.show<String>(
+  }) => V3Popup.show<String>(
     context: context,
     barrierLabel: V3CategoriesCopy.cancel,
     builder: (_) => V3MoveCategorySheet(
@@ -206,14 +215,21 @@ class _V3MoveCategorySheetState extends State<V3MoveCategorySheet> {
   @override
   Widget build(BuildContext context) {
     final u = widget.usage;
-    return V3Sheet(
+    return V3Popup(
       key: V3MoveCategorySheet.sheetKey,
-      title: V3CategoriesCopy.moveTitle,
-      onDismiss: () => Navigator.of(context).pop(),
+      semanticLabel: V3CategoriesCopy.moveTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          Semantics(
+            header: true,
+            child: Text(
+              V3CategoriesCopy.moveTitle,
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.sheetTopPadding),
           Text(
             V3CategoriesCopy.usageLine(widget.label, u.spends, u.bills),
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),

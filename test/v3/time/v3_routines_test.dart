@@ -865,8 +865,37 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsOneWidget);
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3RoutineForm.formKey), findsNothing);
+    });
+
+    testWidgets('an untouched form closes without asking', (tester) async {
+      await _openForm(tester);
+      await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+      expect(find.byKey(V3RoutineForm.formKey), findsNothing);
+    });
+
+    testWidgets('a tap on a chip counts: Keep editing, then Discard', (
+      tester,
+    ) async {
+      await _openForm(tester);
+      await tester.tap(find.byKey(V3RoutineForm.whoKey(RoutineWho.together)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3RoutineForm.formKey), findsOneWidget);
+      // The dim asks too.
+      await tester.tapAt(const Offset(200, 10));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3RoutineForm.formKey), findsNothing);
     });
@@ -895,8 +924,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsOneWidget);
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+        expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3RoutineForm.saveKey));
         await tester.pumpAndSettle();
@@ -914,7 +943,15 @@ void main() {
       await tester.ensureVisible(find.byKey(V3RoutineForm.stopKey));
       await tester.tap(find.byKey(V3RoutineForm.stopKey));
       await tester.pumpAndSettle();
-      expect(find.text('Stop this routine?'), findsOneWidget);
+      // A centred pop-up over the form now (V3.14a).
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsOneWidget, reason: 'the form only');
+      expect(find.text('STOP THIS ROUTINE?'), findsOneWidget);
+      expect(
+        find.text('Nobody gets reminded anymore. Its history stays.'),
+        findsOneWidget,
+      );
+      expect(find.text('Stop routine'), findsOneWidget);
       await tester.tap(find.byKey(V3StopRoutineConfirmSheet.confirmKey));
       await tester.pumpAndSettle();
       expect(writer.active, [(id: 're_gas', active: false)]);

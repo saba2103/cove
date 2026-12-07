@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:clock/clock.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/time/handover/v3_hand_over_sheet.dart';
 import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
@@ -214,7 +215,11 @@ void main() {
       final writer = FakeTimeSheetWriter();
       await _openPlan(tester, writer: writer);
       await _tap(tester, V3PlanSheet.cancelKey);
-      expect(find.text('Cancel plan?'), findsOneWidget);
+      // A centred pop-up now (V3.14a), not a sheet.
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.byType(V3Sheet), findsOneWidget, reason: 'the plan sheet');
+      expect(find.text('CANCEL THIS PLAN?'), findsOneWidget);
+      expect(find.text('Call with Amma'), findsWidgets);
       await _tap(tester, V3CancelPlanConfirmSheet.keepKey);
       expect(writer.cancelled, isEmpty);
       expect(find.byKey(V3PlanSheet.sheetKey), findsOneWidget);
@@ -230,6 +235,33 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(writer.uncancelled, ['p1']);
+    });
+
+    testWidgets('Cancel plan pop-up: the name, and Ancy gets told', (
+      tester,
+    ) async {
+      await _openPlan(tester);
+      await _tap(tester, V3PlanSheet.cancelKey);
+      expect(
+        find.text('It leaves both calendars, and Ancy gets told.'),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel plan'), findsWidgets);
+      expect(find.text('Keep it'), findsOneWidget);
+      // The dim keeps it.
+      await tester.tapAt(const Offset(200, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(V3ConfirmPopup), findsNothing);
+      expect(find.byKey(V3PlanSheet.sheetKey), findsOneWidget);
+    });
+
+    testWidgets('Cancel plan pop-up: a plan of yours alone has no line', (
+      tester,
+    ) async {
+      await _openPlan(tester, sources: _with([_plan('p1', owner: _you)]));
+      await _tap(tester, V3PlanSheet.cancelKey);
+      expect(find.byType(V3ConfirmPopup), findsOneWidget);
+      expect(find.textContaining('gets told'), findsNothing);
     });
 
     testWidgets('the Undo of Cancel plan runs out after 5 seconds', (

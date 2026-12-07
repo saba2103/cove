@@ -12,7 +12,6 @@ import '../../features/profile/preferences_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../accounts/account_maths.dart';
 import '../accounts/account_providers.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
 import '../add/v3_spend_when_picker_sheet.dart'
@@ -248,7 +247,8 @@ class _V3MarkLoansClosedSheetState
   late DateTime _selectedClosedOn;
   late bool _editingPayoffs;
   bool _busy = false;
-  bool _discardPromptOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
   bool _showValidationError = false;
 
   DateTime _resolveToday() {
@@ -342,14 +342,11 @@ class _V3MarkLoansClosedSheetState
   }
 
   Future<void> requestDismiss() async {
-    if (_busy || _discardPromptOpen) return;
+    if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_hasUnsavedChanges) {
-      _discardPromptOpen = true;
-      final discard = await V3DiscardConfirmSheet.show(context);
-      _discardPromptOpen = false;
-      if (!discard || !mounted) return;
-    }
+    final guard = _guard.currentState;
+    if (guard != null && !await guard.confirmLeave()) return;
+    if (!mounted) return;
     _finish(null);
   }
 
@@ -723,235 +720,241 @@ class _V3MarkLoansClosedSheetState
 
     final stackButtons = textScale > 1.35 || viewportWidth < 330.0;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
-          unawaited(requestDismiss());
-        }
-      },
-      child: V3Sheet(
-        key: V3MarkLoansClosedSheet.sheetKey,
-        onDismiss: requestDismiss,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'MARK AS CLOSED',
-                key: V3MarkLoansClosedSheet.capsLabelKey,
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasUnsavedChanges,
+      interceptBack: false,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            unawaited(requestDismiss());
+          }
+        },
+        child: V3Sheet(
+          key: V3MarkLoansClosedSheet.sheetKey,
+          onDismiss: requestDismiss,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'MARK AS CLOSED',
+                  key: V3MarkLoansClosedSheet.capsLabelKey,
+                  style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                ),
               ),
-            ),
-            const SizedBox(height: V3Space.sm),
-            Semantics(
-              key: V3MarkLoansClosedSheet.totalAmountRowKey,
-              container: true,
-              button: true,
-              enabled: !_busy,
-              onTap: _openInlinePayoffEditor,
-              label:
-                  'Total paid ${formatCoveCurrency(_liveTotalPaid, currencySymbol, compact: false)}. Tap to edit payoff amounts.',
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              const SizedBox(height: V3Space.sm),
+              Semantics(
+                key: V3MarkLoansClosedSheet.totalAmountRowKey,
+                container: true,
+                button: true,
+                enabled: !_busy,
                 onTap: _openInlinePayoffEditor,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: V3Size.minTapTarget,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: CoveAmount(
-                            key: V3MarkLoansClosedSheet.totalAmountKey,
-                            amount: _liveTotalPaid,
-                            symbol: currencySymbol,
-                            compact: false,
-                            style: V3Text.monoCard,
-                            color: V3Colors.ink,
+                label:
+                    'Total paid ${formatCoveCurrency(_liveTotalPaid, currencySymbol, compact: false)}. Tap to edit payoff amounts.',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openInlinePayoffEditor,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: V3Size.minTapTarget,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: CoveAmount(
+                              key: V3MarkLoansClosedSheet.totalAmountKey,
+                              amount: _liveTotalPaid,
+                              symbol: currencySymbol,
+                              compact: false,
+                              style: V3Text.monoCard,
+                              color: V3Colors.ink,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: V3Space.sm),
-                      V3Icons.of(
-                        V3IconKey.edit,
-                        size: V3Size.addHeaderChevron,
-                        color: V3Colors.ink,
-                        excludeFromSemantics: true,
+                        const SizedBox(width: V3Space.sm),
+                        V3Icons.of(
+                          V3IconKey.edit,
+                          size: V3Size.addHeaderChevron,
+                          color: V3Colors.ink,
+                          excludeFromSemantics: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: V3Space.xs),
+              V3InlineMonoText(
+                key: V3MarkLoansClosedSheet.helperLineKey,
+                text: helperLine,
+                proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                monoStyle: V3Text.monoRow.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
+              ),
+              if (_showValidationError) ...[
+                const SizedBox(height: V3Space.sm),
+                Text(
+                  'Enter an amount above zero for each loan.',
+                  key: V3MarkLoansClosedSheet.payoffErrorKey,
+                  style: V3Text.small.copyWith(color: V3Colors.burnt),
+                ),
+              ],
+              const SizedBox(height: V3Space.pageMargin),
+              for (var i = 0; i < widget.pickedLoans.length; i++)
+                Builder(
+                  builder: (context) {
+                    final loan = widget.pickedLoans[i];
+                    final rawRef = loan.subscription.accountRef?.trim();
+                    final linked = (rawRef != null && rawRef.isNotEmpty)
+                        ? accountsById[rawRef]
+                        : null;
+                    return _buildLoanPayoffRow(
+                      context: context,
+                      loan: loan,
+                      linkedAccount: linked,
+                      isFirst: i == 0,
+                      currencySymbol: currencySymbol,
+                    );
+                  },
+                ),
+              // `Closed on` row (`486:19689`).
+              Semantics(
+                key: V3MarkLoansClosedSheet.closedOnRowKey,
+                container: true,
+                button: true,
+                enabled: !_busy,
+                onTap: _handlePickClosedOn,
+                label: 'Closed on, $closedOnDisplay',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _handlePickClosedOn,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(height: V3Size.hairline, color: V3Colors.ink),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: V3Size.minTapTarget,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: V3Space.cardPadding + V3Size.hairline,
+                          ),
+                          child: CoveReflowRow(
+                            allowStack: textScale > 1.35,
+                            trailingGap: V3Space.sheetTopPadding,
+                            stackGap: V3Space.xs,
+                            body: Text(
+                              'Closed on',
+                              style: V3Text.cardTitle.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: V3Colors.ink,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: V3InlineMonoText(
+                                    key:
+                                        V3MarkLoansClosedSheet.closedOnValueKey,
+                                    text: closedOnDisplay,
+                                    proseStyle: V3Text.cardTitle.copyWith(
+                                      fontWeight: FontWeight.w500,
+                                      color: V3Colors.graphite,
+                                    ),
+                                    monoStyle: V3Text.monoAmount.copyWith(
+                                      color: V3Colors.graphite,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: V3Space.sheetTopPadding),
+                                const V3Icon(
+                                  icon: V3IconKey.chevronRight,
+                                  size: V3Size.addHeaderChevron,
+                                  color: V3Colors.midMark,
+                                  excludeFromSemantics: true,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3MarkLoansClosedSheet.helperLineKey,
-              text: helperLine,
-              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.monoRow.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
-            ),
-            if (_showValidationError) ...[
-              const SizedBox(height: V3Space.sm),
-              Text(
-                'Enter an amount above zero for each loan.',
-                key: V3MarkLoansClosedSheet.payoffErrorKey,
-                style: V3Text.small.copyWith(color: V3Colors.burnt),
-              ),
-            ],
-            const SizedBox(height: V3Space.pageMargin),
-            for (var i = 0; i < widget.pickedLoans.length; i++)
-              Builder(
-                builder: (context) {
-                  final loan = widget.pickedLoans[i];
-                  final rawRef = loan.subscription.accountRef?.trim();
-                  final linked = (rawRef != null && rawRef.isNotEmpty)
-                      ? accountsById[rawRef]
-                      : null;
-                  return _buildLoanPayoffRow(
-                    context: context,
-                    loan: loan,
-                    linkedAccount: linked,
-                    isFirst: i == 0,
-                    currencySymbol: currencySymbol,
-                  );
-                },
-              ),
-            // `Closed on` row (`486:19689`).
-            Semantics(
-              key: V3MarkLoansClosedSheet.closedOnRowKey,
-              container: true,
-              button: true,
-              enabled: !_busy,
-              onTap: _handlePickClosedOn,
-              label: 'Closed on, $closedOnDisplay',
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _handlePickClosedOn,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: V3Space.lg),
+              if (stackButtons)
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(height: V3Size.hairline, color: V3Colors.ink),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: V3Size.minTapTarget,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: V3Space.cardPadding + V3Size.hairline,
-                        ),
-                        child: CoveReflowRow(
-                          allowStack: textScale > 1.35,
-                          trailingGap: V3Space.sheetTopPadding,
-                          stackGap: V3Space.xs,
-                          body: Text(
-                            'Closed on',
-                            style: V3Text.cardTitle.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: V3Colors.ink,
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: V3InlineMonoText(
-                                  key: V3MarkLoansClosedSheet.closedOnValueKey,
-                                  text: closedOnDisplay,
-                                  proseStyle: V3Text.cardTitle.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: V3Colors.graphite,
-                                  ),
-                                  monoStyle: V3Text.monoAmount.copyWith(
-                                    color: V3Colors.graphite,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: V3Space.sheetTopPadding),
-                              const V3Icon(
-                                icon: V3IconKey.chevronRight,
-                                size: V3Size.addHeaderChevron,
-                                color: V3Colors.midMark,
-                                excludeFromSemantics: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: V3Space.lg),
-            if (stackButtons)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  V3Button.primary(
-                    key: V3MarkLoansClosedSheet.confirmButtonKey,
-                    label: 'Mark closed',
-                    size: V3ButtonSize.compact,
-                    expand: true,
-                    onPressed: _busy ? null : _handleConfirm,
-                  ),
-                  const SizedBox(height: V3Space.sheetTopPadding),
-                  V3Button.secondary(
-                    key: V3MarkLoansClosedSheet.notYetButtonKey,
-                    label: 'Not yet',
-                    size: V3ButtonSize.compact,
-                    expand: true,
-                    onPressed: _busy ? null : () => _finish(null),
-                  ),
-                ],
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: V3Button.primary(
+                    V3Button.primary(
                       key: V3MarkLoansClosedSheet.confirmButtonKey,
                       label: 'Mark closed',
                       size: V3ButtonSize.compact,
                       expand: true,
                       onPressed: _busy ? null : _handleConfirm,
                     ),
-                  ),
-                  const SizedBox(width: V3Space.sheetTopPadding),
-                  Expanded(
-                    child: V3Button.secondary(
+                    const SizedBox(height: V3Space.sheetTopPadding),
+                    V3Button.secondary(
                       key: V3MarkLoansClosedSheet.notYetButtonKey,
                       label: 'Not yet',
                       size: V3ButtonSize.compact,
                       expand: true,
                       onPressed: _busy ? null : () => _finish(null),
                     ),
-                  ),
-                ],
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: V3Button.primary(
+                        key: V3MarkLoansClosedSheet.confirmButtonKey,
+                        label: 'Mark closed',
+                        size: V3ButtonSize.compact,
+                        expand: true,
+                        onPressed: _busy ? null : _handleConfirm,
+                      ),
+                    ),
+                    const SizedBox(width: V3Space.sheetTopPadding),
+                    Expanded(
+                      child: V3Button.secondary(
+                        key: V3MarkLoansClosedSheet.notYetButtonKey,
+                        label: 'Not yet',
+                        size: V3ButtonSize.compact,
+                        expand: true,
+                        onPressed: _busy ? null : () => _finish(null),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: V3Space.gridGap),
+              V3InlineMonoText(
+                key: V3MarkLoansClosedSheet.footnoteKey,
+                text: footnoteText,
+                proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                monoStyle: V3Text.monoRow.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
               ),
-            const SizedBox(height: V3Space.gridGap),
-            V3InlineMonoText(
-              key: V3MarkLoansClosedSheet.footnoteKey,
-              text: footnoteText,
-              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.monoRow.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

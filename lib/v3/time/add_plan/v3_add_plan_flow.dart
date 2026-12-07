@@ -19,13 +19,15 @@ import '../free_together.dart';
 import '../sheets/time_sheet_data.dart' show formatTimeReminder;
 import '../sheets/time_sheet_pickers.dart';
 import '../sheets/time_sheet_widgets.dart';
-import '../sheets/v3_plan_sheet.dart' show timeSheetNow, showTimeSheetToast;
+import '../sheets/v3_plan_sheet.dart'
+    show timeSheetNow, timeSheetPeople, showTimeSheetToast;
 import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
 import '../time_page_providers.dart';
 import 'add_plan_data.dart';
 import 'add_plan_writer.dart';
+import 'v3_own_clash_popup.dart';
 import 'v3_pick_a_day_sheet.dart';
 
 /// The steps of Add plan.
@@ -33,8 +35,9 @@ enum V3AddPlanStep { what, when, clash }
 
 /// Add a plan (`V3.7g`): step 1 "What's the plan?" (486:29787), step 2
 /// "When?" for a once plan (486:29844) or one that repeats (486:30093), Pick a
-/// day (486:29895) and the clash step (486:31241). Opened from the Add
-/// picker's Plan tile when the v3 shell is on.
+/// day (486:29895) and the clash step (486:31241). A clash with only your own
+/// plans opens Your own clash as a pop-up over When instead (692:42189,
+/// V3.14a). Opened from the Add picker's Plan tile when the v3 shell is on.
 class V3AddPlanFlow extends ConsumerStatefulWidget {
   static const ValueKey<String> flowKey = ValueKey<String>('v3_add_plan');
   static const ValueKey<String> nameKey = ValueKey<String>('v3_add_plan_name');
@@ -149,15 +152,57 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
   }
 
   /// Opening on step 2 or the clash step: set the time, then run Save's check.
+  /// Your own clash opens over When once the sheet is up.
   void _open(CalendarParsed parsed) {
     _opening = false;
     _initSlot();
     if (widget.initialStep != V3AddPlanStep.clash) return;
     final check = _checkNow(parsed);
-    if (check.hasClash) {
-      _check = check;
-      _step = V3AddPlanStep.clash;
+    if (!check.hasClash) return;
+    if (_isOwnClash(check)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_askOwnClash(check));
+      });
+      return;
     }
+    _check = check;
+    _step = V3AddPlanStep.clash;
+  }
+
+  /// Only you are busy: the clash is with your own plans.
+  bool _isOwnClash(ProposedPlanCheck check) {
+    final viewer = ref.read(v3TimePeopleProvider).viewerId;
+    return check.busyPeople.length == 1 && check.busyPeople.contains(viewer);
+  }
+
+  /// Your own clash (692:42189): Keep both saves; Move one stays on When.
+  Future<void> _askOwnClash(ProposedPlanCheck check) async {
+    final people = ref.read(v3TimePeopleProvider);
+    final o = check.clashesWith.first;
+    final name = _name.text.trim();
+    final theirOwner = timeOwnerOf(o.owner, people);
+    final keep = await V3OwnClashPopup.show(
+      context,
+      title: ownClashTitle(o),
+      line: ownClashLine(o, name),
+      theirs: OwnClashPlan(
+        title: o.title,
+        startMinute: o.startMinute,
+        people: timeSheetPeople(ref, theirOwner),
+        both: theirOwner == V3TimeOwner.both,
+      ),
+      mine: OwnClashPlan(
+        title: name,
+        startMinute: _slot!.startMinute,
+        people: timeSheetPeople(
+          ref,
+          timeOwnerOf(addPlanOwner(_who, people), people),
+        ),
+        both: _who == AddPlanWho.both,
+      ),
+    );
+    if (!keep || !mounted) return;
+    await _write(_draft());
   }
 
   /// Save's check (V3.7b): what the plan overlaps and the windows nearby.
@@ -224,7 +269,9 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
     final c = _ctx();
     final today = civilDate(c.now.zone.toWall(c.now.instant));
     final windows = _suggestions(c.parsed, c.people, c.now);
-    final day = widget.initialDay == null ? null : civilDate(widget.initialDay!);
+    final day = widget.initialDay == null
+        ? null
+        : civilDate(widget.initialDay!);
     if (day != null && day != today) {
       final i = windows.indexWhere((w) => civilDate(w.day!) == day);
       if (i >= 0) {
@@ -266,7 +313,11 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
   }
 
   void _back() {
-    setState(() => _step = _step == V3AddPlanStep.clash ? V3AddPlanStep.when : V3AddPlanStep.what);
+    setState(
+      () => _step = _step == V3AddPlanStep.clash
+          ? V3AddPlanStep.when
+          : V3AddPlanStep.what,
+    );
   }
 
   Future<void> _pickDay() async {
@@ -322,6 +373,10 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
       final parsed = _ctx().parsed;
       if (parsed != null) {
         final check = _checkNow(parsed);
+        if (check.hasClash && _isOwnClash(check)) {
+          await _askOwnClash(check);
+          return;
+        }
         if (check.hasClash) {
           setState(() {
             _check = check;

@@ -1661,12 +1661,12 @@ void main() {
             'v3_bill_sheet_edit_bill': 'Edit monthly bill',
             'v3_how_often_sheet': 'How often?',
             'v3_bill_due_on_picker_sheet': 'Which day of the month?',
-            'v3_stop_bill_confirm_sheet': 'Stop this bill?',
+            'v3_stop_bill_confirm_sheet': 'STOP THIS BILL?',
             'v3_loan_sheet_new_bank_loan': 'New loan',
             'v3_loan_sheet_new_card_emi': 'New loan',
             'v3_loan_sheet_edit_loan': 'Edit loan',
             'v3_loan_due_on_picker_sheet': 'Which day of the month?',
-            'v3_delete_loan_confirm_sheet': 'Delete this loan?',
+            'v3_delete_loan_confirm_sheet': 'DELETE THIS LOAN?',
             'v3_did_you_pay_sheet': 'Did you pay ₹25,201?',
             'v3_did_you_pay_sheet_different_amount': 'Did you pay ₹25,201?',
             'v3_mark_loans_closed_sheet': 'MARK AS CLOSED',
@@ -1676,14 +1676,23 @@ void main() {
           for (final surface in surfaces) {
             await _pumpSurface(tester, surface);
             final labels = _readerLabels(tester);
-            expect(labels.first, 'Close sheet', reason: surface.id);
+            // Change 49: the confirms are pop-ups (no grabber), named by
+            // their question.
+            final isPopup = surface.id.endsWith('_confirm_sheet');
+            if (!isPopup) {
+              expect(labels.first, 'Close sheet', reason: surface.id);
+            }
             final firstHeader = _traversal(
               tester,
             ).firstWhere((n) => n.flagsCollection.isHeader).label.trim();
             expect(firstHeader, titles[surface.id], reason: surface.id);
             // The title comes before any field.
             final titleAt = labels.indexOf(titles[surface.id]!);
-            expect(titleAt, inInclusiveRange(1, 4), reason: surface.id);
+            expect(
+              titleAt,
+              inInclusiveRange(isPopup ? 0 : 1, 4),
+              reason: surface.id,
+            );
           }
         } finally {
           handle.dispose();

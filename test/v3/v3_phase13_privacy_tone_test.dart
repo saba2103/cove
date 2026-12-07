@@ -18,6 +18,10 @@ import 'v3_13g_log_lines.dart';
 
 const _base = '98d58160';
 
+// V3.14a: Phase 13 ends at the alpha.4 release; Phase 14 checks its own
+// strings.
+const _end = '810705e7';
+
 const _banned = <String>['overdue', 'kept', 'fixed costs', 'went out', 'came in', 'the nest'];
 
 Iterable<String> _literalsOnLine(String line) sync* {
@@ -39,7 +43,7 @@ final _logCall = RegExp(
 
 List<(String, String)> _addedLines() {
   final r = Process.runSync('git', [
-    'diff', '--unified=0', '--no-color', _base, '--', 'lib', 'supabase', ':(exclude)*.g.dart',
+    'diff', '--unified=0', '--no-color', _base, _end, '--', 'lib', 'supabase', ':(exclude)*.g.dart',
   ]);
   expect(r.exitCode, 0, reason: '${r.stderr}');
   final out = <(String, String)>[];

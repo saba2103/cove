@@ -23,7 +23,6 @@ import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
-import 'package:cove/v3/add/v3_add.dart' show V3DiscardConfirmSheet;
 import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
@@ -550,8 +549,8 @@ void main() {
 
           await tester.tapAt(const Offset(20, 20));
           await tester.pumpAndSettle();
-          expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsOneWidget);
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+          expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+          await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 

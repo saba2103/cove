@@ -747,7 +747,8 @@ void main() {
 
         // Confirmation sheet appears ("Stop this salary?").
         expect(find.byKey(V3StopSalaryConfirmSheet.sheetKey), findsOneWidget);
-        expect(find.text('Stop this salary?'), findsOneWidget);
+        expect(find.byType(V3ConfirmPopup), findsOneWidget);
+        expect(find.text('STOP THIS SALARY?'), findsOneWidget);
 
         // "Keep it" cancels without stopping.
         await tester.tap(find.byKey(V3StopSalaryConfirmSheet.keepButtonKey));
@@ -1038,7 +1039,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardConfirmSheet.sheetKey), findsNothing);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
       expect(find.byKey(V3AddIncomeSheet.sheetKey), findsNothing);
 
       // 2. Typing text then closing asks "Discard this?".
@@ -1053,10 +1054,10 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      expect(find.text('Discard this?'), findsOneWidget);
+      expect(find.text('DISCARD THIS?'), findsOneWidget);
 
       // "Keep it" stays on the sheet with typed text intact.
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3AddIncomeSheet.sheetKey), findsOneWidget);
       expect(find.text('Studio Nine'), findsOneWidget);
@@ -1064,7 +1065,7 @@ void main() {
       // Closing again and choosing "Discard" closes the sheet.
       await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3AddIncomeSheet.sheetKey), findsNothing);
     });
@@ -1335,7 +1336,8 @@ void main() {
         await tester.tap(delete);
         await tester.pumpAndSettle();
         expect(find.byKey(V3IncomeConfirmSheet.deleteSheetKey), findsOneWidget);
-        expect(find.text('Delete this salary?'), findsOneWidget);
+        expect(find.byType(V3ConfirmPopup), findsOneWidget);
+        expect(find.text('DELETE THIS SALARY?'), findsOneWidget);
         await tester.tap(find.byKey(V3IncomeConfirmSheet.keepButtonKey));
         await tester.pumpAndSettle();
         expect(await harness.db.getIncome('i1'), isNotNull);

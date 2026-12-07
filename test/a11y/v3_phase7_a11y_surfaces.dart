@@ -622,8 +622,13 @@ List<A11ySurface> buildV3Phase7SheetA11ySurfaces() {
     ),
     sheet(
       id: 'v3_cancel_plan_confirm_sheet',
-      title: 'V3CancelPlanConfirmSheet (no frame)',
-      build: () => V3CancelPlanConfirmSheet(onConfirm: noop, onKeep: noop),
+      title: 'V3CancelPlanConfirmSheet (pop-up · 1125:13654)',
+      build: () => V3CancelPlanConfirmSheet(
+        planTitle: 'Movie night',
+        partnerName: 'Ancy',
+        onConfirm: noop,
+        onKeep: noop,
+      ),
       overrides: () => timeSheetOverrides(),
     ),
     sheet(
@@ -775,7 +780,11 @@ List<A11ySurface> buildV3Phase7SheetA11ySurfaces() {
     sheet(
       id: 'v3_stop_routine_confirm_sheet',
       title: 'V3StopRoutineConfirmSheet',
-      build: () => V3StopRoutineConfirmSheet(onConfirm: noop, onKeep: noop),
+      build: () => V3StopRoutineConfirmSheet(
+        routineName: 'Walk',
+        onConfirm: noop,
+        onKeep: noop,
+      ),
       overrides: () => routinesOverrides(),
     ),
     sheet(
@@ -850,8 +859,13 @@ List<A11ySurface> buildV3Phase7SheetA11ySurfaces() {
     ),
     sheet(
       id: 'v3_stop_habit_confirm_sheet',
-      title: 'V3StopHabitConfirmSheet (no frame)',
-      build: () => V3StopHabitConfirmSheet(onConfirm: noop, onKeep: noop),
+      title: 'V3StopHabitConfirmSheet (pop-up · 1125:13654)',
+      build: () => V3StopHabitConfirmSheet(
+        habitName: 'Gym',
+        streak: 23,
+        onConfirm: noop,
+        onKeep: noop,
+      ),
       overrides: habitsOverrides,
     ),
   ];

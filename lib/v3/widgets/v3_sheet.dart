@@ -19,8 +19,8 @@ import '../theme/v3_type.dart';
 class V3Sheet extends StatefulWidget {
   static final Set<Object> _mountedModals = <Object>{};
 
-  /// `true` whenever at least one modal [V3Sheet.show] dialog is mounted on
-  /// screen (including the `+` Add flow, filter sheet, budget setup, etc.).
+  /// `true` whenever at least one modal [V3Sheet.show] dialog or
+  /// [V3Popup.show] pop-up is mounted on screen (including the `+` Add flow, filter sheet, budget setup, etc.).
   static bool get hasOpenModalSheet => _mountedModals.isNotEmpty;
 
   /// Resets modal tracking state between isolated widget tests.
@@ -71,7 +71,7 @@ class V3Sheet extends StatefulWidget {
       barrierColor: V3Colors.scrim,
       transitionDuration: duration,
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return _V3ModalSheetTracker(
+        return V3ModalTracker(
           child: Align(
             alignment: Alignment.bottomCenter,
             child: ConstrainedBox(
@@ -100,16 +100,19 @@ class V3Sheet extends StatefulWidget {
   State<V3Sheet> createState() => _V3SheetState();
 }
 
-class _V3ModalSheetTracker extends StatefulWidget {
+/// Counts a mounted modal in [V3Sheet.hasOpenModalSheet] while it is on
+/// screen. Every [V3Sheet.show] and every [V3Popup.show] wraps its page in one,
+/// so the nav and the one-bar guard see a pop-up the same as a sheet.
+class V3ModalTracker extends StatefulWidget {
   final Widget child;
 
-  const _V3ModalSheetTracker({required this.child});
+  const V3ModalTracker({super.key, required this.child});
 
   @override
-  State<_V3ModalSheetTracker> createState() => _V3ModalSheetTrackerState();
+  State<V3ModalTracker> createState() => V3ModalTrackerState();
 }
 
-class _V3ModalSheetTrackerState extends State<_V3ModalSheetTracker> {
+class V3ModalTrackerState extends State<V3ModalTracker> {
   @override
   void initState() {
     super.initState();

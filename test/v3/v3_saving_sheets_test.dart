@@ -1125,7 +1125,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
           await tester.pumpAndSettle();
-          expect(find.text('Discard this?'), findsNothing);
+          expect(find.text('DISCARD THIS?'), findsNothing);
           expect(find.byType(V3SavingSheet), findsNothing);
 
           // 2. Typed Held with -> asks "Discard this?", Keep it preserves, Discard closes.
@@ -1139,16 +1139,16 @@ void main() {
 
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
           await tester.pumpAndSettle();
-          expect(find.text('Discard this?'), findsOneWidget);
+          expect(find.text('DISCARD THIS?'), findsOneWidget);
 
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+          await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
           await tester.pumpAndSettle();
           expect(find.byType(V3SavingSheet), findsOneWidget);
           expect(find.text('Zerodha'), findsOneWidget);
 
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3DiscardConfirmSheet.discardButtonKey));
+          await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
           await tester.pumpAndSettle();
           expect(find.byType(V3SavingSheet), findsNothing);
         });

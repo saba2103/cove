@@ -295,7 +295,10 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
   Future<void> _closeGoal(BuildContext context) async {
     if (_busy) return;
     final host = _toastHost(context);
-    final ok = await V3CloseGoalConfirmSheet.show(context);
+    final ok = await V3CloseGoalConfirmSheet.show(
+      context,
+      goalName: ref.read(v3GoalMathsByIdProvider(widget.goalId))?.name,
+    );
     if (!ok || !context.mounted) return;
     setState(() => _busy = true);
     try {
@@ -1086,6 +1089,8 @@ class _GoalDetails extends ConsumerWidget {
 // Close the goal without using it (`V3.6e` item 7; no frame, flagged)
 // =============================================================================
 
+/// "Close this goal?" (change 49, a pop-up). Change 49's words except the
+/// line: there is no Closed list for goals yet, so the line stays today's.
 class V3CloseGoalConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_close_goal_confirm_sheet');
@@ -1094,20 +1099,23 @@ class V3CloseGoalConfirmSheet extends StatelessWidget {
   static const ValueKey<String> keepKey =
       ValueKey<String>('v3_close_goal_keep');
 
+  final String? goalName;
   final VoidCallback onConfirm;
   final VoidCallback onKeep;
 
   const V3CloseGoalConfirmSheet({
     super.key,
+    this.goalName,
     required this.onConfirm,
     required this.onKeep,
   });
 
-  static Future<bool> show(BuildContext context) async {
-    final res = await V3Sheet.show<bool>(
+  static Future<bool> show(BuildContext context, {String? goalName}) async {
+    final res = await V3Popup.show<bool>(
       context: context,
-      barrierLabel: 'Keep it',
+      barrierLabel: 'Keep going',
       builder: (c) => V3CloseGoalConfirmSheet(
+        goalName: goalName,
         onConfirm: () => Navigator.of(c).pop(true),
         onKeep: () => Navigator.of(c).pop(false),
       ),
@@ -1117,50 +1125,18 @@ class V3CloseGoalConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(1.0);
-    final confirm = V3Button.primary(
-      key: confirmKey,
-      label: 'Close the goal',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onConfirm,
-    );
-    final keep = V3Button.secondary(
-      key: keepKey,
-      label: 'Keep it',
-      size: V3ButtonSize.compact,
-      expand: true,
-      onPressed: onKeep,
-    );
-    return V3Sheet(
+    final name = goalName?.trim();
+    return V3ConfirmPopup(
       key: sheetKey,
-      title: 'Close this goal?',
-      onDismiss: onKeep,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'The money stays in Savings.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
-          if (scale > 1.35)
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [confirm, const SizedBox(height: V3Space.gridGap), keep],
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: confirm),
-                const SizedBox(width: V3Space.gridGap),
-                Expanded(child: keep),
-              ],
-            ),
-        ],
-      ),
+      question: 'Close this goal?',
+      title: (name == null || name.isEmpty) ? null : name,
+      line: 'The money stays in Savings.',
+      yesLabel: 'Close goal',
+      noLabel: 'Keep going',
+      yesKey: confirmKey,
+      noKey: keepKey,
+      onYes: onConfirm,
+      onNo: onKeep,
     );
   }
 }

@@ -681,10 +681,12 @@ void main() {
       ]);
       await _pumpSurface(tester, byId('v3_todo_delete_list_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('Delete Goa packing?'),
-        _is('Its 4 to-dos go too, for you and Ancy.'),
+        // V3.14a: the confirm pop-up (frame 692:46201), Yes before No.
+        _is('DELETE THIS LIST?'),
+        _is('Goa packing'),
+        _is('Its 4 to-dos go too, for both of you.'),
+        _is('Delete list'),
         _is('Keep it'),
-        _is('Delete'),
       ]);
       await _pumpSurface(tester, byId('v3_add_paper_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [

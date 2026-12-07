@@ -22,7 +22,6 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
-import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
@@ -761,8 +760,8 @@ void main() {
         // Dirty chip selection triggers "Discard this?" when tapping scrim:
         await tester.tapAt(const Offset(20, 20));
         await tester.pumpAndSettle();
-        expect(find.text('Discard this?'), findsOneWidget);
-        await tester.tap(find.byKey(V3DiscardConfirmSheet.keepButtonKey));
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
         await tester.pumpAndSettle();
 
         // Switch to `Autopay` (`autoBill`): cards disappear and only banks remain!

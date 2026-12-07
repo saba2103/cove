@@ -2,17 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../../sync/db/app_database.dart';
-import '../add/v3_add_sheet_frame.dart' show V3DiscardConfirmSheet;
 import '../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../time/habits/habits_data.dart' show formatDayMonth;
-import '../time/sheets/time_sheet_widgets.dart' show V3TimeSheetActions;
 import '../widgets/v3_widgets.dart';
 import 'todo_data.dart';
 
-// The To-do sheets (`V3.8c`). None has a frame: each is the V3.2c sheet
-// pattern (V3Sheet, caps labels, chips, one burnt button) and rule 6.
+// The To-do sheets (`V3.8c`): the V3.2c sheet pattern (caps labels, chips,
+// one burnt button) and rule 6. The list name, list menu and delete-list
+// confirm are pop-ups (V3.14a).
 
 class _Caps extends StatelessWidget {
   final String text;
@@ -29,9 +28,8 @@ class _Caps extends StatelessWidget {
 }
 
 /// A list's name: "New list" (from the "+ New list" chip) or "Rename".
-/// Returns the trimmed name, or null when closed.
-// NO-FRAME: New list / Rename list name sheet (V3.2c pattern; rule 6
-// "Discard this?" when a new name was typed).
+/// Returns the trimmed name, or null when closed. A pop-up (V3.14a; frames
+/// `692:46154` and `692:46171`) that asks "Discard this?" once touched.
 class V3TodoListNameSheet extends StatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_name_sheet');
   static const ValueKey<String> fieldKey = ValueKey('v3_todo_list_name_field');
@@ -41,9 +39,8 @@ class V3TodoListNameSheet extends StatefulWidget {
   const V3TodoListNameSheet({super.key, this.initial});
 
   static Future<String?> show(BuildContext context, {String? initial}) =>
-      V3Sheet.show<String>(
+      V3Popup.show<String>(
         context: context,
-        barrierDismissible: false,
         barrierLabel: 'Close',
         builder: (_) => V3TodoListNameSheet(initial: initial),
       );
@@ -78,50 +75,56 @@ class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
     super.dispose();
   }
 
-  Future<void> _close() async {
-    final nav = Navigator.of(context);
-    if (_isNew && _value.isNotEmpty) {
-      if (!await V3DiscardConfirmSheet.show(context)) return;
-    }
-    nav.pop();
-  }
-
   @override
-  Widget build(BuildContext context) => V3Sheet(
-    key: V3TodoListNameSheet.sheetKey,
-    title: _isNew ? 'New list' : 'Rename',
-    onDismiss: _close,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        V3IncomeUnderlineTextField(
-          fieldKey: V3TodoListNameSheet.fieldKey,
-          capsLabel: 'NAME',
-          semanticLabel: 'List name',
-          hintText: 'List name',
-          controller: _name,
-          focusNode: _focus,
-          onChanged: (_) => setState(() {}),
+  Widget build(BuildContext context) {
+    final label = _isNew ? 'New list' : 'Rename list';
+    return V3DiscardGuard(
+      isChanged: () => _value != (widget.initial ?? '').trim(),
+      child: V3Popup(
+        key: V3TodoListNameSheet.sheetKey,
+        semanticLabel: label,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _Caps(label),
+            const SizedBox(height: V3Space.sm),
+            Text(
+              _isNew ? 'What’s the list for?' : widget.initial!,
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+            const SizedBox(height: V3Space.md),
+            V3IncomeUnderlineTextField(
+              fieldKey: V3TodoListNameSheet.fieldKey,
+              capsLabel: 'NAME',
+              semanticLabel: 'List name',
+              hintText: _isNew ? 'Groceries, Diwali, Goa trip' : 'List name',
+              controller: _name,
+              focusNode: _focus,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: V3Space.pageMargin),
+            V3Button.primary(
+              key: V3TodoListNameSheet.saveKey,
+              label: _isNew ? 'Add list' : 'Save',
+              expand: true,
+              onPressed: _canSave
+                  ? () => Navigator.of(context).pop(_value)
+                  : null,
+            ),
+          ],
         ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3TodoListNameSheet.saveKey,
-          label: _isNew ? 'Add' : 'Save',
-          expand: true,
-          onPressed: _canSave ? () => Navigator.of(context).pop(_value) : null,
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// What the list menu chose.
 enum V3TodoListAction { rename, archive, delete, archived }
 
 /// The list menu: Rename, Archive, Delete this list, and Archived at the foot.
-// NO-FRAME: list menu (opened from the "…" by the list's heading; V3.2c
-// sheet with three rows). The "Archived" row is V3.9f (PROPOSED, d26).
+/// A pop-up (V3.14a; frame `692:46186`). The "Archived" row is V3.9f
+/// (PROPOSED, d26).
 class V3TodoListMenuSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_menu');
   static ValueKey<String> actionKey(V3TodoListAction a) =>
@@ -133,7 +136,7 @@ class V3TodoListMenuSheet extends StatelessWidget {
   static Future<V3TodoListAction?> show(
     BuildContext context, {
     required String listName,
-  }) => V3Sheet.show<V3TodoListAction>(
+  }) => V3Popup.show<V3TodoListAction>(
     context: context,
     barrierLabel: 'Close',
     builder: (_) => V3TodoListMenuSheet(listName: listName),
@@ -141,30 +144,36 @@ class V3TodoListMenuSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget row(V3TodoListAction a, String label, {Color color = V3Colors.ink}) =>
-        V3Row(
-          key: actionKey(a),
-          title: label,
-          titleWidget: Text(
-            label,
-            style: V3Text.rowTitle.copyWith(color: color),
-          ),
-          showSeparator: a != V3TodoListAction.archived,
-          onTap: () => Navigator.of(context).pop(a),
-        );
-    return V3Sheet(
+    Widget row(
+      V3TodoListAction a,
+      String label, {
+      Color color = V3Colors.ink,
+    }) => V3Row(
+      key: actionKey(a),
+      title: label,
+      titleWidget: Text(label, style: V3Text.rowTitle.copyWith(color: color)),
+      showSeparator: a != V3TodoListAction.archived,
+      onTap: () => Navigator.of(context).pop(a),
+    );
+    return V3Popup(
       key: sheetKey,
-      title: listName,
-      onDismiss: () => Navigator.of(context).pop(),
+      semanticLabel: listName,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          row(V3TodoListAction.rename, 'Rename'),
-          row(V3TodoListAction.archive, 'Archive'),
+          _Caps(listName),
+          const SizedBox(height: V3Space.sm),
+          row(V3TodoListAction.rename, 'Rename list'),
+          V3Row(
+            key: actionKey(V3TodoListAction.archive),
+            title: 'Archive list',
+            subLine: 'Done with it? It moves to Archived.',
+            onTap: () => Navigator.of(context).pop(V3TodoListAction.archive),
+          ),
           row(
             V3TodoListAction.delete,
-            'Delete this list',
+            'Delete list',
             color: V3Colors.burnt,
           ),
           row(V3TodoListAction.archived, 'Archived'),
@@ -174,10 +183,12 @@ class V3TodoListMenuSheet extends StatelessWidget {
   }
 }
 
-/// "Delete `list`?" asks once and says what happens to its to-dos (rule 6).
-// NO-FRAME: delete-list confirmation (built from the stop-habit confirm,
-// V3.7k).
+/// "Delete this list?" asks once and says what happens to its to-dos
+/// (rule 6). A [V3ConfirmPopup] (V3.14a; frame `692:46201`).
 class V3TodoDeleteListSheet extends StatelessWidget {
+  static const ValueKey<String> popupKey = ValueKey(
+    'v3_todo_delete_list_popup',
+  );
   static const ValueKey<String> confirmKey = ValueKey('v3_todo_delete_list');
   static const ValueKey<String> keepKey = ValueKey('v3_todo_keep_list');
 
@@ -192,13 +203,15 @@ class V3TodoDeleteListSheet extends StatelessWidget {
     this.partnerName,
   });
 
-  /// "Its 3 to-dos go too, for you and Ancy." / "It has no to-dos."
+  /// "Its 3 to-dos go too, for both of you." / "It has no to-dos."
   static String bodyFor(int itemCount, String? partnerName) {
     if (itemCount == 0) return 'It has no to-dos.';
-    final what = itemCount == 1 ? 'Its 1 to-do goes' : 'Its $itemCount to-dos go';
+    final what = itemCount == 1
+        ? 'Its 1 to-do goes'
+        : 'Its $itemCount to-dos go';
     final who = (partnerName == null || partnerName.trim().isEmpty)
         ? ''
-        : ', for you and ${partnerName.trim()}';
+        : ', for both of you';
     return '$what too$who.';
   }
 
@@ -208,7 +221,7 @@ class V3TodoDeleteListSheet extends StatelessWidget {
     required int itemCount,
     String? partnerName,
   }) async {
-    final r = await V3Sheet.show<bool>(
+    final r = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (_) => V3TodoDeleteListSheet(
@@ -221,35 +234,15 @@ class V3TodoDeleteListSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: 'Delete $listName?',
-    onDismiss: () => Navigator.of(context).pop(false),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          bodyFor(itemCount, partnerName),
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3TimeSheetActions(
-          first: V3Button.secondary(
-            key: keepKey,
-            label: 'Keep it',
-            outlined: true,
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          second: V3Button.primary(
-            key: confirmKey,
-            label: 'Delete',
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => V3ConfirmPopup(
+    key: popupKey,
+    question: 'Delete this list?',
+    title: listName,
+    line: bodyFor(itemCount, partnerName),
+    yesLabel: 'Delete list',
+    noLabel: 'Keep it',
+    yesKey: confirmKey,
+    noKey: keepKey,
   );
 }
 
@@ -364,6 +357,8 @@ class V3TodoItemSheet extends StatefulWidget {
 }
 
 class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
   late final TextEditingController _title = TextEditingController(
     text: widget.item.title,
   );
@@ -425,7 +420,11 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
   });
 
   Future<void> _pickDue() async {
-    final first = DateTime(widget.today.year, widget.today.month, widget.today.day);
+    final first = DateTime(
+      widget.today.year,
+      widget.today.month,
+      widget.today.day,
+    );
     final picked = await showDatePicker(
       context: context,
       initialDate: _due ?? first,
@@ -442,7 +441,9 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
     var estimate = _estimate;
     if (_otherOn) {
       final v = int.tryParse(_other.text.trim());
-      estimate = (v == null || v <= 0) ? null : v.clamp(1, kTodoEstimateMaxMinutes);
+      estimate = (v == null || v <= 0)
+          ? null
+          : v.clamp(1, kTodoEstimateMaxMinutes);
     }
     Navigator.of(context).pop(
       V3TodoItemEdit(
@@ -460,10 +461,20 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
   @override
   Widget build(BuildContext context) {
     final who = _who;
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () =>
+          _title.text != widget.item.title ||
+          _notes.text != (widget.item.notes ?? ''),
+      child: _buildSheet(who),
+    );
+  }
+
+  Widget _buildSheet(V3TodoWho? who) {
     return V3Sheet(
       key: V3TodoItemSheet.sheetKey,
       capsLabel: 'To-do · added by ${widget.addedBy}',
-      onDismiss: () => Navigator.of(context).pop(),
+      onDismiss: () => _guard.currentState?.requestClose(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -571,9 +582,7 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
                 controller: _other,
                 focusNode: _otherFocus,
                 keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: V3Text.monoSmall.copyWith(color: V3Colors.ink),
                 cursorColor: V3Colors.burnt,
                 decoration: InputDecoration(

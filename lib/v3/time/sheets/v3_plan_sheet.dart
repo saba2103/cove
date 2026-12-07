@@ -211,8 +211,12 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     await _save(p, p.copyWith(reminderMinutes: Value(picked.minutes)));
   }
 
-  Future<void> _cancel(LocalCalendarEvent p) async {
-    final ok = await V3CancelPlanConfirmSheet.show(context);
+  Future<void> _cancel(LocalCalendarEvent p, String? partnerName) async {
+    final ok = await V3CancelPlanConfirmSheet.show(
+      context,
+      planTitle: p.title,
+      partnerName: partnerName,
+    );
     if (!ok || !mounted) return;
     final writer = _writer;
     final host = widget.pageToastHost;
@@ -346,7 +350,8 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
                 label: 'Cancel plan',
                 size: V3ButtonSize.compact,
                 expand: true,
-                onPressed: () => unawaited(_cancel(p)),
+                onPressed: () =>
+                    unawaited(_cancel(p, shared ? people.partnerName : null)),
               ),
             ),
             if (gained != null) ...[
@@ -372,8 +377,8 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
   }
 }
 
-/// "Cancel plan" asks once (rule 6).
-// NO-FRAME: the cancel-plan confirmation (built from the Stop bill confirm).
+/// "Cancel plan" asks once (rule 6), as a centred pop-up (change 49,
+/// V3.14a): the plan's name, and for a shared plan who gets told.
 class V3CancelPlanConfirmSheet extends StatelessWidget {
   static const ValueKey<String> confirmKey = ValueKey<String>(
     'v3_cancel_plan_confirm',
@@ -382,19 +387,32 @@ class V3CancelPlanConfirmSheet extends StatelessWidget {
     'v3_cancel_plan_keep',
   );
 
+  final String planTitle;
+
+  /// The partner told when a shared plan is cancelled; `null` for a solo
+  /// home or a plan for one person.
+  final String? partnerName;
   final VoidCallback onConfirm;
   final VoidCallback onKeep;
   const V3CancelPlanConfirmSheet({
     super.key,
+    required this.planTitle,
+    this.partnerName,
     required this.onConfirm,
     required this.onKeep,
   });
 
-  static Future<bool> show(BuildContext context) async {
-    final r = await V3Sheet.show<bool>(
+  static Future<bool> show(
+    BuildContext context, {
+    required String planTitle,
+    String? partnerName,
+  }) async {
+    final r = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (ctx) => V3CancelPlanConfirmSheet(
+        planTitle: planTitle,
+        partnerName: partnerName,
         onConfirm: () => Navigator.of(ctx).pop(true),
         onKeep: () => Navigator.of(ctx).pop(false),
       ),
@@ -403,31 +421,18 @@ class V3CancelPlanConfirmSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: 'Cancel plan?',
-    onDismiss: onKeep,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: V3Space.sm),
-        V3TimeSheetActions(
-          first: V3Button.secondary(
-            key: keepKey,
-            label: 'Keep it',
-            outlined: true,
-            expand: true,
-            onPressed: onKeep,
-          ),
-          second: V3Button.primary(
-            key: confirmKey,
-            label: 'Cancel plan',
-            expand: true,
-            onPressed: onConfirm,
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => V3ConfirmPopup(
+    question: 'Cancel this plan?',
+    title: planTitle,
+    line: partnerName == null
+        ? null
+        : 'It leaves both calendars, and $partnerName gets told.',
+    yesLabel: 'Cancel plan',
+    noLabel: 'Keep it',
+    yesKey: confirmKey,
+    noKey: keepKey,
+    onYes: onConfirm,
+    onNo: onKeep,
   );
 }
 

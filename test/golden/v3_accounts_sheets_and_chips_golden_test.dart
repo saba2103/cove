@@ -34,6 +34,33 @@ Widget _sheetBackdropHost(Widget sheet) {
   );
 }
 
+/// A pop-up over the dim, centred 20 from each side (change 59), the way
+/// `V3PopupRoute` lays it out.
+Widget _popupBackdropHost(Widget popup) {
+  return Stack(
+    fit: StackFit.expand,
+    children: [
+      const IgnorePointer(
+        child: V3LoansPage(),
+      ),
+      const ColoredBox(color: V3Colors.scrim),
+      SafeArea(
+        child: Center(
+          child: Builder(
+            builder: (context) => ConstrainedBox(
+              constraints: CoveMaxWidth.constraintsFor(context),
+              child: Padding(
+                padding: const EdgeInsets.all(V3Space.pageMargin),
+                child: popup,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 final DateTime _kGoldenAnchorUtc = DateTime.utc(2026, 6, 1, 9, 0);
 
 final LocalAccount _kBank7781 = LocalAccount(
@@ -230,7 +257,7 @@ void main() {
       await v3ScreenGoldenMatrix(
         tester,
         'v3_accounts_emi_link_offer_sheet',
-        _sheetBackdropHost(
+        _popupBackdropHost(
           V3EmiLinkOfferSheet(
             offer: offer,
             onLinkThem: () {},

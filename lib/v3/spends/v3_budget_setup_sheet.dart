@@ -10,7 +10,6 @@ import '../../features/expenses/monthly_budget_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
-import '../add/v3_add_sheet_frame.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../money/money_maths.dart';
@@ -107,7 +106,7 @@ TextStyle _rowMediumStyle({required Color color}) => V3Text.rowTitle.copyWith(
 ///   Zero or empty monthly total means `"no budget"`.
 /// - Shows a `3.2s` toast (`"Budget set: ₹50,000 a month"` or `"Budget cleared"`)
 ///   with `Undo` restoring the exact prior state, and guards unsaved edits with
-///   `"Discard this?"` ([V3DiscardConfirmSheet]).
+///   `"Discard this?"` ([V3DiscardGuard]).
 class V3BudgetSetupSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_budget_setup_sheet');
@@ -221,7 +220,8 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
   late int _draftWarnAtPercent;
   String? _editingCategoryLabel;
   bool _warnPickerExpanded = false;
-  bool _discardDialogOpen = false;
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
   bool _saving = false;
 
   @override
@@ -339,20 +339,8 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
   }
 
   Future<void> _requestClose() async {
-    if (_discardDialogOpen || _saving) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (!_hasUnsavedChanges) {
-      if (mounted) Navigator.of(context).pop(false);
-      return;
-    }
-
-    _discardDialogOpen = true;
-    final shouldDiscard = await V3DiscardConfirmSheet.show(context);
-    _discardDialogOpen = false;
-    if (shouldDiscard && mounted) {
-      Navigator.of(context).pop(false);
-    }
+    if (_saving) return;
+    await _guard.currentState?.requestClose<bool>(false);
   }
 
   void _handleMonthlyChanged(String value) {
@@ -1332,12 +1320,10 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
       ),
     );
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _requestClose();
-      },
+    return V3DiscardGuard(
+      key: _guard,
+      isChanged: () => _hasUnsavedChanges,
+      onClose: () => Navigator.of(context).pop(false),
       child: sheet,
     );
   }
