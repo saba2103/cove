@@ -1096,7 +1096,7 @@ class _V3LoanHowPaidSheetState extends ConsumerState<V3LoanHowPaidSheet> {
   }
 }
 
-/// Full EMI history page opened from `"All N EMIs ->"` on [V3LoanPage]
+/// Full EMI history page opened from `"All N EMIs ->"` on the loan view ([V3LoanView])
 /// (`V3.4g` item 3: *"All 15 EMIs which opens the full list (a simple page or
 /// sheet in the same style)"*).
 ///

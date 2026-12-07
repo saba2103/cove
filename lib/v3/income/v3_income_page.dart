@@ -23,6 +23,7 @@ import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
 import 'v3_give_it_a_job_sheet.dart';
+import 'v3_income_item_sheet.dart';
 import 'v3_income_sheets.dart';
 
 /// Debug-only route guard for opening [V3IncomePage] before `V3.3e` (`Money`
@@ -66,7 +67,7 @@ abstract final class V3DebugIncome {
 /// - **`"WHERE IT CAME FROM"` (`486:12905`)**: one row per landed income in the
 ///   month (`"Salary · You"`, `"1 Oct · Studio Nine · Every month"`, mono
 ///   amount on the right; one-time income `"21 Oct · Freelance · One-time"`).
-///   Tapping opens [openEditIncome]. When the other person's `visibility == 'total'`,
+///   Tapping opens the income's view ([V3IncomeItem]). When the other person's `visibility == 'total'`,
 ///   their amount displays `shareOnlyLabel` (`'35%'`) and tap-to-edit is disabled
 ///   so the withheld rupee figure cannot be inspected via the edit sheet.
 /// - **`"WHERE THE PAY GOES"` (`486:12926`)**: `"₹5.1L salaries a month"` and
@@ -259,12 +260,8 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
       widget.onOpenEditIncome!(id);
       return;
     }
-    final toastHost = V3ToastHost.maybeOf(context);
-    await openEditIncome(
-      context,
-      id,
-      toastHost: toastHost,
-    );
+    // V3.14d: a row opens the income's view first (change 27).
+    await V3IncomeItem.open(context, id);
   }
 
   Future<void> _handleChangeBudget(

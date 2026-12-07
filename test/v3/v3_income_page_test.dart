@@ -466,15 +466,23 @@ void main() {
       Navigator.of(tester.element(find.byKey(V3AddIncomeSheet.sheetKey))).pop();
       await tester.pumpAndSettle();
 
-      // Salary row -> Edit salary sheet.
+      // V3.14d: the salary row opens its view; the pencil opens Edit salary.
       await tester.tap(find.byKey(V3IncomePage.incomeRowKey('i1')));
       await tester.pumpAndSettle();
+      expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+      await tester.tap(find.byKey(V3IncomeItem.editKey));
+      await tester.pumpAndSettle();
       expect(find.byKey(V3EditSalarySheet.sheetKey), findsOneWidget);
-      Navigator.of(tester.element(find.byKey(V3EditSalarySheet.sheetKey))).pop();
+      await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
 
-      // One-time freelance row -> Edit one-time income sheet.
+      // One-time freelance row -> view -> Edit one-time income.
       await tester.tap(find.byKey(V3IncomePage.incomeRowKey('i3')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+      await tester.tap(find.byKey(V3IncomeItem.editKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3EditOneTimeIncomeSheet.sheetKey), findsOneWidget);
     });
@@ -510,6 +518,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(V3EditSalarySheet.sheetKey), findsNothing);
+        expect(find.byKey(V3IncomeItem.viewKey), findsNothing);
       } finally {
         handle.dispose();
       }

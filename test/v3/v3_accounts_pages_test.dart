@@ -44,6 +44,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -751,8 +752,8 @@ void main() {
         // Tapping `Fridge EMI` row opens `V3LoanPage`:
         await tester.tap(find.byKey(V3CardPage.emiRowKey('e8')));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3LoanPage.pageKey), findsOneWidget);
-        await tester.tap(find.byKey(V3LoanPage.backButtonKey));
+        expect(find.byKey(V3LoanView.pageKey), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
 
         // Supplying `statementCheckSlotBuilder` renders the V3.5f stub when `isStatementIn`:
@@ -1179,7 +1180,7 @@ void main() {
           warnIfMissed: false,
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(V3LoanPage.pageKey), findsNothing);
+        expect(find.byKey(V3LoanView.pageKey), findsNothing);
 
         // Tap "Start tracking again" -> resumes in SQLite with Undo toast:
         await tester.tap(find.byKey(V3CardPage.startTrackingAgainButtonKey));
@@ -1320,30 +1321,25 @@ void main() {
         await tester.tap(find.byKey(V3BankAccountPage.backButtonKey));
         await tester.pumpAndSettle();
 
-        // 2. Loans: `V3LoanPage` (`e7` Amex card EMI) -> tap `Card` -> tap `Card page · Open` -> opens `V3CardPage`
+        // 2. Loans: the `e7` Amex card EMI sheet -> tap `Card` -> opens `V3CardPage`
         await _pumpLiveApp(
           tester,
           env: env,
-          size: const Size(393, 1200),
-          home: const V3LoanPage(subscriptionId: 'e7'),
+          size: Size(393, 1200),
+          home: loanSheetHost('e7'),
         );
         await Scrollable.ensureVisible(
           tester.element(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
+            find.byKey(V3LoanView.detailRowKey(V3LoanDetailRowId.card)),
           ),
           duration: Duration.zero,
         );
         await tester.pumpAndSettle();
         await tester.tap(
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
+          find.byKey(V3LoanView.detailRowKey(V3LoanDetailRowId.card)),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(V3LoanTextFieldSheet.openAccountRowKey),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(V3LoanTextFieldSheet.openAccountRowKey));
-        await tester.pumpAndSettle();
+        // V3.14d: the view's Card row opens the card page straight away.
         expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
         expect(find.text('Amex', findRichText: true), findsOneWidget);
         await tester.tap(find.byKey(V3CardPage.backButtonKey));
@@ -1409,6 +1405,58 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
         expect(find.text('HDFC Regalia', findRichText: true), findsOneWidget);
+      });
+    });
+
+    testWidgets(
+        'V3.14d (PROPOSED 1): a bill or loan notification opens its item '
+        'sheet over the page you are on', (tester) async {
+      final seed = V3AccountFixtures.today();
+      final env = await _createLiveEnv(seed);
+      addTearDown(env.dispose);
+
+      await withClock(Clock.fixed(seed.now), () async {
+        WidgetRef? capturedRef;
+        BuildContext? capturedCtx;
+        await _pumpLiveApp(
+          tester,
+          env: env,
+          home: Consumer(
+            builder: (ctx, ref, _) {
+              capturedCtx = ctx;
+              capturedRef = ref;
+              return const Scaffold(body: Text('Root'));
+            },
+          ),
+        );
+        Future<void> dispatch(String id) async {
+          unawaited(
+            NotificationDetailDispatcher.openDetailForNotification(
+              capturedCtx!,
+              capturedRef!,
+              CoveNotificationPayload(
+                homeId: V3AccountFixture.homeId,
+                module: NotificationModule.subscriptions,
+                eventType: 'commitment_updated',
+                title: 't',
+                body: 'b',
+                payload: <String, dynamic>{'id': id},
+              ),
+              delay: Duration.zero,
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await dispatch('u2');
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        expect(find.text('Root'), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
+        await tester.pumpAndSettle();
+
+        await dispatch('e7');
+        expect(find.byKey(V3LoanView.pageKey), findsOneWidget);
+        expect(find.text('Root'), findsOneWidget);
       });
     });
   });

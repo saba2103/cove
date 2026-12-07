@@ -30,6 +30,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
+import 'v3_bill_item_sheet.dart';
 import 'v3_bill_sheets.dart';
 
 /// Cove v3 Bills page (`V3.4c`; Figma `486:16726` `Cove · Spends · Bills`,
@@ -345,13 +346,8 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
       widget.onOpenBillDetail!(subscription);
       return;
     }
-    final toastHost =
-        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
-    await openEditBill(
-      context,
-      subscription.id,
-      toastHost: toastHost,
-    );
+    // V3.14d: the bill opens as its item sheet over Bills (view first).
+    await V3BillItem.open(context, subscription.id, fallback: subscription);
   }
 
   Future<void> _handleKeepSubscription(

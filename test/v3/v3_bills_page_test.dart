@@ -490,11 +490,17 @@ void main() {
 
       await tester.tap(find.byKey(V3BillsPage.billRowKey('u22')));
       await tester.pumpAndSettle();
+      // V3.14d: the row opens the bill's read-only view first.
+      expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+      expect(find.byKey(V3BillSheet.sheetKey), findsNothing);
+      await tester.tap(find.byKey(V3BillItem.editKey));
+      await tester.pumpAndSettle();
       expect(find.byKey(V3BillSheet.sheetKey), findsOneWidget);
-      expect(find.byKey(V3BillSheet.saveButtonKey), findsOneWidget);
-      expect(find.text('Save changes'), findsOneWidget);
-      expect(find.text('Mark it paid'), findsOneWidget);
-      await tester.tapAt(const Offset(20, 20));
+      expect(find.byKey(V3ItemSheet.saveKey), findsOneWidget);
+      await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3BillSheet.sheetKey), findsNothing);
     });

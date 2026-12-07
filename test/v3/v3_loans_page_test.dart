@@ -1079,10 +1079,10 @@ void main() {
       // 3. Coming up row -> pushes V3LoanPage (V3.4g) and pops back cleanly
       await tester.tap(find.byKey(V3LoansPage.loanRowKey('e10')));
       await tester.pumpAndSettle();
-      expect(find.byType(V3LoanPage), findsOneWidget);
-      await tester.tap(find.byKey(V3LoanPage.backButtonKey));
+      expect(find.byType(V3LoanView), findsOneWidget);
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
-      expect(find.byType(V3LoanPage), findsNothing);
+      expect(find.byType(V3LoanView), findsNothing);
 
       // 4. Release mode (`isDebugBuildOverride: false`): live V3LoanSheet opens (not a debug stub)
       await _pumpLoansPage(

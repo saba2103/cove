@@ -43,6 +43,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../drift/generated/schema.dart';
 import '../drift/generated/schema_v17.dart' as v17;
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -503,6 +504,17 @@ Future<void> _applyEventAsSimulatedV17Receiver({
       // are silently skipped by a v17 client after recording `applied_events`.
       break;
   }
+}
+
+/// V3.14d: pencil -> Edit loan -> tap the account chip -> Save.
+Future<void> _editLoanToggleChip(WidgetTester tester, String accountId) async {
+  await tester.tap(find.byKey(V3LoanView.editButtonKey));
+  await tester.pumpAndSettle();
+  final chip = find.byKey(V3AccountChips.accountChipKey(accountId));
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(V3ItemSheet.saveKey));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -994,7 +1006,7 @@ void main() {
   group('4. Loan detail pages — three styles & inline account editors (V3.5d items 2 & 3)',
       () {
     testWidgets(
-        'renders linked Auto-debit ("Keep it in Bank ··7781 by then."), Paid-by-you, and Card EMI pages, and inline Pays from / Card detail sheets edit & clear accountRef',
+        'renders linked Auto-debit ("Keep it in Bank ··7781 by then.") and Edit loan clears accountRef',
         (tester) async {
       final env = await _LiveV35dEnv.create(seedCommitments: true);
 
@@ -1004,7 +1016,7 @@ void main() {
           tester,
           env: env,
           size: const Size(393, 1800),
-          home: const V3LoanPage(subscriptionId: 'e2'),
+          home: loanSheetHost('e2'),
         );
 
         expect(
@@ -1016,26 +1028,9 @@ void main() {
           findsOneWidget,
         );
 
-        // Tap `Pays from` row -> opens `How is it paid?` with `PAID FROM` bank chips -> deselect bank:
-        await _scrollToVisible(
-          tester,
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.paysFrom)),
-        );
-        await tester.tap(
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.paysFrom)),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(V3LoanHowPaidSheet.sheetKey), findsOneWidget);
-        expect(find.text('PAID FROM'), findsOneWidget);
-        await tester.tap(
-          find.byKey(
-            V3AccountChips.accountChipKey(V3AccountFixture.bank7781Id),
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.byKey(V3LoanHowPaidSheet.doneButtonKey));
-        await tester.pumpAndSettle();
+        // V3.14d: details are read only; the pencil opens Edit loan, where
+        // the bank chip is deselected and saved.
+        await _editLoanToggleChip(tester, V3AccountFixture.bank7781Id);
 
         // Unlinked auto-debit hides `"Keep it in..."` and reverts Pays from to `"Auto-debit"`:
         expect(
@@ -1047,7 +1042,7 @@ void main() {
     });
 
     testWidgets(
-        'Card EMI loan page shows linked card + statement day and inline Card picker switches or clears card',
+        'Card EMI loan sheet shows linked card + statement day and Edit loan switches or clears card',
         (tester) async {
       final env = await _LiveV35dEnv.create(seedCommitments: true);
 
@@ -1057,7 +1052,7 @@ void main() {
           tester,
           env: env,
           size: const Size(393, 1800),
-          home: const V3LoanPage(subscriptionId: 'e7'),
+          home: loanSheetHost('e7'),
         );
 
         expect(
@@ -1073,26 +1068,9 @@ void main() {
         );
         expect(find.text('Amex ··1009', findRichText: true), findsOneWidget);
 
-        // Tap `Card` detail row -> switch from Amex (`18th`) to `HDFC Regalia ··4821` (`12th`):
-        await _scrollToVisible(
-          tester,
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
-        );
-        await tester.tap(
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(V3LoanTextFieldSheet.sheetKey), findsOneWidget);
-        expect(find.text('CARD'), findsOneWidget);
-        await tester.tap(
-          find.byKey(
-            V3AccountChips.accountChipKey(V3AccountFixture.cardRegaliaId),
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.byKey(V3LoanTextFieldSheet.saveButtonKey));
-        await tester.pumpAndSettle();
+        // V3.14d: switch from Amex (`18th`) to `HDFC Regalia ··4821`
+        // (`12th`) in Edit loan.
+        await _editLoanToggleChip(tester, V3AccountFixture.cardRegaliaId);
 
         expect(
           find.text(
@@ -1110,17 +1088,8 @@ void main() {
           findsOneWidget,
         );
 
-        // Tap `Card` detail row again -> tap `Clear` -> unlinks card & lender!
-        await _scrollToVisible(
-          tester,
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
-        );
-        await tester.tap(
-          find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3LoanTextFieldSheet.clearButtonKey));
-        await tester.pumpAndSettle();
+        // Edit loan again: tapping the chosen card clears it.
+        await _editLoanToggleChip(tester, V3AccountFixture.cardRegaliaId);
 
         final updatedE7 = await env.db.getSubscriptionById('e7');
         expect(updatedE7!.accountRef, isNull);

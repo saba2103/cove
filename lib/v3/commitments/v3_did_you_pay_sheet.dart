@@ -487,7 +487,7 @@ Future<String> computePostMarkCommitmentToastMessage({
 /// Wired across:
 /// - Home's `V3MissedPaymentCard` (`486:11689`)
 /// - `V3LoansPage`'s missed-EMI card (`486:21381`)
-/// - `V3LoanPage`'s missed card, `"Paid already? Mark it paid"`, and `"Missed"` rows (`486:21219`)
+/// - the loan view's missed card, `"Paid already? Mark it paid"`, and `"Missed"` rows (`486:21219`)
 /// - `V3BillsPage`'s missed-bill card
 Future<V3DidYouPayOutcome> openDidYouPaySheet(
   BuildContext context, {

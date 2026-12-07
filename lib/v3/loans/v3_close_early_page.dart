@@ -23,7 +23,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_loan_celebrations.dart';
-import 'v3_loan_page.dart';
+import 'v3_loan_view.dart';
 import 'v3_loan_sheet.dart';
 import 'v3_loans_page.dart';
 import 'v3_mark_loans_closed_sheet.dart';
@@ -255,12 +255,10 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
     BuildContext context,
     LoanSummaryItem loan,
   ) async {
-    await V3LoanPage.push(
+    await V3LoanItem.open(
       context,
-      subscriptionId: loan.subscription.id,
-      fallbackSubscription: loan.subscription,
-      hasBottomNav: widget.hasBottomNav,
-      onSelectNavPlace: widget.onSelectNavPlace,
+      loan.subscription.id,
+      fallback: loan.subscription,
     );
   }
 

@@ -3,23 +3,20 @@ import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
-import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_harness.dart';
+import '../v3/item_sheet_harness.dart';
 
 Widget _loanSheetBackdropHost(Widget sheet) {
   return Stack(
     fit: StackFit.expand,
     children: [
-      const IgnorePointer(
-        child: V3LoanPage(
-          subscriptionId: 'e1',
-          isDebugBuildOverride: false,
-        ),
+      IgnorePointer(
+        child: loanSheetHost('e1'),
       ),
       const ColoredBox(color: V3Colors.scrim),
       Align(

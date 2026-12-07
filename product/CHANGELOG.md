@@ -7,6 +7,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14d`): bills, income and loans as item sheets, view then edit (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - A bill or subscription opens as a short read-only sheet over the page you were on. It shows the month ("Paid 7 Oct", "Missed · due Tue 20 Oct"), Paid from, Who pays, Remind me and the TIME BOUGHT card. An unpaid month has "Mark as paid" beside Close.
+    - The pencil turns it into Edit bill / Edit subscription ("Changes count from the next one."). Stop this bill / Cancel this subscription sits above Delete. Save lands on the view with "Saved changes".
+    - Income rows open a short view: the amount, whose it is, Goes into, Who earns it and Comes in. The pencil opens Edit salary ("Changes count from today. Past months stay.") or Edit income, with Delete this income at the end.
+    - A loan opens as a tall sheet for every kind. Payments, history, Did you pay it?, Mark it paid early, All EMIs and Close it early stay in the view, and Details are read only. The pencil opens Edit loan ("Changes count from the next EMI."), and Delete this loan keeps its payments warning. The pencil hides on a closed loan.
+    - From Home's missed stack, a notification, an account page, routines or All loans, the item opens over where you are.
+  - *Under the Hood*:
+    - New `V3BillItem` (`v3_bill_item_sheet.dart`), `V3IncomeItem` (`v3_income_item_sheet.dart`) and `V3ViewRow` (`v3_view_row.dart`). `v3_loan_page.dart` became `v3_loan_view.dart` (`V3LoanItem`, `V3LoanView`, every key kept except the back button).
+    - `V3ItemPage` gains `leading` (the item's icon) and `editGate`.
+    - `V3BillSheet`, `V3LoanSheet`, `V3EditSalarySheet` and `V3EditOneTimeIncomeSheet` take `form` to embed in the item sheet. Mark it paid moved to the top-level `markBillPaidWithToast`.
+    - The notification dispatcher opens `V3BillItem` / `V3LoanItem` in place of `CommitmentDetailSheet` under v3.
+    - Decisions: [`ITEM_SHEETS_V3.md`](./ITEM_SHEETS_V3.md) "Bills, subscriptions, income and loans".
+    - Tests:
+      - New: `test/v3/v3_14d_item_sheets_test.dart` (guard against `V3LoanPage`, loan view and edit, Discard, missed card, pages over the sheet, totals, 200% on 320 x 568).
+      - V3.14d tests in the bill, income, loan and accounts tests: view, pencil, Save, Cancel, Discard, Delete, Undo, and notifications.
+      - Goldens `v3_14d_*` at 393 and 320. The loan page, linked loan, text-scale and Did you pay it goldens were re-recorded.
+
 - **Phase 14 (`V3.14c`): the item sheet, view first then edit, for spends, categories and mood (`Dec 7, 2026`)**:
   - *Outcome*:
     - A spend opens as a short sheet over the page you were on, which stays drawn (dimmed) behind and keeps its scroll position. A category opens as a tall sheet, 54 from the top.

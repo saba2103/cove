@@ -1,14 +1,16 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/bills/v3_bill_item_sheet.dart';
 import 'package:cove/v3/bills/v3_bills_page.dart';
 import 'package:cove/v3/commitments/commitment_providers.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_missed_stack_data.dart';
 import 'package:cove/v3/home/widgets/missed_stack.dart';
-import 'package:cove/v3/loans/v3_loan_page.dart';
+import 'package:cove/v3/loans/v3_loan_view.dart';
 import 'package:cove/v3/savings/saving_fixtures.dart';
 import 'package:cove/v3/savings/saving_providers.dart';
 import 'package:cove/v3/savings/v3_goal_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_item_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -565,8 +567,9 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('a bill opens Bills scrolled to it, marked for 2.4 s under '
-        '"20 OCT · MISSED"; Back returns with the stack as it was', (
+    // V3.14d (PROPOSED 1): a bill opens its item sheet over Home, not Bills.
+    testWidgets('a bill opens its sheet over Home; Close returns with the '
+        'stack as it was', (
       tester,
     ) async {
       final logs = <String>[];
@@ -587,25 +590,14 @@ void main() {
         await tester.tap(
           find.text('Missed ₹1,500 for Laundry', findRichText: true),
         );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.byType(V3BillsPage), findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 400));
-        // ~0.4 s into the mark: glowing, scrolled to, under its missed day.
-        expect(find.byKey(V3BillsPage.focusGlowKey), findsOneWidget);
-        expect(find.text('20 OCT · MISSED', findRichText: true), findsWidgets);
-        final row = tester.getRect(find.byKey(V3BillsPage.billRowKey('u20')));
-        expect(row.center.dy, inInclusiveRange(0.0, 852.0));
-        // Still marked just before 2.4 s, gone after.
-        await tester.pump(const Duration(milliseconds: 1900));
-        expect(find.byKey(V3BillsPage.focusGlowKey), findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 200));
-        await tester.pump();
-        expect(find.byKey(V3BillsPage.focusGlowKey), findsNothing);
-
-        Navigator.of(tester.element(find.byType(V3BillsPage))).pop();
         await tester.pumpAndSettle();
         expect(find.byType(V3BillsPage), findsNothing);
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        expect(find.byKey(V3BillItem.markPaidKey), findsOneWidget);
+
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BillItem.viewKey), findsNothing);
         expect(
           find.text('Missed ₹1,500 for Laundry', findRichText: true),
           findsOneWidget,
@@ -631,12 +623,12 @@ void main() {
           find.text('Missed ₹25,201 for Wedding loan', findRichText: true),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(V3LoanPage), findsOneWidget);
+        expect(find.byType(V3LoanView), findsOneWidget);
         expect(
-          tester.widget<V3LoanPage>(find.byType(V3LoanPage)).subscriptionId,
+          tester.widget<V3LoanView>(find.byType(V3LoanView)).subscriptionId,
           'e1',
         );
-        Navigator.of(tester.element(find.byType(V3LoanPage))).pop();
+        Navigator.of(tester.element(find.byType(V3LoanView))).pop();
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(V3MissedStack.peekHitKey));

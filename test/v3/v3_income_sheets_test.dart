@@ -1379,4 +1379,202 @@ void main() {
       });
     });
   });
+
+  group('V3.14d — income as an item sheet, view then edit', () {
+    Future<void> openView(
+      WidgetTester tester,
+      _LiveIncomeHarness harness,
+      DateTime now,
+      String id,
+    ) async {
+      await tester.pumpWidget(
+        _buildLauncherApp(
+          overrides: harness.overrides(nowOverride: now),
+          builder: (ctx) => Center(
+            child: ElevatedButton(
+              key: const ValueKey('open_income_view'),
+              onPressed: () => V3IncomeItem.open(ctx, id),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open_income_view')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'salary: read-only view; pencil makes the same sheet Edit salary; '
+        'Cancel and Discard this?; Save lands on the view with "Saved changes"; '
+        'Delete asks and Undo restores', (tester) async {
+      await loadV3GoldenAssets(tester);
+      var now = DateTime(2026, 10, 21, 18, 30);
+      await withClock(Clock(() => now), () async {
+        final harness = await _LiveIncomeHarness.create();
+        addTearDown(harness.dispose);
+        await openView(tester, harness, now, 'i1');
+
+        // The view: read only, no field, no Delete, a pencil.
+        expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+        expect(find.byType(EditableText), findsNothing);
+        expect(find.byKey(V3EditSalarySheet.deleteButtonKey), findsNothing);
+        expect(find.byKey(V3IncomeItem.editKey), findsOneWidget);
+        expect(find.text('Goes into'), findsOneWidget);
+        expect(find.text('Who earns it'), findsOneWidget);
+        expect(find.text('Comes in'), findsOneWidget);
+
+        // The pencil: the same sheet becomes Edit salary.
+        await tester.tap(find.byKey(V3IncomeItem.editKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3Sheet), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(V3ItemSheet.barTitleKey)).data,
+          'Edit salary',
+        );
+        expect(
+          find.text('Changes count from today. Past months stay.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(V3EditSalarySheet.saveButtonKey), findsNothing);
+
+        // Cancel untouched lands on the view.
+        await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+
+        // A change asks Discard this? on Cancel: Keep editing, then Discard.
+        await tester.tap(find.byKey(V3IncomeItem.editKey));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(V3EditSalarySheet.amountInputKey),
+          '340000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3EditSalarySheet.sheetKey), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+        expect(await harness.db.getIncomeAmounts('i1'), hasLength(1));
+
+        // Save lands on the view with "Saved changes".
+        await tester.tap(find.byKey(V3IncomeItem.editKey));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(V3EditSalarySheet.amountInputKey),
+          '340000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+        expect(find.text('Saved changes'), findsOneWidget);
+        expect(await harness.db.getIncomeAmounts('i1'), hasLength(2));
+        await tester.pump(const Duration(milliseconds: 3300));
+        await tester.pumpAndSettle();
+
+        // Delete this salary is at the end of the form; it asks; Undo.
+        now = now.add(const Duration(seconds: 5));
+        await tester.tap(find.byKey(V3IncomeItem.editKey));
+        await tester.pumpAndSettle();
+        final delete = find.byKey(V3EditSalarySheet.deleteButtonKey);
+        await tester.ensureVisible(delete);
+        await tester.pumpAndSettle();
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+        expect(find.text('DELETE THIS SALARY?'), findsOneWidget);
+        await tester.tap(find.byKey(V3IncomeConfirmSheet.confirmButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i1'), isNull);
+        expect(find.byKey(V3ItemSheet.sheetKey), findsNothing);
+        expect(find.text('Salary deleted'), findsOneWidget);
+        now = now.add(const Duration(seconds: 2));
+        await tester.tap(find.byKey(const ValueKey('v3_toast_undo')));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i1'), isNotNull);
+        await _unmountLive(tester);
+      });
+    });
+
+    testWidgets(
+        'one-time: view, pencil opens Edit income, Save lands on the view, '
+        'Delete asks and Undo restores', (tester) async {
+      await loadV3GoldenAssets(tester);
+      var now = DateTime(2026, 10, 21, 18, 30);
+      await withClock(Clock(() => now), () async {
+        final harness = await _LiveIncomeHarness.create();
+        addTearDown(harness.dispose);
+        await openView(tester, harness, now, 'i3');
+
+        expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+        expect(find.byType(EditableText), findsNothing);
+        await tester.tap(find.byKey(V3IncomeItem.editKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3EditOneTimeIncomeSheet.sheetKey), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(V3ItemSheet.barTitleKey)).data,
+          'Edit income',
+        );
+        expect(
+          find.byKey(V3EditOneTimeIncomeSheet.saveButtonKey),
+          findsNothing,
+        );
+
+        await tester.enterText(
+          find.byKey(V3EditOneTimeIncomeSheet.amountInputKey),
+          '45000',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3IncomeItem.viewKey), findsOneWidget);
+        expect(find.text('Saved changes'), findsOneWidget);
+        expect(
+          (await harness.db.getIncomeAmounts('i3')).single.amount,
+          45000.0,
+        );
+        await tester.pump(const Duration(milliseconds: 3300));
+        await tester.pumpAndSettle();
+
+        now = now.add(const Duration(seconds: 5));
+        await tester.tap(find.byKey(V3IncomeItem.editKey));
+        await tester.pumpAndSettle();
+        final delete = find.byKey(V3EditOneTimeIncomeSheet.deleteButtonKey);
+        await tester.ensureVisible(delete);
+        await tester.pumpAndSettle();
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+        expect(find.text('DELETE THIS INCOME?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DeleteKind.income.noKey));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i3'), isNotNull);
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3DeleteKind.income.yesKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i3'), isNull);
+        expect(find.byKey(V3ItemSheet.sheetKey), findsNothing);
+        now = now.add(const Duration(seconds: 2));
+        await tester.tap(find.byKey(const ValueKey('v3_toast_undo')));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getIncome('i3'), isNotNull);
+        await _unmountLive(tester);
+      });
+    });
+  });
 }

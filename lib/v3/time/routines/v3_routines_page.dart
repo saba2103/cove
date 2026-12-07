@@ -6,7 +6,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../add/v3_inline_mono_text.dart';
-import '../../bills/v3_bill_sheets.dart' show openEditBill;
+import '../../bills/v3_bill_item_sheet.dart' show V3BillItem;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_day_one.dart';
@@ -208,9 +208,8 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
                 padding: const EdgeInsets.only(top: V3Space.lg),
                 child: V3TimeBoughtBlock(
                   data: bought,
-                  onOpenBill: (id) => unawaited(
-                    openEditBill(context, id, toastHost: _toastHost(context)),
-                  ),
+                  // V3.14d: the bill's sheet over Routines (PROPOSED 1).
+                  onOpenBill: (id) => unawaited(V3BillItem.open(context, id)),
                 ),
               ),
             ),

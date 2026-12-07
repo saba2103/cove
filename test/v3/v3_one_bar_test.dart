@@ -77,7 +77,6 @@ const Map<String, List<String>> kBarPages = {
     'V3LoanFreeCelebrationPage',
   ],
   'lib/v3/loans/v3_loan_detail_sheets.dart': ['V3LoanAllEmisPage'],
-  'lib/v3/loans/v3_loan_page.dart': ['V3LoanPage'],
   'lib/v3/loans/v3_loans_page.dart': ['V3LoansPage'],
   'lib/v3/money/v3_money_page.dart': ['V3MoneyPage'],
   'lib/v3/more/mood/v3_mood_insights_page.dart': ['V3MoodInsightsPage'],

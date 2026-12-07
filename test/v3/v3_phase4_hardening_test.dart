@@ -49,6 +49,7 @@ import '../a11y/v3_phase4_a11y_surfaces.dart';
 import '../drift/generated/schema.dart';
 import '../drift/generated/schema_v16.dart' as v16;
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 // =============================================================================
 // Helpers
@@ -1564,11 +1565,12 @@ void main() {
           await _pump(
             tester,
             fixture: missed,
-            home: const V3LoanPage(subscriptionId: 'e1'),
+            home: loanSheetHost('e1'),
           );
+          // V3.14d: a tall item sheet; its pencil and Close lead.
           _expectReadInOrder(_readerLabels(tester), <String>[
-            'Back',
             'Edit',
+            'Close',
             'Wedding loan',
             'Missed ₹25,201 for October',
             'Mark Wedding loan paid',

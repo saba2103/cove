@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show WidgetTester;
 
 import 'a11y_harness.dart';
+import '../v3/item_sheet_harness.dart';
 
 A11ySurface _v3CommitmentSurface({
   required String id,
@@ -171,23 +172,20 @@ List<A11ySurface> buildV3Phase4ScreenA11ySurfaces() {
       title: 'V3LoanPage (Wedding loan, bank, by you)',
       fixture: today,
       build: () =>
-          const V3LoanPage(subscriptionId: 'e1', isDebugBuildOverride: false),
+          loanSheetHost('e1'),
     ),
     screen(
       id: 'v3_loan_page_iphone_card_emi',
       title: 'V3LoanPage (iPhone EMI, card EMI)',
       fixture: today,
       build: () =>
-          const V3LoanPage(subscriptionId: 'e7', isDebugBuildOverride: false),
+          loanSheetHost('e7'),
     ),
     screen(
       id: 'v3_loan_page_car_auto_debit',
       title: 'V3LoanPage (Car loan, auto-debit)',
       fixture: car,
-      build: () => const V3LoanPage(
-        subscriptionId: 'e_car',
-        isDebugBuildOverride: false,
-      ),
+      build: () => loanSheetHost('e_car'),
     ),
     // The "Paid" section heading of this page sits across the bottom edge of
     // the 914 high test viewport, and Flutter's contrast guideline cannot read
@@ -199,7 +197,7 @@ List<A11ySurface> buildV3Phase4ScreenA11ySurfaces() {
       category: 'Screens',
       fixture: missed,
       build: () =>
-          const V3LoanPage(subscriptionId: 'e1', isDebugBuildOverride: false),
+          loanSheetHost('e1'),
       wrap: (child) => wrapInAppShellConstraint(
         Align(
           alignment: Alignment.topCenter,

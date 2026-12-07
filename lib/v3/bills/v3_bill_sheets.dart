@@ -241,6 +241,106 @@ Future<bool> openEditBill(
   );
 }
 
+/// Mark it paid / Mark as paid for a bill or subscription: marks the cycle
+/// (the missed one first), cancels its reminders, shows the toast with Undo,
+/// runs [close], then the month's "Every bill is paid" celebration once
+/// (`V3.4k`). Used by the bill's view (V3.14d) and the old Edit form.
+Future<void> markBillPaidWithToast(
+  BuildContext context,
+  WidgetRef ref, {
+  required LocalSubscription subscription,
+  required DateTime now,
+  required Duration? timeZoneOffset,
+  required String currencySymbol,
+  required VoidCallback close,
+  double? amount,
+  V3ToastHostState? toastHost,
+}) async {
+  final existing = subscription;
+  final ctrl = ref.read(commitmentsControllerProvider);
+  final payments = ref.read(v3FilteredCommitmentPaymentsProvider);
+  final homeCreatorId = ref.read(v3SafeActiveHomeCreatorIdProvider);
+  final evaluated = evaluateSingleCommitmentDue(
+    subscription: existing,
+    now: now,
+    payments: payments,
+    timeZoneOffset: timeZoneOffset,
+    homeCreatorId: homeCreatorId,
+  );
+  final targetDueOn = evaluated.where((i) => i.isMissed).firstOrNull?.dueOn ??
+      evaluated.firstOrNull?.dueOn;
+  final effectiveAmount = amount ?? existing.amount;
+  final result = await ctrl.markCommitmentPaid(
+    id: existing.id,
+    dueOn: targetDueOn,
+    amount: effectiveAmount,
+    nowOverride: now,
+  );
+
+  if (result.dueOn != null) {
+    try {
+      await ref
+          .read(notificationServiceProvider)
+          .cancelCommitmentRemindersForCycle(
+            subscriptionId: existing.id,
+            dueOn: result.dueOn!,
+          );
+    } catch (_) {}
+  }
+
+  final toastMessage = await computePostMarkCommitmentToastMessage(
+    ref: ref,
+    now: now,
+    timeZoneOffset: timeZoneOffset,
+    markedSubscription: existing,
+    mutation: result,
+    paidAmount: effectiveAmount,
+    currencySymbol: currencySymbol,
+  );
+
+  if (!context.mounted) return;
+  showV3BillToast(
+    context: context,
+    toastHost: toastHost,
+    message: toastMessage,
+    onUndo: () {
+      unawaited(result.undo());
+    },
+  );
+  final rootContext = Navigator.of(context).context;
+  final container = ProviderScope.containerOf(context, listen: false);
+  close();
+
+  // The month's last bill: "Every bill is paid", once, one celebration at
+  // a time (`V3.4k` item 1). The Saved toast was hidden behind the page, so
+  // it is shown again (with its Undo) once the page is dismissed.
+  if (rootContext.mounted) {
+    unawaited(() async {
+      final celebrated =
+          await V3BillsCelebrationPresenter.presentAfterBillsPaid(
+        context: rootContext,
+        container: container,
+        marks: <BillPaidMark>[
+          (
+            subscriptionId: existing.id,
+            dueOn: result.dueOn ?? targetDueOn,
+          ),
+        ],
+      );
+      if (!celebrated || !rootContext.mounted) return;
+      showV3BillToast(
+        context: rootContext,
+        toastHost: toastHost,
+        message: toastMessage,
+        onUndo: () {
+          unawaited(result.undo());
+        },
+      );
+    }());
+  }
+}
+
+
 // =============================================================================
 // ADD & EDIT BILL / SUBSCRIPTION SHEET (`V3.4d` items 1–5)
 // =============================================================================
@@ -322,6 +422,11 @@ class V3BillSheet extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onAddCompleted;
   final ValueChanged<bool>? onEditCompleted;
 
+  /// Set when the Edit form lives inside the bill's item sheet (V3.14d): the
+  /// shell, the big title, the kind label and the bottom Save go; the bar's
+  /// Save saves and lands on the view. Mark it paid lives on the view.
+  final V3ItemForm? form;
+
   const V3BillSheet({
     super.key,
     this.initialKind = CommitmentKind.bill,
@@ -331,6 +436,7 @@ class V3BillSheet extends ConsumerStatefulWidget {
     this.toastHost,
     this.onAddCompleted,
     this.onEditCompleted,
+    this.form,
   });
 
   bool get isEdit => existingSubscription != null;
@@ -774,7 +880,16 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     }
   }
 
-  void _closeEdit([bool changed = false]) {
+  void _closeEdit([bool changed = false, bool saved = false]) {
+    final form = widget.form;
+    if (form != null) {
+      if (saved) {
+        form.saved();
+      } else {
+        form.closeSheet();
+      }
+      return;
+    }
     if (widget.onEditCompleted != null) {
       widget.onEditCompleted!(changed);
     } else {
@@ -868,22 +983,27 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
         );
 
         if (!mounted) return;
+        final form = widget.form;
         showV3BillToast(
           context: context,
-          toastHost: widget.toastHost,
-          message: formatBillSavedToastMessage(
-            kind: _kind,
-            cycle: effCycle,
-            dueDay: dueDay,
-            lastDay: _lastDay,
-            annualMonth: _annualMonth,
-            isEdit: true,
-          ),
+          toastHost: form?.toastHost ?? widget.toastHost,
+          // V3.14d: inside the item sheet, Save lands on the view with
+          // "Saved changes" (change 44).
+          message: form != null
+              ? 'Saved changes'
+              : formatBillSavedToastMessage(
+                  kind: _kind,
+                  cycle: effCycle,
+                  dueDay: dueDay,
+                  lastDay: _lastDay,
+                  annualMonth: _annualMonth,
+                  isEdit: true,
+                ),
           onUndo: () {
             unawaited(result.undo());
           },
         );
-        _closeEdit(true);
+        _closeEdit(true, true);
       } else {
         final result = await ctrl.addCommitment(
           kind: _kind,
@@ -940,91 +1060,17 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
 
     setState(() => _busy = true);
     try {
-      final ctrl = ref.read(commitmentsControllerProvider);
-      final payments = ref.read(v3FilteredCommitmentPaymentsProvider);
-      final homeCreatorId = ref.read(v3SafeActiveHomeCreatorIdProvider);
-      final evaluated = evaluateSingleCommitmentDue(
+      await markBillPaidWithToast(
+        context,
+        ref,
         subscription: existing,
         now: now,
-        payments: payments,
         timeZoneOffset: timeZoneOffset,
-        homeCreatorId: homeCreatorId,
-      );
-      final targetDueOn = evaluated
-          .where((i) => i.isMissed)
-          .firstOrNull
-          ?.dueOn ??
-          evaluated.firstOrNull?.dueOn;
-      final effectiveAmount = _parsedAmount ?? existing.amount;
-      final result = await ctrl.markCommitmentPaid(
-        id: existing.id,
-        dueOn: targetDueOn,
-        amount: effectiveAmount,
-        nowOverride: now,
-      );
-
-      if (result.dueOn != null) {
-        try {
-          await ref
-              .read(notificationServiceProvider)
-              .cancelCommitmentRemindersForCycle(
-                subscriptionId: existing.id,
-                dueOn: result.dueOn!,
-              );
-        } catch (_) {}
-      }
-
-      final toastMessage = await computePostMarkCommitmentToastMessage(
-        ref: ref,
-        now: now,
-        timeZoneOffset: timeZoneOffset,
-        markedSubscription: existing,
-        mutation: result,
-        paidAmount: effectiveAmount,
         currencySymbol: currencySymbol,
-      );
-
-      if (!mounted) return;
-      showV3BillToast(
-        context: context,
+        amount: _parsedAmount ?? existing.amount,
         toastHost: widget.toastHost,
-        message: toastMessage,
-        onUndo: () {
-          unawaited(result.undo());
-        },
+        close: () => _closeEdit(true),
       );
-      final rootContext = Navigator.of(context).context;
-      final container = ProviderScope.containerOf(context, listen: false);
-      final toastHost = widget.toastHost;
-      _closeEdit(true);
-
-      // The month's last bill: "Every bill is paid", once, one celebration at
-      // a time (`V3.4k` item 1). The Saved toast was hidden behind the page, so
-      // it is shown again (with its Undo) once the page is dismissed.
-      if (rootContext.mounted) {
-        unawaited(() async {
-          final celebrated =
-              await V3BillsCelebrationPresenter.presentAfterBillsPaid(
-            context: rootContext,
-            container: container,
-            marks: <BillPaidMark>[
-              (
-                subscriptionId: existing.id,
-                dueOn: result.dueOn ?? targetDueOn,
-              ),
-            ],
-          );
-          if (!celebrated || !rootContext.mounted) return;
-          showV3BillToast(
-            context: rootContext,
-            toastHost: toastHost,
-            message: toastMessage,
-            onUndo: () {
-              unawaited(result.undo());
-            },
-          );
-        }());
-      }
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -1062,7 +1108,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           : 'Bill stopped';
       showV3BillToast(
         context: context,
-        toastHost: widget.toastHost,
+        toastHost: widget.form?.pageToastHost ?? widget.toastHost,
         message: toastMessage,
         onUndo: () {
           unawaited(result.undo());
@@ -1101,7 +1147,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       if (!mounted) return;
       showV3BillToast(
         context: context,
-        toastHost: widget.toastHost,
+        toastHost: widget.form?.pageToastHost ?? widget.toastHost,
         message: '$name deleted',
         onUndo: () => unawaited(result.undo()),
       );
@@ -1265,6 +1311,326 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
         : (isSub ? 'Save subscription' : 'Save bill');
     final stopLabel = isSub ? 'Cancel this subscription' : 'Stop this bill';
 
+    final embedded = widget.form;
+    final canSave = !_busy && validation.isValid;
+    void save() => _handleSave(
+          now: now,
+          today: today,
+          hasPartner: household.hasPartner,
+          currencyCode: household.currencyCode,
+        );
+    if (embedded != null) {
+      embedded.isChanged = () => _computeHasUnsavedInput(household.hasPartner);
+      embedded.setSave(canSave ? save : null);
+    }
+
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (embedded == null) ...[
+          const SizedBox(height: V3Space.xs),
+          Semantics(
+            header: true,
+            child: Text(
+              sheetTitle,
+              key: V3BillSheet.titleKey,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.sheetTopPadding),
+        ],
+        Text(
+          // Figma 692:20082: the line under the Cancel · Edit bill · Save
+          // bar (change 21).
+          embedded != null ? 'Changes count from the next one.' : sheetSubtitle,
+          key: V3BillSheet.subtitleKey,
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        // V3.14d: the TIME BOUGHT card is on the bill's view, not its form.
+        if (timeCard != null && embedded == null) ...[
+          const SizedBox(height: V3Space.md),
+          V3TimeBoughtCard(
+            words: timeCard,
+            // V3.7m: the card opens Routines, over the sheet.
+            onTap: () => unawaited(V3RoutinesPage.push(context)),
+          ),
+        ],
+        const SizedBox(height: V3Space.xl),
+        V3IncomeUnderlineTextField(
+          fieldKey: V3BillSheet.nameInputKey,
+          capsLabel: 'NAME',
+          semanticLabel: isSub ? 'Subscription name' : 'Bill name',
+          hintText: nameHint,
+          controller: _nameController,
+          focusNode: _nameFocusNode,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.pageMargin),
+        V3IncomeAmountField(
+          fieldKey: V3BillSheet.amountInputKey,
+          capsLabel: amountCapsLabel,
+          semanticLabel: isSub ? 'Subscription amount' : 'Monthly bill amount',
+          controller: _amountController,
+          focusNode: _amountFocusNode,
+          largeFigure: !widget.isEdit && !effCycle.isAnnual,
+          onChanged: (_) {
+            // If a custom split was set and the user changes the total
+            // amount, reset custom split to even split so the form stays
+            // immediately savable unless re-customized.
+            if (_customSplit != null) {
+              final newAmt = _parsedAmount;
+              final splitSumPaise =
+                  moneyAmountInPaise(_customSplit!.youAmount) +
+                  moneyAmountInPaise(_customSplit!.ancyAmount);
+              if (newAmt == null ||
+                  moneyAmountInPaise(newAmt) != splitSumPaise) {
+                _customSplit = null;
+              }
+            }
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: V3Space.pickerGap),
+        V3BillCategoryChips(
+          categories: categories,
+          selectedCategory: _activeCategory,
+          onSelectCategory: _handleSelectCategory,
+          onAddCustomCategory: _handleAddCustomCategory,
+          onCustomDraftChanged: (draft) {
+            if (_customCategoryTyping != draft) {
+              setState(() => _customCategoryTyping = draft);
+            }
+          },
+        ),
+        const SizedBox(height: V3Space.pickerGap),
+        if (_showsRepeatsRow)
+          V3IncomeActionRow(
+            rowKey: V3BillSheet.repeatsRowKey,
+            label: 'Repeats',
+            valueText: effCycle.label,
+            showTopBorder: false,
+            onTap: () => _openRepeatsSheet(household.currencySymbol),
+          ),
+        V3IncomeActionRow(
+          rowKey: V3BillSheet.dueOnRowKey,
+          label: 'Due on',
+          valueText: dueOnDisplay,
+          showTopBorder: true,
+          onTap: () => _openDueOnSheet(today),
+        ),
+        const SizedBox(height: V3Space.md),
+        Text(
+          'HOW IT’S PAID',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            V3Chip(
+              key: V3BillSheet.autopayChipKey,
+              label: 'Autopay',
+              selected: _markedHow == CommitmentMarkedHow.auto,
+              onSelected: (_) => setState(() {
+                _markedHow = CommitmentMarkedHow.auto;
+                if (_accountRef != null) {
+                  final acc =
+                      ref.read(v3RawAccountByIdProvider(_accountRef!));
+                  if (acc != null &&
+                      AccountKind.tryFromWire(acc.kind) == AccountKind.card) {
+                    _accountRef = null;
+                  }
+                }
+              }),
+            ),
+            V3Chip(
+              key: V3BillSheet.manualPayChipKey,
+              label: 'I pay it',
+              selected: _markedHow == CommitmentMarkedHow.manual,
+              onSelected: (_) =>
+                  setState(() => _markedHow = CommitmentMarkedHow.manual),
+            ),
+          ],
+        ),
+        const SizedBox(height: V3Space.md),
+        V3AccountChips(
+          key: V3BillSheet.accountChipsKey,
+          place: _markedHow == CommitmentMarkedHow.auto
+              ? AccountChipPlace.autoBill
+              : AccountChipPlace.manualBill,
+          selectedAccountId: _accountRef,
+          toastHost: widget.toastHost,
+          onSelected: (nextAccountId) {
+            setState(() => _accountRef = nextAccountId);
+          },
+        ),
+        if (widget.existingSubscription != null && _accountRef != null)
+          Builder(
+            builder: (rowContext) {
+              final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
+              if (acc == null) return const SizedBox.shrink();
+              final accLabel = formatAccountDisplayLabel(
+                nickname: acc.nickname,
+                last4: acc.last4,
+              );
+              return Padding(
+                padding: const EdgeInsets.only(top: V3Space.gridGap),
+                child: V3IncomeActionRow(
+                  rowKey: V3BillSheet.openLinkedAccountRowKey,
+                  label: _markedHow == CommitmentMarkedHow.auto
+                      ? 'Pays from'
+                      : 'Paid with',
+                  valueText: accLabel,
+                  showTopBorder: true,
+                  onTap: () {
+                    final rootContext = Navigator.of(rowContext).context;
+                    final targetId = acc.id;
+                    final targetKind = AccountKind.tryFromWire(acc.kind);
+                    if (widget.form != null) {
+                      widget.form!.closeSheet();
+                    } else if (widget.onEditCompleted != null) {
+                      widget.onEditCompleted!(false);
+                    } else if (Navigator.of(rowContext).canPop()) {
+                      Navigator.of(rowContext).pop(false);
+                    }
+                    if (rootContext.mounted) {
+                      unawaited(
+                        openAccountPage(
+                          rootContext,
+                          targetId,
+                          fallbackKind: targetKind,
+                          fallbackAccount: acc,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: V3Space.gridGap),
+        V3IncomeActionRow(
+          rowKey: V3BillSheet.whoPaysRowKey,
+          label: 'Who pays',
+          valueText: whoPaysDisplay,
+          showTopBorder: true,
+          onTap: () => _openWhoPaysSheet(
+            hasPartner: household.hasPartner,
+            partnerName: household.partnerName,
+            currencySymbol: household.currencySymbol,
+          ),
+        ),
+        V3IncomeActionRow(
+          rowKey: V3BillSheet.remindMeRowKey,
+          label: 'Remind me',
+          valueText: formatBillRemindMeLabel(_remindDaysBefore),
+          showTopBorder: true,
+          onTap: _openRemindMeSheet,
+        ),
+        if (priceChange != null)
+          _buildPriceChangeRow(context, priceChange, household.currencySymbol),
+        if (canBuyTime(_kind))
+          V3BuysTimeField(
+            on: _buysTime,
+            onToggle: (on) => setState(() => _buysTime = on),
+            hours: _hoursController,
+            focusNode: _hoursFocusNode,
+            billName: _nameController.text.trim().isNotEmpty
+                ? _nameController.text
+                : _activeCategory,
+            onChanged: () => setState(() {}),
+          ),
+        const SizedBox(height: V3Space.lg),
+        V3InlineMonoText(
+          key: V3BillSheet.helperLineKey,
+          text: helperLine,
+          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.secondary.copyWith(
+            fontFamily: V3Text.monoFamily,
+            fontWeight: FontWeight.w400,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: V3Colors.graphite,
+          ),
+        ),
+        if (embedded == null) ...[
+          const SizedBox(height: V3Space.pageMargin),
+          V3Button.primary(
+            key: V3BillSheet.saveButtonKey,
+            label: saveLabel,
+            expand: true,
+            onPressed: canSave ? save : null,
+          ),
+        ],
+        if (widget.isEdit && embedded == null) ...[
+          const SizedBox(height: V3Space.md),
+          DecoratedBox(
+            decoration: CoveShape.decoration(
+              V3Radius.button,
+              color: V3Colors.paper,
+              smoothing: V3Radius.smoothing,
+            ),
+            child: V3Button.secondary(
+              key: V3BillSheet.markPaidButtonKey,
+              label: 'Mark it paid',
+              outlined: true,
+              expand: true,
+              onPressed: _busy
+                  ? null
+                  : () => _handleMarkPaid(
+                        now: now,
+                        timeZoneOffset: tzOffset,
+                        currencySymbol: household.currencySymbol,
+                      ),
+            ),
+          ),
+          // Change 49: the ink link above the burnt Delete.
+          const SizedBox(height: V3Space.sm),
+          V3ConfirmLink(
+            buttonKey: V3BillSheet.stopButtonKey,
+            label: stopLabel,
+            onPressed: _busy ? null : () => _handleStopOrCancel(now: now),
+          ),
+          V3DeleteLink(
+            buttonKey: V3BillSheet.deleteButtonKey,
+            label: isSub ? 'Delete this subscription' : 'Delete this bill',
+            onPressed: _busy ? null : () => _handleDelete(now: now),
+          ),
+        ],
+        if (embedded != null) ...[
+          // Changes 49 and 34: the ink Stop / Cancel link above the burnt
+          // Delete at the end of the form; Mark as paid is on the view.
+          const SizedBox(height: V3Space.md),
+          V3ConfirmLink(
+            buttonKey: V3BillSheet.stopButtonKey,
+            label: stopLabel,
+            onPressed: _busy ? null : () => _handleStopOrCancel(now: now),
+          ),
+          V3DeleteLink(
+            buttonKey: V3BillSheet.deleteButtonKey,
+            label: isSub ? 'Delete this subscription' : 'Delete this bill',
+            onPressed: _busy ? null : () => _handleDelete(now: now),
+          ),
+        ],
+      ],
+    );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3BillSheet.sheetKey,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            V3Space.pageMargin,
+            0,
+            V3Space.pageMargin,
+            V3Space.pageMargin,
+          ),
+          child: column,
+        ),
+      );
+    }
+
     return V3BillSheetShell(
       key: V3BillSheet.sheetKey,
       kind: _kind,
@@ -1276,280 +1642,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
             ),
       hasUnsavedInput: _computeHasUnsavedInput(household.hasPartner),
       onCloseConfirmed: () => widget.isEdit ? _closeEdit(false) : _closeAdd(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: V3Space.xs),
-          Semantics(
-            header: true,
-            child: Text(
-              sheetTitle,
-              key: V3BillSheet.titleKey,
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.sheetTopPadding),
-          Text(
-            sheetSubtitle,
-            key: V3BillSheet.subtitleKey,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          if (timeCard != null) ...[
-            const SizedBox(height: V3Space.md),
-            V3TimeBoughtCard(
-              words: timeCard,
-              // V3.7m: the card opens Routines, over the sheet.
-              onTap: () => unawaited(V3RoutinesPage.push(context)),
-            ),
-          ],
-          const SizedBox(height: V3Space.xl),
-          V3IncomeUnderlineTextField(
-            fieldKey: V3BillSheet.nameInputKey,
-            capsLabel: 'NAME',
-            semanticLabel: isSub ? 'Subscription name' : 'Bill name',
-            hintText: nameHint,
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3IncomeAmountField(
-            fieldKey: V3BillSheet.amountInputKey,
-            capsLabel: amountCapsLabel,
-            semanticLabel: isSub ? 'Subscription amount' : 'Monthly bill amount',
-            controller: _amountController,
-            focusNode: _amountFocusNode,
-            largeFigure: !widget.isEdit && !effCycle.isAnnual,
-            onChanged: (_) {
-              // If a custom split was set and the user changes the total
-              // amount, reset custom split to even split so the form stays
-              // immediately savable unless re-customized.
-              if (_customSplit != null) {
-                final newAmt = _parsedAmount;
-                final splitSumPaise =
-                    moneyAmountInPaise(_customSplit!.youAmount) +
-                    moneyAmountInPaise(_customSplit!.ancyAmount);
-                if (newAmt == null ||
-                    moneyAmountInPaise(newAmt) != splitSumPaise) {
-                  _customSplit = null;
-                }
-              }
-              setState(() {});
-            },
-          ),
-          const SizedBox(height: V3Space.pickerGap),
-          V3BillCategoryChips(
-            categories: categories,
-            selectedCategory: _activeCategory,
-            onSelectCategory: _handleSelectCategory,
-            onAddCustomCategory: _handleAddCustomCategory,
-            onCustomDraftChanged: (draft) {
-              if (_customCategoryTyping != draft) {
-                setState(() => _customCategoryTyping = draft);
-              }
-            },
-          ),
-          const SizedBox(height: V3Space.pickerGap),
-          if (_showsRepeatsRow)
-            V3IncomeActionRow(
-              rowKey: V3BillSheet.repeatsRowKey,
-              label: 'Repeats',
-              valueText: effCycle.label,
-              showTopBorder: false,
-              onTap: () => _openRepeatsSheet(household.currencySymbol),
-            ),
-          V3IncomeActionRow(
-            rowKey: V3BillSheet.dueOnRowKey,
-            label: 'Due on',
-            valueText: dueOnDisplay,
-            showTopBorder: true,
-            onTap: () => _openDueOnSheet(today),
-          ),
-          const SizedBox(height: V3Space.md),
-          Text(
-            'HOW IT’S PAID',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              V3Chip(
-                key: V3BillSheet.autopayChipKey,
-                label: 'Autopay',
-                selected: _markedHow == CommitmentMarkedHow.auto,
-                onSelected: (_) => setState(() {
-                  _markedHow = CommitmentMarkedHow.auto;
-                  if (_accountRef != null) {
-                    final acc =
-                        ref.read(v3RawAccountByIdProvider(_accountRef!));
-                    if (acc != null &&
-                        AccountKind.tryFromWire(acc.kind) == AccountKind.card) {
-                      _accountRef = null;
-                    }
-                  }
-                }),
-              ),
-              V3Chip(
-                key: V3BillSheet.manualPayChipKey,
-                label: 'I pay it',
-                selected: _markedHow == CommitmentMarkedHow.manual,
-                onSelected: (_) =>
-                    setState(() => _markedHow = CommitmentMarkedHow.manual),
-              ),
-            ],
-          ),
-          const SizedBox(height: V3Space.md),
-          V3AccountChips(
-            key: V3BillSheet.accountChipsKey,
-            place: _markedHow == CommitmentMarkedHow.auto
-                ? AccountChipPlace.autoBill
-                : AccountChipPlace.manualBill,
-            selectedAccountId: _accountRef,
-            toastHost: widget.toastHost,
-            onSelected: (nextAccountId) {
-              setState(() => _accountRef = nextAccountId);
-            },
-          ),
-          if (widget.existingSubscription != null && _accountRef != null)
-            Builder(
-              builder: (rowContext) {
-                final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
-                if (acc == null) return const SizedBox.shrink();
-                final accLabel = formatAccountDisplayLabel(
-                  nickname: acc.nickname,
-                  last4: acc.last4,
-                );
-                return Padding(
-                  padding: const EdgeInsets.only(top: V3Space.gridGap),
-                  child: V3IncomeActionRow(
-                    rowKey: V3BillSheet.openLinkedAccountRowKey,
-                    label: _markedHow == CommitmentMarkedHow.auto
-                        ? 'Pays from'
-                        : 'Paid with',
-                    valueText: accLabel,
-                    showTopBorder: true,
-                    onTap: () {
-                      final rootContext = Navigator.of(rowContext).context;
-                      final targetId = acc.id;
-                      final targetKind = AccountKind.tryFromWire(acc.kind);
-                      if (widget.onEditCompleted != null) {
-                        widget.onEditCompleted!(false);
-                      } else if (Navigator.of(rowContext).canPop()) {
-                        Navigator.of(rowContext).pop(false);
-                      }
-                      if (rootContext.mounted) {
-                        unawaited(
-                          openAccountPage(
-                            rootContext,
-                            targetId,
-                            fallbackKind: targetKind,
-                            fallbackAccount: acc,
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                );
-              },
-            ),
-          const SizedBox(height: V3Space.gridGap),
-          V3IncomeActionRow(
-            rowKey: V3BillSheet.whoPaysRowKey,
-            label: 'Who pays',
-            valueText: whoPaysDisplay,
-            showTopBorder: true,
-            onTap: () => _openWhoPaysSheet(
-              hasPartner: household.hasPartner,
-              partnerName: household.partnerName,
-              currencySymbol: household.currencySymbol,
-            ),
-          ),
-          V3IncomeActionRow(
-            rowKey: V3BillSheet.remindMeRowKey,
-            label: 'Remind me',
-            valueText: formatBillRemindMeLabel(_remindDaysBefore),
-            showTopBorder: true,
-            onTap: _openRemindMeSheet,
-          ),
-          if (priceChange != null)
-            _buildPriceChangeRow(context, priceChange, household.currencySymbol),
-          if (canBuyTime(_kind))
-            V3BuysTimeField(
-              on: _buysTime,
-              onToggle: (on) => setState(() => _buysTime = on),
-              hours: _hoursController,
-              focusNode: _hoursFocusNode,
-              billName: _nameController.text.trim().isNotEmpty
-                  ? _nameController.text
-                  : _activeCategory,
-              onChanged: () => setState(() {}),
-            ),
-          const SizedBox(height: V3Space.lg),
-          V3InlineMonoText(
-            key: V3BillSheet.helperLineKey,
-            text: helperLine,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: V3BillSheet.saveButtonKey,
-            label: saveLabel,
-            expand: true,
-            onPressed: (!_busy && validation.isValid)
-                ? () => _handleSave(
-                      now: now,
-                      today: today,
-                      hasPartner: household.hasPartner,
-                      currencyCode: household.currencyCode,
-                    )
-                : null,
-          ),
-          if (widget.isEdit) ...[
-            const SizedBox(height: V3Space.md),
-            DecoratedBox(
-              decoration: CoveShape.decoration(
-                V3Radius.button,
-                color: V3Colors.paper,
-                smoothing: V3Radius.smoothing,
-              ),
-              child: V3Button.secondary(
-                key: V3BillSheet.markPaidButtonKey,
-                label: 'Mark it paid',
-                outlined: true,
-                expand: true,
-                onPressed: _busy
-                    ? null
-                    : () => _handleMarkPaid(
-                          now: now,
-                          timeZoneOffset: tzOffset,
-                          currencySymbol: household.currencySymbol,
-                        ),
-              ),
-            ),
-            // Change 49: the ink link above the burnt Delete.
-            const SizedBox(height: V3Space.sm),
-            V3ConfirmLink(
-              buttonKey: V3BillSheet.stopButtonKey,
-              label: stopLabel,
-              onPressed: _busy ? null : () => _handleStopOrCancel(now: now),
-            ),
-            V3DeleteLink(
-              buttonKey: V3BillSheet.deleteButtonKey,
-              label: isSub ? 'Delete this subscription' : 'Delete this bill',
-              onPressed: _busy ? null : () => _handleDelete(now: now),
-            ),
-          ],
-        ],
-      ),
+      child: column,
     );
   }
 }

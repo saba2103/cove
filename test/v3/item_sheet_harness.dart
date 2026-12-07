@@ -1,4 +1,7 @@
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/v3/bills/v3_bill_item_sheet.dart';
+import 'package:cove/v3/income/v3_income_item_sheet.dart';
+import 'package:cove/v3/loans/v3_loan_view.dart';
 import 'package:cove/v3/spends/v3_spend_sheet.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -65,3 +68,27 @@ Widget spendSheetPreview(String expenseId, {LocalExpense? fallback}) =>
         name: fallback?.title,
       ),
     );
+
+/// V3.14d: a loan (was `V3LoanPage`) opened as its tall sheet over a plain
+/// page.
+Widget loanSheetHost(String subscriptionId, {Widget? background}) =>
+    ItemSheetHost(
+      page: V3LoanItem.pageById(subscriptionId),
+      background: background,
+    );
+
+/// A loan's sheet drawn inline (no route) over the dim (goldens).
+Widget loanSheetPreview(String subscriptionId) => V3ToastHost(
+      child: V3ItemSheetPreview(
+        background: const ColoredBox(color: V3Colors.bg),
+        page: V3LoanItem.pageById(subscriptionId),
+      ),
+    );
+
+/// A bill or subscription opened as its sheet over a plain page.
+Widget billSheetHost(LocalSubscription subscription) =>
+    ItemSheetHost(page: V3BillItem.page(subscription));
+
+/// An income opened as its sheet over a plain page.
+Widget incomeSheetHost(LocalIncome income) =>
+    ItemSheetHost(page: V3IncomeItem.page(income));

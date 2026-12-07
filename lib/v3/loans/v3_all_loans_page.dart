@@ -23,7 +23,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_close_early_page.dart';
-import 'v3_loan_page.dart';
+import 'v3_loan_view.dart';
 import 'v3_loan_sheet.dart';
 import 'v3_loans_page.dart';
 
@@ -291,13 +291,10 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
       widget.onOpenLoan!(loan);
       return;
     }
-    await V3LoanPage.push(
+    await V3LoanItem.open(
       context,
-      subscriptionId: loan.subscription.id,
-      fallbackSubscription: loan.subscription,
-      hasBottomNav: widget.hasBottomNav,
-      isDebugBuildOverride: widget.isDebugBuildOverride,
-      onSelectNavPlace: widget.onSelectNavPlace,
+      loan.subscription.id,
+      fallback: loan.subscription,
     );
   }
 

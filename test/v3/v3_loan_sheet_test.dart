@@ -36,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -294,10 +295,17 @@ Future<void> _teardownLiveApp(
 }
 
 Future<void> _scrollSheetTo(WidgetTester tester, Finder target) async {
-  final scrollables = find.descendant(
+  var scrollables = find.descendant(
     of: find.byKey(V3LoanSheet.sheetKey),
     matching: find.byType(Scrollable),
   );
+  // V3.14d: Edit loan inside the loan's item sheet scrolls with the sheet.
+  if (scrollables.evaluate().isEmpty) {
+    scrollables = find.descendant(
+      of: find.byKey(V3ItemSheet.sheetKey),
+      matching: find.byType(Scrollable),
+    );
+  }
   await tester.scrollUntilVisible(
     target,
     180,
@@ -988,27 +996,25 @@ void main() {
         seedCommitments: true,
       );
       late ProviderContainer container;
-      final closeEarlyCalls = <String>[];
-
       await withClock(Clock.fixed(harness.seed.now), () async {
         container = await _pumpLiveApp(
           tester,
           harness: harness,
           size: const Size(393, 2100),
-          home: V3LoanPage(
-            subscriptionId: 'e_car',
-            onOpenCloseEarly: (loan) =>
-                closeEarlyCalls.add(loan.subscription.id),
-          ),
+          home: loanSheetHost('e_car'),
         );
 
-        // 1. Tap `Edit` on V3LoanPage -> opens V3LoanSheet in Edit mode:
-        await tester.tap(find.byKey(V3LoanPage.editButtonKey));
+        // 1. The pencil turns the loan's sheet into Edit loan (V3.14d):
+        await tester.tap(find.byKey(V3LoanView.editButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3LoanSheet.sheetKey), findsOneWidget);
-        expect(find.text('Edit loan'), findsOneWidget);
-        expect(find.text('Save changes'), findsOneWidget);
-        expect(find.text('Close it early'), findsWidgets);
+        expect(
+          tester.widget<Text>(find.byKey(V3ItemSheet.barTitleKey)).data,
+          'Edit loan',
+        );
+        expect(find.text('Changes count from the next EMI.'), findsOneWidget);
+        expect(find.byKey(V3LoanSheet.saveButtonKey), findsNothing);
+        expect(find.byKey(V3LoanSheet.closeEarlyButtonKey), findsNothing);
         expect(find.text('Delete this loan'), findsOneWidget);
 
         // Change amount to ₹19,000 and EMIs already paid from 15 down to 6:
@@ -1019,13 +1025,15 @@ void main() {
         await tester.pump();
         await _scrollSheetTo(tester, find.byKey(V3LoanSheet.paidChipKey(6)));
         await tester.tap(find.byKey(V3LoanSheet.paidChipKey(6)));
-        await tester.pump();
-
-        await _scrollSheetTo(tester, find.byKey(V3LoanSheet.saveButtonKey));
-        await tester.tap(find.byKey(V3LoanSheet.saveButtonKey));
         await tester.pumpAndSettle();
 
-        expect(find.text('Changes saved'), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
+        await tester.pumpAndSettle();
+
+        // Save lands on the view with "Saved changes".
+        expect(find.byKey(V3LoanView.pageKey), findsOneWidget);
+        expect(find.byKey(V3LoanSheet.sheetKey), findsNothing);
+        expect(find.text('Saved changes'), findsOneWidget);
         final updatedSub = await harness.db.getSubscriptionById('e_car');
         expect(updatedSub!.amount, 19000.0);
         expect(updatedSub.paidInstallments, 6);
@@ -1048,23 +1056,22 @@ void main() {
           hasLength(15),
         );
 
-        // 2. "Close it early" inside Edit sheet pre-picks `e_car` and invokes callback:
-        await tester.tap(find.byKey(V3LoanPage.editButtonKey));
+        // 2. "Close it early" is on the view: it pre-picks `e_car` and opens
+        // the Close early page over the sheet; Back lands on the loan.
+        await tester.ensureVisible(find.byKey(V3LoanView.closeEarlyLinkKey));
+        await tester.tap(find.byKey(V3LoanView.closeEarlyLinkKey));
         await tester.pumpAndSettle();
-        await _scrollSheetTo(
-          tester,
-          find.byKey(V3LoanSheet.closeEarlyButtonKey),
-        );
-        await tester.tap(find.byKey(V3LoanSheet.closeEarlyButtonKey));
-        await tester.pumpAndSettle();
+        expect(find.byType(V3CloseEarlyPage), findsOneWidget);
         expect(
           container.read(v3CloseEarlyPickedIdsProvider),
           equals(<String>{'e_car'}),
         );
-        expect(closeEarlyCalls, equals(<String>['e_car']));
+        Navigator.of(tester.element(find.byType(V3CloseEarlyPage))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3LoanView.pageKey), findsOneWidget);
 
         // 3. "Delete this loan" on a loan WITH paid history (`15` paid) asks first!
-        await tester.tap(find.byKey(V3LoanPage.editButtonKey));
+        await tester.tap(find.byKey(V3LoanView.editButtonKey));
         await tester.pumpAndSettle();
         await _scrollSheetTo(tester, find.byKey(V3LoanSheet.deleteButtonKey));
         await tester.tap(find.byKey(V3LoanSheet.deleteButtonKey));

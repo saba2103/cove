@@ -18,8 +18,6 @@ import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/pending_delete_service.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
-import 'package:cove/v3/bills/v3_bill_pickers.dart'
-    show V3BillRemindMeSheet, V3BillWhoPaysSheet;
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
@@ -37,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -162,6 +161,8 @@ Future<void> _pumpLoanPage(
   await withClock(Clock.fixed(fixture.now), () async {
     await tester.pumpWidget(
       ProviderScope(
+        // A fresh tree per pump so the item sheet opens again.
+        key: UniqueKey(),
         overrides: fixture.providerOverrides(),
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -177,7 +178,7 @@ Future<void> _pumpLoanPage(
               child: child!,
             );
           },
-          home: home ?? V3LoanPage(subscriptionId: subscriptionId),
+          home: home ?? loanSheetHost(subscriptionId),
         ),
       ),
     );
@@ -281,16 +282,17 @@ void main() {
         subscriptionId: 'e_car',
       );
 
-      expect(find.byKey(V3LoanPage.backButtonKey), findsOneWidget);
-      expect(find.byKey(V3LoanPage.editButtonKey), findsOneWidget);
-      expect(find.text('Edit'), findsOneWidget);
+      expect(find.byKey(V3ItemSheet.closeKey), findsOneWidget);
+      expect(find.byKey(V3LoanView.editButtonKey), findsOneWidget);
+      // V3.14d: the pencil replaces the Edit pill.
+      expect(find.bySemanticsLabel('Edit Loan'), findsOneWidget);
       expect(find.text('Car loan', findRichText: true), findsOneWidget);
       expect(find.text('SBI · Car', findRichText: true), findsOneWidget);
 
       expect(find.text('EVERY MONTH'), findsOneWidget);
       expect(find.text('15 OF 60 PAID', findRichText: true), findsOneWidget);
       final heroAmt =
-          tester.widget<CoveAmount>(find.byKey(V3LoanPage.heroAmountKey));
+          tester.widget<CoveAmount>(find.byKey(V3LoanView.heroAmountKey));
       expect(heroAmt.amount, 18465);
       expect(heroAmt.compact, isFalse);
       expect(
@@ -302,7 +304,7 @@ void main() {
       );
 
       final tickBar =
-          tester.widget<V3LoanEmiTickBar>(find.byKey(V3LoanPage.tickBarKey));
+          tester.widget<V3LoanEmiTickBar>(find.byKey(V3LoanView.tickBarKey));
       expect(tickBar.totalCount, 60);
       expect(tickBar.paidCount, 15);
       expect(tickBar.missedCount, 0);
@@ -335,7 +337,7 @@ void main() {
 
       // Details (Edit anytime): Pays from shows `"Auto-debit"`, no Bank ··7781!
       expect(find.text('Details'), findsOneWidget);
-      expect(find.text('Edit anytime'), findsOneWidget);
+      expect(find.text('Edit anytime'), findsNothing);
       expect(find.text('Lender'), findsOneWidget);
       expect(find.text('SBI'), findsOneWidget);
       expect(find.text('Pays from'), findsOneWidget);
@@ -348,7 +350,7 @@ void main() {
       expect(find.text('••3391', findRichText: true), findsOneWidget);
       expect(find.text('Loan amount'), findsOneWidget);
       expect(find.text('Interest rate'), findsOneWidget);
-      expect(find.text('Add'), findsNWidgets(2));
+      expect(find.text('Not added'), findsNWidgets(2));
       expect(find.text('Close it early'), findsOneWidget);
     });
 
@@ -390,7 +392,7 @@ void main() {
 
       expect(find.text('Cred'), findsOneWidget);
       expect(find.text('By you'), findsOneWidget);
-      expect(find.text('Add'), findsNWidgets(3));
+      expect(find.text('Not added'), findsNWidgets(3));
     });
 
     testWidgets(
@@ -444,13 +446,13 @@ void main() {
       expect(find.text('Interest'), findsOneWidget);
       expect(find.text('No-cost'), findsOneWidget);
       expect(find.text('Order number'), findsOneWidget);
-      expect(find.text('Add'), findsOneWidget);
+      expect(find.text('Not added'), findsOneWidget);
     });
   });
 
   group('V3LoanAllEmisPage — "All N EMIs" full history list (#3)', () {
     testWidgets(
-        'tapping "All 15 EMIs" opens full newest-first list, keeps V3Nav visible, and pops back cleanly',
+        'tapping "All 15 EMIs" opens full newest-first list over the sheet and pops back cleanly',
         (tester) async {
       final fixture = V3CommitmentFixtures.carLoanAutoDebit();
       await _pumpLoanPage(
@@ -459,11 +461,11 @@ void main() {
         subscriptionId: 'e_car',
       );
 
-      await tester.tap(find.byKey(V3LoanPage.allEmisLinkKey));
+      await tester.tap(find.byKey(V3LoanView.allEmisLinkKey));
       await tester.pumpAndSettle();
 
       expect(find.byType(V3LoanAllEmisPage), findsOneWidget);
-      expect(find.byType(V3Nav), findsOneWidget);
+      expect(find.byType(V3Nav), findsNothing);
       expect(find.text('15 of 60 paid', findRichText: true), findsOneWidget);
       expect(find.text('10 Oct', findRichText: true), findsOneWidget);
       expect(find.text('10 Jan', findRichText: true), findsOneWidget);
@@ -476,404 +478,38 @@ void main() {
       await tester.tap(find.byKey(V3LoanAllEmisPage.backButtonKey));
       await tester.pumpAndSettle();
       expect(find.byType(V3LoanAllEmisPage), findsNothing);
-      expect(find.byType(V3LoanPage), findsOneWidget);
+      expect(find.byType(V3LoanView), findsOneWidget);
     });
   });
 
-  group('V3LoanPage — Every Details row saves to SQLite, syncs to outbox & supports Undo (#4, #7)',
-      () {
+  group('V3.14d — Details are read only on the loan view (change 27)', () {
     testWidgets(
-        'live SQLite: editing Lender, Pays from, Who pays, Remind me, Loan account (rejecting >4 digits), Loan amount, and Interest rate persists, syncs, and undoes',
+        'no chevrons, no "Edit anytime", empty fields read "Not added", and a tap edits nothing',
         (tester) async {
-      PendingDeleteService.resetBackgroundIsolateMarkForTest();
-      final seed = V3CommitmentFixtures.carLoanAutoDebit();
-      final db = AppDatabase(NativeDatabase.memory());
-      final crypto = SodiumCryptoService();
-      final keyStore = _InMemoryHomeKeyStore();
-      await _seedDatabase(db, keyStore, crypto, seed);
-
-      final sink = _RecordingNotificationSink();
-      final notifService = NotificationService(
-        appDatabase: db,
-        notificationSink: sink,
-        getCurrencySymbol: () => '₹',
-      );
-      addTearDown(notifService.dispose);
-
-      await loadV3GoldenAssets(tester);
-      tester.view
-        ..physicalSize = const Size(393, 2100) * 2
-        ..devicePixelRatio = 2.0;
-      addTearDown(tester.view.reset);
-
-      ProviderContainer? container;
-
-      try {
-        await withClock(Clock.fixed(seed.now), () async {
-          container = ProviderContainer(
-            overrides: _liveDbOverrides(
-              db: db,
-              keyStore: keyStore,
-              crypto: crypto,
-              notifService: notifService,
-              seed: seed,
-            ),
-          );
-
-          final closedPicked = <String>[];
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container!,
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: buildV3GoldenTheme(),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    disableAnimations: true,
-                  ),
-                  child: child!,
-                ),
-                home: V3ToastHost(
-                  autoDismiss: false,
-                  child: V3LoanPage(
-                    subscriptionId: 'e_car',
-                    onOpenCloseEarly: (l) => closedPicked.add(l.subscription.id),
-                  ),
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          var outboxBefore = await (db.select(db.localOutboxEvents)).get();
-          expect(outboxBefore, isEmpty);
-
-          // 1. Lender (`SBI` -> `HDFC Bank`), plus verify "Discard this?" on dirty close:
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.lender)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanTextFieldSheet.inputKey),
-            'Draft Lender',
-          );
-          await tester.pump();
-          // Attempt back/dismiss -> prompts "Discard this?":
-          await tester.binding.handlePopRoute();
-          await tester.pumpAndSettle();
-          expect(find.text('DISCARD THIS?'), findsOneWidget);
-          await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanTextFieldSheet.inputKey),
-            'HDFC Bank',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanTextFieldSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('HDFC Bank · Car', findRichText: true), findsOneWidget);
-          expect((await db.getSubscriptionById('e_car'))!.lender, 'HDFC Bank');
-          final outbox1 = await (db.select(db.localOutboxEvents)).get();
-          expect(outbox1.length, 1);
-
-          // 2. Pays from (`Auto-debit` -> `I pay it` -> `"By you"`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.paysFrom)),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3LoanHowPaidSheet.manualChipKey));
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanHowPaidSheet.doneButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('By you'), findsOneWidget);
-          expect(
-            find.text(
-              'On the 10th. You pay it, then tick it.',
-              findRichText: true,
-            ),
-            findsOneWidget,
-          );
-          expect((await db.getSubscriptionById('e_car'))!.markedHow, 'manual');
-          expect((await (db.select(db.localOutboxEvents)).get()).length, 2);
-
-          // 3. Who pays (`You` -> `Ancy`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.whoPays)),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.byKey(V3BillWhoPaysSheet.whoChipKey(CommitmentWhoPays.ancy)),
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3BillWhoPaysSheet.doneButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('Ancy'), findsOneWidget);
-          expect((await db.getSubscriptionById('e_car'))!.whoPays, 'ancy');
-          expect((await (db.select(db.localOutboxEvents)).get()).length, 3);
-
-          // 4. Remind me (`2 days before` -> `1 week before` updates Next EMI reminder to `Tue 3 Nov`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.remindMe)),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3BillRemindMeSheet.dayChipKey(7)));
-          await tester.pump();
-          await tester.tap(find.byKey(V3BillRemindMeSheet.doneButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('1 week before', findRichText: true), findsOneWidget);
-          expect(
-            find.text('Reminder on Tue 3 Nov', findRichText: true),
-            findsOneWidget,
-          );
-          expect((await db.getSubscriptionById('e_car'))!.remindDaysBefore, 7);
-          expect((await (db.select(db.localOutboxEvents)).get()).length, 4);
-
-          // 5. Loan account (`> 4` digits rejected; `8842` saved as `••8842`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.loanAccount)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanTextFieldSheet.inputKey),
-            '123456',
-          );
-          await tester.pump();
-          expect(find.byKey(V3LoanTextFieldSheet.errorKey), findsOneWidget);
-          final disabledSave = tester.widget<V3Button>(
-            find.byKey(V3LoanTextFieldSheet.saveButtonKey),
-          );
-          expect(disabledSave.onPressed, isNull);
-
-          await tester.enterText(
-            find.byKey(V3LoanTextFieldSheet.inputKey),
-            '8842',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanTextFieldSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('••8842', findRichText: true), findsOneWidget);
-          expect(
-            (await db.getSubscriptionById('e_car'))!.loanAccountLast4,
-            '8842',
-          );
-          expect((await (db.select(db.localOutboxEvents)).get()).length, 5);
-
-          // 6. Loan amount (`Add` -> `₹9,50,000`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.loanAmount)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanAmountFieldSheet.inputKey),
-            '950000',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanAmountFieldSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('₹9,50,000', findRichText: true), findsOneWidget);
-          expect((await db.getSubscriptionById('e_car'))!.loanAmount, 950000.0);
-          expect((await (db.select(db.localOutboxEvents)).get()).length, 6);
-
-          // 7. Interest rate (`Add` -> `8.75% a year`, then Undo reverts to `Add`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.interestRate)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanInterestSheet.rateInputKey),
-            '8.75',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanInterestSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('8.75% a year', findRichText: true), findsOneWidget);
-          expect((await db.getSubscriptionById('e_car'))!.interestRate, 8.75);
-          expect((await (db.select(db.localOutboxEvents)).get()).length, 7);
-
-          await tester.tap(find.text('Undo'));
-          await tester.pumpAndSettle();
-          expect((await db.getSubscriptionById('e_car'))!.interestRate, isNull);
-
-          // 8. "Close it early" pre-picks `e_car` in `v3CloseEarlyPickedIdsProvider`:
-          await tester.tap(find.byKey(V3LoanPage.closeEarlyLinkKey));
-          await tester.pump();
-          expect(closedPicked, <String>['e_car']);
-          expect(
-            container!.read(v3CloseEarlyPickedIdsProvider),
-            equals(<String>{'e_car'}),
-          );
-        });
-      } finally {
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pumpWidget(const SizedBox.shrink());
-        container?.dispose();
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.runAsync(db.close);
-      }
-    });
-
-    testWidgets(
-        'live SQLite: Card EMI Details rows (Card, Bought for, Interest, Order number) save & sync, and private loans never write to outbox',
-        (tester) async {
-      PendingDeleteService.resetBackgroundIsolateMarkForTest();
-      final base = V3CommitmentFixtures.today();
-      final privateSubs = <LocalSubscription>[
-        for (final s in base.subscriptions)
-          if (s.id == 'e7') s.copyWith(isPrivate: true) else s,
-      ];
-      final seed = V3CommitmentFixture(
-        scenario: base.scenario,
-        now: base.now,
-        activeMonth: base.activeMonth,
-        home: base.home,
-        authUser: base.authUser,
-        viewerProfile: base.viewerProfile,
-        partnerProfile: base.partnerProfile,
-        hasPartner: base.hasPartner,
-        viewerAvatar: base.viewerAvatar,
-        partnerAvatar: base.partnerAvatar,
-        budgetRows: base.budgetRows,
-        expenses: base.expenses,
-        subscriptions: privateSubs,
-        payments: base.payments,
-        incomes: base.incomes,
-        incomeAmounts: base.incomeAmounts,
-        incomeReceipts: base.incomeReceipts,
+      final fixture = V3CommitmentFixtures.carLoanAutoDebit();
+      await _pumpLoanPage(
+        tester,
+        fixture: fixture,
+        subscriptionId: 'e_car',
       );
 
-      final db = AppDatabase(NativeDatabase.memory());
-      final crypto = SodiumCryptoService();
-      final keyStore = _InMemoryHomeKeyStore();
-      await _seedDatabase(db, keyStore, crypto, seed);
-
-      final sink = _RecordingNotificationSink();
-      final notifService = NotificationService(
-        appDatabase: db,
-        notificationSink: sink,
-        getCurrencySymbol: () => '₹',
+      expect(find.text('Edit anytime'), findsNothing);
+      final details = find.byKey(V3LoanView.detailsSectionKey);
+      expect(
+        find.descendant(
+          of: details,
+          matching: find.byWidgetPredicate(
+            (w) => w is V3Icon && w.icon == V3IconKey.chevronRight,
+          ),
+        ),
+        findsNothing,
       );
-      addTearDown(notifService.dispose);
-
-      await loadV3GoldenAssets(tester);
-      tester.view
-        ..physicalSize = const Size(393, 2100) * 2
-        ..devicePixelRatio = 2.0;
-      addTearDown(tester.view.reset);
-
-      try {
-        await withClock(Clock.fixed(seed.now), () async {
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: _liveDbOverrides(
-                db: db,
-                keyStore: keyStore,
-                crypto: crypto,
-                notifService: notifService,
-                seed: seed,
-              ),
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: buildV3GoldenTheme(),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    disableAnimations: true,
-                  ),
-                  child: child!,
-                ),
-                home: const V3ToastHost(
-                  autoDismiss: false,
-                  child: V3LoanPage(subscriptionId: 'e7'),
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          // 1. Card (`Amex card` -> `HDFC card` updates subtitle, hero line & Next EMI line):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanTextFieldSheet.inputKey),
-            'HDFC card',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanTextFieldSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(
-            find.text('HDFC card · Card EMI', findRichText: true),
-            findsOneWidget,
-          );
-          expect(find.text('Pay your HDFC bill by then.'), findsOneWidget);
-
-          // 2. Bought for (`₹1,20,000` -> `₹1,34,900`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.boughtFor)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanAmountFieldSheet.inputKey),
-            '134900',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanAmountFieldSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-          expect(find.text('₹1,34,900', findRichText: true), findsOneWidget);
-
-          // 3. Interest (`No-cost` -> `13.5% a year`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.interest)),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3LoanInterestSheet.rateModeChipKey));
-          await tester.pump();
-          await tester.enterText(
-            find.byKey(V3LoanInterestSheet.rateInputKey),
-            '13.5',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanInterestSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-          expect(find.text('13.5% a year', findRichText: true), findsOneWidget);
-
-          // 4. Order number (`Add` -> `AMZ-90210`):
-          await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.orderNumber)),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(V3LoanTextFieldSheet.inputKey),
-            'AMZ-90210',
-          );
-          await tester.pump();
-          await tester.tap(find.byKey(V3LoanTextFieldSheet.saveButtonKey));
-          await tester.pumpAndSettle();
-          expect(find.text('AMZ-90210', findRichText: true), findsOneWidget);
-
-          final updatedSub = await db.getSubscriptionById('e7');
-          expect(updatedSub!.lender, 'HDFC card');
-          expect(updatedSub.boughtFor, 134900.0);
-          expect(updatedSub.interestRate, 13.5);
-          expect(updatedSub.orderNumber, 'AMZ-90210');
-
-          // Rule 7 privacy: private loan emits ZERO outbox events!
-          expect(await (db.select(db.localOutboxEvents)).get(), isEmpty);
-        });
-      } finally {
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.runAsync(db.close);
-      }
+      await tester.tap(
+        find.byKey(V3LoanView.detailRowKey(V3LoanDetailRowId.lender)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3LoanTextFieldSheet.inputKey), findsNothing);
+      expect(find.byKey(V3LoanView.pageKey), findsOneWidget);
     });
   });
 
@@ -922,16 +558,16 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: const V3ToastHost(
+                home: V3ToastHost(
                   autoDismiss: false,
-                  child: V3LoanPage(subscriptionId: 'e1'),
+                  child: loanSheetHost('e1'),
                 ),
               ),
             ),
           );
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3LoanPage.missedCardKey), findsOneWidget);
+          expect(find.byKey(V3LoanView.missedCardKey), findsOneWidget);
           expect(
             find.text('Missed ₹25,201 for October', findRichText: true),
             findsOneWidget,
@@ -947,7 +583,7 @@ void main() {
           expect(find.text('Wed 25 Nov', findRichText: true), findsOneWidget);
 
           final tickBefore =
-              tester.widget<V3LoanEmiTickBar>(find.byKey(V3LoanPage.tickBarKey));
+              tester.widget<V3LoanEmiTickBar>(find.byKey(V3LoanView.tickBarKey));
           expect(tickBefore.paidCount, 14);
           expect(tickBefore.missedCount, 1);
 
@@ -955,7 +591,7 @@ void main() {
           expect(missedLabel.style?.color, V3Colors.burnt);
 
           // 1. Remind me tonight -> schedules 21:00 notification:
-          await tester.tap(find.byKey(V3LoanPage.missedRemindTonightButtonKey));
+          await tester.tap(find.byKey(V3LoanView.missedRemindTonightButtonKey));
           await tester.pumpAndSettle();
           expect(sink.scheduled, hasLength(1));
           expect(
@@ -968,14 +604,14 @@ void main() {
           );
 
           // 2. Mark it paid -> opens Did you pay sheet, "Yes, I paid it" clears missed card, updates 14 -> 15 OF 48 PAID, turns 25 Oct Paid:
-          await tester.tap(find.byKey(V3LoanPage.missedMarkPaidButtonKey));
+          await tester.tap(find.byKey(V3LoanView.missedMarkPaidButtonKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 
           await tester.tap(find.byKey(V3DidYouPaySheet.yesButtonKey));
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3LoanPage.missedCardKey), findsNothing);
+          expect(find.byKey(V3LoanView.missedCardKey), findsNothing);
           expect(find.text('15 OF 48 PAID', findRichText: true), findsOneWidget);
           expect(find.text('Missed'), findsNothing);
           expect(find.text('₹8,31,633', findRichText: true), findsOneWidget);
@@ -986,7 +622,7 @@ void main() {
           await tester.tap(find.text('Undo'));
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3LoanPage.missedCardKey), findsOneWidget);
+          expect(find.byKey(V3LoanView.missedCardKey), findsOneWidget);
           expect(find.text('14 OF 48 PAID', findRichText: true), findsOneWidget);
           expect(find.text('Missed'), findsOneWidget);
         });
@@ -1046,9 +682,9 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: const V3ToastHost(
+                home: V3ToastHost(
                   autoDismiss: false,
-                  child: V3LoanPage(subscriptionId: 'e_last_emi'),
+                  child: loanSheetHost('e_last_emi'),
                 ),
               ),
             ),
@@ -1057,10 +693,10 @@ void main() {
 
           expect(find.text('11 OF 12 PAID', findRichText: true), findsOneWidget);
           expect(find.text('Tomorrow', findRichText: true), findsOneWidget);
-          expect(find.byKey(V3LoanPage.editButtonKey), findsOneWidget);
+          expect(find.byKey(V3LoanView.editButtonKey), findsOneWidget);
 
           // Mark 12th EMI paid via "Paid already? Mark it paid" -> opens Did you pay sheet:
-          await tester.tap(find.byKey(V3LoanPage.markPaidEarlyLinkKey));
+          await tester.tap(find.byKey(V3LoanView.markPaidEarlyLinkKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 
@@ -1078,15 +714,15 @@ void main() {
           expect(closedText.style?.color, V3Colors.goodTextOnBg);
 
           // Read-only checks: Edit pill, Next EMI, Edit anytime, and Close it early are hidden!
-          expect(find.byKey(V3LoanPage.editButtonKey), findsNothing);
-          expect(find.byKey(V3LoanPage.nextEmiSectionKey), findsNothing);
+          expect(find.byKey(V3LoanView.editButtonKey), findsNothing);
+          expect(find.byKey(V3LoanView.nextEmiSectionKey), findsNothing);
           expect(find.text('Edit anytime'), findsNothing);
-          expect(find.byKey(V3LoanPage.closeEarlyLinkKey), findsNothing);
+          expect(find.byKey(V3LoanView.closeEarlyLinkKey), findsNothing);
           expect(find.text('Add'), findsNothing);
 
           // Tapping Lender row on closed loan does not open an editor sheet:
           await tester.tap(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.lender)),
+            find.byKey(V3LoanView.detailRowKey(V3LoanDetailRowId.lender)),
           );
           await tester.pumpAndSettle();
           expect(find.byKey(V3LoanTextFieldSheet.sheetKey), findsNothing);
@@ -1095,7 +731,7 @@ void main() {
           await tester.tap(find.text('Undo'));
           await tester.pumpAndSettle();
           expect(find.text('11 OF 12 PAID', findRichText: true), findsOneWidget);
-          expect(find.byKey(V3LoanPage.editButtonKey), findsOneWidget);
+          expect(find.byKey(V3LoanView.editButtonKey), findsOneWidget);
         });
       } finally {
         await tester.pump(const Duration(seconds: 4));
@@ -1117,9 +753,9 @@ void main() {
       expect(find.text('Closed · closed early'), findsOneWidget);
       final earlyText = tester.widget<Text>(find.text('Closed · closed early'));
       expect(earlyText.style?.color, V3Colors.goodTextOnBg);
-      expect(find.byKey(V3LoanPage.editButtonKey), findsNothing);
-      expect(find.byKey(V3LoanPage.nextEmiSectionKey), findsNothing);
-      expect(find.byKey(V3LoanPage.closeEarlyLinkKey), findsNothing);
+      expect(find.byKey(V3LoanView.editButtonKey), findsNothing);
+      expect(find.byKey(V3LoanView.nextEmiSectionKey), findsNothing);
+      expect(find.byKey(V3LoanView.closeEarlyLinkKey), findsNothing);
       expect(find.text('₹0', findRichText: true), findsOneWidget);
 
       // 2. Loan with no first EMI (`0` paid of `24`):
@@ -1131,7 +767,7 @@ void main() {
       );
       expect(find.text('0 OF 24 PAID', findRichText: true), findsOneWidget);
       expect(find.text('No EMIs paid yet.'), findsOneWidget);
-      expect(find.byKey(V3LoanPage.allEmisLinkKey), findsNothing);
+      expect(find.byKey(V3LoanView.allEmisLinkKey), findsNothing);
 
       // Legacy null `firstEmiMonth` with `6` paid of `18`:
       await _pumpLoanPage(
@@ -1218,20 +854,13 @@ void main() {
         );
 
         final interactiveKeys = <Key>[
-          V3LoanPage.backButtonKey,
-          V3LoanPage.editButtonKey,
-          V3LoanPage.missedMarkPaidButtonKey,
-          V3LoanPage.missedRemindTonightButtonKey,
-          V3LoanPage.markPaidEarlyLinkKey,
-          V3LoanPage.allEmisLinkKey,
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.lender),
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.paysFrom),
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.whoPays),
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.remindMe),
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.loanAccount),
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.loanAmount),
-          V3LoanPage.detailRowKey(V3LoanDetailRowId.interestRate),
-          V3LoanPage.closeEarlyLinkKey,
+          V3ItemSheet.closeKey,
+          V3LoanView.editButtonKey,
+          V3LoanView.missedMarkPaidButtonKey,
+          V3LoanView.missedRemindTonightButtonKey,
+          V3LoanView.markPaidEarlyLinkKey,
+          V3LoanView.allEmisLinkKey,
+          V3LoanView.closeEarlyLinkKey,
         ];
 
         for (final key in interactiveKeys) {
@@ -1248,7 +877,7 @@ void main() {
           );
         }
 
-        var rootNode = tester.getSemantics(find.byKey(V3LoanPage.pageKey));
+        var rootNode = tester.getSemantics(find.byKey(V3LoanView.pageKey));
         while (rootNode.parent != null) {
           rootNode = rootNode.parent!;
         }
@@ -1267,25 +896,23 @@ void main() {
         int indexMatching(String substring) =>
             labels.indexWhere((l) => l.contains(substring));
 
-        final backIdx = indexMatching('Back');
+        // V3.14d: the sheet's pencil and close come first; no nav bar.
         final editIdx = indexMatching('Edit');
+        final backIdx = labels.indexOf('Close');
         final missedIdx = indexMatching('Missed ₹25,201 for October');
         final heroIdx = indexMatching('Every month ₹25,201');
         final nextEmiIdx = indexMatching('Wed 25 Nov');
         final paidRowIdx = indexMatching('25 Sep, Paid');
         final detailsIdx = indexMatching('Lender, Cred');
         final closeEarlyIdx = indexMatching('Close it early');
-        final navIdx = indexMatching('Money');
-
-        expect(backIdx, greaterThanOrEqualTo(0));
-        expect(editIdx, greaterThan(backIdx));
-        expect(missedIdx, greaterThan(editIdx));
+        expect(editIdx, greaterThanOrEqualTo(0));
+        expect(backIdx, greaterThan(editIdx));
+        expect(missedIdx, greaterThan(backIdx));
         expect(heroIdx, greaterThan(missedIdx));
         expect(nextEmiIdx, greaterThan(heroIdx));
         expect(paidRowIdx, greaterThan(nextEmiIdx));
         expect(detailsIdx, greaterThan(paidRowIdx));
         expect(closeEarlyIdx, greaterThan(detailsIdx));
-        expect(navIdx, greaterThan(closeEarlyIdx));
       } finally {
         handle.dispose();
       }

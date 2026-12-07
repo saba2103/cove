@@ -42,6 +42,13 @@ const Set<String> kItemSheetSurfaceIds = {
   'v3_spend_category_detail_page',
   'v3_spend_detail_page',
   'v3_spend_detail_with_card',
+  // V3.14d: loans are tall item sheets.
+  'v3_loan_page_wedding_by_you',
+  'v3_loan_page_iphone_card_emi',
+  'v3_loan_page_car_auto_debit',
+  'v3_loan_page_wedding_missed',
+  'v3_loan_page_iphone_linked_card',
+  'v3_loan_page_personal_linked_bank',
 };
 
 /// The pages of the scrolled goldens.

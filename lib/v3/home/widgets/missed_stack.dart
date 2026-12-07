@@ -10,8 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/shape/cove_shape.dart';
 import '../../../core/utils/cove_currency_formatter.dart';
 import '../../add/v3_inline_mono_text.dart';
-import '../../bills/v3_bills_page.dart';
-import '../../loans/v3_loan_page.dart';
+import '../../bills/v3_bill_item_sheet.dart';
+import '../../loans/v3_loan_view.dart';
 import '../../savings/v3_did_you_put_it_in_sheet.dart';
 import '../../savings/v3_goal_page.dart';
 import '../../savings/v3_savings_page.dart';
@@ -423,21 +423,21 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
       return;
     }
     switch (item.kind) {
+      // V3.14d (PROPOSED 1): a missed bill or EMI opens its sheet over Home.
       case V3MissedStackKind.bill:
         unawaited(
-          V3BillsPage.push(
+          V3BillItem.open(
             context,
-            hasBottomNav: false,
-            focusSubscriptionId: item.subscription!.id,
+            item.subscription!.id,
+            fallback: item.subscription,
           ),
         );
       case V3MissedStackKind.emi:
         unawaited(
-          V3LoanPage.push(
+          V3LoanItem.open(
             context,
-            subscriptionId: item.subscription!.id,
-            fallbackSubscription: item.subscription,
-            hasBottomNav: false,
+            item.subscription!.id,
+            fallback: item.subscription,
           ),
         );
       case V3MissedStackKind.saving:

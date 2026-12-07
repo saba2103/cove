@@ -27,7 +27,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_all_loans_page.dart';
-import 'v3_loan_page.dart';
+import 'v3_loan_view.dart';
 import 'v3_loan_sheet.dart';
 
 /// Cove v3 Loans overview and Day-one Loans page (`V3.4e`; Figma `486:16857`
@@ -301,13 +301,10 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
       widget.onOpenLoan!(loan);
       return;
     }
-    await V3LoanPage.push(
+    await V3LoanItem.open(
       context,
-      subscriptionId: loan.subscription.id,
-      fallbackSubscription: loan.subscription,
-      hasBottomNav: widget.hasBottomNav,
-      isDebugBuildOverride: widget.isDebugBuildOverride,
-      onSelectNavPlace: widget.onSelectNavPlace,
+      loan.subscription.id,
+      fallback: loan.subscription,
     );
   }
 

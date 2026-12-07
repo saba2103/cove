@@ -1192,6 +1192,11 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
   final V3ToastHostState? toastHost;
   final ValueChanged<bool>? onClose;
 
+  /// Set when Edit salary lives inside the income's item sheet (V3.14d):
+  /// the shell, the big title and the bottom Save go; the bar's Save saves
+  /// and lands on the view.
+  final V3ItemForm? form;
+
   /// Called after `"Save changes"` with the raise card's switch on, with the
   /// SIP draft (half the raise); [show] opens the SIP sheet with it once this
   /// sheet has closed (`V3.6i`).
@@ -1206,6 +1211,7 @@ class V3EditSalarySheet extends ConsumerStatefulWidget {
     this.toastHost,
     this.onClose,
     this.onSaveHalf,
+    this.form,
   });
 
   static Future<bool> show({
@@ -1521,7 +1527,16 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
     return false;
   }
 
-  void _closeSheet([bool changed = false]) {
+  void _closeSheet([bool changed = false, bool saved = false]) {
+    final form = widget.form;
+    if (form != null) {
+      if (saved) {
+        form.saved();
+      } else {
+        form.closeSheet();
+      }
+      return;
+    }
     if (widget.onClose != null) {
       widget.onClose!(changed);
     } else {
@@ -1716,12 +1731,12 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
               );
 
       if (!mounted) return;
-      final toastMsg = amountChanged
+      final toastMsg = amountChanged && widget.form == null
           ? 'From ${formatIncomeDayMon(effectiveFromDate, referenceYear: today.year)}: ₹${formatCoveAmount(amt)} a month'
           : 'Saved changes';
       showV3IncomeToast(
         context: widget.hostContext ?? context,
-        toastHost: widget.toastHost,
+        toastHost: widget.form?.toastHost ?? widget.toastHost,
         message: toastMsg,
         onUndo: () => unawaited(result.undo()),
       );
@@ -1732,7 +1747,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
                   startsOn: effectiveFromDate,
                 )
               : null;
-      _closeSheet(true);
+      _closeSheet(true, true);
       if (saveHalfDraft != null) {
         final host = widget.hostContext;
         if (widget.onSaveHalf != null) {
@@ -1887,14 +1902,18 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
       referenceYear: today.year,
     );
 
-    return V3IncomeSheetShell(
-      key: V3EditSalarySheet.sheetKey,
-      hasUnsavedInput: hasUnsavedChanges,
-      onCloseConfirmed: () => _closeSheet(false),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final embedded = widget.form;
+    final canSave = _canSave && hiddenLine == null && !_startAfterStop;
+    if (embedded != null) {
+      embedded.isChanged = () => hasUnsavedChanges;
+      embedded.setSave(canSave ? _handleSaveChanges : null);
+    }
+
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (embedded == null) ...[
           const SizedBox(height: V3Space.xs),
           Semantics(
             header: true,
@@ -1905,334 +1924,362 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             ),
           ),
           const SizedBox(height: V3Space.sheetTopPadding),
-          Text(
-            'A raise or a new job? Change it here.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xl),
-          V3IncomeUnderlineTextField(
-            fieldKey: V3EditSalarySheet.nameInputKey,
-            capsLabel: 'NAME',
-            semanticLabel: 'Income name',
-            hintText: _category,
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
+        ],
+        Text(
+          // V3.14d: change 27's line under the Cancel · Edit salary · Save
+          // bar (the frame 692:14232 still has the older line).
+          embedded != null
+              ? 'Changes count from today. Past months stay.'
+              : 'A raise or a new job? Change it here.',
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xl),
+        V3IncomeUnderlineTextField(
+          fieldKey: V3EditSalarySheet.nameInputKey,
+          capsLabel: 'NAME',
+          semanticLabel: 'Income name',
+          hintText: _category,
+          controller: _nameController,
+          focusNode: _nameFocusNode,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.md),
+        V3IncomeCategoryChips(
+          categories: categories,
+          selectedCategory: _category,
+          onSelectCategory: (cat) => setState(() => _category = cat),
+          onAddCustomCategory: _handleAddCustomCategory,
+          onCustomDraftChanged: (draft) {
+            if (_customCategoryTyping != draft) {
+              setState(() => _customCategoryTyping = draft);
+            }
+          },
+        ),
+        const SizedBox(height: V3Space.md),
+        V3IncomeUnderlineTextField(
+          fieldKey: V3EditSalarySheet.fromInputKey,
+          capsLabel: 'FROM',
+          semanticLabel: 'From',
+          hintText: 'Employer',
+          controller: _fromController,
+          focusNode: _fromFocusNode,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.xl),
+        V3IncomeAmountField(
+          fieldKey: V3EditSalarySheet.amountInputKey,
+          capsLabel: 'EVERY MONTH',
+          semanticLabel: 'Every month amount',
+          controller: _amountController,
+          focusNode: _amountFocusNode,
+          largeFigure: false,
+          onChanged: (_) => setState(() {}),
+        ),
+        // Goals are read only once the pay goes up.
+        if (moneyAmountInPaise(_raise) > 0 &&
+            _showRaiseCard(ref.watch(v3HasSavingsGoalsProvider))) ...[
           const SizedBox(height: V3Space.md),
-          V3IncomeCategoryChips(
-            categories: categories,
-            selectedCategory: _category,
-            onSelectCategory: (cat) => setState(() => _category = cat),
-            onAddCustomCategory: _handleAddCustomCategory,
-            onCustomDraftChanged: (draft) {
-              if (_customCategoryTyping != draft) {
-                setState(() => _customCategoryTyping = draft);
-              }
-            },
+          V3IncomeRaiseCard(
+            raise: _raise,
+            startsOn: _effectiveNewAmountFrom(today),
+            referenceYear: today.year,
+            saveHalf: _saveHalf,
+            onToggle: () => setState(() => _saveHalf = !_saveHalf),
           ),
-          const SizedBox(height: V3Space.md),
-          V3IncomeUnderlineTextField(
-            fieldKey: V3EditSalarySheet.fromInputKey,
-            capsLabel: 'FROM',
-            semanticLabel: 'From',
-            hintText: 'Employer',
-            controller: _fromController,
-            focusNode: _fromFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: V3Space.xl),
-          V3IncomeAmountField(
-            fieldKey: V3EditSalarySheet.amountInputKey,
-            capsLabel: 'EVERY MONTH',
-            semanticLabel: 'Every month amount',
-            controller: _amountController,
-            focusNode: _amountFocusNode,
-            largeFigure: false,
-            onChanged: (_) => setState(() {}),
-          ),
-          // Goals are read only once the pay goes up.
-          if (moneyAmountInPaise(_raise) > 0 &&
-              _showRaiseCard(ref.watch(v3HasSavingsGoalsProvider))) ...[
-            const SizedBox(height: V3Space.md),
-            V3IncomeRaiseCard(
-              raise: _raise,
-              startsOn: _effectiveNewAmountFrom(today),
-              referenceYear: today.year,
-              saveHalf: _saveHalf,
-              onToggle: () => setState(() => _saveHalf = !_saveHalf),
-            ),
-          ],
-          const SizedBox(height: V3Space.sm),
-          V3IncomeActionRow(
-            rowKey: V3EditSalarySheet.comesInOnRowKey,
-            label: 'Comes in on',
-            valueText: formatIncomeComesInOnLabel(_dayOfMonth),
-            onTap: () => _openDayOfMonthPicker(today),
-          ),
-          if (hiddenLine != null) ...[
-            const SizedBox(height: V3Space.xs),
-            // NO-FRAME: Edit salary, the line that says an edit would hide a
-            // month (V3.11b, PROPOSED wording for Ancy). Save stays off.
-            V3InlineMonoText(
-              key: V3EditSalarySheet.hiddenMonthsLineKey,
-              text: hiddenLine,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
-              monoStyle: V3Text.monoSmall.copyWith(color: V3Colors.burnt),
-            ),
-          ],
-          const SizedBox(height: V3Space.md),
-          V3IncomePaidForRow(
-            value: _paidFor,
-            payday: computeNextPaydayOnOrAfterToday(
-              today: today,
-              dayOfMonth: _dayOfMonth,
-            ),
-            onChanged: (v) => setState(() => _paidFor = v),
-          ),
-          const SizedBox(height: V3Space.md),
-          Text(
-            'HOW IT’S MARKED',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
+        ],
+        const SizedBox(height: V3Space.sm),
+        V3IncomeActionRow(
+          rowKey: V3EditSalarySheet.comesInOnRowKey,
+          label: 'Comes in on',
+          valueText: formatIncomeComesInOnLabel(_dayOfMonth),
+          onTap: () => _openDayOfMonthPicker(today),
+        ),
+        if (hiddenLine != null) ...[
           const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              V3Chip(
-                key: V3EditSalarySheet.markedAutoChipKey,
-                label: 'Auto, on the day',
-                selected: _markedHow == IncomeMarkedHow.auto,
-                onSelected: (_) =>
-                    setState(() => _markedHow = IncomeMarkedHow.auto),
-              ),
-              V3Chip(
-                key: V3EditSalarySheet.markedManualChipKey,
-                label: 'I’ll tick it',
-                selected: _markedHow == IncomeMarkedHow.manual,
-                onSelected: (_) =>
-                    setState(() => _markedHow = IncomeMarkedHow.manual),
-              ),
-            ],
-          ),
-          const SizedBox(height: V3Space.md),
-          V3AccountChips(
-            key: V3EditSalarySheet.accountChipsKey,
-            place: AccountChipPlace.income,
-            selectedAccountId: _accountRef,
-            toastHost: widget.toastHost,
-            onSelected: (nextAccountId) {
-              setState(() => _accountRef = nextAccountId);
-            },
-          ),
-          if (_accountRef != null && widget.initialRawAmountOverride == null)
-            Builder(
-              builder: (rowContext) {
-                final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
-                if (acc == null) return const SizedBox.shrink();
-                final accLabel = formatAccountDisplayLabel(
-                  nickname: acc.nickname,
-                  last4: acc.last4,
-                );
-                return Padding(
-                  padding: const EdgeInsets.only(top: V3Space.gridGap),
-                  child: V3IncomeActionRow(
-                    rowKey: V3EditSalarySheet.openLinkedAccountRowKey,
-                    label: 'Goes into',
-                    valueText: accLabel,
-                    showTopBorder: true,
-                    onTap: () {
-                      final rootContext =
-                          widget.hostContext ?? Navigator.of(rowContext).context;
-                      final targetId = acc.id;
-                      if (widget.onClose != null) {
-                        widget.onClose!(false);
-                      } else if (Navigator.of(rowContext).canPop()) {
-                        Navigator.of(rowContext).pop(false);
-                      }
-                      if (rootContext.mounted) {
-                        unawaited(
-                          openAccountPage(
-                            rootContext,
-                            targetId,
-                            fallbackKind: AccountKind.bank,
-                            fallbackAccount: acc,
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                );
-              },
-            ),
-          const SizedBox(height: V3Space.gridGap),
-          V3IncomeActionRow(
-            rowKey: V3EditSalarySheet.whoseRowKey,
-            label: 'Whose',
-            valueText: whoseDisplay,
-            showTopBorder: true,
-            expanded: _whoseExpanded,
-            onTap: () {
-              FocusManager.instance.primaryFocus?.unfocus();
-              setState(() => _whoseExpanded = !_whoseExpanded);
-            },
-          ),
-          if (_whoseExpanded)
-            Padding(
-              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
-              child: Wrap(
-                spacing: V3Space.sm,
-                runSpacing: 0.0,
-                children: [
-                  V3Chip(
-                    key: V3EditSalarySheet.whoseChipKey(V3IncomeWhose.you),
-                    label: 'You',
-                    selected: effectiveWhose == V3IncomeWhose.you,
-                    onSelected: (_) => setState(() {
-                      _whoseOverride = V3IncomeWhose.you;
-                      _whoseExpanded = false;
-                    }),
-                  ),
-                  V3Chip(
-                    key: V3EditSalarySheet.whoseChipKey(V3IncomeWhose.partner),
-                    label: identity.otherPersonName,
-                    selected: effectiveWhose == V3IncomeWhose.partner,
-                    onSelected: (_) => setState(() {
-                      _whoseOverride = V3IncomeWhose.partner;
-                      _whoseExpanded = false;
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          V3IncomeActionRow(
-            rowKey: V3EditSalarySheet.startsRowKey,
-            label: 'Starts',
-            valueText: formatIncomeShortWeekdayDate(
-              _effectiveStartsOn(today),
-              referenceYear: today.year,
-            ),
-            showTopBorder: true,
-            onTap: () => _openStartsPicker(today),
-          ),
-          if (startLine != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
-              // NO-FRAME: Edit salary, the line under "Starts" that says which
-              // months a new start date changes (V3.11c, PROPOSED wording for
-              // Ancy). Burnt when the start is after the stop (Save off).
-              child: V3InlineMonoText(
-                key: V3EditSalarySheet.startChangeLineKey,
-                text: startLine,
-                proseStyle: V3Text.small.copyWith(
-                  color: _startAfterStop ? V3Colors.burnt : V3Colors.graphite,
-                ),
-                monoStyle: V3Text.monoSmall.copyWith(
-                  color: _startAfterStop ? V3Colors.burnt : V3Colors.graphite,
-                ),
-              ),
-            ),
-          V3IncomeActionRow(
-            rowKey: V3EditSalarySheet.newAmountFromRowKey,
-            label: 'New amount from',
-            valueText: formatIncomeNewAmountFromLabel(
-              selectedDate: effectiveNewFrom,
-              defaultNextPayday: defaultNextPayday,
-              referenceYear: today.year,
-            ),
-            showTopBorder: true,
-            onTap: () => _openNewAmountFromPicker(today),
-          ),
-          V3IncomeActionRow(
-            rowKey: V3EditSalarySheet.visibilityRowKey,
-            label: '${identity.otherPersonName} sees',
-            valueText: visibilityDisplay,
-            showTopBorder: true,
-            expanded: _visibilityExpanded,
-            onTap: () {
-              FocusManager.instance.primaryFocus?.unfocus();
-              setState(() => _visibilityExpanded = !_visibilityExpanded);
-            },
-          ),
-          if (_visibilityExpanded)
-            Padding(
-              padding: const EdgeInsets.only(bottom: V3Space.gridGap),
-              child: Wrap(
-                spacing: V3Space.sm,
-                runSpacing: 0.0,
-                children: [
-                  V3Chip(
-                    key: V3EditSalarySheet.visibilityChipKey(
-                      IncomeVisibility.amount,
-                    ),
-                    label: 'The amount',
-                    selected: _visibility == IncomeVisibility.amount,
-                    onSelected: (_) => setState(() {
-                      _visibility = IncomeVisibility.amount;
-                      _visibilityExpanded = false;
-                    }),
-                  ),
-                  V3Chip(
-                    key: V3EditSalarySheet.visibilityChipKey(
-                      IncomeVisibility.total,
-                    ),
-                    label: 'Only the total',
-                    selected: _visibility == IncomeVisibility.total,
-                    onSelected: (_) => setState(() {
-                      _visibility = IncomeVisibility.total;
-                      _visibilityExpanded = false;
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: V3Space.navPadding),
+          // NO-FRAME: Edit salary, the line that says an edit would hide a
+          // month (V3.11b, PROPOSED wording for Ancy). Save stays off.
           V3InlineMonoText(
-            key: V3EditSalarySheet.pastMonthsLineKey,
-            text: pastMonthsLine,
-            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoSmall.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
+            key: V3EditSalarySheet.hiddenMonthsLineKey,
+            text: hiddenLine,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
+            monoStyle: V3Text.monoSmall.copyWith(color: V3Colors.burnt),
+          ),
+        ],
+        const SizedBox(height: V3Space.md),
+        V3IncomePaidForRow(
+          value: _paidFor,
+          payday: computeNextPaydayOnOrAfterToday(
+            today: today,
+            dayOfMonth: _dayOfMonth,
+          ),
+          onChanged: (v) => setState(() => _paidFor = v),
+        ),
+        const SizedBox(height: V3Space.md),
+        Text(
+          'HOW IT’S MARKED',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            V3Chip(
+              key: V3EditSalarySheet.markedAutoChipKey,
+              label: 'Auto, on the day',
+              selected: _markedHow == IncomeMarkedHow.auto,
+              onSelected: (_) =>
+                  setState(() => _markedHow = IncomeMarkedHow.auto),
+            ),
+            V3Chip(
+              key: V3EditSalarySheet.markedManualChipKey,
+              label: 'I’ll tick it',
+              selected: _markedHow == IncomeMarkedHow.manual,
+              onSelected: (_) =>
+                  setState(() => _markedHow = IncomeMarkedHow.manual),
+            ),
+          ],
+        ),
+        const SizedBox(height: V3Space.md),
+        V3AccountChips(
+          key: V3EditSalarySheet.accountChipsKey,
+          place: AccountChipPlace.income,
+          selectedAccountId: _accountRef,
+          toastHost: widget.toastHost,
+          onSelected: (nextAccountId) {
+            setState(() => _accountRef = nextAccountId);
+          },
+        ),
+        if (_accountRef != null && widget.initialRawAmountOverride == null)
+          Builder(
+            builder: (rowContext) {
+              final acc = ref.watch(v3RawAccountByIdProvider(_accountRef!));
+              if (acc == null) return const SizedBox.shrink();
+              final accLabel = formatAccountDisplayLabel(
+                nickname: acc.nickname,
+                last4: acc.last4,
+              );
+              return Padding(
+                padding: const EdgeInsets.only(top: V3Space.gridGap),
+                child: V3IncomeActionRow(
+                  rowKey: V3EditSalarySheet.openLinkedAccountRowKey,
+                  label: 'Goes into',
+                  valueText: accLabel,
+                  showTopBorder: true,
+                  onTap: () {
+                    final rootContext =
+                        widget.hostContext ?? Navigator.of(rowContext).context;
+                    final targetId = acc.id;
+                    if (widget.form != null) {
+                      widget.form!.closeSheet();
+                    } else if (widget.onClose != null) {
+                      widget.onClose!(false);
+                    } else if (Navigator.of(rowContext).canPop()) {
+                      Navigator.of(rowContext).pop(false);
+                    }
+                    if (rootContext.mounted) {
+                      unawaited(
+                        openAccountPage(
+                          rootContext,
+                          targetId,
+                          fallbackKind: AccountKind.bank,
+                          fallbackAccount: acc,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: V3Space.gridGap),
+        V3IncomeActionRow(
+          rowKey: V3EditSalarySheet.whoseRowKey,
+          label: 'Whose',
+          valueText: whoseDisplay,
+          showTopBorder: true,
+          expanded: _whoseExpanded,
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            setState(() => _whoseExpanded = !_whoseExpanded);
+          },
+        ),
+        if (_whoseExpanded)
+          Padding(
+            padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+            child: Wrap(
+              spacing: V3Space.sm,
+              runSpacing: 0.0,
+              children: [
+                V3Chip(
+                  key: V3EditSalarySheet.whoseChipKey(V3IncomeWhose.you),
+                  label: 'You',
+                  selected: effectiveWhose == V3IncomeWhose.you,
+                  onSelected: (_) => setState(() {
+                    _whoseOverride = V3IncomeWhose.you;
+                    _whoseExpanded = false;
+                  }),
+                ),
+                V3Chip(
+                  key: V3EditSalarySheet.whoseChipKey(V3IncomeWhose.partner),
+                  label: identity.otherPersonName,
+                  selected: effectiveWhose == V3IncomeWhose.partner,
+                  onSelected: (_) => setState(() {
+                    _whoseOverride = V3IncomeWhose.partner;
+                    _whoseExpanded = false;
+                  }),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: V3Space.pickerSectionTop),
-          Text(
-            'OPTIONAL',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        V3IncomeActionRow(
+          rowKey: V3EditSalarySheet.startsRowKey,
+          label: 'Starts',
+          valueText: formatIncomeShortWeekdayDate(
+            _effectiveStartsOn(today),
+            referenceYear: today.year,
           ),
-          const SizedBox(height: V3Space.xxs),
-          V3IncomeActionRow(
-            rowKey: V3EditSalarySheet.noteRowKey,
-            label: 'Note',
-            valueText: _noteDraft.trim().isNotEmpty ? _noteDraft.trim() : 'Add',
-            isPlaceholder: _noteDraft.trim().isEmpty,
-            onTap: _openNoteSheet,
+          showTopBorder: true,
+          onTap: () => _openStartsPicker(today),
+        ),
+        if (startLine != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+            // NO-FRAME: Edit salary, the line under "Starts" that says which
+            // months a new start date changes (V3.11c, PROPOSED wording for
+            // Ancy). Burnt when the start is after the stop (Save off).
+            child: V3InlineMonoText(
+              key: V3EditSalarySheet.startChangeLineKey,
+              text: startLine,
+              proseStyle: V3Text.small.copyWith(
+                color: _startAfterStop ? V3Colors.burnt : V3Colors.graphite,
+              ),
+              monoStyle: V3Text.monoSmall.copyWith(
+                color: _startAfterStop ? V3Colors.burnt : V3Colors.graphite,
+              ),
+            ),
           ),
-          const SizedBox(height: V3Space.xl),
+        V3IncomeActionRow(
+          rowKey: V3EditSalarySheet.newAmountFromRowKey,
+          label: 'New amount from',
+          valueText: formatIncomeNewAmountFromLabel(
+            selectedDate: effectiveNewFrom,
+            defaultNextPayday: defaultNextPayday,
+            referenceYear: today.year,
+          ),
+          showTopBorder: true,
+          onTap: () => _openNewAmountFromPicker(today),
+        ),
+        V3IncomeActionRow(
+          rowKey: V3EditSalarySheet.visibilityRowKey,
+          label: '${identity.otherPersonName} sees',
+          valueText: visibilityDisplay,
+          showTopBorder: true,
+          expanded: _visibilityExpanded,
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            setState(() => _visibilityExpanded = !_visibilityExpanded);
+          },
+        ),
+        if (_visibilityExpanded)
+          Padding(
+            padding: const EdgeInsets.only(bottom: V3Space.gridGap),
+            child: Wrap(
+              spacing: V3Space.sm,
+              runSpacing: 0.0,
+              children: [
+                V3Chip(
+                  key: V3EditSalarySheet.visibilityChipKey(
+                    IncomeVisibility.amount,
+                  ),
+                  label: 'The amount',
+                  selected: _visibility == IncomeVisibility.amount,
+                  onSelected: (_) => setState(() {
+                    _visibility = IncomeVisibility.amount;
+                    _visibilityExpanded = false;
+                  }),
+                ),
+                V3Chip(
+                  key: V3EditSalarySheet.visibilityChipKey(
+                    IncomeVisibility.total,
+                  ),
+                  label: 'Only the total',
+                  selected: _visibility == IncomeVisibility.total,
+                  onSelected: (_) => setState(() {
+                    _visibility = IncomeVisibility.total;
+                    _visibilityExpanded = false;
+                  }),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: V3Space.navPadding),
+        V3InlineMonoText(
+          key: V3EditSalarySheet.pastMonthsLineKey,
+          text: pastMonthsLine,
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoSmall.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
+        ),
+        const SizedBox(height: V3Space.pickerSectionTop),
+        Text(
+          'OPTIONAL',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xxs),
+        V3IncomeActionRow(
+          rowKey: V3EditSalarySheet.noteRowKey,
+          label: 'Note',
+          valueText: _noteDraft.trim().isNotEmpty ? _noteDraft.trim() : 'Add',
+          isPlaceholder: _noteDraft.trim().isEmpty,
+          onTap: _openNoteSheet,
+        ),
+        const SizedBox(height: V3Space.xl),
+        if (embedded == null) ...[
           V3Button.primary(
             key: V3EditSalarySheet.saveButtonKey,
             label: 'Save changes',
             expand: true,
-            onPressed: _canSave && hiddenLine == null && !_startAfterStop
-                ? _handleSaveChanges
-                : null,
+            onPressed: canSave ? _handleSaveChanges : null,
           ),
           const SizedBox(height: V3Space.sm),
-          V3IncomeDangerTextButton(
-            buttonKey: V3EditSalarySheet.stopButtonKey,
-            label: 'Stop this salary',
-            onPressed: _saving ? null : _handleStopSalary,
-          ),
-          // V3.11c (finding 20): styled like the one-time sheet's delete.
-          V3DeleteLink(
-            buttonKey: V3EditSalarySheet.deleteButtonKey,
-            label: 'Delete this ${incomeDeleteNoun(widget.income)}',
-            onPressed: _saving ? null : _handleDeleteSalary,
-          ),
         ],
-      ),
+        V3IncomeDangerTextButton(
+          buttonKey: V3EditSalarySheet.stopButtonKey,
+          label: 'Stop this salary',
+          onPressed: _saving ? null : _handleStopSalary,
+        ),
+        // V3.11c (finding 20): styled like the one-time sheet's delete.
+        V3DeleteLink(
+          buttonKey: V3EditSalarySheet.deleteButtonKey,
+          label: 'Delete this ${incomeDeleteNoun(widget.income)}',
+          onPressed: _saving ? null : _handleDeleteSalary,
+        ),
+      ],
+    );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3EditSalarySheet.sheetKey,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            V3Space.pageMargin,
+            0,
+            V3Space.pageMargin,
+            V3Space.pageMargin,
+          ),
+          child: column,
+        ),
+      );
+    }
+
+    return V3IncomeSheetShell(
+      key: V3EditSalarySheet.sheetKey,
+      hasUnsavedInput: hasUnsavedChanges,
+      onCloseConfirmed: () => _closeSheet(false),
+      child: column,
     );
   }
 }
@@ -2283,6 +2330,9 @@ class V3EditOneTimeIncomeSheet extends ConsumerStatefulWidget {
   final V3ToastHostState? toastHost;
   final ValueChanged<bool>? onClose;
 
+  /// Set when Edit income lives inside the income's item sheet (V3.14d).
+  final V3ItemForm? form;
+
   const V3EditOneTimeIncomeSheet({
     super.key,
     required this.income,
@@ -2290,6 +2340,7 @@ class V3EditOneTimeIncomeSheet extends ConsumerStatefulWidget {
     this.hostContext,
     this.toastHost,
     this.onClose,
+    this.form,
   });
 
   static Future<bool> show({
@@ -2380,7 +2431,16 @@ class _V3EditOneTimeIncomeSheetState
     return false;
   }
 
-  void _closeSheet([bool changed = false]) {
+  void _closeSheet([bool changed = false, bool saved = false]) {
+    final form = widget.form;
+    if (form != null) {
+      if (saved) {
+        form.saved();
+      } else {
+        form.closeSheet();
+      }
+      return;
+    }
     if (widget.onClose != null) {
       widget.onClose!(changed);
     } else {
@@ -2433,11 +2493,11 @@ class _V3EditOneTimeIncomeSheetState
       if (!mounted) return;
       showV3IncomeToast(
         context: widget.hostContext ?? context,
-        toastHost: widget.toastHost,
+        toastHost: widget.form?.toastHost ?? widget.toastHost,
         message: 'Saved changes',
         onUndo: () => unawaited(result.undo()),
       );
-      _closeSheet(true);
+      _closeSheet(true, true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -2508,15 +2568,14 @@ class _V3EditOneTimeIncomeSheetState
       }
     }
 
-    return V3IncomeSheetShell(
-      key: V3EditOneTimeIncomeSheet.sheetKey,
-      topTrailing: Text(
-        topMeta,
-        key: V3EditOneTimeIncomeSheet.topMetaKey,
-        style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-      ),
-      hasUnsavedInput: _hasUnsavedChanges,
-      onCloseConfirmed: () => _closeSheet(false),
+    final embedded = widget.form;
+    if (embedded != null) {
+      embedded.isChanged = () => _hasUnsavedChanges;
+      embedded.setSave(_canSave ? _handleSaveChanges : null);
+    }
+
+    // No-op wrapper: keeps the pre-V3.14d indent of these rows.
+    final column = KeyedSubtree(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2584,7 +2643,9 @@ class _V3EditOneTimeIncomeSheetState
                       final rootContext =
                           widget.hostContext ?? Navigator.of(rowContext).context;
                       final targetId = acc.id;
-                      if (widget.onClose != null) {
+                      if (widget.form != null) {
+                        widget.form!.closeSheet();
+                      } else if (widget.onClose != null) {
                         widget.onClose!(false);
                       } else if (Navigator.of(rowContext).canPop()) {
                         Navigator.of(rowContext).pop(false);
@@ -2625,13 +2686,15 @@ class _V3EditOneTimeIncomeSheetState
             ),
           ],
           const SizedBox(height: V3Space.xl),
-          V3Button.primary(
-            key: V3EditOneTimeIncomeSheet.saveButtonKey,
-            label: 'Save changes',
-            expand: true,
-            onPressed: _canSave ? _handleSaveChanges : null,
-          ),
-          const SizedBox(height: V3Space.sm),
+          if (embedded == null) ...[
+            V3Button.primary(
+              key: V3EditOneTimeIncomeSheet.saveButtonKey,
+              label: 'Save changes',
+              expand: true,
+              onPressed: _canSave ? _handleSaveChanges : null,
+            ),
+            const SizedBox(height: V3Space.sm),
+          ],
           V3DeleteLink(
             buttonKey: V3EditOneTimeIncomeSheet.deleteButtonKey,
             label: 'Delete this income',
@@ -2639,6 +2702,33 @@ class _V3EditOneTimeIncomeSheetState
           ),
         ],
       ),
+    );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3EditOneTimeIncomeSheet.sheetKey,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            V3Space.pageMargin,
+            0,
+            V3Space.pageMargin,
+            V3Space.pageMargin,
+          ),
+          child: column,
+        ),
+      );
+    }
+
+    return V3IncomeSheetShell(
+      key: V3EditOneTimeIncomeSheet.sheetKey,
+      topTrailing: Text(
+        topMeta,
+        key: V3EditOneTimeIncomeSheet.topMetaKey,
+        style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+      ),
+      hasUnsavedInput: _hasUnsavedChanges,
+      onCloseConfirmed: () => _closeSheet(false),
+      child: column,
     );
   }
 }

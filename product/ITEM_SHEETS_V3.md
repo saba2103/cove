@@ -28,3 +28,20 @@ An item opened from elsewhere opens its sheet over that page: Search, and the ca
 - **Category:** `V3SpendCategorySheet` replaces `V3SpendCategoryDetailPage` (tall, keys kept). It has no pencil yet; Edit category comes in V3.14g, which also restyles the hero card to the frame.
 - **Day sheet:** built on the item sheet: a close only, and spends swap in place.
 - **Mood day:** `V3MoodDaySheet` opens from the week dots, today included. Only today's own entry has a pencil. The form (NO-FRAME) is the check-in's fields, saved once on Save. Photo and voice stay on the Mood page.
+
+## Bills, subscriptions, income and loans (V3.14d)
+*8 Dec 2026. Frames: Bills `692:19967`, Edit bill `692:20082`, Laundry missed `692:20199`, Cook time bought `692:39607`, Edit bill with Buys time `692:33189`, New subscription `692:19681` / `692:19859`, Salary view `692:14909`, Edit salary `692:14232`, Edit one-time `692:14862`, Income `692:14603`, Delete income link `692:14328`, Loans `692:20558`, loan views `692:22609` / `692:22860` / `692:23088` / `692:25270`, Edit loan `692:23352`, Delete loan link `692:23481`, Mark 3 as closed `692:23716`, Did you pay it `692:25218`, Add a loan `692:25646`.*
+
+- **Bill and subscription** (`V3BillItem`, `v3_bill_item_sheet.dart`): a short view. It shows the name, the line ("Home · every month on the 7th. Paid by hand, then ticked."), the amount, the split, then the rows October / Paid from / Who pays / Remind me, and the TIME BOUGHT card when one exists.
+  - The pencil opens Edit bill or Edit subscription in the same sheet, with the subtitle "Changes count from the next one." The form ends with Stop this bill / Cancel this subscription above Delete this bill.
+  - A missed or due month shows "Mark as paid" beside Close in the view, never in the form.
+- **Income** (`V3IncomeItem`, `v3_income_item_sheet.dart`): a short view, opened by a tap on an income row. It shows the amount, whose it is and where it is from, then Goes into / Who earns it / Comes in.
+  - The pencil opens Edit salary ("Changes count from today. Past months stay.") or Edit income (one-time), with Delete this income at its end.
+- **Loan** (`V3LoanItem` / `V3LoanView`, `v3_loan_view.dart`): a tall view for every kind.
+  - **View:** header, hero, Next EMI, Paid, Details (read only, "Not added").
+  - **Action (stays in the view):** the missed card (Did you pay it? / Remind me tonight), Mark it paid early, All EMIs (page), Close it early (page), Reopen on a closed loan. A linked bank or card in Details still opens its page; it is a page, not an edit.
+  - The pencil opens Edit loan (the New loan form, filled in), with "Changes count from the next EMI." and Delete this loan at its end. The pencil hides on a closed loan (`V3ItemPage.editGate`).
+  - `V3LoanPage` and its back row are gone. Close early and All loans stay pages.
+- **PROPOSED 1 extended:** the missed stack on Home and a bill or loan notification now open the item's sheet over where you are, not the Bills page.
+- **`V3ItemPage.leading`**: the item's icon sits left of the top row in a view; the ‹ back row takes its place when stacked.
+- **`V3ViewRow`** (`v3_view_row.dart`): the shared read-only row (label left, value right, "Not added" when empty, left-aligned at large text).

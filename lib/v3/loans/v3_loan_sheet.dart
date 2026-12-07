@@ -391,6 +391,11 @@ class V3LoanSheet extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onAddCompleted;
   final ValueChanged<V3EditLoanAction>? onEditCompleted;
 
+  /// Set when Edit loan lives inside the loan's item sheet (V3.14d): the
+  /// shell, the big title, the kind label, Close it early (on the view) and
+  /// the bottom Save go; the bar's Save saves and lands on the view.
+  final V3ItemForm? form;
+
   const V3LoanSheet({
     super.key,
     this.initialLoanType = CommitmentLoanType.bank,
@@ -400,6 +405,7 @@ class V3LoanSheet extends ConsumerStatefulWidget {
     this.toastHost,
     this.onAddCompleted,
     this.onEditCompleted,
+    this.form,
   });
 
   bool get isEdit => existingSubscription != null;
@@ -1022,6 +1028,19 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
         );
 
         if (!mounted) return;
+        final form = widget.form;
+        if (form != null) {
+          // V3.14d: Save lands on the view with "Saved changes" (44).
+          final host = form.toastHost;
+          form.saved();
+          showV3LoanToast(
+            context: context,
+            toastHost: host,
+            message: 'Saved changes',
+            onUndo: () => unawaited(result.undo()),
+          );
+          return;
+        }
         final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
         widget.onEditCompleted?.call(V3EditLoanAction.saved);
         showV3LoanToast(
@@ -1149,6 +1168,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
       final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
       final toastText = formatLoanDeletedToastMessage(existing.name);
       widget.onEditCompleted?.call(V3EditLoanAction.deleted);
+      widget.form?.closeSheet();
       showV3LoanToast(
         context: mounted ? context : null,
         toastHost: host,
@@ -1697,15 +1717,23 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
                 ) !=
                 null);
 
-    return V3LoanSheetShell(
-      key: V3LoanSheet.sheetKey,
-      topTrailing: topTrailing,
-      hasUnsavedInput: _hasUnsavedInput,
-      onCloseConfirmed: _handleCloseConfirmed,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final embedded = widget.form;
+    final canSave = !_saving && validation.isValid;
+    void save() => _handleSave(
+          validation: validation,
+          currencyCode: household.currencyCode,
+          hasPartner: household.hasPartner,
+        );
+    if (embedded != null) {
+      embedded.isChanged = () => _hasUnsavedInput;
+      embedded.setSave(canSave ? save : null);
+    }
+
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (embedded == null) ...[
           Semantics(
             header: true,
             child: Text(
@@ -1717,392 +1745,413 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
             ),
           ),
           const SizedBox(height: V3Space.xs),
-          Text(
-            subtitleText,
-            key: V3LoanSheet.subtitleKey,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
+        ],
+        Text(
+          // Figma 692:23352: the line under the Cancel · Edit loan · Save
+          // bar (change 27).
+          embedded != null ? 'Changes count from the next EMI.' : subtitleText,
+          key: V3LoanSheet.subtitleKey,
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.lg),
 
-          // 1. NAME (`486:23450` & `486:21484`)
-          V3IncomeUnderlineTextField(
-            fieldKey: V3LoanSheet.nameInputKey,
-            capsLabel: 'NAME',
-            semanticLabel: 'Loan name',
-            hintText: loanNameHintForType(_loanType),
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: V3Space.md),
+        // 1. NAME (`486:23450` & `486:21484`)
+        V3IncomeUnderlineTextField(
+          fieldKey: V3LoanSheet.nameInputKey,
+          capsLabel: 'NAME',
+          semanticLabel: 'Loan name',
+          hintText: loanNameHintForType(_loanType),
+          controller: _nameController,
+          focusNode: _nameFocusNode,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.md),
 
-          // 2. EVERY MONTH (`486:23450`)
-          V3IncomeAmountField(
-            fieldKey: V3LoanSheet.amountInputKey,
-            capsLabel: 'EVERY MONTH',
-            semanticLabel: 'Monthly EMI amount',
-            controller: _amountController,
-            focusNode: _amountFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: V3Space.md),
+        // 2. EVERY MONTH (`486:23450`)
+        V3IncomeAmountField(
+          fieldKey: V3LoanSheet.amountInputKey,
+          capsLabel: 'EVERY MONTH',
+          semanticLabel: 'Monthly EMI amount',
+          controller: _amountController,
+          focusNode: _amountFocusNode,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.md),
 
-          // 3. TYPE (`Bank loan`, `Card EMI`, `Merchant EMI`)
-          _buildCapsLabel('TYPE'),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              for (final t in CommitmentLoanType.values)
-                V3Chip(
-                  key: V3LoanSheet.typeChipKey(t),
-                  label: formatLoanTypeSingular(t),
-                  selected: _loanType == t,
-                  onSelected: (_) => _selectLoanType(t),
-                ),
-            ],
-          ),
-          const SizedBox(height: V3Space.sm),
+        // 3. TYPE (`Bank loan`, `Card EMI`, `Merchant EMI`)
+        _buildCapsLabel('TYPE'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            for (final t in CommitmentLoanType.values)
+              V3Chip(
+                key: V3LoanSheet.typeChipKey(t),
+                label: formatLoanTypeSingular(t),
+                selected: _loanType == t,
+                onSelected: (_) => _selectLoanType(t),
+              ),
+          ],
+        ),
+        const SizedBox(height: V3Space.sm),
 
-          // 4. LENDER (`SBI` / `HDFC card` / `Bajaj Finserv`)
-          V3IncomeUnderlineTextField(
-            fieldKey: V3LoanSheet.lenderInputKey,
-            capsLabel: 'LENDER',
-            semanticLabel: 'Lender',
-            hintText: loanLenderHintForType(_loanType),
-            controller: _lenderController,
-            focusNode: _lenderFocusNode,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: V3Space.xs),
+        // 4. LENDER (`SBI` / `HDFC card` / `Bajaj Finserv`)
+        V3IncomeUnderlineTextField(
+          fieldKey: V3LoanSheet.lenderInputKey,
+          capsLabel: 'LENDER',
+          semanticLabel: 'Lender',
+          hintText: loanLenderHintForType(_loanType),
+          controller: _lenderController,
+          focusNode: _lenderFocusNode,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: V3Space.xs),
 
-          // 5. Due on (`10th of every month` / `Last day of every month`)
-          V3IncomeActionRow(
-            rowKey: V3LoanSheet.dueOnRowKey,
-            label: 'Due on',
-            valueText: formatLoanDueOnEveryMonthValue(
-              dueDay: _dueDay,
-              lastDay: _lastDay,
+        // 5. Due on (`10th of every month` / `Last day of every month`)
+        V3IncomeActionRow(
+          rowKey: V3LoanSheet.dueOnRowKey,
+          label: 'Due on',
+          valueText: formatLoanDueOnEveryMonthValue(
+            dueDay: _dueDay,
+            lastDay: _lastDay,
+          ),
+          onTap: () => _openDueOnPicker(today),
+        ),
+        Container(height: V3Size.hairline, color: V3Colors.line),
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 6. HOW IT'S PAID (`Auto-debit` / `I pay it`; Card EMI is always `I pay it`)
+        _buildCapsLabel('HOW IT’S PAID'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            V3Chip(
+              key: V3LoanSheet.howAutoDebitChipKey,
+              label: 'Auto-debit',
+              selected: !isCardEmi && _markedHow == CommitmentMarkedHow.auto,
+              onSelected: isCardEmi
+                  ? null
+                  : (_) => setState(
+                        () => _markedHow = CommitmentMarkedHow.auto,
+                      ),
             ),
-            onTap: () => _openDueOnPicker(today),
-          ),
-          Container(height: V3Size.hairline, color: V3Colors.line),
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 6. HOW IT'S PAID (`Auto-debit` / `I pay it`; Card EMI is always `I pay it`)
-          _buildCapsLabel('HOW IT’S PAID'),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              V3Chip(
-                key: V3LoanSheet.howAutoDebitChipKey,
-                label: 'Auto-debit',
-                selected: !isCardEmi && _markedHow == CommitmentMarkedHow.auto,
-                onSelected: isCardEmi
-                    ? null
-                    : (_) => setState(
-                          () => _markedHow = CommitmentMarkedHow.auto,
-                        ),
-              ),
-              V3Chip(
-                key: V3LoanSheet.howManualChipKey,
-                label: 'I pay it',
-                selected:
-                    isCardEmi || _markedHow == CommitmentMarkedHow.manual,
-                onSelected: (_) => setState(
-                  () => _markedHow = CommitmentMarkedHow.manual,
-                ),
-              ),
-            ],
-          ),
-          if (cardEmiStyleLine != null) ...[
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3LoanSheet.cardEmiHowNoteKey,
-              text: cardEmiStyleLine,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.small.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: V3Colors.graphite,
+            V3Chip(
+              key: V3LoanSheet.howManualChipKey,
+              label: 'I pay it',
+              selected:
+                  isCardEmi || _markedHow == CommitmentMarkedHow.manual,
+              onSelected: (_) => setState(
+                () => _markedHow = CommitmentMarkedHow.manual,
               ),
             ),
           ],
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 6b. PAID FROM (banks for bank/merchant loans) or CARD (cards for Card EMI)
-          V3AccountChips(
-            key: V3LoanSheet.accountChipsKey,
-            place: isCardEmi
-                ? AccountChipPlace.cardEmi
-                : AccountChipPlace.bankLoan,
-            selectedAccountId: _accountRef,
-            toastHost: widget.toastHost,
-            onSelected: (nextAccountId) {
-              setState(() => _accountRef = nextAccountId);
-            },
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 7. WHO PAYS (`You` / `Ancy` / `Both`; `You` when solo)
-          _buildCapsLabel('WHO PAYS'),
+        ),
+        if (cardEmiStyleLine != null) ...[
           const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
+          V3InlineMonoText(
+            key: V3LoanSheet.cardEmiHowNoteKey,
+            text: cardEmiStyleLine,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.small.copyWith(
+              fontFamily: V3Text.monoFamily,
+              fontWeight: FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: V3Colors.graphite,
+            ),
+          ),
+        ],
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 6b. PAID FROM (banks for bank/merchant loans) or CARD (cards for Card EMI)
+        V3AccountChips(
+          key: V3LoanSheet.accountChipsKey,
+          place: isCardEmi
+              ? AccountChipPlace.cardEmi
+              : AccountChipPlace.bankLoan,
+          selectedAccountId: _accountRef,
+          toastHost: widget.toastHost,
+          onSelected: (nextAccountId) {
+            setState(() => _accountRef = nextAccountId);
+          },
+        ),
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 7. WHO PAYS (`You` / `Ancy` / `Both`; `You` when solo)
+        _buildCapsLabel('WHO PAYS'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            V3Chip(
+              key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.you),
+              label: 'You',
+              selected:
+                  !household.hasPartner || _whoPays == CommitmentWhoPays.you,
+              onSelected: (_) =>
+                  setState(() => _whoPays = CommitmentWhoPays.you),
+            ),
+            if (household.hasPartner) ...[
               V3Chip(
-                key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.you),
-                label: 'You',
-                selected:
-                    !household.hasPartner || _whoPays == CommitmentWhoPays.you,
+                key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.ancy),
+                label: household.partnerName,
+                selected: _whoPays == CommitmentWhoPays.ancy,
                 onSelected: (_) =>
-                    setState(() => _whoPays = CommitmentWhoPays.you),
+                    setState(() => _whoPays = CommitmentWhoPays.ancy),
               ),
-              if (household.hasPartner) ...[
-                V3Chip(
-                  key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.ancy),
-                  label: household.partnerName,
-                  selected: _whoPays == CommitmentWhoPays.ancy,
-                  onSelected: (_) =>
-                      setState(() => _whoPays = CommitmentWhoPays.ancy),
-                ),
-                V3Chip(
-                  key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.both),
-                  label: 'Both',
-                  selected: _whoPays == CommitmentWhoPays.both,
-                  onSelected: (_) =>
-                      setState(() => _whoPays = CommitmentWhoPays.both),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: V3Space.xs),
-
-          // 8. Remind me (`2 days before`, `0..7` days)
-          V3IncomeActionRow(
-            rowKey: V3LoanSheet.remindMeRowKey,
-            label: 'Remind me',
-            valueText: formatBillRemindMeLabel(_remindDaysBefore),
-            showTopBorder: true,
-            onTap: _openRemindMePicker,
-          ),
-          Container(height: V3Size.hairline, color: V3Colors.line),
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 9. TENURE (`12, 24, 36, 48, 60 months`, `Other`)
-          _buildCapsLabel('TENURE'),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              for (final m in kV3LoanTenurePresets)
-                V3Chip(
-                  key: V3LoanSheet.tenureChipKey(m),
-                  label: '$m months',
-                  monoFigures: true,
-                  selected: !_isCustomTenure && _presetTenure == m,
-                  onSelected: (_) {
-                    setState(() {
-                      _isCustomTenure = false;
-                      _presetTenure = m;
-                      if (!_isCustomPaid && _presetPaid > m) {
-                        _presetPaid = 0;
-                      }
-                      _reconcileSchedule(today);
-                    });
-                  },
-                ),
               V3Chip(
-                key: V3LoanSheet.tenureOtherChipKey,
-                label: 'Other',
-                selected: _isCustomTenure,
+                key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.both),
+                label: 'Both',
+                selected: _whoPays == CommitmentWhoPays.both,
+                onSelected: (_) =>
+                    setState(() => _whoPays = CommitmentWhoPays.both),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: V3Space.xs),
+
+        // 8. Remind me (`2 days before`, `0..7` days)
+        V3IncomeActionRow(
+          rowKey: V3LoanSheet.remindMeRowKey,
+          label: 'Remind me',
+          valueText: formatBillRemindMeLabel(_remindDaysBefore),
+          showTopBorder: true,
+          onTap: _openRemindMePicker,
+        ),
+        Container(height: V3Size.hairline, color: V3Colors.line),
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 9. TENURE (`12, 24, 36, 48, 60 months`, `Other`)
+        _buildCapsLabel('TENURE'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            for (final m in kV3LoanTenurePresets)
+              V3Chip(
+                key: V3LoanSheet.tenureChipKey(m),
+                label: '$m months',
+                monoFigures: true,
+                selected: !_isCustomTenure && _presetTenure == m,
                 onSelected: (_) {
                   setState(() {
-                    _isCustomTenure = true;
-                    if (_customTenureController.text.trim().isEmpty) {
-                      _customTenureController.text = '$_presetTenure';
+                    _isCustomTenure = false;
+                    _presetTenure = m;
+                    if (!_isCustomPaid && _presetPaid > m) {
+                      _presetPaid = 0;
                     }
                     _reconcileSchedule(today);
                   });
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _customTenureFocusNode.requestFocus();
-                  });
                 },
               ),
-            ],
-          ),
-          if (_isCustomTenure) ...[
-            const SizedBox(height: V3Space.xs),
-            _buildInlineNumericEditor(
-              inputKey: V3LoanSheet.tenureCustomInputKey,
-              controller: _customTenureController,
-              focusNode: _customTenureFocusNode,
-              semanticLabel: 'Custom tenure in months',
-              hintText: '18',
-              suffixText: 'months',
-              hasError: validation.tenureError != null,
-              onChanged: (_) {
-                setState(() => _reconcileSchedule(today));
-              },
-            ),
-          ],
-          if (validation.tenureError != null) ...[
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3LoanSheet.tenureErrorKey,
-              text: validation.tenureError!,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
-              monoStyle: V3Text.small.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                color: V3Colors.burnt,
-              ),
-            ),
-          ],
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 10. EMIS ALREADY PAID (`0, 3, 6, 12, 15`, `Other` typed number)
-          _buildCapsLabel('EMIS ALREADY PAID'),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              for (final p in kV3LoanPaidPresets)
-                V3Chip(
-                  key: V3LoanSheet.paidChipKey(p),
-                  label: '$p',
-                  monoFigures: true,
-                  selected: !_isCustomPaid && _presetPaid == p,
-                  onSelected: p > effectiveTenureMax
-                      ? null
-                      : (_) {
-                          setState(() {
-                            _isCustomPaid = false;
-                            _presetPaid = p;
-                            _scheduleAuthority =
-                                V3LoanScheduleAuthority.emisAlreadyPaid;
-                            _reconcileSchedule(today);
-                          });
-                        },
-                ),
-              V3Chip(
-                key: V3LoanSheet.paidOtherChipKey,
-                label: 'Other',
-                selected: _isCustomPaid,
-                onSelected: (_) {
-                  setState(() {
-                    _isCustomPaid = true;
-                    if (_customPaidController.text.trim().isEmpty) {
-                      _customPaidController.text = '$_presetPaid';
-                    }
-                    _scheduleAuthority =
-                        V3LoanScheduleAuthority.emisAlreadyPaid;
-                    _reconcileSchedule(today);
-                  });
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _customPaidFocusNode.requestFocus();
-                  });
-                },
-              ),
-            ],
-          ),
-          if (_isCustomPaid) ...[
-            const SizedBox(height: V3Space.xs),
-            _buildInlineNumericEditor(
-              inputKey: V3LoanSheet.paidCustomInputKey,
-              controller: _customPaidController,
-              focusNode: _customPaidFocusNode,
-              semanticLabel: 'EMIs already paid',
-              hintText: '0',
-              suffixText: 'paid',
-              hasError: validation.paidError != null,
-              onChanged: (_) {
+            V3Chip(
+              key: V3LoanSheet.tenureOtherChipKey,
+              label: 'Other',
+              selected: _isCustomTenure,
+              onSelected: (_) {
                 setState(() {
-                  _scheduleAuthority = V3LoanScheduleAuthority.emisAlreadyPaid;
+                  _isCustomTenure = true;
+                  if (_customTenureController.text.trim().isEmpty) {
+                    _customTenureController.text = '$_presetTenure';
+                  }
                   _reconcileSchedule(today);
+                });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _customTenureFocusNode.requestFocus();
                 });
               },
             ),
           ],
-          if (validation.paidError != null) ...[
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3LoanSheet.paidErrorKey,
-              text: validation.paidError!,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
-              monoStyle: V3Text.small.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                color: V3Colors.burnt,
+        ),
+        if (_isCustomTenure) ...[
+          const SizedBox(height: V3Space.xs),
+          _buildInlineNumericEditor(
+            inputKey: V3LoanSheet.tenureCustomInputKey,
+            controller: _customTenureController,
+            focusNode: _customTenureFocusNode,
+            semanticLabel: 'Custom tenure in months',
+            hintText: '18',
+            suffixText: 'months',
+            hasError: validation.tenureError != null,
+            onChanged: (_) {
+              setState(() => _reconcileSchedule(today));
+            },
+          ),
+        ],
+        if (validation.tenureError != null) ...[
+          const SizedBox(height: V3Space.xs),
+          V3InlineMonoText(
+            key: V3LoanSheet.tenureErrorKey,
+            text: validation.tenureError!,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
+            monoStyle: V3Text.small.copyWith(
+              fontFamily: V3Text.monoFamily,
+              fontWeight: FontWeight.w400,
+              color: V3Colors.burnt,
+            ),
+          ),
+        ],
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 10. EMIS ALREADY PAID (`0, 3, 6, 12, 15`, `Other` typed number)
+        _buildCapsLabel('EMIS ALREADY PAID'),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            for (final p in kV3LoanPaidPresets)
+              V3Chip(
+                key: V3LoanSheet.paidChipKey(p),
+                label: '$p',
+                monoFigures: true,
+                selected: !_isCustomPaid && _presetPaid == p,
+                onSelected: p > effectiveTenureMax
+                    ? null
+                    : (_) {
+                        setState(() {
+                          _isCustomPaid = false;
+                          _presetPaid = p;
+                          _scheduleAuthority =
+                              V3LoanScheduleAuthority.emisAlreadyPaid;
+                          _reconcileSchedule(today);
+                        });
+                      },
               ),
+            V3Chip(
+              key: V3LoanSheet.paidOtherChipKey,
+              label: 'Other',
+              selected: _isCustomPaid,
+              onSelected: (_) {
+                setState(() {
+                  _isCustomPaid = true;
+                  if (_customPaidController.text.trim().isEmpty) {
+                    _customPaidController.text = '$_presetPaid';
+                  }
+                  _scheduleAuthority =
+                      V3LoanScheduleAuthority.emisAlreadyPaid;
+                  _reconcileSchedule(today);
+                });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _customPaidFocusNode.requestFocus();
+                });
+              },
             ),
           ],
+        ),
+        if (_isCustomPaid) ...[
           const SizedBox(height: V3Space.xs),
-
-          // 11. First EMI (`Aug 2025`, month picker)
-          V3IncomeActionRow(
-            rowKey: V3LoanSheet.firstEmiRowKey,
-            label: 'First EMI',
-            valueText: formatLoanMonthFullYear(_firstEmiMonth),
-            showTopBorder: true,
-            onTap: () => _openFirstEmiPicker(today),
+          _buildInlineNumericEditor(
+            inputKey: V3LoanSheet.paidCustomInputKey,
+            controller: _customPaidController,
+            focusNode: _customPaidFocusNode,
+            semanticLabel: 'EMIs already paid',
+            hintText: '0',
+            suffixText: 'paid',
+            hasError: validation.paidError != null,
+            onChanged: (_) {
+              setState(() {
+                _scheduleAuthority = V3LoanScheduleAuthority.emisAlreadyPaid;
+                _reconcileSchedule(today);
+              });
+            },
           ),
-          const SizedBox(height: V3Space.sm),
+        ],
+        if (validation.paidError != null) ...[
+          const SizedBox(height: V3Space.xs),
+          V3InlineMonoText(
+            key: V3LoanSheet.paidErrorKey,
+            text: validation.paidError!,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
+            monoStyle: V3Text.small.copyWith(
+              fontFamily: V3Text.monoFamily,
+              fontWeight: FontWeight.w400,
+              color: V3Colors.burnt,
+            ),
+          ),
+        ],
+        const SizedBox(height: V3Space.xs),
 
-          // 12. Live `LAST EMI / LEFT TO PAY` card + `"Loan-free in ..."` shift
-          _buildSummaryCard(context, preview),
+        // 11. First EMI (`Aug 2025`, month picker)
+        V3IncomeActionRow(
+          rowKey: V3LoanSheet.firstEmiRowKey,
+          label: 'First EMI',
+          valueText: formatLoanMonthFullYear(_firstEmiMonth),
+          showTopBorder: true,
+          onTap: () => _openFirstEmiPicker(today),
+        ),
+        const SizedBox(height: V3Space.sm),
+
+        // 12. Live `LAST EMI / LEFT TO PAY` card + `"Loan-free in ..."` shift
+        _buildSummaryCard(context, preview),
+        const SizedBox(height: V3Space.md),
+
+        // 13. `LOANS, SHARE OF YOUR PAY` (`27% → 31%`, hidden when no regular pay)
+        if (preview.shareOfPayTransition != null &&
+            preview.shareOfPayTransition!.isKnown) ...[
+          _buildShareOfPaySection(context, preview.shareOfPayTransition!),
           const SizedBox(height: V3Space.md),
+        ],
 
-          // 13. `LOANS, SHARE OF YOUR PAY` (`27% → 31%`, hidden when no regular pay)
-          if (preview.shareOfPayTransition != null &&
-              preview.shareOfPayTransition!.isKnown) ...[
-            _buildShareOfPaySection(context, preview.shareOfPayTransition!),
-            const SizedBox(height: V3Space.md),
-          ],
+        // 14. `OPTIONAL` block (`486:21595` & Card EMI variant)
+        _buildOptionalSection(currencySymbol: household.currencySymbol),
+        const SizedBox(height: V3Space.pageMargin),
 
-          // 14. `OPTIONAL` block (`486:21595` & Card EMI variant)
-          _buildOptionalSection(currencySymbol: household.currencySymbol),
-          const SizedBox(height: V3Space.pageMargin),
-
-          // 15. Actions (`Save loan` on Add; `Save changes`, `Close it early`, `Delete this loan` on Edit)
+        // 15. Actions (`Save loan` on Add; `Save changes`, `Close it early`, `Delete this loan` on Edit)
+        if (embedded == null)
           V3Button.primary(
             key: V3LoanSheet.saveButtonKey,
             label: saveLabel,
             expand: true,
-            onPressed: (!_saving && validation.isValid)
-                ? () => _handleSave(
-                      validation: validation,
-                      currencyCode: household.currencyCode,
-                      hasPartner: household.hasPartner,
-                    )
-                : null,
+            onPressed: canSave ? save : null,
           ),
-          if (widget.isEdit) ...[
-            if (!isClosedExisting) ...[
-              const SizedBox(height: V3Space.sm),
-              V3Button.secondary(
-                key: V3LoanSheet.closeEarlyButtonKey,
-                label: 'Close it early',
-                expand: true,
-                onPressed: _saving ? null : _handleCloseEarly,
-              ),
-            ],
-            const SizedBox(height: V3Space.xs),
-            V3DeleteLink(
-              buttonKey: V3LoanSheet.deleteButtonKey,
-              label: 'Delete this loan',
-              onPressed: _saving ? null : _handleDeleteLoan,
+        if (widget.isEdit) ...[
+          // V3.14d: inside the item sheet Close it early is on the view.
+          if (!isClosedExisting && embedded == null) ...[
+            const SizedBox(height: V3Space.sm),
+            V3Button.secondary(
+              key: V3LoanSheet.closeEarlyButtonKey,
+              label: 'Close it early',
+              expand: true,
+              onPressed: _saving ? null : _handleCloseEarly,
             ),
           ],
+          const SizedBox(height: V3Space.xs),
+          V3DeleteLink(
+            buttonKey: V3LoanSheet.deleteButtonKey,
+            label: 'Delete this loan',
+            onPressed: _saving ? null : _handleDeleteLoan,
+          ),
         ],
-      ),
+      ],
+    );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3LoanSheet.sheetKey,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            V3Space.pageMargin,
+            0,
+            V3Space.pageMargin,
+            V3Space.pageMargin,
+          ),
+          child: column,
+        ),
+      );
+    }
+
+    return V3LoanSheetShell(
+      key: V3LoanSheet.sheetKey,
+      topTrailing: topTrailing,
+      hasUnsavedInput: _hasUnsavedInput,
+      onCloseConfirmed: _handleCloseConfirmed,
+      child: column,
     );
   }
 }

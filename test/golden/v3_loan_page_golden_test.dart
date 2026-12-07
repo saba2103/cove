@@ -1,10 +1,10 @@
 import 'package:clock/clock.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
-import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_harness.dart';
+import '../v3/item_sheet_harness.dart';
 
 void main() {
   setUp(() {
@@ -20,7 +20,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_car_auto_debit',
-      const V3LoanPage(subscriptionId: 'e_car'),
+      loanSheetHost('e_car'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -33,7 +33,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_wedding_by_you',
-      const V3LoanPage(subscriptionId: 'e1'),
+      loanSheetHost('e1'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -46,7 +46,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_iphone_card_emi',
-      const V3LoanPage(subscriptionId: 'e7'),
+      loanSheetHost('e7'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -59,7 +59,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_wedding_missed',
-      const V3LoanPage(subscriptionId: 'e1'),
+      loanSheetHost('e1'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

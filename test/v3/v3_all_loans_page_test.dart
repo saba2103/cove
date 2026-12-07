@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart'
     show DebugSemanticsDumpOrder, RenderParagraph, SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -572,13 +573,13 @@ void main() {
       // 3. Tap `Wedding loan` row -> opens V3LoanPage (V3.4g) while V3Nav stays visible:
       await tester.tap(find.byKey(V3AllLoansPage.loanRowKey('e1')));
       await tester.pumpAndSettle();
-      expect(find.byType(V3LoanPage), findsOneWidget);
+      expect(find.byType(V3LoanView), findsOneWidget);
       expect(find.byType(V3Nav), findsOneWidget);
 
       // Back pops to All loans:
-      await tester.tap(find.byKey(V3LoanPage.backButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
-      expect(find.byType(V3LoanPage), findsNothing);
+      expect(find.byType(V3LoanView), findsNothing);
       expect(find.byType(V3AllLoansPage), findsOneWidget);
 
       // Close early pushes V3CloseEarlyPage (V3.4j):

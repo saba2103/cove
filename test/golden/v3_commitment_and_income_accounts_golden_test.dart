@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_harness.dart';
+import '../v3/item_sheet_harness.dart';
 
 Widget _sheetHost({required Widget sheet, Widget? background}) {
   return Scaffold(
@@ -303,7 +304,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_car_auto_debit_linked',
-      const V3LoanPage(subscriptionId: 'e_car'),
+      loanSheetHost('e_car'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -316,13 +317,13 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_wedding_by_you_linked',
-      const V3LoanPage(subscriptionId: 'e1'),
+      loanSheetHost('e1'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: (tester, goldenPath, size, textScale) async {
         await Scrollable.ensureVisible(
           tester.element(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.paysFrom)),
+            find.byKey(V3LoanView.detailRowKey(V3LoanDetailRowId.paysFrom)),
           ),
           duration: Duration.zero,
         );
@@ -342,13 +343,13 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_loan_page_iphone_card_emi_linked',
-      const V3LoanPage(subscriptionId: 'e7'),
+      loanSheetHost('e7'),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
       onCapture: (tester, goldenPath, size, textScale) async {
         await Scrollable.ensureVisible(
           tester.element(
-            find.byKey(V3LoanPage.detailRowKey(V3LoanDetailRowId.card)),
+            find.byKey(V3LoanView.detailRowKey(V3LoanDetailRowId.card)),
           ),
           duration: Duration.zero,
         );

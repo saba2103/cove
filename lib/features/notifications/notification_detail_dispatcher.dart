@@ -7,7 +7,14 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../../v3/accounts/account_data.dart';
 import '../../v3/accounts/account_label_format.dart';
 import '../../v3/accounts/v3_accounts_and_cards_page.dart';
+import '../../v3/bills/v3_bill_item_sheet.dart';
+import '../../v3/commitments/commitment_backfill.dart';
+import '../../v3/commitments/commitment_data.dart'
+    show resolveEffectiveCommitmentKind;
+import '../../v3/commitments/commitment_providers.dart'
+    show v3SafeActiveHomeCreatorIdProvider;
 import '../../v3/commitments/v3_did_you_pay_sheet.dart';
+import '../../v3/loans/v3_loan_view.dart';
 import '../../v3/home/v3_home_actions.dart';
 import '../../v3/savings/saving_providers.dart' show findSavingSipItem;
 import '../../v3/savings/saving_reminders.dart';
@@ -292,7 +299,25 @@ class NotificationDetailDispatcher {
                   dueOn: rawPayload?['due_on'] as String?,
                 );
               } else {
-                CommitmentDetailSheet.show(context, resolvedSub);
+                // V3.14d (PROPOSED 1): the bill or loan's item sheet opens
+                // over the page you were on.
+                final kind = resolveEffectiveCommitmentKind(
+                  resolvedSub,
+                  homeCreatorId: ref.read(v3SafeActiveHomeCreatorIdProvider),
+                );
+                if (kind == CommitmentKind.loan) {
+                  await V3LoanItem.open(
+                    context,
+                    resolvedSub.id,
+                    fallback: resolvedSub,
+                  );
+                } else {
+                  await V3BillItem.open(
+                    context,
+                    resolvedSub.id,
+                    fallback: resolvedSub,
+                  );
+                }
               }
             } else {
               CommitmentDetailSheet.show(context, sub);

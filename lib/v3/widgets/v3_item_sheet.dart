@@ -41,6 +41,15 @@ class V3ItemPage {
   /// Key for this item's pencil (keeps older test keys working).
   final Key? editKey;
 
+  /// The thing's icon on the left of the top row (change 44: bills, incomes,
+  /// routines and plans keep their icon); the ‹ back row takes its place when
+  /// a view is stacked.
+  final Widget? leading;
+
+  /// Wraps the pencil so a live item can hide it (a loan that closes while
+  /// its sheet is open). Returns [pencil] or nothing.
+  final Widget Function(BuildContext context, Widget pencil)? editGate;
+
   const V3ItemPage({
     required this.id,
     required this.name,
@@ -49,6 +58,8 @@ class V3ItemPage {
     this.editTitle,
     this.edit,
     this.editKey,
+    this.leading,
+    this.editGate,
   });
 
   bool get canEdit => edit != null;
@@ -333,7 +344,7 @@ class V3ItemSheetState extends State<V3ItemSheet> {
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: backLabel ?? const SizedBox.shrink(),
+            child: backLabel ?? page.leading ?? const SizedBox.shrink(),
           ),
         ),
         Transform.translate(
@@ -342,11 +353,16 @@ class V3ItemSheetState extends State<V3ItemSheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (page.canEdit)
-                _roundButton(
-                  key: page.editKey ?? V3ItemSheet.editKey,
-                  icon: V3IconKey.edit,
-                  label: 'Edit ${page.name}',
-                  onTap: startEdit,
+                Builder(
+                  builder: (context) {
+                    final pencil = _roundButton(
+                      key: page.editKey ?? V3ItemSheet.editKey,
+                      icon: V3IconKey.edit,
+                      label: 'Edit ${page.name}',
+                      onTap: startEdit,
+                    );
+                    return page.editGate?.call(context, pencil) ?? pencil;
+                  },
                 ),
               _roundButton(
                 key: V3ItemSheet.closeKey,

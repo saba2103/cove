@@ -14,12 +14,12 @@ import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../add/v3_add.dart';
-import '../bills/v3_bill_sheets.dart';
+import '../bills/v3_bill_item_sheet.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../income/income_data.dart';
-import '../loans/v3_loan_page.dart';
+import '../loans/v3_loan_view.dart';
 import '../savings/v3_saving_detail_sheet.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
@@ -301,22 +301,18 @@ class _V3BankAccountPageState extends ConsumerState<V3BankAccountPage> {
       return;
     }
     if (item.kind == CommitmentKind.loan) {
-      await V3LoanPage.push(
+      await V3LoanItem.open(
         context,
-        subscriptionId: item.subscription.id,
-        fallbackSubscription: item.subscription,
-        hasBottomNav: widget.hasBottomNav,
-        onSelectNavPlace: widget.onSelectNavPlace,
+        item.subscription.id,
+        fallback: item.subscription,
       );
       return;
     }
-    final host = V3ToastHost.maybeOf(context) ??
-        _localToastHostKey.currentState ??
-        widget.parentToastHost;
-    await openEditBill(
+    // V3.14d: the bill's sheet over this account (PROPOSED 1).
+    await V3BillItem.open(
       context,
       item.subscription.id,
-      toastHost: host,
+      fallback: item.subscription,
     );
   }
 

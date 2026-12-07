@@ -36,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -495,9 +496,9 @@ void main() {
       await _pumpWithFixture(
         tester,
         fixture: fixture,
-        home: const V3LoanPage(subscriptionId: 'e7'),
+        home: loanSheetHost('e7'),
       );
-      await tester.tap(find.byKey(V3LoanPage.closeEarlyLinkKey));
+      await tester.tap(find.byKey(V3LoanView.closeEarlyLinkKey));
       await tester.pumpAndSettle();
       expect(find.byType(V3CloseEarlyPage), findsOneWidget);
       expect(find.text('IF YOU CLOSE THIS 1', findRichText: true),
@@ -830,16 +831,16 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: const V3ToastHost(
+                home: V3ToastHost(
                   autoDismiss: false,
-                  child: V3LoanPage(subscriptionId: 'e_last_emi'),
+                  child: loanSheetHost('e_last_emi'),
                 ),
               ),
             ),
           );
           await tester.pumpAndSettle();
 
-          await tester.tap(find.byKey(V3LoanPage.closeEarlyLinkKey));
+          await tester.tap(find.byKey(V3LoanView.closeEarlyLinkKey));
           await tester.pumpAndSettle();
           expect(find.text('IF YOU CLOSE THIS 1', findRichText: true),
               findsOneWidget);
@@ -857,14 +858,14 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text('Closed · closed early'), findsOneWidget);
-          expect(find.byKey(V3LoanPage.reopenButtonKey), findsOneWidget);
-          await tester.tap(find.byKey(V3LoanPage.reopenButtonKey));
+          expect(find.byKey(V3LoanView.reopenButtonKey), findsOneWidget);
+          await tester.tap(find.byKey(V3LoanView.reopenButtonKey));
           await tester.pumpAndSettle();
           final reopened = (await db.getSubscriptionById('e_last_emi'))!;
           expect(reopened.isActive, isTrue);
           expect(reopened.closedHow, isNull);
           expect(reopened.closedAt, isNull);
-          expect(find.byKey(V3LoanPage.reopenButtonKey), findsNothing);
+          expect(find.byKey(V3LoanView.reopenButtonKey), findsNothing);
         });
       } finally {
         await tester.pump(const Duration(seconds: 4));
@@ -894,9 +895,9 @@ void main() {
       await _pumpWithFixture(
         tester,
         fixture: fixture,
-        home: const V3LoanPage(subscriptionId: 'e7'),
+        home: loanSheetHost('e7'),
       );
-      expect(find.byKey(V3LoanPage.reopenButtonKey), findsOneWidget);
+      expect(find.byKey(V3LoanView.reopenButtonKey), findsOneWidget);
     });
   });
 

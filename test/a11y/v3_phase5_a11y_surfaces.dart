@@ -25,6 +25,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show WidgetTester;
 
 import 'a11y_harness.dart';
+import '../v3/item_sheet_harness.dart';
 
 A11ySurface _v3AccountSurface({
   required String id,
@@ -186,7 +187,7 @@ List<A11ySurface> buildV3Phase5ScreenA11ySurfaces() {
       title: 'V3SpendSheet (Toit · Paid with HDFC Regalia ··4821)',
       fixture: today,
       build: () => V3ItemSheetPreview(
-        background: const ColoredBox(color: V3Colors.bg),
+        background: ColoredBox(color: V3Colors.bg),
         page: V3SpendSheet.pageById('s35', name: 'Toit'),
       ),
     ),
@@ -195,14 +196,14 @@ List<A11ySurface> buildV3Phase5ScreenA11ySurfaces() {
       title: 'V3LoanPage (iPhone EMI · linked Amex ··1009)',
       fixture: today,
       build: () =>
-          const V3LoanPage(subscriptionId: 'e7', isDebugBuildOverride: false),
+          loanSheetHost('e7'),
     ),
     screen(
       id: 'v3_loan_page_personal_linked_bank',
       title: 'V3LoanPage (Personal loan · linked Bank ··7781 auto-debit)',
       fixture: today,
       build: () =>
-          const V3LoanPage(subscriptionId: 'e3', isDebugBuildOverride: false),
+          loanSheetHost('e3'),
     ),
   ];
 }

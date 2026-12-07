@@ -42,6 +42,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -520,16 +521,16 @@ void main() {
           await tester.pumpWidget(
             _buildTestApp(
               overrides: overrides,
-              home: const V3LoanPage(subscriptionId: 'e1'),
+              home: loanSheetHost('e1'),
             ),
           );
           await tester.pumpAndSettle();
 
-          expect(find.byKey(V3LoanPage.missedCardKey), findsOneWidget);
+          expect(find.byKey(V3LoanView.missedCardKey), findsOneWidget);
           expect(find.text('14 OF 48 PAID', findRichText: true), findsOneWidget);
 
           // Tap the burnt "Missed" row (`2026-10-25`) inside the Paid history list:
-          await tester.tap(find.byKey(V3LoanPage.historyRowKey('2026-10-25')));
+          await tester.tap(find.byKey(V3LoanView.historyRowKey('2026-10-25')));
           await tester.pumpAndSettle();
           expect(find.byKey(V3DidYouPaySheet.sheetKey), findsOneWidget);
 

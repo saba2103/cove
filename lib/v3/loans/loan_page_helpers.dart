@@ -27,7 +27,7 @@ const List<String> _kFullMonthNames = <String>[
   'December',
 ];
 
-/// Payment styles supported by [V3LoanPage] (`V3.4g`):
+/// Payment styles supported by [V3LoanView] (`V3.4g`):
 /// 1. [bankAutoDebit] — bank or merchant loan marked automatically on due day (`486:19272`).
 /// 2. [paidByYou] — bank or merchant loan paid and ticked manually (`486:18995`).
 /// 3. [cardEmi] — credit card EMI billed on the card statement (`486:19145`).
@@ -408,7 +408,7 @@ class V3LoanHistoryRow {
       );
 }
 
-/// Complete worked-out view data for [V3LoanPage] (`V3.4g`).
+/// Complete worked-out view data for [V3LoanView] (`V3.4g`).
 @immutable
 class V3LoanPageViewData {
   final LoanSummaryItem loan;
@@ -444,7 +444,7 @@ class V3LoanPageViewData {
   /// Complete paid + missed history ordered **newest `dueOn` first**.
   final List<V3LoanHistoryRow> historyRows;
 
-  /// Up to `3` newest rows shown directly on [V3LoanPage].
+  /// Up to `3` newest rows shown directly on [V3LoanView].
   final List<V3LoanHistoryRow> previewHistoryRows;
 
   /// `"All 15 EMIs"` when `historyRows.length > 3` (`null` otherwise).

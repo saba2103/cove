@@ -287,10 +287,17 @@ Future<void> _teardownLiveApp(
 }
 
 Future<void> _scrollSheetTo(WidgetTester tester, Finder target) async {
-  final sheetScroll = find.descendant(
+  var sheetScroll = find.descendant(
     of: find.byKey(V3BillSheet.sheetKey),
     matching: find.byType(Scrollable),
   );
+  // V3.14d: Edit bill inside the bill's item sheet scrolls with the sheet.
+  if (sheetScroll.evaluate().isEmpty) {
+    sheetScroll = find.descendant(
+      of: find.byKey(V3ItemSheet.sheetKey),
+      matching: find.byType(Scrollable),
+    );
+  }
   await tester.scrollUntilVisible(
     target,
     180,
@@ -773,10 +780,14 @@ void main() {
           home: const V3BillsPage(),
         );
 
-        // 1. Tap Netflix row -> Edit subscription -> raise price 499 -> 649:
+        // 1. Tap Netflix row -> its view -> pencil -> Edit subscription ->
+        // raise price 499 -> 649:
         await tester.tap(
           find.byKey(V3BillsPage.billRowKey(createdSub.subscriptionId)),
         );
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        await tester.tap(find.byKey(V3BillItem.editKey));
         await tester.pumpAndSettle();
         expect(find.text('Edit subscription'), findsOneWidget);
         expect(find.text('PAID WITH'), findsOneWidget);
@@ -788,8 +799,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await _scrollSheetTo(tester, find.byKey(V3BillSheet.saveButtonKey));
-        await tester.tap(find.byKey(V3BillSheet.saveButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
+        await tester.pumpAndSettle();
+        // V3.14d: Save lands on the view.
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        expect(find.text('Saved changes'), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
 
         // Bills page flags "up ₹150 from ₹499" alongside new ₹649!
@@ -802,19 +817,24 @@ void main() {
           findsOneWidget,
         );
 
-        // 2. Re-open Netflix -> Price row shows "Up ₹150 from ₹499", tap "Mark it paid":
+        // 2. Re-open Netflix -> Edit shows "Up ₹150 from ₹499"; Cancel back
+        // to the view, then "Mark as paid" there (V3.14d):
         await tester.tap(
           find.byKey(V3BillsPage.billRowKey(createdSub.subscriptionId)),
         );
         await tester.pumpAndSettle();
-        await _scrollSheetTo(tester, find.byKey(V3BillSheet.markPaidButtonKey));
-        expect(find.byKey(V3BillSheet.priceChangeRowKey), findsOneWidget);
+        await tester.tap(find.byKey(V3BillItem.editKey));
+        await tester.pumpAndSettle();
+        await _scrollSheetTo(tester, find.byKey(V3BillSheet.priceChangeRowKey));
         expect(
           find.text('Up ₹150 from ₹499', findRichText: true),
           findsOneWidget,
         );
+        await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
 
-        await tester.tap(find.byKey(V3BillSheet.markPaidButtonKey));
+        await tester.tap(find.byKey(V3BillItem.markPaidKey));
         await tester.pumpAndSettle();
 
         final paymentsAfterMark = await harness.db.getCommitmentPayments(
@@ -859,10 +879,13 @@ void main() {
           DateTime(2026, 10, 25),
         );
 
-        // 3. Re-open Netflix -> tap "Cancel this subscription" -> Rule 6 confirm -> Undo:
+        // 3. Re-open Netflix -> Edit -> "Cancel this subscription" -> Rule 6
+        // confirm -> Undo:
         await tester.tap(
           find.byKey(V3BillsPage.billRowKey(createdSub.subscriptionId)),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3BillItem.editKey));
         await tester.pumpAndSettle();
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.stopButtonKey));
         expect(find.text('Cancel this subscription'), findsOneWidget);
@@ -937,6 +960,8 @@ void main() {
         );
         await tester.tap(find.byKey(V3BillsPage.billRowKey(id)));
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3BillItem.editKey));
+        await tester.pumpAndSettle();
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.deleteButtonKey));
 
         // Order and words: ink "Stop this bill" above burnt "Delete this bill".
@@ -995,6 +1020,8 @@ void main() {
         // Stop bill: stops; Undo restores.
         await tester.tap(find.byKey(V3BillsPage.billRowKey(id)));
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3BillItem.editKey));
+        await tester.pumpAndSettle();
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.stopButtonKey));
         await tester.tap(find.byKey(V3BillSheet.stopButtonKey));
         await tester.pumpAndSettle();
@@ -1005,6 +1032,86 @@ void main() {
         await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
         await tester.pumpAndSettle();
         expect((await harness.db.getSubscriptionById(id))!.isActive, isTrue);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+  });
+
+  group('V3.14d — the bill as an item sheet, view then edit', () {
+    testWidgets(
+        'the view is read only; the pencil makes the same sheet Edit bill; '
+        'Cancel asks Discard this?; Save lands on the view with "Saved changes"',
+        (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final ctrl = ProviderContainer(overrides: harness.overrides());
+        final created = await ctrl
+            .read(commitmentsControllerProvider)
+            .addCommitment(
+              id: 'bill_cook',
+              kind: CommitmentKind.bill,
+              name: 'Cook',
+              amount: 7500,
+              dueDay: 7,
+              nextBillingDate: DateTime(2026, 11, 7),
+              category: 'Home',
+              nowOverride: DateTime(2026, 10, 1),
+            );
+        ctrl.dispose();
+        final id = created.subscriptionId;
+
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1200),
+          home: const V3BillsPage(),
+        );
+        await tester.tap(find.byKey(V3BillsPage.billRowKey(id)));
+        await tester.pumpAndSettle();
+
+        // Read only: no field, no Stop or Delete link; Bills behind.
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        expect(find.byType(V3BillsPage), findsOneWidget);
+        expect(find.byType(EditableText), findsNothing);
+        expect(find.byKey(V3BillSheet.deleteButtonKey), findsNothing);
+        expect(find.byKey(V3BillSheet.stopButtonKey), findsNothing);
+        expect(find.text('Cook'), findsWidgets);
+
+        // The pencil: the same sheet, Cancel · Edit bill · Save.
+        await tester.tap(find.byKey(V3BillItem.editKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3Sheet), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(V3ItemSheet.barTitleKey)).data,
+          'Edit bill',
+        );
+        expect(find.byKey(V3ItemSheet.cancelKey), findsOneWidget);
+        expect(find.byKey(V3ItemSheet.saveKey), findsOneWidget);
+        expect(find.byKey(V3BillSheet.saveButtonKey), findsNothing);
+
+        // A change asks Discard this?; Discard lands on the view untouched.
+        await tester.enterText(find.byKey(V3BillSheet.amountInputKey), '8000');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
+        expect(find.text('DISCARD THIS?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        expect((await harness.db.getSubscriptionById(id))!.amount, 7500.0);
+
+        // Save lands on the view with "Saved changes".
+        await tester.tap(find.byKey(V3BillItem.editKey));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(V3BillSheet.amountInputKey), '8000');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
+        expect(find.text('Saved changes'), findsOneWidget);
+        expect((await harness.db.getSubscriptionById(id))!.amount, 8000.0);
+        expect(find.text('₹8,000', findRichText: true), findsWidgets);
       });
       await _teardownLiveApp(tester, harness);
     });
