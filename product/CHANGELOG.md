@@ -68,7 +68,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - New `V3DeleteLink` (`lib/v3/widgets/v3_delete_link.dart`, keys kept through `buttonKey`), new tokens `V3Size.deleteLinkIcon` (18) and `deleteLinkGap` (6). `V3IncomeDangerTextButton` stays for "Stop this salary". New icons `V3IconKey.trash` and `receipt` (`assets/v3/icons/trash.svg`, `receipt.svg`, from Figma 692:11969 and 692:11219). New primary icons `V3PrimaryIconKey.mood` and `document` (96 PNGs). `illustrations/mood.svg` and `documents.svg` are redrawn in place.
     - `V3WidgetCapsLabel` gains `color`. `V3BillsWidget` To pay uses `V3CardVariant.burnt` / a burnt `Material`, with `onBurntQuiet` (72% white), `onBurntRing` (85%) and `onBurntCheck` (50%). 72% white on burnt is 3.67:1, below 4.5:1 for small text (85% passes at 4.52:1); kept at the design value and flagged.
     - Tests: `test/golden/v3_13f_icons_delete_bills_golden_test.dart` (the two primary icons at their sizes and the 96 PNGs, the new day-one art, no Report icon on Mood/Documents/More, trash and receipt at 16, 20 and 24 with colour and the ink default, a guard over every Delete link and over any `'Delete this …'` label, the link's 18 burnt bin 6 from the words and centred, the screen-reader label, the Bills widget in To pay and five other states, contrast, the tick, 200 percent at 171). Goldens `v3_13f_delete_link` (393) and `v3_13f_bills_*` (171). Goldens showing these forms, the day-one art and the Bills widget were re-recorded.
-
+- **Phase 13 (`V3.13g`): tidy spacing, week lists, no name in the log, Big days wrap (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - On Home's Habits tile, "DAY" no longer sits on the streak number: there are 4 between them (change 78).
+    - A plan waiting for your partner shows a white card in its sheet: their face, "Waiting for Ancy" and "It goes on both calendars once Ancy says yes." (Plan · waiting for Ancy, 692:42161). It was a grey line. No other mist banner is left in the app; chips are 36 high and round.
+    - On Week (this, last and next week), each day's date and weekday hug their text and sit centred in the row, never over a hairline. A long "Day by day" readout wraps on a 320 phone instead of running off the edge.
+    - The Big days name wraps in full at any text size; the tile grows to fit (up to 5 lines for a long name at 200 percent, 171 wide).
+    - The log no longer carries the partner's name or id when Cove clears a stale partner cache, and profile errors log only their kind.
+  - *Under the Hood*:
+    - `V3HabitWidget`: `SizedBox(V3Space.xs)` between DAY and the figure; the week-dot letters cap their text scale only when seven cannot fit side by side (171 wide past ~150 percent; the Home grid stacks the tile full width from 150 percent, so it never binds there).
+    - New `V3WaitingCard` in `v3_plan_sheet.dart` on `V3PlanSheet.waitingKey`. `V3BigDaysWidget.titleKey`; no `maxLines`. `_WeekDayRow` centres its row and its date column (`V3CalendarWeekPage.dateKey`). `V3Section` caps a trailing readout at two thirds of the row.
+    - `partner_profile_controller.dart` logs "Partner profile updated: cleared a stale cache."; it and `user_profile_controller.dart` log `e.runtimeType` for errors.
+    - Tests: `test/v3/v3_log_privacy_test.dart` (a grep guard over every log call in lib/ with an allow list), `test/v3/time/v3_week_lists_13g_test.dart` (this, last, next week at 393 and 320, 1x and 2x; One miss is fine at 200 percent), `test/golden/v3_13g_tidy_golden_test.dart` (goldens `v3_13g_*`: the Habits tile, the waiting card, Week last and next at 393, Week at 320, One miss is fine, Big days at 171 1x and 2x; the Home grid at 100, 130 and 200 percent with a tall Big days). PROPOSED: `test/v3/v3_smoke_sweep_test.dart` taps every button-like thing on 18 pages with fixtures (307 taps, about 16 s) and writes `build/reports/V3.13g_smoke.txt`.
 
 ---
 

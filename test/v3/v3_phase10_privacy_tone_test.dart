@@ -13,6 +13,8 @@ import 'dart:io';
 import 'package:cove/v3/more/profile/v3_profile_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'v3_13g_log_lines.dart';
+
 /// The Phase 10 prompts commit; everything after it is Phase 10.
 const _phase10Base = '71e8c1ef';
 
@@ -120,7 +122,9 @@ void main() {
       for (final (file, line) in _addedLines())
         if (!line.trimLeft().startsWith('//') && !line.trimLeft().startsWith('*') && _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ]..removeWhere(_laterPhaseLogLines.contains);
+    ]
+      ..removeWhere(_laterPhaseLogLines.contains)
+      ..removeWhere(kV3_13gRewrittenLogLines.contains);
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 

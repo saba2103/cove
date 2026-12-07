@@ -12,6 +12,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'v3_13g_log_lines.dart';
+
 /// Release 3.0.0; everything after it is Phase 12.
 const _phase12Base = '1df0810d';
 
@@ -152,7 +154,9 @@ void main() {
       for (final (file, line) in _addedLines())
         if (!line.trimLeft().startsWith('//') && !line.trimLeft().startsWith('*') && _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ]..remove('lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));'); // V3.12n: launch frame times, profile builds only, no user data.
+    ]
+      ..remove('lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));')
+      ..removeWhere(kV3_13gRewrittenLogLines.contains); // V3.12n: launch frame times, profile builds only, no user data.
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 
@@ -227,6 +231,17 @@ void main() {
 /// Fixed pieces of every Phase 12 string, as listed in
 /// build/reports/V3.12l_wording.md (source in brackets there).
 const _wordingListed = <String>[
+  // V3.13g: the waiting card, in the words of Plan · waiting for Ancy
+  // (692:42161); the fallback is the sheet's existing "your partner".
+  'Waiting for',
+  'It goes on both calendars once',
+  'says yes.',
+  'your partner',
+  // V3.13g: log lines (not on screen) rewritten without personal data.
+  '[PartnerProfile] Partner profile updated: cleared a stale cache.',
+  '[PartnerProfile] Error fetching partner from Supabase home_members:',
+  '[UserProfile] Error fetching cloud user:',
+  '[UserProfile] Error updating user attributes in Supabase:',
   // V3.13f: Delete links in Figma's words (change 46; 692:31273, 692:30486,
   // 692:32764, 692:32826, 692:16804); SIP follows its confirm title.
   'Delete this card',

@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'v3_13g_log_lines.dart';
+
 /// The Phase 9 prompts commit; everything after it is Phase 9.
 const _phase9Base = 'c63d028';
 
@@ -110,7 +112,9 @@ void main() {
             !line.trimLeft().startsWith('*') &&
             _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ]..removeWhere(_laterPhaseLogLines.contains);
+    ]
+      ..removeWhere(_laterPhaseLogLines.contains)
+      ..removeWhere(kV3_13gRewrittenLogLines.contains);
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 

@@ -182,3 +182,8 @@ Cove v3 (`lib/v3/**`, Figma `mElI3UntWaY9jLoFjymoA8` page **"Ancy's Cove"**, des
 - **Watch** `homeClockNowProvider` when what you build depends on the day (month shown, landed vs expected). It rebuilds only when the date changes: `homeTodayProvider` sets a timer to the next local midnight and `V3Shell` calls `refresh()` on resume.
 - **Read once** with `ref.homeNow()` (`container.homeNow()`, `homeNowFrom(read)`) for an action's moment (edit stamps, `nowOverride`, a sheet's default date). Never `ref.read(homeClockNowProvider)`: it is the day's value, not the real time now.
 - Tests pin the day with `homeClockNowProvider.overrideWithValue(...)`; the reader then returns the pinned value.
+
+## 11. Logs carry no personal data (`V3.13g`)
+- A `debugPrint`, `print` or `log` line never interpolates a name, photo, email, amount, mood, journal, paper, note or title. Say what happened ("Partner profile updated: cleared a stale cache."), and log errors by kind (`e.runtimeType`), since a backend error message can echo a row.
+- `test/v3/v3_log_privacy_test.dart` greps every log call in `lib/`. An interpolation whose name looks personal fails unless it is on the allow list there with a reason (enum `.name` values, the realtime channel id).
+- The smoke sweep (`test/v3/v3_smoke_sweep_test.dart`, PROPOSED in V3.13g) taps every button-like thing on the main pages with fixture data. A write that stops at "No active home" in the fixture is a fixture gap, not a finding; any other throw or an `ErrorWidget` fails it.

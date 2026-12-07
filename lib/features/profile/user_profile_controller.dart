@@ -193,7 +193,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
             }
           }
         } catch (e) {
-          debugPrint('[UserProfile] Error fetching cloud user: $e');
+          debugPrint('[UserProfile] Error fetching cloud user: ${e.runtimeType}');
         }
       }
     } catch (_) {
@@ -312,7 +312,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
           ),
         );
       } catch (e) {
-        debugPrint('[UserProfile] Error updating user attributes in Supabase: $e');
+        debugPrint('[UserProfile] Error updating user attributes in Supabase: ${e.runtimeType}');
       }
 
       final homeId = ref.read(activeHomeIdProvider);

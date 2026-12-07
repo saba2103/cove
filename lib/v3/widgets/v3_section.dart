@@ -112,13 +112,25 @@ class V3Section extends StatelessWidget {
                       ],
                     ),
                   )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: labelWidget),
-                      const SizedBox(width: V3Space.sm),
-                      rightWidget,
-                    ],
+                : LayoutBuilder(
+                    builder: (context, c) => Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: labelWidget),
+                        const SizedBox(width: V3Space.sm),
+                        // A long readout wraps instead of overflowing on a
+                        // narrow phone (V3.13g); it never takes the label's
+                        // last third.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: c.maxWidth.isFinite
+                                ? c.maxWidth * 2 / 3
+                                : double.infinity,
+                          ),
+                          child: rightWidget,
+                        ),
+                      ],
+                    ),
                   )),
       ),
     );

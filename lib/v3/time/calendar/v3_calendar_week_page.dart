@@ -40,6 +40,8 @@ class V3CalendarWeekPage extends ConsumerStatefulWidget {
   );
   static ValueKey<String> dayRowKey(DateTime d) =>
       ValueKey<String>('v3_calendar_week_day_${isoDate(d)}');
+  static ValueKey<String> dateKey(DateTime d) =>
+      ValueKey<String>('v3_calendar_week_date_${isoDate(d)}');
 
   /// Any day of the week shown (civil date); null is today.
   final DateTime? initialDay;
@@ -409,9 +411,13 @@ class _WeekDayRow extends StatelessWidget {
             minWidth: V3Size.minTapTarget,
             minHeight: V3Size.minTapTarget,
           ),
+          // The date hugs its text and sits centred (change 70: no fixed
+          // 10-high column spilling over the hairlines).
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            key: V3CalendarWeekPage.dateKey(day.day),
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 '${day.day.day}',
@@ -460,7 +466,7 @@ class _WeekDayRow extends StatelessWidget {
                   ],
                 )
               : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     SizedBox(width: V3Size.iconPlate + V3Space.xs, child: date),
                     const SizedBox(width: V3Space.gridGap),

@@ -17,6 +17,10 @@ class V3BigDaysWidget extends StatelessWidget {
     'v3_big_days_widget',
   );
 
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'v3_big_days_title',
+  );
+
   static const double _kInnerMinHeight =
       V3Size.spentTrackHeight + V3Size.illustrationSmall - V3Space.navPadding;
 
@@ -103,8 +107,8 @@ class V3BigDaysWidget extends StatelessWidget {
               const SizedBox(height: V3Space.sm),
               Text(
                 data.title.toUpperCase(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                // Wraps in full at larger text; the tile grows (7 Dec).
+                key: V3BigDaysWidget.titleKey,
                 style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
               ),
             ],

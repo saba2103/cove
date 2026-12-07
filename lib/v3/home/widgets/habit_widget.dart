@@ -264,7 +264,8 @@ class V3HabitWidget extends ConsumerWidget {
                               onTap: handleFlameTap,
                               timeLeftText: formatTimeLeftPlain(minsLeft),
                             ),
-                            const SizedBox(height: V3Space.gridGap),
+                            // 8 here and 4 under DAY keep the tile at 340.
+                            const SizedBox(height: V3Space.sm),
                             Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -276,6 +277,8 @@ class V3HabitWidget extends ConsumerWidget {
                                     color: V3Colors.graphite,
                                   ),
                                 ),
+                                // 4 between DAY and the number (change 78).
+                                const SizedBox(height: V3Space.xs),
                                 V3MonoFloorBox.figureOnly(
                                   alignment: Alignment.center,
                                   child: Text(
@@ -314,11 +317,25 @@ class V3HabitWidget extends ConsumerWidget {
                                 V3Space.sm,
                                 V3Size.weekDot,
                               );
+                        // At 171 wide and large text the seven day letters
+                        // cannot fit side by side; their scale stops where
+                        // they still fit (V3.13g). The Home grid stacks the
+                        // tile full width from 150%, where this never binds.
+                        final letterRoom = constraints.maxWidth.isFinite
+                            ? (constraints.maxWidth -
+                                      (count - 1) * V3Space.xxs) /
+                                  (count *
+                                      (V3Text.tinyCaps.fontSize ?? 10) *
+                                      1.2)
+                            : double.infinity;
                         return Padding(
                           padding: EdgeInsets.symmetric(horizontal: sidePad),
-                          child: V3WeekDots(
-                            states: data.weekStates,
-                            dotSize: resolvedDotSize,
+                          child: MediaQuery.withClampedTextScaling(
+                            maxScaleFactor: letterRoom < 1 ? 1 : letterRoom,
+                            child: V3WeekDots(
+                              states: data.weekStates,
+                              dotSize: resolvedDotSize,
+                            ),
                           ),
                         );
                       },

@@ -14,6 +14,8 @@ import 'package:cove/v3/income/income_repair.dart';
 import 'package:cove/v3/more/profile/v3_profile_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'v3_13g_log_lines.dart';
+
 /// The Phase 11 prompts commit; everything after it is Phase 11.
 const _phase11Base = '7f6e5d03';
 
@@ -112,7 +114,9 @@ void main() {
       for (final (file, line) in _addedLines())
         if (!line.trimLeft().startsWith('//') && !line.trimLeft().startsWith('*') && _logCall.hasMatch(line))
           '$file: ${line.trim()}',
-    ]..remove('lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));'); // V3.12n, profile only
+    ]
+      ..remove('lib/v3/launch/v3_launch_frame_log.dart: debugPrint(line(++_frame, t));')
+      ..removeWhere(kV3_13gRewrittenLogLines.contains); // V3.12n, profile only
     expect(hits, ['lib/sync/sync_engine_impl.dart: debugPrint(counts.logLine);']);
   });
 

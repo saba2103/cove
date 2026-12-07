@@ -154,7 +154,7 @@ class PartnerProfileNotifier extends Notifier<PartnerProfileState> {
               name.trim().toLowerCase() == currentUserName.trim().toLowerCase());
 
       if (isPoisoned) {
-        debugPrint('[PartnerProfile] Purging poisoned partner cache: $name ($pUserId)');
+        debugPrint('[PartnerProfile] Partner profile updated: cleared a stale cache.');
         await storage.delete(key: '$_partnerNameKeyPrefix$homeId');
         await storage.delete(key: '$_partnerAvatarKeyPrefix$homeId');
         await storage.delete(key: '$_partnerIdKeyPrefix$homeId');
@@ -213,7 +213,7 @@ class PartnerProfileNotifier extends Notifier<PartnerProfileState> {
             }
           }
         } catch (e) {
-          debugPrint('[PartnerProfile] Error fetching partner from Supabase home_members: $e');
+          debugPrint('[PartnerProfile] Error fetching partner from Supabase home_members: ${e.runtimeType}');
         }
       }
 

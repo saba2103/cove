@@ -10,7 +10,9 @@ import '../../../sync/db/app_database.dart';
 import '../../home/home_headline.dart'
     show homeClockNowProvider, homeTimeZoneOffsetProvider;
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
+import '../../../core/shape/cove_shape.dart';
 import '../../theme/v3_tokens.dart';
+import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../calendar/calendar_day_data.dart' show CalendarParsed;
 import '../time_format.dart';
@@ -318,12 +320,14 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
             value: formatTimeReminder(p.reminderMinutes),
             onTap: tap(() => _pickReminder(p, note)),
           ),
-          // NO-FRAME: "Waiting for Ancy" in place of the buttons.
+          // "Waiting for Ancy" as a white card (Plan · waiting for Ancy,
+          // 692:42161; change 78: banners are white).
           if (waiting) ...[
             const SizedBox(height: V3Space.lg),
-            V3TimeSheetMeta(
-              'Waiting for ${people.partnerName ?? 'your partner'}',
+            V3WaitingCard(
               key: V3PlanSheet.waitingKey,
+              partnerName: people.partnerName,
+              partner: timeSheetPeople(ref, V3TimeOwner.partner).first,
             ),
           ] else if (editable) ...[
             const SizedBox(height: V3Space.lg),
@@ -425,4 +429,61 @@ class V3CancelPlanConfirmSheet extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// The white "Waiting for Ancy" card (692:42161): the partner's face, the
+/// line, and what happens when she says yes.
+class V3WaitingCard extends StatelessWidget {
+  final String? partnerName;
+  final V3AvatarPerson partner;
+
+  const V3WaitingCard({
+    super.key,
+    required this.partnerName,
+    required this.partner,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = partnerName ?? 'your partner';
+    final line = 'Waiting for $name';
+    final meta = 'It goes on both calendars once $name says yes.';
+    return Semantics(
+      container: true,
+      label: '$line. $meta',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        decoration: CoveShape.decoration(
+          V3Radius.card,
+          color: V3Colors.paper,
+          smoothing: V3Radius.smoothing,
+        ),
+        padding: const EdgeInsets.all(V3Space.md),
+        child: Row(
+          children: [
+            V3AvatarStack(people: [partner], size: V3AvatarSize.s28),
+            const SizedBox(width: V3Space.gridGap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    line,
+                    style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+                  ),
+                  const SizedBox(height: V3Space.xxs),
+                  Text(
+                    meta,
+                    style: V3Text.small.copyWith(color: V3Colors.graphite),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
