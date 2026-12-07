@@ -478,7 +478,7 @@ void main() {
 
       expect(find.byType(V3AddSpendStep2Sheet), findsOneWidget);
       expect(
-        find.text('Thu 15 Oct, 6:30 PM', findRichText: true),
+        find.text('Thu 15 Oct', findRichText: true),
         findsOneWidget,
       );
     });

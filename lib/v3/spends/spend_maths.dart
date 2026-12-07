@@ -3173,31 +3173,21 @@ String formatRawKeypadAmountFromDouble(double amount) {
   return '$rupees.${remPaise.toString().padLeft(2, '0')}';
 }
 
-/// Formats [date] as `'9:40 PM'` (`12`-hour clock with `AM`/`PM`, matching
-/// `486:14059`, `486:14119`, and `spends.js`).
-String formatSpendClockTimeLabel(DateTime date) {
-  final isPm = date.hour >= 12;
-  final rawHour12 = date.hour % 12;
-  final hour12 = rawHour12 == 0 ? 12 : rawHour12;
-  final minuteStr = date.minute.toString().padLeft(2, '0');
-  return '$hour12:$minuteStr ${isPm ? 'PM' : 'AM'}';
-}
-
-/// Formats [date] for the `When` row on Spend detail (`486:14059`, `spends.js:183`):
-/// `'Tue 20 Oct, 9:40 PM'` (or `'Tue 20 Oct 2025, 9:40 PM'` when in another year).
+/// Formats [date] for the `When` row on the Spend page (change 28, Figma
+/// `Cove · Spends · Spend · Toit · sheet` 692:16547): the day only,
+/// `'Tue 20 Oct'` (or `'Tue 20 Oct 2025'` in another year). Never a time.
 String formatSpendDetailWhenLabel(
   DateTime date, {
   required DateTime now,
 }) {
-  final dayStr = date.year == now.year
+  return date.year == now.year
       ? formatSpendShortDayLabel(date)
       : '${formatSpendShortDayLabel(date)} ${date.year}';
-  return '$dayStr, ${formatSpendClockTimeLabel(date)}';
 }
 
-/// Formats [date] for the `When` row on Edit spend (`486:14119`, `spends.js:298`):
-/// `'Today, 6:30 PM'` when on [now]'s calendar day, otherwise
-/// `'Tue 20 Oct, 9:40 PM'` (with year appended when outside [now]'s year).
+/// Formats [date] for the `When` row on Edit spend (change 28, Figma
+/// `Cove · Spends · Edit spend (Toit)` 692:16751): `'Today'` on [now]'s
+/// calendar day, otherwise [formatSpendDetailWhenLabel]. Never a time.
 String formatEditSpendWhenRowLabel(
   DateTime date, {
   required DateTime now,
@@ -3205,9 +3195,7 @@ String formatEditSpendWhenRowLabel(
   final isSameDay = date.year == now.year &&
       date.month == now.month &&
       date.day == now.day;
-  if (isSameDay) {
-    return 'Today, ${formatSpendClockTimeLabel(date)}';
-  }
+  if (isSameDay) return 'Today';
   return formatSpendDetailWhenLabel(date, now: now);
 }
 
@@ -3237,7 +3225,7 @@ class SpendDetailViewData {
   /// `'Both of you'`, `'You'`, `<partnerLabel>`, or `'Just you'`.
   final String forLabel;
 
-  /// `'Tue 20 Oct, 9:40 PM'` (`486:14059`).
+  /// `'Tue 20 Oct'` (change 28: the day only).
   final String whenLabel;
 
   /// `'Tue 20 Oct'` (or `'Tue 20 Oct 2025'`).

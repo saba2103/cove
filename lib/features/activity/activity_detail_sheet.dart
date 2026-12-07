@@ -595,7 +595,10 @@ class ActivityEventDetailSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cv = context.cv;
-    final dateFormat = DateFormat('EEEE, MMMM d, y • h:mm a');
+    // V3.13b (change 28): a spend's activity shows the date only.
+    final dateFormat = item.module == ActivityModule.expenses
+        ? DateFormat('EEEE, MMMM d, y')
+        : DateFormat('EEEE, MMMM d, y • h:mm a');
     final formattedDate = dateFormat.format(item.timestamp.toLocal());
 
     final payload = item.rawPayload;

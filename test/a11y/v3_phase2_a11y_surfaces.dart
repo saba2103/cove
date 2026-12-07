@@ -407,22 +407,18 @@ List<A11ySurface> buildV3Phase2AddFlowA11ySurfaces() {
       ),
     ),
     _v3Surface(
-      id: 'v3_spend_when_calendar_sheet',
-      title: 'V3SpendWhenPickerSheet (Pick a date calendar)',
+      id: 'v3_spend_when_older_date_sheet',
+      title: 'V3SpendWhenPickerSheet (Which day? with an older date)',
       category: 'Add Flow',
       fixture: today,
       build: () => _wrapV3SheetSurface(
         V3SpendWhenPickerSheet(
-          initialDateTime: today.now,
+          initialDateTime: today.now.subtract(const Duration(days: 30)),
           now: today.now,
           onDone: (_) {},
           onCancel: () {},
         ),
       ),
-      afterPump: (tester) async {
-        await tester.tap(find.byKey(V3SpendWhenPickerSheet.pickDateButtonKey));
-        await tester.pumpAndSettle();
-      },
     ),
     _v3Surface(
       id: 'v3_spend_note_sheet',

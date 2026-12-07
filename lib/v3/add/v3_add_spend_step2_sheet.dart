@@ -140,8 +140,8 @@ class V3SpendStep2Draft {
 /// 3. `PAID WITH` chips (`UPI` default, plain `Card`, `Cash`, `Bank transfer`)
 ///    storing the existing `paymentMethod` wire values (`upi`, `card`, `cash`,
 ///    `bank_transfer`).
-/// 4. `When` row opening [V3SpendWhenPickerSheet] (`"When was it?"`: today,
-///    yesterday, past-date calendar picker with future dates disabled, and time).
+/// 4. `When` row opening [V3SpendWhenPickerSheet] (`"Which day?"`: the last
+///    seven days; change 28, the day only, the time kept quietly).
 /// 5. `Note` row opening [V3SpendNoteSheet] (`"Add a note"`: optional `title`
 ///    with category `RECENT` chips; when blank, the spend's `title` defaults to
 ///    the category name, matching v2).

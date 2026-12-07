@@ -78,19 +78,9 @@ CoveReceipt buildExpenseReceipt({
       '$currencySymbol${formatCoveAmount(share.partnerShareAmount)}';
 
   final expDateLocal = expense.expenseDate.toLocal();
-  final isMidnight =
-      expDateLocal.hour == 0 && expDateLocal.minute == 0;
-  final timeFormatted = isMidnight
-      ? null
-      : DateFormat('h:mm a').format(expDateLocal).toUpperCase();
-  final String receiptSubtitle;
-  if (notes != null && notes.isNotEmpty) {
-    receiptSubtitle = timeFormatted != null
-        ? '${notes.toUpperCase()} · $timeFormatted'
-        : notes.toUpperCase();
-  } else {
-    receiptSubtitle = timeFormatted ?? '';
-  }
+  // V3.13b (change 28): a spend shows its day, never a time.
+  final receiptSubtitle =
+      (notes != null && notes.isNotEmpty) ? notes.toUpperCase() : '';
   final footerDate =
       DateFormat('EEE d MMM').format(expDateLocal).toUpperCase();
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
@@ -24,7 +23,7 @@ enum V3SameSpendDecision {
 /// - Heading: `<Name> added this today` / `You added this today`
 /// - Sub-copy: `Same name, same amount. Add it again only if you paid twice.`
 /// - White `r14` card showing the existing spend's category colour mark, title,
-///   `<Category> · <Who> · <h:mm AM/PM>`, and [CoveAmount].
+///   `<Category> · <Who>` (change 28: no time for a spend), and [CoveAmount].
 /// - Buttons: burnt `Add it again` + white `Don’t add`.
 class V3SameSpendSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey =
@@ -86,11 +85,9 @@ class V3SameSpendSheet extends StatelessWidget {
     final categoryLabel = resolveSpendCategoryLabel(existingSpend.category);
     final dotColor = resolveV3SpendCategoryMarkColor(existingSpend.category);
 
-    final localDate = timeZoneOffset != null
-        ? existingSpend.expenseDate.toUtc().add(timeZoneOffset!)
-        : existingSpend.expenseDate.toLocal();
-    final timeStr = DateFormat('h:mm a').format(localDate);
-    final metaLine = '$categoryLabel · $actorLabel · $timeStr';
+    // Change 28: a spend shows its day, never a time. The Figma frame
+    // (692:19369) still shows "4:30 PM"; the V3.13b prompt wins (flagged).
+    final metaLine = '$categoryLabel · $actorLabel';
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final stackButtons =

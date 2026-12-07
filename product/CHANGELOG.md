@@ -15,6 +15,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - New tokens `V3Size.splitBarsLine` (2) and `splitBarsLineGap` (3) in `design/tokens.v3.json`. `_V3SplitBarsPainter` rounds each slice's start and end to whole pixels (the prototype's `Math.round`) and draws each line as a filled 2 px rect, so lines and the 1 px rule are crisp at every pixel ratio.
     - `MoneyOverviewSliceKind.others` keeps its name; its display label is now `'Spends'` (display only: never stored, sorted or exported). Money's Expenses row label `SPENDS`, semantics `Spends N%`; the row key `expenseShareRowKey('other')` is unchanged.
     - Tests: `test/v3/v3_split_bars_lines_test.dart` (pixel probes at 1x and 3x, 10 sample splits at 353 and 288 wide with no overlap, the single Saved line, the 1 px rule, the 2 px inset, the label, the unchanged category, a grep guard); Money and Income semantics tests. Money Today and Income Today goldens gain 393 and 320 by 568; goldens that show the graph were re-recorded.
+- **Phase 13 (`V3.13b`): spends ask for the day only (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Adding or editing a spend asks for the day, never the hour. The When row reads "Today" or "Mon 19 Oct". The picker is now "Which day?": the last seven days, then Done. The time wheel is gone and the sheet is shorter.
+    - A spend shows its date only, never a time: on the Spend page, the When rows, the "Added already?" card, the receipt a spend notification opens, and the activity feed. Plans, bills, routines and reminders keep their times.
+    - Cove still keeps the time a spend was added, quietly, to order a day's list and spot the same spend twice. A spend for an earlier day takes the time it was entered. Totals, the calendar and budgets are unchanged for the same data.
+    - PROPOSED 3: a spend dated more than seven days ago keeps its own date when edited; the picker offers that date plus the last seven days.
+  - *Under the Hood*:
+    - `V3SpendWhenPickerSheet` drops the wheels, Now and the "Pick a date" calendar (their keys are removed). `buildV3WhenPickerWeekDays` returns the last seven days, or eight with an older selected date. New `v3SpendDayWithQuietTime` puts the kept time on the chosen day.
+    - `formatV3SpendWhenRow`, `formatEditSpendWhenRowLabel` and `formatSpendDetailWhenLabel` return the day only; `formatSpendClockTimeLabel` is removed. `V3SameSpendSheet` drops the time from its meta line. In the old `ExpenseDetailSheet` the receipt subtitle loses the time. `ActivityEventDetailSheet` shows the date only for spend activity, and `ActivityFormatter.formatDayAgo` gives spend events a day-only age.
+    - No schema change (v22). Tests: `test/v3/v3_13b_spend_day_only_test.dart` (totals pinned before the change and identical after a picker round trip in all five states, the quiet time, stable order, the same-spend check, the activity age, a plan's time, the picker's seven days, PROPOSED 3, 320 × 568 at 200 percent). Goldens: `v3_13b_*` at 393 and 320. Picker, When row and Spend page goldens were re-recorded.
 
 ---
 

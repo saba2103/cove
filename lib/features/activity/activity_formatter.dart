@@ -246,7 +246,10 @@ class ActivityFormatter {
         ? CoveSyncStatus.syncedToPartner
         : CoveSyncStatus.savedLocally;
 
-    final timeAgo = formatTimeAgo(rawEvent.createdAt);
+    // V3.13b (change 28): a spend's activity shows the day, never a time.
+    final timeAgo = rawEvent.eventType.startsWith('expense_')
+        ? formatDayAgo(rawEvent.createdAt)
+        : formatTimeAgo(rawEvent.createdAt);
 
     switch (rawEvent.eventType) {
       // --- LISTS ---
@@ -1249,6 +1252,18 @@ class ActivityFormatter {
     } else {
       return DateFormat('MMM d').format(dt);
     }
+  }
+
+  /// Day-only age for spends (V3.13b): `Today`, `Yesterday`, else `MMM d`.
+  static String formatDayAgo(DateTime dt) {
+    final now = clock.now().toLocal();
+    final dtLocal = dt.toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final date = DateTime(dtLocal.year, dtLocal.month, dtLocal.day);
+    final diff = today.difference(date).inDays;
+    if (diff <= 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return DateFormat('MMM d').format(dtLocal);
   }
 
   static String formatDateHeading(DateTime dt) {

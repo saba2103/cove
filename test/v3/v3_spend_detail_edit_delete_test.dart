@@ -526,7 +526,7 @@ void main() {
       expect(detail.whoPaidLabel, 'You');
       expect(detail.byWhoSentenceLabel, 'you');
       expect(detail.forLabel, 'Both of you');
-      expect(detail.whenLabel, 'Tue 20 Oct, 9:40 PM');
+      expect(detail.whenLabel, 'Tue 20 Oct');
       expect(detail.noteLabel, 'Friday drinks with Ria');
       expect(
         detail.categoryOverBudgetLine,
@@ -652,7 +652,8 @@ void main() {
       expect(find.text('For'), findsOneWidget);
       expect(find.text('Both of you'), findsOneWidget);
       expect(find.text('When'), findsOneWidget);
-      expect(find.text('Tue 20 Oct, 9:40 PM', findRichText: true), findsOneWidget);
+      expect(find.text('Tue 20 Oct', findRichText: true), findsOneWidget);
+      expect(find.textContaining('9:40'), findsNothing);
       expect(find.text('Note'), findsOneWidget);
       expect(find.text('Friday drinks with Ria'), findsOneWidget);
       expect(find.text('Bill photo'), findsOneWidget);
@@ -827,11 +828,14 @@ void main() {
         // 4. Edit When (`Tue 20 Oct` -> `Today`, 21 Oct) via When picker.
         await tester.tap(find.byKey(V3EditSpendSheet.whenRowKey));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3SpendWhenPickerSheet.nowButtonKey));
-        await tester.pumpAndSettle();
+        expect(find.text('Which day?'), findsOneWidget);
+        await tester.tap(
+          find.byKey(V3SpendWhenPickerSheet.dayTileKey(DateTime(2026, 10, 21))),
+        );
+        await tester.pump();
         await tester.tap(find.byKey(V3SpendWhenPickerSheet.doneButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Today, 6:30 PM', findRichText: true), findsOneWidget);
+        expect(find.text('Today', findRichText: true), findsOneWidget);
 
         // 5. Edit Title (`Toit` -> `Toit Indiranagar`) and Note (`Friday drinks with Ria` -> `Craft cider`).
         await tester.tap(find.byKey(V3EditSpendSheet.noteRowKey));
@@ -861,7 +865,8 @@ void main() {
         expect(find.text('Groceries'), findsOneWidget);
         expect(find.text('Cash'), findsOneWidget);
         expect(find.text('Ancy'), findsNWidgets(2)); // Who paid + For
-        expect(find.text('Wed 21 Oct, 6:30 PM', findRichText: true), findsOneWidget);
+        expect(find.text('Wed 21 Oct', findRichText: true), findsOneWidget);
+        expect(find.textContaining('6:30'), findsNothing);
         expect(find.text('Craft cider'), findsOneWidget);
 
         // Pop back to Spends page: budget card (`38,420 - 620 + 1,000 = 38,800`)

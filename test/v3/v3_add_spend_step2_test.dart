@@ -477,21 +477,22 @@ void main() {
         DateTime(2026, 9, 15, 8, 5),
       );
 
+      // Change 28 (V3.13b): the day only, never a time.
       expect(
         formatV3SpendWhenRow(DateTime(2026, 10, 21, 18, 30), now: now),
-        'Today, 6:30 PM',
+        'Today',
+      );
+      expect(
+        formatV3SpendWhenRow(DateTime(2026, 10, 19, 21, 40), now: now),
+        'Mon 19 Oct',
       );
       expect(
         formatV3SpendWhenRow(DateTime(2026, 10, 20, 21, 40), now: now),
-        'Yesterday, 9:40 PM',
-      );
-      expect(
-        formatV3SpendWhenRow(DateTime(2026, 10, 15, 14, 14), now: now),
-        'Thu 15 Oct, 2:14 PM',
+        'Tue 20 Oct',
       );
       expect(
         formatV3SpendWhenRow(DateTime(2025, 12, 31, 23, 15), now: now),
-        'Wed 31 Dec 2025, 11:15 PM',
+        'Wed 31 Dec 2025',
       );
 
       final defaultWeek = buildV3WhenPickerWeekDays(
@@ -502,13 +503,25 @@ void main() {
       expect(defaultWeek.first, DateTime(2026, 10, 15));
       expect(defaultWeek.last, DateTime(2026, 10, 21));
 
+      // PROPOSED 3: an older date is offered first, then the last seven days.
       final olderWeek = buildV3WhenPickerWeekDays(
         today: now,
         selectedDay: DateTime(2026, 9, 10),
       );
-      expect(olderWeek.length, 7);
-      expect(olderWeek.first, DateTime(2026, 9, 4));
-      expect(olderWeek.last, DateTime(2026, 9, 10));
+      expect(olderWeek.length, 8);
+      expect(olderWeek.first, DateTime(2026, 9, 10));
+      expect(olderWeek[1], DateTime(2026, 10, 15));
+      expect(olderWeek.last, DateTime(2026, 10, 21));
+
+      // The quiet time is kept on the chosen day.
+      expect(
+        v3SpendDayWithQuietTime(
+          DateTime(2026, 10, 17),
+          keepTimeOf: DateTime(2026, 10, 21, 18, 30, 12),
+          now: now,
+        ),
+        DateTime(2026, 10, 17, 18, 30, 12),
+      );
     });
 
     test('recentCategorySpendNotes deduplicates by normalized title and skips bare category names', () {
@@ -1013,7 +1026,7 @@ void main() {
 
   group('V3.2e — When picker, Note sheet, Same-spend guard, Back & Discard', () {
     testWidgets(
-      'When picker supports Today, Yesterday, Now, time wheels, past calendar dates, and blocks future dates',
+      'Which day? picker: seven days, no time wheel, a past day keeps the entry time',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(393, 852));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1044,75 +1057,46 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('Today, 2:14 PM'), findsOneWidget);
+          expect(find.text('Today'), findsOneWidget);
+          expect(find.textContaining('2:14'), findsNothing);
+          expect(
+            find.bySemanticsLabel(RegExp(r'^When, Today')),
+            findsOneWidget,
+          );
 
-          // 1. Open When picker -> tap Yesterday (20 Oct) -> Done.
           await tester.tap(find.byKey(V3AddSpendStep2Sheet.whenRowKey));
           await tester.pumpAndSettle();
-          expect(find.text('When was it?'), findsOneWidget);
+          expect(find.text('Which day?'), findsOneWidget);
+          expect(find.text('When was it?'), findsNothing);
+          expect(find.text('TIME'), findsNothing);
+          expect(find.text('Now'), findsNothing);
+          expect(find.text('Pick a date'), findsNothing);
+          expect(find.byType(ListWheelScrollView), findsNothing);
+          for (var d = 15; d <= 21; d++) {
+            expect(
+              find.byKey(
+                V3SpendWhenPickerSheet.dayTileKey(DateTime(2026, 10, d)),
+              ),
+              findsOneWidget,
+            );
+          }
+          expect(
+            find.byKey(V3SpendWhenPickerSheet.dayTileKey(DateTime(2026, 10, 14))),
+            findsNothing,
+          );
+          expect(
+            find.byKey(V3SpendWhenPickerSheet.dayTileKey(DateTime(2026, 10, 22))),
+            findsNothing,
+          );
+          expect(find.bySemanticsLabel('Monday 19 October'), findsOneWidget);
 
           await tester.tap(
-            find.byKey(V3SpendWhenPickerSheet.dayTileKey(DateTime(2026, 10, 20))),
+            find.byKey(V3SpendWhenPickerSheet.dayTileKey(DateTime(2026, 10, 19))),
           );
           await tester.pump();
           await tester.tap(find.byKey(V3SpendWhenPickerSheet.doneButtonKey));
           await tester.pumpAndSettle();
-          expect(find.text('Yesterday, 2:14 PM'), findsOneWidget);
-
-          // 2. Re-open -> tap "Now" -> resets to Today, 2:14 PM; tap hour 6 & PM & minute 30.
-          await tester.tap(find.byKey(V3AddSpendStep2Sheet.whenRowKey));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3SpendWhenPickerSheet.nowButtonKey));
-          await tester.pumpAndSettle();
-
-          // Move hour wheel to 6 (index 5) and minute wheel to 30 (index 30).
-          final hourWheel = tester.widget<ListWheelScrollView>(
-            find.byKey(V3SpendWhenPickerSheet.hourWheelKey),
-          );
-          (hourWheel.controller! as FixedExtentScrollController).jumpToItem(5);
-          await tester.pumpAndSettle();
-
-          final minuteWheel = tester.widget<ListWheelScrollView>(
-            find.byKey(V3SpendWhenPickerSheet.minuteWheelKey),
-          );
-          (minuteWheel.controller! as FixedExtentScrollController)
-              .jumpToItem(30);
-          await tester.pumpAndSettle();
-
-          // Open "Pick a date": Next month is disabled, future date 22 Oct is disabled!
-          await tester.tap(find.byKey(V3SpendWhenPickerSheet.pickDateButtonKey));
-          await tester.pumpAndSettle();
-          expect(find.text('October 2026'), findsOneWidget);
-
-          final nextMonthBtn = tester.widget<InkWell>(
-            find.byKey(V3SpendWhenPickerSheet.calendarNextMonthKey),
-          );
-          expect(nextMonthBtn.onTap, isNull);
-
-          final futureCell = tester.widget<InkWell>(
-            find.byKey(
-              V3SpendWhenPickerSheet.calendarDayKey(DateTime(2026, 10, 22)),
-            ),
-          );
-          expect(futureCell.onTap, isNull);
-
-          // Navigate to September 2026 (past month) and pick 15 Sep 2026.
-          await tester.tap(
-            find.byKey(V3SpendWhenPickerSheet.calendarPrevMonthKey),
-          );
-          await tester.pumpAndSettle();
-          expect(find.text('September 2026'), findsOneWidget);
-
-          await tester.tap(
-            find.byKey(
-              V3SpendWhenPickerSheet.calendarDayKey(DateTime(2026, 9, 15)),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3SpendWhenPickerSheet.doneButtonKey));
-          await tester.pumpAndSettle();
-
-          expect(find.text('Tue 15 Sep, 6:30 PM'), findsOneWidget);
+          expect(find.text('Mon 19 Oct'), findsOneWidget);
 
           await tester.runAsync(() async {
             final btn = tester.widget<V3Button>(
@@ -1128,7 +1112,8 @@ void main() {
                   ..where((t) => t.id.equals(savedId!)))
                 .getSingle(),
           );
-          expect(saved!.expenseDate, DateTime(2026, 9, 15, 18, 30));
+          // The day chosen, with the time it was entered kept quietly.
+          expect(saved!.expenseDate, DateTime(2026, 10, 19, 14, 14));
         });
       },
     );

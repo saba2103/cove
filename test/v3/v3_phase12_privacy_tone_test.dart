@@ -130,7 +130,9 @@ void main() {
       for (final s in _literalsOnLine(line)) {
         for (final piece in s.split(RegExp(r'\$\{[^}]*\}|\$\w+'))) {
           final p = piece.trim();
-          if (p.length >= 6 && p.contains(' ') && RegExp('[A-Za-z]').hasMatch(p) && !RegExp(r'[\$\{\}?]').hasMatch(p)) {
+          // V3.13b: a DateFormat pattern ('EEE d MMM') is not wording.
+          final isDatePattern = RegExp(r'^[EMdyhHmas ,•:]+$').hasMatch(p);
+          if (!isDatePattern && p.length >= 6 && p.contains(' ') && RegExp('[A-Za-z]').hasMatch(p) && !RegExp(r'[\$\{\}?]').hasMatch(p)) {
             fixedPieces.add(p);
           }
         }
