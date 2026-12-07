@@ -227,6 +227,20 @@ void main() {
 /// Fixed pieces of every Phase 12 string, as listed in
 /// build/reports/V3.12l_wording.md (source in brackets there).
 const _wordingListed = <String>[
+  // V3.13c: existing titles and sub-lines that moved into V3PageHeader; no
+  // new wording.
+  'Accounts and cards',
+  'Only what Cove needs. Never your bank login.',
+  'All loans',
+  'Close early',
+  'Tick what you could pay off. Cove shows what it frees up.',
+  'Last 7 days · with',
+  'Mood insights',
+  'Add a to-do',
+  'One miss is fine',
+  'Your partner',
+  'Add a habit',
+  'Jobs at home. One owner each, from noticing to done.',
   'Cove v3.1-alpha.3 (17) · Designed for Two',
   'Know what goes out',
   'Add the cards with a statement and the account your auto-debits come from.',

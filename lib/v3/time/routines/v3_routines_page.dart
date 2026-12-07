@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../add/v3_inline_mono_text.dart';
 import '../../bills/v3_bill_sheets.dart' show openEditBill;
-import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_day_one.dart';
@@ -155,36 +154,20 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
 
     final header = _sorted(
       1,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              V3SavingBackButton(
-                key: V3RoutinesPage.backKey,
-                onTap: () => Navigator.of(context).maybePop(),
+      V3PageHeader(
+        title: 'Routines',
+        onBack: () => Navigator.of(context).maybePop(),
+        backButtonKey: V3RoutinesPage.backKey,
+        subtitle: dayOne
+            ? null
+            : 'Jobs at home. One owner each, from noticing to done.',
+        trailing: dayOne
+            ? null
+            : V3HeaderIconButton.add(
+                key: V3RoutinesPage.addKey,
+                semanticLabel: 'Add a routine',
+                onTap: () => _add(context),
               ),
-              const Spacer(),
-              if (!dayOne)
-                Transform.translate(
-                  offset: const Offset(V3Space.xs, 0),
-                  child: V3HeaderIconButton.add(
-                    key: V3RoutinesPage.addKey,
-                    semanticLabel: 'Add a routine',
-                    onTap: () => _add(context),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: V3Space.sm),
-          V3PageHeader(
-            title: 'Routines',
-            subtitle: dayOne
-                ? null
-                : 'Jobs at home. One owner each, from noticing to done.',
-          ),
-        ],
       ),
     );
 

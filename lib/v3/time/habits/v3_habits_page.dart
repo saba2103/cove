@@ -48,6 +48,7 @@ class V3HabitsPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/time/habits';
   static const ValueKey<String> pageKey = ValueKey<String>('v3_habits_page');
   static const ValueKey<String> addKey = ValueKey<String>('v3_habits_add');
+  static const ValueKey<String> backKey = ValueKey<String>('v3_habits_back');
   static const ValueKey<String> personKey = ValueKey<String>(
     'v3_habits_person',
   );
@@ -223,55 +224,41 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     final digits = V3Text.small.copyWith(color: V3Colors.graphite);
     final header = _sorted(
       1,
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  header: true,
-                  // One line: shrinks at large text, never "Ha / bits".
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Habits',
-                      style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-                      maxLines: 1,
+      V3PageHeader(
+        title: 'Habits',
+        // One line: shrinks at large text, never "Ha / bits".
+        fitTitle: true,
+        onBack: () => Navigator.of(context).maybePop(),
+        backButtonKey: V3HabitsPage.backKey,
+        subtitleChild: dayOne
+            ? null
+            : V3HabitMonoText(
+                '$count ${count == 1 ? 'habit' : 'habits'}',
+                key: V3HabitsPage.countKey,
+                style: digits,
+              ),
+        trailing: dayOne
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (partner != null)
+                    _PersonPill(
+                      key: V3HabitsPage.personKey,
+                      anchorKey: _pillKey,
+                      who: viewingPartner
+                          ? V3CalendarWho.partner
+                          : V3CalendarWho.viewer,
+                      partnerName: people.partnerName ?? 'Your partner',
+                      onTap: () => _pickPerson(context),
                     ),
-                  ),
-                ),
-                if (!dayOne) ...[
-                  const SizedBox(height: V3Space.xs),
-                  V3HabitMonoText(
-                    '$count ${count == 1 ? 'habit' : 'habits'}',
-                    key: V3HabitsPage.countKey,
-                    style: digits,
+                  V3HeaderIconButton.add(
+                    key: V3HabitsPage.addKey,
+                    semanticLabel: 'Add a habit',
+                    onTap: () => unawaited(openAddHabit(context)),
                   ),
                 ],
-              ],
-            ),
-          ),
-          if (!dayOne)
-            V3HeaderIconButton.add(
-              key: V3HabitsPage.addKey,
-              semanticLabel: 'Add a habit',
-              onTap: () => unawaited(openAddHabit(context)),
-            ),
-          if (partner != null && !dayOne)
-            _PersonPill(
-              key: V3HabitsPage.personKey,
-              anchorKey: _pillKey,
-              who: viewingPartner
-                  ? V3CalendarWho.partner
-                  : V3CalendarWho.viewer,
-              partnerName: people.partnerName ?? 'Your partner',
-              onTap: () => _pickPerson(context),
-            ),
-        ],
+              ),
       ),
     );
 

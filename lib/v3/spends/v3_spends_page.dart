@@ -546,7 +546,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                   : null,
               child: V3PageHeader(
                 title: 'Spends',
-                onBack: () => Navigator.of(headerCtx).maybePop(),
+                onBack: () => v3BackOrMoney(headerCtx),
                 backButtonKey: V3SpendsPage.backButtonKey,
                 trailing: _buildMonthPill(headerCtx, totals.monthName),
               ),
@@ -617,7 +617,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                 : null,
             child: V3PageHeader(
               title: 'Spends',
-              onBack: () => Navigator.of(headerCtx).maybePop(),
+              onBack: () => v3BackOrMoney(headerCtx),
               backButtonKey: V3SpendsPage.backButtonKey,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

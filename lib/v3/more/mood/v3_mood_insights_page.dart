@@ -7,7 +7,6 @@ import '../../add/v3_add_picker_sheet.dart' show V3AddFlow;
 import '../../add/v3_inline_mono_text.dart';
 import '../../charts/v3_tick_bar.dart';
 import '../../home/home_headline.dart' show HomeNowWidgetRef;
-import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../shell/v3_nav.dart';
 import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
@@ -138,49 +137,22 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
   Widget build(BuildContext context) {
     final people = ref.watch(v3MoodPeopleProvider);
     final insights = ref.watch(v3MoodInsightsProvider).value;
-    final back = V3SavingBackButton(
-      key: V3MoodInsightsPage.backKey,
-      onTap: () => Navigator.of(context).maybePop(),
-    );
-
-    final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Align(alignment: Alignment.centerLeft, child: back),
-        const SizedBox(height: V3Space.sm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Mood insights',
-                      style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-                    ),
-                  ),
-                  const SizedBox(height: V3Space.xs),
-                  V3InlineMonoText(
-                    text: people.hasPartner
-                        ? 'Last 7 days · with ${people.partnerName}'
-                        : 'Last 7 days',
-                    proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-                  ),
-                ],
-              ),
-            ),
-            V3AvatarStack(
-              people: [people.viewer, ?people.partner],
-              size: V3AvatarSize.s32,
-            ),
-          ],
-        ),
-      ],
+    final partnerLine = people.hasPartner
+        ? 'Last 7 days · with ${people.partnerName}'
+        : 'Last 7 days';
+    final header = V3PageHeader(
+      title: 'Mood insights',
+      onBack: () => Navigator.of(context).maybePop(),
+      backButtonKey: V3MoodInsightsPage.backKey,
+      subtitlePlain: partnerLine,
+      subtitleChild: V3InlineMonoText(
+        text: partnerLine,
+        proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+      ),
+      trailing: V3AvatarStack(
+        people: [people.viewer, ?people.partner],
+        size: V3AvatarSize.s32,
+      ),
     );
 
     return V3Scaffold(

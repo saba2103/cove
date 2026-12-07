@@ -69,6 +69,8 @@ Widget? v3DocumentsBottomBar(
 }
 
 /// The back chevron and an optional pill on the right (486:33676, 486:33719).
+/// Kept for the paper page and Profile; pages reached from a tab use
+/// `V3PageHeader(onBack:)` (`V3.13c`).
 class V3DocumentsTopBar extends StatelessWidget {
   final Key? backKey;
   final Widget? trailing;
@@ -195,12 +197,19 @@ class V3DocumentsLockGate extends ConsumerStatefulWidget {
   /// True inside a sheet: no scaffold, just the message and the button.
   final bool compact;
 
+  /// The page's title beside the back arrow while locked (72: Locked and No
+  /// screen lock keep the arrow and title; only the + is hidden).
+  final String? title;
+  final Key? backKey;
+
   const V3DocumentsLockGate({
     super.key,
     required this.builder,
     this.hasBottomNav = true,
     this.bottomBar,
     this.compact = false,
+    this.title,
+    this.backKey,
   });
 
   @override
@@ -276,7 +285,13 @@ class _V3DocumentsLockGateState extends ConsumerState<V3DocumentsLockGate> {
       hasBottomNav: widget.hasBottomNav,
       topPadding: V3Scaffold.topPaddingFor(context) - V3Space.gridGap,
       bottomBar: widget.bottomBar,
-      header: const V3DocumentsTopBar(),
+      header: widget.title == null
+          ? const V3DocumentsTopBar()
+          : V3PageHeader(
+              title: widget.title!,
+              onBack: () => Navigator.of(context).maybePop(),
+              backButtonKey: widget.backKey,
+            ),
       body: content,
     );
   }

@@ -822,35 +822,16 @@ class _V3AccountsPopulatedHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            V3BackButton(key: V3AccountsAndCardsPage.backButtonKey, onTap: onBack),
-            _V3AccountsHeaderAddButton(onTap: onAdd),
-          ],
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        Semantics(
-          header: true,
-          child: Text(
-            'Accounts and cards',
-            key: V3AccountsAndCardsPage.titleKey,
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-        const SizedBox(height: V3Space.xs),
-        Text(
-          'Only what Cove needs. Never your bank login.',
-          key: V3AccountsAndCardsPage.subtitleKey,
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => V3PageHeader(
+        title: 'Accounts and cards',
+        titleKey: V3AccountsAndCardsPage.titleKey,
+        onBack: onBack,
+        backButtonKey: V3AccountsAndCardsPage.backButtonKey,
+        trailing: _V3AccountsHeaderAddButton(onTap: onAdd),
+        subtitle: 'Only what Cove needs. Never your bank login.',
+        subtitleKey: V3AccountsAndCardsPage.subtitleKey,
+        subtitleStyle: V3Text.secondary,
+      );
 }
 
 /// Round `40×40dp` white `+` button (`486:33988`) inside a `48×48dp` target.
@@ -1015,25 +996,12 @@ class _V3AccountsDayOneHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showBack) ...[
-          V3BackButton(key: V3AccountsAndCardsPage.backButtonKey, onTap: onBack),
-          const SizedBox(height: V3Space.gridGap),
-        ],
-        Semantics(
-          header: true,
-          child: Text(
-            'Accounts and cards',
-            key: V3AccountsAndCardsPage.titleKey,
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => V3PageHeader(
+        title: 'Accounts and cards',
+        titleKey: V3AccountsAndCardsPage.titleKey,
+        onBack: showBack ? onBack : null,
+        backButtonKey: V3AccountsAndCardsPage.backButtonKey,
+      );
 }
 
 class _V3AccountsDayOneBody extends StatelessWidget {

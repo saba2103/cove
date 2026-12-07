@@ -29,10 +29,10 @@ import '../a11y/v3_phase10_a11y_surfaces.dart';
 /// Each Phase 10 surface and the labels it must read, in this order (each
 /// entry matches the start of a label).
 const Map<String, List<String>> _order = {
-  'v3_spends_page': ['Back', 'October, choose month', 'Search spends', 'Spends'],
-  'v3_income_page': ['Back', 'Add income', 'Income'],
-  'v3_loans_page': ['Back', 'Add a loan', 'Loans', 'Left to pay, ₹23,28,098. Opens all loans.'],
-  'v3_savings_goals_tab': ['Back', 'Add a saving', 'Savings'],
+  'v3_spends_page': ['Back', 'Spends', 'October, choose month', 'Search spends'],
+  'v3_income_page': ['Back', 'Income', 'Add income'],
+  'v3_loans_page': ['Back', 'Loans', 'Add a loan', 'Left to pay, ₹23,28,098. Opens all loans.'],
+  'v3_savings_goals_tab': ['Back', 'Savings', 'Add a saving'],
   'v3_add_income_monthly_sheet': ['Close sheet', 'New income', 'Comes in on', 'Paid for', 'HOW IT’S MARKED', 'Save income'],
   'v3_edit_salary_sheet': ['Close sheet', 'Edit salary', 'Comes in on', 'Paid for', 'HOW IT’S MARKED', 'Save changes'],
   'v3_saving_detail_sip': [

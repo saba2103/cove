@@ -399,7 +399,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
           explicitChildNodes: true,
           child: V3PageHeader(
             title: 'Loans',
-            onBack: () => Navigator.of(hostContext).maybePop(),
+            onBack: () => v3BackOrMoney(hostContext),
             backButtonKey: V3LoansPage.backButtonKey,
           ),
         ),
@@ -438,7 +438,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
         explicitChildNodes: true,
         child: V3PageHeader(
           title: 'Loans',
-          onBack: () => Navigator.of(hostContext).maybePop(),
+          onBack: () => v3BackOrMoney(hostContext),
           backButtonKey: V3LoansPage.backButtonKey,
           trailing: _V3LoansHeaderAddButton(
             key: V3LoansPage.headerAddButtonKey,

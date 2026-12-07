@@ -542,7 +542,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
           container: true,
           explicitChildNodes: true,
           child: _V3BillsDayOneHeader(
-            onBack: () => Navigator.of(context).maybePop(),
+            onBack: () => v3BackOrMoney(context),
           ),
         ),
         body: Semantics(
@@ -608,7 +608,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
           child: Builder(
             builder: (headerContext) => _V3BillsHeader(
               monthlyTotalLabel: overview.formatBillsPerMonthLabel(),
-              onBack: () => Navigator.of(headerContext).maybePop(),
+              onBack: () => v3BackOrMoney(headerContext),
               onAdd: () => _handleOpenAddBill(
                 headerContext,
                 kind: addKindForTab,
@@ -793,35 +793,22 @@ class _V3BillsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            V3BackButton(key: V3BillsPage.backButtonKey, onTap: onBack),
-            _V3BillsHeaderAddButton(onTap: onAdd),
-          ],
+    return V3PageHeader(
+      title: 'Bills',
+      onBack: onBack,
+      backButtonKey: V3BillsPage.backButtonKey,
+      trailing: _V3BillsHeaderAddButton(onTap: onAdd),
+      // Bills' sub-line stays at the page margin, where Ancy placed it (14).
+      subtitleAtMargin: true,
+      subtitleChild: V3InlineMonoText(
+        key: V3BillsPage.monthlyTotalLabelKey,
+        text: monthlyTotalLabel,
+        proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        monoStyle: V3Text.monoRow.copyWith(
+          fontWeight: FontWeight.w400,
+          color: V3Colors.graphite,
         ),
-        const SizedBox(height: V3Space.gridGap),
-        Semantics(
-          header: true,
-          child: Text(
-            'Bills',
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-        const SizedBox(height: V3Space.xs),
-        V3InlineMonoText(
-          key: V3BillsPage.monthlyTotalLabelKey,
-          text: monthlyTotalLabel,
-          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          monoStyle: V3Text.monoRow.copyWith(
-            fontWeight: FontWeight.w400,
-            color: V3Colors.graphite,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -832,22 +819,11 @@ class _V3BillsDayOneHeader extends StatelessWidget {
   const _V3BillsDayOneHeader({required this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        V3BackButton(key: V3BillsPage.backButtonKey, onTap: onBack),
-        const SizedBox(height: V3Space.gridGap),
-        Semantics(
-          header: true,
-          child: Text(
-            'Bills',
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => V3PageHeader(
+        title: 'Bills',
+        onBack: onBack,
+        backButtonKey: V3BillsPage.backButtonKey,
+      );
 }
 
 /// Round `40×40dp` white `+` button (`Figma 486:16731`) with `14×14dp` burnt

@@ -526,7 +526,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
           1.0,
           V3PageHeader(
             title: 'Savings',
-            onBack: () => Navigator.of(hostContext).maybePop(),
+            onBack: () => v3BackOrMoney(hostContext),
             backButtonKey: V3SavingsPage.backButtonKey,
           ),
         ),
@@ -743,7 +743,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         1.0,
         V3PageHeader(
           title: 'Savings',
-          onBack: () => Navigator.of(hostContext).maybePop(),
+          onBack: () => v3BackOrMoney(hostContext),
           backButtonKey: V3SavingsPage.backButtonKey,
           subtitle: goalCount == 0
               ? null

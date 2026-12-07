@@ -766,78 +766,19 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
 // =============================================================================
 
 class _V3CloseEarlyHeader extends StatelessWidget {
-  static const double _kBackHitOverhang =
-      (V3Size.minTapTarget - V3Size.chipHeight) / 2;
-
   final VoidCallback onBack;
 
   const _V3CloseEarlyHeader({required this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    final backShape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          key: V3CloseEarlyPage.backButtonKey,
-          button: true,
-          enabled: true,
-          onTap: onBack,
-          label: 'Back',
-          excludeSemantics: true,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              customBorder: backShape,
-              onTap: onBack,
-              child: SizedBox(
-                width: V3Size.minTapTarget,
-                height: V3Size.minTapTarget,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: V3Size.iconPlate,
-                    height: V3Size.chipHeight,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: V3Icons.of(
-                        V3IconKey.chevronLeft,
-                        size: V3Size.fabIcon,
-                        color: V3Colors.ink,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: V3Space.pageMargin - _kBackHitOverhang),
-        Semantics(
-          header: true,
-          child: Text(
-            'Close early',
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-        const SizedBox(height: V3Space.navPadding),
-        Text(
-          'Tick what you could pay off. Cove shows what it frees up.',
-          key: V3CloseEarlyPage.subtitleKey,
-          style: V3Text.cardTitle.copyWith(
-            fontWeight: FontWeight.w500,
-            color: V3Colors.graphite,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => V3PageHeader(
+        title: 'Close early',
+        onBack: onBack,
+        backButtonKey: V3CloseEarlyPage.backButtonKey,
+        subtitle: 'Tick what you could pay off. Cove shows what it frees up.',
+        subtitleKey: V3CloseEarlyPage.subtitleKey,
+        subtitleStyle: V3Text.cardTitle.copyWith(fontWeight: FontWeight.w500),
+      );
 }
 
 // =============================================================================

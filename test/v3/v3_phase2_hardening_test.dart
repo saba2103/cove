@@ -605,10 +605,11 @@ void main() {
             // (the Bills header), and are read in that order.
             final backIdx = labels.indexOf('Back');
             expect(backIdx, greaterThanOrEqualTo(0));
-            expect(monthPillIdx, greaterThan(backIdx));
+            // V3.13c: Back, then the title beside it, then the controls.
+            expect(headerIdx, backIdx + 1);
+            expect(monthPillIdx, greaterThan(headerIdx));
             expect(searchIdx, greaterThan(monthPillIdx));
-            expect(headerIdx, greaterThan(searchIdx));
-            expect(budgetCardIdx, greaterThan(headerIdx));
+            expect(budgetCardIdx, greaterThan(searchIdx));
             expect(editBudgetIdx, greaterThan(budgetCardIdx));
             expect(whoYouIdx, greaterThan(editBudgetIdx));
             expect(whoPartnerIdx, greaterThan(whoYouIdx));

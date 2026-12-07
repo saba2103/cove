@@ -2061,8 +2061,8 @@ void main() {
             _readerLabels(tester),
             <String>[
               'Back',
-              'Add account',
               'Accounts and cards',
+              'Add account',
               'KEEP IN BANK',
               'Accounts',
               'Bank ··7781',

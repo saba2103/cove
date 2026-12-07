@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
-import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -223,14 +222,9 @@ class V3RestDaysPage extends StatelessWidget {
     hasBottomNav: false,
     topPadding: V3Scaffold.topPaddingFor(context),
     headerGap: V3Space.md,
-    header: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        V3SavingBackButton(onTap: () => Navigator.of(context).maybePop()),
-        const SizedBox(height: V3Space.sm),
-        const V3PageHeader(title: 'One miss is fine'),
-      ],
+    header: V3PageHeader(
+      title: 'One miss is fine',
+      onBack: () => Navigator.of(context).maybePop(),
     ),
     body: Text(
       body,

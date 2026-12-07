@@ -17,7 +17,6 @@ import '../../../sync/providers/cove_sync_providers.dart'
 import '../../add/v3_add_picker_sheet.dart' show V3AddFlow;
 import '../../add/v3_inline_mono_text.dart';
 import '../../home/home_headline.dart' show homeClockNowProvider, HomeNowWidgetRef;
-import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../shell/v3_nav.dart';
 import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
@@ -533,10 +532,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     }
     final draft = _draft;
 
-    final back = V3SavingBackButton(
-      key: V3MoodPage.backKey,
-      onTap: () => Navigator.of(context).maybePop(),
-    );
+    void back() => Navigator.of(context).maybePop();
     final bottomBar = _bottomBar(context);
 
     if (entries == null || draft == null) {
@@ -546,7 +542,11 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
         hasBottomNav: widget.hasBottomNav,
         topPadding: _topPadding(context),
         bottomBar: bottomBar,
-        header: Align(alignment: Alignment.centerLeft, child: back),
+        header: V3PageHeader(
+          title: 'Mood',
+          onBack: back,
+          backButtonKey: V3MoodPage.backKey,
+        ),
         body: const SizedBox.shrink(),
       );
     }
@@ -583,44 +583,18 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
 
     final header = sorted(
       1,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Align(alignment: Alignment.centerLeft, child: back),
-          const SizedBox(height: V3Space.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Mood',
-                        style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-                      ),
-                    ),
-                    const SizedBox(height: V3Space.xs),
-                    V3InlineMonoText(
-                      text: formatDayMonth(day),
-                      proseStyle: V3Text.small.copyWith(
-                        color: V3Colors.graphite,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              V3AvatarStack(
-                people: [people.viewer, ?people.partner],
-                size: V3AvatarSize.s32,
-              ),
-            ],
-          ),
-        ],
+      V3PageHeader(
+        title: 'Mood',
+        onBack: back,
+        backButtonKey: V3MoodPage.backKey,
+        subtitleChild: V3InlineMonoText(
+          text: formatDayMonth(day),
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+        ),
+        trailing: V3AvatarStack(
+          people: [people.viewer, ?people.partner],
+          size: V3AvatarSize.s32,
+        ),
       ),
     );
 
@@ -1135,12 +1109,10 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.md,
       bottomBar: bottomBar,
-      header: Semantics(
-        header: true,
-        child: Text(
-          'Mood',
-          style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-        ),
+      header: V3PageHeader(
+        title: 'Mood',
+        onBack: () => Navigator.of(context).maybePop(),
+        backButtonKey: V3MoodPage.backKey,
       ),
       body: V3DayOneBody(
         key: V3MoodPage.dayOneKey,

@@ -546,8 +546,8 @@ void main() {
       await _pumpSurface(tester, byId('v3_documents_page'), size: tall);
       _expectInOrder(_traversal(tester), [
         _is('Back'),
-        _is('Add a paper'),
         _is('Documents'),
+        _is('Add a paper'),
         _is('Coming up'),
         _starts('Laptop warranty, Ran out 1 May 2026, 173 days ago.'),
         _starts('Pollution certificate, Ran out 14 Oct 2026, 7 days ago.'),

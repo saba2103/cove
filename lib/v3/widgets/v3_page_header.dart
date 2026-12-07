@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
@@ -8,36 +11,82 @@ import 'v3_back_button.dart';
 /// Page header with [V3Text.pageTitle] on the left and an optional [trailing]
 /// slot (month pill, avatar, `+` round button, settings icon, or a row of them).
 ///
-/// With [onBack] (pages one level under Money, `V3.10b`) it lays out as the
-/// Bills header (`486:16727`): a top row with [V3BackButton] at the left and
-/// [trailing] at the right, then the title block below it.
+/// With [onBack] it is the one title row every page reached from a tab uses
+/// (`V3.13c`, change log 14, 45 and 72; prototype `core.js` `titleRow` and
+/// `wave10.js` `oneArrow`): the back button (40 visual, chevron-left 24, ink,
+/// no fill) then, 6 after it, the title, top-aligned with the arrow (2 lower,
+/// so the 32 title centres on the 40 button), and [trailing] on the right of
+/// the same row. The sub-line sits under the title, 46 in from the margin. A
+/// sub-line longer than [kV3LongSubLine] characters runs under the whole row
+/// (still 46 in) so it does not squeeze the controls; [subtitleAtMargin] puts
+/// it at the page margin (Bills). A text [action] sits on the sub-line's row,
+/// on the right. A long title wraps onto two balanced lines. There is never a
+/// back bar on its own row.
 class V3PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
+
+  /// A sub-line drawn by the page (mono amounts); used instead of [subtitle].
+  final Widget? subtitleChild;
+
+  /// The words of [subtitleChild], for the long sub-line rule.
+  final String? subtitlePlain;
   final Widget? trailing;
 
-  /// Shows the shared `<` back button at the top left when set.
+  /// Shows the shared `<` back button beside the title when set.
   final VoidCallback? onBack;
 
   /// Key for the back button (tests find it by the page's own key).
   final Key? backButtonKey;
 
+  /// The back button's spoken label ("Back").
+  final String backLabel;
+
   /// Shrinks a one-word title to one line at large text instead of breaking
   /// it mid-word ("Wednesday" at 200% on 320).
   final bool fitTitle;
+
+  /// Bills: the sub-line stays at the page margin, where Ancy placed it.
+  final bool subtitleAtMargin;
+
+  /// A text action ("Mark all read") on the sub-line's row, on the right.
+  final Widget? action;
+
+  /// Keys and style for the title and the [subtitle] text (tests find them).
+  final Key? titleKey;
+  final Key? subtitleKey;
+  final TextStyle? subtitleStyle;
 
   const V3PageHeader({
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleChild,
+    this.subtitlePlain,
     this.trailing,
     this.fitTitle = false,
     this.onBack,
     this.backButtonKey,
+    this.backLabel = 'Back',
+    this.subtitleAtMargin = false,
+    this.action,
+    this.titleKey,
+    this.subtitleKey,
+    this.subtitleStyle,
   });
+
+  /// Gap between the back button's 40 visual and the title (`.ttl` gap 6).
+  static const double titleGap = 6.0;
+
+  /// Where the title and its sub-line start: 40 + 6.
+  static const double titleInset = V3Size.iconPlate + titleGap;
+
+  /// The title sits 2 below the arrow's top (`.ttl-t` padding-top 2).
+  static const double titlePad = 2.0;
 
   @override
   Widget build(BuildContext context) {
+    if (onBack != null) return _buildTitleRow(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,66 +100,23 @@ class V3PageHeader extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     title,
+                    key: titleKey,
                     style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
                     maxLines: 1,
                   ),
                 )
               : Text(
                   title,
+                  key: titleKey,
                   style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
                 ),
         ),
-        if (subtitle != null) ...[
+        if (subtitleChild != null || subtitle != null) ...[
           const SizedBox(height: V3Space.xs),
-          Text(
-            subtitle!,
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
-          ),
+          _sub(),
         ],
       ],
     );
-
-    if (onBack != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (trailing != null && textScale > 1.4)
-            // Large text: the trailing controls drop under Back when the row
-            // is too narrow (Spends month pill and search at 320 wide).
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: V3Space.gridGap,
-                runSpacing: V3Space.sm,
-                children: [
-                  V3BackButton(key: backButtonKey, onTap: onBack!),
-                  trailing!,
-                ],
-              ),
-            )
-          else
-            Row(
-              children: [
-                V3BackButton(key: backButtonKey, onTap: onBack!),
-                if (trailing != null) ...[
-                  const SizedBox(width: V3Space.gridGap),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: trailing,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          const SizedBox(height: V3Space.gridGap),
-          titleBlock,
-        ],
-      );
-    }
 
     if (trailing == null) {
       return titleBlock;
@@ -134,6 +140,218 @@ class V3PageHeader extends StatelessWidget {
         trailing!,
       ],
     );
+  }
+
+  Widget _sub() =>
+      subtitleChild ??
+      Text(
+        subtitle!,
+        key: subtitleKey,
+        style: (subtitleStyle ?? V3Text.small).copyWith(color: V3Colors.graphite),
+      );
+
+  Widget _buildTitleRow(BuildContext context) {
+    final hasSub = subtitleChild != null || subtitle != null;
+    // Where the sub-line goes: beside the arrow under the title, under the
+    // whole row (long, or with a text action), or at the page margin (Bills).
+    final subBelowRow = hasSub &&
+        !subtitleAtMargin &&
+        (action != null ||
+            (trailing != null &&
+                (subtitle ?? subtitlePlain ?? '').length > kV3LongSubLine));
+    final subInTitle = hasSub && !subBelowRow && !subtitleAtMargin;
+
+    final titleColumn = Padding(
+      padding: const EdgeInsets.only(top: titlePad + _arrowTop),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            sortKey: const OrdinalSortKey(1),
+            header: true,
+            child: _V3HeaderTitle(key: titleKey, title: title, fit: fitTitle),
+          ),
+          if (subInTitle) ...[
+            const SizedBox(height: V3Space.xs),
+            _ordered(2, _sub()),
+          ],
+        ],
+      ),
+    );
+
+    // The back target is 48 x 48; the title starts at 46 (40 + 6), so the
+    // target runs 2 under the title's first letter, as in the prototype.
+    final row = Stack(
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: trailing == null
+              ? Padding(
+                  padding: const EdgeInsets.only(left: titleInset),
+                  child: titleColumn,
+                )
+              : _V3TitleRowLayout(
+                  minTitleWidth: _longestWord(context),
+                  children: [titleColumn, _ordered(3, trailing!)],
+                ),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          child: _ordered(
+            0,
+            V3BackButton(
+              key: backButtonKey,
+              onTap: onBack!,
+              label: backLabel,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        if (subBelowRow)
+          Padding(
+            padding: const EdgeInsets.only(left: titleInset, top: V3Space.xs),
+            child: action == null
+                ? _ordered(2, _sub())
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: _ordered(2, _sub())),
+                      const SizedBox(width: V3Space.gridGap),
+                      _ordered(4, action!),
+                    ],
+                  ),
+          )
+        else if (action != null)
+          Padding(
+            padding: const EdgeInsets.only(left: titleInset),
+            child: _ordered(
+              4,
+              Align(alignment: Alignment.centerRight, child: action),
+            ),
+          ),
+        if (hasSub && subtitleAtMargin) ...[
+          const SizedBox(height: V3Space.xs),
+          _ordered(2, _sub()),
+        ],
+      ],
+    );
+    // Reading order: Back, the title, the sub-line, the controls, the action.
+    return Semantics(container: true, explicitChildNodes: true, child: column);
+  }
+
+  /// The title's longest word at the reader's text size: the narrowest the
+  /// title can be beside the controls without shrinking.
+  double _longestWord(BuildContext context) {
+    final style = MediaQuery.boldTextOf(context)
+        ? V3Text.pageTitle.merge(const TextStyle(fontWeight: FontWeight.bold))
+        : V3Text.pageTitle;
+    var widest = 0.0;
+    for (final word in title.split(RegExp(r'\s+'))) {
+      if (word.isEmpty) continue;
+      final p = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      if (p.width > widest) widest = p.width;
+      p.dispose();
+    }
+    return widest;
+  }
+
+  static Widget _ordered(double order, Widget child) =>
+      Semantics(sortKey: OrdinalSortKey(order), child: child);
+
+  /// The 40 arrow is centred in the 48 tap target, so its top is 4 down.
+  static const double _arrowTop = (V3Size.minTapTarget - V3Size.iconPlate) / 2;
+}
+
+/// A sub-line longer than this runs under the whole title row (`oneArrow`).
+const int kV3LongSubLine = 26;
+
+/// The page title: wraps between words onto balanced lines ("Accounts / and
+/// cards", CSS `text-wrap: balance`), and never inside a word: when its
+/// longest word would not fit at the reader's text size the size comes down
+/// just enough (V3.8l). With [fit] a one-word title stays on one line.
+class _V3HeaderTitle extends StatelessWidget {
+  final String title;
+  final bool fit;
+  const _V3HeaderTitle({super.key, required this.title, required this.fit});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = V3Text.pageTitle.copyWith(color: V3Colors.ink);
+    if (fit) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(title, style: style, maxLines: 1),
+      );
+    }
+    return LayoutBuilder(builder: (context, c) {
+      var scaler = MediaQuery.textScalerOf(context);
+      if (!c.hasBoundedWidth) return Text(title, style: style);
+      final dir = Directionality.of(context);
+      final measured = MediaQuery.boldTextOf(context)
+          ? style.merge(const TextStyle(fontWeight: FontWeight.bold))
+          : style;
+      TextPainter paint(String text, double width) => TextPainter(
+            text: TextSpan(text: text, style: measured),
+            textDirection: dir,
+            textScaler: scaler,
+          )..layout(maxWidth: width);
+      var widest = 0.0;
+      for (final word in title.split(RegExp(r'\s+'))) {
+        if (word.isEmpty) continue;
+        final p = paint(word, double.infinity);
+        if (p.width > widest) widest = p.width;
+        p.dispose();
+      }
+      if (widest > c.maxWidth) {
+        scaler = TextScaler.linear(
+            scaler.scale(1) * (c.maxWidth / widest) * 0.98);
+      }
+      final full = paint(title, c.maxWidth);
+      final lines = full.computeLineMetrics().length;
+      full.dispose();
+      var width = c.maxWidth;
+      if (lines > 1) {
+        // Narrowest width that keeps the same number of lines.
+        // Never narrower than the longest word, so no word breaks.
+        final longest = widest * scaler.scale(1) / MediaQuery.textScalerOf(context).scale(1);
+        var lo = math.max(c.maxWidth / lines, math.min(longest, c.maxWidth));
+        var hi = c.maxWidth;
+        for (var i = 0; i < 12; i++) {
+          final mid = (lo + hi) / 2;
+          final p = paint(title, mid);
+          final n = p.computeLineMetrics().length;
+          p.dispose();
+          if (n > lines) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        width = hi.ceilToDouble().clamp(0.0, c.maxWidth);
+      }
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width),
+          child: Text(title, style: style, textScaler: scaler),
+        ),
+      );
+    });
   }
 }
 
@@ -358,4 +576,82 @@ class _V3SmallPlusGlyph extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The title row's title and controls: the controls sit on the right of the
+/// title, 46 in, while the title's longest word still fits beside them; when
+/// it does not (Spends at 320, any page at large text) they drop under the
+/// title row, at the page margin, and the title keeps its full size.
+class _V3TitleRowLayout extends MultiChildRenderObjectWidget {
+  final double minTitleWidth;
+  const _V3TitleRowLayout({required this.minTitleWidth, required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderV3TitleRow(minTitleWidth);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderV3TitleRow renderObject) {
+    renderObject.minTitleWidth = minTitleWidth;
+  }
+}
+
+class _V3TitleRowParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderV3TitleRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _V3TitleRowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _V3TitleRowParentData> {
+  _RenderV3TitleRow(this._minTitleWidth);
+
+  double _minTitleWidth;
+  set minTitleWidth(double v) {
+    if (v == _minTitleWidth) return;
+    _minTitleWidth = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _V3TitleRowParentData) {
+      child.parentData = _V3TitleRowParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final title = firstChild!;
+    final controls = childAfter(title)!;
+    final maxW = constraints.maxWidth;
+    const inset = V3PageHeader.titleInset;
+    controls.layout(BoxConstraints(maxWidth: maxW), parentUsesSize: true);
+    final room = maxW - inset - V3Space.gridGap - controls.size.width;
+    final titleData = title.parentData! as _V3TitleRowParentData;
+    final controlsData = controls.parentData! as _V3TitleRowParentData;
+    if (room >= _minTitleWidth) {
+      title.layout(BoxConstraints(maxWidth: room), parentUsesSize: true);
+      titleData.offset = const Offset(inset, 0);
+      controlsData.offset = Offset(maxW - controls.size.width, 0);
+      size = constraints.constrain(Size(
+        maxW,
+        math.max(title.size.height, controls.size.height),
+      ));
+    } else {
+      title.layout(BoxConstraints(maxWidth: maxW - inset), parentUsesSize: true);
+      titleData.offset = const Offset(inset, 0);
+      // Flush under the 48 row: the controls' 48 targets already leave a gap
+      // between the title and the pill.
+      final top = math.max(title.size.height, V3Size.minTapTarget);
+      controlsData.offset = Offset(0, top);
+      size = constraints.constrain(Size(maxW, top + controls.size.height));
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

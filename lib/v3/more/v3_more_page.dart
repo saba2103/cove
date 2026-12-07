@@ -16,7 +16,6 @@ import '../accounts/v3_statement_check_sheet.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/v3_home_actions.dart' show showV3OrLegacyUndoToast;
 import '../home/v3_home_data.dart';
-import '../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -553,14 +552,9 @@ class V3MoreComingPage extends StatelessWidget {
     return V3Scaffold(
       key: pageKey,
       hasBottomNav: false,
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          V3SavingBackButton(onTap: () => Navigator.of(context).maybePop()),
-          const SizedBox(height: V3Space.gridGap),
-          V3PageHeader(title: title),
-        ],
+      header: V3PageHeader(
+        title: title,
+        onBack: () => Navigator.of(context).maybePop(),
       ),
       body: Text(
         'This page is coming in a later build.',

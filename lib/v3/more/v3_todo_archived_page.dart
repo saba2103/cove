@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/lists/list_controller.dart';
 import '../../sync/db/app_database.dart';
-import '../documents/v3_documents_common.dart' show V3DocumentsTopBar;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -70,19 +69,9 @@ class _V3TodoArchivedPageState extends ConsumerState<V3TodoArchivedPage> {
       hasBottomNav: false,
       topPadding: V3Scaffold.topPaddingFor(context) - V3Space.gridGap,
       headerGap: V3Space.lg,
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const V3DocumentsTopBar(),
-          const SizedBox(height: V3Space.gridGap),
-          Semantics(
-            header: true,
-            child: Text(
-              'Archived',
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-        ],
+      header: V3PageHeader(
+        title: 'Archived',
+        onBack: () => Navigator.of(context).maybePop(),
       ),
       body: Builder(
         builder: (context) => Column(

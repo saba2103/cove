@@ -342,7 +342,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           explicitChildNodes: true,
           child: V3PageHeader(
             title: 'Income',
-            onBack: () => Navigator.of(context).maybePop(),
+            onBack: () => v3BackOrMoney(context),
             backButtonKey: V3IncomePage.backButtonKey,
           ),
         ),
@@ -385,7 +385,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           child: Builder(
             builder: (headerContext) => V3PageHeader(
               title: 'Income',
-              onBack: () => Navigator.of(headerContext).maybePop(),
+              onBack: () => v3BackOrMoney(headerContext),
               backButtonKey: V3IncomePage.backButtonKey,
               trailing: _V3IncomeHeaderAddButton(
                 key: V3IncomePage.headerAddButtonKey,

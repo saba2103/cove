@@ -69,27 +69,11 @@ class _V3SettingsPageShellState extends ConsumerState<V3SettingsPageShell> {
       sortKey: const OrdinalSortKey(1),
       container: true,
       explicitChildNodes: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const V3DocumentsTopBar(),
-          const SizedBox(height: V3Space.gridGap),
-          Semantics(
-            header: true,
-            // Wraps between words, never inside one (V3.8l).
-            child: V3PageTitleText(
-              widget.title,
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          if (widget.line != null) ...[
-            const SizedBox(height: V3Space.xs),
-            Text(
-              widget.line!,
-              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            ),
-          ],
-        ],
+      child: V3PageHeader(
+        title: widget.title,
+        onBack: () => Navigator.of(context).maybePop(),
+        subtitle: widget.line,
+        subtitleStyle: V3Text.secondary,
       ),
     );
     return V3Scaffold(

@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
 import 'arrow_audit.dart';
+import 'one_arrow_audit.dart';
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -71,7 +72,7 @@ void _expectSharedBackButton(WidgetTester tester, Key key) {
   final size = tester.getSize(finder);
   expect(size.width, greaterThanOrEqualTo(44));
   expect(size.height, greaterThanOrEqualTo(44));
-  // Top left, as on Bills.
+  // Top left, beside the title (V3.13c).
   final topLeft = tester.getTopLeft(finder);
   expect(topLeft.dx, lessThan(V3Space.pageMargin + 1));
   final icon = tester.widget<V3Icon>(
@@ -187,7 +188,8 @@ void main() {
       final titleRect = tester.getRect(titleFinder);
       expect(titleRect.left, greaterThanOrEqualTo(0));
       expect(titleRect.right, lessThanOrEqualTo(320));
-      expect(titleRect.top, greaterThan(tester.getRect(back).bottom - 1));
+      // V3.13c: the arrow stays beside the title at large text.
+      expectOneArrowBesideTitle(tester, title: title);
     });
   }
 

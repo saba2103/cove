@@ -1119,12 +1119,12 @@ void main() {
             final incNavHomeIdx =
                 incLabels.lastIndexWhere((s) => s.contains('Home'));
 
-            // V3.10b: Back and Add sit above the title (the Bills header).
+            // V3.13c: Back, the title beside it, then Add on the right.
             final incBackIdx = incLabels.indexOf('Back');
             expect(incBackIdx, greaterThanOrEqualTo(0));
-            expect(addBtnIdx, greaterThan(incBackIdx));
-            expect(incTitleIdx, greaterThan(addBtnIdx));
-            expect(heroIdx, greaterThan(incTitleIdx));
+            expect(incTitleIdx, incBackIdx + 1);
+            expect(addBtnIdx, greaterThan(incTitleIdx));
+            expect(heroIdx, greaterThan(addBtnIdx));
             expect(fromHdrIdx, greaterThan(heroIdx));
             expect(row1Idx, greaterThan(fromHdrIdx));
             expect(payHdrIdx, greaterThan(row1Idx));

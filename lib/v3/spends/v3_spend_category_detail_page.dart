@@ -196,30 +196,18 @@ class _V3SpendCategoryDetailPageState
               ),
             )
           : null,
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _V3CategoryBackButton(
-            onTap: () => Navigator.of(context).maybePop(),
+      header: V3PageHeader(
+        title: detail.label,
+        onBack: () => Navigator.of(context).maybePop(),
+        backButtonKey: V3SpendCategoryDetailPage.backButtonKey,
+        subtitleChild: V3InlineMonoText(
+          text: countLabel,
+          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoRow.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
           ),
-          const SizedBox(height: V3Space.gridGap),
-          Semantics(
-            header: true,
-            child: Text(
-              detail.label,
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            text: countLabel,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoRow.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-        ],
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,58 +256,6 @@ class _V3SpendCategoryDetailPageState
     return V3ToastHost(
       aboveNavBar: widget.hasBottomNav,
       child: scaffold,
-    );
-  }
-}
-
-class _V3CategoryBackButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _V3CategoryBackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Transform.translate(
-        offset: const Offset(-V3Space.sm, 0),
-        child: Semantics(
-          button: true,
-          enabled: true,
-          onTap: onTap,
-          label: 'Back',
-          excludeSemantics: true,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: V3SpendCategoryDetailPage.backButtonKey,
-              customBorder: shape,
-              onTap: onTap,
-              child: SizedBox(
-                width: V3Size.minTapTarget,
-                height: V3Size.minTapTarget,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: V3Space.sm),
-                    child: V3Icons.of(
-                      V3IconKey.chevronLeft,
-                      size: V3Size.avatarTiny,
-                      color: V3Colors.ink,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

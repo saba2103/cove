@@ -45,6 +45,7 @@ class V3TodoPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_todo_page');
   static const ValueKey<String> countLineKey = ValueKey('v3_todo_count_line');
   static const ValueKey<String> plusKey = ValueKey('v3_todo_plus');
+  static const ValueKey<String> backKey = ValueKey('v3_todo_back');
   static const ValueKey<String> newListChipKey = ValueKey('v3_todo_new_list');
   static const ValueKey<String> listMenuKey = ValueKey('v3_todo_list_menu');
   static const ValueKey<String> progressKey = ValueKey('v3_todo_progress');
@@ -680,59 +681,38 @@ class _V3TodoHeader extends StatelessWidget {
   const _V3TodoHeader({required this.countLine, required this.onPlus});
 
   @override
-  Widget build(BuildContext context) {
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'To-do',
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-        if (countLine != null) ...[
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            key: V3TodoPage.countLineKey,
-            text: countLine!,
-            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoSmall.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-        ],
-      ],
-    );
-    if (onPlus == null) return title;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: title),
-        const SizedBox(width: V3Space.gridGap),
-        Transform.translate(
-          offset: const Offset(
-            (V3Size.minTapTarget - V3Size.iconPlate) / 2,
-            -(V3Size.minTapTarget - V3Size.iconPlate) / 2,
-          ),
-          child: V3HeaderIconButton(
-            key: V3TodoPage.plusKey,
-            semanticLabel: 'Add a to-do',
-            foregroundColor: V3Colors.burnt,
-            icon: V3Icons.of(
-              V3IconKey.plus,
-              size: V3Size.fabIcon,
-              color: V3Colors.burnt,
-              excludeFromSemantics: true,
-            ),
-            onTap: onPlus,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => V3PageHeader(
+        title: 'To-do',
+        // To-do always opens from a tab (More), so it has the arrow (72).
+        onBack: () => Navigator.of(context).maybePop(),
+        backButtonKey: V3TodoPage.backKey,
+        subtitlePlain: countLine,
+        subtitleChild: countLine == null
+            ? null
+            : V3InlineMonoText(
+                key: V3TodoPage.countLineKey,
+                text: countLine!,
+                proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                monoStyle: V3Text.monoSmall.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
+              ),
+        trailing: onPlus == null
+            ? null
+            : V3HeaderIconButton(
+                key: V3TodoPage.plusKey,
+                semanticLabel: 'Add a to-do',
+                foregroundColor: V3Colors.burnt,
+                icon: V3Icons.of(
+                  V3IconKey.plus,
+                  size: V3Size.fabIcon,
+                  color: V3Colors.burnt,
+                  excludeFromSemantics: true,
+                ),
+                onTap: onPlus,
+              ),
+      );
 }
 
 /// List chips with open counts, then the dashed "+ New list" (`486:33116`).

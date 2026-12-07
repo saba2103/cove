@@ -680,81 +680,16 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
 // =============================================================================
 
 class _V3AllLoansHeader extends StatelessWidget {
-  static const double _kBackHitOverhang =
-      (V3Size.minTapTarget - V3Size.chipHeight) / 2;
-
   final VoidCallback onBack;
 
   const _V3AllLoansHeader({required this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _V3AllLoansBackButton(onTap: onBack),
-        const SizedBox(height: V3Space.pageMargin - _kBackHitOverhang),
-        Semantics(
-          header: true,
-          child: Text(
-            'All loans',
-            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Accessible `48×48dp` (`[V3Size.minTapTarget]`) `<` back button matching
-/// Figma `486:16946` (`40×36dp` visual slot, `24×24dp` left-aligned `chevron-left`).
-class _V3AllLoansBackButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _V3AllLoansBackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = CoveShape.border(
-      V3Radius.pill,
-      smoothing: V3Radius.smoothing,
-    );
-    return Semantics(
-      key: V3AllLoansPage.backButtonKey,
-      button: true,
-      enabled: true,
-      onTap: onTap,
-      label: 'Back',
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: SizedBox(
-            width: V3Size.minTapTarget,
-            height: V3Size.minTapTarget,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: V3Size.iconPlate,
-                height: V3Size.chipHeight,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: V3Icons.of(
-                    V3IconKey.chevronLeft,
-                    size: V3Size.fabIcon,
-                    color: V3Colors.ink,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => V3PageHeader(
+        title: 'All loans',
+        onBack: onBack,
+        backButtonKey: V3AllLoansPage.backButtonKey,
+      );
 }
 
 // =============================================================================

@@ -41,6 +41,7 @@ class V3DocumentsPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/more/documents';
   static const ValueKey<String> pageKey = ValueKey('v3_documents_page');
   static const ValueKey<String> plusKey = ValueKey('v3_documents_plus');
+  static const ValueKey<String> backKey = ValueKey('v3_documents_back');
   static const ValueKey<String> countKey = ValueKey('v3_documents_count');
   static const ValueKey<String> comingUpKey = ValueKey('v3_documents_coming_up');
   static const ValueKey<String> editFoldersKey = ValueKey('v3_documents_edit_folders');
@@ -107,6 +108,8 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
     return V3DocumentsLockGate(
       hasBottomNav: widget.hasBottomNav,
       bottomBar: bottomBar,
+      title: 'Documents',
+      backKey: V3DocumentsPage.backKey,
       builder: (context) => _buildPage(context, bottomBar),
     );
   }
@@ -133,7 +136,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
         hasBottomNav: widget.hasBottomNav,
         topPadding: topPadding,
         bottomBar: bottomBar,
-        header: const V3DocumentsTopBar(),
+        header: _header(context),
         body: const SizedBox.shrink(),
       );
     }
@@ -150,35 +153,21 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
 
     final header = sorted(
       1,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          V3DocumentsTopBar(
-            trailing: Transform.translate(
-              offset: const Offset((V3Size.minTapTarget - V3Size.iconPlate) / 2, 0),
-              child: V3HeaderIconButton(
-                key: V3DocumentsPage.plusKey,
-                semanticLabel: 'Add a paper',
-                foregroundColor: V3Colors.burnt,
-                icon: V3Icons.of(V3IconKey.plus, size: V3Size.fabIcon, color: V3Colors.burnt, excludeFromSemantics: true),
-                onTap: () => _openAdd(context),
-              ),
-            ),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          Semantics(
-            header: true,
-            // Never breaks inside the word at large text (V3.8l).
-            child: V3PageTitleText('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
-          ),
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            key: V3DocumentsPage.countKey,
-            text: paperCountLine(papers.length),
-            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
-          ),
-        ],
+      _header(
+        context,
+        trailing: V3HeaderIconButton(
+          key: V3DocumentsPage.plusKey,
+          semanticLabel: 'Add a paper',
+          foregroundColor: V3Colors.burnt,
+          icon: V3Icons.of(V3IconKey.plus, size: V3Size.fabIcon, color: V3Colors.burnt, excludeFromSemantics: true),
+          onTap: () => _openAdd(context),
+        ),
+        sub: V3InlineMonoText(
+          key: V3DocumentsPage.countKey,
+          text: paperCountLine(papers.length),
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+        ),
       ),
     );
 
@@ -307,6 +296,15 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
     );
   }
 
+  /// "Documents" beside the back arrow, with the + and the count line (72).
+  Widget _header(BuildContext context, {Widget? trailing, Widget? sub}) => V3PageHeader(
+        title: 'Documents',
+        onBack: () => Navigator.of(context).maybePop(),
+        backButtonKey: V3DocumentsPage.backKey,
+        trailing: trailing,
+        subtitleChild: sub,
+      );
+
   // --- day one (486:36175) ----------------------------------------------------
 
   Widget _dayOne(BuildContext context, Widget? bottomBar) {
@@ -317,11 +315,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.md,
       bottomBar: bottomBar,
-      header: Semantics(
-        header: true,
-        // Never breaks inside the word at large text (V3.8l).
-        child: V3PageTitleText('Documents', style: V3Text.pageTitle.copyWith(color: V3Colors.ink)),
-      ),
+      header: _header(context),
       body: V3DayOneBody(
         key: V3DocumentsPage.dayOneKey,
         topGap: V3Space.md,

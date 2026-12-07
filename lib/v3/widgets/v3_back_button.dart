@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../../features/app_shell.dart' show AppShell;
 import '../theme/v3_tokens.dart';
 import 'v3_icons.dart';
 
@@ -8,8 +9,8 @@ import 'v3_icons.dart';
 /// slot with the `24dp` ink `chevron-left`, left-aligned inside a
 /// [V3Size.minTapTarget] square, announced as "Back".
 ///
-/// Shared by every page one level under Money (Bills, Spends, Income, Loans,
-/// Savings) and Accounts and cards (`V3.10b`).
+/// Shared by every page reached from a tab, always beside the title through
+/// `V3PageHeader(onBack:)` (`V3.13c`).
 class V3BackButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -64,4 +65,15 @@ class V3BackButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Back from Spends, Bills, Loans, Savings or Income (change log 14): returns
+/// to whatever opened the page; with nothing under it, goes to Money.
+void v3BackOrMoney(BuildContext context) {
+  final nav = Navigator.of(context);
+  if (nav.canPop()) {
+    nav.maybePop();
+    return;
+  }
+  AppShell.maybeNavigateTo(context, 'money');
 }

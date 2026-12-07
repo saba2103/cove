@@ -24,6 +24,7 @@ import 'v3_paper_page.dart';
 class V3FolderPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_folder_page');
   static const ValueKey<String> renameKey = ValueKey('v3_folder_rename');
+  static const ValueKey<String> backKey = ValueKey('v3_folder_back');
   static const ValueKey<String> countKey = ValueKey('v3_folder_count');
   static const ValueKey<String> addKey = ValueKey('v3_folder_add');
   static ValueKey<String> paperRowKey(String id) => ValueKey('v3_folder_paper_$id');
@@ -61,6 +62,13 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
     super.dispose();
   }
 
+  /// The folder's name, or "Documents" before the folders load.
+  String _folderName() {
+    if (widget.folderId == kOtherPapersFolderId) return kOtherPapersFolderName;
+    final folders = ref.watch(v3DocFoldersProvider).value;
+    return folders?.where((f) => f.id == widget.folderId).firstOrNull?.name ?? 'Documents';
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = Builder(builder: (context) {
@@ -74,6 +82,10 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
       return V3DocumentsLockGate(
         hasBottomNav: widget.hasBottomNav,
         bottomBar: bottomBar,
+        // While locked the page shows nothing of the papers, not even the
+        // folder's name.
+        title: 'Documents',
+        backKey: V3FolderPage.backKey,
         builder: (context) => _buildPage(context, bottomBar),
       );
     });
@@ -102,7 +114,11 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
         hasBottomNav: widget.hasBottomNav,
         topPadding: topPadding,
         bottomBar: bottomBar,
-        header: const V3DocumentsTopBar(),
+        header: V3PageHeader(
+          title: _folderName(),
+          onBack: () => Navigator.of(context).maybePop(),
+          backButtonKey: V3FolderPage.backKey,
+        ),
         body: const SizedBox.shrink(),
       );
     }
@@ -116,7 +132,10 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        V3DocumentsTopBar(
+        V3PageHeader(
+          title: name,
+          onBack: () => Navigator.of(context).maybePop(),
+          backButtonKey: V3FolderPage.backKey,
           trailing: folder == null
               ? null
               : V3DocumentsPillButton(
@@ -125,16 +144,12 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
                   semanticLabel: 'Rename $name',
                   onTap: () => unawaited(_rename(folder)),
                 ),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        // Wraps between words, never inside one (V3.8l).
-        Semantics(header: true, child: V3PageTitleText(name, style: V3Text.pageTitle.copyWith(color: V3Colors.ink))),
-        const SizedBox(height: V3Space.xs),
-        V3InlineMonoText(
-          key: V3FolderPage.countKey,
-          text: folderPapersLine(papers.length),
-          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-          monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+          subtitleChild: V3InlineMonoText(
+            key: V3FolderPage.countKey,
+            text: folderPapersLine(papers.length),
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+          ),
         ),
         const SizedBox(height: V3Space.lg),
         Container(height: V3Size.hairline, color: V3Colors.ink),
