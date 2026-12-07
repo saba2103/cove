@@ -18,7 +18,7 @@ class V3SplitBarItem {
   /// short `K`/`L` notation unless [captionOverride] is supplied).
   final num amount;
 
-  /// Colour for the `1dp` vertical hairline column beneath this slice's rule.
+  /// Colour for the `2dp` vertical lines (`5dp` apart) beneath this slice's rule.
   final Color barColor;
 
   /// Optional colour for the `1dp` horizontal rule (defaults to [barColor]).
@@ -52,8 +52,8 @@ class V3SplitBarItem {
 /// - Mono figure caption at the left edge of the rule (`SpaceMonoCove`).
 /// - Uppercase label aligned to the right margin (`Urbanist` `tinyCaps`).
 /// - `1dp` horizontal rule from the staircase offset to the right edge.
-/// - `1dp` vertical hairlines (`4dp` apart) dropping from `6dp` below the rule
-///   all the way to the shared chart baseline across that slice's own width.
+/// - `2dp` vertical lines with a `3dp` gap (`5dp` pitch, change 12) dropping
+///   from `6dp` below the rule to the shared baseline across the slice's width.
 class V3SplitBars extends StatelessWidget {
   final List<V3SplitBarItem> items;
 
@@ -311,14 +311,20 @@ class _V3SplitBarsPainter extends CustomPainter {
 
     var cumulativeX = 0.0;
     const strokeW = V3Size.hairline;
-    const tickPitch = V3Size.hairline + V3Space.xs; // 1dp bar + 4dp gap = 5dp
+    // Change 12 (Ancy, 29 Nov): 2dp lines with a 3dp gap, still 5dp apart.
+    const lineW = V3Size.splitBarsLine;
+    const linePitch = V3Size.splitBarsLine + V3Size.splitBarsLineGap;
 
     final layouts = <_TierLayout>[];
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       final fullSliceWidth = (item.amount / denom).clamp(0.0, 1.0) * size.width;
-      final sliceStart = cumulativeX * progress;
-      final sliceWidth = fullSliceWidth * progress;
+      // Whole pixels, like the prototype's Math.round, so the 2dp lines and
+      // the 1dp rule draw crisp and the steps stay lined up.
+      final sliceStart = (cumulativeX * progress).roundToDouble();
+      final sliceEnd =
+          ((cumulativeX + fullSliceWidth) * progress).roundToDouble();
+      final sliceWidth = sliceEnd - sliceStart;
       cumulativeX += fullSliceWidth;
 
       final tierTop = i * stepHeight;
@@ -446,47 +452,54 @@ class _V3SplitBarsPainter extends CustomPainter {
         rulePaint,
       );
 
-      // Vertical 1dp hairlines across this slice's own width down to baseline,
-      // leaving an 8dp clear gap before the next slice's staircase offset
-      // (matching Figma 486:12096), and stopping cleanly above any shifted
-      // lower-tier caption, right-aligned label, or rule on narrow 320dp screens.
-      if (item.amount > 0 && t.sliceWidth >= strokeW && t.ticksTop < size.height) {
-        final barSpan = i < layouts.length - 1
-            ? math.max(strokeW, t.sliceWidth - V3Space.sm * progress)
-            : t.sliceWidth;
-        final tickCount = math.max(
-          1,
-          ((barSpan - strokeW) / tickPitch).floor() + 1,
-        );
-        final barPaint = Paint()
+      // Vertical 2dp lines, 5dp apart, across this slice's own width down to
+      // the baseline. They leave an 8dp clear gap before the next slice's
+      // staircase offset (Figma 486:12096), stop 2dp inside the last rule's
+      // end, and stop above any shifted lower-tier caption, right-aligned
+      // label, or rule on narrow 320dp screens. A thin slice (Saved) keeps a
+      // single line if 4dp stay clear before the next slice, else only its rule.
+      final isLast = i == layouts.length - 1;
+      final double lineLimit;
+      if (isLast) {
+        lineLimit = sliceEnd(t) - V3Size.splitBarsLine;
+      } else if (t.sliceWidth - V3Space.sm * progress >= lineW) {
+        lineLimit = sliceEnd(t) - V3Space.sm * progress;
+      } else {
+        lineLimit = sliceEnd(t) - V3Space.xs;
+      }
+      if (item.amount > 0 &&
+          t.sliceStart + lineW <= lineLimit &&
+          t.ticksTop < size.height) {
+        final linePaint = Paint()
           ..color = item.barColor
-          ..strokeWidth = strokeW
-          ..style = PaintingStyle.stroke;
-        for (var k = 0; k < tickCount; k++) {
-          final x = t.sliceStart + strokeW / 2.0 + k * tickPitch;
-          if (x > size.width) break;
-          var tickBottom = size.height;
+          ..style = PaintingStyle.fill;
+        for (var x = t.sliceStart;
+            x + lineW <= lineLimit && x + lineW <= size.width;
+            x += linePitch) {
+          var lineBottom = size.height;
           for (var m = i + 1; m < layouts.length; m++) {
             final lower = layouts[m];
-            if (x >= lower.occupiedLeft - V3Space.xs) {
-              final clearY = math.min(lower.tierTop, lower.headerTop) - V3Space.xs;
-              tickBottom = math.min(
-                tickBottom,
+            if (x + lineW > lower.occupiedLeft - V3Space.xs) {
+              final clearY =
+                  math.min(lower.tierTop, lower.headerTop) - V3Space.xs;
+              lineBottom = math.min(
+                lineBottom,
                 math.max(t.ticksTop, clearY),
               );
             }
           }
-          if (tickBottom > t.ticksTop) {
-            canvas.drawLine(
-              Offset(x, t.ticksTop),
-              Offset(x, tickBottom),
-              barPaint,
+          if (lineBottom > t.ticksTop) {
+            canvas.drawRect(
+              Rect.fromLTRB(x, t.ticksTop, x + lineW, lineBottom),
+              linePaint,
             );
           }
         }
       }
     }
   }
+
+  static double sliceEnd(_TierLayout t) => t.sliceStart + t.sliceWidth;
 
   @override
   bool shouldRepaint(covariant _V3SplitBarsPainter oldDelegate) {

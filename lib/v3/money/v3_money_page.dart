@@ -43,13 +43,13 @@ import 'money_sources.dart';
 /// - **Income block (`486:12092`)**: `"INCOME >"` caps label (opens
 ///   [V3IncomePage] from `V3.3d`), `"PAYDAY IN"` + `"11 days"` on the right,
 ///   the hero amount in full Indian grouping ([CoveAmount]), the count line,
-///   and [V3SplitBars] (`Left`, `Saved`, `Others`, `Loans`, `Bills` from
+///   and [V3SplitBars] (`Left`, `Saved`, `Spends`, `Loans`, `Bills` from
 ///   `V3.3b`). `Saved` (this month's SIPs, `V3.6b` item 9) is omitted while
 ///   [v3MoneySavingsSourceProvider] returns `"no data"` (a home with no savings
 ///   records), closing up the staircase to four bars.
 /// - **Expenses block (`486:12207`)**: `"EXPENSES"` caps label, full
 ///   Indian-grouped hero amount, and three cumulative share rows on the right
-///   (`BILLS`, `LOANS`, `OTHER`) with `2dp` bars and largest-remainder percents.
+///   (`BILLS`, `LOANS`, `SPENDS`) with `2dp` bars and largest-remainder percents.
 ///   Tapping opens [V3SpendsPage].
 /// - **Status cards (`486:12274`)**: `2×2` white `r14` grid powered by the Home
 ///   widgets' providers ([v3SpentWidgetDataProvider], [v3BillsWidgetDataProvider],
@@ -755,7 +755,7 @@ class _V3MoneyExpensesSection extends StatelessWidget {
     return 'Expenses: $totalStr. '
         'Bills ${split.billsSharePercent}%, '
         'Loans ${split.loansSharePercent}%, '
-        'Other ${split.otherSharePercent}%.';
+        'Spends ${split.otherSharePercent}%.';
   }
 
   @override
@@ -840,7 +840,7 @@ class _V3MoneyExpensesSection extends StatelessWidget {
         _V3ExpenseShareRow(
           key: V3MoneyPage.expenseShareRowKey('other'),
           percent: split.otherSharePercent,
-          label: 'OTHER',
+          label: 'SPENDS',
           startFraction: otherStart,
           widthFraction: otherSpan,
           barColor: V3Colors.ink,

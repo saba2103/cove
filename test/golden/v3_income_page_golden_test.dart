@@ -21,6 +21,8 @@ void main() {
       'v3_income_today',
       const V3IncomePage(),
       overrides: fixture.providerOverrides(),
+      // V3.13a: the graphs and the Expenses split at 393 and 320.
+      widths: const [Size(393, 852), Size(320, 568), CoveWidth.phone, CoveWidth.wide],
       clock: Clock.fixed(fixture.now),
     );
   });

@@ -330,7 +330,7 @@ void main() {
       );
       expect(
         splitBars.items.map((i) => i.label).toList(),
-        equals(const <String>['Left', 'Others', 'Loans', 'Bills']),
+        equals(const <String>['Left', 'Spends', 'Loans', 'Bills']),
       );
       expect(
         tester.getSize(find.byKey(V3MoneyPage.incomeSplitBarsKey)).height,
@@ -345,7 +345,7 @@ void main() {
       expect(find.text('43%'), findsOneWidget);
       expect(find.text('LOANS'), findsOneWidget);
       expect(find.text('12%'), findsOneWidget);
-      expect(find.text('OTHER'), findsOneWidget);
+      expect(find.text('SPENDS'), findsOneWidget);
 
       // Status cards: 3-card reflow (SAVED SO FAR left out until Phase 6)
       expect(find.byKey(V3MoneyPage.leftToSpendCardKey), findsOneWidget);
@@ -525,7 +525,7 @@ void main() {
       );
       expect(
         splitBars.items.map((i) => i.label).toList(),
-        equals(const <String>['Left', 'Saved', 'Others', 'Loans', 'Bills']),
+        equals(const <String>['Left', 'Saved', 'Spends', 'Loans', 'Bills']),
       );
       expect(
         tester.getSize(find.byKey(V3MoneyPage.incomeSplitBarsKey)).height,
@@ -1096,6 +1096,34 @@ void main() {
           expect(tester.takeException(), isNull);
           _expectNoClippedParagraphs(tester);
         }
+      }
+    });
+  });
+
+  group('V3.13a — Spends, not Others (change 26)', () {
+    testWidgets('graph and Expenses split say Spends, on screen and to a screen reader',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await _pumpMoneyPage(tester, fixture: V3MoneyFixtures.today());
+        final bars = tester.widget<V3SplitBars>(
+          find.byKey(V3MoneyPage.incomeSplitBarsKey),
+        );
+        expect(bars.items.map((i) => i.label), contains('Spends'));
+        expect(bars.items.map((i) => i.label), isNot(contains('Others')));
+        expect(find.text('SPENDS'), findsOneWidget);
+        expect(find.text('OTHER'), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp(r'^Where the income went: .*Spends ₹')),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel(RegExp(r'^Expenses: .*Spends 12%\.$')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel(RegExp(r'\bOthers?\b')), findsNothing);
+      } finally {
+        handle.dispose();
       }
     });
   });

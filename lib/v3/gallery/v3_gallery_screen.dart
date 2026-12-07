@@ -909,7 +909,7 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
                   amountColor: V3Colors.goodTextOnBg,
                 ),
                 V3SplitBarItem(
-                  label: 'Others',
+                  label: 'Spends',
                   amount: 38420,
                   barColor: V3Colors.ink,
                 ),

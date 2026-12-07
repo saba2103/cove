@@ -1041,12 +1041,15 @@ PaydaySummary computePayday({
 // 4. MONEY OVERVIEW SPLIT (`V3.3b` item 4; Figma `486:12083`)
 // =============================================================================
 
-/// Ordered slice identifier in [MoneyOverviewSplit] (`Left`, `Saved`, `Others`,
+/// Ordered slice identifier in [MoneyOverviewSplit] (`Left`, `Saved`, `Spends`,
 /// `Loans`, `Bills` from left to right / top to bottom in `486:12083`).
+///
+/// [label] is display only (never stored, sorted or exported). The enum name
+/// `others` stays as it is; change 26 renamed only the words on screen.
 enum MoneyOverviewSliceKind {
   left('Left'),
   saved('Saved'),
-  others('Others'),
+  others('Spends'),
   loans('Loans'),
   bills('Bills');
 
@@ -1140,7 +1143,7 @@ class MoneyOverviewSplit {
 
   final double saved;
 
-  /// Day-to-day spends so far in the month (`Others` in `486:12083`).
+  /// Day-to-day spends so far in the month (`Spends` in `486:12083`).
   final double others;
 
   final double loans;
@@ -1163,7 +1166,7 @@ class MoneyOverviewSplit {
   final bool hasSavedData;
 
   /// All five staircase slices in exact left-to-right frame order:
-  /// `[Left, Saved, Others, Loans, Bills]`.
+  /// `[Left, Saved, Spends, Loans, Bills]`.
   final List<MoneyOverviewSlice> allSlices;
 
   /// Staircase slices visible on screen (`Saved` omitted when `!hasSavedData`).

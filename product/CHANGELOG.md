@@ -4,6 +4,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.4] — unreleased
+
+### Added
+- **Phase 13 (`V3.13a`): thicker income graph lines, and Spends for Others (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - On Money's "Where the income went" and Income's "Where the pay goes", each block's lines are twice as thick (2 px with a 3 px gap, still 5 px apart). Blocks keep their widths, the steps stay lined up, no block runs into the next, and the last block's lines stop just inside its rule. The single Saved line is 2 px too; the rules stay 1 px. All loans' "Loans by kind" uses the same graph and gets the same lines.
+    - On Money, "Others" now reads "Spends", in the graph and in the Expenses split ("12% SPENDS"), and a screen reader hears "Spends" too. Expenses = Bills + Loans + Spends. The category "Others" you can pick for a spend or to-do is unchanged.
+  - *Under the Hood*:
+    - New tokens `V3Size.splitBarsLine` (2) and `splitBarsLineGap` (3) in `design/tokens.v3.json`. `_V3SplitBarsPainter` rounds each slice's start and end to whole pixels (the prototype's `Math.round`) and draws each line as a filled 2 px rect, so lines and the 1 px rule are crisp at every pixel ratio.
+    - `MoneyOverviewSliceKind.others` keeps its name; its display label is now `'Spends'` (display only: never stored, sorted or exported). Money's Expenses row label `SPENDS`, semantics `Spends N%`; the row key `expenseShareRowKey('other')` is unchanged.
+    - Tests: `test/v3/v3_split_bars_lines_test.dart` (pixel probes at 1x and 3x, 10 sample splits at 353 and 288 wide with no overlap, the single Saved line, the 1 px rule, the 2 px inset, the label, the unchanged category, a grep guard); Money and Income semantics tests. Money Today and Income Today goldens gain 393 and 320 by 568; goldens that show the graph were re-recorded.
+
+---
+
 ## [3.1.0-alpha.3] — 2026-12-07
 
 ### Release Summary — Cove 3.1.0-alpha.3 (`3.1.0-alpha.3+17`, display `v3.1-alpha.3`)

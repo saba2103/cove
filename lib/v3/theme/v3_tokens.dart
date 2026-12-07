@@ -246,6 +246,10 @@ abstract final class V3Size {
   static const double ringStroke = 3.0;
   /// Bottom sheet grabber bar height (486:11903).
   static const double sheetGrabberHeight = 4.0;
+  /// Vertical line width in V3SplitBars (change 12, stepBars()).
+  static const double splitBarsLine = 2.0;
+  /// Gap between V3SplitBars lines, 5dp start to start (change 12).
+  static const double splitBarsLineGap = 3.0;
   /// Filled arc stroke width of V3ArcGauge (486:11155).
   static const double arcFillStroke = 5.0;
   /// Projection bar width in V3GrowthBars (486:10809).

@@ -875,4 +875,27 @@ void main() {
       }
     });
   });
+
+  group('V3.13a — Where the pay goes never says Others', () {
+    testWidgets('labels and semantics keep Spend budget (Figma 692:14685)',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await _pumpIncomePage(
+          tester,
+          fixture: V3IncomeFixtures.today(),
+          size: const Size(393, 1100),
+        );
+        final bars = tester.widget<V3SplitBars>(find.byType(V3SplitBars));
+        expect(bars.items.map((i) => i.label), contains('Spend budget'));
+        expect(
+          find.bySemanticsLabel(RegExp(r'^Where the pay goes: .*Spend budget ₹')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel(RegExp(r'\bOthers?\b')), findsNothing);
+      } finally {
+        handle.dispose();
+      }
+    });
+  });
 }

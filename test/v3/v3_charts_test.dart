@@ -165,7 +165,7 @@ void main() {
                   amountColor: V3Colors.goodTextOnBg,
                 ),
                 V3SplitBarItem(
-                  label: 'Others',
+                  label: 'Spends',
                   amount: 38420,
                   barColor: V3Colors.ink,
                 ),
@@ -189,7 +189,7 @@ void main() {
         expect(label, contains('Where the income went:'));
         expect(label, contains('Left ₹2.07L (38%)'));
         expect(label, contains('Saved ₹19K (3%)'));
-        expect(label, contains('Others ₹38.4K (7%)'));
+        expect(label, contains('Spends ₹38.4K (7%)'));
         expect(label, contains('Loans ₹1.39L (25%)'));
         expect(label, contains('Bills ₹1.46L (27%)'));
       } finally {

@@ -165,7 +165,7 @@ void main() {
             amountColor: V3Colors.goodTextOnBg,
           ),
           V3SplitBarItem(
-            label: 'Others',
+            label: 'Spends',
             amount: 38420,
             barColor: V3Colors.ink,
           ),
