@@ -34,12 +34,12 @@ import 'spend_providers.dart';
 import 'v3_budget_held_celebration_page.dart';
 import 'v3_budget_setup_sheet.dart';
 import 'v3_day_spend_sheet.dart';
+import 'v3_month_menu.dart';
 import 'v3_spend_category_detail_page.dart';
 import 'v3_spend_detail_page.dart';
 import 'v3_spends_all_tab.dart';
 import 'v3_spends_categories_sections.dart';
 import 'v3_spends_daily_tab.dart';
-import 'v3_spends_month_picker_sheet.dart';
 import 'v3_spends_search_page.dart';
 
 /// Sub-tabs on the v3 Spends page (`486:13469`, `486:13618`, `486:13798`).
@@ -255,15 +255,9 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     );
   }
 
-  Future<void> _openMonthPicker(BuildContext context) async {
-    final picked = await V3SpendsMonthPickerSheet.show(context: context);
-    if (picked == null || !mounted) return;
-    if (picked.isCurrentMonth) {
-      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
-    } else {
-      ref.read(v3SelectedSpendMonthProvider.notifier).selectMonth(picked.month);
-    }
-    _scrollToTopNow();
+  Future<void> _openMonthReport(BuildContext context, String month) async {
+    if (!mounted || !context.mounted) return;
+    await V3MonthReportSheet.show(context: context, month: month);
   }
 
   Future<void> _openSearchPage(BuildContext context) async {
@@ -380,10 +374,10 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
   }
 
   Widget _buildMonthPill(BuildContext context, String monthName) {
-    return V3HeaderMonthPill(
+    return V3MonthMenuButton(
       key: V3SpendsPage.monthPillKey,
       label: monthName,
-      onTap: () => _openMonthPicker(context),
+      onOpenReport: (month) => _openMonthReport(context, month),
     );
   }
 

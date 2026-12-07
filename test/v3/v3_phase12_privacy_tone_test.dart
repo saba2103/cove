@@ -227,6 +227,15 @@ void main() {
 /// Fixed pieces of every Phase 12 string, as listed in
 /// build/reports/V3.12l_wording.md (source in brackets there).
 const _wordingListed = <String>[
+  // V3.13d: the month menu (frame 692:18379 and the prompt's screen-reader
+  // words); 'Close menu' / 'Close month menu' are the outside-tap close
+  // action for a screen reader, PROPOSED (no frame).
+  'PICK A MONTH',
+  'Pick a month',
+  'Past months open their report.',
+  ', menu',
+  'Close month menu',
+  'Close menu',
   // V3.13c: existing titles and sub-lines that moved into V3PageHeader; no
   // new wording.
   'Accounts and cards',

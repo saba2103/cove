@@ -161,6 +161,8 @@ abstract final class V3Radius {
   static const double card = 14.0;
   /// Menu item highlight plate and avatar-chip corner radius (486:8108, 486:14089).
   static const double menuItem = 16.0;
+  /// Drop-down menu card under a header pill: the month menu (change 45, prototype .mo-menu / .vw-menu; 692:18379).
+  static const double dropdown = 20.0;
   /// 36dp chip and small button corner radius (486:14108, 486:8139).
   static const double chip = 18.0;
   /// 38dp header month pill corner radius (486:13472).
@@ -222,6 +224,12 @@ abstract final class V3Space {
 abstract final class V3Size {
   /// Below this screen width the Calendar who pill shows only its avatars, so the weekday title stays on one line.
   static const double whoPillLabelMinWidth = 360.0;
+  /// Month drop-down menu width under the month pill (change 45, 692:18379).
+  static const double monthMenuWidth = 272.0;
+  /// Month drop-down menu row minimum height (change 45, 692:18382).
+  static const double monthMenuRowHeight = 56.0;
+  /// Rows the month drop-down shows before its list scrolls (V3.13d PROPOSED 1).
+  static const double monthMenuMaxRows = 6.0;
   /// Calendar Who menu card width (486:28780).
   static const double whoMenuWidth = 220.0;
   /// Leading swatch in the Calendar Schedule chips (486:26559).
@@ -393,6 +401,11 @@ abstract final class V3Shadow {
   /// Floating menu card drop shadow: 0 10 15 rgba(0, 0, 0, 0.12) (486:8105).
   static const List<BoxShadow> menu = [
     BoxShadow(offset: Offset(0.0, 10.0), blurRadius: 15.0, spreadRadius: 0.0, color: Color(0x1F000000)),
+  ];
+  /// Drop-down menu under a header pill, two soft shadows (change 45, prototype .mo-menu / .vw-menu): 0 2 6 rgba(17, 17, 17, 0.06), 0 12 32 rgba(17, 17, 17, 0.12).
+  static const List<BoxShadow> dropdown = [
+    BoxShadow(offset: Offset(0.0, 2.0), blurRadius: 6.0, spreadRadius: 0.0, color: Color(0x0F111111)),
+    BoxShadow(offset: Offset(0.0, 12.0), blurRadius: 32.0, spreadRadius: 0.0, color: Color(0x1F111111)),
   ];
   /// Welcome wheel tile shadow (change 02, prototype .wel-tile): 0 10 30 rgba(17, 17, 17, 0.06).
   static const List<BoxShadow> welcomeTile = [

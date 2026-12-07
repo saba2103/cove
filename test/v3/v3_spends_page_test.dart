@@ -358,7 +358,7 @@ void main() {
 
   group('V3SpendsPage — interactions, stubs, scroll-to-top, flag off & a11y', () {
     testWidgets(
-        'month pill opens V3SpendsMonthPickerSheet in both debug and release builds',
+        'month pill opens the month menu in both debug and release builds',
         (tester) async {
       final fixture = V3SpendFixtures.today();
 
@@ -372,15 +372,12 @@ void main() {
         await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(V3SpendsMonthPickerSheet.sheetKey),
-          findsOneWidget,
-        );
+        expect(find.byKey(V3MonthMenu.menuKey), findsOneWidget);
         expect(find.text('PICK A MONTH'), findsOneWidget);
 
-        await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
+        await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3SpendsMonthPickerSheet.sheetKey), findsNothing);
+        expect(find.byKey(V3MonthMenu.menuKey), findsNothing);
       }
     });
 

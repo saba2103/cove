@@ -12,11 +12,11 @@ import '../v3/v3_spends_search_filter_month_picker_test.dart'
     show buildSearchAndHistoryFixture;
 import 'golden_harness.dart';
 
-/// Builds the 5-month (`October`..`June`) dataset matching Figma `486:14713`
-/// (`Month picker`) while keeping `October` (`₹38,420`), `September` (`₹46,180`,
+/// Builds the 5-month (`October`..`June`) dataset matching Figma `692:18379`
+/// (the month menu, V3.13d) while keeping `October` (`₹38,420`), `September` (`₹46,180`,
 /// `₹3,820 under budget`), and `August` (`₹51,200`, `₹1,200 over budget`) plus
 /// `July` (`₹47,900`, `₹2,100 under budget`) and `June` (`₹49,350`, `₹650 under budget`).
-V3SpendFixture _buildFiveMonthPickerGoldenFixture() {
+V3SpendFixture buildFiveMonthMenuFixture() {
   final base = buildSearchAndHistoryFixture();
   final extraPastExpenses = <LocalExpense>[
     LocalExpense(
@@ -159,39 +159,6 @@ void main() {
                 child: V3SpendsFilterSheet(
                   searchQuery: 'auto',
                   onDismiss: () {},
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      overrides: fixture.providerOverrides(),
-      clock: Clock.fixed(fixture.now),
-    );
-  });
-
-  testWidgets(
-      '4. Spends Month picker sheet (486:14713) at 320/411/840 (1x + 2x light)',
-      (tester) async {
-    final fixture = _buildFiveMonthPickerGoldenFixture();
-    await v3ScreenGoldenMatrix(
-      tester,
-      'v3_spends_month_picker_sheet',
-      Stack(
-        fit: StackFit.expand,
-        children: [
-          const IgnorePointer(
-            child: V3SpendsPage(),
-          ),
-          const ColoredBox(color: V3Colors.scrim),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Builder(
-              builder: (context) => ConstrainedBox(
-                constraints: CoveMaxWidth.constraintsFor(context),
-                child: V3SpendsMonthPickerSheet(
-                  onDismiss: () {},
-                  onSelectMonth: (_) {},
                 ),
               ),
             ),

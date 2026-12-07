@@ -359,16 +359,29 @@ class _V3HeaderTitle extends StatelessWidget {
 ///
 /// Draws a `38dp` white squircle pill ([V3Radius.monthPill]) centred inside a
 /// `48×48dp` minimum accessible hit target.
+///
+/// With [expanded] set the pill opens a drop-down menu (`V3.13d`, change 45):
+/// the chevron turns up while it is open and the screen reader hears the
+/// expanded state. [anchorKey] marks the visual 38 pill so the menu can sit
+/// 8 under it, right edges aligned.
 class V3HeaderMonthPill extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final String? semanticLabel;
+
+  /// Null when the pill opens no menu; otherwise whether its menu is open.
+  final bool? expanded;
+
+  /// Key on the visual pill (not the 48 tap box) for the menu's anchor.
+  final Key? anchorKey;
 
   const V3HeaderMonthPill({
     super.key,
     required this.label,
     this.onTap,
     this.semanticLabel,
+    this.expanded,
+    this.anchorKey,
   });
 
   @override
@@ -377,10 +390,16 @@ class V3HeaderMonthPill extends StatelessWidget {
       V3Radius.monthPill,
       smoothing: V3Radius.smoothing,
     );
+    const chevron = Icon(
+      Icons.keyboard_arrow_down_rounded,
+      size: V3Size.linkArrow,
+      color: V3Colors.graphite,
+    );
 
     return Semantics(
       button: true,
       enabled: onTap != null,
+      expanded: expanded,
       onTap: onTap,
       label: semanticLabel ?? '$label, choose month',
       excludeSemantics: true,
@@ -393,6 +412,7 @@ class V3HeaderMonthPill extends StatelessWidget {
           widthFactor: 1.0,
           heightFactor: 1.0,
           child: Material(
+            key: anchorKey,
             color: V3Colors.paper,
             shape: shape,
             clipBehavior: Clip.antiAlias,
@@ -418,11 +438,15 @@ class V3HeaderMonthPill extends StatelessWidget {
                         style: V3Text.pill.copyWith(color: V3Colors.ink),
                       ),
                       const SizedBox(width: V3Space.navPadding),
-                      const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: V3Size.linkArrow,
-                        color: V3Colors.graphite,
-                      ),
+                      if (expanded == null)
+                        chevron
+                      else
+                        AnimatedRotation(
+                          turns: expanded! ? 0.5 : 0.0,
+                          duration: V3Motion.resolve(context, V3Motion.quick),
+                          curve: V3Motion.easing,
+                          child: chevron,
+                        ),
                     ],
                   ),
                 ),

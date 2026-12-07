@@ -491,20 +491,21 @@ void main() {
           expect(find.text('PICK A MONTH'), findsOneWidget);
           expect(
             find.descendant(
-              of: find.byKey(V3SpendsMonthPickerSheet.sheetKey),
+              of: find.byKey(V3MonthMenu.menuKey),
               matching: find.textContaining('2,340 over', findRichText: true),
             ),
             findsOneWidget,
           );
           expect(
             find.descendant(
-              of: find.byKey(V3SpendsMonthPickerSheet.sheetKey),
+              of: find.byKey(V3MonthMenu.menuKey),
               matching: find.textContaining('3,820 under', findRichText: true),
             ),
             findsOneWidget,
           );
-          await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
+          await tester.tapAt(const Offset(20, 600));
           await tester.pumpAndSettle();
+          expect(find.byKey(V3MonthMenu.menuKey), findsNothing);
 
           // Open Add on 1 Nov: past-month repeatable spends still populate Add again,
           // and a new spend defaults to Today (1 Nov).

@@ -657,7 +657,7 @@ void main() {
       await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
       await tester.pumpAndSettle();
       expect(find.text('₹3,820 under budget'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));
+      await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
       await tester.pumpAndSettle();
 
       // Tap Undo on the toast -> restores October to ₹50,000 and clears Travel.

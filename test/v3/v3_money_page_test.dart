@@ -556,14 +556,11 @@ void main() {
       expect(find.text('₹5,50,000', findRichText: true), findsOneWidget);
       expect(find.text('₹3,23,637', findRichText: true), findsOneWidget);
 
-      // Open month picker and choose September (2026-09)
-      await tester.tap(find.byKey(V3MoneyPage.monthPillKey));
-      await tester.pumpAndSettle();
-      expect(find.byType(V3SpendsMonthPickerSheet), findsOneWidget);
-
-      await tester.tap(
-        find.byKey(V3SpendsMonthPickerSheet.monthRowKey('2026-09')),
-      );
+      // V3.13d: the month menu opens past months' reports; the page still
+      // renders a selected month, so select September (2026-09) directly.
+      ProviderScope.containerOf(tester.element(find.byType(V3MoneyPage)))
+          .read(v3SelectedSpendMonthProvider.notifier)
+          .selectMonth('2026-09');
       await tester.pumpAndSettle();
 
       // Every month-scoped number updates to September

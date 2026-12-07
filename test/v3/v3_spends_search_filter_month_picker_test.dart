@@ -8,6 +8,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/shell/v3_shell.dart';
+import 'package:cove/v3/reports/v3_month_report_sheet.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:drift/native.dart';
@@ -1068,7 +1069,7 @@ void main() {
       await tester.tap(find.byKey(V3SpendsPage.monthPillKey));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(V3SpendsMonthPickerSheet.sheetKey), findsOneWidget);
+      expect(find.byKey(V3MonthMenu.menuKey), findsOneWidget);
       expect(find.text('PICK A MONTH'), findsOneWidget);
       expect(
         find.text('₹1,820 under budget', findRichText: true),
@@ -1078,16 +1079,24 @@ void main() {
         find.text('₹1,200 over budget', findRichText: true),
         findsOneWidget,
       );
-      expect(
-        find.text('Every month keeps its report. Tap one to open it.'),
-        findsOneWidget,
-      );
+      expect(find.text('Past months open their report.'), findsOneWidget);
 
-      // Pick September -> shows September's ₹46,180 / ₹48,000, keeps Daily tab,
-      // and resets scroll top to 0.0!
-      await tester.tap(
-        find.byKey(V3SpendsMonthPickerSheet.monthRowKey('2026-09')),
-      );
+      // V3.13d: a past month opens its report; the page stays on October.
+      await tester.tap(find.byKey(V3MonthMenu.rowKey('2026-09')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3MonthMenu.menuKey), findsNothing);
+      expect(find.byKey(V3MonthReportSheet.sheetKey), findsOneWidget);
+      expect(container.read(v3EffectiveSpendMonthProvider), '2026-10');
+      Navigator.of(tester.element(find.byKey(V3MonthReportSheet.sheetKey)))
+          .pop();
+      await tester.pumpAndSettle();
+
+      // The page still renders a selected month (the provider stays):
+      // September shows ₹46,180 / ₹48,000 and keeps the Daily tab.
+      container
+          .read(v3SelectedSpendMonthProvider.notifier)
+          .selectMonth('2026-09');
+      scrollable.position.jumpTo(0.0);
       await tester.pumpAndSettle();
 
       expect(find.text('SPENT IN SEPTEMBER'), findsOneWidget);
@@ -1169,22 +1178,16 @@ void main() {
       expect(tester.takeException(), isNull);
       _assertNoTextEllipsis(tester);
 
-      // 3. Month picker sheet at 320dp @ 200% Bold Text
+      // 3. Month menu at 320dp @ 200% Bold Text
       await _pumpInteractiveShell(
         tester,
         fixture: fixture,
         size: CoveWidth.cover,
         textScale: 2.0,
         boldText: true,
-        customHome: Scaffold(
+        customHome: const Scaffold(
           backgroundColor: V3Colors.bg,
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: V3SpendsMonthPickerSheet(
-              onDismiss: () {},
-              onSelectMonth: (_) {},
-            ),
-          ),
+          body: SingleChildScrollView(child: V3MonthMenu()),
         ),
       );
       expect(tester.takeException(), isNull);

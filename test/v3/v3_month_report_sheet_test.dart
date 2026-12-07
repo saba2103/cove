@@ -1146,27 +1146,16 @@ void main() {
         await tester.tap(find.byKey(V3MoneyPage.monthPillKey));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(V3SpendsMonthPickerSheet.sheetKey), findsOneWidget);
-        // Current month ('2026-11') has NO "Report" button; completed months ('2026-10', '2026-09') DO.
-        expect(
-          find.byKey(V3SpendsMonthPickerSheet.monthReportButtonKey('2026-11')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(V3SpendsMonthPickerSheet.monthReportButtonKey('2026-10')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(V3SpendsMonthPickerSheet.monthReportButtonKey('2026-09')),
-          findsOneWidget,
-        );
+        expect(find.byKey(V3MonthMenu.menuKey), findsOneWidget);
+        // V3.13d: the month menu lists November (now), October, September.
+        expect(find.byKey(V3MonthMenu.rowKey('2026-11')), findsOneWidget);
+        expect(find.byKey(V3MonthMenu.rowKey('2026-10')), findsOneWidget);
+        expect(find.byKey(V3MonthMenu.rowKey('2026-09')), findsOneWidget);
 
-        // Tapping "Report" on October closes picker and opens October report sheet.
-        await tester.tap(
-          find.byKey(V3SpendsMonthPickerSheet.monthReportButtonKey('2026-10')),
-        );
+        // Tapping October closes the menu and opens October's report.
+        await tester.tap(find.byKey(V3MonthMenu.rowKey('2026-10')));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3SpendsMonthPickerSheet.sheetKey), findsNothing);
+        expect(find.byKey(V3MonthMenu.menuKey), findsNothing);
         expect(find.byKey(V3MonthReportSheet.sheetKey), findsOneWidget);
         expect(find.text('October report'), findsOneWidget);
       },

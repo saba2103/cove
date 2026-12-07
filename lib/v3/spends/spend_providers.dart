@@ -680,7 +680,7 @@ final v3FilteredAllTabAmountSortedSpendsProvider =
 
 /// Offered months (`<= currentMonth`, current month never blank, future months
 /// excluded, each with its own `V3.2a` historical budget) for
-/// `V3SpendsMonthPickerSheet` (`486:14713`).
+/// `V3MonthMenu` (`692:18379`).
 final v3MonthPickerItemsProvider = Provider<List<MonthPickerItem>>((ref) {
   final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
   final budgetRows = ref.watch(v3EffectiveBudgetMonthsProvider);

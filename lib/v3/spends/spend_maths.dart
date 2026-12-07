@@ -4570,7 +4570,7 @@ SpendSearchResult computeSpendSearchResults({
   );
 }
 
-/// Colour tone for a row's second-line status in `V3SpendsMonthPickerSheet`
+/// Colour tone for a row's second-line status in `V3MonthMenu`
 /// (`486:14713`).
 enum MonthPickerStatusTone {
   /// Current month (`Now...`) or past month over budget (`V3Colors.burnt`).
@@ -4583,7 +4583,7 @@ enum MonthPickerStatusTone {
   neutral,
 }
 
-/// Single month entry in `V3SpendsMonthPickerSheet` (`486:14713`, `V3.2j` item 3).
+/// Single month entry in `V3MonthMenu` (`486:14713`, `V3.2j` item 3).
 @immutable
 class MonthPickerItem {
   /// Canonical `'YYYY-MM'` month key.
@@ -4605,7 +4605,8 @@ class MonthPickerItem {
   final MonthSpendTotals totals;
 
   /// Second-line status copy (`'Now · runs out 27 Oct'`, `'₹3,820 under budget'`,
-  /// `'₹1,200 over budget'`, `'Now · day 1'`, `'Now'`, or `'<n> spends'`).
+  /// `'₹1,200 over budget'`, `'Now · day 1'`, `'Now'`, or empty for a past
+  /// month with no budget).
   final String statusLine;
 
   /// Semantic colour tone for [statusLine].
@@ -4653,7 +4654,7 @@ bool _budgetRowHasActiveBudget(LocalBudgetMonth row) {
   return decodeBudgetCategoryMap(row.categoryJson).isNotEmpty;
 }
 
-/// Pure computation of [MonthPickerItem]s for `V3SpendsMonthPickerSheet`
+/// Pure computation of [MonthPickerItem]s for `V3MonthMenu`
 /// (`V3.2j` item 3; Figma `486:14713` & `spends.js:348-357`):
 /// - Includes every month `<= currentMonth` that has day-to-day spends or a
 ///   budget (explicit or carried forward from an earlier explicit `LocalBudgetMonths`
@@ -4774,9 +4775,10 @@ List<MonthPickerItem> computeMonthPickerItems({
           statusLine = '₹${formatCoveAmount(underAmt)} under budget';
         }
       } else {
+        // PROPOSED (V3.13d): a past month with no budget shows only its
+        // total in the month menu, no state line.
         statusTone = MonthPickerStatusTone.neutral;
-        final n = totals.spendCount;
-        statusLine = '$n ${n == 1 ? 'spend' : 'spends'}';
+        statusLine = '';
       }
 
       return MonthPickerItem(

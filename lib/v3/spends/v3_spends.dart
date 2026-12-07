@@ -17,6 +17,6 @@ export 'v3_spends_all_tab.dart';
 export 'v3_spends_categories_sections.dart';
 export 'v3_spends_daily_tab.dart';
 export 'v3_spends_filter_sheet.dart';
-export 'v3_spends_month_picker_sheet.dart';
+export 'v3_month_menu.dart';
 export 'v3_spends_page.dart';
 export 'v3_spends_search_page.dart';

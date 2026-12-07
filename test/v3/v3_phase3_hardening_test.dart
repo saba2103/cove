@@ -389,7 +389,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('PICK A MONTH'), findsOneWidget);
           await tester.tap(
-            find.byKey(V3SpendsMonthPickerSheet.monthReportButtonKey('2026-09')),
+            find.byKey(V3MonthMenu.rowKey('2026-09')),
           );
           await tester.pumpAndSettle();
 

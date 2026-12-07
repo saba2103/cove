@@ -23,7 +23,8 @@ import '../savings/v3_savings_page.dart' show openV3SavingsPage;
 import '../shell/v3_shell.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
-import '../spends/v3_spends_month_picker_sheet.dart';
+import '../reports/v3_month_report_sheet.dart';
+import '../spends/v3_month_menu.dart';
 import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -180,15 +181,9 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
     }
   }
 
-  Future<void> _openMonthPicker(BuildContext context) async {
-    final picked = await V3SpendsMonthPickerSheet.show(context: context);
-    if (picked == null || !mounted) return;
-    if (picked.isCurrentMonth) {
-      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
-    } else {
-      ref.read(v3SelectedSpendMonthProvider.notifier).selectMonth(picked.month);
-    }
-    _scrollToTopNow();
+  Future<void> _openMonthReport(BuildContext context, String month) async {
+    if (!mounted || !context.mounted) return;
+    await V3MonthReportSheet.show(context: context, month: month);
   }
 
   void _handleNavSelect(BuildContext context, V3NavPlace place) {
@@ -435,10 +430,11 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
           child: Builder(
             builder: (headerContext) => V3PageHeader(
               title: 'Money',
-              trailing: V3HeaderMonthPill(
+              trailing: V3MonthMenuButton(
                 key: V3MoneyPage.monthPillKey,
                 label: spendTotals.monthName,
-                onTap: () => _openMonthPicker(headerContext),
+                onOpenReport: (month) =>
+                    _openMonthReport(headerContext, month),
               ),
             ),
           ),
