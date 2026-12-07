@@ -1276,7 +1276,7 @@ void main() {
           final logo = tester.widget<CoveLogo>(loop);
           expect(logo.size.height, closeTo(0.72 * fs, 0.01));
           expect(logo.outline, closeTo(0.017 * fs, 0.001));
-          expect(logo.color, V3Colors.ink);
+          expect(logo.color, V3Colors.burnt); // V3.12s
           // Read as "Saba and Ancy"; the loop is never read.
           expect(find.bySemanticsLabel('Saba and Ancy'), findsOneWidget);
           expect(find.bySemanticsLabel(RegExp('infinity|∞|&', caseSensitive: false)),
@@ -1334,6 +1334,86 @@ void main() {
           handle.dispose();
         });
       }
+    }
+
+    // V3.12s: the loop between the names is burnt; the names keep graphite
+    // (Figma 692:12689).
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('V3.12s: the loop is burnt, the names are not, ${scale}x text',
+          (tester) async {
+        await loadCoveFonts();
+        await pumpHeader(tester, width: 393, textScale: scale, hasPartner: true);
+        final dpr = tester.view.devicePixelRatio;
+        final (img, w) = (await tester.runAsync(() async {
+          final image = await captureImage(find.byType(MaterialApp).evaluate().single);
+          final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          final w = image.width;
+          image.dispose();
+          return (data!.buffer.asUint8List(), w);
+        }))!;
+        Color px(Offset g) {
+          final x = (g.dx * dpr).floor(), y = (g.dy * dpr).floor();
+          final i = (y * w + x) * 4;
+          return Color.fromARGB(img[i + 3], img[i], img[i + 1], img[i + 2]);
+        }
+        double off(Color a, Color b) => [
+              (a.r - b.r).abs(),
+              (a.g - b.g).abs(),
+              (a.b - b.b).abs(),
+            ].reduce(math.max) * 255;
+        final loop = tester.getRect(find.byKey(CovePairNames.loopKey));
+        final k = loop.width / CoveLogoGeometry.markSize.width;
+        // Stroke centres: the c's left and the o's right, on the centre line.
+        const r = CoveLogoGeometry.centreLineRadius;
+        for (final c in [
+          CoveLogoGeometry.cCentre - const Offset(r, 0),
+          CoveLogoGeometry.oCentre + const Offset(r, 0),
+        ]) {
+          expect(off(px(loop.topLeft + c * k), V3Colors.burnt), lessThan(3),
+              reason: 'loop stroke at $c');
+        }
+        // The names: graphite pixels, none burnt.
+        final names = tester.getRect(find.byKey(V3Home.headerNamesKey));
+        final skip = loop.inflate(1);
+        var graphite = 0, burnt = 0;
+        for (var y = names.top; y < names.bottom; y += 1 / dpr) {
+          for (var x = names.left; x < names.right; x += 1 / dpr) {
+            final g = Offset(x, y);
+            if (skip.contains(g)) continue;
+            final p = px(g);
+            if (off(p, V3Colors.graphite) < 6) graphite++;
+            if (off(p, V3Colors.burnt) < 40) burnt++;
+          }
+        }
+        expect(graphite, greaterThan(20));
+        expect(burnt, 0);
+      });
+    }
+
+    testWidgets('V3.12s: the Home tab loop is not burnt (white selected, ink not)',
+        (tester) async {
+      Future<Color> loopColor(V3NavPlace place) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: V3Nav(selected: place, onSelect: (_) {}, onAdd: () {}),
+          ),
+        ));
+        return tester.widget<CoveLogo>(find.byKey(V3Nav.homeLoopKey)).color;
+      }
+      expect(await loopColor(V3NavPlace.home), V3Colors.paper);
+      expect(await loopColor(V3NavPlace.money), V3Colors.ink);
+    });
+
+    for (final width in const [393.0, 320.0]) {
+      testWidgets('V3.12s: Home golden at ${width.toInt()}', (tester) async {
+        await loadCoveFonts();
+        await pumpHeader(tester, width: width, textScale: 1, hasPartner: true);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+              '../golden/goldens/v3_home_loop_burnt.${width.toInt()}dp.light.png'),
+        );
+      });
     }
 
     testWidgets('Home header golden at 393', (tester) async {

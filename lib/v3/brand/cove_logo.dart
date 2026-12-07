@@ -318,8 +318,9 @@ Path roundedSquarePath(Size size, double r) {
     ..close();
 }
 
-/// Saba ∞ Ancy (07): the names with the loop between them at cap height
-/// (0.72 em), thickened by a 0.017 × font size outside stroke. One name
+/// Saba ∞ Ancy (07, 13): the names with the loop between them at cap height
+/// (0.72 em), thickened by a 0.017 × font size outside stroke. The loop is
+/// burnt (V3.12s, change log 13); the names keep the caller's colour. One name
 /// alone has no loop. The loop is left out of semantics; the caller labels
 /// the row ("Saba and Ancy").
 class CovePairNames extends StatelessWidget {
@@ -334,7 +335,7 @@ class CovePairNames extends StatelessWidget {
     super.key,
     required this.names,
     required this.style,
-    this.loopColor = V3Colors.ink,
+    this.loopColor = V3Colors.burnt,
     this.loopBoxKey,
   });
 

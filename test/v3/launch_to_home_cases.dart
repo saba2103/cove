@@ -212,15 +212,16 @@ void launchToHomeTests() {
       expect(h.mode, V3LaunchMode.flight);
       final (real, _) = await _screen(tester);
       final loop = tester.getRect(find.byKey(CovePairNames.loopKey)).inflate(2);
-      var diff = 0, ink = 0;
+      var diff = 0, burnt = 0;
       for (var y = (loop.top * 2).floor(); y < (loop.bottom * 2).ceil(); y++) {
         for (var x = (loop.left * 2).floor(); x < (loop.right * 2).ceil(); x++) {
           final a = _px(held, w, x, y), b = _px(real, w, x, y);
           if (a != b) diff++;
-          if (b.r < 0.3) ink++;
+          if (_offSegment(b, V3Colors.burnt, V3Colors.burnt) < 3) burnt++;
         }
       }
-      expect(ink, greaterThan(20), reason: 'the loop is drawn, in ink');
+      // V3.12s: the flight lands in burnt.
+      expect(burnt, greaterThan(20), reason: 'the loop is drawn, in burnt');
       expect(diff, 0);
     });
 
@@ -238,7 +239,7 @@ void launchToHomeTests() {
         final back = Color.alphaBlend(
             V3Colors.burnt.withValues(alpha: burnt), V3Colors.bg);
         final cp = _LM.colourEase.transform(_LM.seg(ms, _LM.colour));
-        final loop = Color.lerp(V3Colors.paper, V3Colors.ink, cp)!;
+        final loop = Color.lerp(V3Colors.paper, V3Colors.burnt, cp)!; // V3.12s
         // The loop alone: the c and o (the v and e sit right of 109.35).
         final k = r.width / 109.35;
         var worst = 0.0, onLoop = 0;

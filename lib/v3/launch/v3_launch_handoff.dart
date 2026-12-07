@@ -22,7 +22,7 @@ abstract final class V3LaunchHomeMotion {
   static const (double, double) veFade = (0, 260);
   static const Curve veEase = Curves.easeOut;
 
-  /// White to ink, and the outline grows to the header's weight (`ease`).
+  /// White to the header loop's burnt (V3.12s), and the outline grows to the header's weight (`ease`).
   static const (double, double) colour = (140, 560);
   static const Curve colourEase = Curves.ease;
 
@@ -869,6 +869,7 @@ class V3LaunchFlightPainter extends CustomPainter {
       canvas.restore();
       return;
     }
+    // White to the header loop's own colour (burnt, V3.12s).
     final color = Color.lerp(V3Colors.paper, header.color, cp)!;
     final outlinePx = header.outline * dst.scale * cp;
     canvas.save();

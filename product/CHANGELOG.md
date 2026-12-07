@@ -62,6 +62,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3AvatarStack` (`lib/v3/widgets/v3_avatar_stack.dart`): the ring was a `CircleBorder` side, which padded the photo by 2 dp a side (24 inside 28). Now the photo is always `V3AvatarSize.diameter` and the ring is a disc `V3Size.avatarRing` wider on every side under it, positioned 2 dp up and left, so it paints over the first photo and past the box (`Clip.none`). Layout box, overlap and tap target unchanged.
     - Every overlapping pair in `lib/v3` goes through `V3AvatarStack`; the Mood face's photo ring was already outside; no v2 `CoveAvatar` shows in v3. No parent clips a ring (the Home header's only clip is the screen; calendar routine cards never show two people).
     - Tests: `test/v3/v3_avatar_ring_outside_test.dart` (42: both photo rects equal the nominal diameter at 18, 20, 24, 28 and 32, pixel probes inside and 1 dp outside the second photo, photos and initials, on `bg` and `paper`, old layout boxes), Home header ring not clipped at 393 and 320, 1x and 2x text (`v3_home_widgets_test.dart`). New goldens `v3_avatar_ring_sizes`, `v3_avatar_ring_home_widgets`, `v3_avatar_ring_savings_calendar`, `v3_home_header_avatars` at 393; 194 existing goldens with two avatars re-recorded.
+- **Phase 12 (`V3.12s`): the loop between Saba and Ancy is burnt (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - On Home, the loop between your two names is burnt orange, as in Ancy's design. The names stay grey and the loop keeps its weight.
+    - Opening the app cold, the launch loop turns from white to burnt as it flies, so it lands in the header without changing colour.
+    - Unchanged: the Home tab loop in the bottom bar, the app icon, the launch lockup (white on burnt) and the Welcome lockup. With one name there is still no loop, and a screen reader still hears "Saba and Ancy".
+  - *Under the Hood*:
+    - `CovePairNames.loopColor` defaults to `V3Colors.burnt` (`lib/v3/brand/cove_logo.dart`); the outside stroke (0.017 × font size) uses the same colour. Home's header is the only `CovePairNames` in the app. The flight already lerps from paper to the header painter's colour (`lib/v3/launch/v3_launch_handoff.dart`); only its comments changed. Burnt on the header's `bg` is 4.60:1 (3:1 applies to a graphic).
+    - Tests (`test/v3/v3_home_widgets_test.dart`, `launch_to_home_cases.dart`): pixel probes at the loop's stroke centres are burnt and the names have no burnt pixels (1x and 2x text); the Home tab loop is paper selected and ink otherwise; the held landing frame equals the header loop pixel for pixel and is burnt; the flight colour runs white to burnt. New goldens `v3_home_loop_burnt` at 393 and 320; 80 goldens that show the header or the flight re-recorded.
 
 ---
 
