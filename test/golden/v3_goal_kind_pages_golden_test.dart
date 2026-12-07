@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_harness.dart';
+import '../v3/saving_sheet_harness.dart';
 
 void main() {
   setUp(() {
@@ -17,7 +18,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_goal_on_track',
-      const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
+      goalSheetHost(V3SavingsFixture.giftGoalId),
       overrides: f.providerOverrides(),
       clock: Clock.fixed(f.now),
     );
@@ -29,7 +30,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_goal_missed_a_month',
-      const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
+      goalSheetHost(V3SavingsFixture.giftGoalId),
       overrides: f.providerOverrides(),
       clock: Clock.fixed(f.now),
     );
@@ -41,7 +42,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_goal_reached',
-      const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
+      goalSheetHost(V3SavingsFixture.giftGoalId),
       overrides: f.providerOverrides(),
       clock: Clock.fixed(f.now),
     );
@@ -53,7 +54,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_kind_mutual_funds',
-      const V3SavingKindPage(kindKey: 'mutual_funds'),
+      holdingSheetHost('mutual_funds', name: 'Mutual funds'),
       overrides: f.providerOverrides(),
       clock: Clock.fixed(f.now),
     );

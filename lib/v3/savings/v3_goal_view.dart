@@ -1,26 +1,23 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
-import '../../features/app_shell.dart';
 import '../../features/notifications/notification_copy.dart'
     show kCommitmentAdvanceReminderHour;
 import '../../sync/providers/active_home_provider.dart';
 import '../accounts/account_label_format.dart';
 import '../accounts/account_providers.dart';
-import '../add/v3_add.dart';
+import '../add/v3_inline_mono_text.dart';
 import '../charts/v3_tick_bar.dart';
 import '../commitments/commitment_backfill.dart'
     show parseCommitmentDateKey, parseCommitmentMonthKey;
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../loans/loan_page_helpers.dart' show formatNextEmiCountdown;
-import '../shell/v3_shell.dart';
 import '../spends/spend_maths.dart' show fullSpendMonthName;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -32,6 +29,7 @@ import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_sheet.dart';
 import 'v3_saving_detail_widgets.dart';
+import '../../sync/db/app_database.dart' show LocalSavingGoal;
 
 export 'v3_saving_pickers.dart' show V3CloseGoalConfirmSheet;
 import 'v3_did_you_put_it_in_sheet.dart';
@@ -62,12 +60,99 @@ String formatGoalRemindMeValue(int? daysBefore) {
   return '$label, $h12 ${h < 12 ? 'AM' : 'PM'}';
 }
 
-/// Cove v3 goal page (`V3.6e`; Figma `486:24469` on track, `486:24632`
-/// missed a month, `486:24808` reached). Also the goal with no SIP and no date,
-/// the emergency fund goal and the read-only closed goal.
-class V3GoalPage extends ConsumerStatefulWidget {
+/// A goal as a tall item sheet (V3.14e, changes 27, 44; Figma `692:28704`
+/// on track, `692:29275` missed a month, `692:29859` reached; `692:30424`
+/// Edit goal; prototype `wave8.js` `IV`, `wave6.js` `newGoal` edit mode).
+///
+/// Replaces the Goal page (`V3.6e`). The goal opens over the page it was
+/// tapped on (Savings, Home's Goals widget, the missed stack, a
+/// notification) and the pencil turns the same sheet into Edit goal.
+abstract final class V3GoalItem {
+  static const String editTitle = 'Edit goal';
+
+  static String _name(String? raw) {
+    final n = raw?.trim() ?? '';
+    return n.isEmpty ? 'Goal' : n;
+  }
+
+  /// The goal as a tall sheet page. The pencil is left off a closed goal.
+  static V3ItemPage pageById(String goalId, {String? name}) {
+    return V3ItemPage(
+      id: 'goal:$goalId',
+      name: _name(name),
+      tall: true,
+      editTitle: editTitle,
+      editKey: V3GoalView.editKey,
+      editGate: (_, pencil) => _V3GoalEditGate(goalId: goalId, child: pencil),
+      view: (_) => V3GoalView(goalId: goalId),
+      edit: (_, form) => _V3GoalEditForm(goalId: goalId, form: form),
+    );
+  }
+
+  /// Opens the goal over the page [context] is on (PROPOSED 1), or in place
+  /// inside an item sheet.
+  static Future<void> open(BuildContext context, String goalId) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final goal = container.read(v3GoalMathsByIdProvider(goalId));
+    return V3ItemSheet.open(context, pageById(goalId, name: goal?.name));
+  }
+}
+
+/// Shows the pencil only while the goal is open and still there.
+class _V3GoalEditGate extends ConsumerWidget {
+  final String goalId;
+  final Widget child;
+  const _V3GoalEditGate({required this.goalId, required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goal = ref.watch(v3GoalMathsByIdProvider(goalId));
+    if (goal == null || goal.isClosed) return const SizedBox.shrink();
+    return child;
+  }
+}
+
+/// Edit goal inside the goal's sheet: the New goal form filled in.
+class _V3GoalEditForm extends ConsumerWidget {
+  final String goalId;
+  final V3ItemForm form;
+  const _V3GoalEditForm({required this.goalId, required this.form});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    LocalSavingGoal? goal;
+    for (final g in ref.watch(v3FilteredSavingGoalRowsProvider)) {
+      if (g.id == goalId) goal = g;
+    }
+    if (goal == null) return const SizedBox.shrink();
+    return V3GoalSheet(
+      key: ValueKey<String>('v3_goal_edit_form_$goalId'),
+      existingGoal: goal,
+      showSipFollowUp: false,
+      toastHost: form.pageToastHost,
+      form: form,
+    );
+  }
+}
+
+/// The read-only goal view (was the Goal page, `V3.6e`), in three states:
+/// on track, missed a month, reached; also the goal with no SIP and no date,
+/// the emergency fund and the closed goal.
+///
+/// 1. **Header** (view): the goal's name and its SIP's name.
+/// 2. **Missed card** (action): Put it in / Skip this month; or the
+///    **reached card** (action): Mark it used / Keep it saved.
+/// 3. **Hero** (view): put in, the amount line, the tick bar, the two stats.
+/// 4. **Add a saving** (action) when nothing runs.
+/// 5. **Next** (view) with "Put it in already? Tick it" (action).
+/// 6. **Month by month** (view).
+/// 7. One-time rows (each opens its saving in place) and All history.
+/// 8. **Details** (view): read only, "Not added" when empty (change 27).
+/// 9. "Used the money? Close the goal" (action).
+class V3GoalView extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_goal_page');
-  static const ValueKey<String> backKey = ValueKey<String>('v3_goal_back');
+
+  /// The pencil (was the Edit pill).
   static const ValueKey<String> editKey = ValueKey<String>('v3_goal_edit');
   static const ValueKey<String> titleKey = ValueKey<String>('v3_goal_title');
   static const ValueKey<String> subLineKey = ValueKey<String>('v3_goal_sub');
@@ -114,13 +199,7 @@ class V3GoalPage extends ConsumerStatefulWidget {
   static const int entriesOnPage = 3;
 
   final String goalId;
-  final ScrollController? scrollController;
-  final bool hasBottomNav;
   final bool? isDebugBuildOverride;
-  final ValueChanged<V3NavPlace>? onSelectNavPlace;
-
-  /// Savings' toast host, passed when Savings opens the page.
-  final V3ToastHostState? returnToastHost;
 
   /// Test hooks. When `null`, Did you put it in and Skip use the V3.6f sheet
   /// and writes, Mark it used and Keep it saved the V3.6h writes; All history
@@ -131,14 +210,10 @@ class V3GoalPage extends ConsumerStatefulWidget {
   final ValueChanged<V3GoalMaths>? onKeepSaved;
   final VoidCallback? onOpenAllHistory;
 
-  const V3GoalPage({
+  const V3GoalView({
     super.key,
     required this.goalId,
-    this.scrollController,
-    this.hasBottomNav = true,
     this.isDebugBuildOverride,
-    this.onSelectNavPlace,
-    this.returnToastHost,
     this.onOpenDidYouPutItIn,
     this.onSkipThisMonth,
     this.onMarkUsed,
@@ -146,57 +221,25 @@ class V3GoalPage extends ConsumerStatefulWidget {
     this.onOpenAllHistory,
   });
 
-  static const String routeName = kV3GoalRouteName;
-
-  static Future<void> push(
-    BuildContext context, {
-    required String goalId,
-    bool hasBottomNav = true,
-    ValueChanged<V3NavPlace>? onSelectNavPlace,
-    V3ToastHostState? returnToastHost,
-  }) {
-    return Navigator.of(context).push<void>(
-      CupertinoPageRoute<void>(
-        settings: const RouteSettings(name: routeName),
-        builder: (_) => V3GoalPage(
-          goalId: goalId,
-          hasBottomNav: hasBottomNav,
-          onSelectNavPlace: onSelectNavPlace,
-          returnToastHost: returnToastHost,
-        ),
-      ),
-    );
-  }
-
   @override
-  ConsumerState<V3GoalPage> createState() => _V3GoalPageState();
+  ConsumerState<V3GoalView> createState() => _V3GoalViewState();
 }
 
-class _V3GoalPageState extends ConsumerState<V3GoalPage> {
-  final GlobalKey<V3ToastHostState> _localToastHostKey =
-      GlobalKey<V3ToastHostState>();
-  final ScrollController _fallbackController = ScrollController();
+class _V3GoalViewState extends ConsumerState<V3GoalView> {
   bool _busy = false;
 
-  ScrollController get _controller =>
-      widget.scrollController ?? _fallbackController;
   bool get _isDebugBuild => widget.isDebugBuildOverride ?? kDebugMode;
 
-  @override
-  void dispose() {
-    _fallbackController.dispose();
-    super.dispose();
-  }
-
+  /// The sheet's own toast host, so a toast shows over the view.
   V3ToastHostState? _toastHost(BuildContext context) =>
-      V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+      V3ItemSheet.maybeOf(context)?.toastHost ?? V3ToastHost.maybeOf(context);
 
   Future<void> _openStub(BuildContext context, String title) async {
     if (!_isDebugBuild) return;
     await V3Sheet.show<void>(
       context: context,
       builder: (_) => Padding(
-        key: V3GoalPage.stubSheetKey,
+        key: V3GoalView.stubSheetKey,
         padding: const EdgeInsets.fromLTRB(
           V3Space.pageMargin,
           V3Space.lg,
@@ -233,10 +276,11 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     );
   }
 
-  /// Savings' toast host, so "Used. Goal closed · Undo" shows after the
-  /// goal page has gone.
+  /// The page's toast host under the sheet, so "Used. Goal closed · Undo"
+  /// stays after the sheet has gone.
   V3ToastHostState? _returnHost(BuildContext context) =>
-      widget.returnToastHost ?? _toastHost(context);
+      V3ItemSheet.maybeOf(context)?.widget.pageToastHost ??
+      _toastHost(context);
 
   void _markUsed(
     BuildContext context,
@@ -277,12 +321,6 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     unawaited(_openStub(context, 'History'));
   }
 
-  Future<void> _editGoal(BuildContext context) =>
-      openEditGoal(context, widget.goalId, toastHost: _toastHost(context));
-
-  Future<void> _editSip(BuildContext context, ResolvedSavingSip sip) =>
-      openEditSaving(context, sip.subscriptionId, toastHost: _toastHost(context));
-
   Future<void> _addSaving(BuildContext context) => openAddSaving(
         context,
         tab: V3SavingTab.oneTime,
@@ -308,44 +346,6 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     }
   }
 
-  void _handleNavSelect(BuildContext context, V3NavPlace place) {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).popUntil((r) => r.isFirst);
-    }
-    if (widget.onSelectNavPlace != null) {
-      widget.onSelectNavPlace!(place);
-      return;
-    }
-    switch (place) {
-      case V3NavPlace.home:
-        AppShell.maybeNavigateTo(context, 'home');
-      case V3NavPlace.money:
-        AppShell.maybeNavigateTo(context, 'money');
-      case V3NavPlace.time:
-        AppShell.maybeNavigateTo(context, 'day');
-      case V3NavPlace.more:
-        AppShell.maybeNavigateTo(context, 'more');
-    }
-  }
-
-  Widget? _bottomBar(BuildContext hostContext) {
-    final insideShell =
-        hostContext.findAncestorWidgetOfExactType<V3Shell>() != null;
-    if (!widget.hasBottomNav || insideShell) return null;
-    return RepaintBoundary(
-      child: Builder(
-        builder: (navContext) => V3Nav(
-          selected: V3NavPlace.money,
-          onSelect: (p) => _handleNavSelect(navContext, p),
-          onAdd: () => V3AddFlow.show(
-            navContext,
-            anchor: ref.homeNow(),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _sorted(double order, Widget child) => Semantics(
         sortKey: OrdinalSortKey(order),
         container: true,
@@ -353,22 +353,17 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
         child: RepaintBoundary(child: child),
       );
 
-  Widget _buildPage(BuildContext hostContext) {
+  @override
+  Widget build(BuildContext hostContext) {
     final goal = ref.watch(v3GoalMathsByIdProvider(widget.goalId));
-    final topPad = V3Scaffold.topPaddingFor(hostContext);
-    final back = V3SavingBackButton(
-      key: V3GoalPage.backKey,
-      onTap: () => Navigator.of(hostContext).maybePop(),
-    );
     if (goal == null) {
-      return V3Scaffold(
-        key: V3GoalPage.pageKey,
-        controller: _controller,
-        hasBottomNav: widget.hasBottomNav,
-        topPadding: topPad,
-        bottomBar: _bottomBar(hostContext),
-        header: Align(alignment: Alignment.centerLeft, child: back),
-        body: const SizedBox.shrink(),
+      // NO-FRAME: a goal deleted while its sheet is open.
+      return KeyedSubtree(
+        key: V3GoalView.pageKey,
+        child: Text(
+          'This goal is gone.',
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
       );
     }
 
@@ -420,7 +415,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       add(
         2,
         V3MissedSavingCard(
-          key: V3GoalPage.missedCardKey,
+          key: V3GoalView.missedCardKey,
           item: missed,
           targetOverride: fullSpendMonthName(parsed.month),
           onPutItIn: () => _didYouPutItIn(hostContext, missed!),
@@ -432,18 +427,18 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
         2,
         celebration.isFundFull
             ? V3SavingCelebrationCard(
-                key: V3GoalPage.reachedCardKey,
+                key: V3GoalView.reachedCardKey,
                 data: celebration,
                 toastHost: () => _returnHost(hostContext),
               )
             : V3SavingActionCard(
-                key: V3GoalPage.reachedCardKey,
+                key: V3GoalView.reachedCardKey,
                 title: formatGoalReachedCardTitle(goal.name),
                 line: celebration.cardBody!,
                 primaryLabel: 'Mark it used',
                 secondaryLabel: 'Keep it saved',
-                primaryKey: V3GoalPage.markUsedKey,
-                secondaryKey: V3GoalPage.keepSavedKey,
+                primaryKey: V3GoalView.markUsedKey,
+                secondaryKey: V3GoalView.keepSavedKey,
                 onPrimary: () => _markUsed(hostContext, goal, celebration),
                 onSecondary: () => _keepSaved(hostContext, goal, celebration),
               ),
@@ -470,7 +465,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
         Align(
           alignment: Alignment.centerLeft,
           child: V3Button.primary(
-            key: V3GoalPage.addSavingKey,
+            key: V3GoalView.addSavingKey,
             label: 'Add a saving',
             size: V3ButtonSize.small,
             onPressed: () => _addSaving(hostContext),
@@ -512,7 +507,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
         .toList()
       ..sort((a, b) => b.onDate.compareTo(a.onDate));
     if (oneTime.isNotEmpty) {
-      final shown = oneTime.take(V3GoalPage.entriesOnPage).toList();
+      final shown = oneTime.take(V3GoalView.entriesOnPage).toList();
       add(
         6,
         Column(
@@ -520,7 +515,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
           children: [
             for (var i = 0; i < shown.length; i++)
               V3SavingListRow(
-                key: V3GoalPage.entryRowKey(shown[i].id),
+                key: V3GoalView.entryRowKey(shown[i].id),
                 title: formatSavingDayShortMonth(shown[i].onDate),
                 subtitle: '${formatSavingEntrySourceLabel(shown[i].source)} · '
                     '${formatSavingWhoShortLabel(SavingPutInBy.fromWire(shown[i].putInBy), partnerName: partnerName)}',
@@ -528,15 +523,11 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
                 status: 'Put in',
                 showSeparator: i < shown.length - 1,
                 onTap: () => unawaited(
-                  openSavingDetail(
-                    hostContext,
-                    shown[i].id,
-                    toastHost: _toastHost(hostContext),
-                  ),
+                  openSavingDetail(hostContext, shown[i].id),
                 ),
               ),
             V3SavingArrowLink(
-              linkKey: V3GoalPage.allHistoryKey,
+              linkKey: V3GoalView.allHistoryKey,
               label: 'All history',
               onTap: () => _allHistory(hostContext),
             ),
@@ -551,11 +542,8 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       _GoalDetails(
         goal: goal,
         sip: sip,
-        readOnly: isClosed,
         partnerName: partnerName,
         hasPartner: hasPartner,
-        onEditGoal: () => _editGoal(hostContext),
-        onEditSip: sip == null ? null : () => _editSip(hostContext, sip),
       ),
       gapBefore: V3Space.xl,
     );
@@ -563,7 +551,7 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       add(
         8,
         V3SavingArrowLink(
-          linkKey: V3GoalPage.closeLinkKey,
+          linkKey: V3GoalView.closeLinkKey,
           label: 'Used the money? Close the goal',
           onTap: () => _closeGoal(hostContext),
         ),
@@ -571,70 +559,39 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
     }
 
     final subLine = sip?.name.trim();
-    return V3Scaffold(
-      key: V3GoalPage.pageKey,
-      controller: _controller,
-      hasBottomNav: widget.hasBottomNav,
-      topPadding: topPad,
-      headerGap: V3Space.lg,
-      bottomBar: _bottomBar(hostContext),
-      header: _sorted(
-        1,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                back,
-                if (!isClosed)
-                  V3Button.secondary(
-                    key: V3GoalPage.editKey,
-                    label: 'Edit',
-                    size: V3ButtonSize.small,
-                    semanticLabel: 'Edit ${goal.name}',
-                    onPressed: () => _editGoal(hostContext),
-                  ),
-              ],
-            ),
-            const SizedBox(height: V3Space.gridGap),
-            Semantics(
-              header: true,
-              child: Text(
-                goal.name,
-                key: V3GoalPage.titleKey,
-                style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-              ),
-            ),
-            if (subLine != null && subLine.isNotEmpty) ...[
-              const SizedBox(height: V3Space.xs),
-              Text(
-                subLine,
-                key: V3GoalPage.subLineKey,
-                style: V3Text.cardTitle.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: V3Colors.graphite,
-                ),
-              ),
-            ],
-          ],
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            goal.name,
+            key: V3GoalView.titleKey,
+            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+          ),
         ),
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: body,
-      ),
+        if (subLine != null && subLine.isNotEmpty) ...[
+          const SizedBox(height: V3Space.xs),
+          Text(
+            subLine,
+            key: V3GoalView.subLineKey,
+            style: V3Text.cardTitle.copyWith(
+              fontWeight: FontWeight.w500,
+              color: V3Colors.graphite,
+            ),
+          ),
+        ],
+      ],
     );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final child = Builder(builder: _buildPage);
-    if (V3ToastHost.maybeOf(context) != null) return child;
-    return V3ToastHost(
-      key: _localToastHostKey,
-      aboveNavBar: widget.hasBottomNav,
-      child: child,
+    return Column(
+      key: V3GoalView.pageKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sorted(1, header),
+        const SizedBox(height: V3Space.lg),
+        ...body,
+        const SizedBox(height: V3Space.pageMargin),
+      ],
     );
   }
 }
@@ -802,7 +759,7 @@ class _GoalHero extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: CoveAmount(
-            key: V3GoalPage.heroKey,
+            key: V3GoalView.heroKey,
             amount: goal.putIn,
             compact: false,
             style: V3Text.monoAmountInput,
@@ -812,11 +769,11 @@ class _GoalHero extends StatelessWidget {
         const SizedBox(height: V3Space.xs),
         Text.rich(
           TextSpan(style: prose, children: lineSpans),
-          key: V3GoalPage.amountLineKey,
+          key: V3GoalView.amountLineKey,
         ),
         const SizedBox(height: V3Space.lg),
         V3TickBar(
-          key: V3GoalPage.barKey,
+          key: V3GoalView.barKey,
           count: 40,
           filledShare: share,
           color: V3Colors.good,
@@ -831,7 +788,7 @@ class _GoalHero extends StatelessWidget {
             Expanded(
               child: Text(
                 startLabel,
-                key: V3GoalPage.barStartKey,
+                key: V3GoalView.barStartKey,
                 style: V3Text.monoSmall.copyWith(
                   fontWeight: FontWeight.w400,
                   color: V3Colors.graphite,
@@ -840,7 +797,7 @@ class _GoalHero extends StatelessWidget {
             ),
             Text(
               endLabel,
-              key: V3GoalPage.barEndKey,
+              key: V3GoalView.barEndKey,
               style: V3Text.monoSmall.copyWith(
                 fontWeight: FontWeight.w400,
                 color: V3Colors.ink,
@@ -853,7 +810,7 @@ class _GoalHero extends StatelessWidget {
         if (showSized && ef.explanationLine != null) ...[
           const SizedBox(height: V3Space.lg),
           Column(
-            key: V3GoalPage.sizedForYouKey,
+            key: V3GoalView.sizedForYouKey,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
@@ -907,7 +864,7 @@ class _GoalNext extends StatelessWidget {
       reminder = 'Reminder on ${formatSavingWeekdayDayMonth(formatSavingDateKey(r))}';
     }
     return Column(
-      key: V3GoalPage.nextKey,
+      key: V3GoalView.nextKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         V3Section(
@@ -938,7 +895,7 @@ class _GoalNext extends StatelessWidget {
         ),
         if (onTick != null)
           V3SavingArrowLink(
-            linkKey: V3GoalPage.tickLinkKey,
+            linkKey: V3GoalView.tickLinkKey,
             label: 'Put it in already? Tick it',
             onTap: onTick!,
           ),
@@ -960,7 +917,7 @@ class _GoalMonthByMonth extends StatelessWidget {
   Widget build(BuildContext context) {
     final footer = strip.footerLine;
     return Column(
-      key: V3GoalPage.monthByMonthKey,
+      key: V3GoalView.monthByMonthKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         V3Section(
@@ -973,7 +930,7 @@ class _GoalMonthByMonth extends StatelessWidget {
           const SizedBox(height: V3Space.md),
           V3SavingMetaLine(
             footer,
-            key: V3GoalPage.stripFooterKey,
+            key: V3GoalView.stripFooterKey,
             style: V3Text.secondary,
             color: reached ? V3Colors.goodTextOnBg : V3Colors.graphite,
           ),
@@ -990,40 +947,28 @@ class _GoalMonthByMonth extends StatelessWidget {
 class _GoalDetails extends ConsumerWidget {
   final V3GoalMaths goal;
   final ResolvedSavingSip? sip;
-  final bool readOnly;
   final String partnerName;
   final bool hasPartner;
-  final VoidCallback onEditGoal;
-  final VoidCallback? onEditSip;
 
   const _GoalDetails({
     required this.goal,
     required this.sip,
-    required this.readOnly,
     required this.partnerName,
     required this.hasPartner,
-    required this.onEditGoal,
-    required this.onEditSip,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rows = <({String label, String value, bool isAdd, VoidCallback? onTap})>[];
-    void row(String label, String value, VoidCallback? onTap, {bool isAdd = false}) {
-      rows.add((
-        label: label,
-        value: value,
-        isAdd: isAdd,
-        onTap: readOnly ? null : onTap,
-      ));
-    }
+    final rows = <({String label, String value, bool mono})>[];
+    void row(String label, String value, {bool mono = false}) =>
+        rows.add((label: label, value: value, mono: mono));
 
-    row('Goal', formatSavingFullAmount(goal.targetAmount), onEditGoal);
+    row('Goal', formatSavingFullAmount(goal.targetAmount), mono: true);
     final s = sip;
     if (s != null) {
-      row('Category', s.kindDisplayLabel, onEditSip);
-      final held = s.heldWith.trim();
-      row('Held with', held.isEmpty ? 'Add' : held, onEditSip, isAdd: held.isEmpty);
+      row('Category', s.kindDisplayLabel);
+      // Change 27: an empty field reads "Not added".
+      row('Held with', s.heldWith.trim());
       final account = s.accountRef == null
           ? null
           : ref.watch(v3RawAccountByIdProvider(s.accountRef!));
@@ -1031,7 +976,7 @@ class _GoalDetails extends ConsumerWidget {
       final paidFrom = account != null
           ? '${formatAccountDisplayLabel(nickname: account.nickname, last4: account.last4)}, $how'
           : (s.isAutoDebit ? 'Auto-debit' : 'By you');
-      row('Paid from', paidFrom, onEditSip);
+      row('Paid from', paidFrom, mono: true);
     }
     final who = SavingPutInBy.fromWire(goal.goal.putInBy);
     row(
@@ -1043,32 +988,28 @@ class _GoalDetails extends ConsumerWidget {
               SavingPutInBy.you => 'You',
               SavingPutInBy.ancy => partnerName,
             },
-      onEditGoal,
     );
     if (s != null) {
       row(
         'Remind me',
         formatGoalRemindMeValue(s.subscription.remindDaysBefore),
-        onEditSip,
+        mono: true,
       );
     }
 
+    // Change 27: read only, no chevrons, no "Edit anytime".
     return Column(
-      key: V3GoalPage.detailsKey,
+      key: V3GoalView.detailsKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        V3Section(
-          label: 'Details',
-          trailing: readOnly ? null : const V3SectionMeta('Edit anytime'),
-        ),
+        const V3Section(label: 'Details'),
         for (var i = 0; i < rows.length; i++)
-          V3SavingDetailRow(
-            key: V3GoalPage.detailRowKey(rows[i].label),
+          V3ViewRow(
+            key: V3GoalView.detailRowKey(rows[i].label),
             label: rows[i].label,
             value: rows[i].value,
-            isAdd: rows[i].isAdd,
-            showSeparator: i < rows.length - 1,
-            onTap: rows[i].onTap,
+            mono: rows[i].mono,
+            last: i == rows.length - 1,
           ),
       ],
     );

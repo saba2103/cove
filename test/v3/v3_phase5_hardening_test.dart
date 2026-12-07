@@ -70,6 +70,7 @@ import '../a11y/v3_phase5_a11y_surfaces.dart';
 import '../drift/generated/schema.dart';
 import '../drift/generated/schema_v17.dart' as v17;
 import '../golden/golden_harness.dart';
+import 'account_sheet_harness.dart';
 
 // =============================================================================
 // Render & Copy Inspection Helpers
@@ -793,7 +794,7 @@ void main() {
       await _pumpAccountPage(
         tester,
         fixture: fixture,
-        home: const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+        home: bankSheetHost(V3AccountFixture.bank7781Id),
       );
       final bankWords = _words(tester);
       _expectWords(
@@ -979,7 +980,7 @@ void main() {
         await _pumpAccountPage(
           tester,
           fixture: fixture,
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         final words = _words(tester);
         _expectWords(
@@ -1020,7 +1021,7 @@ void main() {
           tester,
           fixture: stmtInFixture,
           size: const Size(393, 914),
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         expect(find.byKey(V3StatementCheckCard.cardKey), findsOneWidget);
         await tester.tap(find.byKey(V3StatementCheckCard.checkItButtonKey));
@@ -1276,9 +1277,9 @@ void main() {
         await _pumpAccountPage(
           tester,
           fixture: atlasFix,
-          home: const V3CardPage(accountId: 'card_atlas_oct'),
+          home: cardSheetHost('card_atlas_oct'),
         );
-        final cardElem = tester.element(find.byKey(V3CardPage.pageKey));
+        final cardElem = tester.element(find.byKey(V3CardView.pageKey));
         final cardContainer = ProviderScope.containerOf(cardElem);
         final atlasCycle = cardContainer.read(v3CardCycleProvider('card_atlas_oct'))!;
         expect(atlasCycle.currentCycle.emiCount, 0);
@@ -2099,12 +2100,14 @@ void main() {
             tester,
             fixture: today,
             size: const Size(393, 1200),
-            home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+            home: cardSheetHost(V3AccountFixture.cardRegaliaId),
           );
           _expectReadInOrder(
             _readerLabels(tester),
             <String>[
-              'Back',
+              // V3.14e: the sheet's pencil and close come first.
+              'Edit',
+              'Close',
               'HDFC Regalia',
               'NEXT STATEMENT',
               'Statement check. The 12 Oct statement is in.',
@@ -2121,15 +2124,13 @@ void main() {
             tester,
             fixture: today,
             size: const Size(393, 2200),
-            home: const V3BankAccountPage(
-              accountId: V3AccountFixture.bank7781Id,
-            ),
+            home: bankSheetHost(V3AccountFixture.bank7781Id),
           );
           _expectReadInOrder(
             _readerLabels(tester),
             <String>[
-              'Back',
-              'Edit account',
+              'Edit',
+              'Close',
               'Bank ··7781',
               'KEEP IN HERE',
               'November auto-debit calendar',
@@ -2312,35 +2313,23 @@ void main() {
     testWidgets(
       'Reduce Motion settles immediately on frame 1 with zero lingering animations',
       (tester) async {
-        final scrollCtrl = ScrollController();
-        addTearDown(scrollCtrl.dispose);
         final today = V3AccountFixtures.today();
 
+        // V3.14e: the bank account is a sheet (no page scroll or tab bar of
+        // its own any more); it still settles with no ticker left running.
         await _pumpAccountPage(
           tester,
           fixture: today,
           size: const Size(393, 780),
           disableAnimations: true,
-          home: V3BankAccountPage(
-            accountId: V3AccountFixture.bank7781Id,
-            scrollController: scrollCtrl,
-          ),
+          home: bankSheetHost(V3AccountFixture.bank7781Id),
         );
+        expect(find.byKey(V3BankAccountView.pageKey), findsOneWidget);
         expect(
           SchedulerBinding.instance.transientCallbackCount,
           0,
           reason: 'No active ticker on initial settled render under Reduce Motion',
         );
-
-        // Scroll down and tap active More tab -> jumps immediately to 0.0 without animation frames!
-        scrollCtrl.jumpTo(300.0);
-        await tester.pump();
-        expect(scrollCtrl.offset, 300.0);
-
-        await tester.tap(find.text('More'));
-        await tester.pump();
-        expect(scrollCtrl.offset, 0.0);
-        expect(SchedulerBinding.instance.transientCallbackCount, 0);
       },
     );
   });
@@ -2387,11 +2376,9 @@ void main() {
             tester,
             fixture: bank25,
             size: size,
-            home: const V3BankAccountPage(
-              accountId: V3AccountFixture.bank7781Id,
-            ),
+            home: bankSheetHost(V3AccountFixture.bank7781Id),
           );
-          expect(find.byKey(V3BankAccountPage.calendarKey), findsOneWidget);
+          expect(find.byKey(V3BankAccountView.calendarKey), findsOneWidget);
           expect(find.text('for 25 auto-debits in November'), findsOneWidget);
           _expectNoClippedText(tester, 'Bank 25 auto-debits top @ $size');
 
@@ -2406,7 +2393,7 @@ void main() {
 
           pos.jumpTo(pos.maxScrollExtent);
           await tester.pumpAndSettle();
-          expect(find.byKey(V3BankAccountPage.footerKey), findsOneWidget);
+          expect(find.byKey(V3BankAccountView.footerKey), findsOneWidget);
           _expectNoClippedText(tester, 'Bank 25 auto-debits bottom @ $size');
 
           pos.jumpTo(0.0);
@@ -2470,7 +2457,7 @@ void main() {
               fixture: longFix,
               size: size,
               textScale: scale,
-              home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+              home: cardSheetHost(V3AccountFixture.cardRegaliaId),
             );
             _expectNoClippedText(
               tester,
@@ -2483,9 +2470,7 @@ void main() {
               fixture: longFix,
               size: size,
               textScale: scale,
-              home: const V3BankAccountPage(
-                accountId: V3AccountFixture.bank7781Id,
-              ),
+              home: bankSheetHost(V3AccountFixture.bank7781Id),
             );
             _expectNoClippedText(
               tester,

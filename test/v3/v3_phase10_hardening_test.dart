@@ -35,12 +35,14 @@ const Map<String, List<String>> _order = {
   'v3_savings_goals_tab': ['Back', 'Savings', 'Add a saving'],
   'v3_add_income_monthly_sheet': ['Close sheet', 'New income', 'Comes in on', 'Paid for', 'HOW IT’S MARKED', 'Save income'],
   'v3_edit_salary_sheet': ['Close sheet', 'Edit salary', 'Comes in on', 'Paid for', 'HOW IT’S MARKED', 'Save changes'],
+  // V3.14e: the item sheet's pencil and Close come first; Delete is in the
+  // pencil's form.
   'v3_saving_detail_sip': [
-    'Close sheet', 'SIP', 'Nifty 50 index fund', 'Every month, ₹10,000', 'Due on', 'Category',
-    'Held with', 'How it goes in', 'Paid from', 'Who puts in', 'Starts', 'Remind me', 'Goal',
-    'Folio number', 'Edit', 'Delete',
+    'Close sheet', 'Edit Goa trip', 'Close', 'SIP', 'Nifty 50 index fund', 'Every month, ₹10,000',
+    'Due on', 'Category', 'Held with', 'How it goes in', 'Paid from', 'Who puts in', 'Starts',
+    'Remind me', 'Goal', 'Folio number',
   ],
-  'v3_saving_detail_one_time': ['Close sheet', 'Edit', 'Delete'],
+  'v3_saving_detail_one_time': ['Close sheet', 'Edit', 'Close', 'ONE-TIME', 'Amount'],
   'v3_photo_viewer': ['Close', 'Car insurance', 'Page 1 of 3', V3PhotoViewerPage.photoLabel],
   'v3_paper_photo_pages': ['Back', 'Rename Car insurance', 'Car insurance', 'Photos · 3 pages, page 1 of 3. Tap to open', 'Renews'],
   'v3_paper_pdf_preview': ['Back', 'Rename Car insurance', 'Car insurance', 'Policy PDF, 3 pages', 'Renews'],

@@ -45,3 +45,15 @@ An item opened from elsewhere opens its sheet over that page: Search, and the ca
 - **PROPOSED 1 extended:** the missed stack on Home and a bill or loan notification now open the item's sheet over where you are, not the Bills page.
 - **`V3ItemPage.leading`**: the item's icon sits left of the top row in a view; the ‹ back row takes its place when stacked.
 - **`V3ViewRow`** (`v3_view_row.dart`): the shared read-only row (label left, value right, "Not added" when empty, left-aligned at large text).
+
+## Goals, holdings, savings, cards and accounts (V3.14e)
+*8 Dec 2026. Frames: `692:28297`, `692:27854`, `692:28704`, `692:29275`, `692:29859`, `692:30424`, `692:30542`, `692:31175` (goals), `692:32904` Edit SIP, `692:32984` Edit one-time saving, `692:32156`, `692:31640`, `692:31698`, `692:30486`, `692:31273` (holdings), `692:44630`, `692:44807` HDFC Regalia, `692:45081` Bank ••7781, `692:32715` Edit card, `692:32767` Edit account, `692:32764`, `692:32826`, `692:32876` stopped account.*
+
+- **Goal** (`V3GoalItem` / `V3GoalView`, `v3_goal_view.dart`): tall. Every action stays in the view. Details are read only. The pencil opens Edit goal (`V3GoalSheet(form:)`, "What you’ve saved so far stays."), which ends with Stop the ₹… a month, Close this goal and Delete this goal. The pencil hides on a closed goal. Delete still hides on a goal with put-ins (existing rule).
+- **Holding** (`V3HoldingItem` / `V3HoldingView`, `v3_holding_view.dart`): tall. Update values and Bring in stay sheets over the view. The pencil opens Edit <kind> (`V3EditHoldingForm`): Held with, Put in so far, Worth today (not for rate kinds), Who put it in (with a partner). Both is half each; Set amounts is not built (decision n13). There is no Delete on a holding.
+  - **PROPOSED (no migration):** a holding has no row of its own. Worth today is a typed value as of today, as Update values records it. Put in so far moves the newest brought-in entry by the difference (with none, a raise brings one in) and cannot go below what SIPs and one-time savings put in. Held with and Who put it in go on that entry and the kind's running SIPs.
+- **SIP / one-time saving** (`V3SavingItem`, `v3_saving_detail_sheet.dart`): short read-only view. The pencil opens the form it was added with (`V3SavingSheet(form:)`), Delete at its end. A goal's "used" row has no pencil.
+- **Card / bank account** (`V3AccountItem`, `v3_account_item_sheet.dart`): tall. The pencil opens Edit card / Edit account (`V3AccountSheet(form:)`). Stop tracking keeps its pop-up. A stopped account has no pencil.
+- **Swap and scroll:** a view swapped in starts at its top; ‹ back restores the offset of the view under it.
+- **Edit bar at large text:** Cancel and Save sit in equal slots as wide as the wider of the two, and the title wraps between them.
+- **Built without a design:** "This goal is gone.", "This saving is gone.", the card or account deleted while open ("Deleted"), and the Edit holding save rules above.

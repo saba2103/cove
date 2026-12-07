@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_harness.dart';
+import '../v3/account_sheet_harness.dart';
 
 void main() {
   setUp(() {
@@ -35,7 +36,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_accounts_card_hdfc_regalia',
-      const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+      cardSheetHost(V3AccountFixture.cardRegaliaId),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -48,7 +49,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_accounts_bank_7781',
-      const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+      bankSheetHost(V3AccountFixture.bank7781Id),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -76,7 +77,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_accounts_bank_7781_with_sips',
-      const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+      bankSheetHost(V3AccountFixture.bank7781Id),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

@@ -20,7 +20,7 @@ import '../../sync/providers/active_home_provider.dart';
 import '../bills/v3_bills_page.dart';
 import '../commitments/v3_did_you_pay_sheet.dart';
 import '../loans/v3_loans_page.dart';
-import '../savings/v3_goal_page.dart';
+import '../savings/v3_goal_view.dart';
 import '../savings/v3_savings_page.dart';
 import '../shell/v3_shell_flag.dart';
 import '../spends/v3_spends_page.dart';
@@ -162,9 +162,10 @@ void openV3Savings(BuildContext context) {
   unawaited(V3SavingsPage.push(context, hasBottomNav: false));
 }
 
-/// Opens one goal's page (`V3.6e`) from Home's Goal widget (`V3.6i` item 4).
+/// Opens one goal from Home's Goal widget (`V3.6i` item 4) as its sheet
+/// over Home (V3.14e, PROPOSED 1).
 void openV3Goal(BuildContext context, String goalId) {
-  unawaited(V3GoalPage.push(context, goalId: goalId, hasBottomNav: false));
+  unawaited(V3GoalItem.open(context, goalId));
 }
 
 /// Backwards-compatible alias for [openV3Loans].

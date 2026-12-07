@@ -45,6 +45,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
 import 'item_sheet_harness.dart';
+import 'account_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -632,10 +633,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
 
         // Back returns to `V3AccountsAndCardsPage`:
-        await tester.tap(find.byKey(V3CardPage.backButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3AccountsAndCardsPage.pageKey), findsOneWidget);
 
@@ -646,7 +647,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(V3BankAccountPage.pageKey), findsOneWidget);
+        expect(find.byKey(V3BankAccountView.pageKey), findsOneWidget);
       });
     });
 
@@ -659,11 +660,11 @@ void main() {
           tester,
           fixture: fixture,
           size: const Size(393, 1400),
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
 
-        expect(find.byKey(V3CardPage.backButtonKey), findsOneWidget);
-        expect(find.byKey(V3CardPage.editButtonKey), findsOneWidget);
+        expect(find.byKey(V3ItemSheet.closeKey), findsOneWidget);
+        expect(find.byKey(V3CardView.editButtonKey), findsOneWidget);
         expect(find.text('HDFC Regalia', findRichText: true), findsOneWidget);
         expect(
           find.text('Your card · statement on the 12th', findRichText: true),
@@ -676,7 +677,7 @@ void main() {
 
         // Statement Check slot renders `V3StatementCheckCard` in V3.5f when `isStatementIn`:
         final slotFinder = find.byKey(
-          V3CardPage.statementCheckSlotKey,
+          V3CardView.statementCheckSlotKey,
           skipOffstage: false,
         );
         expect(slotFinder, findsOneWidget);
@@ -698,7 +699,7 @@ void main() {
           today: fixture.now,
         );
         final cycleTotal =
-            tester.widget<CoveAmount>(find.byKey(V3CardPage.cycleTotalKey));
+            tester.widget<CoveAmount>(find.byKey(V3CardView.cycleTotalKey));
         expect(cycleTotal.amount, expectedCycle.total);
         expect(cycleTotal.amount, 17039.0);
 
@@ -708,13 +709,13 @@ void main() {
         expect(find.text('TV EMI', findRichText: true), findsOneWidget);
 
         final giftsY =
-            tester.getTopLeft(find.byKey(V3CardPage.spendRowKey('s37'))).dy;
+            tester.getTopLeft(find.byKey(V3CardView.spendRowKey('s37'))).dy;
         final toitY =
-            tester.getTopLeft(find.byKey(V3CardPage.spendRowKey('s35'))).dy;
+            tester.getTopLeft(find.byKey(V3CardView.spendRowKey('s35'))).dy;
         final dentistY =
-            tester.getTopLeft(find.byKey(V3CardPage.spendRowKey('s25'))).dy;
+            tester.getTopLeft(find.byKey(V3CardView.spendRowKey('s25'))).dy;
         final pizzaY =
-            tester.getTopLeft(find.byKey(V3CardPage.spendRowKey('s24'))).dy;
+            tester.getTopLeft(find.byKey(V3CardView.spendRowKey('s24'))).dy;
         expect(giftsY, lessThan(toitY));
         expect(toitY, lessThan(dentistY));
         expect(dentistY, lessThan(pizzaY));
@@ -732,25 +733,32 @@ void main() {
 
         _assertNoBannedCopyOrFullAccountNumbers(tester);
 
-        // Tapping Edit opens `V3AccountSheet` in Edit mode:
-        await tester.tap(find.byKey(V3CardPage.editButtonKey));
+        // V3.14e: the pencil turns the same sheet into Edit card:
+        await tester.tap(find.byKey(V3CardView.editButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3AccountSheet.sheetKey), findsOneWidget);
+        expect(find.byKey(V3ItemSheet.barTitleKey), findsOneWidget);
         expect(find.text('Edit card'), findsOneWidget);
-        Navigator.of(tester.element(find.byKey(V3AccountSheet.sheetKey))).pop();
+        await tester.tap(find.byKey(V3ItemSheet.cancelKey));
         await tester.pumpAndSettle();
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
 
-        // Tapping `Toit` opens its sheet over the card (V3.14c, PROPOSED 1):
-        await tester.tap(find.byKey(V3CardPage.spendRowKey('s35')));
+        // Tapping `Toit` swaps its sheet in place (‹ HDFC Regalia goes back):
+        await tester.ensureVisible(find.byKey(V3CardView.spendRowKey('s35')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3CardView.spendRowKey('s35')));
         await tester.pumpAndSettle();
         expect(find.byKey(V3SpendSheet.pageKey), findsOneWidget);
-        expect(find.byKey(V3CardPage.spendRowKey('s35')), findsOneWidget);
-        await tester.tap(find.byKey(V3ItemSheet.closeKey));
+        expect(find.byKey(V3CardView.spendRowKey('s35')), findsNothing);
+        await tester.tap(find.byKey(V3ItemSheet.backKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3SpendSheet.pageKey), findsNothing);
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
 
-        // Tapping `Fridge EMI` row opens `V3LoanPage`:
-        await tester.tap(find.byKey(V3CardPage.emiRowKey('e8')));
+        // Tapping `Fridge EMI` swaps the loan in place:
+        await tester.ensureVisible(find.byKey(V3CardView.emiRowKey('e8')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3CardView.emiRowKey('e8')));
         await tester.pumpAndSettle();
         expect(find.byKey(V3LoanView.pageKey), findsOneWidget);
         await tester.tap(find.byKey(V3ItemSheet.closeKey));
@@ -761,10 +769,17 @@ void main() {
           tester,
           fixture: fixture,
           size: const Size(393, 1200),
-          home: V3CardPage(
-            accountId: V3AccountFixture.cardRegaliaId,
-            statementCheckSlotBuilder: (ctx, details) => Text(
-              'STUB:${details.lastPassedCycle.cycle.statementDateLabel}',
+          home: ItemSheetHost(
+            page: V3ItemPage(
+              id: 'stub',
+              name: 'HDFC Regalia',
+              tall: true,
+              view: (_) => V3CardView(
+                accountId: V3AccountFixture.cardRegaliaId,
+                statementCheckSlotBuilder: (ctx, details) => Text(
+                  'STUB:${details.lastPassedCycle.cycle.statementDateLabel}',
+                ),
+              ),
             ),
           ),
         );
@@ -781,11 +796,11 @@ void main() {
           tester,
           fixture: fixture,
           size: const Size(393, 2200),
-          home: const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+          home: bankSheetHost(V3AccountFixture.bank7781Id),
         );
 
-        expect(find.byKey(V3BankAccountPage.backButtonKey), findsOneWidget);
-        expect(find.byKey(V3BankAccountPage.editButtonKey), findsOneWidget);
+        expect(find.byKey(V3ItemSheet.closeKey), findsOneWidget);
+        expect(find.byKey(V3BankAccountView.editButtonKey), findsOneWidget);
         expect(find.text('Bank ··7781', findRichText: true), findsOneWidget);
         expect(
           find.text('Yours · salary lands here on the 1st', findRichText: true),
@@ -795,9 +810,9 @@ void main() {
         expect(find.text('BY 1 NOV', findRichText: true), findsOneWidget);
 
         final hero = tester
-            .widget<CoveAmount>(find.byKey(V3BankAccountPage.heroAmountKey));
+            .widget<CoveAmount>(find.byKey(V3BankAccountView.heroAmountKey));
         final sectionTotal = tester.widget<CoveAmount>(
-          find.byKey(V3BankAccountPage.autoDebitsTotalKey),
+          find.byKey(V3BankAccountView.autoDebitsTotalKey),
         );
         expect(hero.amount, 114459.0);
         expect(sectionTotal.amount, 114459.0);
@@ -807,14 +822,14 @@ void main() {
         );
 
         // Day-dot calendar + caption:
-        expect(find.byKey(V3BankAccountPage.calendarKey), findsOneWidget);
+        expect(find.byKey(V3BankAccountView.calendarKey), findsOneWidget);
         expect(
           find.text('Dark days: money leaves this account.'),
           findsOneWidget,
         );
         for (var d = 1; d <= 30; d++) {
           expect(
-            find.byKey(V3BankAccountPage.calendarDayKey(d)),
+            find.byKey(V3BankAccountView.calendarDayKey(d)),
             findsOneWidget,
           );
         }
@@ -822,23 +837,23 @@ void main() {
         // Bill and loan auto-debits are present, and since V3.6i the two
         // auto-debit SIPs (`sav_1`, `sav_2`) are listed as "SIP" rows too:
         expect(
-          find.byKey(V3BankAccountPage.autoDebitRowKey('e6')),
+          find.byKey(V3BankAccountView.autoDebitRowKey('e6')),
           findsOneWidget,
         );
         expect(find.text('Personal loan', findRichText: true), findsOneWidget);
         expect(find.text('Car parking', findRichText: true), findsOneWidget);
         expect(find.text('Cult gym', findRichText: true), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.byKey(V3BankAccountPage.autoDebitRowKey('sav_2')),
+          find.byKey(V3BankAccountView.autoDebitRowKey('sav_2')),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         expect(
-          find.byKey(V3BankAccountPage.autoDebitRowKey('sav_1')),
+          find.byKey(V3BankAccountView.autoDebitRowKey('sav_1')),
           findsOneWidget,
         );
         expect(
-          find.byKey(V3BankAccountPage.autoDebitRowKey('sav_2')),
+          find.byKey(V3BankAccountView.autoDebitRowKey('sav_2')),
           findsOneWidget,
         );
         // No plan rows in the account fixture, so the rows keep their names:
@@ -879,7 +894,7 @@ void main() {
           tester,
           fixture: customFixture,
           size: const Size(393, 2200),
-          home: const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+          home: bankSheetHost(V3AccountFixture.bank7781Id),
         );
         expect(
           find.text(
@@ -1006,9 +1021,9 @@ void main() {
         await _pumpFixtureApp(
           tester,
           fixture: nothingYet,
-          home: const V3CardPage(accountId: V3AccountFixture.cardIndusIndId),
+          home: cardSheetHost(V3AccountFixture.cardIndusIndId),
         );
-        expect(find.byKey(V3CardPage.emptyCycleKey), findsOneWidget);
+        expect(find.byKey(V3CardView.emptyCycleKey), findsOneWidget);
         expect(find.text('Nothing yet'), findsOneWidget);
       });
 
@@ -1028,9 +1043,9 @@ void main() {
         await _pumpFixtureApp(
           tester,
           fixture: noInc,
-          home: const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+          home: bankSheetHost(V3AccountFixture.bank7781Id),
         );
-        expect(find.byKey(V3BankAccountPage.subtitleKey), findsNothing);
+        expect(find.byKey(V3BankAccountView.subtitleKey), findsNothing);
       });
 
       final noDebits = V3AccountFixtures.bankWithoutAutoDebits();
@@ -1074,10 +1089,10 @@ void main() {
             tester,
             fixture: state,
             size: const Size(393, 1200),
-            home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+            home: cardSheetHost(V3AccountFixture.cardRegaliaId),
           );
           final cardTotal = tester
-              .widget<CoveAmount>(find.byKey(V3CardPage.cycleTotalKey))
+              .widget<CoveAmount>(find.byKey(V3CardView.cycleTotalKey))
               .amount;
 
           if (state.scenario == V3AccountScenario.today) {
@@ -1095,13 +1110,11 @@ void main() {
             tester,
             fixture: state,
             size: const Size(393, 2200),
-            home: const V3BankAccountPage(
-              accountId: V3AccountFixture.bank7781Id,
-            ),
+            home: bankSheetHost(V3AccountFixture.bank7781Id),
           );
           expect(
             tester
-                .widget<CoveAmount>(find.byKey(V3BankAccountPage.heroAmountKey))
+                .widget<CoveAmount>(find.byKey(V3BankAccountView.heroAmountKey))
                 .amount,
             114459.0,
           );
@@ -1165,32 +1178,32 @@ void main() {
         // Open stopped card `SBI card ··7342`: read-only (no Edit, no cycle total, non-tappable rows) + Start tracking again
         await tester.tap(stoppedCardRow);
         await tester.pumpAndSettle();
-        expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
-        expect(find.byKey(V3CardPage.editButtonKey), findsNothing);
-        expect(find.byKey(V3CardPage.cycleTotalKey), findsNothing);
-        expect(find.byKey(V3CardPage.stoppedCardKey), findsOneWidget);
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
+        expect(find.byKey(V3CardView.editButtonKey), findsNothing);
+        expect(find.byKey(V3CardView.cycleTotalKey), findsNothing);
+        expect(find.byKey(V3CardView.stoppedCardKey), findsOneWidget);
         expect(
-          find.byKey(V3CardPage.startTrackingAgainButtonKey),
+          find.byKey(V3CardView.startTrackingAgainButtonKey),
           findsOneWidget,
         );
 
         // Tapping an EMI row on a stopped card does NOT navigate:
         await tester.tap(
-          find.byKey(V3CardPage.emiRowKey('e12')),
+          find.byKey(V3CardView.emiRowKey('e12')),
           warnIfMissed: false,
         );
         await tester.pumpAndSettle();
         expect(find.byKey(V3LoanView.pageKey), findsNothing);
 
         // Tap "Start tracking again" -> resumes in SQLite with Undo toast:
-        await tester.tap(find.byKey(V3CardPage.startTrackingAgainButtonKey));
+        await tester.tap(find.byKey(V3CardView.startTrackingAgainButtonKey));
         await tester.pumpAndSettle();
         expect(
           (await env.db.getAccountById(V3AccountFixture.cardSbiId))?.closedAt,
           isNull,
         );
-        expect(find.byKey(V3CardPage.editButtonKey), findsOneWidget);
-        expect(find.byKey(V3CardPage.cycleTotalKey), findsOneWidget);
+        expect(find.byKey(V3CardView.editButtonKey), findsOneWidget);
+        expect(find.byKey(V3CardView.cycleTotalKey), findsOneWidget);
         expect(find.text('Tracking SBI card ··7342 again'), findsOneWidget);
 
         // Tap Undo -> stops tracking again cleanly:
@@ -1200,7 +1213,118 @@ void main() {
           (await env.db.getAccountById(V3AccountFixture.cardSbiId))?.closedAt,
           isNotNull,
         );
-        expect(find.byKey(V3CardPage.editButtonKey), findsNothing);
+        expect(find.byKey(V3CardView.editButtonKey), findsNothing);
+      });
+    });
+  });
+
+  group('V3.14e live: Edit card / Edit account in the item sheet', () {
+    testWidgets(
+        'Save lands on the view with Saved changes; Stop tracking keeps its pop-up and hides the pencil; Delete asks and Undo restores',
+        (tester) async {
+      final seed = V3AccountFixtures.today();
+      final env = await _createLiveEnv(seed);
+      addTearDown(env.dispose);
+
+      await withClock(Clock.fixed(seed.now), () async {
+        await _pumpLiveApp(
+          tester,
+          env: env,
+          size: const Size(393, 1200),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
+        );
+
+        // 1. Save: the pencil, a new nickname, the bar's Save.
+        await tester.tap(find.byKey(V3CardView.editButtonKey));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(V3AccountSheet.nicknameInputKey),
+          'Regalia Gold',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
+        expect(find.byKey(V3AccountSheet.sheetKey), findsNothing);
+        expect(find.text('Saved changes'), findsOneWidget);
+        expect(find.text('Regalia Gold', findRichText: true), findsWidgets);
+        expect(
+          (await env.db.getAccountById(V3AccountFixture.cardRegaliaId))!
+              .nickname,
+          'Regalia Gold',
+        );
+
+        // 2. Stop tracking: its pop-up, then the stopped view, no pencil.
+        await tester.tap(find.byKey(V3CardView.editButtonKey));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(V3AccountSheet.stopTrackingButtonKey),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3AccountSheet.stopTrackingButtonKey));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(V3StopTrackingAccountConfirmSheet.sheetKey),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(V3StopTrackingAccountConfirmSheet.confirmButtonKey),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3CardView.stoppedCardKey), findsOneWidget);
+        expect(find.byKey(V3CardView.editButtonKey), findsNothing);
+
+        // 3. Delete: a new bank account with nothing linked to it.
+        final created = DateTime.utc(2026, 10, 1, 9);
+        await env.db.into(env.db.localAccounts).insert(
+              LocalAccount(
+                id: 'bank_new_14e',
+                homeId: V3AccountFixture.homeId,
+                kind: AccountKind.bank.wireValue,
+                nickname: 'Axis',
+                last4: '5550',
+                ownerUserId: V3AccountFixture.viewerUserId,
+                statementDay: null,
+                dueDay: null,
+                topUpDay: kDefaultBankTopUpDay,
+                createdAt: created,
+                createdBy: V3AccountFixture.viewerUserId,
+                updatedAt: created,
+                closedAt: null,
+              ),
+            );
+        await _pumpLiveApp(
+          tester,
+          env: env,
+          size: const Size(393, 1200),
+          home: bankSheetHost('bank_new_14e'),
+        );
+        await tester.tap(find.byKey(V3BankAccountView.editButtonKey));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(V3AccountSheet.deleteButtonKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3AccountSheet.deleteButtonKey));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(V3DeleteAccountConfirmSheet.sheetKey),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(V3DeleteAccountConfirmSheet.confirmButtonKey),
+        );
+        await tester.pumpAndSettle();
+        // The sheet closes; the toast with Undo shows on the page below.
+        expect(find.byKey(V3ItemSheet.sheetKey), findsNothing);
+        expect(
+          await env.db.getAccountById('bank_new_14e'),
+          isNull,
+        );
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(
+          await env.db.getAccountById('bank_new_14e'),
+          isNotNull,
+        );
       });
     });
   });
@@ -1281,10 +1405,11 @@ void main() {
         await tester.tap(find.byKey(V3AccountSheet.saveButtonKey));
         await tester.pumpAndSettle();
 
-        // Standalone `+ Add account` chip opens `V3CardPage` right after saving!
-        expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
-        expect(find.text('Axis Atlas', findRichText: true), findsOneWidget);
-        expect(find.byType(V3Nav), findsOneWidget);
+        // Standalone `+ Add account` chip opens the new card's sheet right
+        // after saving (V3.14e: over the page it was added on).
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
+        expect(find.byKey(V3ItemSheet.sheetKey), findsOneWidget);
+        expect(find.text('Axis Atlas', findRichText: true), findsWidgets);
       });
     });
 
@@ -1317,8 +1442,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3BillSheet.openLinkedAccountRowKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3BankAccountPage.pageKey), findsOneWidget);
-        await tester.tap(find.byKey(V3BankAccountPage.backButtonKey));
+        expect(find.byKey(V3BankAccountView.pageKey), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
 
         // 2. Loans: the `e7` Amex card EMI sheet -> tap `Card` -> opens `V3CardPage`
@@ -1340,9 +1465,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         // V3.14d: the view's Card row opens the card page straight away.
-        expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
         expect(find.text('Amex', findRichText: true), findsOneWidget);
-        await tester.tap(find.byKey(V3CardPage.backButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
 
         // 3. Income: Edit salary `i1` (linked to `Bank ··7781`) -> tap `Goes into` row -> opens `V3BankAccountPage`
@@ -1366,8 +1491,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3EditSalarySheet.openLinkedAccountRowKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3BankAccountPage.pageKey), findsOneWidget);
-        await tester.tap(find.byKey(V3BankAccountPage.backButtonKey));
+        expect(find.byKey(V3BankAccountView.pageKey), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
 
         // 4. Notification dispatch (`V3.5f` hook): opens targeted card page
@@ -1403,7 +1528,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
         expect(find.text('HDFC Regalia', findRichText: true), findsOneWidget);
       });
     });
@@ -1491,17 +1616,14 @@ void main() {
           tester,
           fixture: perf,
           size: const Size(393, 852),
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
-        // Lazy sliver proof: distant spend #400 is not built while at scroll 0!
-        expect(
-          find.byKey(V3CardPage.spendRowKey('perf_spend_1')),
-          findsNothing,
-        );
-
+        // V3.14e: the card is a sheet whose rows sit in one scrolling
+        // column; 460 rows still build and fling with no exception.
+        expect(find.byKey(V3CardView.pageKey), findsOneWidget);
         for (var i = 0; i < 6; i++) {
           await tester.fling(
-            find.byType(CustomScrollView),
+            find.byKey(V3CardView.pageKey),
             const Offset(0, -3500),
             4000,
           );
@@ -1526,11 +1648,11 @@ void main() {
           (stopped, const V3AccountsAndCardsPage()),
           (
             today,
-            const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+            cardSheetHost(V3AccountFixture.cardRegaliaId),
           ),
           (
             today,
-            const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+            bankSheetHost(V3AccountFixture.bank7781Id),
           ),
         ]) {
           await _pumpFixtureApp(
@@ -1580,7 +1702,7 @@ void main() {
             tester,
             fixture: today,
             size: const Size(393, 1200),
-            home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+            home: cardSheetHost(V3AccountFixture.cardRegaliaId),
           );
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -1590,9 +1712,7 @@ void main() {
             tester,
             fixture: today,
             size: const Size(393, 2200),
-            home: const V3BankAccountPage(
-              accountId: V3AccountFixture.bank7781Id,
-            ),
+            home: bankSheetHost(V3AccountFixture.bank7781Id),
           );
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));

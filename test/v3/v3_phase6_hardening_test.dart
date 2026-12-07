@@ -31,6 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'saving_sheet_harness.dart';
 
 // -----------------------------------------------------------------------------
 // Page helpers
@@ -534,11 +535,11 @@ void main() {
         await _pumpPage(
           tester,
           f,
-          const V3GoalPage(goalId: V3SavingsFixture.emergencyGoalId),
+          goalSheetHost(V3SavingsFixture.emergencyGoalId),
           height: 2400,
         );
         texts = _screenTexts(tester);
-        expect(find.byKey(V3GoalPage.reachedCardKey), findsOneWidget);
+        expect(find.byKey(V3GoalView.reachedCardKey), findsOneWidget);
         _expectShown(texts, ['Go for three months?'], 'Fund full, goal page');
         _expectCalmCopy(texts, 'Fund full, goal page');
       });

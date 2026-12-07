@@ -24,6 +24,8 @@ import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/widgets/v3_icons.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart'
+    show V3ItemSheetPreview, V3ToastHost;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -193,8 +195,20 @@ void main() {
         );
 
         // 3. Mutual funds kind page.
-        await open(const V3SavingKindPage(kindKey: 'mutual_funds'));
-        final kindScrollable = pageScrollable(V3SavingKindPage.pageKey);
+        // V3.14e: the holding is a tall item sheet.
+        await open(
+          V3ToastHost(
+            child: V3ItemSheetPreview(
+              background: const ColoredBox(color: Colors.white),
+              page: V3HoldingItem.pageById(
+                'mutual_funds',
+                name: 'Mutual funds',
+              ),
+            ),
+          ),
+        );
+        // The sheet scrolls, around the view.
+        final kindScrollable = find.byType(Scrollable).first;
         await scrollRoundTrips(1, kindScrollable);
         report['kind_page_300_entries'] = await measure(
           'v3_kind_page_300_entries',

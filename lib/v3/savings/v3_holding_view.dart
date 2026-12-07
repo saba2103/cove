@@ -1,16 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
-import '../../features/app_shell.dart';
-import '../add/v3_add.dart';
 import '../home/home_headline.dart';
-import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -19,6 +15,7 @@ import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_sheet.dart';
+import 'v3_edit_holding_form.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_update_values_sheet.dart';
@@ -32,13 +29,52 @@ String formatSavingRatePct(double rate) {
       : rounded.toString();
 }
 
-/// Cove v3 kind page, one kind of saving up close (`V3.6e` item 5; Figma
-/// `486:24978` Mutual funds). Typed kinds show the "Values from" card when the
-/// typed worth is older than a month; rate kinds (PPF, fixed deposit) say Cove
-/// works the worth out from the rate; an empty kind shows "Add a saving".
-class V3SavingKindPage extends ConsumerStatefulWidget {
+/// A holding, one kind of saving up close, as a tall item sheet (V3.14e,
+/// changes 27, 44; Figma `692:30542` Mutual funds, `692:31175` Edit Mutual
+/// funds; prototype `wave8.js` `IV`, `wave6.js` `SHEETS.editHolding`).
+///
+/// Replaces the kind page (`V3.6e` item 5). The holding opens over Savings;
+/// the pencil turns the same sheet into **Edit `<kind>`**. A SIP or saving
+/// row opens its own sheet in place with ‹ back.
+abstract final class V3HoldingItem {
+  static V3ItemPage pageById(String kindKey, {String name = 'Saving'}) {
+    final clean = name.trim().isEmpty ? 'Saving' : name.trim();
+    return V3ItemPage(
+      id: 'holding:$kindKey',
+      name: clean,
+      tall: true,
+      editTitle: 'Edit $clean',
+      editKey: V3HoldingView.editKey,
+      view: (_) => V3HoldingView(kindKey: kindKey),
+      edit: (_, form) => V3EditHoldingForm(kindKey: kindKey, form: form),
+    );
+  }
+
+  /// Opens the holding over the page [context] is on, or in place inside an
+  /// item sheet.
+  static Future<void> open(BuildContext context, String kindKey) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final kind = container.read(v3SavingKindByKeyProvider(kindKey));
+    return V3ItemSheet.open(context, pageById(kindKey, name: kind.name));
+  }
+}
+
+/// The read-only holding view (was the kind page, `V3.6e` item 5; Figma
+/// `486:24978`). Typed kinds show the "Values from" card when the typed worth
+/// is older than a month (Update opens Update values over the sheet); rate
+/// kinds say Cove works the worth out from the rate; an empty kind shows
+/// "Add a saving".
+///
+/// 1. **Header** (view): the kind's name.
+/// 2. **Hero** (view): worth now, put in, the growth line.
+/// 3. **Values from** card with **Update** (action), or the rate line.
+/// 4. **Coming up** and **History** (view); each row opens its SIP or
+///    saving in place (action), All history (action).
+class V3HoldingView extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_kind_page');
-  static const ValueKey<String> backKey = ValueKey<String>('v3_kind_back');
+
+  /// The pencil.
+  static const ValueKey<String> editKey = ValueKey<String>('v3_kind_edit');
   static const ValueKey<String> heroKey = ValueKey<String>('v3_kind_hero');
   static const ValueKey<String> putInKey = ValueKey<String>('v3_kind_put_in');
   static const ValueKey<String> growthKey = ValueKey<String>('v3_kind_growth');
@@ -69,70 +105,37 @@ class V3SavingKindPage extends ConsumerStatefulWidget {
   static const int historyRowsOnPage = 12;
 
   final String kindKey;
-  final ScrollController? scrollController;
-  final bool hasBottomNav;
   final bool? isDebugBuildOverride;
-  final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
   /// Test hooks. When `null`, Update values opens the V3.6f sheet and All
   /// history a debug-only stub sheet.
   final VoidCallback? onOpenUpdateValues;
   final VoidCallback? onOpenAllHistory;
 
-  const V3SavingKindPage({
+  const V3HoldingView({
     super.key,
     required this.kindKey,
-    this.scrollController,
-    this.hasBottomNav = true,
     this.isDebugBuildOverride,
-    this.onSelectNavPlace,
     this.onOpenUpdateValues,
     this.onOpenAllHistory,
   });
 
-  static Future<void> push(
-    BuildContext context, {
-    required String kindKey,
-    bool hasBottomNav = true,
-    ValueChanged<V3NavPlace>? onSelectNavPlace,
-  }) {
-    return Navigator.of(context).push<void>(
-      CupertinoPageRoute<void>(
-        settings: const RouteSettings(name: '/v3/savings/kind'),
-        builder: (_) => V3SavingKindPage(
-          kindKey: kindKey,
-          hasBottomNav: hasBottomNav,
-          onSelectNavPlace: onSelectNavPlace,
-        ),
-      ),
-    );
-  }
-
   @override
-  ConsumerState<V3SavingKindPage> createState() => _V3SavingKindPageState();
+  ConsumerState<V3HoldingView> createState() => _V3HoldingViewState();
 }
 
-class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
-  final GlobalKey<V3ToastHostState> _localToastHostKey =
-      GlobalKey<V3ToastHostState>();
-  final ScrollController _fallbackController = ScrollController();
-
-  ScrollController get _controller =>
-      widget.scrollController ?? _fallbackController;
+class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
   bool get _isDebugBuild => widget.isDebugBuildOverride ?? kDebugMode;
 
-  @override
-  void dispose() {
-    _fallbackController.dispose();
-    super.dispose();
-  }
+  V3ToastHostState? _toastHost(BuildContext context) =>
+      V3ItemSheet.maybeOf(context)?.toastHost ?? V3ToastHost.maybeOf(context);
 
   Future<void> _openStub(BuildContext context, String title) async {
     if (!_isDebugBuild) return;
     await V3Sheet.show<void>(
       context: context,
       builder: (_) => Padding(
-        key: V3SavingKindPage.stubSheetKey,
+        key: V3HoldingView.stubSheetKey,
         padding: const EdgeInsets.fromLTRB(
           V3Space.pageMargin,
           V3Space.lg,
@@ -149,7 +152,9 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
       widget.onOpenUpdateValues!();
       return;
     }
-    unawaited(openUpdateValuesSheet(context));
+    unawaited(
+      openUpdateValuesSheet(context, toastHost: _toastHost(context)),
+    );
   }
 
   void _allHistory(BuildContext context) {
@@ -161,59 +166,14 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
   }
 
   /// Every SIP and saving row opens its detail (`V3.10e`).
-  void _openDetail(BuildContext context, String id) => unawaited(
-        openSavingDetail(
-          context,
-          id,
-          toastHost: V3ToastHost.maybeOf(context) ??
-              _localToastHostKey.currentState,
-        ),
-      );
+  void _openDetail(BuildContext context, String id) =>
+      unawaited(openSavingDetail(context, id));
 
   Future<void> _addSaving(BuildContext context) => openAddSaving(
         context,
         initialDraft: V3AddSavingDraft(kindKey: widget.kindKey),
-        toastHost: V3ToastHost.maybeOf(context) ??
-            _localToastHostKey.currentState,
+        toastHost: _toastHost(context),
       );
-
-  void _handleNavSelect(BuildContext context, V3NavPlace place) {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).popUntil((r) => r.isFirst);
-    }
-    if (widget.onSelectNavPlace != null) {
-      widget.onSelectNavPlace!(place);
-      return;
-    }
-    switch (place) {
-      case V3NavPlace.home:
-        AppShell.maybeNavigateTo(context, 'home');
-      case V3NavPlace.money:
-        AppShell.maybeNavigateTo(context, 'money');
-      case V3NavPlace.time:
-        AppShell.maybeNavigateTo(context, 'day');
-      case V3NavPlace.more:
-        AppShell.maybeNavigateTo(context, 'more');
-    }
-  }
-
-  Widget? _bottomBar(BuildContext hostContext) {
-    final insideShell =
-        hostContext.findAncestorWidgetOfExactType<V3Shell>() != null;
-    if (!widget.hasBottomNav || insideShell) return null;
-    return RepaintBoundary(
-      child: Builder(
-        builder: (navContext) => V3Nav(
-          selected: V3NavPlace.money,
-          onSelect: (p) => _handleNavSelect(navContext, p),
-          onAdd: () => V3AddFlow.show(
-            navContext,
-            anchor: ref.homeNow(),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _sorted(double order, Widget child) => Semantics(
         sortKey: OrdinalSortKey(order),
@@ -222,7 +182,8 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
         child: RepaintBoundary(child: child),
       );
 
-  Widget _buildPage(BuildContext hostContext) {
+  @override
+  Widget build(BuildContext hostContext) {
     final holding = ref.watch(v3HoldingForKindProvider(widget.kindKey));
     final comingUp = ref.watch(v3ComingUpForKindProvider(widget.kindKey));
     final history =
@@ -248,7 +209,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
         Align(
           alignment: Alignment.centerLeft,
           child: V3Button.primary(
-            key: V3SavingKindPage.addSavingKey,
+            key: V3HoldingView.addSavingKey,
             label: 'Add a saving',
             size: V3ButtonSize.small,
             onPressed: () => _addSaving(hostContext),
@@ -261,7 +222,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
         3,
         V3SavingMetaLine(
           'Cove works this out from the ${formatSavingRatePct(rate)}% rate.',
-          key: V3SavingKindPage.rateLineKey,
+          key: V3HoldingView.rateLineKey,
           style: V3Text.secondary,
         ),
         gapBefore: V3Space.md,
@@ -285,7 +246,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
       add(
         4,
         Column(
-          key: V3SavingKindPage.comingUpKey,
+          key: V3HoldingView.comingUpKey,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             V3Section(
@@ -296,7 +257,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
             ),
             for (var i = 0; i < items.length; i++)
               V3SavingListRow(
-                key: V3SavingKindPage.comingUpRowKey(
+                key: V3HoldingView.comingUpRowKey(
                   items[i].sip.subscriptionId,
                   items[i].dueOn,
                 ),
@@ -318,12 +279,12 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
     if (history.isNotEmpty) {
       final rows = <Widget>[];
       var shownRows = 0;
-      for (final g in history.take(V3SavingKindPage.historyMonthsOnPage)) {
-        if (shownRows >= V3SavingKindPage.historyRowsOnPage) break;
+      for (final g in history.take(V3HoldingView.historyMonthsOnPage)) {
+        if (shownRows >= V3HoldingView.historyRowsOnPage) break;
         final parsedYear = int.parse(g.monthKey.substring(0, 4));
         rows.add(
           Padding(
-            key: V3SavingKindPage.historyMonthKey(g.monthKey),
+            key: V3HoldingView.historyMonthKey(g.monthKey),
             padding: const EdgeInsets.only(top: V3Space.md, bottom: V3Space.xs),
             child: Row(
               children: [
@@ -350,13 +311,13 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
           ),
         );
         final groupItems = g.items
-            .take(V3SavingKindPage.historyRowsOnPage - shownRows)
+            .take(V3HoldingView.historyRowsOnPage - shownRows)
             .toList();
         for (var i = 0; i < groupItems.length; i++) {
           final it = groupItems[i];
           rows.add(
             V3SavingListRow(
-              key: V3SavingKindPage.historyRowKey(it.entry.id),
+              key: V3HoldingView.historyRowKey(it.entry.id),
               title: it.kindPageTitle,
               subtitle: it.kindPageSubtitle,
               amount: it.amount,
@@ -370,7 +331,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
       add(
         5,
         Column(
-          key: V3SavingKindPage.historyKey,
+          key: V3HoldingView.historyKey,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const V3Section(
@@ -379,7 +340,7 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
             ),
             ...rows,
             V3SavingArrowLink(
-              linkKey: V3SavingKindPage.allHistoryKey,
+              linkKey: V3HoldingView.allHistoryKey,
               label: 'All history',
               onTap: () => _allHistory(hostContext),
             ),
@@ -389,48 +350,24 @@ class _V3SavingKindPageState extends ConsumerState<V3SavingKindPage> {
       );
     }
 
-    return V3Scaffold(
-      key: V3SavingKindPage.pageKey,
-      controller: _controller,
-      hasBottomNav: widget.hasBottomNav,
-      topPadding: V3Scaffold.topPaddingFor(hostContext),
-      headerGap: V3Space.xl,
-      bottomBar: _bottomBar(hostContext),
-      header: _sorted(
-        1,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            V3SavingBackButton(
-              key: V3SavingKindPage.backKey,
-              onTap: () => Navigator.of(hostContext).maybePop(),
+    return Column(
+      key: V3HoldingView.pageKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sorted(
+          1,
+          Semantics(
+            header: true,
+            child: Text(
+              kind.name,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
             ),
-            const SizedBox(height: V3Space.gridGap),
-            Semantics(
-              header: true,
-              child: Text(
-                kind.name,
-                style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: body,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final child = Builder(builder: _buildPage);
-    if (V3ToastHost.maybeOf(context) != null) return child;
-    return V3ToastHost(
-      key: _localToastHostKey,
-      aboveNavBar: widget.hasBottomNav,
-      child: child,
+        const SizedBox(height: V3Space.lg),
+        ...body,
+        const SizedBox(height: V3Space.pageMargin),
+      ],
     );
   }
 }
@@ -459,7 +396,7 @@ class _KindHero extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: CoveAmount(
-        key: V3SavingKindPage.heroKey,
+        key: V3HoldingView.heroKey,
         amount: worth,
         compact: false,
         style: V3Text.monoBig,
@@ -476,7 +413,7 @@ class _KindHero extends StatelessWidget {
           const SizedBox(height: V3Space.xxs),
           Text(
             formatSavingFullAmount(holding.putIn),
-            key: V3SavingKindPage.putInKey,
+            key: V3HoldingView.putInKey,
             style: V3Text.monoAmount.copyWith(color: V3Colors.graphite),
           ),
         ],
@@ -507,7 +444,7 @@ class _KindHero extends StatelessWidget {
           const SizedBox(height: V3Space.sm),
           V3SavingMetaLine(
             growthLine,
-            key: V3SavingKindPage.growthKey,
+            key: V3HoldingView.growthKey,
             textAlign: scale > 1.3 ? TextAlign.left : TextAlign.right,
             style: V3Text.small.copyWith(fontWeight: FontWeight.w700),
             color: negative ? V3Colors.burnt : V3Colors.goodTextOnBg,
@@ -554,13 +491,13 @@ class _ValuesFromCard extends StatelessWidget {
       ),
     );
     final button = V3Button.primary(
-      key: V3SavingKindPage.updateKey,
+      key: V3HoldingView.updateKey,
       label: 'Update',
       size: V3ButtonSize.small,
       onPressed: onUpdate,
     );
     return DecoratedBox(
-      key: V3SavingKindPage.valuesCardKey,
+      key: V3HoldingView.valuesCardKey,
       decoration: CoveShape.decoration(
         V3Radius.card,
         color: V3Colors.paper,

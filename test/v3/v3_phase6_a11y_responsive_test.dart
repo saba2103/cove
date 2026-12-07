@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../a11y/a11y_harness.dart';
 import '../a11y/v3_phase6_a11y_surfaces.dart';
+import 'saving_sheet_harness.dart';
 
 const List<Size> _kWidths = <Size>[
   Size(320, 780),
@@ -299,8 +300,10 @@ void main() {
         size: const Size(411, 6000),
       );
       final labels = _traversal(tester);
+      // V3.14e: the sheet's pencil and close come first (was Back).
       _expectInOrder(labels, [
-        _is('Back'),
+        _is('Edit Amma & Appa’s gift'),
+        _is('Close'),
         _is('Amma & Appa’s gift'),
         _is('₹27,500'),
         _is('69% of the goal put in'),
@@ -346,7 +349,8 @@ void main() {
         size: const Size(411, 6000),
       );
       _expectInOrder(_traversal(tester), [
-        _is('Back'),
+        _is('Edit Mutual funds'),
+        _is('Close'),
         _is('Mutual funds'),
         _is('WORTH NOW'),
         _is('₹2,42,500'),
@@ -503,14 +507,14 @@ void main() {
     testWidgets('losses carry the minus sign and the calm words',
         (tester) async {
       final f = V3SavingsFixtures.today();
-      await _pumpPage(tester, f, const V3SavingKindPage(kindKey: 'crypto'),
+      await _pumpPage(tester, f, holdingSheetHost('crypto', name: 'Crypto'),
           size: const Size(411, 3000));
       expect(find.text('−₹4,000 · −33% down, for now'), findsOneWidget);
       expect(find.text(kNegativeMarketGrowthLine), findsOneWidget);
       await _pumpPage(
         tester,
         f,
-        const V3SavingKindPage(kindKey: 'mutual_funds'),
+        holdingSheetHost('mutual_funds', name: 'Mutual funds'),
         size: const Size(411, 3000),
       );
       expect(find.text('+₹22,500 · +10% grew'), findsOneWidget);
@@ -563,8 +567,8 @@ void main() {
         for (final (f, page) in <(V3SavingsFixture, Widget)>[
           (today, const V3SavingsPage()),
           (missed, const V3SavingsPage()),
-          (today, const V3GoalPage(goalId: V3SavingsFixture.giftGoalId)),
-          (missed, const V3GoalPage(goalId: V3SavingsFixture.giftGoalId)),
+          (today, goalSheetHost(V3SavingsFixture.giftGoalId)),
+          (missed, goalSheetHost(V3SavingsFixture.giftGoalId)),
           (
             today,
             const V3SavingSheet(

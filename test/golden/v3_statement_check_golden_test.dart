@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_harness.dart';
+import '../v3/account_sheet_harness.dart';
 
 Widget _statementCheckSheetOverCardHost({
   required LocalAccount card,
@@ -19,7 +20,7 @@ Widget _statementCheckSheetOverCardHost({
     fit: StackFit.expand,
     children: [
       IgnorePointer(
-        child: V3CardPage(accountId: card.id),
+        child: cardSheetHost(card.id),
       ),
       const ColoredBox(color: V3Colors.scrim),
       Align(
@@ -86,7 +87,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_card_with_statement_check_card',
-      const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+      cardSheetHost(V3AccountFixture.cardRegaliaId),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -126,7 +127,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_card_without_statement_check_card_checked',
-      const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+      cardSheetHost(V3AccountFixture.cardRegaliaId),
       overrides: checkedFixture.providerOverrides(),
       clock: Clock.fixed(checkedFixture.now),
     );
@@ -139,7 +140,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_card_without_statement_check_card_not_in',
-      const V3CardPage(accountId: V3AccountFixture.cardFutureStmtId),
+      cardSheetHost(V3AccountFixture.cardFutureStmtId),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'saving_sheet_harness.dart';
 
 // ── Fakes ──────────────────────────────────────────────────────────────────
 
@@ -929,8 +930,8 @@ void main() {
       tester,
     ) async {
       final f = V3SavingsFixtures.oneFundFull();
-      await _pump(tester, f, const V3GoalPage(goalId: _fund), height: 1600);
-      expect(find.byKey(V3GoalPage.reachedCardKey), findsOneWidget);
+      await _pump(tester, f, goalSheetHost(_fund), height: 1600);
+      expect(find.byKey(V3GoalView.reachedCardKey), findsOneWidget);
       expect(find.text('Go for three months?'), findsOneWidget);
       expect(find.text('Used the money?'), findsNothing);
     });

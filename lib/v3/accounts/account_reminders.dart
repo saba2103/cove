@@ -294,7 +294,7 @@ class AccountReminderPlan {
 ///    `"<Card>'s bill is due tomorrow · ₹26,872"`
 ///    - Sent strictly to the card's owner when `dueDay` is explicitly set or
 ///      inferred (`statementDate + 20 days` when [allowInferredDueDay] is
-///      `true`, the default matching `V3AccountSheet` and `V3CardPage`; set
+///      `true`, the default matching `V3AccountSheet` and `V3CardView`; set
 ///      `allowInferredDueDay: false` to restrict to explicit `dueDay != null`).
 ///    - Omitted when the statement cycle total is `₹0`.
 /// 3. **Bank top-up** (`topUpDay` at `09:00` local):

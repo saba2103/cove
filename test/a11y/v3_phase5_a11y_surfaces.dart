@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart' show WidgetTester;
 
 import 'a11y_harness.dart';
 import '../v3/item_sheet_harness.dart';
+import '../v3/account_sheet_harness.dart';
 
 A11ySurface _v3AccountSurface({
   required String id,
@@ -146,41 +147,41 @@ List<A11ySurface> buildV3Phase5ScreenA11ySurfaces() {
       title: 'V3CardPage (HDFC Regalia · statement-in card)',
       fixture: today,
       build: () =>
-          const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          cardSheetHost(V3AccountFixture.cardRegaliaId),
     ),
     screen(
       id: 'v3_card_page_checked',
       title: 'V3CardPage (HDFC Regalia · statement checked)',
       fixture: notIn,
       build: () =>
-          const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          cardSheetHost(V3AccountFixture.cardRegaliaId),
     ),
     screen(
       id: 'v3_card_page_nothing_yet',
       title: 'V3CardPage (IndusInd · Nothing yet)',
       fixture: today,
       build: () =>
-          const V3CardPage(accountId: V3AccountFixture.cardIndusIndId),
+          cardSheetHost(V3AccountFixture.cardIndusIndId),
     ),
     screen(
       id: 'v3_card_page_stopped',
       title: 'V3CardPage (SBI card · stopped read-only)',
       fixture: stopped,
-      build: () => const V3CardPage(accountId: V3AccountFixture.cardSbiId),
+      build: () => cardSheetHost(V3AccountFixture.cardSbiId),
     ),
     screen(
       id: 'v3_bank_account_page',
       title: 'V3BankAccountPage (Bank ··7781 · calendar + 19 auto-debits)',
       fixture: today,
       build: () =>
-          const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+          bankSheetHost(V3AccountFixture.bank7781Id),
     ),
     screen(
       id: 'v3_bank_account_page_stopped',
       title: 'V3BankAccountPage (Bank ··2290 · stopped read-only)',
       fixture: stopped,
       build: () =>
-          const V3BankAccountPage(accountId: V3AccountFixture.bank2290Id),
+          bankSheetHost(V3AccountFixture.bank2290Id),
     ),
     screen(
       id: 'v3_spend_detail_with_card',

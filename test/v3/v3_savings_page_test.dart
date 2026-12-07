@@ -283,8 +283,8 @@ void main() {
       // Goal tap -> the goal page (V3.6e).
       await tester.tap(find.byKey(V3SavingsPage.goalCardKey(gift.id)));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3GoalPage.pageKey), findsOneWidget);
-      Navigator.of(tester.element(find.byKey(V3GoalPage.pageKey))).pop();
+      expect(find.byKey(V3GoalView.pageKey), findsOneWidget);
+      Navigator.of(tester.element(find.byKey(V3GoalView.pageKey))).pop();
       await tester.pumpAndSettle();
 
       // Coming up rows: a tick opens Did you put it in.
@@ -341,8 +341,8 @@ void main() {
 
       await tester.tap(find.byKey(V3SavingsPage.kindRowKey('mutual_funds')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3SavingKindPage.pageKey), findsOneWidget);
-      Navigator.of(tester.element(find.byKey(V3SavingKindPage.pageKey))).pop();
+      expect(find.byKey(V3HoldingView.pageKey), findsOneWidget);
+      Navigator.of(tester.element(find.byKey(V3HoldingView.pageKey))).pop();
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(V3SavingsPage.goalsTabKey));

@@ -1,6 +1,7 @@
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
-import 'package:cove/v3/widgets/v3_widgets.dart' show V3ConfirmPopup;
+import 'package:cove/v3/widgets/v3_widgets.dart'
+    show V3ConfirmPopup, V3ItemSheet;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
 import 'arrow_audit.dart';
+import 'saving_sheet_harness.dart';
 
 class _RecordingRepo extends Fake implements SavingsRepository {
   final List<({String id, String? name, num? target})> edits = [];
@@ -90,9 +92,9 @@ Future<ProviderContainer> _pump(
   return ProviderScope.containerOf(tester.element(find.byWidget(page)));
 }
 
-Widget _goal(String id) => V3GoalPage(goalId: id, isDebugBuildOverride: true);
-Widget _kind(String key) =>
-    V3SavingKindPage(kindKey: key, isDebugBuildOverride: true);
+// V3.14e: the goal and the holding open as tall item sheets.
+Widget _goal(String id) => goalSheetHost(id);
+Widget _kind(String key) => holdingSheetHost(key);
 
 String _full(num v) => formatSavingFullAmount(v.toDouble());
 
@@ -146,7 +148,7 @@ void main() {
 
       expect(find.text('Amma & Appa’s gift'), findsOneWidget);
       expect(find.text('Gold SIP'), findsOneWidget);
-      expect(find.byKey(V3GoalPage.editKey), findsOneWidget);
+      expect(find.byKey(V3GoalView.editKey), findsOneWidget);
       expect(find.text('PUT IN SO FAR'), findsOneWidget);
       expect(find.text('${m.percentThere}% THERE'), findsOneWidget);
       expect(m.percentThere, 69);
@@ -163,8 +165,8 @@ void main() {
       expect(find.text('In 4 days'), findsOneWidget);
       expect(find.text('Sun 25 Oct'), findsOneWidget);
       expect(find.text('Reminder that morning'), findsOneWidget);
-      expect(find.byKey(V3GoalPage.missedCardKey), findsNothing);
-      expect(find.byKey(V3GoalPage.reachedCardKey), findsNothing);
+      expect(find.byKey(V3GoalView.missedCardKey), findsNothing);
+      expect(find.byKey(V3GoalView.reachedCardKey), findsNothing);
 
       final strip = m.monthStrip!;
       expect(find.text(strip.countLabel), findsOneWidget);
@@ -178,9 +180,10 @@ void main() {
       expect(find.text('One-time · You'), findsOneWidget);
       expect(find.text('Put in'), findsOneWidget);
 
-      expect(find.text('Edit anytime'), findsOneWidget);
+      // V3.14e, change 27: read only, empty reads "Not added".
+      expect(find.text('Edit anytime'), findsNothing);
       expect(find.text('Gold'), findsOneWidget);
-      expect(find.text('Add'), findsOneWidget);
+      expect(find.text('Not added'), findsOneWidget);
       expect(find.text('Bank ··7781, by you'), findsOneWidget);
       expect(find.text('Ancy'), findsOneWidget);
       expect(find.text('On the day, 9 AM'), findsOneWidget);
@@ -188,19 +191,19 @@ void main() {
 
       // V3.10b arrow audit: the frame's arrow, as an icon.
       for (final key in [
-        V3GoalPage.tickLinkKey,
-        V3GoalPage.allHistoryKey,
-        V3GoalPage.closeLinkKey,
+        V3GoalView.tickLinkKey,
+        V3GoalView.allHistoryKey,
+        V3GoalView.closeLinkKey,
       ]) {
         await tester.ensureVisible(find.byKey(key));
         expectTrailingArrow(tester, find.byKey(key));
       }
 
       // The tick link opens Did you put it in (V3.6f).
-      await tester.tap(find.byKey(V3GoalPage.tickLinkKey));
+      await tester.tap(find.byKey(V3GoalView.tickLinkKey));
       await _expectSheet(tester, V3DidYouPutItInSheet.sheetKey);
-      await tester.tap(find.byKey(V3GoalPage.allHistoryKey));
-      await _expectStub(tester, V3GoalPage.stubSheetKey, 'History');
+      await tester.tap(find.byKey(V3GoalView.allHistoryKey));
+      await _expectStub(tester, V3GoalView.stubSheetKey, 'History');
     });
 
     testWidgets('screen reader reads the month circles', (tester) async {
@@ -219,7 +222,7 @@ void main() {
       final c = await _pump(tester, f, _goal(_gift));
       final m = c.read(v3GoalMathsByIdProvider(_gift))!;
 
-      expect(find.byKey(V3GoalPage.missedCardKey), findsOneWidget);
+      expect(find.byKey(V3GoalView.missedCardKey), findsOneWidget);
       expect(find.text('Missed ₹4,000 for October'), findsOneWidget);
       expect(
         find.text('Due Sun 25 Oct. Put it in now, or skip this month.'),
@@ -232,7 +235,7 @@ void main() {
       expect(find.text('5 more months'), findsOneWidget);
       expect(find.text('In 30 days'), findsOneWidget);
       expect(find.text('Wed 25 Nov'), findsOneWidget);
-      expect(find.byKey(V3GoalPage.tickLinkKey), findsNothing);
+      expect(find.byKey(V3GoalView.tickLinkKey), findsNothing);
       expect(find.text(m.monthStrip!.countLabel), findsOneWidget);
       expect(find.text(m.catchUp!.line), findsOneWidget);
       expect(find.bySemanticsLabel('Oct, missed'), findsOneWidget);
@@ -268,14 +271,14 @@ void main() {
       expect(m.whoPutIn.youSharePct, 19);
       expect(find.text('9 of 9 in'), findsOneWidget);
       expect(find.text('Every month in. January needed just ₹500.'), findsOneWidget);
-      expect(find.byKey(V3GoalPage.nextKey), findsNothing);
-      expect(find.byKey(V3GoalPage.closeLinkKey), findsNothing);
+      expect(find.byKey(V3GoalView.nextKey), findsNothing);
+      expect(find.byKey(V3GoalView.closeLinkKey), findsNothing);
 
       // V3.6h: Keep it saved writes nothing and takes the card away.
-      await tester.tap(find.byKey(V3GoalPage.keepSavedKey));
+      await tester.tap(find.byKey(V3GoalView.keepSavedKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3GoalPage.reachedCardKey), findsNothing);
-      expect(find.byKey(V3GoalPage.stubSheetKey), findsNothing);
+      expect(find.byKey(V3GoalView.reachedCardKey), findsNothing);
+      expect(find.byKey(V3GoalView.stubSheetKey), findsNothing);
     });
 
     test('reached wording: gift only for gift goals', () {
@@ -302,11 +305,11 @@ void main() {
       );
       await _pump(tester, f, _goal(V3SavingsFixture.goaGoalId));
       expect(find.text('PUT IN SO FAR'), findsOneWidget);
-      expect(find.byKey(V3GoalPage.monthByMonthKey), findsNothing);
-      expect(find.byKey(V3GoalPage.nextKey), findsNothing);
+      expect(find.byKey(V3GoalView.monthByMonthKey), findsNothing);
+      expect(find.byKey(V3GoalView.nextKey), findsNothing);
       expect(find.text('EVERY MONTH'), findsNothing);
-      expect(find.byKey(V3GoalPage.addSavingKey), findsOneWidget);
-      await tester.tap(find.byKey(V3GoalPage.addSavingKey));
+      expect(find.byKey(V3GoalView.addSavingKey), findsOneWidget);
+      await tester.tap(find.byKey(V3GoalView.addSavingKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3SavingSheet.sheetKey), findsOneWidget);
     });
@@ -315,7 +318,7 @@ void main() {
       final f = V3SavingsFixtures.today();
       final c = await _pump(tester, f, _goal(V3SavingsFixture.emergencyGoalId));
       final ef = c.read(v3EmergencyFundSummaryProvider)!;
-      expect(find.byKey(V3GoalPage.sizedForYouKey), findsOneWidget);
+      expect(find.byKey(V3GoalView.sizedForYouKey), findsOneWidget);
       expect(find.text('SIZED FOR YOU'), findsOneWidget);
       expect(find.text(ef.explanationLine!), findsOneWidget);
     });
@@ -336,11 +339,12 @@ void main() {
       );
       await _pump(tester, f, _goal(_gift));
       expect(find.text('Used on 25 Jan 2027.'), findsOneWidget);
-      expect(find.byKey(V3GoalPage.editKey), findsNothing);
-      expect(find.byKey(V3GoalPage.reachedCardKey), findsNothing);
-      expect(find.byKey(V3GoalPage.closeLinkKey), findsNothing);
+      expect(find.byKey(V3GoalView.editKey), findsNothing);
+      expect(find.byKey(V3GoalView.reachedCardKey), findsNothing);
+      expect(find.byKey(V3GoalView.closeLinkKey), findsNothing);
       expect(find.text('Edit anytime'), findsNothing);
-      await tester.tap(find.byKey(V3GoalPage.detailRowKey('Goal')));
+      await tester.ensureVisible(find.byKey(V3GoalView.detailRowKey('Goal')));
+      await tester.tap(find.byKey(V3GoalView.detailRowKey('Goal')));
       await tester.pumpAndSettle();
       expect(find.byKey(V3GoalSheet.sheetKey), findsNothing);
     });
@@ -354,25 +358,30 @@ void main() {
         _goal(_gift),
         extra: [savingsRepositoryProvider.overrideWithValue(repo)],
       );
-      await tester.tap(find.byKey(V3GoalPage.editKey));
+      // V3.14e: the pencil turns the same sheet into Edit goal.
+      await tester.tap(find.byKey(V3GoalView.editKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3GoalSheet.sheetKey), findsOneWidget);
-      expect(find.text('Amma & Appa’s gift'), findsWidgets);
+      expect(find.byKey(V3GoalSheet.saveButtonKey), findsNothing);
+      expect(find.text('What you’ve saved so far stays.'), findsOneWidget);
       await tester.enterText(find.byKey(V3GoalSheet.nameInputKey), 'Amma’s gift');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(V3GoalSheet.saveButtonKey));
-      await tester.tap(find.byKey(V3GoalSheet.saveButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.saveKey));
       await tester.pumpAndSettle();
       expect(repo.edits, hasLength(1));
       expect(repo.edits.single.id, _gift);
       expect(repo.edits.single.name, 'Amma’s gift');
       expect(repo.edits.single.target, 40000);
-      expect(find.text('Changes saved'), findsOneWidget);
+      expect(find.text('Saved changes'), findsOneWidget);
+      expect(find.byKey(V3GoalView.pageKey), findsOneWidget);
 
-      // A Details row opens its edit too.
-      await tester.tap(find.byKey(V3GoalPage.detailRowKey('Category')));
+      // Change 27: Details rows are read only.
+      await tester.ensureVisible(
+        find.byKey(V3GoalView.detailRowKey('Category')),
+      );
+      await tester.tap(find.byKey(V3GoalView.detailRowKey('Category')));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3SavingSheet.sheetKey), findsOneWidget);
+      expect(find.byKey(V3SavingSheet.sheetKey), findsNothing);
     });
 
     testWidgets('Close the goal confirms, closes and offers Undo',
@@ -385,7 +394,7 @@ void main() {
         _goal(_gift),
         extra: [savingsRepositoryProvider.overrideWithValue(repo)],
       );
-      await tester.tap(find.byKey(V3GoalPage.closeLinkKey));
+      await tester.tap(find.byKey(V3GoalView.closeLinkKey));
       await tester.pumpAndSettle();
       expect(find.byType(V3ConfirmPopup), findsOneWidget);
       expect(find.text('CLOSE THIS GOAL?'), findsOneWidget);
@@ -401,7 +410,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.closed, isEmpty);
 
-      await tester.tap(find.byKey(V3GoalPage.closeLinkKey));
+      await tester.tap(find.byKey(V3GoalView.closeLinkKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3CloseGoalConfirmSheet.confirmKey));
       await tester.pumpAndSettle();
@@ -452,9 +461,9 @@ void main() {
     for (final f in V3SavingsFixtures.allFiveStates()) {
       await _pump(tester, f, _goal(_gift));
       expect(tester.takeException(), isNull, reason: f.scenario.name);
-      expect(find.byKey(V3GoalPage.pageKey), findsOneWidget);
+      expect(find.byKey(V3GoalView.pageKey), findsOneWidget);
       final hasGoal = f.goals.any((g) => g.id == _gift);
-      expect(find.byKey(V3GoalPage.heroKey),
+      expect(find.byKey(V3GoalView.heroKey),
           hasGoal ? findsOneWidget : findsNothing,
           reason: f.scenario.name);
       await _pump(tester, f, _kind('mutual_funds'));
@@ -477,7 +486,7 @@ void main() {
       expect(find.text(_full(h.putIn)), findsOneWidget);
       expect(find.text('+₹22,500 · +10% grew'), findsOneWidget);
       // Typed on 1 Oct, 20 days ago: not older than a month, so no card.
-      expect(find.byKey(V3SavingKindPage.valuesCardKey), findsNothing);
+      expect(find.byKey(V3HoldingView.valuesCardKey), findsNothing);
 
       expect(find.text('Coming up'), findsOneWidget);
       expect(find.text('2 SIPs'), findsOneWidget);
@@ -485,17 +494,17 @@ void main() {
       expect(find.text('Wed 25 Nov · Goa trip · first one'), findsOneWidget);
 
       final history = c.read(v3SavingHistoryGroupsForKindProvider('mutual_funds'));
-      for (final g in history.take(V3SavingKindPage.historyMonthsOnPage)) {
-        expect(find.byKey(V3SavingKindPage.historyMonthKey(g.monthKey)),
+      for (final g in history.take(V3HoldingView.historyMonthsOnPage)) {
+        expect(find.byKey(V3HoldingView.historyMonthKey(g.monthKey)),
             findsOneWidget);
       }
       expect(find.text('SEPTEMBER'), findsOneWidget);
       expect(find.text('₹35,000'), findsOneWidget);
       expect(find.text('9 Jul · One-time · Ancy'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(V3SavingKindPage.allHistoryKey));
-      expectTrailingArrow(tester, find.byKey(V3SavingKindPage.allHistoryKey));
-      await tester.tap(find.byKey(V3SavingKindPage.allHistoryKey));
-      await _expectStub(tester, V3SavingKindPage.stubSheetKey, 'History');
+      await tester.ensureVisible(find.byKey(V3HoldingView.allHistoryKey));
+      expectTrailingArrow(tester, find.byKey(V3HoldingView.allHistoryKey));
+      await tester.tap(find.byKey(V3HoldingView.allHistoryKey));
+      await _expectStub(tester, V3HoldingView.stubSheetKey, 'History');
     });
 
     testWidgets('typed value older than a month shows the Values card',
@@ -506,13 +515,13 @@ void main() {
         values: [for (final v in base.values) v.copyWith(asOn: '2026-09-01')],
       );
       await _pump(tester, f, _kind('mutual_funds'));
-      expect(find.byKey(V3SavingKindPage.valuesCardKey), findsOneWidget);
+      expect(find.byKey(V3HoldingView.valuesCardKey), findsOneWidget);
       expect(find.text('Values from 1 Sep'), findsOneWidget);
       expect(
         find.text('Markets moved since. Update to see today’s worth.'),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(V3SavingKindPage.updateKey));
+      await tester.tap(find.byKey(V3HoldingView.updateKey));
       await _expectSheet(tester, V3UpdateValuesSheet.sheetKey);
     });
 
@@ -521,7 +530,7 @@ void main() {
       final c = await _pump(tester, f, _kind('ppf'));
       final h = c.read(v3HoldingForKindProvider('ppf'));
       expect(find.text('Cove works this out from the 7.1% rate.'), findsOneWidget);
-      expect(find.byKey(V3SavingKindPage.valuesCardKey), findsNothing);
+      expect(find.byKey(V3HoldingView.valuesCardKey), findsNothing);
       expect(find.text(_full(h.putIn)), findsOneWidget);
     });
 
@@ -529,10 +538,10 @@ void main() {
       final f = V3SavingsFixtures.goalsOnly();
       await _pump(tester, f, _kind('silver'));
       expect(find.text('Silver'), findsOneWidget);
-      expect(find.byKey(V3SavingKindPage.addSavingKey), findsOneWidget);
+      expect(find.byKey(V3HoldingView.addSavingKey), findsOneWidget);
       expect(find.text('Coming up'), findsNothing);
       expect(find.text('History'), findsNothing);
-      await tester.tap(find.byKey(V3SavingKindPage.addSavingKey));
+      await tester.tap(find.byKey(V3HoldingView.addSavingKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3SavingSheet.sheetKey), findsOneWidget);
     });
@@ -561,7 +570,7 @@ void main() {
             (w.key! as ValueKey<String>).value.startsWith('v3_kind_history_row_'),
       );
       expect(rows.evaluate().length,
-          lessThanOrEqualTo(V3SavingKindPage.historyRowsOnPage));
+          lessThanOrEqualTo(V3HoldingView.historyRowsOnPage));
       expect(sw.elapsedMilliseconds, lessThan(5000));
     });
 

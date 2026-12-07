@@ -8,7 +8,7 @@ import 'package:cove/v3/home/widgets/missed_stack.dart';
 import 'package:cove/v3/loans/v3_loan_view.dart';
 import 'package:cove/v3/savings/saving_fixtures.dart';
 import 'package:cove/v3/savings/saving_providers.dart';
-import 'package:cove/v3/savings/v3_goal_page.dart';
+import 'package:cove/v3/savings/v3_goal_view.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_item_sheet.dart';
 import 'package:flutter/material.dart';
@@ -637,8 +637,8 @@ void main() {
           find.text('Missed ₹4,000 for Amma & Appa’s gift', findRichText: true),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(V3GoalPage), findsOneWidget);
-        expect(tester.widget<V3GoalPage>(find.byType(V3GoalPage)).goalId, 'g2');
+        expect(find.byType(V3GoalView), findsOneWidget);
+        expect(tester.widget<V3GoalView>(find.byType(V3GoalView)).goalId, 'g2');
       });
     });
   });

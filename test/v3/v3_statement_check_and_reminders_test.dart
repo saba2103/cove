@@ -48,6 +48,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../drift/generated/schema.dart';
 import '../drift/generated/schema_v17.dart' as v17;
 import '../golden/golden_harness.dart';
+import 'account_sheet_harness.dart';
 
 class _InMemoryHomeKeyStore extends HomeKeyStore {
   final Map<String, Uint8List> _keys = <String, Uint8List>{};
@@ -569,7 +570,7 @@ void main() {
         await _pumpFixtureApp(
           tester,
           fixture: fixture,
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
 
         expect(find.byKey(V3StatementCheckCard.cardKey), findsOneWidget);
@@ -619,7 +620,7 @@ void main() {
           tester,
           fixture: onStmtDayFixture,
           nowOverride: DateTime(2026, 10, 12, 11),
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         expect(find.byKey(V3StatementCheckCard.cardKey), findsNothing);
         expect(
@@ -635,7 +636,7 @@ void main() {
         await _pumpFixtureApp(
           tester,
           fixture: notInFixture,
-          home: const V3CardPage(accountId: V3AccountFixture.cardFutureStmtId),
+          home: cardSheetHost(V3AccountFixture.cardFutureStmtId),
         );
         expect(find.byKey(V3StatementCheckCard.cardKey), findsNothing);
         expect(find.byKey(V3StatementCheckedLine.lineKey), findsNothing);
@@ -659,7 +660,7 @@ void main() {
         await _pumpFixtureApp(
           tester,
           fixture: stoppedFixture,
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         expect(find.byKey(V3StatementCheckCard.cardKey), findsNothing);
         expect(find.byKey(V3StatementCheckedLine.lineKey), findsNothing);
@@ -690,7 +691,7 @@ void main() {
           tester,
           fixture: checkedFixture,
           nowOverride: DateTime(2026, 11, 13, 10),
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         expect(find.byKey(V3StatementCheckCard.cardKey), findsOneWidget);
         expect(
@@ -725,7 +726,7 @@ void main() {
           await _pumpLiveApp(
             tester,
             env: env,
-            home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+            home: cardSheetHost(V3AccountFixture.cardRegaliaId),
           );
 
           expect(find.byKey(V3StatementCheckCard.cardKey), findsOneWidget);
@@ -845,7 +846,7 @@ void main() {
           await _pumpLiveApp(
             tester,
             env: env,
-            home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+            home: cardSheetHost(V3AccountFixture.cardRegaliaId),
           );
 
           // 1. Open Statement check sheet & tap "Something's off":
@@ -900,7 +901,7 @@ void main() {
 
           // Dismiss the spend toast cleanly so we can test check Undo toast next:
           V3ToastHost.maybeOf(
-            tester.element(find.byKey(V3CardPage.pageKey)),
+            tester.element(find.byKey(V3CardView.pageKey)),
           )?.dismiss();
           await tester.pump();
 
@@ -1632,9 +1633,9 @@ void main() {
           );
           await tester.tap(find.byKey(const ValueKey<String>('tap_stmt_notif')));
           await tester.pumpAndSettle();
-          expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
+          expect(find.byKey(V3CardView.pageKey), findsOneWidget);
           expect(find.text('HDFC Regalia', findRichText: true), findsOneWidget);
-          await tester.tap(find.byKey(V3CardPage.backButtonKey));
+          await tester.tap(find.byKey(V3ItemSheet.closeKey));
           await tester.pumpAndSettle();
 
           // 2. Card bill-due notification tap -> `V3CardPage` (`HDFC Regalia`):
@@ -1672,8 +1673,8 @@ void main() {
           );
           await tester.tap(find.byKey(const ValueKey<String>('tap_due_notif')));
           await tester.pumpAndSettle();
-          expect(find.byKey(V3CardPage.pageKey), findsOneWidget);
-          await tester.tap(find.byKey(V3CardPage.backButtonKey));
+          expect(find.byKey(V3CardView.pageKey), findsOneWidget);
+          await tester.tap(find.byKey(V3ItemSheet.closeKey));
           await tester.pumpAndSettle();
 
           // 3. Bank top-up notification tap -> `V3BankAccountPage` (`Bank ··7781`):
@@ -1711,7 +1712,7 @@ void main() {
           );
           await tester.tap(find.byKey(const ValueKey<String>('tap_bank_notif')));
           await tester.pumpAndSettle();
-          expect(find.byKey(V3BankAccountPage.pageKey), findsOneWidget);
+          expect(find.byKey(V3BankAccountView.pageKey), findsOneWidget);
           expect(find.text('Bank ··7781', findRichText: true), findsOneWidget);
         });
       });
@@ -2036,7 +2037,7 @@ void main() {
           fixture: fixture,
           size: const Size(320, 1400),
           textScale: 2.0,
-          home: const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          home: cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         expect(tester.takeException(), isNull);
 

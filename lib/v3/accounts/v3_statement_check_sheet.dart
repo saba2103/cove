@@ -49,7 +49,7 @@ class StatementCheckSheetOutcome {
 /// - **`"Something’s off"`**: records `result: 'off'`, closes the sheet, and
 ///   opens [V3AddFlow] (`Add a spend`) with this card preselected and `When`
 ///   set to the last day of the statement cycle (`cycle.cycleTo`). Once a spend
-///   is saved, [V3CardPage]'s Statement check card returns automatically with
+///   is saved, [V3CardView]'s Statement check card returns automatically with
 ///   the updated total and `"Check it"` again (replacing, never duplicating,
 ///   the check row for `(accountId, statementOn)`).
 Future<StatementCheckSheetOutcome?> openStatementCheckSheet(

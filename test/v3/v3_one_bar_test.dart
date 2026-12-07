@@ -56,8 +56,6 @@ import 'one_bar_harness.dart';
 /// `grep -rlE "V3Nav\(|v3DocumentsBottomBar\(|calendarBottomNav\(" lib/v3`
 const Map<String, List<String>> kBarPages = {
   'lib/v3/accounts/v3_accounts_and_cards_page.dart': ['V3AccountsAndCardsPage'],
-  'lib/v3/accounts/v3_bank_account_page.dart': ['V3BankAccountPage'],
-  'lib/v3/accounts/v3_card_page.dart': ['V3CardPage'],
   'lib/v3/bills/v3_all_bills_paid_celebration.dart': [
     'V3AllBillsPaidCelebrationPage',
   ],
@@ -89,9 +87,7 @@ const Map<String, List<String>> kBarPages = {
     'V3BackupPage',
   ],
   'lib/v3/more/v3_todo_page.dart': ['V3TodoPage'],
-  'lib/v3/savings/v3_goal_page.dart': ['V3GoalPage'],
   'lib/v3/savings/v3_saving_celebration_page.dart': ['V3SavingCelebrationPage'],
-  'lib/v3/savings/v3_saving_kind_page.dart': ['V3SavingKindPage'],
   'lib/v3/savings/v3_savings_page.dart': ['V3SavingsPage'],
   'lib/v3/shell/v3_nav.dart': [], // the bar itself
   'lib/v3/shell/v3_shell.dart': [], // the shell's own bar

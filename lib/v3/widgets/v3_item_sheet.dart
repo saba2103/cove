@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -179,6 +180,11 @@ class V3ItemSheetState extends State<V3ItemSheet> {
   final GlobalKey<V3DiscardGuardState> _guardKey =
       GlobalKey<V3DiscardGuardState>();
   late final List<V3ItemPage> _stack = [widget.initial];
+
+  /// The sheet's one scroll view: a view swapped in starts at its top, and
+  /// ‹ back returns to where the view under it was (V3.14e).
+  final ScrollController _scroll = ScrollController();
+  final List<double> _offsets = [];
   V3ItemForm? _form;
   bool _closing = false;
 
@@ -195,22 +201,40 @@ class V3ItemSheetState extends State<V3ItemSheet> {
       _stack
         ..clear()
         ..add(widget.initial);
+      _offsets.clear();
       _form = null;
     }
   }
 
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   void _refresh() => setState(() {});
+
+  void _jumpAfterLayout(double offset) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final p = _scroll.position;
+      _scroll.jumpTo(offset.clamp(p.minScrollExtent, p.maxScrollExtent));
+    });
+  }
 
   /// Swaps [page] in over the current view.
   void push(V3ItemPage page) {
     if (editing || page.id == current.id) return;
+    _offsets.add(_scroll.hasClients ? _scroll.offset : 0.0);
     setState(() => _stack.add(page));
+    _jumpAfterLayout(0.0);
   }
 
   /// Back one view, or closes from the first.
   void back() {
     if (_stack.length > 1) {
       setState(_stack.removeLast);
+      _jumpAfterLayout(_offsets.isEmpty ? 0.0 : _offsets.removeLast());
     } else {
       _closeNow();
     }
@@ -409,47 +433,76 @@ class V3ItemSheetState extends State<V3ItemSheet> {
     }
 
     final save = form._save;
-    return Row(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: link(
-              key: V3ItemSheet.cancelKey,
-              label: 'Cancel',
-              style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-              onTap: () => unawaited(cancelEdit()),
-            ),
-          ),
-        ),
-        Semantics(
-          header: true,
-          child: Text(
-            current.editTitle ?? 'Edit ${current.name}',
-            key: V3ItemSheet.barTitleKey,
-            textAlign: TextAlign.center,
-            style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-          ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: link(
-              key: V3ItemSheet.saveKey,
-              label: 'Save',
-              style: V3Text.cardTitle.copyWith(
-                color: save == null ? V3Colors.midText : V3Colors.burnt,
+    final cancelStyle = V3Text.cardTitle.copyWith(color: V3Colors.ink);
+    final saveStyle = V3Text.cardTitle.copyWith(
+      color: save == null ? V3Colors.midText : V3Colors.burnt,
+    );
+    // Equal side slots as wide as the wider link keep the title centred; the
+    // title wraps between them at large text sizes instead of overflowing.
+    final scaler = MediaQuery.textScalerOf(context);
+    double width(String label, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final side = math.max(
+      V3Size.minTapTarget,
+      math.max(width('Cancel', cancelStyle), width('Save', saveStyle)) + 1,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final slot = math.min(side, constraints.maxWidth / 3);
+        return Row(
+          children: [
+            SizedBox(
+              width: slot,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: link(
+                  key: V3ItemSheet.cancelKey,
+                  label: 'Cancel',
+                  style: cancelStyle,
+                  onTap: () => unawaited(cancelEdit()),
+                ),
               ),
-              onTap: save == null
-                  ? null
-                  : () {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      form._save?.call();
-                    },
             ),
-          ),
-        ),
-      ],
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  current.editTitle ?? 'Edit ${current.name}',
+                  key: V3ItemSheet.barTitleKey,
+                  textAlign: TextAlign.center,
+                  style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: slot,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: link(
+                  key: V3ItemSheet.saveKey,
+                  label: 'Save',
+                  style: saveStyle,
+                  onTap: save == null
+                      ? null
+                      : () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          form._save?.call();
+                        },
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -503,6 +556,7 @@ class V3ItemSheetState extends State<V3ItemSheet> {
       grabberBottomGap: V3Space.navPadding,
       childHorizontalPadding: 0.0,
       onDismiss: () => unawaited(close()),
+      scrollController: _scroll,
       child: body,
     );
 

@@ -128,10 +128,6 @@ const _deleteLinks = <(String, String)>[
   ),
   ('lib/v3/savings/v3_saving_sheets.dart', 'V3SavingSheet.deleteButtonKey'),
   ('lib/v3/savings/v3_saving_sheets.dart', 'V3GoalSheet.deleteButtonKey'),
-  (
-    'lib/v3/savings/v3_saving_detail_sheet.dart',
-    'V3SavingDetailSheet.deleteButtonKey',
-  ),
   ('lib/v3/accounts/v3_account_sheets.dart', 'V3AccountSheet.deleteButtonKey'),
   ('lib/v3/more/v3_todo_sheets.dart', 'V3TodoItemSheet.deleteKey'),
   ('lib/v3/documents/v3_paper_page.dart', 'V3PaperPage.deleteKey'),

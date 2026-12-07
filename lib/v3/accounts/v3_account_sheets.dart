@@ -14,9 +14,7 @@ import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../income/v3_income_pickers.dart'
-    show
-        V3IncomeActionRow,
-        V3IncomeUnderlineTextField;
+    show V3IncomeActionRow, V3IncomeUnderlineTextField;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -66,10 +64,7 @@ Widget _buildAccountModalBackdrop({
         },
         child: const SizedBox.expand(),
       ),
-      Align(
-        alignment: Alignment.bottomCenter,
-        child: sheet,
-      ),
+      Align(alignment: Alignment.bottomCenter, child: sheet),
     ],
   );
 }
@@ -79,7 +74,8 @@ Widget _buildAccountModalBackdrop({
   String partnerName,
   String viewerUserId,
   String partnerUserId,
-}) _resolveAccountHouseholdContext(WidgetRef ref) {
+})
+_resolveAccountHouseholdContext(WidgetRef ref) {
   final header = ref.watch(v3HomeHeaderProvider);
   final hasPartner =
       ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
@@ -96,10 +92,9 @@ Widget _buildAccountModalBackdrop({
   final viewerUserId =
       header.currentUserId ?? authUser?.id ?? homeCreatorId ?? 'local_user';
   final rawPartnerId = header.partnerUserId ?? partnerProfile.userId;
-  final partnerUserId =
-      (rawPartnerId != null && rawPartnerId.trim().isNotEmpty)
-          ? rawPartnerId.trim()
-          : 'partner_user';
+  final partnerUserId = (rawPartnerId != null && rawPartnerId.trim().isNotEmpty)
+      ? rawPartnerId.trim()
+      : 'partner_user';
 
   return (
     hasPartner: hasPartner,
@@ -305,34 +300,48 @@ Future<bool> openEditAccount(
 ///   link-count rules with Rule 6 confirmation and `3.2 s` Undo toast.
 class V3AccountSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_account_sheet');
-  static const ValueKey<String> titleKey =
-      ValueKey<String>('v3_account_sheet_title');
-  static const ValueKey<String> subtitleKey =
-      ValueKey<String>('v3_account_sheet_subtitle');
-  static const ValueKey<String> editKindCapsKey =
-      ValueKey<String>('v3_account_sheet_edit_kind_caps');
-  static const ValueKey<String> nicknameInputKey =
-      ValueKey<String>('v3_account_nickname_input');
-  static const ValueKey<String> nicknameErrorKey =
-      ValueKey<String>('v3_account_nickname_error');
-  static const ValueKey<String> last4InputKey =
-      ValueKey<String>('v3_account_last4_input');
-  static const ValueKey<String> last4ErrorKey =
-      ValueKey<String>('v3_account_last4_error');
-  static const ValueKey<String> statementDayRowKey =
-      ValueKey<String>('v3_account_statement_day_row');
-  static const ValueKey<String> dueDayRowKey =
-      ValueKey<String>('v3_account_due_day_row');
-  static const ValueKey<String> topUpDayRowKey =
-      ValueKey<String>('v3_account_top_up_day_row');
-  static const ValueKey<String> scheduleNoteKey =
-      ValueKey<String>('v3_account_schedule_note');
-  static const ValueKey<String> saveButtonKey =
-      ValueKey<String>('v3_account_save_button');
-  static const ValueKey<String> stopTrackingButtonKey =
-      ValueKey<String>('v3_account_stop_tracking_button');
-  static const ValueKey<String> deleteButtonKey =
-      ValueKey<String>('v3_account_delete_button');
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'v3_account_sheet_title',
+  );
+  static const ValueKey<String> subtitleKey = ValueKey<String>(
+    'v3_account_sheet_subtitle',
+  );
+  static const ValueKey<String> editKindCapsKey = ValueKey<String>(
+    'v3_account_sheet_edit_kind_caps',
+  );
+  static const ValueKey<String> nicknameInputKey = ValueKey<String>(
+    'v3_account_nickname_input',
+  );
+  static const ValueKey<String> nicknameErrorKey = ValueKey<String>(
+    'v3_account_nickname_error',
+  );
+  static const ValueKey<String> last4InputKey = ValueKey<String>(
+    'v3_account_last4_input',
+  );
+  static const ValueKey<String> last4ErrorKey = ValueKey<String>(
+    'v3_account_last4_error',
+  );
+  static const ValueKey<String> statementDayRowKey = ValueKey<String>(
+    'v3_account_statement_day_row',
+  );
+  static const ValueKey<String> dueDayRowKey = ValueKey<String>(
+    'v3_account_due_day_row',
+  );
+  static const ValueKey<String> topUpDayRowKey = ValueKey<String>(
+    'v3_account_top_up_day_row',
+  );
+  static const ValueKey<String> scheduleNoteKey = ValueKey<String>(
+    'v3_account_schedule_note',
+  );
+  static const ValueKey<String> saveButtonKey = ValueKey<String>(
+    'v3_account_save_button',
+  );
+  static const ValueKey<String> stopTrackingButtonKey = ValueKey<String>(
+    'v3_account_stop_tracking_button',
+  );
+  static const ValueKey<String> deleteButtonKey = ValueKey<String>(
+    'v3_account_delete_button',
+  );
 
   static ValueKey<String> whoseChipKey(V3AccountWhose whose) =>
       ValueKey<String>('v3_account_whose_${whose.name}');
@@ -344,6 +353,11 @@ class V3AccountSheet extends ConsumerStatefulWidget {
   final ValueChanged<V3AccountAddCompletion?>? onAddCompleted;
   final ValueChanged<bool>? onEditCompleted;
 
+  /// V3.14e: Edit card / Edit account inside the card's or account's item
+  /// sheet (change 44): no big title and no bottom Save; the sheet's bar
+  /// saves, and Save, Stop tracking and Delete land through [form].
+  final V3ItemForm? form;
+
   const V3AccountSheet({
     super.key,
     this.initialKind = AccountKind.bank,
@@ -352,6 +366,7 @@ class V3AccountSheet extends ConsumerStatefulWidget {
     this.toastHost,
     this.onAddCompleted,
     this.onEditCompleted,
+    this.form,
   });
 
   bool get isEdit => existingAccount != null;
@@ -452,14 +467,15 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
       _kind = AccountKind.tryFromWire(existing.kind) ?? AccountKind.bank;
       final household = _resolveAccountHouseholdContext(ref);
       final ownerTrimmed = existing.ownerUserId.trim();
-      final isPartner = household.hasPartner &&
+      final isPartner =
+          household.hasPartner &&
           ownerTrimmed.isNotEmpty &&
           (ownerTrimmed == household.partnerUserId ||
               (ownerTrimmed != household.viewerUserId &&
                   ownerTrimmed != 'local_user'));
       _whose = isPartner ? V3AccountWhose.partner : V3AccountWhose.you;
-      _statementDay =
-          (existing.statementDay ?? kDefaultNewCardStatementDay).clamp(0, 31);
+      _statementDay = (existing.statementDay ?? kDefaultNewCardStatementDay)
+          .clamp(0, 31);
       _dueDay = existing.dueDay;
       _topUpDay = existing.topUpDay.clamp(1, 31);
       _nicknameController.text = existing.nickname;
@@ -467,8 +483,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
     } else {
       _kind = widget.initialKind;
       _whose = draft?.whose ?? V3AccountWhose.you;
-      _statementDay =
-          (draft?.statementDay ?? kDefaultNewCardStatementDay).clamp(0, 31);
+      _statementDay = (draft?.statementDay ?? kDefaultNewCardStatementDay)
+          .clamp(0, 31);
       _dueDay = draft?.dueDay;
       _topUpDay = (draft?.topUpDay ?? kDefaultBankTopUpDay).clamp(1, 31);
       _nicknameController.text = draft?.nickname ?? '';
@@ -518,6 +534,25 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
     }
   }
 
+  /// Ends an edit: inside the item sheet a delete closes the sheet (its
+  /// toast shows on the page below) and anything else lands on the view.
+  /// Returns the toast host to use.
+  V3ToastHostState? _finishEdit({bool deleted = false}) {
+    final form = widget.form;
+    if (form != null) {
+      final host = deleted ? form.pageToastHost : form.toastHost;
+      if (deleted) {
+        form.closeSheet();
+      } else {
+        form.saved();
+      }
+      return host;
+    }
+    final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
+    _closeEdit(true);
+    return host;
+  }
+
   void _closeEdit(bool changed) {
     if (widget.onEditCompleted != null) {
       widget.onEditCompleted!(changed);
@@ -533,10 +568,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
       title: 'Statement day',
       initialDay: _statementDay,
       allowLastDay: true,
-      captionBuilder: (day) => formatCardStatementDayPickerCaption(
-        statementDay: day,
-        today: today,
-      ),
+      captionBuilder: (day) =>
+          formatCardStatementDayPickerCaption(statementDay: day, today: today),
     );
     if (!mounted || picked == null || picked.day == null) return;
     setState(() => _statementDay = picked.day!.clamp(0, 31));
@@ -574,10 +607,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
       title: 'Top up reminder',
       initialDay: _topUpDay,
       allowLastDay: false,
-      captionBuilder: (day) => formatBankTopUpDayPickerCaption(
-        topUpDay: day,
-        today: today,
-      ),
+      captionBuilder: (day) =>
+          formatBankTopUpDayPickerCaption(topUpDay: day, today: today),
     );
     if (!mounted || picked == null || picked.day == null) return;
     setState(() => _topUpDay = picked.day!.clamp(1, 31));
@@ -612,12 +643,13 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           nowOverride: now,
         );
         if (!mounted) return;
-        final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
-        _closeEdit(true);
+        final embedded = widget.form != null;
+        final host = _finishEdit();
         showV3AccountToast(
           context: mounted ? context : null,
           toastHost: host,
-          message: kAccountEditedToastMessage,
+          // V3.14e: Save lands on the view with "Saved changes" (44).
+          message: embedded ? 'Saved changes' : kAccountEditedToastMessage,
           onUndo: () => unawaited(result.undo()),
         );
       } else {
@@ -628,7 +660,9 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           ownerUserId: ownerUserId,
           statementDay: _kind == AccountKind.card ? _statementDay : null,
           dueDay: _kind == AccountKind.card ? _dueDay : null,
-          topUpDay: _kind == AccountKind.bank ? _topUpDay : kDefaultBankTopUpDay,
+          topUpDay: _kind == AccountKind.bank
+              ? _topUpDay
+              : kDefaultBankTopUpDay,
           nowOverride: now,
         );
         if (!mounted) return;
@@ -707,8 +741,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           nowOverride: now,
         );
         if (!mounted) return;
-        final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
-        _closeEdit(true);
+        final host = _finishEdit();
         showV3AccountToast(
           context: mounted ? context : null,
           toastHost: host,
@@ -734,8 +767,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         nowOverride: now,
       );
       if (!mounted) return;
-      final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
-      _closeEdit(true);
+      final host = _finishEdit();
       showV3AccountToast(
         context: mounted ? context : null,
         toastHost: host,
@@ -790,8 +822,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
                 nowOverride: now,
               );
         if (!mounted) return;
-        final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
-        _closeEdit(true);
+        final host = _finishEdit();
         showV3AccountToast(
           context: mounted ? context : null,
           toastHost: host,
@@ -818,7 +849,6 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         nowOverride: now,
       );
       if (!mounted) return;
-      final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
 
       if (deleteResult.shouldOfferStopTracking) {
         setState(() => _busy = false);
@@ -829,10 +859,11 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         );
         if (!mounted || !stopInstead) return;
         setState(() => _busy = true);
-        final stopResult =
-            await deleteResult.stopTrackingInstead(nowOverride: now);
+        final stopResult = await deleteResult.stopTrackingInstead(
+          nowOverride: now,
+        );
         if (!mounted) return;
-        _closeEdit(true);
+        final host = _finishEdit();
         showV3AccountToast(
           context: mounted ? context : null,
           toastHost: host,
@@ -842,7 +873,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         return;
       }
 
-      _closeEdit(true);
+      final host = _finishEdit(deleted: true);
       showV3AccountToast(
         context: mounted ? context : null,
         toastHost: host,
@@ -870,10 +901,12 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
       topUpDay: _topUpDay,
     );
 
-    final showNicknameError = validation.nicknameError != null &&
+    final showNicknameError =
+        validation.nicknameError != null &&
         (_submitAttempted ||
             (_nicknameTouched && !_nicknameFocusNode.hasFocus));
-    final showLast4Error = validation.last4Eval.errorText != null &&
+    final showLast4Error =
+        validation.last4Eval.errorText != null &&
         (validation.last4Eval.showImmediately ||
             _submitAttempted ||
             (_last4Touched && !_last4FocusNode.hasFocus));
@@ -913,6 +946,214 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
             },
           );
 
+    final embedded = widget.form;
+    final canSave = !_busy && validation.isValid;
+    void save() =>
+        _handleSave(validation: validation, ownerUserId: ownerUserId, now: now);
+    if (embedded != null) {
+      embedded.isChanged = () => hasUnsavedInput;
+      embedded.setSave(canSave ? save : null);
+    }
+
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (embedded == null) ...[
+          const SizedBox(height: V3Space.xs),
+          Semantics(
+            header: true,
+            child: Text(
+              sheetTitle,
+              key: V3AccountSheet.titleKey,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.xs),
+        ],
+        V3InlineMonoText(
+          key: V3AccountSheet.subtitleKey,
+          text: 'Nickname and last 4 only. Cove never connects to your bank.',
+          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.secondary.copyWith(
+            fontFamily: V3Text.monoFamily,
+            fontWeight: FontWeight.w400,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: V3Colors.graphite,
+          ),
+        ),
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 1. NICKNAME
+        V3IncomeUnderlineTextField(
+          fieldKey: V3AccountSheet.nicknameInputKey,
+          capsLabel: 'NICKNAME',
+          semanticLabel: 'Nickname',
+          hintText: accountNicknameHintForKind(_kind),
+          controller: _nicknameController,
+          focusNode: _nicknameFocusNode,
+          onChanged: (_) => setState(() {
+            if (_nicknameController.text.isNotEmpty) {
+              _nicknameTouched = true;
+            }
+          }),
+        ),
+        if (showNicknameError) ...[
+          const SizedBox(height: V3Space.xs),
+          Text(
+            validation.nicknameError!,
+            key: V3AccountSheet.nicknameErrorKey,
+            style: V3Text.small.copyWith(color: V3Colors.burnt),
+          ),
+        ],
+        const SizedBox(height: V3Space.cardPadding),
+
+        // 2. LAST 4 DIGITS
+        V3AccountLast4Field(
+          fieldKey: V3AccountSheet.last4InputKey,
+          hintText: accountLast4HintForKind(_kind),
+          hasError: showLast4Error,
+          controller: _last4Controller,
+          focusNode: _last4FocusNode,
+          onChanged: (_) => setState(() {
+            if (_last4Controller.text.isNotEmpty) {
+              _last4Touched = true;
+            }
+          }),
+        ),
+        if (showLast4Error) ...[
+          const SizedBox(height: V3Space.xs),
+          V3InlineMonoText(
+            key: V3AccountSheet.last4ErrorKey,
+            text: validation.last4Eval.errorText!,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
+            monoStyle: V3Text.small.copyWith(
+              fontFamily: V3Text.monoFamily,
+              fontWeight: FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: V3Colors.burnt,
+            ),
+          ),
+        ],
+        const SizedBox(height: V3Space.gridGap),
+
+        // 3. WHOSE (`You` / `Ancy`)
+        Text(
+          'WHOSE',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            V3Chip(
+              key: V3AccountSheet.whoseChipKey(V3AccountWhose.you),
+              label: 'You',
+              selected: effectiveWhose == V3AccountWhose.you,
+              onSelected: (_) => setState(() => _whose = V3AccountWhose.you),
+            ),
+            if (household.hasPartner)
+              V3Chip(
+                key: V3AccountSheet.whoseChipKey(V3AccountWhose.partner),
+                label: household.partnerName,
+                selected: effectiveWhose == V3AccountWhose.partner,
+                onSelected: (_) =>
+                    setState(() => _whose = V3AccountWhose.partner),
+              ),
+          ],
+        ),
+        const SizedBox(height: V3Space.xs),
+
+        // 4. Kind-specific schedule rows (`Statement day` + optional `Payment due day`
+        //    for cards; `Top up reminder on` for bank accounts)
+        if (isCard) ...[
+          V3IncomeActionRow(
+            rowKey: V3AccountSheet.statementDayRowKey,
+            label: 'Statement day',
+            valueText: formatAccountEveryMonthDayValue(_statementDay),
+            showTopBorder: true,
+            onTap: () => _openStatementDayPicker(today),
+          ),
+          V3IncomeActionRow(
+            rowKey: V3AccountSheet.dueDayRowKey,
+            label: 'Payment due day',
+            valueText: _dueDay == null
+                ? 'Optional'
+                : formatAccountEveryMonthDayValue(_dueDay!),
+            isPlaceholder: _dueDay == null,
+            showTopBorder: true,
+            onTap: () => _openDueDayPicker(today),
+          ),
+        ] else ...[
+          V3IncomeActionRow(
+            rowKey: V3AccountSheet.topUpDayRowKey,
+            label: 'Top up reminder on',
+            valueText: formatAccountEveryMonthDayValue(_topUpDay),
+            showTopBorder: true,
+            onTap: () => _openTopUpDayPicker(today),
+          ),
+        ],
+        const SizedBox(height: V3Space.xs),
+        V3InlineMonoText(
+          key: V3AccountSheet.scheduleNoteKey,
+          text: scheduleNote,
+          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.small.copyWith(
+            fontFamily: V3Text.monoFamily,
+            fontWeight: FontWeight.w400,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: V3Colors.graphite,
+          ),
+        ),
+        const SizedBox(height: V3Space.md),
+
+        // 5. Primary CTA + Edit stop-tracking / delete actions (inside
+        //    the item sheet the bar's Save replaces the button, 44)
+        if (embedded == null)
+          V3Button.primary(
+            key: V3AccountSheet.saveButtonKey,
+            label: saveLabel,
+            expand: true,
+            onPressed: canSave ? save : null,
+          ),
+        if (widget.isEdit) ...[
+          if (embedded == null) const SizedBox(height: V3Space.sm),
+          V3Button.secondary(
+            key: V3AccountSheet.stopTrackingButtonKey,
+            label: widget.existingAccount!.closedAt != null
+                ? 'Start tracking again'
+                : 'Stop tracking',
+            expand: true,
+            onPressed: _busy
+                ? null
+                : () => _handleStopOrResumeTracking(now: now),
+          ),
+          const SizedBox(height: V3Space.xs),
+          V3DeleteLink(
+            buttonKey: V3AccountSheet.deleteButtonKey,
+            label: deleteLabel,
+            onPressed: _busy ? null : () => _handleDelete(now: now),
+          ),
+        ],
+      ],
+    );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3AccountSheet.sheetKey,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            V3Space.pageMargin,
+            0,
+            V3Space.pageMargin,
+            V3Space.pageMargin,
+          ),
+          child: column,
+        ),
+      );
+    }
+
     return V3AccountSheetShell(
       key: V3AccountSheet.sheetKey,
       kind: _kind,
@@ -925,190 +1166,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           _closeAdd(null);
         }
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: V3Space.xs),
-          Semantics(
-            header: true,
-            child: Text(
-              sheetTitle,
-              key: V3AccountSheet.titleKey,
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            key: V3AccountSheet.subtitleKey,
-            text: 'Nickname and last 4 only. Cove never connects to your bank.',
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 1. NICKNAME
-          V3IncomeUnderlineTextField(
-            fieldKey: V3AccountSheet.nicknameInputKey,
-            capsLabel: 'NICKNAME',
-            semanticLabel: 'Nickname',
-            hintText: accountNicknameHintForKind(_kind),
-            controller: _nicknameController,
-            focusNode: _nicknameFocusNode,
-            onChanged: (_) => setState(() {
-              if (_nicknameController.text.isNotEmpty) {
-                _nicknameTouched = true;
-              }
-            }),
-          ),
-          if (showNicknameError) ...[
-            const SizedBox(height: V3Space.xs),
-            Text(
-              validation.nicknameError!,
-              key: V3AccountSheet.nicknameErrorKey,
-              style: V3Text.small.copyWith(color: V3Colors.burnt),
-            ),
-          ],
-          const SizedBox(height: V3Space.cardPadding),
-
-          // 2. LAST 4 DIGITS
-          V3AccountLast4Field(
-            fieldKey: V3AccountSheet.last4InputKey,
-            hintText: accountLast4HintForKind(_kind),
-            hasError: showLast4Error,
-            controller: _last4Controller,
-            focusNode: _last4FocusNode,
-            onChanged: (_) => setState(() {
-              if (_last4Controller.text.isNotEmpty) {
-                _last4Touched = true;
-              }
-            }),
-          ),
-          if (showLast4Error) ...[
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3AccountSheet.last4ErrorKey,
-              text: validation.last4Eval.errorText!,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.burnt),
-              monoStyle: V3Text.small.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: V3Colors.burnt,
-              ),
-            ),
-          ],
-          const SizedBox(height: V3Space.gridGap),
-
-          // 3. WHOSE (`You` / `Ancy`)
-          Text(
-            'WHOSE',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              V3Chip(
-                key: V3AccountSheet.whoseChipKey(V3AccountWhose.you),
-                label: 'You',
-                selected: effectiveWhose == V3AccountWhose.you,
-                onSelected: (_) => setState(() => _whose = V3AccountWhose.you),
-              ),
-              if (household.hasPartner)
-                V3Chip(
-                  key: V3AccountSheet.whoseChipKey(V3AccountWhose.partner),
-                  label: household.partnerName,
-                  selected: effectiveWhose == V3AccountWhose.partner,
-                  onSelected: (_) =>
-                      setState(() => _whose = V3AccountWhose.partner),
-                ),
-            ],
-          ),
-          const SizedBox(height: V3Space.xs),
-
-          // 4. Kind-specific schedule rows (`Statement day` + optional `Payment due day`
-          //    for cards; `Top up reminder on` for bank accounts)
-          if (isCard) ...[
-            V3IncomeActionRow(
-              rowKey: V3AccountSheet.statementDayRowKey,
-              label: 'Statement day',
-              valueText: formatAccountEveryMonthDayValue(_statementDay),
-              showTopBorder: true,
-              onTap: () => _openStatementDayPicker(today),
-            ),
-            V3IncomeActionRow(
-              rowKey: V3AccountSheet.dueDayRowKey,
-              label: 'Payment due day',
-              valueText: _dueDay == null
-                  ? 'Optional'
-                  : formatAccountEveryMonthDayValue(_dueDay!),
-              isPlaceholder: _dueDay == null,
-              showTopBorder: true,
-              onTap: () => _openDueDayPicker(today),
-            ),
-          ] else ...[
-            V3IncomeActionRow(
-              rowKey: V3AccountSheet.topUpDayRowKey,
-              label: 'Top up reminder on',
-              valueText: formatAccountEveryMonthDayValue(_topUpDay),
-              showTopBorder: true,
-              onTap: () => _openTopUpDayPicker(today),
-            ),
-          ],
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            key: V3AccountSheet.scheduleNoteKey,
-            text: scheduleNote,
-            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.small.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.md),
-
-          // 5. Primary CTA + Edit stop-tracking / delete actions
-          V3Button.primary(
-            key: V3AccountSheet.saveButtonKey,
-            label: saveLabel,
-            expand: true,
-            onPressed: (!_busy && validation.isValid)
-                ? () => _handleSave(
-                      validation: validation,
-                      ownerUserId: ownerUserId,
-                      now: now,
-                    )
-                : null,
-          ),
-          if (widget.isEdit) ...[
-            const SizedBox(height: V3Space.sm),
-            V3Button.secondary(
-              key: V3AccountSheet.stopTrackingButtonKey,
-              label: widget.existingAccount!.closedAt != null
-                  ? 'Start tracking again'
-                  : 'Stop tracking',
-              expand: true,
-              onPressed:
-                  _busy ? null : () => _handleStopOrResumeTracking(now: now),
-            ),
-            const SizedBox(height: V3Space.xs),
-            V3DeleteLink(
-              buttonKey: V3AccountSheet.deleteButtonKey,
-              label: deleteLabel,
-              onPressed: _busy ? null : () => _handleDelete(now: now),
-            ),
-          ],
-        ],
-      ),
+      child: column,
     );
   }
 }

@@ -1,9 +1,11 @@
-// V3.10e: the SIP / saving detail sheet (no frame; flagged) at 320, 393 and
+// V3.10e, V3.14e: the SIP / saving detail as a short item sheet (no frame;
+// flagged) at 320, 393 and
 // 840 wide, 1x and 2x text.
 import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,23 +19,17 @@ const List<Size> _kWidths = <Size>[
   Size(840, 900),
 ];
 
-Widget _host(Widget sheet) {
-  return Scaffold(
-    backgroundColor: V3Colors.bg,
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: V3Colors.scrim),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Builder(
-            builder: (context) => ConstrainedBox(
-              constraints: CoveMaxWidth.constraintsFor(context),
-              child: sheet,
-            ),
-          ),
+/// V3.14e: the detail is a short item sheet (pencil and close on top).
+Widget _host(String id, String name) {
+  return V3ToastHost(
+    child: Builder(
+      builder: (context) => ConstrainedBox(
+        constraints: CoveMaxWidth.constraintsFor(context),
+        child: V3ItemSheetPreview(
+          background: const ColoredBox(color: V3Colors.bg),
+          page: V3SavingItem.pageById(id, name: name),
         ),
-      ],
+      ),
     ),
   );
 }
@@ -50,13 +46,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_saving_detail_sip',
-      _host(
-        V3SavingDetailSheet(
-          id: V3SavingsFixture.goaSipId,
-          onEdit: () {},
-          onClose: () {},
-        ),
-      ),
+      _host(V3SavingsFixture.goaSipId, 'Goa trip'),
       widths: _kWidths,
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
@@ -68,13 +58,7 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_saving_detail_one_time',
-      _host(
-        V3SavingDetailSheet(
-          id: 'ot_gift_2026_04_10',
-          onEdit: () {},
-          onClose: () {},
-        ),
-      ),
+      _host('ot_gift_2026_04_10', 'Amma & Appa’s gift'),
       widths: _kWidths,
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),

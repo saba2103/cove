@@ -358,13 +358,16 @@ Future<void> _tapVisible(WidgetTester tester, Finder target) async {
   await tester.tap(target);
 }
 
-/// Taps [row], expects the detail with Edit (and Delete when [deletable]),
-/// then closes the detail.
+/// Taps [row], expects the read-only detail with its pencil (V3.14e), opens
+/// the form to find Delete at its end when [deletable], cancels, then closes
+/// the detail ([inSheet]: it swapped in place, so ‹ back goes to the first
+/// view).
 Future<void> _expectDetailFrom(
   WidgetTester tester,
   Finder row, {
   required String caps,
   bool deletable = true,
+  bool inSheet = false,
 }) async {
   await _tapRow(tester, row);
   expect(find.byKey(V3SavingDetailSheet.sheetKey), findsOneWidget);
@@ -376,16 +379,28 @@ Future<void> _expectDetailFrom(
     findsOneWidget,
   );
   expect(find.byKey(V3SavingDetailSheet.editButtonKey), findsOneWidget);
+  // Change 34: the view carries no Delete; it is at the end of the form.
+  expect(find.byKey(V3SavingSheet.deleteButtonKey), findsNothing);
+  await tester.tap(find.byKey(V3SavingDetailSheet.editButtonKey));
+  await tester.pumpAndSettle();
   expect(
-    find.byKey(V3SavingDetailSheet.deleteButtonKey),
+    find.byKey(V3SavingSheet.deleteButtonKey),
     deletable ? findsOneWidget : findsNothing,
   );
-  final nav = Navigator.of(
-    tester.element(find.byKey(V3SavingDetailSheet.sheetKey)),
+  await tester.tap(find.byKey(V3ItemSheet.cancelKey));
+  await tester.pumpAndSettle();
+  expect(find.byKey(V3SavingDetailSheet.sheetKey), findsOneWidget);
+  await tester.tap(
+    find.byKey(inSheet ? V3ItemSheet.backKey : V3ItemSheet.closeKey),
   );
-  nav.pop();
   await tester.pumpAndSettle();
   expect(find.byKey(V3SavingDetailSheet.sheetKey), findsNothing);
+}
+
+/// Closes the item sheet on top (its top row scrolls with the sheet).
+Future<void> _closeSheet(WidgetTester tester) async {
+  await _tapVisible(tester, find.byKey(V3ItemSheet.closeKey));
+  await tester.pumpAndSettle();
 }
 
 /// Adds a SIP (auto-debit from Bank ··7781, feeding Goa trip) and a one-time
@@ -520,55 +535,51 @@ void main() {
         );
         await _popPage(tester, hostContext);
 
-        // 2. Kind pages: Mutual funds lists the SIP, Fixed deposit the saving.
-        unawaited(V3SavingKindPage.push(hostContext,
-            kindKey: 'mutual_funds', hasBottomNav: false));
+        // 2. Holdings (V3.14e sheets): Mutual funds lists the SIP, Fixed
+        //    deposit the saving; each opens in place with ‹ back.
+        unawaited(V3HoldingItem.open(hostContext, 'mutual_funds'));
         await _flushDbStreams(tester);
         await _expectDetailFrom(
           tester,
           _byKeyPrefix('v3_kind_coming_up_${ids.sipId}_'),
           caps: 'SIP',
+          inSheet: true,
         );
-        await _popPage(tester, hostContext);
-        unawaited(V3SavingKindPage.push(hostContext,
-            kindKey: 'fixed_deposit', hasBottomNav: false));
+        await _closeSheet(tester);
+        unawaited(V3HoldingItem.open(hostContext, 'fixed_deposit'));
         await _flushDbStreams(tester);
         await _expectDetailFrom(
           tester,
-          find.byKey(V3SavingKindPage.historyRowKey(ids.oneTimeId)),
+          find.byKey(V3HoldingView.historyRowKey(ids.oneTimeId)),
           caps: 'ONE-TIME',
+          inSheet: true,
         );
-        await _popPage(tester, hostContext);
+        await _closeSheet(tester);
 
-        // 3. Goal page: the one-time row opens its detail; the SIP's
-        //    Details rows open Edit SIP, which now has Delete.
-        unawaited(V3GoalPage.push(hostContext,
-            goalId: 'goal_goa', hasBottomNav: false));
+        // 3. Goal sheet: the one-time row opens its detail in place; the
+        //    Details rows are read only (change 27).
+        unawaited(V3GoalItem.open(hostContext, 'goal_goa'));
         await _flushDbStreams(tester);
         await _expectDetailFrom(
           tester,
-          find.byKey(V3GoalPage.entryRowKey(ids.oneTimeId)),
+          find.byKey(V3GoalView.entryRowKey(ids.oneTimeId)),
           caps: 'ONE-TIME',
+          inSheet: true,
         );
-        await _tapRow(tester, find.byKey(V3GoalPage.detailRowKey('Category')));
-        expect(find.text('Edit SIP'), findsOneWidget);
-        await _scrollSheetTo(tester, find.byKey(V3SavingSheet.deleteButtonKey));
-        expect(find.byKey(V3SavingSheet.deleteButtonKey), findsOneWidget);
-        Navigator.of(tester.element(find.byKey(V3SavingSheet.deleteButtonKey)))
-            .pop(false);
-        await tester.pumpAndSettle();
-        await _popPage(tester, hostContext);
+        await _tapRow(tester, find.byKey(V3GoalView.detailRowKey('Category')));
+        expect(find.byKey(V3SavingSheet.sheetKey), findsNothing);
+        await _closeSheet(tester);
 
-        // 4. Bank page: the SIP's auto-debit row.
-        unawaited(V3BankAccountPage.push(hostContext,
-            accountId: 'bank_7781', hasBottomNav: false));
+        // 4. Bank sheet: the SIP's auto-debit row opens in place.
+        unawaited(V3AccountItem.open(hostContext, 'bank_7781'));
         await _flushDbStreams(tester);
         await _expectDetailFrom(
           tester,
-          find.byKey(V3BankAccountPage.autoDebitRowKey(ids.sipId)),
+          find.byKey(V3BankAccountView.autoDebitRowKey(ids.sipId)),
           caps: 'SIP',
+          inSheet: true,
         );
-        await _popPage(tester, hostContext);
+        await _closeSheet(tester);
       });
     });
   });
@@ -638,17 +649,17 @@ void main() {
         expect(bankSipPaise(), 1000000);
 
         // Amount through the UI: detail -> Edit -> Save changes.
-        unawaited(openSavingDetail(hostContext, ids.sipId,
-            toastHost: toastKey.currentState));
+        unawaited(openSavingDetail(hostContext, ids.sipId));
         await _flushDbStreams(tester);
         await _tapVisible(tester, find.byKey(V3SavingDetailSheet.editButtonKey));
         await _flushDbStreams(tester);
         expect(find.text('Edit SIP'), findsOneWidget);
         await tester.enterText(find.byKey(V3SavingSheet.amountInputKey), '12000');
         await tester.pumpAndSettle();
-        await _scrollSheetTo(tester, find.byKey(V3SavingSheet.saveButtonKey));
-        await _tapAndFlush(tester, find.byKey(V3SavingSheet.saveButtonKey));
-        expect(find.text('Changes saved'), findsOneWidget);
+        await _tapAndFlush(tester, find.byKey(V3ItemSheet.saveKey));
+        expect(find.text('Saved changes'), findsOneWidget);
+        expect(find.byKey(V3SavingDetailSheet.sheetKey), findsOneWidget);
+        await _closeSheet(tester);
         expect(env.container.read(v3SavingSipByIdProvider(ids.sipId))!.amount,
             12000);
         expect(bankSipPaise(), 1200000);
@@ -664,16 +675,14 @@ void main() {
         // The one-time amount reaches the portfolio and the goal.
         final before = env.container.read(v3PortfolioSummaryProvider).putInPaise;
         final goalBefore = _goalPutInPaise(env);
-        unawaited(openSavingDetail(hostContext, ids.oneTimeId,
-            toastHost: toastKey.currentState));
+        unawaited(openSavingDetail(hostContext, ids.oneTimeId));
         await _flushDbStreams(tester);
         await _tapVisible(tester, find.byKey(V3SavingDetailSheet.editButtonKey));
         await _flushDbStreams(tester);
-        expect(find.text('Edit saving'), findsOneWidget);
+        expect(find.text('Edit one-time saving'), findsOneWidget);
         await tester.enterText(find.byKey(V3SavingSheet.amountInputKey), '30000');
         await tester.pumpAndSettle();
-        await _scrollSheetTo(tester, find.byKey(V3SavingSheet.saveButtonKey));
-        await _tapAndFlush(tester, find.byKey(V3SavingSheet.saveButtonKey));
+        await _tapAndFlush(tester, find.byKey(V3ItemSheet.saveKey));
         expect(env.container.read(v3PortfolioSummaryProvider).putInPaise,
             before + 500000);
         expect(_goalPutInPaise(env), goalBefore + 500000);
@@ -705,11 +714,12 @@ void main() {
         final portfolio = env.container.read(v3PortfolioSummaryProvider).putInPaise;
         final goal = _goalPutInPaise(env);
 
-        // One-time: Delete -> confirm -> toast -> Undo.
-        unawaited(openSavingDetail(hostContext, ids.oneTimeId,
-            toastHost: toastKey.currentState));
+        // One-time: pencil -> Delete -> confirm -> toast -> Undo.
+        unawaited(openSavingDetail(hostContext, ids.oneTimeId));
         await _flushDbStreams(tester);
-        await _tapVisible(tester, find.byKey(V3SavingDetailSheet.deleteButtonKey));
+        await _tapVisible(tester, find.byKey(V3SavingDetailSheet.editButtonKey));
+        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.byKey(V3SavingSheet.deleteButtonKey));
         await tester.pumpAndSettle();
         expect(find.text('DELETE THIS SAVING?'), findsOneWidget);
         await _tapAndFlush(tester, find.byKey(V3DeleteSavingConfirmSheet.confirmButtonKey));
@@ -723,10 +733,11 @@ void main() {
             portfolio);
 
         // Keep it closes the confirm and deletes nothing.
-        unawaited(openSavingDetail(hostContext, ids.sipId,
-            toastHost: toastKey.currentState));
+        unawaited(openSavingDetail(hostContext, ids.sipId));
         await _flushDbStreams(tester);
-        await _tapVisible(tester, find.byKey(V3SavingDetailSheet.deleteButtonKey));
+        await _tapVisible(tester, find.byKey(V3SavingDetailSheet.editButtonKey));
+        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.byKey(V3SavingSheet.deleteButtonKey));
         await tester.pumpAndSettle();
         expect(find.byType(V3ConfirmPopup), findsOneWidget);
         expect(find.text('DELETE THIS SIP?'), findsOneWidget);
@@ -737,7 +748,7 @@ void main() {
         expect(env.container.read(v3SavingSipByIdProvider(ids.sipId)), isNotNull);
 
         // SIP with a put-in, feeding Goa trip: Delete.
-        await _tapVisible(tester, find.byKey(V3SavingDetailSheet.deleteButtonKey));
+        await _tapVisible(tester, find.byKey(V3SavingSheet.deleteButtonKey));
         await tester.pumpAndSettle();
         await _tapAndFlush(tester, find.byKey(V3DeleteSavingConfirmSheet.confirmButtonKey));
         expect(find.text('SIP deleted'), findsOneWidget);
@@ -797,19 +808,33 @@ void main() {
         final title = tester.getRect(find.text('Goa trip').first);
         final amountRow = tester.getRect(
             find.byKey(V3SavingDetailSheet.rowKey('Amount')));
+        final edit = tester.getRect(find.byKey(V3SavingDetailSheet.editButtonKey));
+        expect(edit.top, lessThan(title.top));
+        expect(title.top, lessThan(amountRow.top));
+        expect(edit.height, greaterThanOrEqualTo(44));
+        // The form at 200%: Delete is reachable at its end.
+        await tester.tap(find.byKey(V3SavingDetailSheet.editButtonKey));
+        await tester.pumpAndSettle();
         await Scrollable.ensureVisible(
-          tester.element(find.byKey(V3SavingDetailSheet.deleteButtonKey)),
+          tester.element(find.byKey(V3SavingSheet.deleteButtonKey)),
           duration: Duration.zero,
         );
         await tester.pumpAndSettle();
-        final edit = tester.getRect(find.byKey(V3SavingDetailSheet.editButtonKey));
-        final delete =
-            tester.getRect(find.byKey(V3SavingDetailSheet.deleteButtonKey));
-        expect(title.top, lessThan(amountRow.top));
-        expect(edit.top, lessThan(delete.top));
-        expect(edit.height, greaterThanOrEqualTo(44));
+        expect(tester.takeException(), isNull);
+        await _tapVisible(tester, find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
+        await Scrollable.ensureVisible(
+          tester.element(find.byKey(V3SavingDetailSheet.rowKey('Amount'))),
+          duration: Duration.zero,
+        );
+        await tester.pumpAndSettle();
         expect(
-          tester.getSemantics(find.byKey(V3SavingDetailSheet.rowKey('Amount'))),
+          tester.getSemantics(find
+              .descendant(
+                of: find.byKey(V3SavingDetailSheet.rowKey('Amount')),
+                matching: find.byType(Semantics),
+              )
+              .first),
           isSemantics(label: 'Amount, ₹7,500'),
         );
         expect(tester.takeException(), isNull);

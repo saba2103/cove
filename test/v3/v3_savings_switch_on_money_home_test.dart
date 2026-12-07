@@ -259,9 +259,9 @@ void main() {
         await tester.ensureVisible(find.byKey(V3GoalWidget.cardKey));
         await tester.tap(find.byKey(V3GoalWidget.nameKey));
         await tester.pumpAndSettle();
-        expect(find.byType(V3GoalPage), findsOneWidget);
+        expect(find.byType(V3GoalView), findsOneWidget);
         expect(
-          tester.widget<V3GoalPage>(find.byType(V3GoalPage)).goalId,
+          tester.widget<V3GoalView>(find.byType(V3GoalView)).goalId,
           V3SavingsFixture.emergencyGoalId,
         );
       });

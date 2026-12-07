@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import '../v3/saving_sheet_harness.dart';
 
 Map<String, num> _stats(List<double> samples) {
   final sorted = List<double>.from(samples)..sort();
@@ -347,10 +348,7 @@ void main() {
         final bench = _Bench(tester);
         final coldMs = await bench.start(
           heavy,
-          const V3SavingKindPage(
-            kindKey: 'mutual_funds',
-            isDebugBuildOverride: true,
-          ),
+          holdingSheetHost('mutual_funds', name: 'Mutual funds'),
         );
         _summary['kind_page_300_entries_cold_mount_ms'] =
             double.parse(coldMs.toStringAsFixed(2));

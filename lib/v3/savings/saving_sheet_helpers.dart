@@ -366,6 +366,9 @@ String formatSavingSavedToastMessage({
 
 const String kGoalSavedToastMessage = 'Goal saved';
 const String kGoalEditedToastMessage = 'Changes saved';
+
+/// V3.14e: Save in an item sheet's form lands on the view with this (44).
+const String kSavedChangesToastMessage = 'Saved changes';
 const String kSipStoppedToastMessage = 'SIP stopped';
 const String kSipDeletedToastMessage = 'SIP deleted';
 const String kSavingDeletedToastMessage = 'Saving deleted';

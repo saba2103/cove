@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show WidgetTester, find;
 
 import 'a11y_harness.dart';
+import '../v3/saving_sheet_harness.dart';
 
 A11ySurface _v3SavingSurface({
   required String id,
@@ -222,53 +223,56 @@ List<A11ySurface> buildV3Phase6ScreenA11ySurfaces() {
     ),
     screen(
       id: 'v3_goal_page_on_track',
-      title: 'V3GoalPage (Amma & Appa’s gift · on track)',
+      title: 'V3GoalView sheet (Amma & Appa’s gift · on track)',
       fixture: today,
-      build: () => const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
+      build: () => goalSheetHost(V3SavingsFixture.giftGoalId),
     ),
     screen(
       id: 'v3_goal_page_on_track_bottom',
-      title: 'V3GoalPage (on track · month by month and details)',
+      title: 'V3GoalView sheet (on track · month by month and details)',
       fixture: today,
-      build: () => const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
-      afterPump: v3A11yScrollTo(1.0),
+      build: () => goalSheetHost(V3SavingsFixture.giftGoalId),
+      // V3.14e: in the sheet the very end leaves the tick link 4dp under the
+      // sheet's top edge, which the tap target guideline reads as a 4dp
+      // target; 0.9 shows Month by month and Details whole.
+      afterPump: v3A11yScrollTo(0.9),
     ),
     screen(
       id: 'v3_goal_page_missed',
-      title: 'V3GoalPage (missed a month · 1 behind)',
+      title: 'V3GoalView sheet (missed a month · 1 behind)',
       fixture: missed,
-      build: () => const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
+      build: () => goalSheetHost(V3SavingsFixture.giftGoalId),
     ),
     screen(
       id: 'v3_goal_page_reached',
-      title: 'V3GoalPage (reached · Mark it used)',
+      title: 'V3GoalView sheet (reached · Mark it used)',
       fixture: reached,
-      build: () => const V3GoalPage(goalId: V3SavingsFixture.giftGoalId),
+      build: () => goalSheetHost(V3SavingsFixture.giftGoalId),
     ),
     screen(
       id: 'v3_goal_page_emergency_fund',
-      title: 'V3GoalPage (Emergency fund · sized for you)',
+      title: 'V3GoalView sheet (Emergency fund · sized for you)',
       fixture: today,
-      build: () => const V3GoalPage(goalId: V3SavingsFixture.emergencyGoalId),
+      build: () => goalSheetHost(V3SavingsFixture.emergencyGoalId),
     ),
     screen(
       id: 'v3_saving_kind_page_mutual_funds',
-      title: 'V3SavingKindPage (Mutual funds · typed values)',
+      title: 'V3HoldingView sheet (Mutual funds · typed values)',
       fixture: today,
-      build: () => const V3SavingKindPage(kindKey: 'mutual_funds'),
+      build: () => holdingSheetHost('mutual_funds', name: 'Mutual funds'),
     ),
     screen(
       id: 'v3_saving_kind_page_mutual_funds_bottom',
-      title: 'V3SavingKindPage (Mutual funds · coming up and history)',
+      title: 'V3HoldingView sheet (Mutual funds · coming up and history)',
       fixture: today,
-      build: () => const V3SavingKindPage(kindKey: 'mutual_funds'),
+      build: () => holdingSheetHost('mutual_funds', name: 'Mutual funds'),
       afterPump: v3A11yScrollTo(1.0),
     ),
     screen(
       id: 'v3_saving_kind_page_ppf',
-      title: 'V3SavingKindPage (PPF · worked out from the rate)',
+      title: 'V3HoldingView sheet (PPF · worked out from the rate)',
       fixture: today,
-      build: () => const V3SavingKindPage(kindKey: 'ppf'),
+      build: () => holdingSheetHost('ppf', name: 'PPF'),
     ),
     screen(
       id: 'v3_saving_celebration_goal_reached',

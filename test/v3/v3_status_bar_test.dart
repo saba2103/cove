@@ -49,6 +49,21 @@ const Set<String> kItemSheetSurfaceIds = {
   'v3_loan_page_wedding_missed',
   'v3_loan_page_iphone_linked_card',
   'v3_loan_page_personal_linked_bank',
+  // V3.14e: goals, holdings, cards and accounts are tall item sheets.
+  'v3_goal_page_on_track',
+  'v3_goal_page_on_track_bottom',
+  'v3_goal_page_missed',
+  'v3_goal_page_reached',
+  'v3_goal_page_emergency_fund',
+  'v3_saving_kind_page_mutual_funds',
+  'v3_saving_kind_page_mutual_funds_bottom',
+  'v3_saving_kind_page_ppf',
+  'v3_card_page_statement_in',
+  'v3_card_page_checked',
+  'v3_card_page_nothing_yet',
+  'v3_card_page_stopped',
+  'v3_bank_account_page',
+  'v3_bank_account_page_stopped',
 };
 
 /// The pages of the scrolled goldens.

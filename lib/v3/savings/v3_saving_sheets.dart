@@ -423,6 +423,18 @@ Future<String?> openNewSavingKind(
   );
 }
 
+/// V3.14e: a savings form inside an item sheet (no shell): the page margin on
+/// the sides and below, as the loan's Edit form (V3.14d).
+Widget v3EmbeddedFormPadding(Widget child) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        V3Space.pageMargin,
+        0,
+        V3Space.pageMargin,
+        V3Space.pageMargin,
+      ),
+      child: child,
+    );
+
 // =============================================================================
 // 1. NEW SIP / ONE-TIME SAVING / EDIT SAVING SHEET (`V3.6c` items 1, 3, 4)
 // =============================================================================
@@ -532,8 +544,12 @@ class V3SavingSheet extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onAddCompleted;
   final ValueChanged<bool>? onEditCompleted;
 
+  /// V3.14e: Edit SIP / Edit one-time saving inside the item sheet (44).
+  final V3ItemForm? form;
+
   const V3SavingSheet({
     super.key,
+    this.form,
     this.initialTab = V3SavingTab.sip,
     this.existingSip,
     this.existingEntry,
@@ -883,6 +899,11 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
   }
 
   void _closeEdit(bool changed) {
+    final form = widget.form;
+    if (form != null) {
+      form.saved();
+      return;
+    }
     if (widget.onEditCompleted != null) {
       widget.onEditCompleted!(changed);
     } else if (Navigator.of(context).canPop()) {
@@ -1260,14 +1281,17 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
         }
 
         if (!mounted) return;
+        final form = widget.form;
         _closeEdit(true);
         showV3SavingToast(
           context: mounted ? context : null,
-          toastHost: host,
-          message: formatSavingSavedToastMessage(
-            tab: V3SavingTab.sip,
-            isEdit: true,
-          ),
+          toastHost: form?.toastHost ?? host,
+          message: form != null
+              ? kSavedChangesToastMessage
+              : formatSavingSavedToastMessage(
+                  tab: V3SavingTab.sip,
+                  isEdit: true,
+                ),
           onUndo: () => unawaited(() async {
             if (worthRes != null) {
               await worthRes.undo();
@@ -1330,14 +1354,17 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               );
 
         if (!mounted) return;
+        final form = widget.form;
         _closeEdit(true);
         showV3SavingToast(
           context: mounted ? context : null,
-          toastHost: host,
-          message: formatSavingSavedToastMessage(
-            tab: V3SavingTab.oneTime,
-            isEdit: true,
-          ),
+          toastHost: form?.toastHost ?? host,
+          message: form != null
+              ? kSavedChangesToastMessage
+              : formatSavingSavedToastMessage(
+                  tab: V3SavingTab.oneTime,
+                  isEdit: true,
+                ),
           onUndo: () => unawaited(() async {
             await reached?.undo();
             if (worthRes != null) {
@@ -1458,9 +1485,17 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
         sip: widget.existingSip,
         entry: widget.existingEntry,
         now: now,
-        toastHost: widget.toastHost ?? V3ToastHost.maybeOf(context),
+        toastHost: widget.form?.pageToastHost ??
+            widget.toastHost ??
+            V3ToastHost.maybeOf(context),
         onDeleted: () {
-          if (mounted) _closeEdit(true);
+          if (!mounted) return;
+          final form = widget.form;
+          if (form != null) {
+            form.closeSheet();
+          } else {
+            _closeEdit(true);
+          }
         },
       );
     } finally {
@@ -1542,44 +1577,41 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final chipRunSpacing = textScale > 1.2 ? V3Space.navPadding : 0.0;
 
-    return V3SavingSheetShell(
-      key: V3SavingSheet.sheetKey,
-      // ARTWORK MISSING: 486:25574, the SIP header's envelope is not
-      // on the illustration sheet, so SIP keeps the repeat line icon.
-      iconKey: isSip ? V3IconKey.repeat : V3IconKey.savings,
-      art: isSip
-          ? null
-          : const V3Illustration(V3Art.savings, size: V3Size.addHeaderArt),
-      onBack: widget.onBack,
-      topTrailing: widget.isEdit
-          ? _buildEditTopCaps()
-          : V3SavingTabSwitch(
-              selected: _tab,
-              onChanged: (nextTab) {
-                if (_tab == nextTab) return;
-                FocusManager.instance.primaryFocus?.unfocus();
-                setState(() => _tab = nextTab);
-              },
-            ),
-      hasUnsavedInput: _hasUnsavedInput,
-      onCloseConfirmed: () =>
-          widget.isEdit ? _closeEdit(false) : _closeAdd(null),
-      child: Column(
+    final embedded = widget.form;
+    void save() => _handleSave(
+          validation: validation,
+          now: now,
+          today: today,
+          hasPartner: household.hasPartner,
+        );
+    if (embedded != null) {
+      embedded.isChanged = () => _hasUnsavedInput;
+      embedded.setSave(_busy ? null : save);
+    }
+
+    final column = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: V3Space.xs),
-          Semantics(
-            header: true,
-            child: Text(
-              sheetTitle,
-              key: V3SavingSheet.titleKey,
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+          if (embedded == null) ...[
+            const SizedBox(height: V3Space.xs),
+            Semantics(
+              header: true,
+              child: Text(
+                sheetTitle,
+                key: V3SavingSheet.titleKey,
+                style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+              ),
             ),
-          ),
-          const SizedBox(height: V3Space.sheetTopPadding),
+            const SizedBox(height: V3Space.sheetTopPadding),
+          ],
           Text(
-            sheetSubtitle,
+            // Figma 692:32904 / 692:32984: the line under the bar.
+            embedded == null
+                ? sheetSubtitle
+                : (isSip
+                    ? 'Changes count from the next instalment.'
+                    : 'Changes this one saving only.'),
             key: V3SavingSheet.subtitleKey,
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
@@ -1989,19 +2021,13 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             ],
           ],
           const SizedBox(height: V3Space.lg),
-          V3Button.primary(
-            key: V3SavingSheet.saveButtonKey,
-            label: saveLabel,
-            expand: true,
-            onPressed: _busy
-                ? null
-                : () => _handleSave(
-                      validation: validation,
-                      now: now,
-                      today: today,
-                      hasPartner: household.hasPartner,
-                    ),
-          ),
+          if (embedded == null)
+            V3Button.primary(
+              key: V3SavingSheet.saveButtonKey,
+              label: saveLabel,
+              expand: true,
+              onPressed: _busy ? null : save,
+            ),
           if (widget.existingSip != null && widget.existingSip!.isActive) ...[
             const SizedBox(height: V3Space.md),
             DecoratedBox(
@@ -2030,7 +2056,38 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             ),
           ],
         ],
-      ),
+      );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3SavingSheet.sheetKey,
+        child: v3EmbeddedFormPadding(column),
+      );
+    }
+
+    return V3SavingSheetShell(
+      key: V3SavingSheet.sheetKey,
+      // ARTWORK MISSING: 486:25574, the SIP header's envelope is not
+      // on the illustration sheet, so SIP keeps the repeat line icon.
+      iconKey: isSip ? V3IconKey.repeat : V3IconKey.savings,
+      art: isSip
+          ? null
+          : const V3Illustration(V3Art.savings, size: V3Size.addHeaderArt),
+      onBack: widget.onBack,
+      topTrailing: widget.isEdit
+          ? _buildEditTopCaps()
+          : V3SavingTabSwitch(
+              selected: _tab,
+              onChanged: (nextTab) {
+                if (_tab == nextTab) return;
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _tab = nextTab);
+              },
+            ),
+      hasUnsavedInput: _hasUnsavedInput,
+      onCloseConfirmed: () =>
+          widget.isEdit ? _closeEdit(false) : _closeAdd(null),
+      child: column,
     );
   }
 }
@@ -2112,8 +2169,13 @@ class V3GoalSheet extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onAddCompleted;
   final ValueChanged<bool>? onEditCompleted;
 
+  /// V3.14e: Edit goal inside the goal's item sheet (change 44): no big
+  /// title and no bottom Save; the sheet's bar saves.
+  final V3ItemForm? form;
+
   const V3GoalSheet({
     super.key,
+    this.form,
     this.existingGoal,
     this.initialDraft,
     this.showSipFollowUp = true,
@@ -2296,6 +2358,12 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
   }
 
   void _closeEdit(bool changed) {
+    final form = widget.form;
+    if (form != null) {
+      // V3.14e: Save, Stop and Close land on the view (44).
+      form.saved();
+      return;
+    }
     if (widget.onEditCompleted != null) {
       widget.onEditCompleted!(changed);
     } else if (Navigator.of(context).canPop()) {
@@ -2452,11 +2520,14 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
           nowOverride: now,
         );
         if (!mounted) return;
+        final form = widget.form;
         _closeEdit(true);
         showV3SavingToast(
           context: mounted ? context : null,
-          toastHost: host,
-          message: kGoalEditedToastMessage,
+          toastHost: form?.toastHost ?? host,
+          message: form != null
+              ? kSavedChangesToastMessage
+              : kGoalEditedToastMessage,
           onUndo: () => unawaited(res.undo()),
         );
         return;
@@ -2603,10 +2674,15 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
       );
       if (!mounted) return;
       if (res.didDelete) {
-        _closeEdit(true);
+        final form = widget.form;
+        if (form != null) {
+          form.closeSheet();
+        } else {
+          _closeEdit(true);
+        }
         showV3SavingToast(
           context: mounted ? context : null,
-          toastHost: host,
+          toastHost: form?.pageToastHost ?? host,
           message: kGoalDeletedToastMessage,
           onUndo: () => unawaited(res.undo()),
         );
@@ -2796,36 +2872,40 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
         ? '${household.currencySymbol}${formatCoveAmount(alreadySavedParsed)}'
         : (_rawAlreadySaved.trim().isEmpty ? 'Add' : _rawAlreadySaved.trim());
 
-    return V3SavingSheetShell(
-      key: V3GoalSheet.sheetKey,
-      iconKey: V3IconKey.flag,
-      art: const V3Illustration(V3Art.home, size: V3Size.addHeaderArt),
-      topTrailing: widget.isEdit
-          ? Text(
-              'GOAL',
-              key: V3GoalSheet.editCapsKey,
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-            )
-          : null,
-      hasUnsavedInput: _hasUnsavedInput,
-      onCloseConfirmed: () =>
-          widget.isEdit ? _closeEdit(false) : _closeAdd(null),
-      child: Column(
+    final embedded = widget.form;
+    void save() => _handleSave(
+          validation: validation,
+          now: now,
+          today: today,
+          hasPartner: household.hasPartner,
+          openSipAfterSave: false,
+        );
+    if (embedded != null) {
+      embedded.isChanged = () => _hasUnsavedInput;
+      embedded.setSave(_busy ? null : save);
+    }
+
+    final column = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: V3Space.xs),
-          Semantics(
-            header: true,
-            child: Text(
-              widget.isEdit ? 'Edit goal' : 'New goal',
-              key: V3GoalSheet.titleKey,
-              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+          if (embedded == null) ...[
+            const SizedBox(height: V3Space.xs),
+            Semantics(
+              header: true,
+              child: Text(
+                widget.isEdit ? 'Edit goal' : 'New goal',
+                key: V3GoalSheet.titleKey,
+                style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+              ),
             ),
-          ),
-          const SizedBox(height: V3Space.sheetTopPadding),
+            const SizedBox(height: V3Space.sheetTopPadding),
+          ],
           Text(
-            'Name it and set the amount. Cove works out the rest.',
+            // Figma 692:30424: the line under Cancel · Edit goal · Save.
+            embedded != null
+                ? 'What you’ve saved so far stays.'
+                : 'Name it and set the amount. Cove works out the rest.',
             key: V3GoalSheet.subtitleKey,
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
@@ -2950,20 +3030,13 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
             onTap: _openNoteSheet,
           ),
           const SizedBox(height: V3Space.lg),
-          V3Button.primary(
-            key: V3GoalSheet.saveButtonKey,
-            label: widget.isEdit ? 'Save changes' : 'Save goal',
-            expand: true,
-            onPressed: _busy
-                ? null
-                : () => _handleSave(
-                      validation: validation,
-                      now: now,
-                      today: today,
-                      hasPartner: household.hasPartner,
-                      openSipAfterSave: false,
-                    ),
-          ),
+          if (embedded == null)
+            V3Button.primary(
+              key: V3GoalSheet.saveButtonKey,
+              label: widget.isEdit ? 'Save changes' : 'Save goal',
+              expand: true,
+              onPressed: _busy ? null : save,
+            ),
           if (!widget.isEdit && widget.showSipFollowUp) ...[
             const SizedBox(height: V3Space.xs),
             V3SavingQuietLink(
@@ -2991,7 +3064,30 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
             ),
           ],
         ],
-      ),
+      );
+
+    if (embedded != null) {
+      return KeyedSubtree(
+        key: V3GoalSheet.sheetKey,
+        child: v3EmbeddedFormPadding(column),
+      );
+    }
+
+    return V3SavingSheetShell(
+      key: V3GoalSheet.sheetKey,
+      iconKey: V3IconKey.flag,
+      art: const V3Illustration(V3Art.home, size: V3Size.addHeaderArt),
+      topTrailing: widget.isEdit
+          ? Text(
+              'GOAL',
+              key: V3GoalSheet.editCapsKey,
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            )
+          : null,
+      hasUnsavedInput: _hasUnsavedInput,
+      onCloseConfirmed: () =>
+          widget.isEdit ? _closeEdit(false) : _closeAdd(null),
+      child: column,
     );
   }
 }

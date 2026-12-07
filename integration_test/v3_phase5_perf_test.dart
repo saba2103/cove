@@ -23,7 +23,7 @@ import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
 import 'package:cove/v3/add/v3_add.dart';
-import 'package:cove/v3/widgets/v3_icons.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,7 +172,16 @@ void main() {
         // 2. Card page with 400 spends (6,000dp/sec brisk fling across 4,800dp).
         await open(
           heavy,
-          const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          V3ToastHost(
+            // V3.14e: the card is a tall item sheet.
+            child: V3ItemSheetPreview(
+              background: const ColoredBox(color: Colors.white),
+              page: V3AccountItem.pageById(
+                V3AccountFixture.cardRegaliaId,
+                isCard: true,
+              ),
+            ),
+          ),
         );
         await scrollRoundTrips(1, null, 4800.0);
         report['card_page_400_spends'] = await measure(
@@ -185,7 +194,16 @@ void main() {
         // 3. Bank page with 40 auto-debits.
         await open(
           heavy,
-          const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+          V3ToastHost(
+            // V3.14e: the account is a tall item sheet.
+            child: V3ItemSheetPreview(
+              background: const ColoredBox(color: Colors.white),
+              page: V3AccountItem.pageById(
+                V3AccountFixture.bank7781Id,
+                isCard: false,
+              ),
+            ),
+          ),
         );
         await scrollRoundTrips(1);
         report['bank_page_40_auto_debits'] = await measure(

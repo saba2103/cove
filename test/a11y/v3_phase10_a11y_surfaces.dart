@@ -21,6 +21,9 @@ import 'package:cove/v3/more/profile/v3_categories_page.dart';
 import 'package:cove/v3/more/profile/v3_category_edit_sheets.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart'
+    show V3ItemSheetPreview, V3ToastHost;
 import 'package:cove/v3/widgets/v3_photo_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -238,15 +241,31 @@ List<A11ySurface> buildV3Phase10SheetA11ySurfaces() {
   return <A11ySurface>[
     sheet(
       'v3_saving_detail_sip',
-      'V3SavingDetailSheet, SIP (no frame)',
-      () => V3SavingDetailSheet(id: V3SavingsFixture.goaSipId, onEdit: () {}, onClose: () {}),
+      'V3SavingDetailSheet, SIP (no frame), as its item sheet',
+      () => V3ToastHost(
+        child: V3ItemSheetPreview(
+          background: const ColoredBox(color: V3Colors.bg),
+          page: V3SavingItem.pageById(
+            V3SavingsFixture.goaSipId,
+            name: 'Goa trip',
+          ),
+        ),
+      ),
       () => V3SavingsFixtures.today().providerOverrides(),
       savingsClock,
     ),
     sheet(
       'v3_saving_detail_one_time',
-      'V3SavingDetailSheet, one-time (no frame)',
-      () => V3SavingDetailSheet(id: 'ot_gift_2026_04_10', onEdit: () {}, onClose: () {}),
+      'V3SavingDetailSheet, one-time (no frame), as its item sheet',
+      () => V3ToastHost(
+        child: V3ItemSheetPreview(
+          background: const ColoredBox(color: V3Colors.bg),
+          page: V3SavingItem.pageById(
+            'ot_gift_2026_04_10',
+            name: 'Amma & Appa’s gift',
+          ),
+        ),
+      ),
       () => V3SavingsFixtures.today().providerOverrides(),
       savingsClock,
     ),

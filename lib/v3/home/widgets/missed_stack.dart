@@ -13,7 +13,7 @@ import '../../add/v3_inline_mono_text.dart';
 import '../../bills/v3_bill_item_sheet.dart';
 import '../../loans/v3_loan_view.dart';
 import '../../savings/v3_did_you_put_it_in_sheet.dart';
-import '../../savings/v3_goal_page.dart';
+import '../../savings/v3_goal_view.dart';
 import '../../savings/v3_savings_page.dart';
 import '../../savings/v3_savings_page_sections.dart' show V3SavingTickCircle;
 import '../../theme/v3_tokens.dart';
@@ -445,7 +445,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
         unawaited(
           goalId == null
               ? V3SavingsPage.push(context, hasBottomNav: false)
-              : V3GoalPage.push(context, goalId: goalId, hasBottomNav: false),
+              : V3GoalItem.open(context, goalId),
         );
     }
   }

@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import '../v3/account_sheet_harness.dart';
 
 Map<String, num> _stats(List<double> samples) {
   final sorted = List<double>.from(samples)..sort();
@@ -239,7 +240,7 @@ void main() {
         final bench = _Bench(tester);
         final coldMs = await bench.start(
           heavyFixture,
-          const V3CardPage(accountId: V3AccountFixture.cardRegaliaId),
+          cardSheetHost(V3AccountFixture.cardRegaliaId),
         );
         _summary['card_page_400_spends_cold_mount_ms'] =
             double.parse(coldMs.toStringAsFixed(2));
@@ -275,7 +276,7 @@ void main() {
         final bench = _Bench(tester);
         final coldMs = await bench.start(
           heavyFixture,
-          const V3BankAccountPage(accountId: V3AccountFixture.bank7781Id),
+          bankSheetHost(V3AccountFixture.bank7781Id),
         );
         _summary['bank_page_40_auto_debits_cold_mount_ms'] =
             double.parse(coldMs.toStringAsFixed(2));

@@ -19,8 +19,8 @@ import '../../v3/home/v3_home_actions.dart';
 import '../../v3/savings/saving_providers.dart' show findSavingSipItem;
 import '../../v3/savings/saving_reminders.dart';
 import '../../v3/savings/v3_did_you_put_it_in_sheet.dart';
-import '../../v3/savings/v3_goal_page.dart';
-import '../../v3/savings/v3_saving_kind_page.dart';
+import '../../v3/savings/v3_goal_view.dart';
+import '../../v3/savings/v3_holding_view.dart';
 import '../../v3/savings/v3_update_values_sheet.dart';
 import '../../v3/home/home_headline.dart' show homeTimeZoneOffsetProvider;
 import '../../v3/shell/v3_shell.dart';
@@ -476,10 +476,12 @@ class NotificationDetailDispatcher {
           await openUpdateValuesSheet(context);
         case SavingReminderKind.sipAdvance:
         case SavingReminderKind.goalReached:
+          // V3.14e, PROPOSED 1: the goal or holding opens as its sheet
+          // over the page you are on.
           if (goalId != null) {
-            await V3GoalPage.push(context, goalId: goalId);
+            await V3GoalItem.open(context, goalId);
           } else if (kindKey != null) {
-            await V3SavingKindPage.push(context, kindKey: kindKey);
+            await V3HoldingItem.open(context, kindKey);
           }
         case null:
           break;

@@ -26,10 +26,10 @@ import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_update_values_sheet.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
 import 'saving_celebrations.dart';
-import 'v3_goal_page.dart';
+import 'v3_goal_view.dart';
 import 'v3_saving_celebration_page.dart';
 import 'v3_saving_detail_sheet.dart';
-import 'v3_saving_kind_page.dart';
+import 'v3_holding_view.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_savings_page_sections.dart';
 
@@ -361,24 +361,12 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenKind!(holding.kindKey);
       return;
     }
-    unawaited(
-      V3SavingKindPage.push(
-        context,
-        kindKey: holding.kindKey,
-        hasBottomNav: widget.hasBottomNav,
-        onSelectNavPlace: widget.onSelectNavPlace,
-      ),
-    );
+    // V3.14e: a holding opens as its sheet over Savings (44).
+    unawaited(V3HoldingItem.open(context, holding.kindKey));
   }
 
   Future<void> _pushGoal(BuildContext context, String goalId) =>
-      V3GoalPage.push(
-        context,
-        goalId: goalId,
-        returnToastHost: _toastHost(context),
-        hasBottomNav: widget.hasBottomNav,
-        onSelectNavPlace: widget.onSelectNavPlace,
-      );
+      V3GoalItem.open(context, goalId);
 
   void _openUpdateValues(BuildContext context) {
     if (widget.onOpenUpdateValues != null) {
@@ -427,7 +415,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenSavingDetail!(id);
       return;
     }
-    unawaited(openSavingDetail(context, id, toastHost: _toastHost(context)));
+    unawaited(openSavingDetail(context, id));
   }
 
   void _openComingUpRow(BuildContext context, V3ComingUpSipItem item) {

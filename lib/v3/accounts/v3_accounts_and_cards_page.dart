@@ -26,8 +26,7 @@ import 'account_maths.dart';
 import 'account_page_helpers.dart';
 import 'account_providers.dart';
 import 'v3_account_sheets.dart';
-import 'v3_bank_account_page.dart';
-import 'v3_card_page.dart';
+import 'v3_account_item_sheet.dart';
 
 // =============================================================================
 // NAVIGATION ENTRY POINTS (`V3.5e` item 5)
@@ -47,7 +46,7 @@ Future<void> openAccountsAndCardsPage(
   );
 }
 
-/// Opens the appropriate detail page ([V3CardPage] or [V3BankAccountPage]) for
+/// Opens the card or account sheet ([V3AccountItem], V3.14e) for
 /// [accountId] (`V3.5e` item 5: called from `Accounts and cards` rows, `+ Add
 /// account` standalone chips, `Bills`, `Loans`, `Income`, and notifications).
 ///
@@ -98,28 +97,17 @@ Future<void> openAccountPage(
 
   if (!context.mounted) return;
 
-  final kind = (resolved == null
-          ? null
-          : AccountKind.tryFromWire(resolved.kind)) ??
+  final kind =
+      (resolved == null ? null : AccountKind.tryFromWire(resolved.kind)) ??
       fallbackKind;
 
-  if (kind == AccountKind.card) {
-    await V3CardPage.push(
+  if (kind == AccountKind.card || kind == AccountKind.bank) {
+    // V3.14e: the card or account opens as its sheet over this page.
+    await V3AccountItem.open(
       context,
-      accountId: cleanId,
-      fallbackAccount: resolved,
-      hasBottomNav: hasBottomNav,
-      onSelectNavPlace: onSelectNavPlace,
-    );
-    return;
-  }
-  if (kind == AccountKind.bank) {
-    await V3BankAccountPage.push(
-      context,
-      accountId: cleanId,
-      fallbackAccount: resolved,
-      hasBottomNav: hasBottomNav,
-      onSelectNavPlace: onSelectNavPlace,
+      cleanId,
+      fallback: resolved,
+      fallbackKind: kind,
     );
     return;
   }
@@ -193,38 +181,54 @@ Future<void> openAccountsFromNotification(
 ///   `"Add a bank account"` with `V3IconKey.bank`), and
 ///   `"Nickname and last 4 only. Cove never connects to your bank."`.
 class V3AccountsAndCardsPage extends ConsumerStatefulWidget {
-  static const ValueKey<String> pageKey =
-      ValueKey<String>('v3_accounts_and_cards_page');
-  static const ValueKey<String> backButtonKey =
-      ValueKey<String>('v3_accounts_back_button');
-  static const ValueKey<String> headerAddButtonKey =
-      ValueKey<String>('v3_accounts_header_add_button');
-  static const ValueKey<String> titleKey =
-      ValueKey<String>('v3_accounts_title');
-  static const ValueKey<String> subtitleKey =
-      ValueKey<String>('v3_accounts_subtitle');
-  static const ValueKey<String> heroSectionKey =
-      ValueKey<String>('v3_accounts_hero_section');
-  static const ValueKey<String> heroKeepInCapsKey =
-      ValueKey<String>('v3_accounts_hero_keep_in_caps');
-  static const ValueKey<String> heroMonthCapsKey =
-      ValueKey<String>('v3_accounts_hero_month_caps');
-  static const ValueKey<String> heroAmountKey =
-      ValueKey<String>('v3_accounts_hero_amount');
-  static const ValueKey<String> heroSublineKey =
-      ValueKey<String>('v3_accounts_hero_subline');
-  static const ValueKey<String> accountsSectionKey =
-      ValueKey<String>('v3_accounts_banks_section');
-  static const ValueKey<String> cardsSectionKey =
-      ValueKey<String>('v3_accounts_cards_section');
-  static const ValueKey<String> stoppedSectionKey =
-      ValueKey<String>('v3_accounts_stopped_section');
-  static const ValueKey<String> cardsFootnoteKey =
-      ValueKey<String>('v3_accounts_cards_footnote');
-  static const ValueKey<String> privacyFootnoteKey =
-      ValueKey<String>('v3_accounts_privacy_footnote');
-  static const ValueKey<String> dayOneBodyKey =
-      ValueKey<String>('v3_accounts_day_one_body');
+  static const ValueKey<String> pageKey = ValueKey<String>(
+    'v3_accounts_and_cards_page',
+  );
+  static const ValueKey<String> backButtonKey = ValueKey<String>(
+    'v3_accounts_back_button',
+  );
+  static const ValueKey<String> headerAddButtonKey = ValueKey<String>(
+    'v3_accounts_header_add_button',
+  );
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'v3_accounts_title',
+  );
+  static const ValueKey<String> subtitleKey = ValueKey<String>(
+    'v3_accounts_subtitle',
+  );
+  static const ValueKey<String> heroSectionKey = ValueKey<String>(
+    'v3_accounts_hero_section',
+  );
+  static const ValueKey<String> heroKeepInCapsKey = ValueKey<String>(
+    'v3_accounts_hero_keep_in_caps',
+  );
+  static const ValueKey<String> heroMonthCapsKey = ValueKey<String>(
+    'v3_accounts_hero_month_caps',
+  );
+  static const ValueKey<String> heroAmountKey = ValueKey<String>(
+    'v3_accounts_hero_amount',
+  );
+  static const ValueKey<String> heroSublineKey = ValueKey<String>(
+    'v3_accounts_hero_subline',
+  );
+  static const ValueKey<String> accountsSectionKey = ValueKey<String>(
+    'v3_accounts_banks_section',
+  );
+  static const ValueKey<String> cardsSectionKey = ValueKey<String>(
+    'v3_accounts_cards_section',
+  );
+  static const ValueKey<String> stoppedSectionKey = ValueKey<String>(
+    'v3_accounts_stopped_section',
+  );
+  static const ValueKey<String> cardsFootnoteKey = ValueKey<String>(
+    'v3_accounts_cards_footnote',
+  );
+  static const ValueKey<String> privacyFootnoteKey = ValueKey<String>(
+    'v3_accounts_privacy_footnote',
+  );
+  static const ValueKey<String> dayOneBodyKey = ValueKey<String>(
+    'v3_accounts_day_one_body',
+  );
 
   static ValueKey<String> bankRowKey(String accountId) =>
       ValueKey<String>('v3_accounts_bank_row_$accountId');
@@ -377,11 +381,7 @@ class _V3AccountsAndCardsPageState
     }
     final host =
         V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
-    await openAddAccount(
-      context,
-      kind: kind,
-      toastHost: host,
-    );
+    await openAddAccount(context, kind: kind, toastHost: host);
   }
 
   Future<void> _handleOpenEntry(
@@ -392,23 +392,13 @@ class _V3AccountsAndCardsPageState
       widget.onOpenEntry!(entry);
       return;
     }
-    if (entry.isCard) {
-      await V3CardPage.push(
-        context,
-        accountId: entry.id,
-        fallbackAccount: entry.account,
-        hasBottomNav: widget.hasBottomNav,
-        onSelectNavPlace: widget.onSelectNavPlace,
-      );
-    } else {
-      await V3BankAccountPage.push(
-        context,
-        accountId: entry.id,
-        fallbackAccount: entry.account,
-        hasBottomNav: widget.hasBottomNav,
-        onSelectNavPlace: widget.onSelectNavPlace,
-      );
-    }
+    // V3.14e: a card or account opens as its sheet over Accounts and cards.
+    await V3AccountItem.open(
+      context,
+      entry.id,
+      fallback: entry.account,
+      fallbackKind: entry.isCard ? AccountKind.card : AccountKind.bank,
+    );
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
@@ -583,8 +573,9 @@ class _V3AccountsAndCardsPageState
                 subLine: subtitle,
                 subLineWidget: V3InlineMonoText(
                   text: subtitle,
-                  proseStyle:
-                      V3Text.secondary.copyWith(color: V3Colors.graphite),
+                  proseStyle: V3Text.secondary.copyWith(
+                    color: V3Colors.graphite,
+                  ),
                   monoStyle: V3Text.monoRow.copyWith(
                     fontWeight: FontWeight.w400,
                     color: V3Colors.graphite,
@@ -658,8 +649,9 @@ class _V3AccountsAndCardsPageState
                 subLine: statementSubtitle,
                 subLineWidget: V3InlineMonoText(
                   text: statementSubtitle,
-                  proseStyle:
-                      V3Text.secondary.copyWith(color: V3Colors.graphite),
+                  proseStyle: V3Text.secondary.copyWith(
+                    color: V3Colors.graphite,
+                  ),
                   monoStyle: V3Text.monoRow.copyWith(
                     fontWeight: FontWeight.w400,
                     color: V3Colors.graphite,
@@ -740,8 +732,7 @@ class _V3AccountsAndCardsPageState
                 title: entry.displayLabel,
                 titleWidget: V3InlineMonoText(
                   text: entry.displayLabel,
-                  proseStyle:
-                      V3Text.rowTitle.copyWith(color: V3Colors.midText),
+                  proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.midText),
                   monoStyle: V3Text.monoAmount.copyWith(
                     fontWeight: FontWeight.w600,
                     color: V3Colors.midText,
@@ -797,9 +788,8 @@ class _V3AccountsAndCardsPageState
   @override
   Widget build(BuildContext context) {
     final child = Builder(
-      builder: (hostContext) => RepaintBoundary(
-        child: _buildScaffold(hostContext),
-      ),
+      builder: (hostContext) =>
+          RepaintBoundary(child: _buildScaffold(hostContext)),
     );
     if (V3ToastHost.maybeOf(context) != null) {
       return child;
@@ -816,22 +806,19 @@ class _V3AccountsPopulatedHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onAdd;
 
-  const _V3AccountsPopulatedHeader({
-    required this.onBack,
-    required this.onAdd,
-  });
+  const _V3AccountsPopulatedHeader({required this.onBack, required this.onAdd});
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
-        title: 'Accounts and cards',
-        titleKey: V3AccountsAndCardsPage.titleKey,
-        onBack: onBack,
-        backButtonKey: V3AccountsAndCardsPage.backButtonKey,
-        trailing: _V3AccountsHeaderAddButton(onTap: onAdd),
-        subtitle: 'Only what Cove needs. Never your bank login.',
-        subtitleKey: V3AccountsAndCardsPage.subtitleKey,
-        subtitleStyle: V3Text.secondary,
-      );
+    title: 'Accounts and cards',
+    titleKey: V3AccountsAndCardsPage.titleKey,
+    onBack: onBack,
+    backButtonKey: V3AccountsAndCardsPage.backButtonKey,
+    trailing: _V3AccountsHeaderAddButton(onTap: onAdd),
+    subtitle: 'Only what Cove needs. Never your bank login.',
+    subtitleKey: V3AccountsAndCardsPage.subtitleKey,
+    subtitleStyle: V3Text.secondary,
+  );
 }
 
 /// Round `40×40dp` white `+` button (`486:33988`) inside a `48×48dp` target.
@@ -990,18 +977,15 @@ class _V3AccountsDayOneHeader extends StatelessWidget {
   final bool showBack;
   final VoidCallback onBack;
 
-  const _V3AccountsDayOneHeader({
-    required this.showBack,
-    required this.onBack,
-  });
+  const _V3AccountsDayOneHeader({required this.showBack, required this.onBack});
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
-        title: 'Accounts and cards',
-        titleKey: V3AccountsAndCardsPage.titleKey,
-        onBack: showBack ? onBack : null,
-        backButtonKey: V3AccountsAndCardsPage.backButtonKey,
-      );
+    title: 'Accounts and cards',
+    titleKey: V3AccountsAndCardsPage.titleKey,
+    onBack: showBack ? onBack : null,
+    backButtonKey: V3AccountsAndCardsPage.backButtonKey,
+  );
 }
 
 class _V3AccountsDayOneBody extends StatelessWidget {

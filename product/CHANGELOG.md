@@ -7,6 +7,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14e`): goals, holdings, savings, cards and accounts as item sheets (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - A goal opens as a tall read-only sheet over the page you were on, Home included. Did you put it in, Skip this month, Use it, month by month and history stay in the view, and Details are read only ("Not added"). The pencil opens Edit goal ("What you’ve saved so far stays.") with Stop the SIP, Close this goal and Delete this goal at its end.
+    - A holding (Mutual funds, Gold…) opens as a tall view. Update values and Bring in stay sheets over it. The pencil opens Edit <kind>: Held with, Put in so far, Worth today and, with a partner, Who put it in (You / partner / Both, "Half each of what you put in.").
+    - A SIP or one-time saving opens as a short read-only sheet. The pencil opens Edit SIP / Edit one-time saving in the same sheet, with Delete at the end. Inside a goal, a holding or an account it swaps in place with ‹ back.
+    - A card or bank account opens as a tall view. The pencil opens Edit card / Edit account, and Stop tracking keeps its pop-up. A stopped account is read only, with no pencil.
+    - In any item sheet, a view swapped in starts at its top, and ‹ back returns to where the view under it was. At large text the Cancel · Edit … · Save bar wraps its title instead of running off the edge.
+  - *Under the Hood*:
+    - `v3_goal_page.dart` became `v3_goal_view.dart` (`V3GoalItem`, `V3GoalView`). `v3_saving_kind_page.dart` became `v3_holding_view.dart` (`V3HoldingItem`, `V3HoldingView`). `v3_card_page.dart` became `v3_card_view.dart`, and `v3_bank_account_page.dart` became `v3_bank_account_view.dart`, with the new `V3AccountItem` in `v3_account_item_sheet.dart`. Every key is kept except the back buttons. The goal and holding pencils are `v3_goal_edit` and the new `v3_kind_edit`.
+    - New `V3EditHoldingForm` (`v3_edit_holding_form.dart`). `V3GoalSheet`, `V3SavingSheet` and `V3AccountSheet` take `form` to embed in the item sheet. `V3SavingDetailSheet` is now the read-only view (its `deleteButtonKey` is gone; Delete is `V3SavingSheet.deleteButtonKey` in the form).
+    - `V3ItemSheet` owns its scroll controller (scroll reset on swap, restored on ‹ back). Its edit bar gives the title the space between equal side slots.
+    - Home, Savings, the missed stack, Accounts and cards, Bills, Loans, Income and notifications open these through `V3GoalItem.open`, `V3HoldingItem.open`, `openSavingDetail` and `V3AccountItem.open`. No schema change (v22).
+    - Decisions: [`ITEM_SHEETS_V3.md`](./ITEM_SHEETS_V3.md) "Goals, holdings, savings, cards and accounts".
+    - Tests:
+      - New: `test/v3/v3_14e_saving_sheets_test.dart` and `test/v3/v3_14e_account_sheets_test.dart` (guards against the four old pages, view, pencil, Save, Cancel, Discard, Android back, Delete and Undo, Stop and Close, opening over Home and Savings with totals unchanged, swap in place, 200% on 320 x 568).
+      - The goal, holding, saving detail, accounts, statement check, one-bar, hardening, a11y and perf tests were moved onto the sheets.
+      - Goldens `v3_14e_*` at 393 and 320. The goal, holding, saving detail, card, bank, statement check and text-scale goldens were re-recorded.
+
 - **Phase 14 (`V3.14d`): bills, income and loans as item sheets, view then edit (`Dec 8, 2026`)**:
   - *Outcome*:
     - A bill or subscription opens as a short read-only sheet over the page you were on. It shows the month ("Paid 7 Oct", "Missed · due Tue 20 Oct"), Paid from, Who pays, Remind me and the TIME BOUGHT card. An unpaid month has "Mark as paid" beside Close.
