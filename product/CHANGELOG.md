@@ -4,6 +4,67 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.2] — 2026-12-07
+
+### Release Summary — Cove 3.1.0-alpha.2 (`3.1.0-alpha.2+16`, display `v3.1-alpha.2`)
+- **Outcome**:
+  - **The launch loop draws smoothly.** The same loop and the same timings, but each frame asks the phone for much less, most of all while the v and e slide out of the o. Home is built under the still logo instead of while the loop moves. The Android 12+ start screen is plain burnt, so the handoff to the launch has no jump.
+  - **Swipe the missed stack up or down.** Up for the next missed payment, down for the previous one; the card follows your finger, a flick changes it, a short drag springs back, and Home still scrolls when your finger starts off the stack.
+  - **The Money left widget.** Add a widget lists Money left once this month's income has landed. It shows the same figure as the Add keypad, the days to payday, and how the income split into Expenses, Saved and Left.
+  - **Avatar rings outside wherever two avatars overlap.** Both photos are the same size and the light ring sits outside the second one, in the Home header and everywhere two photos sit together.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.2+16`, `kCoveCurrentAppVersion = '3.1.0-alpha.2'`; About reads `Cove v3.1-alpha.2 (16) · Designed for Two`, Profile `v3.1-alpha.2`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**: no migration, no Supabase migration and no change to `notify-partner`.
+  - Desktop frame times for Home with a stack of 5 swiped up and down and Home with Money left added: `test/performance/v3_alpha2_perf_test.dart`. Screens built without a design since alpha.1: `build/reports/V3.12r_unframed.md`. Rollout: [`ROLLOUT_V3_1_ALPHA2.md`](./ROLLOUT_V3_1_ALPHA2.md).
+
+### Added
+- **Phase 12 (`V3.12n`): the launch draws without a layer or a path extraction per frame (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - The launch looks the same: the same loop, the same timings (the pen 0 to 0.95 s, the v 0.70 to 1.20 s, the e 0.79 to 1.36 s) and the same flight into Home. Each frame asks the phone for less, most of all while the v and e come out, where Saba saw it lag on the Pixel 6.
+    - Home is no longer built while the logo moves. It is built, hidden, the frame after the v and e come to rest, under the still logo, and the flight starts at the same moment as before.
+    - On Android 12 and later the system start screen is plain burnt, like the launch's first frame and like Android 11 and below, so the white loop no longer vanishes and redraws 52 dp to the left. With Dark theme on, the start screen was Android's default (the launcher icon on dark grey); it is burnt now too.
+    - Not yet proven on a phone: smoothness on the Pixel 6 is known only once Saba runs it.
+  - *Under the Hood*:
+    - `CoveLaunchPainter` (`lib/v3/launch/v3_launch.dart`): the loop is drawn once under a clip of the pen's outline instead of two `saveLayer`s with a `dstIn` mask; the outline comes from `CoveLaunchPen`, 290 centre-line samples (1 unit apart) worked out once in the gate's `initState`, so no `extractPath` in a frame. The v and e share one clip (`vVisible`); the e adds the v's edge as a four-point clip (`behindVEdge`), so no `Path.combine` in a frame. Before their slides start the v and e are not drawn. Per frame from 0.65 to 1.4 s: `saveLayer` 2 to 0, `extractPath` 3 to 0, `Path.combine` 1 to 0, `clipPath` 2 to at most 3 (simple or static paths).
+    - The lockup has its own `RepaintBoundary`; `V3LaunchFlightPainter.shouldRepaint` is exact (the clock or the hand-off changed).
+    - `V3LaunchGate` puts the app below in the tree in the frame after the e comes to rest (Reduce Motion: at once, as before); `coveAppReadyProvider` still gates the exit and loads from the first frame.
+    - `lib/v3/launch/v3_launch_frame_log.dart`: in profile builds only, one line per launch frame (`cove launch frame N build X ms raster Y ms`); compiled out of release.
+    - Android: `drawable/splash_blank.xml` (transparent) replaces `splash_loop.xml` as the Android 12+ start-screen icon; new `values-night-v31/styles.xml` mirrors `values-v31`.
+    - Tests: `test/v3/v3_launch_smooth_test.dart` (15), `test/v3/launch/launch_paint_ops.dart` (a counting canvas and the V3.12d reveal kept as the reference). Launch goldens at 0, 0.70, 0.79 and 1.2 s added from the V3.12d painter; 0, 0.95, 1.1, 1.2 and 1.4 s match exactly, 0.2, 0.5, 0.7 and 0.79 s within 0.05 percent of pixels (anti-aliasing where the pen's edge crosses the loop's edge; at 8x supersampling the two reveals cover the same ground). The launch-to-Home tests pump 16 ms frames to the exit.
+- **Phase 12 (`V3.12o`): swipe the missed stack up or down to change the card (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Swipe the missed-payments stack up for the next card, down for the previous one. The top card follows your finger and the cards behind slide forward as you drag; let go past about a third of the way (or flick) and it changes, otherwise it springs back. It loops both ways. The stack at rest looks exactly as before.
+    - Tapping the peeking edge and "Show next missed payment" run the same motion as a swipe up. A screen reader also gets "Show previous missed payment" (PROPOSED wording).
+    - One light tick when the card changes, nothing on a spring back. With one missed payment the card only nudges and springs back.
+    - Home still scrolls: the stack only takes a drag that starts on it, mostly up or down, and never a scroll already moving. With Reduce Motion a swipe past a third swaps the card with the short cross-fade.
+    - Up for next and down for previous is PROPOSED; Saba confirms or reverses it.
+  - *Under the Hood*:
+    - `V3MissedStack` (`lib/v3/home/widgets/missed_stack.dart`): one unbounded controller for the progress `p` (-1..1) and a `SpringSimulation` (stiffness 520, damping 36, clamped to one card) for every change; a commit inherits 0.6 of the fling. Commit at 30% of 150 px, or above 0.5 px/ms past 5%; past one card the finger's travel halves. `_showNext()` is `_go(1)`, the same spring; the 160 ms drop is gone, the 260 ms rise stays for a card that clears, the 150 ms fade for Reduce Motion.
+    - Layer poses are a pure function, `V3MissedStack.poseAt(k, p, count)` (slots 9 px / 95% and 18 px / 90% / 0.7, the leaving card up 150 at 97%, the previous card from 70 above at 97%). `V3StackSlot` moves, scales about the bottom centre and fades a layer, paints straight through with no layer at rest, and hit-tests where the card is drawn. While moving, the cards behind are real cards (scaled, not re-laid out) in `RepaintBoundary`s at the top card's height; at rest they are the V3.12k peeks, so the resting goldens are unchanged.
+    - `_StackDragRecognizer` (a `VerticalDragGestureRecognizer` via `RawGestureDetector`): refuses a pointer while the enclosing `Scrollable` is scrolling and accepts only when the vertical travel is at least twice the horizontal. A `Listener` stops a running spring on touch; if no drag takes over, it settles from where it was.
+    - Haptic: `HapticFeedback.selectionClick()` once in `_commit`, as Home's other ticks (the app has no haptics helper or setting).
+    - Paint during a drag: per frame only the slot transforms and opacity layers change; the card pictures are reused (`debugSymmetricPaintCount` unchanged over 10 frames) and nothing above the stack rebuilds. No `saveLayer` in the cards.
+    - Tests: `test/v3/v3_home_missed_stack_test.dart` (+21 in "swipe (V3.12o)"); goldens `v3_home_missed_stack_3_drag_up` and `_drag_down` at 393. The hardening test's rest check reads `V3StackSlot.isRest`.
+- **Phase 12 (`V3.12p`): the Money left widget on Home (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Add a widget lists **Money left** last, once this month's income has landed. On Home it shows what is left this month in full (the same number as the Add keypad), the days to payday, and how the income split into Expenses, Saved and Left.
+    - When more went out than came in, it reads as an error the way Spent over budget does: a red outline, a warning sign and the figure with a minus.
+    - Before any income lands, a Money left already on Home shows ₹0 and empty steps. Tap opens Money.
+  - *Under the Hood*:
+    - `V3MoneyLeftWidget` (`lib/v3/home/widgets/money_left_widget.dart`) from Figma 692:12914; data `V3MoneyLeftWidgetData` / `v3MoneyLeftWidgetDataProvider` (`lib/v3/home/v3_home_money_left_data.dart`) reads `v3KeypadMoneyLeftPairProvider(0)`, `v3CurrentMonthOverviewSplitProvider` and `v3PaydayProvider`; `V3HomeData.moneyLeft` feeds Add a widget.
+    - Registry: `moneyLeft` out of `defaultOrder`; `HomeWidgetSpec.offeredWhen` (Add a widget offers it only with income). Layouts: a `moneyLeft` saved by 3.0.0 from the old default order is dropped on read; one added now carries `options.added`. No schema change (still v22). See `HOME_LAYOUTS_V3.md` §6.
+    - Tests: `test/v3/v3_home_money_left_widget_test.dart` (new), registry, savings, 3.0.0-layout and wording tests updated; goldens `v3_money_left_widget_*`, `v3_home_money_left_*` (positive, negative, no data) and `v3_money_left_add_a_widget` at 393 and 320.
+- **Phase 12 (`V3.12q`): avatar rings outside the photo wherever avatars overlap (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Where your two photos sit together (the Home header, Next plan, To-do, Routines, the calendar, the Whose chips, Mood, sheets and lists), both photos are now the same size. The light ring around the second one sits outside it, as in the design, instead of eating into it.
+    - Nothing moves: the photos sit exactly where they did, and taps land the same.
+  - *Under the Hood*:
+    - `V3AvatarStack` (`lib/v3/widgets/v3_avatar_stack.dart`): the ring was a `CircleBorder` side, which padded the photo by 2 dp a side (24 inside 28). Now the photo is always `V3AvatarSize.diameter` and the ring is a disc `V3Size.avatarRing` wider on every side under it, positioned 2 dp up and left, so it paints over the first photo and past the box (`Clip.none`). Layout box, overlap and tap target unchanged.
+    - Every overlapping pair in `lib/v3` goes through `V3AvatarStack`; the Mood face's photo ring was already outside; no v2 `CoveAvatar` shows in v3. No parent clips a ring (the Home header's only clip is the screen; calendar routine cards never show two people).
+    - Tests: `test/v3/v3_avatar_ring_outside_test.dart` (42: both photo rects equal the nominal diameter at 18, 20, 24, 28 and 32, pixel probes inside and 1 dp outside the second photo, photos and initials, on `bg` and `paper`, old layout boxes), Home header ring not clipped at 393 and 320, 1x and 2x text (`v3_home_widgets_test.dart`). New goldens `v3_avatar_ring_sizes`, `v3_avatar_ring_home_widgets`, `v3_avatar_ring_savings_calendar`, `v3_home_header_avatars` at 393; 194 existing goldens with two avatars re-recorded.
+
+---
+
 ## [3.1.0-alpha.1] — 2026-12-07
 
 ### Release Summary — Cove 3.1.0-alpha.1 (`3.1.0-alpha.1+15`, display `v3.1-alpha.1`)
@@ -142,50 +203,6 @@ This document tracks all user-facing changes, architectural upgrades, and engine
   - *Under the Hood*:
     - Fixes: `v3_home_grid.dart` (the Edit Home tile's inner `GestureDetector` is `excludeFromSemantics`), `home_small_widget.dart` (label `maxLines: 2` only at 1x text), `v3_welcome_wheel.dart` (`_MaxWidth` measures the feature line at the 264 it draws at).
     - Tests: `test/a11y/v3_phase12_a11y_surfaces.dart` (19 screens and the Add a widget sheet, in the guideline and text-scale runs); `test/v3/v3_phase12_hardening_test.dart` (72: reading order, 320 by 568 at 200 percent, 44 by 44, Reduce Motion on the launch, flight, wheel, stack and rise, tickers off, words not colour); `test/v3/v3_phase12_privacy_tone_test.dart` (7: banned words, every new string listed, no log calls, no analytics SDK); `test/v3/v3_phase12_release_data_test.dart` with `test/helpers/phase12_figures.dart` and the 3.0.0 figures recorded at `1df0810d` in `test/v3/fixtures/phase12_figures_3_0_0.json` (7: no migration, layouts, figures before and after, missed stack against Bills, Loans and Savings); `test/performance/v3_phase12_perf_test.dart` (desktop frame times for Home with the four widgets and the carousel, the wheel, the launch and flight, the stack of 5).
-- **Phase 12 (`V3.12n`): the launch draws without a layer or a path extraction per frame (`Dec 7, 2026`)**:
-  - *Outcome*:
-    - The launch looks the same: the same loop, the same timings (the pen 0 to 0.95 s, the v 0.70 to 1.20 s, the e 0.79 to 1.36 s) and the same flight into Home. Each frame asks the phone for less, most of all while the v and e come out, where Saba saw it lag on the Pixel 6.
-    - Home is no longer built while the logo moves. It is built, hidden, the frame after the v and e come to rest, under the still logo, and the flight starts at the same moment as before.
-    - On Android 12 and later the system start screen is plain burnt, like the launch's first frame and like Android 11 and below, so the white loop no longer vanishes and redraws 52 dp to the left. With Dark theme on, the start screen was Android's default (the launcher icon on dark grey); it is burnt now too.
-    - Not yet proven on a phone: smoothness on the Pixel 6 is known only once Saba runs it.
-  - *Under the Hood*:
-    - `CoveLaunchPainter` (`lib/v3/launch/v3_launch.dart`): the loop is drawn once under a clip of the pen's outline instead of two `saveLayer`s with a `dstIn` mask; the outline comes from `CoveLaunchPen`, 290 centre-line samples (1 unit apart) worked out once in the gate's `initState`, so no `extractPath` in a frame. The v and e share one clip (`vVisible`); the e adds the v's edge as a four-point clip (`behindVEdge`), so no `Path.combine` in a frame. Before their slides start the v and e are not drawn. Per frame from 0.65 to 1.4 s: `saveLayer` 2 to 0, `extractPath` 3 to 0, `Path.combine` 1 to 0, `clipPath` 2 to at most 3 (simple or static paths).
-    - The lockup has its own `RepaintBoundary`; `V3LaunchFlightPainter.shouldRepaint` is exact (the clock or the hand-off changed).
-    - `V3LaunchGate` puts the app below in the tree in the frame after the e comes to rest (Reduce Motion: at once, as before); `coveAppReadyProvider` still gates the exit and loads from the first frame.
-    - `lib/v3/launch/v3_launch_frame_log.dart`: in profile builds only, one line per launch frame (`cove launch frame N build X ms raster Y ms`); compiled out of release.
-    - Android: `drawable/splash_blank.xml` (transparent) replaces `splash_loop.xml` as the Android 12+ start-screen icon; new `values-night-v31/styles.xml` mirrors `values-v31`.
-    - Tests: `test/v3/v3_launch_smooth_test.dart` (15), `test/v3/launch/launch_paint_ops.dart` (a counting canvas and the V3.12d reveal kept as the reference). Launch goldens at 0, 0.70, 0.79 and 1.2 s added from the V3.12d painter; 0, 0.95, 1.1, 1.2 and 1.4 s match exactly, 0.2, 0.5, 0.7 and 0.79 s within 0.05 percent of pixels (anti-aliasing where the pen's edge crosses the loop's edge; at 8x supersampling the two reveals cover the same ground). The launch-to-Home tests pump 16 ms frames to the exit.
-- **Phase 12 (`V3.12o`): swipe the missed stack up or down to change the card (`Dec 7, 2026`)**:
-  - *Outcome*:
-    - Swipe the missed-payments stack up for the next card, down for the previous one. The top card follows your finger and the cards behind slide forward as you drag; let go past about a third of the way (or flick) and it changes, otherwise it springs back. It loops both ways. The stack at rest looks exactly as before.
-    - Tapping the peeking edge and "Show next missed payment" run the same motion as a swipe up. A screen reader also gets "Show previous missed payment" (PROPOSED wording).
-    - One light tick when the card changes, nothing on a spring back. With one missed payment the card only nudges and springs back.
-    - Home still scrolls: the stack only takes a drag that starts on it, mostly up or down, and never a scroll already moving. With Reduce Motion a swipe past a third swaps the card with the short cross-fade.
-    - Up for next and down for previous is PROPOSED; Saba confirms or reverses it.
-  - *Under the Hood*:
-    - `V3MissedStack` (`lib/v3/home/widgets/missed_stack.dart`): one unbounded controller for the progress `p` (-1..1) and a `SpringSimulation` (stiffness 520, damping 36, clamped to one card) for every change; a commit inherits 0.6 of the fling. Commit at 30% of 150 px, or above 0.5 px/ms past 5%; past one card the finger's travel halves. `_showNext()` is `_go(1)`, the same spring; the 160 ms drop is gone, the 260 ms rise stays for a card that clears, the 150 ms fade for Reduce Motion.
-    - Layer poses are a pure function, `V3MissedStack.poseAt(k, p, count)` (slots 9 px / 95% and 18 px / 90% / 0.7, the leaving card up 150 at 97%, the previous card from 70 above at 97%). `V3StackSlot` moves, scales about the bottom centre and fades a layer, paints straight through with no layer at rest, and hit-tests where the card is drawn. While moving, the cards behind are real cards (scaled, not re-laid out) in `RepaintBoundary`s at the top card's height; at rest they are the V3.12k peeks, so the resting goldens are unchanged.
-    - `_StackDragRecognizer` (a `VerticalDragGestureRecognizer` via `RawGestureDetector`): refuses a pointer while the enclosing `Scrollable` is scrolling and accepts only when the vertical travel is at least twice the horizontal. A `Listener` stops a running spring on touch; if no drag takes over, it settles from where it was.
-    - Haptic: `HapticFeedback.selectionClick()` once in `_commit`, as Home's other ticks (the app has no haptics helper or setting).
-    - Paint during a drag: per frame only the slot transforms and opacity layers change; the card pictures are reused (`debugSymmetricPaintCount` unchanged over 10 frames) and nothing above the stack rebuilds. No `saveLayer` in the cards.
-    - Tests: `test/v3/v3_home_missed_stack_test.dart` (+21 in "swipe (V3.12o)"); goldens `v3_home_missed_stack_3_drag_up` and `_drag_down` at 393. The hardening test's rest check reads `V3StackSlot.isRest`.
-- **Phase 12 (`V3.12p`): the Money left widget on Home (`Dec 7, 2026`)**:
-  - *Outcome*:
-    - Add a widget lists **Money left** last, once this month's income has landed. On Home it shows what is left this month in full (the same number as the Add keypad), the days to payday, and how the income split into Expenses, Saved and Left.
-    - When more went out than came in, it reads as an error the way Spent over budget does: a red outline, a warning sign and the figure with a minus.
-    - Before any income lands, a Money left already on Home shows ₹0 and empty steps. Tap opens Money.
-  - *Under the Hood*:
-    - `V3MoneyLeftWidget` (`lib/v3/home/widgets/money_left_widget.dart`) from Figma 692:12914; data `V3MoneyLeftWidgetData` / `v3MoneyLeftWidgetDataProvider` (`lib/v3/home/v3_home_money_left_data.dart`) reads `v3KeypadMoneyLeftPairProvider(0)`, `v3CurrentMonthOverviewSplitProvider` and `v3PaydayProvider`; `V3HomeData.moneyLeft` feeds Add a widget.
-    - Registry: `moneyLeft` out of `defaultOrder`; `HomeWidgetSpec.offeredWhen` (Add a widget offers it only with income). Layouts: a `moneyLeft` saved by 3.0.0 from the old default order is dropped on read; one added now carries `options.added`. No schema change (still v22). See `HOME_LAYOUTS_V3.md` §6.
-    - Tests: `test/v3/v3_home_money_left_widget_test.dart` (new), registry, savings, 3.0.0-layout and wording tests updated; goldens `v3_money_left_widget_*`, `v3_home_money_left_*` (positive, negative, no data) and `v3_money_left_add_a_widget` at 393 and 320.
-- **Phase 12 (`V3.12q`): avatar rings outside the photo wherever avatars overlap (`Dec 7, 2026`)**:
-  - *Outcome*:
-    - Where your two photos sit together (the Home header, Next plan, To-do, Routines, the calendar, the Whose chips, Mood, sheets and lists), both photos are now the same size. The light ring around the second one sits outside it, as in the design, instead of eating into it.
-    - Nothing moves: the photos sit exactly where they did, and taps land the same.
-  - *Under the Hood*:
-    - `V3AvatarStack` (`lib/v3/widgets/v3_avatar_stack.dart`): the ring was a `CircleBorder` side, which padded the photo by 2 dp a side (24 inside 28). Now the photo is always `V3AvatarSize.diameter` and the ring is a disc `V3Size.avatarRing` wider on every side under it, positioned 2 dp up and left, so it paints over the first photo and past the box (`Clip.none`). Layout box, overlap and tap target unchanged.
-    - Every overlapping pair in `lib/v3` goes through `V3AvatarStack`; the Mood face's photo ring was already outside; no v2 `CoveAvatar` shows in v3. No parent clips a ring (the Home header's only clip is the screen; calendar routine cards never show two people).
-    - Tests: `test/v3/v3_avatar_ring_outside_test.dart` (42: both photo rects equal the nominal diameter at 18, 20, 24, 28 and 32, pixel probes inside and 1 dp outside the second photo, photos and initials, on `bg` and `paper`, old layout boxes), Home header ring not clipped at 393 and 320, 1x and 2x text (`v3_home_widgets_test.dart`). New goldens `v3_avatar_ring_sizes`, `v3_avatar_ring_home_widgets`, `v3_avatar_ring_savings_calendar`, `v3_home_header_avatars` at 393; 194 existing goldens with two avatars re-recorded.
 
 ---
 

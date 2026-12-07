@@ -225,7 +225,7 @@ void main() {
 /// Fixed pieces of every Phase 12 string, as listed in
 /// build/reports/V3.12l_wording.md (source in brackets there).
 const _wordingListed = <String>[
-  'Cove v3.1-alpha.1 (15) · Designed for Two',
+  'Cove v3.1-alpha.2 (16) · Designed for Two',
   'Know what goes out',
   'Add the cards with a statement and the account your auto-debits come from.',
   'Nickname and last 4 only. Cove never connects to your bank.',
