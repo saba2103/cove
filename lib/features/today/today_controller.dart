@@ -16,6 +16,7 @@ import '../profile/preferences_controller.dart';
 import '../profile/user_profile_controller.dart';
 import '../routines/routine_controller.dart';
 import '../routines/routine_models.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'today_models.dart';
 
 final todayDataProvider = Provider<TodayData>((ref) {
@@ -427,6 +428,8 @@ final todayRecentActivityProvider =
   final user = ref.watch(authProvider).value;
   final partnerName = ref.watch(partnerProfileProvider).displayName;
   final currency = ref.watch(currencyPreferenceProvider);
+  // V3.13b: spends show their day only in v3; v2 (flag off) is unchanged.
+  final spendDayOnly = ref.watch(v3ShellProvider);
 
   return db
       .watchActivityEvents(
@@ -441,6 +444,7 @@ final todayRecentActivityProvider =
             currentUserId: user?.id,
             partnerName: partnerName,
             preferredCurrencySymbol: currency.symbol,
+            spendDayOnly: spendDayOnly,
           );
         }).toList();
       });

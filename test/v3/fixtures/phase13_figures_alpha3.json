@@ -1,0 +1,8044 @@
+{
+ "commit": "98d58160",
+ "figures": {
+  "2026-07-20T10:00:00.000": {
+   "now": "2026-07-20T10:00:00.000",
+   "home": {
+    "headline": [
+     "Five payments slipped by.",
+     "Sort them today."
+    ],
+    "namesLabel": "Saba and Ancy",
+    "signals": {
+     "slippedEmiCount": 0,
+     "slippedPaymentCount": 5,
+     "totalSlippedCount": 5,
+     "monthlyBudget": 63500.0,
+     "monthlySpent": 55724.5,
+     "isOverBudget": false,
+     "isDayOne": false,
+     "hasUnseenMonthReport": true,
+     "isPaydayToday": false,
+     "noJobYetAmount": 379616.0
+    },
+    "spent": {
+     "spent": 55724.5,
+     "budget": 63500.0,
+     "isOverBudget": false,
+     "filledShare": 0.8775511811023622
+    },
+    "bills": {
+     "state": "toPay",
+     "leftAmount": 41998.0,
+     "totalMonthAmount": 48484.0,
+     "monthName": "July",
+     "next": "bill_rent",
+     "dueDate": "2026-07-01T00:00:00.000",
+     "upcomingBillCount": 0,
+     "firstUpcomingBillName": null
+    },
+    "loanFree": {
+     "remainingAmount": 329600.0,
+     "totalAmount": 758400.0,
+     "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+     "candleCounts": [
+      723200.0,
+      636000.0,
+      548800.0,
+      439200.0,
+      329600.0,
+      220000.0,
+      141400.0,
+      93800.0,
+      46200.0,
+      25200.0,
+      16800.0,
+      8400.0
+     ],
+     "paidCandleCount": 4
+    },
+    "savings": {
+     "savedSoFar": 396000.0,
+     "savedThisMonth": 28000.0
+    },
+    "goals": [
+     {
+      "goalId": "goal_0",
+      "name": "Goa trip",
+      "putIn": 107000.0,
+      "target": 80000.0,
+      "progress": 1.0,
+      "nextShare": null,
+      "byWhen": "Mar 2027"
+     },
+     {
+      "goalId": "goal_1",
+      "name": "Emergency",
+      "putIn": 24500.0,
+      "target": 300000.0,
+      "progress": 0.08166666666666667,
+      "nextShare": 0.09333333333333334,
+      "byWhen": "Apr 2027"
+     },
+     {
+      "goalId": "goal_2",
+      "name": "New car",
+      "putIn": 35000.0,
+      "target": 900000.0,
+      "progress": 0.03888888888888889,
+      "nextShare": 0.044444444444444446,
+      "byWhen": "May 2027"
+     }
+    ],
+    "missedPayment": {
+     "id": "bill_rent",
+     "dueDate": "2026-07-01T00:00:00.000",
+     "totalCount": 5
+    },
+    "missedSaving": null,
+    "giveItAJob": null
+   },
+   "money": {
+    "2026-07": {
+     "bills": {
+      "total": 48484.0,
+      "left": 41998.0,
+      "billCount": 12,
+      "next": [
+       "bill_rent",
+       32000.0,
+       "2026-07-01T00:00:00.000"
+      ],
+      "nextUpcomingDueDate": null,
+      "isAllPaid": false
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 32,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 329600.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 396000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 51600.0,
+      "expectedThisMonth": 510000.0,
+      "regularPay": 547000.0,
+      "countLine": "2 salaries · 1 gift · 2 on the way"
+     },
+     "split": {
+      "incomeLanded": 51600.0,
+      "left": -108008.5,
+      "saved": 28000.0,
+      "others": 55724.5,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 131608.5,
+      "billsShare": 37,
+      "loansShare": 21,
+      "otherShare": 42
+     },
+     "payPlan": {
+      "regularPay": 547000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 63500.0,
+      "savings": 28000.0,
+      "plannedTotal": 167384.0,
+      "noJobYet": 379616.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 41,
+      "spent": 55724.5,
+      "budget": 63500.0,
+      "left": 7775.5,
+      "overBy": 0.0,
+      "isOverBudget": false,
+      "isHeadingOver": true,
+      "pace": 2786,
+      "keepTo": 706,
+      "dailyBudget": 2048,
+      "isAheadOfProRataPace": true,
+      "runsOutDate": "2026-07-22T00:00:00.000",
+      "ranOutDate": null
+     }
+    },
+    "2026-06": {
+     "bills": {
+      "total": 48484.0,
+      "left": 0.0,
+      "billCount": 12,
+      "next": null,
+      "nextUpcomingDueDate": null,
+      "isAllPaid": true
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 32,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 329600.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 346250.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 662700.0,
+      "expectedThisMonth": 0.0,
+      "regularPay": 637000.0,
+      "countLine": "5 salaries · 2 one-time"
+     },
+     "split": {
+      "incomeLanded": 662700.0,
+      "left": 448783.0,
+      "saved": 28000.0,
+      "others": 110033.0,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 185917.0,
+      "billsShare": 26,
+      "loansShare": 15,
+      "otherShare": 59
+     },
+     "payPlan": {
+      "regularPay": 637000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 63000.0,
+      "savings": 28000.0,
+      "plannedTotal": 166884.0,
+      "noJobYet": 470116.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 41,
+      "spent": 110033.0,
+      "budget": 63000.0,
+      "left": -47033.0,
+      "overBy": 47033.0,
+      "isOverBudget": true,
+      "isHeadingOver": false,
+      "pace": 3668,
+      "keepTo": 0,
+      "dailyBudget": 2100,
+      "isAheadOfProRataPace": true,
+      "runsOutDate": null,
+      "ranOutDate": "2026-06-18T00:00:00.000"
+     }
+    },
+    "payday": {
+     "kind": "viewerNext",
+     "label": "Your pay in",
+     "days": 8,
+     "nextDate": "2026-07-28T00:00:00.000Z",
+     "valueLabel": "8 days",
+     "countsForMonth": "2026-07"
+    }
+   },
+   "billsPage": {
+    "2026-07": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 41998.0,
+     "paidSoFarThisMonth": 6486.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 5,
+     "paidCount": 7,
+     "scheduledCount": 12,
+     "nextBillLabel": "Rent, 1 Jul",
+     "heroSubline": "Last one is Sun 12 Jul. Then July is done.",
+     "stillToGo": [
+      {
+       "date": "1 JUL",
+       "status": "MISSED",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "3 JUL",
+       "status": "MISSED",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "6 JUL",
+       "status": "MISSED",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "9 JUL",
+       "status": "MISSED",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "12 JUL",
+       "status": "MISSED",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         false,
+         true
+        ]
+       ]
+      }
+     ],
+     "paid": [
+      {
+       "date": "25 JUL",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 JUL",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 JUL",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 JUL",
+       "status": "PAID",
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         true,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 JUL",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "4 JUL",
+       "status": "PAID",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "2026-06": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 0.0,
+     "paidSoFarThisMonth": 48484.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 0,
+     "paidCount": 12,
+     "scheduledCount": 12,
+     "nextBillLabel": "All paid",
+     "heroSubline": "June is done.",
+     "stillToGo": [],
+     "paid": [
+      {
+       "date": "25 JUN",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 JUN",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 JUN",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 JUN",
+       "status": "PAID",
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         true,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 JUN",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 JUN",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 JUN",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 JUN",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "4 JUN",
+       "status": "PAID",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 JUN",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 JUN",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "missedBills": [
+     {
+      "id": "bill_rent",
+      "name": "Rent",
+      "kind": "bill",
+      "dueOn": "2026-07-01",
+      "amount": 32000.0
+     },
+     {
+      "id": "bill_maid",
+      "name": "Help",
+      "kind": "bill",
+      "dueOn": "2026-07-03",
+      "amount": 6000.0
+     },
+     {
+      "id": "bill_power",
+      "name": "Power",
+      "kind": "bill",
+      "dueOn": "2026-07-06",
+      "amount": 2400.0
+     },
+     {
+      "id": "bill_net",
+      "name": "Internet",
+      "kind": "bill",
+      "dueOn": "2026-07-09",
+      "amount": 999.0
+     },
+     {
+      "id": "bill_phone",
+      "name": "Phone",
+      "kind": "bill",
+      "dueOn": "2026-07-12",
+      "amount": 599.0
+     }
+    ],
+    "missedLoans": []
+   },
+   "loansPage": {
+    "activeLoanCount": 4,
+    "monthlyEmis": 27400.0,
+    "leftToPay": 329600.0,
+    "totalPayable": 758400.0,
+    "paidSoFar": 428800.0,
+    "paidBackPercent": 57,
+    "latestEndMonth": "2029-03",
+    "loanFreeMonth": "2029-04",
+    "maxEmisLeft": 32,
+    "missedLoanCount": 0,
+    "oldestMissedLoan": null,
+    "running": [
+     [
+      "loan_1",
+      18,
+      6,
+      93000.0,
+      279000.0,
+      "2027-01",
+      "2026-08-06T00:00:00.000"
+     ],
+     [
+      "loan_2",
+      17,
+      19,
+      79800.0,
+      71400.0,
+      "2028-02",
+      "2026-08-07T00:00:00.000"
+     ],
+     [
+      "loan_3",
+      16,
+      32,
+      67200.0,
+      33600.0,
+      "2029-03",
+      "2026-08-08T00:00:00.000"
+     ],
+     [
+      "loan_gold",
+      8,
+      16,
+      89600.0,
+      44800.0,
+      "2028-02",
+      "2026-11-11T00:00:00.000"
+     ]
+    ]
+   },
+   "savingsPage": {
+    "portfolio": {
+     "grossPutInPaise": 39600000,
+     "usedPaise": 0,
+     "putInPaise": 39600000,
+     "worthNowPaise": 37585314,
+     "grownPaise": -2014686,
+     "grownPctRounded": -5,
+     "activeKindCount": 5
+    },
+    "goals": [
+     {
+      "id": "goal_0",
+      "putInPaise": 10700000,
+      "targetPaise": 8000000,
+      "leftPaise": 0,
+      "percent": 100,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 0,
+      "doneBy": "2026-06",
+      "behind": 0,
+      "isReached": true
+     },
+     {
+      "id": "goal_1",
+      "putInPaise": 2450000,
+      "targetPaise": 30000000,
+      "leftPaise": 27550000,
+      "percent": 8,
+      "everyMonthPaise": 350000,
+      "monthsLeft": 79,
+      "doneBy": "2033-02",
+      "behind": 0,
+      "isReached": false
+     },
+     {
+      "id": "goal_2",
+      "putInPaise": 3500000,
+      "targetPaise": 90000000,
+      "leftPaise": 86500000,
+      "percent": 4,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 173,
+      "doneBy": "2040-12",
+      "behind": 0,
+      "isReached": false
+     }
+    ],
+    "comingUp": {
+     "thisMonthOpenTotalPaise": 0,
+     "nextMonthTotalPaise": 0,
+     "display": [],
+     "missedThisMonth": []
+    },
+    "missed": [],
+    "savedFromPay": {
+     "savedPaise": 2800000,
+     "shareOfPayPct": 5,
+     "line": "5% of pay. 10% would be ₹54.7K a month."
+    },
+    "emergencyFund": {
+     "savedPaise": 2450000,
+     "goalTargetPaise": 30000000,
+     "coverageLabel": "covers 1 week"
+    }
+   },
+   "spendsPage": {
+    "2026-07": {
+     "days": [
+      {
+       "date": "2026-07-31T00:00:00.000",
+       "dayTotal": 1596.0,
+       "spends": [
+        [
+         "sp_187",
+         1596.0,
+         "2026-07-31T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-30T00:00:00.000",
+       "dayTotal": 2370.0,
+       "spends": [
+        [
+         "exp_60",
+         2370.0,
+         "2026-07-30T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-29T00:00:00.000",
+       "dayTotal": 1543.0,
+       "spends": [
+        [
+         "sp_186",
+         1543.0,
+         "2026-07-29T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-28T00:00:00.000",
+       "dayTotal": 3822.5,
+       "spends": [
+        [
+         "sp_185",
+         1490.0,
+         "2026-07-28T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_59",
+         2332.5,
+         "2026-07-28T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-27T00:00:00.000",
+       "dayTotal": 1437.0,
+       "spends": [
+        [
+         "sp_184",
+         1437.0,
+         "2026-07-27T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-26T00:00:00.000",
+       "dayTotal": 3679.0,
+       "spends": [
+        [
+         "sp_183",
+         1384.0,
+         "2026-07-26T12:30:00.000",
+         "home",
+         "user_ancy"
+        ],
+        [
+         "exp_58",
+         2295.0,
+         "2026-07-26T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-25T00:00:00.000",
+       "dayTotal": 1331.0,
+       "spends": [
+        [
+         "sp_182",
+         1331.0,
+         "2026-07-25T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-24T00:00:00.000",
+       "dayTotal": 3535.5,
+       "spends": [
+        [
+         "sp_181",
+         1278.0,
+         "2026-07-24T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ],
+        [
+         "exp_57",
+         2257.5,
+         "2026-07-24T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-23T00:00:00.000",
+       "dayTotal": 1225.0,
+       "spends": [
+        [
+         "sp_180",
+         1225.0,
+         "2026-07-23T03:30:00.000",
+         "Gifts",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-22T00:00:00.000",
+       "dayTotal": 3392.0,
+       "spends": [
+        [
+         "sp_179",
+         1172.0,
+         "2026-07-22T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ],
+        [
+         "exp_56",
+         2220.0,
+         "2026-07-22T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-20T00:00:00.000",
+       "dayTotal": 3301.5,
+       "spends": [
+        [
+         "sp_178",
+         1119.0,
+         "2026-07-20T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_55",
+         2182.5,
+         "2026-07-20T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-19T00:00:00.000",
+       "dayTotal": 1066.0,
+       "spends": [
+        [
+         "sp_177",
+         1066.0,
+         "2026-07-19T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-18T00:00:00.000",
+       "dayTotal": 3158.0,
+       "spends": [
+        [
+         "sp_176",
+         1013.0,
+         "2026-07-18T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ],
+        [
+         "exp_54",
+         2145.0,
+         "2026-07-18T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-17T00:00:00.000",
+       "dayTotal": 960.0,
+       "spends": [
+        [
+         "sp_175",
+         960.0,
+         "2026-07-17T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-16T00:00:00.000",
+       "dayTotal": 3014.5,
+       "spends": [
+        [
+         "sp_174",
+         907.0,
+         "2026-07-16T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ],
+        [
+         "exp_53",
+         2107.5,
+         "2026-07-16T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-15T00:00:00.000",
+       "dayTotal": 854.0,
+       "spends": [
+        [
+         "sp_173",
+         854.0,
+         "2026-07-15T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-14T00:00:00.000",
+       "dayTotal": 2871.0,
+       "spends": [
+        [
+         "sp_172",
+         801.0,
+         "2026-07-14T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ],
+        [
+         "exp_52",
+         2070.0,
+         "2026-07-14T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-13T00:00:00.000",
+       "dayTotal": 748.0,
+       "spends": [
+        [
+         "sp_171",
+         748.0,
+         "2026-07-13T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-12T00:00:00.000",
+       "dayTotal": 2032.5,
+       "spends": [
+        [
+         "exp_51",
+         2032.5,
+         "2026-07-12T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-11T00:00:00.000",
+       "dayTotal": 695.0,
+       "spends": [
+        [
+         "sp_170",
+         695.0,
+         "2026-07-11T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-10T00:00:00.000",
+       "dayTotal": 2637.0,
+       "spends": [
+        [
+         "sp_169",
+         642.0,
+         "2026-07-10T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_50",
+         1995.0,
+         "2026-07-10T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-09T00:00:00.000",
+       "dayTotal": 589.0,
+       "spends": [
+        [
+         "sp_168",
+         589.0,
+         "2026-07-09T15:30:00.000",
+         "groceries",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-08T00:00:00.000",
+       "dayTotal": 2493.5,
+       "spends": [
+        [
+         "sp_167",
+         536.0,
+         "2026-07-08T12:30:00.000",
+         "home",
+         "user_saba"
+        ],
+        [
+         "exp_49",
+         1957.5,
+         "2026-07-08T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-07T00:00:00.000",
+       "dayTotal": 483.0,
+       "spends": [
+        [
+         "sp_166",
+         483.0,
+         "2026-07-07T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-06T00:00:00.000",
+       "dayTotal": 2350.0,
+       "spends": [
+        [
+         "sp_165",
+         430.0,
+         "2026-07-06T06:30:00.000",
+         "eatingOut",
+         "user_ancy"
+        ],
+        [
+         "exp_48",
+         1920.0,
+         "2026-07-06T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-04T00:00:00.000",
+       "dayTotal": 2206.5,
+       "spends": [
+        [
+         "sp_163",
+         324.0,
+         "2026-07-04T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ],
+        [
+         "exp_47",
+         1882.5,
+         "2026-07-04T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-02T00:00:00.000",
+       "dayTotal": 2116.0,
+       "spends": [
+        [
+         "sp_162",
+         271.0,
+         "2026-07-02T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ],
+        [
+         "exp_46",
+         1845.0,
+         "2026-07-02T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-07-01T00:00:00.000",
+       "dayTotal": 218.0,
+       "spends": [
+        [
+         "sp_161",
+         218.0,
+         "2026-07-01T18:30:00.000",
+         "Books",
+         "user_saba"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       32809.0,
+       59
+      ],
+      "partner": [
+       "Ancy",
+       22915.5,
+       41
+      ],
+      "total": 55724.5
+     },
+     "categories": [
+      [
+       "Groceries",
+       11619.0,
+       7
+      ],
+      [
+       "Home",
+       11310.0,
+       7
+      ],
+      [
+       "Fuel",
+       11001.0,
+       7
+      ],
+      [
+       "Eating out",
+       8884.5,
+       6
+      ],
+      [
+       "Pets",
+       3840.0,
+       4
+      ],
+      [
+       "Gifts",
+       2026.0,
+       2
+      ],
+      [
+       "Books",
+       7044.0,
+       8
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2048,
+      "days": [
+       218.0,
+       2116.0,
+       0.0,
+       2206.5,
+       0.0,
+       2350.0,
+       483.0,
+       2493.5,
+       589.0,
+       2637.0,
+       695.0,
+       2032.5,
+       748.0,
+       2871.0,
+       854.0,
+       3014.5,
+       960.0,
+       3158.0,
+       1066.0,
+       3301.5,
+       0.0,
+       3392.0,
+       1225.0,
+       3535.5,
+       1331.0,
+       3679.0,
+       1437.0,
+       3822.5,
+       1543.0,
+       2370.0,
+       1596.0
+      ]
+     }
+    },
+    "2026-06": {
+     "days": [
+      {
+       "date": "2026-06-30T00:00:00.000",
+       "dayTotal": 1972.5,
+       "spends": [
+        [
+         "sp_160",
+         165.0,
+         "2026-06-30T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ],
+        [
+         "exp_45",
+         1807.5,
+         "2026-06-30T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-29T00:00:00.000",
+       "dayTotal": 112.0,
+       "spends": [
+        [
+         "sp_159",
+         112.0,
+         "2026-06-29T12:30:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-28T00:00:00.000",
+       "dayTotal": 6029.0,
+       "spends": [
+        [
+         "sp_158",
+         4259.0,
+         "2026-06-28T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ],
+        [
+         "exp_44",
+         1770.0,
+         "2026-06-28T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-27T00:00:00.000",
+       "dayTotal": 4206.0,
+       "spends": [
+        [
+         "sp_157",
+         4206.0,
+         "2026-06-27T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-26T00:00:00.000",
+       "dayTotal": 5885.5,
+       "spends": [
+        [
+         "sp_156",
+         4153.0,
+         "2026-06-26T03:30:00.000",
+         "Gifts",
+         "user_ancy"
+        ],
+        [
+         "exp_43",
+         1732.5,
+         "2026-06-26T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-25T00:00:00.000",
+       "dayTotal": 4100.0,
+       "spends": [
+        [
+         "sp_155",
+         4100.0,
+         "2026-06-25T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-24T00:00:00.000",
+       "dayTotal": 1695.0,
+       "spends": [
+        [
+         "exp_42",
+         1695.0,
+         "2026-06-24T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-23T00:00:00.000",
+       "dayTotal": 4047.0,
+       "spends": [
+        [
+         "sp_154",
+         4047.0,
+         "2026-06-23T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-22T00:00:00.000",
+       "dayTotal": 1657.5,
+       "spends": [
+        [
+         "exp_41",
+         1657.5,
+         "2026-06-22T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-21T00:00:00.000",
+       "dayTotal": 3941.0,
+       "spends": [
+        [
+         "sp_152",
+         3941.0,
+         "2026-06-21T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-20T00:00:00.000",
+       "dayTotal": 5508.0,
+       "spends": [
+        [
+         "sp_151",
+         3888.0,
+         "2026-06-20T12:30:00.000",
+         "home",
+         "user_saba"
+        ],
+        [
+         "exp_40",
+         1620.0,
+         "2026-06-20T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-19T00:00:00.000",
+       "dayTotal": 3835.0,
+       "spends": [
+        [
+         "sp_150",
+         3835.0,
+         "2026-06-19T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-18T00:00:00.000",
+       "dayTotal": 5364.5,
+       "spends": [
+        [
+         "sp_149",
+         3782.0,
+         "2026-06-18T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ],
+        [
+         "exp_39",
+         1582.5,
+         "2026-06-18T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-17T00:00:00.000",
+       "dayTotal": 3729.0,
+       "spends": [
+        [
+         "sp_148",
+         3729.0,
+         "2026-06-17T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-16T00:00:00.000",
+       "dayTotal": 5221.0,
+       "spends": [
+        [
+         "sp_147",
+         3676.0,
+         "2026-06-16T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ],
+        [
+         "exp_38",
+         1545.0,
+         "2026-06-16T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-14T00:00:00.000",
+       "dayTotal": 5130.5,
+       "spends": [
+        [
+         "sp_146",
+         3623.0,
+         "2026-06-14T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_37",
+         1507.5,
+         "2026-06-14T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-13T00:00:00.000",
+       "dayTotal": 3570.0,
+       "spends": [
+        [
+         "sp_145",
+         3570.0,
+         "2026-06-13T18:30:00.000",
+         "Books",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-12T00:00:00.000",
+       "dayTotal": 4987.0,
+       "spends": [
+        [
+         "sp_144",
+         3517.0,
+         "2026-06-12T15:30:00.000",
+         "groceries",
+         "user_ancy"
+        ],
+        [
+         "exp_36",
+         1470.0,
+         "2026-06-12T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-11T00:00:00.000",
+       "dayTotal": 3464.0,
+       "spends": [
+        [
+         "sp_143",
+         3464.0,
+         "2026-06-11T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-10T00:00:00.000",
+       "dayTotal": 4843.5,
+       "spends": [
+        [
+         "sp_142",
+         3411.0,
+         "2026-06-10T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ],
+        [
+         "exp_35",
+         1432.5,
+         "2026-06-10T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-09T00:00:00.000",
+       "dayTotal": 3358.0,
+       "spends": [
+        [
+         "sp_141",
+         3358.0,
+         "2026-06-09T06:30:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-08T00:00:00.000",
+       "dayTotal": 4700.0,
+       "spends": [
+        [
+         "sp_140",
+         3305.0,
+         "2026-06-08T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ],
+        [
+         "exp_34",
+         1395.0,
+         "2026-06-08T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-07T00:00:00.000",
+       "dayTotal": 3252.0,
+       "spends": [
+        [
+         "sp_139",
+         3252.0,
+         "2026-06-07T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-06T00:00:00.000",
+       "dayTotal": 1357.5,
+       "spends": [
+        [
+         "exp_33",
+         1357.5,
+         "2026-06-06T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-05T00:00:00.000",
+       "dayTotal": 3199.0,
+       "spends": [
+        [
+         "sp_138",
+         3199.0,
+         "2026-06-05T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-04T00:00:00.000",
+       "dayTotal": 4466.0,
+       "spends": [
+        [
+         "sp_137",
+         3146.0,
+         "2026-06-04T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_32",
+         1320.0,
+         "2026-06-04T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-03T00:00:00.000",
+       "dayTotal": 3093.0,
+       "spends": [
+        [
+         "sp_136",
+         3093.0,
+         "2026-06-03T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-02T00:00:00.000",
+       "dayTotal": 4322.5,
+       "spends": [
+        [
+         "sp_135",
+         3040.0,
+         "2026-06-02T12:30:00.000",
+         "home",
+         "user_ancy"
+        ],
+        [
+         "exp_31",
+         1282.5,
+         "2026-06-02T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-06-01T00:00:00.000",
+       "dayTotal": 2987.0,
+       "spends": [
+        [
+         "sp_134",
+         2987.0,
+         "2026-06-01T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       72783.0,
+       66
+      ],
+      "partner": [
+       "Ancy",
+       37250.0,
+       34
+      ],
+      "total": 110033.0
+     },
+     "categories": [
+      [
+       "Fuel",
+       19127.0,
+       7
+      ],
+      [
+       "Eating out",
+       17676.0,
+       7
+      ],
+      [
+       "Groceries",
+       16896.0,
+       8
+      ],
+      [
+       "Home",
+       16534.0,
+       8
+      ],
+      [
+       "Gifts",
+       11187.0,
+       3
+      ],
+      [
+       "Pets",
+       11028.0,
+       3
+      ],
+      [
+       "Books",
+       17585.0,
+       5
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2100,
+      "days": [
+       2987.0,
+       4322.5,
+       3093.0,
+       4466.0,
+       3199.0,
+       1357.5,
+       3252.0,
+       4700.0,
+       3358.0,
+       4843.5,
+       3464.0,
+       4987.0,
+       3570.0,
+       5130.5,
+       0.0,
+       5221.0,
+       3729.0,
+       5364.5,
+       3835.0,
+       5508.0,
+       3941.0,
+       1657.5,
+       4047.0,
+       1695.0,
+       4100.0,
+       5885.5,
+       4206.0,
+       6029.0,
+       112.0,
+       1972.5
+      ]
+     }
+    },
+    "allSpends": 408,
+    "monthList": [
+     {
+      "month": "2026-07",
+      "title": "July",
+      "isCurrent": true,
+      "spent": 55724.5,
+      "statusLine": "Now · runs out 22 Jul",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-06",
+      "title": "June",
+      "isCurrent": false,
+      "spent": 110033.0,
+      "statusLine": "₹47,033 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-05",
+      "title": "May",
+      "isCurrent": false,
+      "spent": 73631.0,
+      "statusLine": "₹11,131 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-04",
+      "title": "April",
+      "isCurrent": false,
+      "spent": 26193.5,
+      "statusLine": "₹35,806.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-03",
+      "title": "March",
+      "isCurrent": false,
+      "spent": 99582.0,
+      "statusLine": "₹38,082 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-02",
+      "title": "February",
+      "isCurrent": false,
+      "spent": 48754.0,
+      "statusLine": "₹12,246 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-01",
+      "title": "January",
+      "isCurrent": false,
+      "spent": 20813.0,
+      "statusLine": "₹39,687 under budget",
+      "tone": "good"
+     }
+    ]
+   }
+  },
+  "2026-11-28T10:00:00.000": {
+   "now": "2026-11-28T10:00:00.000",
+   "home": {
+    "headline": [
+     "Two payments slipped by.",
+     "Sort them today."
+    ],
+    "namesLabel": "Saba and Ancy",
+    "signals": {
+     "slippedEmiCount": 1,
+     "slippedPaymentCount": 0,
+     "totalSlippedCount": 2,
+     "monthlyBudget": 65500.0,
+     "monthlySpent": 169019.5,
+     "isOverBudget": true,
+     "isDayOne": false,
+     "hasUnseenMonthReport": true,
+     "isPaydayToday": true,
+     "noJobYetAmount": 402616.0
+    },
+    "spent": {
+     "spent": 169019.5,
+     "budget": 65500.0,
+     "isOverBudget": true,
+     "filledShare": 1.0
+    },
+    "bills": {
+     "state": "upcoming",
+     "leftAmount": 0.0,
+     "totalMonthAmount": 48484.0,
+     "monthName": "December",
+     "next": null,
+     "dueDate": "2026-12-01T00:00:00.000",
+     "upcomingBillCount": 12,
+     "firstUpcomingBillName": "Rent"
+    },
+    "loanFree": {
+     "remainingAmount": 242400.0,
+     "totalAmount": 758400.0,
+     "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+     "candleCounts": [
+      723200.0,
+      636000.0,
+      548800.0,
+      461600.0,
+      352000.0,
+      242400.0,
+      163800.0,
+      116200.0,
+      68600.0,
+      25200.0,
+      16800.0,
+      8400.0
+     ],
+     "paidCandleCount": 5
+    },
+    "savings": {
+     "savedSoFar": 697000.0,
+     "savedThisMonth": 28000.0
+    },
+    "goals": [
+     {
+      "goalId": "goal_0",
+      "name": "Goa trip",
+      "putIn": 187250.0,
+      "target": 80000.0,
+      "progress": 1.0,
+      "nextShare": null,
+      "byWhen": "Mar 2027"
+     },
+     {
+      "goalId": "goal_1",
+      "name": "Emergency",
+      "putIn": 38500.0,
+      "target": 300000.0,
+      "progress": 0.12833333333333333,
+      "nextShare": 0.14,
+      "byWhen": "Apr 2027"
+     },
+     {
+      "goalId": "goal_2",
+      "name": "New car",
+      "putIn": 55000.0,
+      "target": 900000.0,
+      "progress": 0.06111111111111111,
+      "nextShare": 0.06666666666666667,
+      "byWhen": "May 2027"
+     }
+    ],
+    "missedPayment": {
+     "id": "loan_gold",
+     "dueDate": "2026-11-11T00:00:00.000",
+     "totalCount": 1
+    },
+    "missedSaving": {
+     "sip": "sip_byyou",
+     "dueOn": "2026-10-08",
+     "amountPaise": 300000,
+     "goal": "Goa trip",
+     "isMissed": true,
+     "isPutIn": false,
+     "isSkipped": false
+    },
+    "giveItAJob": {
+     "month": "2026-11",
+     "unplanned": 402616.0
+    }
+   },
+   "money": {
+    "2026-11": {
+     "bills": {
+      "total": 48484.0,
+      "left": 0.0,
+      "billCount": 12,
+      "next": null,
+      "nextUpcomingDueDate": "2026-12-01T00:00:00.000",
+      "isAllPaid": true
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 28,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 242400.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 425400.0,
+      "expectedThisMonth": 190000.0,
+      "regularPay": 572000.0,
+      "countLine": "3 salaries · 2 one-time · 1 on the way"
+     },
+     "split": {
+      "incomeLanded": 425400.0,
+      "left": 152496.5,
+      "saved": 28000.0,
+      "others": 169019.5,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 244903.5,
+      "billsShare": 20,
+      "loansShare": 11,
+      "otherShare": 69
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 65500.0,
+      "savings": 28000.0,
+      "plannedTotal": 169384.0,
+      "noJobYet": 402616.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 40,
+      "spent": 169019.5,
+      "budget": 65500.0,
+      "left": -103519.5,
+      "overBy": 103519.5,
+      "isOverBudget": true,
+      "isHeadingOver": false,
+      "pace": 6036,
+      "keepTo": 0,
+      "dailyBudget": 2183,
+      "isAheadOfProRataPace": true,
+      "runsOutDate": null,
+      "ranOutDate": "2026-11-14T00:00:00.000"
+     }
+    },
+    "2026-10": {
+     "bills": {
+      "total": 48484.0,
+      "left": 0.0,
+      "billCount": 12,
+      "next": null,
+      "nextUpcomingDueDate": null,
+      "isAllPaid": true
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 28,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 242400.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 642750.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 610700.0,
+      "expectedThisMonth": 0.0,
+      "regularPay": 572000.0,
+      "countLine": "4 salaries · 2 one-time"
+     },
+     "split": {
+      "incomeLanded": 610700.0,
+      "left": 422420.5,
+      "saved": 28000.0,
+      "others": 84395.5,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 160279.5,
+      "billsShare": 30,
+      "loansShare": 17,
+      "otherShare": 53
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 65000.0,
+      "savings": 28000.0,
+      "plannedTotal": 168884.0,
+      "noJobYet": 403116.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 40,
+      "spent": 84395.5,
+      "budget": 65000.0,
+      "left": -19395.5,
+      "overBy": 19395.5,
+      "isOverBudget": true,
+      "isHeadingOver": false,
+      "pace": 2722,
+      "keepTo": 0,
+      "dailyBudget": 2097,
+      "isAheadOfProRataPace": true,
+      "runsOutDate": null,
+      "ranOutDate": "2026-10-26T00:00:00.000"
+     }
+    },
+    "payday": {
+     "kind": "viewerNext",
+     "label": "Your pay in",
+     "days": 0,
+     "nextDate": "2026-11-28T00:00:00.000Z",
+     "valueLabel": "Today",
+     "countsForMonth": "2026-11"
+    }
+   },
+   "billsPage": {
+    "2026-11": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 0.0,
+     "paidSoFarThisMonth": 48484.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 0,
+     "paidCount": 12,
+     "scheduledCount": 12,
+     "nextBillLabel": "All paid",
+     "heroSubline": "November is done.",
+     "stillToGo": [],
+     "paid": [
+      {
+       "date": "25 NOV",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 NOV",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 NOV",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 NOV",
+       "status": "PAID",
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         true,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 NOV",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 NOV",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 NOV",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 NOV",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "4 NOV",
+       "status": "PAID",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 NOV",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 NOV",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "2026-10": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 0.0,
+     "paidSoFarThisMonth": 48484.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 0,
+     "paidCount": 12,
+     "scheduledCount": 12,
+     "nextBillLabel": "All paid",
+     "heroSubline": "October is done.",
+     "stillToGo": [],
+     "paid": [
+      {
+       "date": "25 OCT",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 OCT",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 OCT",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 OCT",
+       "status": "PAID",
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         true,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 OCT",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 OCT",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 OCT",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 OCT",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "4 OCT",
+       "status": "PAID",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 OCT",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 OCT",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "missedBills": [],
+    "missedLoans": [
+     {
+      "id": "loan_gold",
+      "name": "Gold loan",
+      "kind": "loan",
+      "dueOn": "2026-11-11",
+      "amount": 5600.0
+     }
+    ]
+   },
+   "loansPage": {
+    "activeLoanCount": 4,
+    "monthlyEmis": 27400.0,
+    "leftToPay": 242400.0,
+    "totalPayable": 758400.0,
+    "paidSoFar": 516000.0,
+    "paidBackPercent": 68,
+    "latestEndMonth": "2029-03",
+    "loanFreeMonth": "2029-04",
+    "maxEmisLeft": 28,
+    "missedLoanCount": 1,
+    "oldestMissedLoan": {
+     "id": "loan_gold",
+     "name": "Gold loan",
+     "kind": "loan",
+     "dueOn": "2026-11-11",
+     "amount": 5600.0
+    },
+    "running": [
+     [
+      "loan_1",
+      22,
+      2,
+      31000.0,
+      341000.0,
+      "2027-01",
+      "2026-12-06T00:00:00.000"
+     ],
+     [
+      "loan_2",
+      21,
+      15,
+      63000.0,
+      88200.0,
+      "2028-02",
+      "2026-12-07T00:00:00.000"
+     ],
+     [
+      "loan_3",
+      20,
+      28,
+      58800.0,
+      42000.0,
+      "2029-03",
+      "2026-12-08T00:00:00.000"
+     ],
+     [
+      "loan_gold",
+      8,
+      16,
+      89600.0,
+      44800.0,
+      "2028-02",
+      "2026-11-11T00:00:00.000"
+     ]
+    ]
+   },
+   "savingsPage": {
+    "portfolio": {
+     "grossPutInPaise": 69700000,
+     "usedPaise": 0,
+     "putInPaise": 69700000,
+     "worthNowPaise": 56229218,
+     "grownPaise": -13470782,
+     "grownPctRounded": -19,
+     "activeKindCount": 5
+    },
+    "goals": [
+     {
+      "id": "goal_0",
+      "putInPaise": 18725000,
+      "targetPaise": 8000000,
+      "leftPaise": 0,
+      "percent": 100,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 0,
+      "doneBy": "2026-06",
+      "behind": 0,
+      "isReached": true
+     },
+     {
+      "id": "goal_1",
+      "putInPaise": 3850000,
+      "targetPaise": 30000000,
+      "leftPaise": 26150000,
+      "percent": 13,
+      "everyMonthPaise": 350000,
+      "monthsLeft": 75,
+      "doneBy": "2033-02",
+      "behind": 0,
+      "isReached": false
+     },
+     {
+      "id": "goal_2",
+      "putInPaise": 5500000,
+      "targetPaise": 90000000,
+      "leftPaise": 84500000,
+      "percent": 6,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 169,
+      "doneBy": "2040-12",
+      "behind": 0,
+      "isReached": false
+     }
+    ],
+    "comingUp": {
+     "thisMonthOpenTotalPaise": 0,
+     "nextMonthTotalPaise": 2800000,
+     "display": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2026-12-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_0",
+       "dueOn": "2026-12-10",
+       "amountPaise": 200000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_1",
+       "dueOn": "2026-12-11",
+       "amountPaise": 350000,
+       "goal": "Emergency",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_2",
+       "dueOn": "2026-12-12",
+       "amountPaise": 500000,
+       "goal": "New car",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_3",
+       "dueOn": "2026-12-13",
+       "amountPaise": 650000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_4",
+       "dueOn": "2026-12-14",
+       "amountPaise": 800000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ],
+     "missedThisMonth": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2026-11-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": true,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ]
+    },
+    "missed": [
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-10-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-11-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     }
+    ],
+    "savedFromPay": {
+     "savedPaise": 2800000,
+     "shareOfPayPct": 5,
+     "line": "5% of pay. 10% would be ₹57.2K a month."
+    },
+    "emergencyFund": {
+     "savedPaise": 3850000,
+     "goalTargetPaise": 30000000,
+     "coverageLabel": "covers 2 weeks"
+    }
+   },
+   "spendsPage": {
+    "2026-11": {
+     "days": [
+      {
+       "date": "2026-11-30T00:00:00.000",
+       "dayTotal": 3173.0,
+       "spends": [
+        [
+         "sp_296",
+         3173.0,
+         "2026-11-30T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-29T00:00:00.000",
+       "dayTotal": 3120.0,
+       "spends": [
+        [
+         "sp_295",
+         3120.0,
+         "2026-11-29T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-28T00:00:00.000",
+       "dayTotal": 3067.0,
+       "spends": [
+        [
+         "sp_294",
+         3067.0,
+         "2026-11-28T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-27T00:00:00.000",
+       "dayTotal": 3014.0,
+       "spends": [
+        [
+         "sp_293",
+         3014.0,
+         "2026-11-27T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-26T00:00:00.000",
+       "dayTotal": 2961.0,
+       "spends": [
+        [
+         "sp_292",
+         2961.0,
+         "2026-11-26T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-25T00:00:00.000",
+       "dayTotal": 7490.5,
+       "spends": [
+        [
+         "sp_291",
+         2908.0,
+         "2026-11-25T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ],
+        [
+         "exp_119",
+         4582.5,
+         "2026-11-25T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-23T00:00:00.000",
+       "dayTotal": 7400.0,
+       "spends": [
+        [
+         "sp_290",
+         2855.0,
+         "2026-11-23T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_118",
+         4545.0,
+         "2026-11-23T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-22T00:00:00.000",
+       "dayTotal": 2802.0,
+       "spends": [
+        [
+         "sp_289",
+         2802.0,
+         "2026-11-22T18:30:00.000",
+         "Books",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-21T00:00:00.000",
+       "dayTotal": 7256.5,
+       "spends": [
+        [
+         "sp_288",
+         2749.0,
+         "2026-11-21T15:30:00.000",
+         "groceries",
+         "user_ancy"
+        ],
+        [
+         "exp_117",
+         4507.5,
+         "2026-11-21T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-19T00:00:00.000",
+       "dayTotal": 7113.0,
+       "spends": [
+        [
+         "sp_286",
+         2643.0,
+         "2026-11-19T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ],
+        [
+         "exp_116",
+         4470.0,
+         "2026-11-19T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-18T00:00:00.000",
+       "dayTotal": 2590.0,
+       "spends": [
+        [
+         "sp_285",
+         2590.0,
+         "2026-11-18T06:30:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-17T00:00:00.000",
+       "dayTotal": 6969.5,
+       "spends": [
+        [
+         "sp_284",
+         2537.0,
+         "2026-11-17T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ],
+        [
+         "exp_115",
+         4432.5,
+         "2026-11-17T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-16T00:00:00.000",
+       "dayTotal": 2484.0,
+       "spends": [
+        [
+         "sp_283",
+         2484.0,
+         "2026-11-16T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-15T00:00:00.000",
+       "dayTotal": 4395.0,
+       "spends": [
+        [
+         "exp_114",
+         4395.0,
+         "2026-11-15T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-14T00:00:00.000",
+       "dayTotal": 50431.0,
+       "spends": [
+        [
+         "sp_282",
+         2431.0,
+         "2026-11-14T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ],
+        [
+         "sp_sofa",
+         48000.0,
+         "2026-11-14T16:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-13T00:00:00.000",
+       "dayTotal": 6735.5,
+       "spends": [
+        [
+         "sp_281",
+         2378.0,
+         "2026-11-13T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_113",
+         4357.5,
+         "2026-11-13T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-12T00:00:00.000",
+       "dayTotal": 2325.0,
+       "spends": [
+        [
+         "sp_280",
+         2325.0,
+         "2026-11-12T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-11T00:00:00.000",
+       "dayTotal": 6592.0,
+       "spends": [
+        [
+         "sp_279",
+         2272.0,
+         "2026-11-11T12:30:00.000",
+         "home",
+         "user_ancy"
+        ],
+        [
+         "exp_112",
+         4320.0,
+         "2026-11-11T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-10T00:00:00.000",
+       "dayTotal": 2219.0,
+       "spends": [
+        [
+         "sp_278",
+         2219.0,
+         "2026-11-10T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-09T00:00:00.000",
+       "dayTotal": 6448.5,
+       "spends": [
+        [
+         "sp_277",
+         2166.0,
+         "2026-11-09T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ],
+        [
+         "exp_111",
+         4282.5,
+         "2026-11-09T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-08T00:00:00.000",
+       "dayTotal": 2113.0,
+       "spends": [
+        [
+         "sp_276",
+         2113.0,
+         "2026-11-08T03:30:00.000",
+         "Gifts",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-07T00:00:00.000",
+       "dayTotal": 6305.0,
+       "spends": [
+        [
+         "sp_275",
+         2060.0,
+         "2026-11-07T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ],
+        [
+         "exp_110",
+         4245.0,
+         "2026-11-07T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-05T00:00:00.000",
+       "dayTotal": 6214.5,
+       "spends": [
+        [
+         "sp_274",
+         2007.0,
+         "2026-11-05T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_109",
+         4207.5,
+         "2026-11-05T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-04T00:00:00.000",
+       "dayTotal": 1954.0,
+       "spends": [
+        [
+         "sp_273",
+         1954.0,
+         "2026-11-04T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-03T00:00:00.000",
+       "dayTotal": 6071.0,
+       "spends": [
+        [
+         "sp_272",
+         1901.0,
+         "2026-11-03T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ],
+        [
+         "exp_108",
+         4170.0,
+         "2026-11-03T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-02T00:00:00.000",
+       "dayTotal": 1848.0,
+       "spends": [
+        [
+         "sp_271",
+         1848.0,
+         "2026-11-02T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-01T00:00:00.000",
+       "dayTotal": 5927.5,
+       "spends": [
+        [
+         "sp_270",
+         1795.0,
+         "2026-11-01T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ],
+        [
+         "exp_107",
+         4132.5,
+         "2026-11-01T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       116638.0,
+       69
+      ],
+      "partner": [
+       "Ancy",
+       52381.5,
+       31
+      ],
+      "total": 169019.5
+     },
+     "categories": [
+      [
+       "Home",
+       72670.0,
+       8
+      ],
+      [
+       "Groceries",
+       23108.0,
+       7
+      ],
+      [
+       "Fuel",
+       22909.0,
+       7
+      ],
+      [
+       "Eating out",
+       20842.5,
+       6
+      ],
+      [
+       "Gifts",
+       7611.0,
+       3
+      ],
+      [
+       "Pets",
+       7452.0,
+       3
+      ],
+      [
+       "Books",
+       14427.0,
+       6
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2183,
+      "days": [
+       5927.5,
+       1848.0,
+       6071.0,
+       1954.0,
+       6214.5,
+       0.0,
+       6305.0,
+       2113.0,
+       6448.5,
+       2219.0,
+       6592.0,
+       2325.0,
+       6735.5,
+       50431.0,
+       4395.0,
+       2484.0,
+       6969.5,
+       2590.0,
+       7113.0,
+       0.0,
+       7256.5,
+       2802.0,
+       7400.0,
+       0.0,
+       7490.5,
+       2961.0,
+       3014.0,
+       3067.0,
+       3120.0,
+       3173.0
+      ]
+     }
+    },
+    "2026-10": {
+     "days": [
+      {
+       "date": "2026-10-31T00:00:00.000",
+       "dayTotal": 1742.0,
+       "spends": [
+        [
+         "sp_269",
+         1742.0,
+         "2026-10-31T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-30T00:00:00.000",
+       "dayTotal": 5784.0,
+       "spends": [
+        [
+         "sp_268",
+         1689.0,
+         "2026-10-30T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ],
+        [
+         "exp_106",
+         4095.0,
+         "2026-10-30T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-29T00:00:00.000",
+       "dayTotal": 1636.0,
+       "spends": [
+        [
+         "sp_267",
+         1636.0,
+         "2026-10-29T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-28T00:00:00.000",
+       "dayTotal": 4057.5,
+       "spends": [
+        [
+         "exp_105",
+         4057.5,
+         "2026-10-28T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-27T00:00:00.000",
+       "dayTotal": 1583.0,
+       "spends": [
+        [
+         "sp_266",
+         1583.0,
+         "2026-10-27T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-26T00:00:00.000",
+       "dayTotal": 5550.0,
+       "spends": [
+        [
+         "sp_265",
+         1530.0,
+         "2026-10-26T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_104",
+         4020.0,
+         "2026-10-26T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-25T00:00:00.000",
+       "dayTotal": 1477.0,
+       "spends": [
+        [
+         "sp_264",
+         1477.0,
+         "2026-10-25T15:30:00.000",
+         "groceries",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-24T00:00:00.000",
+       "dayTotal": 5406.5,
+       "spends": [
+        [
+         "sp_263",
+         1424.0,
+         "2026-10-24T12:30:00.000",
+         "home",
+         "user_saba"
+        ],
+        [
+         "exp_103",
+         3982.5,
+         "2026-10-24T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-23T00:00:00.000",
+       "dayTotal": 1371.0,
+       "spends": [
+        [
+         "sp_262",
+         1371.0,
+         "2026-10-23T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-22T00:00:00.000",
+       "dayTotal": 5263.0,
+       "spends": [
+        [
+         "sp_261",
+         1318.0,
+         "2026-10-22T06:30:00.000",
+         "eatingOut",
+         "user_ancy"
+        ],
+        [
+         "exp_102",
+         3945.0,
+         "2026-10-22T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-21T00:00:00.000",
+       "dayTotal": 1265.0,
+       "spends": [
+        [
+         "sp_260",
+         1265.0,
+         "2026-10-21T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-20T00:00:00.000",
+       "dayTotal": 5119.5,
+       "spends": [
+        [
+         "sp_259",
+         1212.0,
+         "2026-10-20T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ],
+        [
+         "exp_101",
+         3907.5,
+         "2026-10-20T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-18T00:00:00.000",
+       "dayTotal": 5029.0,
+       "spends": [
+        [
+         "sp_258",
+         1159.0,
+         "2026-10-18T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ],
+        [
+         "exp_100",
+         3870.0,
+         "2026-10-18T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-17T00:00:00.000",
+       "dayTotal": 1106.0,
+       "spends": [
+        [
+         "sp_257",
+         1106.0,
+         "2026-10-17T18:30:00.000",
+         "Books",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-16T00:00:00.000",
+       "dayTotal": 4885.5,
+       "spends": [
+        [
+         "sp_256",
+         1053.0,
+         "2026-10-16T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ],
+        [
+         "exp_99",
+         3832.5,
+         "2026-10-16T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-14T00:00:00.000",
+       "dayTotal": 4742.0,
+       "spends": [
+        [
+         "sp_254",
+         947.0,
+         "2026-10-14T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ],
+        [
+         "exp_98",
+         3795.0,
+         "2026-10-14T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-13T00:00:00.000",
+       "dayTotal": 894.0,
+       "spends": [
+        [
+         "sp_253",
+         894.0,
+         "2026-10-13T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-12T00:00:00.000",
+       "dayTotal": 4598.5,
+       "spends": [
+        [
+         "sp_252",
+         841.0,
+         "2026-10-12T03:30:00.000",
+         "Gifts",
+         "user_ancy"
+        ],
+        [
+         "exp_97",
+         3757.5,
+         "2026-10-12T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-11T00:00:00.000",
+       "dayTotal": 788.0,
+       "spends": [
+        [
+         "sp_251",
+         788.0,
+         "2026-10-11T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-10T00:00:00.000",
+       "dayTotal": 3720.0,
+       "spends": [
+        [
+         "exp_96",
+         3720.0,
+         "2026-10-10T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-09T00:00:00.000",
+       "dayTotal": 735.0,
+       "spends": [
+        [
+         "sp_250",
+         735.0,
+         "2026-10-09T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-08T00:00:00.000",
+       "dayTotal": 4364.5,
+       "spends": [
+        [
+         "sp_249",
+         682.0,
+         "2026-10-08T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ],
+        [
+         "exp_95",
+         3682.5,
+         "2026-10-08T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-07T00:00:00.000",
+       "dayTotal": 629.0,
+       "spends": [
+        [
+         "sp_248",
+         629.0,
+         "2026-10-07T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-06T00:00:00.000",
+       "dayTotal": 4221.0,
+       "spends": [
+        [
+         "sp_247",
+         576.0,
+         "2026-10-06T12:30:00.000",
+         "home",
+         "user_saba"
+        ],
+        [
+         "exp_94",
+         3645.0,
+         "2026-10-06T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-04T00:00:00.000",
+       "dayTotal": 4077.5,
+       "spends": [
+        [
+         "sp_245",
+         470.0,
+         "2026-10-04T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ],
+        [
+         "exp_93",
+         3607.5,
+         "2026-10-04T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-03T00:00:00.000",
+       "dayTotal": 417.0,
+       "spends": [
+        [
+         "sp_244",
+         417.0,
+         "2026-10-03T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-10-02T00:00:00.000",
+       "dayTotal": 3934.0,
+       "spends": [
+        [
+         "sp_243",
+         364.0,
+         "2026-10-02T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ],
+        [
+         "exp_92",
+         3570.0,
+         "2026-10-02T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       50091.0,
+       59
+      ],
+      "partner": [
+       "Ancy",
+       34304.5,
+       41
+      ],
+      "total": 84395.5
+     },
+     "categories": [
+      [
+       "Eating out",
+       19754.0,
+       8
+      ],
+      [
+       "Groceries",
+       18339.0,
+       7
+      ],
+      [
+       "Fuel",
+       17798.0,
+       6
+      ],
+      [
+       "Home",
+       13497.5,
+       5
+      ],
+      [
+       "Gifts",
+       4212.0,
+       4
+      ],
+      [
+       "Pets",
+       4000.0,
+       4
+      ],
+      [
+       "Books",
+       6795.0,
+       6
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2097,
+      "days": [
+       0.0,
+       3934.0,
+       417.0,
+       4077.5,
+       0.0,
+       4221.0,
+       629.0,
+       4364.5,
+       735.0,
+       3720.0,
+       788.0,
+       4598.5,
+       894.0,
+       4742.0,
+       0.0,
+       4885.5,
+       1106.0,
+       5029.0,
+       0.0,
+       5119.5,
+       1265.0,
+       5263.0,
+       1371.0,
+       5406.5,
+       1477.0,
+       5550.0,
+       1583.0,
+       4057.5,
+       1636.0,
+       5784.0,
+       1742.0
+      ]
+     }
+    },
+    "allSpends": 408,
+    "monthList": [
+     {
+      "month": "2026-11",
+      "title": "November",
+      "isCurrent": true,
+      "spent": 169019.5,
+      "statusLine": "Now · ran out 14 Nov",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-10",
+      "title": "October",
+      "isCurrent": false,
+      "spent": 84395.5,
+      "statusLine": "₹19,395.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-09",
+      "title": "September",
+      "isCurrent": false,
+      "spent": 131244.0,
+      "statusLine": "₹66,744 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-08",
+      "title": "August",
+      "isCurrent": false,
+      "spent": 104179.0,
+      "statusLine": "₹40,179 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-07",
+      "title": "July",
+      "isCurrent": false,
+      "spent": 55724.5,
+      "statusLine": "₹7,775.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-06",
+      "title": "June",
+      "isCurrent": false,
+      "spent": 110033.0,
+      "statusLine": "₹47,033 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-05",
+      "title": "May",
+      "isCurrent": false,
+      "spent": 73631.0,
+      "statusLine": "₹11,131 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-04",
+      "title": "April",
+      "isCurrent": false,
+      "spent": 26193.5,
+      "statusLine": "₹35,806.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-03",
+      "title": "March",
+      "isCurrent": false,
+      "spent": 99582.0,
+      "statusLine": "₹38,082 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-02",
+      "title": "February",
+      "isCurrent": false,
+      "spent": 48754.0,
+      "statusLine": "₹12,246 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-01",
+      "title": "January",
+      "isCurrent": false,
+      "spent": 20813.0,
+      "statusLine": "₹39,687 under budget",
+      "tone": "good"
+     }
+    ]
+   }
+  },
+  "2026-12-05T10:00:00.000": {
+   "now": "2026-12-05T10:00:00.000",
+   "home": {
+    "headline": [
+     "Three payments slipped by.",
+     "Sort them today."
+    ],
+    "namesLabel": "Saba and Ancy",
+    "signals": {
+     "slippedEmiCount": 1,
+     "slippedPaymentCount": 1,
+     "totalSlippedCount": 3,
+     "monthlyBudget": 66000.0,
+     "monthlySpent": 9837.0,
+     "isOverBudget": false,
+     "isDayOne": false,
+     "hasUnseenMonthReport": true,
+     "isPaydayToday": true,
+     "noJobYetAmount": 402116.0
+    },
+    "spent": {
+     "spent": 9837.0,
+     "budget": 66000.0,
+     "isOverBudget": false,
+     "filledShare": 0.14904545454545454
+    },
+    "bills": {
+     "state": "toPay",
+     "leftAmount": 10484.0,
+     "totalMonthAmount": 48484.0,
+     "monthName": "December",
+     "next": "bill_water",
+     "dueDate": "2026-12-04T00:00:00.000",
+     "upcomingBillCount": 0,
+     "firstUpcomingBillName": null
+    },
+    "loanFree": {
+     "remainingAmount": 242400.0,
+     "totalAmount": 758400.0,
+     "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+     "candleCounts": [
+      723200.0,
+      636000.0,
+      548800.0,
+      461600.0,
+      352000.0,
+      242400.0,
+      163800.0,
+      116200.0,
+      68600.0,
+      25200.0,
+      16800.0,
+      8400.0
+     ],
+     "paidCandleCount": 5
+    },
+    "savings": {
+     "savedSoFar": 697000.0,
+     "savedThisMonth": 28000.0
+    },
+    "goals": [
+     {
+      "goalId": "goal_0",
+      "name": "Goa trip",
+      "putIn": 187250.0,
+      "target": 80000.0,
+      "progress": 1.0,
+      "nextShare": null,
+      "byWhen": "Mar 2027"
+     },
+     {
+      "goalId": "goal_1",
+      "name": "Emergency",
+      "putIn": 38500.0,
+      "target": 300000.0,
+      "progress": 0.12833333333333333,
+      "nextShare": 0.14,
+      "byWhen": "Apr 2027"
+     },
+     {
+      "goalId": "goal_2",
+      "name": "New car",
+      "putIn": 55000.0,
+      "target": 900000.0,
+      "progress": 0.06111111111111111,
+      "nextShare": 0.06666666666666667,
+      "byWhen": "May 2027"
+     }
+    ],
+    "missedPayment": {
+     "id": "loan_gold",
+     "dueDate": "2026-11-11T00:00:00.000",
+     "totalCount": 2
+    },
+    "missedSaving": {
+     "sip": "sip_byyou",
+     "dueOn": "2026-10-08",
+     "amountPaise": 300000,
+     "goal": "Goa trip",
+     "isMissed": true,
+     "isPutIn": false,
+     "isSkipped": false
+    },
+    "giveItAJob": {
+     "month": "2026-12",
+     "unplanned": 402116.0
+    }
+   },
+   "money": {
+    "2026-12": {
+     "bills": {
+      "total": 48484.0,
+      "left": 10484.0,
+      "billCount": 12,
+      "next": [
+       "bill_water",
+       800.0,
+       "2026-12-04T00:00:00.000"
+      ],
+      "nextUpcomingDueDate": null,
+      "isAllPaid": false
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 28,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 242400.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 0.0,
+      "expectedThisMonth": 572000.0,
+      "regularPay": 572000.0,
+      "countLine": "4 on the way"
+     },
+     "split": {
+      "incomeLanded": 0.0,
+      "left": -113721.0,
+      "saved": 28000.0,
+      "others": 9837.0,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 85721.0,
+      "billsShare": 57,
+      "loansShare": 32,
+      "otherShare": 11
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 66000.0,
+      "savings": 28000.0,
+      "plannedTotal": 169884.0,
+      "noJobYet": 402116.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 3,
+      "spent": 9837.0,
+      "budget": 66000.0,
+      "left": 56163.0,
+      "overBy": 0.0,
+      "isOverBudget": false,
+      "isHeadingOver": false,
+      "pace": 1967,
+      "keepTo": 2160,
+      "dailyBudget": 2129,
+      "isAheadOfProRataPace": false,
+      "runsOutDate": null,
+      "ranOutDate": null
+     }
+    },
+    "2026-11": {
+     "bills": {
+      "total": 48484.0,
+      "left": 0.0,
+      "billCount": 12,
+      "next": null,
+      "nextUpcomingDueDate": null,
+      "isAllPaid": true
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 28,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 242400.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 615400.0,
+      "expectedThisMonth": 0.0,
+      "regularPay": 572000.0,
+      "countLine": "4 salaries · 2 one-time"
+     },
+     "split": {
+      "incomeLanded": 615400.0,
+      "left": 342496.5,
+      "saved": 28000.0,
+      "others": 169019.5,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 244903.5,
+      "billsShare": 20,
+      "loansShare": 11,
+      "otherShare": 69
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 65500.0,
+      "savings": 28000.0,
+      "plannedTotal": 169384.0,
+      "noJobYet": 402616.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 40,
+      "spent": 169019.5,
+      "budget": 65500.0,
+      "left": -103519.5,
+      "overBy": 103519.5,
+      "isOverBudget": true,
+      "isHeadingOver": false,
+      "pace": 5634,
+      "keepTo": 0,
+      "dailyBudget": 2183,
+      "isAheadOfProRataPace": true,
+      "runsOutDate": null,
+      "ranOutDate": "2026-11-14T00:00:00.000"
+     }
+    },
+    "payday": {
+     "kind": "partnerNext",
+     "label": "Ancy’s pay in",
+     "days": 0,
+     "nextDate": "2026-12-05T00:00:00.000Z",
+     "valueLabel": "Today",
+     "countsForMonth": "2026-12"
+    }
+   },
+   "billsPage": {
+    "2026-12": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 10484.0,
+     "paidSoFarThisMonth": 38000.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 10,
+     "paidCount": 2,
+     "scheduledCount": 12,
+     "nextBillLabel": "Water, 4 Dec",
+     "heroSubline": "Last one is Fri 25 Dec. Then December is done.",
+     "stillToGo": [
+      {
+       "date": "4 DEC",
+       "status": "MISSED",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "6 DEC",
+       "status": "TOMORROW",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 DEC",
+       "status": null,
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 DEC",
+       "status": null,
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 DEC",
+       "status": null,
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 DEC",
+       "status": null,
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         false,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 DEC",
+       "status": null,
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 DEC",
+       "status": null,
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "25 DEC",
+       "status": null,
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         false,
+         false
+        ]
+       ]
+      }
+     ],
+     "paid": [
+      {
+       "date": "3 DEC",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 DEC",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "2026-11": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 0.0,
+     "paidSoFarThisMonth": 48484.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 0,
+     "paidCount": 12,
+     "scheduledCount": 12,
+     "nextBillLabel": "All paid",
+     "heroSubline": "November is done.",
+     "stillToGo": [],
+     "paid": [
+      {
+       "date": "25 NOV",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 NOV",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 NOV",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 NOV",
+       "status": "PAID",
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         true,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 NOV",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 NOV",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 NOV",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 NOV",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "4 NOV",
+       "status": "PAID",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 NOV",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 NOV",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "missedBills": [
+     {
+      "id": "bill_water",
+      "name": "Water",
+      "kind": "bill",
+      "dueOn": "2026-12-04",
+      "amount": 800.0
+     }
+    ],
+    "missedLoans": [
+     {
+      "id": "loan_gold",
+      "name": "Gold loan",
+      "kind": "loan",
+      "dueOn": "2026-11-11",
+      "amount": 5600.0
+     }
+    ]
+   },
+   "loansPage": {
+    "activeLoanCount": 4,
+    "monthlyEmis": 27400.0,
+    "leftToPay": 242400.0,
+    "totalPayable": 758400.0,
+    "paidSoFar": 516000.0,
+    "paidBackPercent": 68,
+    "latestEndMonth": "2029-03",
+    "loanFreeMonth": "2029-04",
+    "maxEmisLeft": 28,
+    "missedLoanCount": 1,
+    "oldestMissedLoan": {
+     "id": "loan_gold",
+     "name": "Gold loan",
+     "kind": "loan",
+     "dueOn": "2026-11-11",
+     "amount": 5600.0
+    },
+    "running": [
+     [
+      "loan_1",
+      22,
+      2,
+      31000.0,
+      341000.0,
+      "2027-01",
+      "2026-12-06T00:00:00.000"
+     ],
+     [
+      "loan_2",
+      21,
+      15,
+      63000.0,
+      88200.0,
+      "2028-02",
+      "2026-12-07T00:00:00.000"
+     ],
+     [
+      "loan_3",
+      20,
+      28,
+      58800.0,
+      42000.0,
+      "2029-03",
+      "2026-12-08T00:00:00.000"
+     ],
+     [
+      "loan_gold",
+      8,
+      16,
+      89600.0,
+      44800.0,
+      "2028-02",
+      "2026-11-11T00:00:00.000"
+     ]
+    ]
+   },
+   "savingsPage": {
+    "portfolio": {
+     "grossPutInPaise": 69700000,
+     "usedPaise": 0,
+     "putInPaise": 69700000,
+     "worthNowPaise": 56293356,
+     "grownPaise": -13406644,
+     "grownPctRounded": -19,
+     "activeKindCount": 5
+    },
+    "goals": [
+     {
+      "id": "goal_0",
+      "putInPaise": 18725000,
+      "targetPaise": 8000000,
+      "leftPaise": 0,
+      "percent": 100,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 0,
+      "doneBy": "2026-06",
+      "behind": 0,
+      "isReached": true
+     },
+     {
+      "id": "goal_1",
+      "putInPaise": 3850000,
+      "targetPaise": 30000000,
+      "leftPaise": 26150000,
+      "percent": 13,
+      "everyMonthPaise": 350000,
+      "monthsLeft": 75,
+      "doneBy": "2033-02",
+      "behind": 0,
+      "isReached": false
+     },
+     {
+      "id": "goal_2",
+      "putInPaise": 5500000,
+      "targetPaise": 90000000,
+      "leftPaise": 84500000,
+      "percent": 6,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 169,
+      "doneBy": "2040-12",
+      "behind": 0,
+      "isReached": false
+     }
+    ],
+    "comingUp": {
+     "thisMonthOpenTotalPaise": 2800000,
+     "nextMonthTotalPaise": 2800000,
+     "display": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2026-12-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_0",
+       "dueOn": "2026-12-10",
+       "amountPaise": 200000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_1",
+       "dueOn": "2026-12-11",
+       "amountPaise": 350000,
+       "goal": "Emergency",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_2",
+       "dueOn": "2026-12-12",
+       "amountPaise": 500000,
+       "goal": "New car",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_3",
+       "dueOn": "2026-12-13",
+       "amountPaise": 650000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_4",
+       "dueOn": "2026-12-14",
+       "amountPaise": 800000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ],
+     "missedThisMonth": []
+    },
+    "missed": [
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-10-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-11-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     }
+    ],
+    "savedFromPay": {
+     "savedPaise": 2800000,
+     "shareOfPayPct": 5,
+     "line": "5% of pay. 10% would be ₹57.2K a month."
+    },
+    "emergencyFund": {
+     "savedPaise": 3850000,
+     "goalTargetPaise": 30000000,
+     "coverageLabel": "covers 2 weeks"
+    }
+   },
+   "spendsPage": {
+    "2026-12": {
+     "days": [
+      {
+       "date": "2026-12-04T00:00:00.000",
+       "dayTotal": 3332.0,
+       "spends": [
+        [
+         "sp_299",
+         3332.0,
+         "2026-12-04T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-12-02T00:00:00.000",
+       "dayTotal": 3279.0,
+       "spends": [
+        [
+         "sp_298",
+         3279.0,
+         "2026-12-02T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-12-01T00:00:00.000",
+       "dayTotal": 3226.0,
+       "spends": [
+        [
+         "sp_297",
+         3226.0,
+         "2026-12-01T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       6611.0,
+       67
+      ],
+      "partner": [
+       "Ancy",
+       3226.0,
+       33
+      ],
+      "total": 9837.0
+     },
+     "categories": [
+      [
+       "Pets",
+       3332.0,
+       1
+      ],
+      [
+       "Books",
+       6505.0,
+       2
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2129,
+      "days": [
+       3226.0,
+       3279.0,
+       0.0,
+       3332.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "2026-11": {
+     "days": [
+      {
+       "date": "2026-11-30T00:00:00.000",
+       "dayTotal": 3173.0,
+       "spends": [
+        [
+         "sp_296",
+         3173.0,
+         "2026-11-30T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-29T00:00:00.000",
+       "dayTotal": 3120.0,
+       "spends": [
+        [
+         "sp_295",
+         3120.0,
+         "2026-11-29T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-28T00:00:00.000",
+       "dayTotal": 3067.0,
+       "spends": [
+        [
+         "sp_294",
+         3067.0,
+         "2026-11-28T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-27T00:00:00.000",
+       "dayTotal": 3014.0,
+       "spends": [
+        [
+         "sp_293",
+         3014.0,
+         "2026-11-27T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-26T00:00:00.000",
+       "dayTotal": 2961.0,
+       "spends": [
+        [
+         "sp_292",
+         2961.0,
+         "2026-11-26T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-25T00:00:00.000",
+       "dayTotal": 7490.5,
+       "spends": [
+        [
+         "sp_291",
+         2908.0,
+         "2026-11-25T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ],
+        [
+         "exp_119",
+         4582.5,
+         "2026-11-25T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-23T00:00:00.000",
+       "dayTotal": 7400.0,
+       "spends": [
+        [
+         "sp_290",
+         2855.0,
+         "2026-11-23T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_118",
+         4545.0,
+         "2026-11-23T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-22T00:00:00.000",
+       "dayTotal": 2802.0,
+       "spends": [
+        [
+         "sp_289",
+         2802.0,
+         "2026-11-22T18:30:00.000",
+         "Books",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-21T00:00:00.000",
+       "dayTotal": 7256.5,
+       "spends": [
+        [
+         "sp_288",
+         2749.0,
+         "2026-11-21T15:30:00.000",
+         "groceries",
+         "user_ancy"
+        ],
+        [
+         "exp_117",
+         4507.5,
+         "2026-11-21T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-19T00:00:00.000",
+       "dayTotal": 7113.0,
+       "spends": [
+        [
+         "sp_286",
+         2643.0,
+         "2026-11-19T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ],
+        [
+         "exp_116",
+         4470.0,
+         "2026-11-19T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-18T00:00:00.000",
+       "dayTotal": 2590.0,
+       "spends": [
+        [
+         "sp_285",
+         2590.0,
+         "2026-11-18T06:30:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-17T00:00:00.000",
+       "dayTotal": 6969.5,
+       "spends": [
+        [
+         "sp_284",
+         2537.0,
+         "2026-11-17T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ],
+        [
+         "exp_115",
+         4432.5,
+         "2026-11-17T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-16T00:00:00.000",
+       "dayTotal": 2484.0,
+       "spends": [
+        [
+         "sp_283",
+         2484.0,
+         "2026-11-16T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-15T00:00:00.000",
+       "dayTotal": 4395.0,
+       "spends": [
+        [
+         "exp_114",
+         4395.0,
+         "2026-11-15T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-14T00:00:00.000",
+       "dayTotal": 50431.0,
+       "spends": [
+        [
+         "sp_282",
+         2431.0,
+         "2026-11-14T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ],
+        [
+         "sp_sofa",
+         48000.0,
+         "2026-11-14T16:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-13T00:00:00.000",
+       "dayTotal": 6735.5,
+       "spends": [
+        [
+         "sp_281",
+         2378.0,
+         "2026-11-13T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_113",
+         4357.5,
+         "2026-11-13T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-12T00:00:00.000",
+       "dayTotal": 2325.0,
+       "spends": [
+        [
+         "sp_280",
+         2325.0,
+         "2026-11-12T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-11T00:00:00.000",
+       "dayTotal": 6592.0,
+       "spends": [
+        [
+         "sp_279",
+         2272.0,
+         "2026-11-11T12:30:00.000",
+         "home",
+         "user_ancy"
+        ],
+        [
+         "exp_112",
+         4320.0,
+         "2026-11-11T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-10T00:00:00.000",
+       "dayTotal": 2219.0,
+       "spends": [
+        [
+         "sp_278",
+         2219.0,
+         "2026-11-10T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-09T00:00:00.000",
+       "dayTotal": 6448.5,
+       "spends": [
+        [
+         "sp_277",
+         2166.0,
+         "2026-11-09T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ],
+        [
+         "exp_111",
+         4282.5,
+         "2026-11-09T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-08T00:00:00.000",
+       "dayTotal": 2113.0,
+       "spends": [
+        [
+         "sp_276",
+         2113.0,
+         "2026-11-08T03:30:00.000",
+         "Gifts",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-07T00:00:00.000",
+       "dayTotal": 6305.0,
+       "spends": [
+        [
+         "sp_275",
+         2060.0,
+         "2026-11-07T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ],
+        [
+         "exp_110",
+         4245.0,
+         "2026-11-07T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-05T00:00:00.000",
+       "dayTotal": 6214.5,
+       "spends": [
+        [
+         "sp_274",
+         2007.0,
+         "2026-11-05T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_109",
+         4207.5,
+         "2026-11-05T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-04T00:00:00.000",
+       "dayTotal": 1954.0,
+       "spends": [
+        [
+         "sp_273",
+         1954.0,
+         "2026-11-04T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-03T00:00:00.000",
+       "dayTotal": 6071.0,
+       "spends": [
+        [
+         "sp_272",
+         1901.0,
+         "2026-11-03T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ],
+        [
+         "exp_108",
+         4170.0,
+         "2026-11-03T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-02T00:00:00.000",
+       "dayTotal": 1848.0,
+       "spends": [
+        [
+         "sp_271",
+         1848.0,
+         "2026-11-02T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-01T00:00:00.000",
+       "dayTotal": 5927.5,
+       "spends": [
+        [
+         "sp_270",
+         1795.0,
+         "2026-11-01T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ],
+        [
+         "exp_107",
+         4132.5,
+         "2026-11-01T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       116638.0,
+       69
+      ],
+      "partner": [
+       "Ancy",
+       52381.5,
+       31
+      ],
+      "total": 169019.5
+     },
+     "categories": [
+      [
+       "Home",
+       72670.0,
+       8
+      ],
+      [
+       "Groceries",
+       23108.0,
+       7
+      ],
+      [
+       "Fuel",
+       22909.0,
+       7
+      ],
+      [
+       "Eating out",
+       20842.5,
+       6
+      ],
+      [
+       "Gifts",
+       7611.0,
+       3
+      ],
+      [
+       "Pets",
+       7452.0,
+       3
+      ],
+      [
+       "Books",
+       14427.0,
+       6
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2183,
+      "days": [
+       5927.5,
+       1848.0,
+       6071.0,
+       1954.0,
+       6214.5,
+       0.0,
+       6305.0,
+       2113.0,
+       6448.5,
+       2219.0,
+       6592.0,
+       2325.0,
+       6735.5,
+       50431.0,
+       4395.0,
+       2484.0,
+       6969.5,
+       2590.0,
+       7113.0,
+       0.0,
+       7256.5,
+       2802.0,
+       7400.0,
+       0.0,
+       7490.5,
+       2961.0,
+       3014.0,
+       3067.0,
+       3120.0,
+       3173.0
+      ]
+     }
+    },
+    "allSpends": 408,
+    "monthList": [
+     {
+      "month": "2026-12",
+      "title": "December",
+      "isCurrent": true,
+      "spent": 9837.0,
+      "statusLine": "Now",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-11",
+      "title": "November",
+      "isCurrent": false,
+      "spent": 169019.5,
+      "statusLine": "₹1,03,519.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-10",
+      "title": "October",
+      "isCurrent": false,
+      "spent": 84395.5,
+      "statusLine": "₹19,395.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-09",
+      "title": "September",
+      "isCurrent": false,
+      "spent": 131244.0,
+      "statusLine": "₹66,744 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-08",
+      "title": "August",
+      "isCurrent": false,
+      "spent": 104179.0,
+      "statusLine": "₹40,179 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-07",
+      "title": "July",
+      "isCurrent": false,
+      "spent": 55724.5,
+      "statusLine": "₹7,775.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-06",
+      "title": "June",
+      "isCurrent": false,
+      "spent": 110033.0,
+      "statusLine": "₹47,033 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-05",
+      "title": "May",
+      "isCurrent": false,
+      "spent": 73631.0,
+      "statusLine": "₹11,131 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-04",
+      "title": "April",
+      "isCurrent": false,
+      "spent": 26193.5,
+      "statusLine": "₹35,806.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-03",
+      "title": "March",
+      "isCurrent": false,
+      "spent": 99582.0,
+      "statusLine": "₹38,082 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-02",
+      "title": "February",
+      "isCurrent": false,
+      "spent": 48754.0,
+      "statusLine": "₹12,246 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-01",
+      "title": "January",
+      "isCurrent": false,
+      "spent": 20813.0,
+      "statusLine": "₹39,687 under budget",
+      "tone": "good"
+     }
+    ]
+   }
+  },
+  "2026-12-20T10:00:00.000": {
+   "now": "2026-12-20T10:00:00.000",
+   "home": {
+    "headline": [
+     "Four payments slipped by.",
+     "Sort them today."
+    ],
+    "namesLabel": "Saba and Ancy",
+    "signals": {
+     "slippedEmiCount": 1,
+     "slippedPaymentCount": 2,
+     "totalSlippedCount": 4,
+     "monthlyBudget": 66000.0,
+     "monthlySpent": 9837.0,
+     "isOverBudget": false,
+     "isDayOne": false,
+     "hasUnseenMonthReport": true,
+     "isPaydayToday": false,
+     "noJobYetAmount": 402116.0
+    },
+    "spent": {
+     "spent": 9837.0,
+     "budget": 66000.0,
+     "isOverBudget": false,
+     "filledShare": 0.14904545454545454
+    },
+    "bills": {
+     "state": "toPay",
+     "leftAmount": 5619.0,
+     "totalMonthAmount": 48484.0,
+     "monthName": "December",
+     "next": "bill_water",
+     "dueDate": "2026-12-04T00:00:00.000",
+     "upcomingBillCount": 0,
+     "firstUpcomingBillName": null
+    },
+    "loanFree": {
+     "remainingAmount": 220600.0,
+     "totalAmount": 758400.0,
+     "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+     "candleCounts": [
+      723200.0,
+      636000.0,
+      548800.0,
+      461600.0,
+      357600.0,
+      248000.0,
+      169400.0,
+      121800.0,
+      74200.0,
+      30800.0,
+      16800.0,
+      8400.0
+     ],
+     "paidCandleCount": 5
+    },
+    "savings": {
+     "savedSoFar": 697000.0,
+     "savedThisMonth": 28000.0
+    },
+    "goals": [
+     {
+      "goalId": "goal_0",
+      "name": "Goa trip",
+      "putIn": 187250.0,
+      "target": 80000.0,
+      "progress": 1.0,
+      "nextShare": null,
+      "byWhen": "Mar 2027"
+     },
+     {
+      "goalId": "goal_1",
+      "name": "Emergency",
+      "putIn": 38500.0,
+      "target": 300000.0,
+      "progress": 0.12833333333333333,
+      "nextShare": 0.14,
+      "byWhen": "Apr 2027"
+     },
+     {
+      "goalId": "goal_2",
+      "name": "New car",
+      "putIn": 55000.0,
+      "target": 900000.0,
+      "progress": 0.06111111111111111,
+      "nextShare": 0.06666666666666667,
+      "byWhen": "May 2027"
+     }
+    ],
+    "missedPayment": {
+     "id": "loan_gold",
+     "dueDate": "2026-11-11T00:00:00.000",
+     "totalCount": 3
+    },
+    "missedSaving": {
+     "sip": "sip_byyou",
+     "dueOn": "2026-10-08",
+     "amountPaise": 300000,
+     "goal": "Goa trip",
+     "isMissed": true,
+     "isPutIn": false,
+     "isSkipped": false
+    },
+    "giveItAJob": null
+   },
+   "money": {
+    "2026-12": {
+     "bills": {
+      "total": 48484.0,
+      "left": 5619.0,
+      "billCount": 12,
+      "next": [
+       "bill_water",
+       800.0,
+       "2026-12-04T00:00:00.000"
+      ],
+      "nextUpcomingDueDate": null,
+      "isAllPaid": false
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 27,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 220600.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 12000.0,
+      "expectedThisMonth": 560000.0,
+      "regularPay": 572000.0,
+      "countLine": "1 salary · 3 on the way"
+     },
+     "split": {
+      "incomeLanded": 12000.0,
+      "left": -101721.0,
+      "saved": 28000.0,
+      "others": 9837.0,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 85721.0,
+      "billsShare": 57,
+      "loansShare": 32,
+      "otherShare": 11
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 66000.0,
+      "savings": 28000.0,
+      "plannedTotal": 169884.0,
+      "noJobYet": 402116.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 3,
+      "spent": 9837.0,
+      "budget": 66000.0,
+      "left": 56163.0,
+      "overBy": 0.0,
+      "isOverBudget": false,
+      "isHeadingOver": false,
+      "pace": 492,
+      "keepTo": 5105,
+      "dailyBudget": 2129,
+      "isAheadOfProRataPace": false,
+      "runsOutDate": null,
+      "ranOutDate": null
+     }
+    },
+    "2026-11": {
+     "bills": {
+      "total": 48484.0,
+      "left": 0.0,
+      "billCount": 12,
+      "next": null,
+      "nextUpcomingDueDate": null,
+      "isAllPaid": true
+     },
+     "loans": {
+      "emisPerMonth": 27400.0,
+      "emisLeft": 27,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 4,
+      "remainingBalance": 220600.0,
+      "totalBalance": 758400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 615400.0,
+      "expectedThisMonth": 0.0,
+      "regularPay": 572000.0,
+      "countLine": "4 salaries · 2 one-time"
+     },
+     "split": {
+      "incomeLanded": 615400.0,
+      "left": 342496.5,
+      "saved": 28000.0,
+      "others": 169019.5,
+      "loans": 27400.0,
+      "bills": 48484.0,
+      "expenses": 244903.5,
+      "billsShare": 20,
+      "loansShare": 11,
+      "otherShare": 69
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 27400.0,
+      "spendBudget": 65500.0,
+      "savings": 28000.0,
+      "plannedTotal": 169384.0,
+      "noJobYet": 402616.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 40,
+      "spent": 169019.5,
+      "budget": 65500.0,
+      "left": -103519.5,
+      "overBy": 103519.5,
+      "isOverBudget": true,
+      "isHeadingOver": false,
+      "pace": 5634,
+      "keepTo": 0,
+      "dailyBudget": 2183,
+      "isAheadOfProRataPace": true,
+      "runsOutDate": null,
+      "ranOutDate": "2026-11-14T00:00:00.000"
+     }
+    },
+    "payday": {
+     "kind": "viewerNext",
+     "label": "Your pay in",
+     "days": 8,
+     "nextDate": "2026-12-28T00:00:00.000Z",
+     "valueLabel": "8 days",
+     "countsForMonth": "2026-12"
+    }
+   },
+   "billsPage": {
+    "2026-12": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 5619.0,
+     "paidSoFarThisMonth": 42865.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 4,
+     "paidCount": 8,
+     "scheduledCount": 12,
+     "nextBillLabel": "Water, 4 Dec",
+     "heroSubline": "Last one is Fri 25 Dec. Then December is done.",
+     "stillToGo": [
+      {
+       "date": "4 DEC",
+       "status": "MISSED",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "18 DEC",
+       "status": "MISSED",
+       "dayTotal": 3200.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "22 DEC",
+       "status": null,
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "25 DEC",
+       "status": null,
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         false,
+         false
+        ]
+       ]
+      }
+     ],
+     "paid": [
+      {
+       "date": "20 DEC",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 DEC",
+       "status": "PAID",
+       "dayTotal": 199.0,
+       "items": [
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 DEC",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 DEC",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 DEC",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 DEC",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 DEC",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 DEC",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "2026-11": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 0.0,
+     "paidSoFarThisMonth": 48484.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 0,
+     "paidCount": 12,
+     "scheduledCount": 12,
+     "nextBillLabel": "All paid",
+     "heroSubline": "November is done.",
+     "stillToGo": [],
+     "paid": [
+      {
+       "date": "25 NOV",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 NOV",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 NOV",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 NOV",
+       "status": "PAID",
+       "dayTotal": 3399.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         true,
+         false
+        ],
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 NOV",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 NOV",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 NOV",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 NOV",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "4 NOV",
+       "status": "PAID",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 NOV",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 NOV",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "missedBills": [
+     {
+      "id": "bill_water",
+      "name": "Water",
+      "kind": "bill",
+      "dueOn": "2026-12-04",
+      "amount": 800.0
+     },
+     {
+      "id": "bill_school",
+      "name": "School bus",
+      "kind": "bill",
+      "dueOn": "2026-12-18",
+      "amount": 3200.0
+     }
+    ],
+    "missedLoans": [
+     {
+      "id": "loan_gold",
+      "name": "Gold loan",
+      "kind": "loan",
+      "dueOn": "2026-11-11",
+      "amount": 5600.0
+     }
+    ]
+   },
+   "loansPage": {
+    "activeLoanCount": 4,
+    "monthlyEmis": 27400.0,
+    "leftToPay": 220600.0,
+    "totalPayable": 758400.0,
+    "paidSoFar": 537800.0,
+    "paidBackPercent": 71,
+    "latestEndMonth": "2029-03",
+    "loanFreeMonth": "2029-04",
+    "maxEmisLeft": 27,
+    "missedLoanCount": 1,
+    "oldestMissedLoan": {
+     "id": "loan_gold",
+     "name": "Gold loan",
+     "kind": "loan",
+     "dueOn": "2026-11-11",
+     "amount": 5600.0
+    },
+    "running": [
+     [
+      "loan_1",
+      23,
+      1,
+      15500.0,
+      356500.0,
+      "2027-01",
+      "2027-01-06T00:00:00.000"
+     ],
+     [
+      "loan_2",
+      22,
+      14,
+      58800.0,
+      92400.0,
+      "2028-02",
+      "2027-01-07T00:00:00.000"
+     ],
+     [
+      "loan_3",
+      21,
+      27,
+      56700.0,
+      44100.0,
+      "2029-03",
+      "2027-01-08T00:00:00.000"
+     ],
+     [
+      "loan_gold",
+      8,
+      16,
+      89600.0,
+      44800.0,
+      "2028-02",
+      "2026-11-11T00:00:00.000"
+     ]
+    ]
+   },
+   "savingsPage": {
+    "portfolio": {
+     "grossPutInPaise": 69700000,
+     "usedPaise": 0,
+     "putInPaise": 69700000,
+     "worthNowPaise": 56453724,
+     "grownPaise": -13246276,
+     "grownPctRounded": -19,
+     "activeKindCount": 5
+    },
+    "goals": [
+     {
+      "id": "goal_0",
+      "putInPaise": 18725000,
+      "targetPaise": 8000000,
+      "leftPaise": 0,
+      "percent": 100,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 0,
+      "doneBy": "2026-06",
+      "behind": 0,
+      "isReached": true
+     },
+     {
+      "id": "goal_1",
+      "putInPaise": 3850000,
+      "targetPaise": 30000000,
+      "leftPaise": 26150000,
+      "percent": 13,
+      "everyMonthPaise": 350000,
+      "monthsLeft": 75,
+      "doneBy": "2033-03",
+      "behind": 0,
+      "isReached": false
+     },
+     {
+      "id": "goal_2",
+      "putInPaise": 5500000,
+      "targetPaise": 90000000,
+      "leftPaise": 84500000,
+      "percent": 6,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 169,
+      "doneBy": "2041-01",
+      "behind": 0,
+      "isReached": false
+     }
+    ],
+    "comingUp": {
+     "thisMonthOpenTotalPaise": 0,
+     "nextMonthTotalPaise": 2800000,
+     "display": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2027-01-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_0",
+       "dueOn": "2027-01-10",
+       "amountPaise": 200000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_1",
+       "dueOn": "2027-01-11",
+       "amountPaise": 350000,
+       "goal": "Emergency",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_2",
+       "dueOn": "2027-01-12",
+       "amountPaise": 500000,
+       "goal": "New car",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_3",
+       "dueOn": "2027-01-13",
+       "amountPaise": 650000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_4",
+       "dueOn": "2027-01-14",
+       "amountPaise": 800000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ],
+     "missedThisMonth": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2026-12-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": true,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ]
+    },
+    "missed": [
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-10-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-11-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-12-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     }
+    ],
+    "savedFromPay": {
+     "savedPaise": 2800000,
+     "shareOfPayPct": 5,
+     "line": "5% of pay. 10% would be ₹57.2K a month."
+    },
+    "emergencyFund": {
+     "savedPaise": 3850000,
+     "goalTargetPaise": 30000000,
+     "coverageLabel": "covers 2 weeks"
+    }
+   },
+   "spendsPage": {
+    "2026-12": {
+     "days": [
+      {
+       "date": "2026-12-04T00:00:00.000",
+       "dayTotal": 3332.0,
+       "spends": [
+        [
+         "sp_299",
+         3332.0,
+         "2026-12-04T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-12-02T00:00:00.000",
+       "dayTotal": 3279.0,
+       "spends": [
+        [
+         "sp_298",
+         3279.0,
+         "2026-12-02T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-12-01T00:00:00.000",
+       "dayTotal": 3226.0,
+       "spends": [
+        [
+         "sp_297",
+         3226.0,
+         "2026-12-01T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       6611.0,
+       67
+      ],
+      "partner": [
+       "Ancy",
+       3226.0,
+       33
+      ],
+      "total": 9837.0
+     },
+     "categories": [
+      [
+       "Pets",
+       3332.0,
+       1
+      ],
+      [
+       "Books",
+       6505.0,
+       2
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2129,
+      "days": [
+       3226.0,
+       3279.0,
+       0.0,
+       3332.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "2026-11": {
+     "days": [
+      {
+       "date": "2026-11-30T00:00:00.000",
+       "dayTotal": 3173.0,
+       "spends": [
+        [
+         "sp_296",
+         3173.0,
+         "2026-11-30T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-29T00:00:00.000",
+       "dayTotal": 3120.0,
+       "spends": [
+        [
+         "sp_295",
+         3120.0,
+         "2026-11-29T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-28T00:00:00.000",
+       "dayTotal": 3067.0,
+       "spends": [
+        [
+         "sp_294",
+         3067.0,
+         "2026-11-28T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-27T00:00:00.000",
+       "dayTotal": 3014.0,
+       "spends": [
+        [
+         "sp_293",
+         3014.0,
+         "2026-11-27T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-26T00:00:00.000",
+       "dayTotal": 2961.0,
+       "spends": [
+        [
+         "sp_292",
+         2961.0,
+         "2026-11-26T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-25T00:00:00.000",
+       "dayTotal": 7490.5,
+       "spends": [
+        [
+         "sp_291",
+         2908.0,
+         "2026-11-25T00:30:00.000",
+         "Pets",
+         "user_ancy"
+        ],
+        [
+         "exp_119",
+         4582.5,
+         "2026-11-25T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-23T00:00:00.000",
+       "dayTotal": 7400.0,
+       "spends": [
+        [
+         "sp_290",
+         2855.0,
+         "2026-11-23T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_118",
+         4545.0,
+         "2026-11-23T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-22T00:00:00.000",
+       "dayTotal": 2802.0,
+       "spends": [
+        [
+         "sp_289",
+         2802.0,
+         "2026-11-22T18:30:00.000",
+         "Books",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-21T00:00:00.000",
+       "dayTotal": 7256.5,
+       "spends": [
+        [
+         "sp_288",
+         2749.0,
+         "2026-11-21T15:30:00.000",
+         "groceries",
+         "user_ancy"
+        ],
+        [
+         "exp_117",
+         4507.5,
+         "2026-11-21T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-19T00:00:00.000",
+       "dayTotal": 7113.0,
+       "spends": [
+        [
+         "sp_286",
+         2643.0,
+         "2026-11-19T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ],
+        [
+         "exp_116",
+         4470.0,
+         "2026-11-19T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-18T00:00:00.000",
+       "dayTotal": 2590.0,
+       "spends": [
+        [
+         "sp_285",
+         2590.0,
+         "2026-11-18T06:30:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-17T00:00:00.000",
+       "dayTotal": 6969.5,
+       "spends": [
+        [
+         "sp_284",
+         2537.0,
+         "2026-11-17T03:30:00.000",
+         "Gifts",
+         "user_saba"
+        ],
+        [
+         "exp_115",
+         4432.5,
+         "2026-11-17T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-16T00:00:00.000",
+       "dayTotal": 2484.0,
+       "spends": [
+        [
+         "sp_283",
+         2484.0,
+         "2026-11-16T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-15T00:00:00.000",
+       "dayTotal": 4395.0,
+       "spends": [
+        [
+         "exp_114",
+         4395.0,
+         "2026-11-15T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-14T00:00:00.000",
+       "dayTotal": 50431.0,
+       "spends": [
+        [
+         "sp_282",
+         2431.0,
+         "2026-11-14T21:30:00.000",
+         "Books • Novel",
+         "user_ancy"
+        ],
+        [
+         "sp_sofa",
+         48000.0,
+         "2026-11-14T16:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-13T00:00:00.000",
+       "dayTotal": 6735.5,
+       "spends": [
+        [
+         "sp_281",
+         2378.0,
+         "2026-11-13T18:30:00.000",
+         "Books",
+         "user_saba"
+        ],
+        [
+         "exp_113",
+         4357.5,
+         "2026-11-13T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-12T00:00:00.000",
+       "dayTotal": 2325.0,
+       "spends": [
+        [
+         "sp_280",
+         2325.0,
+         "2026-11-12T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-11T00:00:00.000",
+       "dayTotal": 6592.0,
+       "spends": [
+        [
+         "sp_279",
+         2272.0,
+         "2026-11-11T12:30:00.000",
+         "home",
+         "user_ancy"
+        ],
+        [
+         "exp_112",
+         4320.0,
+         "2026-11-11T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-10T00:00:00.000",
+       "dayTotal": 2219.0,
+       "spends": [
+        [
+         "sp_278",
+         2219.0,
+         "2026-11-10T09:30:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-09T00:00:00.000",
+       "dayTotal": 6448.5,
+       "spends": [
+        [
+         "sp_277",
+         2166.0,
+         "2026-11-09T06:30:00.000",
+         "eatingOut",
+         "user_saba"
+        ],
+        [
+         "exp_111",
+         4282.5,
+         "2026-11-09T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-08T00:00:00.000",
+       "dayTotal": 2113.0,
+       "spends": [
+        [
+         "sp_276",
+         2113.0,
+         "2026-11-08T03:30:00.000",
+         "Gifts",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-07T00:00:00.000",
+       "dayTotal": 6305.0,
+       "spends": [
+        [
+         "sp_275",
+         2060.0,
+         "2026-11-07T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ],
+        [
+         "exp_110",
+         4245.0,
+         "2026-11-07T00:00:00.000",
+         "fuel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-05T00:00:00.000",
+       "dayTotal": 6214.5,
+       "spends": [
+        [
+         "sp_274",
+         2007.0,
+         "2026-11-05T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ],
+        [
+         "exp_109",
+         4207.5,
+         "2026-11-05T00:00:00.000",
+         "eatingOut",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-04T00:00:00.000",
+       "dayTotal": 1954.0,
+       "spends": [
+        [
+         "sp_273",
+         1954.0,
+         "2026-11-04T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-03T00:00:00.000",
+       "dayTotal": 6071.0,
+       "spends": [
+        [
+         "sp_272",
+         1901.0,
+         "2026-11-03T15:30:00.000",
+         "groceries",
+         "user_saba"
+        ],
+        [
+         "exp_108",
+         4170.0,
+         "2026-11-03T00:00:00.000",
+         "groceries",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-02T00:00:00.000",
+       "dayTotal": 1848.0,
+       "spends": [
+        [
+         "sp_271",
+         1848.0,
+         "2026-11-02T12:30:00.000",
+         "home",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-11-01T00:00:00.000",
+       "dayTotal": 5927.5,
+       "spends": [
+        [
+         "sp_270",
+         1795.0,
+         "2026-11-01T09:30:00.000",
+         "fuel",
+         "user_ancy"
+        ],
+        [
+         "exp_107",
+         4132.5,
+         "2026-11-01T00:00:00.000",
+         "home",
+         "user_ancy"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       116638.0,
+       69
+      ],
+      "partner": [
+       "Ancy",
+       52381.5,
+       31
+      ],
+      "total": 169019.5
+     },
+     "categories": [
+      [
+       "Home",
+       72670.0,
+       8
+      ],
+      [
+       "Groceries",
+       23108.0,
+       7
+      ],
+      [
+       "Fuel",
+       22909.0,
+       7
+      ],
+      [
+       "Eating out",
+       20842.5,
+       6
+      ],
+      [
+       "Gifts",
+       7611.0,
+       3
+      ],
+      [
+       "Pets",
+       7452.0,
+       3
+      ],
+      [
+       "Books",
+       14427.0,
+       6
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2183,
+      "days": [
+       5927.5,
+       1848.0,
+       6071.0,
+       1954.0,
+       6214.5,
+       0.0,
+       6305.0,
+       2113.0,
+       6448.5,
+       2219.0,
+       6592.0,
+       2325.0,
+       6735.5,
+       50431.0,
+       4395.0,
+       2484.0,
+       6969.5,
+       2590.0,
+       7113.0,
+       0.0,
+       7256.5,
+       2802.0,
+       7400.0,
+       0.0,
+       7490.5,
+       2961.0,
+       3014.0,
+       3067.0,
+       3120.0,
+       3173.0
+      ]
+     }
+    },
+    "allSpends": 408,
+    "monthList": [
+     {
+      "month": "2026-12",
+      "title": "December",
+      "isCurrent": true,
+      "spent": 9837.0,
+      "statusLine": "Now",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-11",
+      "title": "November",
+      "isCurrent": false,
+      "spent": 169019.5,
+      "statusLine": "₹1,03,519.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-10",
+      "title": "October",
+      "isCurrent": false,
+      "spent": 84395.5,
+      "statusLine": "₹19,395.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-09",
+      "title": "September",
+      "isCurrent": false,
+      "spent": 131244.0,
+      "statusLine": "₹66,744 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-08",
+      "title": "August",
+      "isCurrent": false,
+      "spent": 104179.0,
+      "statusLine": "₹40,179 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-07",
+      "title": "July",
+      "isCurrent": false,
+      "spent": 55724.5,
+      "statusLine": "₹7,775.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-06",
+      "title": "June",
+      "isCurrent": false,
+      "spent": 110033.0,
+      "statusLine": "₹47,033 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-05",
+      "title": "May",
+      "isCurrent": false,
+      "spent": 73631.0,
+      "statusLine": "₹11,131 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-04",
+      "title": "April",
+      "isCurrent": false,
+      "spent": 26193.5,
+      "statusLine": "₹35,806.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-03",
+      "title": "March",
+      "isCurrent": false,
+      "spent": 99582.0,
+      "statusLine": "₹38,082 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-02",
+      "title": "February",
+      "isCurrent": false,
+      "spent": 48754.0,
+      "statusLine": "₹12,246 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-01",
+      "title": "January",
+      "isCurrent": false,
+      "spent": 20813.0,
+      "statusLine": "₹39,687 under budget",
+      "tone": "good"
+     }
+    ]
+   }
+  },
+  "2027-01-20T10:00:00.000": {
+   "now": "2027-01-20T10:00:00.000",
+   "home": {
+    "headline": [
+     "Four payments slipped by.",
+     "Sort them today."
+    ],
+    "namesLabel": "Saba and Ancy",
+    "signals": {
+     "slippedEmiCount": 1,
+     "slippedPaymentCount": 2,
+     "totalSlippedCount": 4,
+     "monthlyBudget": 66000.0,
+     "monthlySpent": 0.0,
+     "isOverBudget": false,
+     "isDayOne": false,
+     "hasUnseenMonthReport": true,
+     "isPaydayToday": false,
+     "noJobYetAmount": 417616.0
+    },
+    "spent": {
+     "spent": 0.0,
+     "budget": 66000.0,
+     "isOverBudget": false,
+     "filledShare": 0.0
+    },
+    "bills": {
+     "state": "toPay",
+     "leftAmount": 5619.0,
+     "totalMonthAmount": 48484.0,
+     "monthName": "January",
+     "next": "bill_water",
+     "dueDate": "2027-01-04T00:00:00.000",
+     "upcomingBillCount": 0,
+     "firstUpcomingBillName": null
+    },
+    "loanFree": {
+     "remainingAmount": 198800.0,
+     "totalAmount": 386400.0,
+     "lastInstalmentMonth": "2029-04-01T00:00:00.000",
+     "candleCounts": [
+      382200.0,
+      357000.0,
+      331800.0,
+      306600.0,
+      270200.0,
+      222600.0,
+      175000.0,
+      127400.0,
+      79800.0,
+      36400.0,
+      16800.0,
+      8400.0
+     ],
+     "paidCandleCount": 5
+    },
+    "savings": {
+     "savedSoFar": 697000.0,
+     "savedThisMonth": 28000.0
+    },
+    "goals": [
+     {
+      "goalId": "goal_0",
+      "name": "Goa trip",
+      "putIn": 187250.0,
+      "target": 80000.0,
+      "progress": 1.0,
+      "nextShare": null,
+      "byWhen": "Mar 2027"
+     },
+     {
+      "goalId": "goal_1",
+      "name": "Emergency",
+      "putIn": 38500.0,
+      "target": 300000.0,
+      "progress": 0.12833333333333333,
+      "nextShare": 0.14,
+      "byWhen": "Apr 2027"
+     },
+     {
+      "goalId": "goal_2",
+      "name": "New car",
+      "putIn": 55000.0,
+      "target": 900000.0,
+      "progress": 0.06111111111111111,
+      "nextShare": 0.06666666666666667,
+      "byWhen": "May 2027"
+     }
+    ],
+    "missedPayment": {
+     "id": "loan_gold",
+     "dueDate": "2026-11-11T00:00:00.000",
+     "totalCount": 3
+    },
+    "missedSaving": {
+     "sip": "sip_byyou",
+     "dueOn": "2026-10-08",
+     "amountPaise": 300000,
+     "goal": "Goa trip",
+     "isMissed": true,
+     "isPutIn": false,
+     "isSkipped": false
+    },
+    "giveItAJob": null
+   },
+   "money": {
+    "2027-01": {
+     "bills": {
+      "total": 48484.0,
+      "left": 5619.0,
+      "billCount": 12,
+      "next": [
+       "bill_water",
+       800.0,
+       "2027-01-04T00:00:00.000"
+      ],
+      "nextUpcomingDueDate": null,
+      "isAllPaid": false
+     },
+     "loans": {
+      "emisPerMonth": 11900.0,
+      "emisLeft": 26,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 3,
+      "remainingBalance": 198800.0,
+      "totalBalance": 386400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 12000.0,
+      "expectedThisMonth": 560000.0,
+      "regularPay": 572000.0,
+      "countLine": "1 salary · 3 on the way"
+     },
+     "split": {
+      "incomeLanded": 12000.0,
+      "left": -76384.0,
+      "saved": 28000.0,
+      "others": 0.0,
+      "loans": 11900.0,
+      "bills": 48484.0,
+      "expenses": 60384.0,
+      "billsShare": 80,
+      "loansShare": 20,
+      "otherShare": 0
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 11900.0,
+      "spendBudget": 66000.0,
+      "savings": 28000.0,
+      "plannedTotal": 154384.0,
+      "noJobYet": 417616.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 0,
+      "spent": 0.0,
+      "budget": 66000.0,
+      "left": 66000.0,
+      "overBy": 0.0,
+      "isOverBudget": false,
+      "isHeadingOver": false,
+      "pace": 0,
+      "keepTo": 6000,
+      "dailyBudget": 2129,
+      "isAheadOfProRataPace": false,
+      "runsOutDate": null,
+      "ranOutDate": null
+     }
+    },
+    "2026-12": {
+     "bills": {
+      "total": 48484.0,
+      "left": 0.0,
+      "billCount": 12,
+      "next": null,
+      "nextUpcomingDueDate": null,
+      "isAllPaid": true
+     },
+     "loans": {
+      "emisPerMonth": 11900.0,
+      "emisLeft": 26,
+      "loanFreeDate": "2029-04-01T00:00:00.000",
+      "activeLoanCount": 3,
+      "remainingBalance": 198800.0,
+      "totalBalance": 386400.0
+     },
+     "savings": {
+      "savedThisMonth": 28000.0,
+      "savedSoFar": 697000.0,
+      "hasData": true
+     },
+     "income": {
+      "incomeThisMonth": 547000.0,
+      "expectedThisMonth": 25000.0,
+      "regularPay": 572000.0,
+      "countLine": "3 salaries · 1 on the way"
+     },
+     "split": {
+      "incomeLanded": 547000.0,
+      "left": 448779.0,
+      "saved": 28000.0,
+      "others": 9837.0,
+      "loans": 11900.0,
+      "bills": 48484.0,
+      "expenses": 70221.0,
+      "billsShare": 69,
+      "loansShare": 17,
+      "otherShare": 14
+     },
+     "payPlan": {
+      "regularPay": 572000.0,
+      "bills": 48484.0,
+      "loans": 11900.0,
+      "spendBudget": 66000.0,
+      "savings": 28000.0,
+      "plannedTotal": 154384.0,
+      "noJobYet": 417616.0,
+      "overshoot": 0.0
+     },
+     "spends": {
+      "spendCount": 3,
+      "spent": 9837.0,
+      "budget": 66000.0,
+      "left": 56163.0,
+      "overBy": 0.0,
+      "isOverBudget": false,
+      "isHeadingOver": false,
+      "pace": 317,
+      "keepTo": 0,
+      "dailyBudget": 2129,
+      "isAheadOfProRataPace": false,
+      "runsOutDate": null,
+      "ranOutDate": null
+     }
+    },
+    "payday": {
+     "kind": "viewerNext",
+     "label": "Your pay in",
+     "days": 8,
+     "nextDate": "2027-01-28T00:00:00.000Z",
+     "valueLabel": "8 days",
+     "countsForMonth": "2027-01"
+    }
+   },
+   "billsPage": {
+    "2027-01": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 5619.0,
+     "paidSoFarThisMonth": 42865.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 4,
+     "paidCount": 8,
+     "scheduledCount": 12,
+     "nextBillLabel": "Water, 4 Jan",
+     "heroSubline": "Last one is Mon 25 Jan. Then January is done.",
+     "stillToGo": [
+      {
+       "date": "4 JAN",
+       "status": "MISSED",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "18 JAN",
+       "status": "MISSED",
+       "dayTotal": 3200.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "22 JAN",
+       "status": null,
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         false,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "25 JAN",
+       "status": null,
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         false,
+         false
+        ]
+       ]
+      }
+     ],
+     "paid": [
+      {
+       "date": "20 JAN",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 JAN",
+       "status": "PAID",
+       "dayTotal": 199.0,
+       "items": [
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 JAN",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 JAN",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 JAN",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 JAN",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 JAN",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 JAN",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "2026-12": {
+     "billsPerMonth": 48484.0,
+     "leftThisMonth": 4000.0,
+     "paidSoFarThisMonth": 44484.0,
+     "totalThisMonth": 48484.0,
+     "toGoCount": 2,
+     "paidCount": 10,
+     "scheduledCount": 12,
+     "nextBillLabel": "Water, 4 Dec",
+     "heroSubline": "Last one is Fri 18 Dec. Then December is done.",
+     "stillToGo": [
+      {
+       "date": "4 DEC",
+       "status": "MISSED",
+       "dayTotal": 800.0,
+       "items": [
+        [
+         "bill_water",
+         800.0,
+         false,
+         true
+        ]
+       ]
+      },
+      {
+       "date": "18 DEC",
+       "status": "MISSED",
+       "dayTotal": 3200.0,
+       "items": [
+        [
+         "bill_school",
+         3200.0,
+         false,
+         true
+        ]
+       ]
+      }
+     ],
+     "paid": [
+      {
+       "date": "25 DEC",
+       "status": "PAID",
+       "dayTotal": 1500.0,
+       "items": [
+        [
+         "sub_gym",
+         1500.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "22 DEC",
+       "status": "PAID",
+       "dayTotal": 119.0,
+       "items": [
+        [
+         "sub_music",
+         119.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "20 DEC",
+       "status": "PAID",
+       "dayTotal": 499.0,
+       "items": [
+        [
+         "sub_vet",
+         499.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "18 DEC",
+       "status": "PAID",
+       "dayTotal": 199.0,
+       "items": [
+        [
+         "sub_audible",
+         199.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "15 DEC",
+       "status": "PAID",
+       "dayTotal": 169.0,
+       "items": [
+        [
+         "sub_kindle",
+         169.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "12 DEC",
+       "status": "PAID",
+       "dayTotal": 599.0,
+       "items": [
+        [
+         "bill_phone",
+         599.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "9 DEC",
+       "status": "PAID",
+       "dayTotal": 999.0,
+       "items": [
+        [
+         "bill_net",
+         999.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "6 DEC",
+       "status": "PAID",
+       "dayTotal": 2400.0,
+       "items": [
+        [
+         "bill_power",
+         2400.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "3 DEC",
+       "status": "PAID",
+       "dayTotal": 6000.0,
+       "items": [
+        [
+         "bill_maid",
+         6000.0,
+         true,
+         false
+        ]
+       ]
+      },
+      {
+       "date": "1 DEC",
+       "status": "PAID",
+       "dayTotal": 32000.0,
+       "items": [
+        [
+         "bill_rent",
+         32000.0,
+         true,
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    "missedBills": [
+     {
+      "id": "bill_water",
+      "name": "Water",
+      "kind": "bill",
+      "dueOn": "2026-12-04",
+      "amount": 800.0
+     },
+     {
+      "id": "bill_school",
+      "name": "School bus",
+      "kind": "bill",
+      "dueOn": "2026-12-18",
+      "amount": 3200.0
+     }
+    ],
+    "missedLoans": [
+     {
+      "id": "loan_gold",
+      "name": "Gold loan",
+      "kind": "loan",
+      "dueOn": "2026-11-11",
+      "amount": 5600.0
+     }
+    ]
+   },
+   "loansPage": {
+    "activeLoanCount": 3,
+    "monthlyEmis": 11900.0,
+    "leftToPay": 198800.0,
+    "totalPayable": 386400.0,
+    "paidSoFar": 187600.0,
+    "paidBackPercent": 49,
+    "latestEndMonth": "2029-03",
+    "loanFreeMonth": "2029-04",
+    "maxEmisLeft": 26,
+    "missedLoanCount": 1,
+    "oldestMissedLoan": {
+     "id": "loan_gold",
+     "name": "Gold loan",
+     "kind": "loan",
+     "dueOn": "2026-11-11",
+     "amount": 5600.0
+    },
+    "running": [
+     [
+      "loan_2",
+      23,
+      13,
+      54600.0,
+      96600.0,
+      "2028-02",
+      "2027-02-07T00:00:00.000"
+     ],
+     [
+      "loan_3",
+      22,
+      26,
+      54600.0,
+      46200.0,
+      "2029-03",
+      "2027-02-08T00:00:00.000"
+     ],
+     [
+      "loan_gold",
+      8,
+      16,
+      89600.0,
+      44800.0,
+      "2028-02",
+      "2026-11-11T00:00:00.000"
+     ]
+    ]
+   },
+   "savingsPage": {
+    "portfolio": {
+     "grossPutInPaise": 69700000,
+     "usedPaise": 0,
+     "putInPaise": 69700000,
+     "worthNowPaise": 57322868,
+     "grownPaise": -12377132,
+     "grownPctRounded": -18,
+     "activeKindCount": 5
+    },
+    "goals": [
+     {
+      "id": "goal_0",
+      "putInPaise": 18725000,
+      "targetPaise": 8000000,
+      "leftPaise": 0,
+      "percent": 100,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 0,
+      "doneBy": "2026-06",
+      "behind": 0,
+      "isReached": true
+     },
+     {
+      "id": "goal_1",
+      "putInPaise": 3850000,
+      "targetPaise": 30000000,
+      "leftPaise": 26150000,
+      "percent": 13,
+      "everyMonthPaise": 350000,
+      "monthsLeft": 75,
+      "doneBy": "2033-04",
+      "behind": 0,
+      "isReached": false
+     },
+     {
+      "id": "goal_2",
+      "putInPaise": 5500000,
+      "targetPaise": 90000000,
+      "leftPaise": 84500000,
+      "percent": 6,
+      "everyMonthPaise": 500000,
+      "monthsLeft": 169,
+      "doneBy": "2041-02",
+      "behind": 0,
+      "isReached": false
+     }
+    ],
+    "comingUp": {
+     "thisMonthOpenTotalPaise": 0,
+     "nextMonthTotalPaise": 2800000,
+     "display": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2027-02-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_0",
+       "dueOn": "2027-02-10",
+       "amountPaise": 200000,
+       "goal": "Goa trip",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_1",
+       "dueOn": "2027-02-11",
+       "amountPaise": 350000,
+       "goal": "Emergency",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_2",
+       "dueOn": "2027-02-12",
+       "amountPaise": 500000,
+       "goal": "New car",
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_3",
+       "dueOn": "2027-02-13",
+       "amountPaise": 650000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      },
+      {
+       "sip": "sip_4",
+       "dueOn": "2027-02-14",
+       "amountPaise": 800000,
+       "goal": null,
+       "isMissed": false,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ],
+     "missedThisMonth": [
+      {
+       "sip": "sip_byyou",
+       "dueOn": "2027-01-08",
+       "amountPaise": 300000,
+       "goal": "Goa trip",
+       "isMissed": true,
+       "isPutIn": false,
+       "isSkipped": false
+      }
+     ]
+    },
+    "missed": [
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-10-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-11-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2026-12-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     },
+     {
+      "sip": "sip_byyou",
+      "dueOn": "2027-01-08",
+      "amountPaise": 300000,
+      "goal": "Goa trip",
+      "isMissed": true,
+      "isPutIn": false,
+      "isSkipped": false
+     }
+    ],
+    "savedFromPay": {
+     "savedPaise": 2800000,
+     "shareOfPayPct": 5,
+     "line": "5% of pay. 10% would be ₹57.2K a month."
+    },
+    "emergencyFund": {
+     "savedPaise": 3850000,
+     "goalTargetPaise": 30000000,
+     "coverageLabel": "covers 2 weeks"
+    }
+   },
+   "spendsPage": {
+    "2027-01": {
+     "days": [],
+     "who": {
+      "viewer": [
+       "You",
+       0.0,
+       0
+      ],
+      "partner": [
+       "Ancy",
+       0.0,
+       0
+      ],
+      "total": 0.0
+     },
+     "categories": [],
+     "daily": {
+      "dailyBudget": 2129,
+      "days": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "2026-12": {
+     "days": [
+      {
+       "date": "2026-12-04T00:00:00.000",
+       "dayTotal": 3332.0,
+       "spends": [
+        [
+         "sp_299",
+         3332.0,
+         "2026-12-04T00:30:00.000",
+         "Pets",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-12-02T00:00:00.000",
+       "dayTotal": 3279.0,
+       "spends": [
+        [
+         "sp_298",
+         3279.0,
+         "2026-12-02T21:30:00.000",
+         "Books • Novel",
+         "user_saba"
+        ]
+       ]
+      },
+      {
+       "date": "2026-12-01T00:00:00.000",
+       "dayTotal": 3226.0,
+       "spends": [
+        [
+         "sp_297",
+         3226.0,
+         "2026-12-01T18:30:00.000",
+         "Books",
+         "user_ancy"
+        ]
+       ]
+      }
+     ],
+     "who": {
+      "viewer": [
+       "You",
+       6611.0,
+       67
+      ],
+      "partner": [
+       "Ancy",
+       3226.0,
+       33
+      ],
+      "total": 9837.0
+     },
+     "categories": [
+      [
+       "Pets",
+       3332.0,
+       1
+      ],
+      [
+       "Books",
+       6505.0,
+       2
+      ]
+     ],
+     "daily": {
+      "dailyBudget": 2129,
+      "days": [
+       3226.0,
+       3279.0,
+       0.0,
+       3332.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "allSpends": 408,
+    "monthList": [
+     {
+      "month": "2027-01",
+      "title": "January",
+      "isCurrent": true,
+      "spent": 0.0,
+      "statusLine": "Now",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-12",
+      "title": "December 2026",
+      "isCurrent": false,
+      "spent": 9837.0,
+      "statusLine": "₹56,163 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-11",
+      "title": "November 2026",
+      "isCurrent": false,
+      "spent": 169019.5,
+      "statusLine": "₹1,03,519.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-10",
+      "title": "October 2026",
+      "isCurrent": false,
+      "spent": 84395.5,
+      "statusLine": "₹19,395.50 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-09",
+      "title": "September 2026",
+      "isCurrent": false,
+      "spent": 131244.0,
+      "statusLine": "₹66,744 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-08",
+      "title": "August 2026",
+      "isCurrent": false,
+      "spent": 104179.0,
+      "statusLine": "₹40,179 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-07",
+      "title": "July 2026",
+      "isCurrent": false,
+      "spent": 55724.5,
+      "statusLine": "₹7,775.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-06",
+      "title": "June 2026",
+      "isCurrent": false,
+      "spent": 110033.0,
+      "statusLine": "₹47,033 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-05",
+      "title": "May 2026",
+      "isCurrent": false,
+      "spent": 73631.0,
+      "statusLine": "₹11,131 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-04",
+      "title": "April 2026",
+      "isCurrent": false,
+      "spent": 26193.5,
+      "statusLine": "₹35,806.50 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-03",
+      "title": "March 2026",
+      "isCurrent": false,
+      "spent": 99582.0,
+      "statusLine": "₹38,082 over budget",
+      "tone": "burnt"
+     },
+     {
+      "month": "2026-02",
+      "title": "February 2026",
+      "isCurrent": false,
+      "spent": 48754.0,
+      "statusLine": "₹12,246 under budget",
+      "tone": "good"
+     },
+     {
+      "month": "2026-01",
+      "title": "January 2026",
+      "isCurrent": false,
+      "spent": 20813.0,
+      "statusLine": "₹39,687 under budget",
+      "tone": "good"
+     }
+    ]
+   }
+  }
+ }
+}

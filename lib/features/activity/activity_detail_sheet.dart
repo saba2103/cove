@@ -32,6 +32,7 @@ import '../profile/preferences_controller.dart';
 import '../roadmap/roadmap_controller.dart';
 import '../subscriptions/commitment_detail_sheet.dart';
 import '../subscriptions/subscription_controller.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'activity_formatter.dart';
 import 'activity_models.dart';
 
@@ -595,8 +596,9 @@ class ActivityEventDetailSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cv = context.cv;
-    // V3.13b (change 28): a spend's activity shows the date only.
-    final dateFormat = item.module == ActivityModule.expenses
+    // V3.13b (change 28): with the v3 shell on, a spend's activity shows the
+    // date only. V3.13h: v2 (flag off) keeps the time.
+    final dateFormat = ref.watch(v3ShellProvider) && item.module == ActivityModule.expenses
         ? DateFormat('EEEE, MMMM d, y')
         : DateFormat('EEEE, MMMM d, y • h:mm a');
     final formattedDate = dateFormat.format(item.timestamp.toLocal());

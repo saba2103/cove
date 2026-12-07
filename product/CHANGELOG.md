@@ -81,6 +81,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `partner_profile_controller.dart` logs "Partner profile updated: cleared a stale cache."; it and `user_profile_controller.dart` log `e.runtimeType` for errors.
     - Tests: `test/v3/v3_log_privacy_test.dart` (a grep guard over every log call in lib/ with an allow list), `test/v3/time/v3_week_lists_13g_test.dart` (this, last, next week at 393 and 320, 1x and 2x; One miss is fine at 200 percent), `test/golden/v3_13g_tidy_golden_test.dart` (goldens `v3_13g_*`: the Habits tile, the waiting card, Week last and next at 393, Week at 320, One miss is fine, Big days at 171 1x and 2x; the Home grid at 100, 130 and 200 percent with a tall Big days). PROPOSED: `test/v3/v3_smoke_sweep_test.dart` taps every button-like thing on 18 pages with fixtures (307 taps, about 16 s) and writes `build/reports/V3.13g_smoke.txt`.
 
+- **Phase 13 (`V3.13h`): hardening (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - With the v3 flag off, v2 is untouched again: the old receipt, the activity feed and the activity detail show a spend's time as they did in alpha.3. With v3 on they show the day only (change 28).
+    - Every Phase 13 screen was checked against its frame, a screen reader, 200 percent text at 320 by 568, 44 by 44 targets and Reduce Motion. Nothing else on screen changed.
+    - Nothing moved in the data: no migration (schema 22), and every figure on Home, Money, Spends, Bills, Loans and Savings is the same as alpha.3 for the same data, apart from the decided "n spends" line the month menu no longer shows.
+  - *Under the Hood*:
+    - `buildExpenseReceipt(spendDayOnly:)`, `ActivityFormatter.format/formatWithDb/formatFromPayload(spendDayOnly:)` (default false = v2); `ExpenseDetailSheet`, the v2 add flow, `activityFeedProvider`, `todayRecentActivityProvider` and `ActivityEventDetailSheet` pass `ref.watch(v3ShellProvider)`. The 18 v2 receipt goldens are back to alpha.3.
+    - `tool/check_contrast.py` pins the burnt Bills quiet text (72% white on burnt, 3.67:1, Saba decides; 85% = 4.51:1) and checks the tick ring (85%, >= 3:1). The Phase 12 log guard no longer allows the partner's name.
+    - Tests: `test/v3/v3_phase13_hardening_test.dart` (Back then the title on 16 pages, the + names, the month menu, Which day?, widget titles, Delete links, 200 percent at 320 by 568, Reduce Motion, words not colour), `test/a11y/v3_phase13_a11y_surfaces.dart` (11 new surfaces in the guideline and text-scale runs), `test/v3/v3_phase13_privacy_tone_test.dart`, `test/v3/v3_phase13_release_data_test.dart` with `test/helpers/phase13_figures.dart` and `test/v3/fixtures/phase13_figures_alpha3.json` (written at 98d58160), `test/v3/v3_phase13_v2_untouched_test.dart`, `test/performance/v3_phase13_perf_test.dart` (the month menu does not rebuild the Spends page).
+
 ---
 
 ## [3.1.0-alpha.3] — 2026-12-07

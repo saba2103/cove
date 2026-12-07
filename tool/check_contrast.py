@@ -792,6 +792,24 @@ for mn in ('low', 'good', 'great'):
         3.0,
     )
 
+# Phase 13 (V3.13f, V3.13h) the burnt Bills widget, To pay (Figma 692:12703):
+# - "₹3.6K left", the day and the label: color.paper on color.burnt (text).
+# - "of ₹1.46L", the month and the bill's name: paper at 72% on burnt, the
+#   design value. It is 3.67:1, under the 4.5:1 text floor. Saba decides
+#   (build/reports/V3.13f.md, V3.13h.md); 85% would pass at 4.52:1. Pinned
+#   here with its ratio so the value cannot change without a fresh decision.
+# - The tick's ring at 85% is a mark (>= 3:1); its check at 50% sits inside
+#   the ring and is decoration (the card also says "left" in words).
+_burnt = v3_rgb('color', 'burnt')
+_paper = v3_rgb('color', 'paper')
+require("v3 phase13 bills to pay: color.paper on color.burnt", _paper, _burnt, 4.5)
+_quiet72 = cr(rgb('#eacabc'), _burnt)  # paper at 72% over burnt, as drawn
+print(f"v3 phase13 bills to pay quiet text: paper 72% on color.burnt = {_quiet72:.2f}:1 (below 4.5, Saba decides; 85% = {cr(_paper[:3] + (0.85,), _burnt):.2f}:1)")
+if abs(_quiet72 - 3.67) > 0.01:
+    fails.append(f"v3 phase13 bills quiet text (paper 72% on burnt) changed to {_quiet72:.2f}:1; update the pinned 3.67 with its decision")
+require("v3 phase13 bills quiet text at the passing alternative: paper 85% on color.burnt", _paper[:3] + (0.85,), _burnt, 4.5)
+require("v3 phase13 bills tick ring: paper 85% on color.burnt", _paper[:3] + (0.85,), _burnt, 3.0)
+
 if fails:
     print("CONTRAST GATE FAILED\n" + "\n".join("  ! " + f for f in fails))
     sys.exit(1)

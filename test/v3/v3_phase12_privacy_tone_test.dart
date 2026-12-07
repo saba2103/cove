@@ -201,9 +201,8 @@ void main() {
           if (known.contains(expr)) continue;
           // An enum's name (`reason.name`, `module.name`) is not a person's.
           if (expr.endsWith('.name')) continue;
-          // Pre-existing (v2, before Phase 12): the poisoned-cache purge logs
-          // the cached partner name. Flagged in build/reports/V3.12l.md.
-          if (f.path.endsWith('partner_profile_controller.dart') && expr == 'name') continue;
+          // V3.13g removed the partner's name from the poisoned-cache purge
+          // line; V3.13h removed its allowance here so it stays removed.
           if (sensitive.hasMatch(expr)) leaks.add('${f.path}: $call');
         }
       }

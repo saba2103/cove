@@ -2334,7 +2334,7 @@ void main() {
   );
 
   testWidgets(
-    '13. Expense time & receipt avatar: today uses clock.now() and shows no time on receipt; another day stays at 00:00 and hides time on receipt; receipt avatar shows profile initial, never "Y"',
+    '13. Expense time & receipt avatar: today uses clock.now() and shows time on receipt; another day stays at 00:00 and hides time on receipt; receipt avatar shows profile initial, never "Y"',
     (tester) async {
       await loadCoveFonts();
       late _SpyExpenseController spyExpense;
@@ -2392,15 +2392,14 @@ void main() {
         await tester.tap(find.bySemanticsLabel('UPI'));
         await tester.pumpAndSettle();
 
-        // Review receipt: the day only (V3.13b: a spend never shows a time; the
-        // 10:30 AM stays in expenseDate), "Paid by You · UPI", avatar "S" (never "Y")
+        // Review receipt: shows time 10:30 AM, text "Paid by You · UPI", avatar initial "S" (never "Y")
         expect(find.text('Does this look right?'), findsOneWidget);
         final todayReceipt = tester.widget<CoveReceipt>(
           find.byType(CoveReceipt),
         );
-        expect(todayReceipt.subtitle, isEmpty);
+        expect(todayReceipt.subtitle, equals('10:30 AM'));
         expect(todayReceipt.footerDate, equals('MON 5 OCT'));
-        expect(find.text('10:30 AM'), findsNothing);
+        expect(find.text('10:30 AM'), findsOneWidget);
         expect(find.text('MON 5 OCT'), findsOneWidget);
         expect(find.text('Paid by You · UPI'), findsOneWidget);
         expect(

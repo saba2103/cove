@@ -44,6 +44,7 @@ class ActivityFormatter {
     required String? currentUserId,
     String? partnerName,
     String? preferredCurrencySymbol,
+    bool spendDayOnly = false,
   }) {
     Map<String, dynamic> payload = {};
     try {
@@ -62,6 +63,7 @@ class ActivityFormatter {
       currentUserId: currentUserId,
       partnerName: partnerName,
       preferredCurrencySymbol: resolvedSymbol,
+      spendDayOnly: spendDayOnly,
     );
   }
 
@@ -72,6 +74,7 @@ class ActivityFormatter {
     String? partnerName,
     String? preferredCurrencySymbol,
     required AppDatabase db,
+    bool spendDayOnly = false,
   }) async {
     Map<String, dynamic> payload = {};
     try {
@@ -210,6 +213,7 @@ class ActivityFormatter {
       currentUserId: currentUserId,
       partnerName: resolvedPartnerName,
       preferredCurrencySymbol: resolvedCurrencySymbol,
+      spendDayOnly: spendDayOnly,
     );
   }
 
@@ -219,6 +223,7 @@ class ActivityFormatter {
     required String? currentUserId,
     String? partnerName,
     String? preferredCurrencySymbol,
+    bool spendDayOnly = false,
   }) {
     final isLocalActor = currentUserId != null &&
         (rawEvent.actorId == currentUserId ||
@@ -246,8 +251,9 @@ class ActivityFormatter {
         ? CoveSyncStatus.syncedToPartner
         : CoveSyncStatus.savedLocally;
 
-    // V3.13b (change 28): a spend's activity shows the day, never a time.
-    final timeAgo = rawEvent.eventType.startsWith('expense_')
+    // V3.13b (change 28): with the v3 shell on, a spend's activity shows the
+    // day, never a time. V3.13h: v2 (flag off) keeps its time ago.
+    final timeAgo = spendDayOnly && rawEvent.eventType.startsWith('expense_')
         ? formatDayAgo(rawEvent.createdAt)
         : formatTimeAgo(rawEvent.createdAt);
 

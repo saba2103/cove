@@ -4,6 +4,7 @@ import '../../sync/providers/cove_sync_providers.dart';
 import '../auth/auth_controller.dart';
 import '../profile/partner_profile_controller.dart';
 import '../profile/preferences_controller.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'activity_formatter.dart';
 import 'activity_models.dart';
 
@@ -40,6 +41,8 @@ final activityFeedProvider =
   final selectedFilter = ref.watch(activityModuleFilterProvider);
   final limit = ref.watch(activityPageLimitProvider);
   final currency = ref.watch(currencyPreferenceProvider);
+  // V3.13b: spends show their day only in v3; v2 (flag off) is unchanged.
+  final spendDayOnly = ref.watch(v3ShellProvider);
 
   final eventTypeFilter = selectedFilter.eventTypes;
 
@@ -59,6 +62,7 @@ final activityFeedProvider =
             partnerName: partnerName,
             preferredCurrencySymbol: currency.symbol,
             db: db,
+            spendDayOnly: spendDayOnly,
           );
           list.add(item);
         }

@@ -21,6 +21,7 @@ import '../pets/pet_tag_widgets.dart';
 import '../profile/partner_profile_controller.dart';
 import '../profile/preferences_controller.dart';
 import '../profile/user_profile_controller.dart';
+import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'expense_controller.dart';
 import 'expense_form_sheet.dart';
 
@@ -37,6 +38,7 @@ CoveReceipt buildExpenseReceipt({
   CoveSlipVisibility? visibility,
   String? stamp,
   CoveSlipFieldTaps? fieldTaps,
+  bool spendDayOnly = false,
 }) {
   final share = computeExpenseShare(
     expense,
@@ -78,9 +80,20 @@ CoveReceipt buildExpenseReceipt({
       '$currencySymbol${formatCoveAmount(share.partnerShareAmount)}';
 
   final expDateLocal = expense.expenseDate.toLocal();
-  // V3.13b (change 28): a spend shows its day, never a time.
-  final receiptSubtitle =
-      (notes != null && notes.isNotEmpty) ? notes.toUpperCase() : '';
+  // V3.13b (change 28): with the v3 shell on, a spend shows its day, never a
+  // time. V3.13h: v2 (flag off) keeps the time, as before.
+  final isMidnight = expDateLocal.hour == 0 && expDateLocal.minute == 0;
+  final timeFormatted = (spendDayOnly || isMidnight)
+      ? null
+      : DateFormat('h:mm a').format(expDateLocal).toUpperCase();
+  final String receiptSubtitle;
+  if (notes != null && notes.isNotEmpty) {
+    receiptSubtitle = timeFormatted != null
+        ? '${notes.toUpperCase()} · $timeFormatted'
+        : notes.toUpperCase();
+  } else {
+    receiptSubtitle = timeFormatted ?? '';
+  }
   final footerDate =
       DateFormat('EEE d MMM').format(expDateLocal).toUpperCase();
 
@@ -278,6 +291,7 @@ class ExpenseDetailSheet extends ConsumerWidget {
         homeCreatedBy: home?.createdBy,
         partnerDisplayName: partnerProfile.displayName,
         viewerDisplayName: viewerDisplayName,
+        spendDayOnly: ref.watch(v3ShellProvider),
       ),
       meaningPanel: meaningPanel,
       belowMeaningPanel:

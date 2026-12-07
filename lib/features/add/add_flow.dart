@@ -2502,6 +2502,7 @@ class _AddFlowState extends ConsumerState<AddFlow> {
           visibility: _currentVisibility(),
           stamp: _isAdded ? 'ADDED' : null,
           fieldTaps: fieldTaps,
+          spendDayOnly: ref.watch(v3ShellProvider),
         ),
         if (!_isAdded) ...[
           const SizedBox(height: CoveSpace.xl + CoveSpace.sm),
