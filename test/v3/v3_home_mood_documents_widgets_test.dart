@@ -361,7 +361,7 @@ void main() {
 
     testWidgets('loading: the title only', (tester) async {
       await tester.pumpWidget(_at171(V3MoodWidget(data: null, onTap: () {})));
-      expect(find.text('Mood'), findsOneWidget);
+      expect(find.text('MOOD'), findsOneWidget);
       expect(find.byType(V3MoodWidgetFace), findsNothing);
     });
 
@@ -405,7 +405,7 @@ void main() {
 
     testWidgets('loading and text at 200 percent', (tester) async {
       await tester.pumpWidget(_at171(V3DocumentsWidget(data: null, onTap: () {})));
-      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text('DOCUMENTS'), findsOneWidget);
       await tester.pumpWidget(_at171(
         V3DocumentsWidget(data: _docs([_paper('Car insurance', '2026-11-22')]), onTap: () {}),
         textScale: 2,

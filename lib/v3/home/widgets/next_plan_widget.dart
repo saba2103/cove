@@ -141,23 +141,9 @@ class V3NextPlanWidget extends StatelessWidget {
                   textScale >= 1.4 ||
                   (constraints.maxWidth.isFinite &&
                       constraints.maxWidth < 260.0);
-              final labelRow = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  V3Icons.of(
-                    V3IconKey.calendar,
-                    size: V3Size.linkArrow,
-                    color: V3Colors.graphite,
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(width: V3Space.navPadding),
-                  Flexible(
-                    child: Text(
-                      'Next plan',
-                      style: V3Text.secondary.copyWith(color: V3Colors.ink),
-                    ),
-                  ),
-                ],
+              const labelRow = V3WidgetCapsLabel(
+                title: 'Next plan',
+                icon: V3IconKey.calendar,
               );
 
               if (stackQuietCopy) {
@@ -219,9 +205,9 @@ class V3NextPlanWidget extends StatelessWidget {
               spacing: V3Space.sm,
               runSpacing: V3Space.xs,
               children: [
-                Text(
-                  'Next plan',
-                  style: V3Text.secondary.copyWith(color: V3Colors.ink),
+                const V3WidgetCapsLabel(
+                  title: 'Next plan',
+                  icon: V3IconKey.calendar,
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,

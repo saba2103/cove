@@ -867,7 +867,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Bills'), findsOneWidget);
+      expect(find.text('BILLS'), findsOneWidget);
       expect(find.text('Nothing due in October'), findsOneWidget);
       expect(find.text('₹0', findRichText: true), findsOneWidget);
       expect(

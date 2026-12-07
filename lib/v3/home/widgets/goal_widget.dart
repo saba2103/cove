@@ -14,6 +14,7 @@ import '../v3_home_savings_data.dart';
 /// its crown, `"Goal ₹40,000"` and `"By when Jan 2027"` (or `"No date"`).
 /// Tapping the card opens that goal's page.
 class V3GoalWidget extends StatefulWidget {
+  static const ValueKey<String> labelKey = ValueKey<String>('v3_goal_label');
   static const ValueKey<String> cardKey = ValueKey<String>('v3_goal_widget');
   static const ValueKey<String> previousKey = ValueKey<String>(
     'v3_goal_widget_previous',
@@ -74,6 +75,23 @@ class _V3GoalWidgetState extends State<V3GoalWidget> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // NO-FRAME: Goal widget label (PROPOSED 4; the prototype's `gl2`
+          // label, flag 14, "Goals").
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              V3Space.cardPadding - V3Space.xs,
+              V3Space.cardPadding - V3Space.xs,
+              V3Space.cardPadding - V3Space.xs,
+              V3Space.xxs,
+            ),
+            child: ExcludeSemantics(
+              child: V3WidgetCapsLabel(
+                key: V3GoalWidget.labelKey,
+                title: 'Goals',
+                icon: V3IconKey.flag,
+              ),
+            ),
+          ),
           Row(
             children: [
               _Pager(

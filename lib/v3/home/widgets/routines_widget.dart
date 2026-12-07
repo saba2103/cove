@@ -36,6 +36,7 @@ class V3RoutinesWidget extends StatelessWidget {
         key: cardKey,
         title: 'Routines',
         icon: V3IconKey.repeat,
+        iconLeads: true,
         semanticLabel: 'Routines',
         onTap: open,
       );
@@ -93,6 +94,7 @@ class V3RoutinesWidget extends StatelessWidget {
       key: cardKey,
       title: 'Routines',
       icon: V3IconKey.repeat,
+      iconLeads: true,
       trailing: d.ownerPeople.isEmpty
           ? null
           : V3AvatarStack(

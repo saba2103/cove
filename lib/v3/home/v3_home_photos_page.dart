@@ -319,7 +319,7 @@ class _AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hitShape = CoveShape.border(V3Radius.pill, smoothing: V3Radius.smoothing);
-    final mark = onTap == null ? V3Colors.ghost : V3Colors.burnt;
+    final mark = onTap == null ? V3Colors.ghost : V3Colors.ink;
     Widget bar(double w, double h) => Container(
       width: w,
       height: h,

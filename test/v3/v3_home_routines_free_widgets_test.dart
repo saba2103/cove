@@ -368,7 +368,7 @@ void main() {
       final handle = tester.ensureSemantics();
       var taps = 0;
       await tester.pumpWidget(_at171(V3RoutinesWidget(data: _dinner(), onTap: () => taps++)));
-      expect(find.text('Routines'), findsOneWidget);
+      expect(find.text('ROUTINES'), findsOneWidget);
       expect(find.textContaining('6:35', findRichText: true), findsOneWidget);
       expect(find.text("LYLA AND CABO'S DINNER"), findsOneWidget);
       expect(find.byKey(V3RoutinesWidget.ownerKey), findsOneWidget);
@@ -396,7 +396,7 @@ void main() {
 
     testWidgets('loading and text at 200 percent', (tester) async {
       await tester.pumpWidget(_at171(V3RoutinesWidget(data: null, onTap: () {})));
-      expect(find.text('Routines'), findsOneWidget);
+      expect(find.text('ROUTINES'), findsOneWidget);
       await tester.pumpWidget(_at171(V3RoutinesWidget(data: _dinner(), onTap: () {}), textScale: 2));
       expect(tester.takeException(), isNull);
       expect(find.text("LYLA AND CABO'S DINNER"), findsOneWidget);
@@ -413,7 +413,7 @@ void main() {
       final handle = tester.ensureSemantics();
       var taps = 0;
       await tester.pumpWidget(_at171(V3FreeTogetherWidget(data: _free(s, _at(21, 18, 30)), onTap: () => taps++)));
-      expect(find.text('Free together'), findsOneWidget);
+      expect(find.text('FREE TOGETHER'), findsOneWidget);
       expect(find.text('Today · 3 short gaps', findRichText: true), findsOneWidget);
       expect(find.text('70H THIS WEEK'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^Free together: today, 3 short gaps')), findsOneWidget);
@@ -425,7 +425,7 @@ void main() {
 
     testWidgets('loading, no data, and text at 200 percent', (tester) async {
       await tester.pumpWidget(_at171(V3FreeTogetherWidget(data: null, onTap: () {})));
-      expect(find.text('Free together'), findsOneWidget);
+      expect(find.text('FREE TOGETHER'), findsOneWidget);
       await tester.pumpWidget(_at171(V3FreeTogetherWidget(data: _free(_Src(), _at(21, 9)), onTap: () {})));
       expect(find.text('COVE FINDS THE GAPS'), findsOneWidget);
       await tester.pumpWidget(_at171(

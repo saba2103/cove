@@ -1427,7 +1427,9 @@ void main() {
           await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
         },
       );
-      expect(drawn['393'], const Size(170.5, 163));
+      // V3.13e: the Habits caps label (NO-FRAME) makes the tall tile 14 taller,
+      // so at 393 its two companions each grow 7 (was 163); 320 is unchanged.
+      expect(drawn['393'], const Size(170.5, 170));
       expect(drawn['320'], const Size(134, 163));
     });
 

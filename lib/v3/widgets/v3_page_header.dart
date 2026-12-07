@@ -483,8 +483,9 @@ class V3HeaderIconButton extends StatelessWidget {
   });
 
   /// Matches Figma `486:8139` (`Button / Add (small)` in `486:7974` Components):
-  /// `36×36dp` white circle with a burnt `#B3430F` `14×14dp` (`2dp` stroke) `+`
-  /// inside a `48×48dp` hit target.
+  /// `36×36dp` white circle with an ink `14×14dp` (`2dp` stroke) `+` inside a
+  /// `48×48dp` hit target. Ink, not burnt: the nav's Add circle is the one
+  /// burnt + on a screen (change 70, "One orange + per screen").
   factory V3HeaderIconButton.add({
     Key? key,
     required VoidCallback? onTap,
@@ -496,7 +497,7 @@ class V3HeaderIconButton extends StatelessWidget {
       onTap: onTap,
       filled: true,
       circleDiameter: V3Size.menuIconPlate,
-      foregroundColor: V3Colors.burnt,
+      foregroundColor: V3Colors.ink,
       icon: const _V3SmallPlusGlyph(),
     );
   }
@@ -583,7 +584,7 @@ class _V3SmallPlusGlyph extends StatelessWidget {
             height: V3Size.avatarRing,
             decoration: CoveShape.decoration(
               V3Size.hairline,
-              color: V3Colors.burnt,
+              color: V3Colors.ink,
               smoothing: V3Radius.smoothing,
             ),
           ),
@@ -592,7 +593,7 @@ class _V3SmallPlusGlyph extends StatelessWidget {
             height: V3Size.linkArrow,
             decoration: CoveShape.decoration(
               V3Size.hairline,
-              color: V3Colors.burnt,
+              color: V3Colors.ink,
               smoothing: V3Radius.smoothing,
             ),
           ),

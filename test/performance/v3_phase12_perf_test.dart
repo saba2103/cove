@@ -225,7 +225,7 @@ void main() {
       );
       final open = await _frames(tester, boundary, 30);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Free together'), findsOneWidget);
+      expect(find.text('FREE TOGETHER'), findsOneWidget);
       await tester.fling(find.byType(Scrollable).first, const Offset(0, -900), 2400);
       final scroll = await _frames(tester, boundary, 40);
       // Up to the next slide (5 s on screen), then every frame of it.

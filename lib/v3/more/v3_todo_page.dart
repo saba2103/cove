@@ -703,11 +703,11 @@ class _V3TodoHeader extends StatelessWidget {
             : V3HeaderIconButton(
                 key: V3TodoPage.plusKey,
                 semanticLabel: 'Add a to-do',
-                foregroundColor: V3Colors.burnt,
+                foregroundColor: V3Colors.ink,
                 icon: V3Icons.of(
                   V3IconKey.plus,
                   size: V3Size.fabIcon,
-                  color: V3Colors.burnt,
+                  color: V3Colors.ink,
                   excludeFromSemantics: true,
                 ),
                 onTap: onPlus,

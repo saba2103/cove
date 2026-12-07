@@ -69,22 +69,10 @@ class V3BigDaysWidget extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Big days',
-                      style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-                    ),
-                  ),
-                  V3Icons.of(
-                    V3IconKey.gift,
-                    size: V3Size.chevron,
-                    color: V3Colors.burnt,
-                    excludeFromSemantics: true,
-                  ),
-                ],
+              // The second gift top right is hidden (change 70, 692:12709).
+              const V3WidgetCapsLabel(
+                title: 'Big days',
+                icon: V3IconKey.gift,
               ),
               const SizedBox(height: V3Space.xs),
               Text.rich(TextSpan(children: count)),

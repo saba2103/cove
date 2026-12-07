@@ -158,8 +158,8 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
         trailing: V3HeaderIconButton(
           key: V3DocumentsPage.plusKey,
           semanticLabel: 'Add a paper',
-          foregroundColor: V3Colors.burnt,
-          icon: V3Icons.of(V3IconKey.plus, size: V3Size.fabIcon, color: V3Colors.burnt, excludeFromSemantics: true),
+          foregroundColor: V3Colors.ink,
+          icon: V3Icons.of(V3IconKey.plus, size: V3Size.fabIcon, color: V3Colors.ink, excludeFromSemantics: true),
           onTap: () => _openAdd(context),
         ),
         sub: V3InlineMonoText(

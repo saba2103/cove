@@ -1066,7 +1066,7 @@ void main() {
           dueDate: DateTime(2026, 10, 22),
         ),
       );
-      expect(toPay, contains('Bills'));
+      expect(toPay, contains('BILLS'));
       expect(toPay, contains('₹3.6K left'));
       expect(toPay, contains('of ₹1.46L'));
       expect(toPay, contains('22'));
@@ -1106,12 +1106,12 @@ void main() {
           firstUpcomingBillName: 'Rent',
         ),
       );
-      expect(upcoming, contains('Upcoming bills'));
+      expect(upcoming, contains('UPCOMING BILLS'));
       expect(upcoming, contains('1.46L'));
       expect(upcoming, contains('22 BILLS · RENT FIRST'));
 
       final none = await textFor(V3BillsWidgetData.empty(monthName: 'October'));
-      expect(none, contains('Bills'));
+      expect(none, contains('BILLS'));
       expect(none, contains('Add your bills'));
     });
   });

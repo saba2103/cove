@@ -6,8 +6,8 @@ import '../../widgets/v3_widgets.dart';
 
 /// The small Home widget build shared by Mood, Documents, Routines and Free
 /// together (change 18,
-/// Figma 692:12910 / 692:12911, 171 × 164): title (16 SemiBold) with an 18
-/// icon top right, one line (12 Medium), one big thing, a caps label. Same
+/// Figma 692:12910 / 692:12911, 171 × 164): the caps title (change 70) with
+/// an 18 icon top right (or a 14 icon before it, [iconLeads]), one line (12 Medium), one big thing, a caps label. Same
 /// build as Big days.
 ///
 /// While the data loads ([line] null) only the title and icon show
@@ -21,6 +21,10 @@ class V3HomeSmallWidget extends StatelessWidget {
 
   final String title;
   final V3IconKey icon;
+
+  /// The 14 [icon] sits before the caps title (Routines, 692:12912) instead of
+  /// 18 top right (Mood, Documents, Free together).
+  final bool iconLeads;
 
   /// Replaces [icon] top right (the Routines owner photo, 692:12912).
   final Widget? trailing;
@@ -36,6 +40,7 @@ class V3HomeSmallWidget extends StatelessWidget {
     required this.icon,
     required this.semanticLabel,
     required this.onTap,
+    this.iconLeads = false,
     this.trailing,
     this.line,
     this.big,
@@ -81,18 +86,23 @@ class V3HomeSmallWidget extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Text(
-                          title,
-                          style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: V3WidgetCapsLabel(
+                            title: title,
+                            icon: iconLeads ? icon : null,
+                          ),
                         ),
                       ),
-                      trailing ??
-                          V3Icons.of(
-                            icon,
-                            size: iconSize,
-                            color: V3Colors.ink,
-                            excludeFromSemantics: true,
-                          ),
+                      if (trailing != null)
+                        trailing!
+                      else if (!iconLeads)
+                        V3Icons.of(
+                          icon,
+                          size: iconSize,
+                          color: V3Colors.ink,
+                          excludeFromSemantics: true,
+                        ),
                     ],
                   ),
                   if (line != null) ...[

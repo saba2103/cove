@@ -257,10 +257,9 @@ class V3BillsWidget extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(right: reserveRight),
-          child: Text(
-            title,
-            style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-          ),
+          // Figma draws `icon2/receipt` (692:12703); it is not in the set
+          // until V3.13f, so `money` stands in (flagged in V3.13e's report).
+          child: V3WidgetCapsLabel(title: title, icon: V3IconKey.money),
         ),
         const SizedBox(height: V3Space.xs),
         _buildSubtitleLine(boldText: boldText),

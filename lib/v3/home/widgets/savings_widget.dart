@@ -50,9 +50,9 @@ class V3SavingsWidget extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Savings',
-                    style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+                  const V3WidgetCapsLabel(
+                    title: 'Savings',
+                    icon: V3IconKey.savings,
                   ),
                   if (_hasMonth) ...[
                     const SizedBox(height: V3Space.xs),

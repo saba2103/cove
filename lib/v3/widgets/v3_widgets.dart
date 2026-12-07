@@ -17,4 +17,5 @@ export 'v3_scaffold.dart';
 export 'v3_section.dart';
 export 'v3_sheet.dart';
 export 'v3_toast.dart';
+export 'v3_widget_caps_label.dart';
 export 'v3_widget_card.dart';

@@ -26,6 +26,7 @@ import 'habit_streak_sheet.dart';
 ///   real streak from `HabitStreakCalculator` without altering check-in rules.
 /// - [V3WeekDots] displays `M T W T F S S` states for the current ISO week.
 class V3HabitWidget extends ConsumerWidget {
+  static const ValueKey<String> labelKey = ValueKey<String>('v3_habit_label');
   static const ValueKey<String> cardKey = ValueKey<String>('v3_habit_widget');
   static const ValueKey<String> pickerButtonKey =
       ValueKey<String>('v3_habit_picker_button');
@@ -215,6 +216,16 @@ class V3HabitWidget extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    // NO-FRAME: Habits widget label (PROPOSED 4; the
+                    // prototype's `hb2` label, flame 14, "Habits").
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: V3Space.sm),
+                      child: V3WidgetCapsLabel(
+                        key: V3HabitWidget.labelKey,
+                        title: 'Habits',
+                        icon: V3IconKey.flame,
+                      ),
+                    ),
                     DecoratedBox(
                       decoration: CoveShape.decoration(
                         V3Radius.todayPill,

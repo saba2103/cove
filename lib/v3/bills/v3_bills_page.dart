@@ -876,7 +876,7 @@ class _V3BillsHeaderAddButton extends StatelessWidget {
                           height: V3Size.avatarRing,
                           decoration: CoveShape.decoration(
                             V3Size.hairline,
-                            color: V3Colors.burnt,
+                            color: V3Colors.ink,
                             smoothing: V3Radius.smoothing,
                           ),
                         ),
@@ -885,7 +885,7 @@ class _V3BillsHeaderAddButton extends StatelessWidget {
                           height: V3Size.linkArrow,
                           decoration: CoveShape.decoration(
                             V3Size.hairline,
-                            color: V3Colors.burnt,
+                            color: V3Colors.ink,
                             smoothing: V3Radius.smoothing,
                           ),
                         ),
