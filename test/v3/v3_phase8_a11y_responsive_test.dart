@@ -624,8 +624,11 @@ void main() {
         _is('Saba'),
         _starts('Your profile. '),
         _starts('Export. '),
-        _is('Delete everything'),
+        // V3.14b: Sign out and Leave this Cove sit in Your data, above the
+        // Delete everything link.
         _starts('Sign out. '),
+        _starts('Leave this Cove. '),
+        _is('Delete everything'),
       ]);
       // The photo is read once (no stray initial after it).
       expect(profile[profile.indexOf('Your photo') + 1], 'Saba');
@@ -727,11 +730,12 @@ void main() {
         size: tall,
       );
       _expectInOrder(_traversal(tester), [
-        _is('Delete everything?'),
+        // V3.14b: the confirm pop-up, Yes before No.
+        _is('DELETE EVERYTHING?'),
         _has('This cannot be undone.'),
-        _starts('Type DELETE to confirm'),
+        _has('DELETE'),
         _is('Delete everything'),
-        _is('Keep it'),
+        _is('Keep it all'),
       ]);
       await _pumpSurface(tester, byId('v3_mood_voice_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [

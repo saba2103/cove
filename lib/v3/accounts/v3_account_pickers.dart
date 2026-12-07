@@ -901,12 +901,16 @@ class V3DeleteAccountConfirmSheet extends StatelessWidget {
       ValueKey<String>('v3_delete_account_confirm_keep');
 
   final String displayLabel;
+
+  /// A card asks "Delete this card?" (V3.14b, PROPOSED 2).
+  final bool isCard;
   final VoidCallback onConfirmDelete;
   final VoidCallback onKeep;
 
   const V3DeleteAccountConfirmSheet({
     super.key,
     required this.displayLabel,
+    this.isCard = false,
     required this.onConfirmDelete,
     required this.onKeep,
   });
@@ -914,12 +918,14 @@ class V3DeleteAccountConfirmSheet extends StatelessWidget {
   static Future<bool> show({
     required BuildContext context,
     required String displayLabel,
+    bool isCard = false,
   }) async {
     final result = await V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Keep it',
       builder: (dialogContext) => V3DeleteAccountConfirmSheet(
         displayLabel: displayLabel,
+        isCard: isCard,
         onConfirmDelete: () => Navigator.of(dialogContext).pop(true),
         onKeep: () => Navigator.of(dialogContext).pop(false),
       ),
@@ -929,13 +935,11 @@ class V3DeleteAccountConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return V3ConfirmPopup(
+    return V3DeleteConfirm(
       key: sheetKey,
-      question: 'Delete this account?',
+      kind: isCard ? V3DeleteKind.card : V3DeleteKind.account,
+      name: displayLabel,
       titleWidget: _accountTitle(displayLabel),
-      line: 'Removes $displayLabel from Cove.',
-      yesLabel: 'Delete',
-      noLabel: 'Keep it',
       yesKey: confirmButtonKey,
       noKey: keepButtonKey,
       onYes: onConfirmDelete,

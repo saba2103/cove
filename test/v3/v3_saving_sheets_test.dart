@@ -1098,6 +1098,175 @@ void main() {
       });
     });
 
+    testWidgets('V3.14b: Edit goal carries Stop the ₹… a month and Close this '
+        'goal above Delete; each asks with its words and Undo restores', (tester) async {
+      await loadV3GoldenAssets(tester);
+      await tester.binding.setSurfaceSize(const Size(393, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await _withLiveEnv(tester, (env) async {
+        final toastKey = GlobalKey<V3ToastHostState>();
+        late BuildContext hostContext;
+        final repo = env.container.read(savingsRepositoryProvider);
+        late SavingMutationResult sip;
+        await tester.runAsync(() async {
+          sip = await repo.addSip(
+            kindKey: 'mutual_funds',
+            heldWith: 'Groww',
+            amount: 5000,
+            dueDay: 10,
+            startsOn: '2026-09-10',
+            goalRef: 'goal_goa',
+            nowOverride: env.now,
+          );
+        });
+
+        await withClock(Clock.fixed(env.now), () async {
+          await tester.pumpWidget(
+            _buildTestHost(
+              container: env.container,
+              toastKey: toastKey,
+              bodyBuilder: (ctx) {
+                hostContext = ctx;
+                return const SizedBox.expand();
+              },
+            ),
+          );
+          await _flushDbStreams(tester);
+
+          Future<void> openGoa() async {
+            unawaited(
+              openEditGoal(
+                hostContext,
+                'goal_goa',
+                toastHost: toastKey.currentState,
+              ),
+            );
+            await _flushDbStreams(tester);
+            await _scrollSheetTo(
+              tester,
+              find.byKey(V3GoalSheet.closeGoalLinkKey),
+            );
+          }
+
+          await openGoa();
+          final stop = find.byKey(V3GoalSheet.stopPutInLinkKey);
+          final close = find.byKey(V3GoalSheet.closeGoalLinkKey);
+          expect(
+            find.textContaining('Stop the ₹5,000 a month', findRichText: true),
+            findsOneWidget,
+          );
+          expect(find.text('Close this goal'), findsOneWidget);
+          expect(tester.getTopLeft(stop).dy, lessThan(tester.getTopLeft(close).dy));
+
+          // Stop the monthly put-in?: the goal's name and the two rows.
+          await tester.tap(stop);
+          await tester.pumpAndSettle();
+          expect(find.text('STOP THE MONTHLY PUT-IN?'), findsOneWidget);
+          expect(find.text('Stops'), findsOneWidget);
+          expect(find.text('Stays in it'), findsOneWidget);
+          expect(
+            find.text('The goal date moves out. Start it again any time.'),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(V3StopSipConfirmSheet.keepButtonKey));
+          await tester.pumpAndSettle();
+          expect(
+            (await tester.runAsync(() => env.db.getSubscriptionById(sip.id)))!
+                .isActive,
+            isTrue,
+          );
+          await tester.tap(stop);
+          await tester.pumpAndSettle();
+          await _tapAndFlush(
+            tester,
+            find.byKey(V3StopSipConfirmSheet.confirmButtonKey),
+          );
+          expect(
+            (await tester.runAsync(() => env.db.getSubscriptionById(sip.id)))!
+                .isActive,
+            isFalse,
+          );
+          await _tapAndFlush(tester, find.text('Undo'));
+          expect(
+            (await tester.runAsync(() => env.db.getSubscriptionById(sip.id)))!
+                .isActive,
+            isTrue,
+          );
+          toastKey.currentState?.dismiss();
+          await tester.pumpAndSettle();
+
+          // Close this goal?: Keep going does nothing; Close goal closes; Undo.
+          await openGoa();
+          await tester.tap(find.byKey(V3GoalSheet.closeGoalLinkKey));
+          await tester.pumpAndSettle();
+          expect(find.text('CLOSE THIS GOAL?'), findsOneWidget);
+          expect(find.text('Close goal'), findsOneWidget);
+          expect(find.text('Keep going'), findsOneWidget);
+          expect(
+            find.textContaining(
+              RegExp(r'^₹[\d,]+ stays in Savings\.$'),
+              findRichText: true,
+            ),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(V3CloseGoalConfirmSheet.keepKey));
+          await tester.pumpAndSettle();
+          expect(
+            (await tester.runAsync(() => env.db.getSavingGoalById('goal_goa')))!
+                .closedAt,
+            isNull,
+          );
+          await tester.tap(find.byKey(V3GoalSheet.closeGoalLinkKey));
+          await tester.pumpAndSettle();
+          await _tapAndFlush(
+            tester,
+            find.byKey(V3CloseGoalConfirmSheet.confirmKey),
+          );
+          expect(
+            (await tester.runAsync(() => env.db.getSavingGoalById('goal_goa')))!
+                .closedAt,
+            isNotNull,
+          );
+          expect(find.text('Goal closed'), findsOneWidget);
+          await _tapAndFlush(tester, find.text('Undo'));
+          expect(
+            (await tester.runAsync(() => env.db.getSavingGoalById('goal_goa')))!
+                .closedAt,
+            isNull,
+          );
+          toastKey.currentState?.dismiss();
+          await tester.pumpAndSettle();
+
+          // A goal with nothing in it ('goal_ef'): no put-in link, and Close
+          // this goal sits above the burnt Delete this goal.
+          unawaited(
+            openEditGoal(
+              hostContext,
+              'goal_ef',
+              toastHost: toastKey.currentState,
+            ),
+          );
+          await _flushDbStreams(tester);
+          await _scrollSheetTo(tester, find.byKey(V3GoalSheet.deleteButtonKey));
+          expect(find.byKey(V3GoalSheet.stopPutInLinkKey), findsNothing);
+          expect(
+            tester.getTopLeft(find.byKey(V3GoalSheet.closeGoalLinkKey)).dy,
+            lessThan(
+              tester.getTopLeft(find.byKey(V3GoalSheet.deleteButtonKey)).dy,
+            ),
+          );
+          // Delete this goal? (NO-FRAME) names the goal.
+          await tester.tap(find.byKey(V3GoalSheet.deleteButtonKey));
+          await tester.pumpAndSettle();
+          expect(find.text('DELETE THIS GOAL?'), findsOneWidget);
+          expect(find.textContaining('from Savings.'), findsOneWidget);
+          await tester.tap(find.byKey(V3DeleteSavingConfirmSheet.keepButtonKey));
+          await tester.pumpAndSettle();
+        });
+      });
+    });
+
     testWidgets('closing untouched sheet dismisses immediately; closing with typed input asks "Discard this?"', (tester) async {
       await loadV3GoldenAssets(tester);
       await tester.binding.setSurfaceSize(const Size(393, 900));

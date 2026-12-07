@@ -32,3 +32,17 @@
   - Close and Cancel call `requestClose`. The dim and Android back reach the guard's `PopScope` through `Navigator.maybePop`.
   - An untouched form closes silently.
 - `V3AddSheetFrame` (every multi-step add) uses the guard inside, so its forms need nothing more.
+
+## The new confirms and links (V3.14b)
+- **Ink links above Delete** (`V3ConfirmLink` in `lib/v3/widgets/v3_delete_link.dart`): the same row and 48 hit target as `V3DeleteLink`, ink SemiBold, no bin. Edit bill / Edit subscription: **Stop this bill** / **Cancel this subscription**. Edit goal: **Stop the ₹… a month** (only while a put-in runs, the real amount, digits mono) and **Close this goal** (while the goal is open and not reached). Each one opens its confirm and calls the action that already existed: `closeCommitment(early)`, `stopSip`, `closeGoal`. Nothing new happens behind them.
+- Edit bill now ends with **Delete this bill** (the frame 692:20082 shows it). It calls `deleteCommitment`, and Undo brings back the bill and its payments.
+- **Shared actions:** `confirmAndStopSip` and `confirmAndCloseGoal` (`lib/v3/savings/v3_saving_sheets.dart`) are used by the goal page, Edit SIP and Edit goal. That way every entry point asks and undoes the same way.
+- **Delete this … with no frame** (`V3DeleteConfirm` / `V3DeleteKind`, `lib/v3/widgets/v3_delete_confirm.dart`, PROPOSED 2): DELETE THIS LOAN? and so on, the name, "Removes X from Y." (today's wording), **Delete** / **Keep it**. Keys are `v3_delete_<kind>_popup`, `_confirm` and `_keep`. A form keeps its older keys by passing them in. It is wired today to a loan with no payments, a one-time income, a bill or subscription, a goal and a card. A habit and a routine have no Delete link yet (V3.14f). A loan with payments keeps its payments warning.
+- **Profile:** Sign out and Leave this Cove are rows in Your data (Profile 692:13181), above **Delete everything**, which now has the bin. Delete everything is a pop-up with the typed word. Its two buttons stack (`V3ConfirmPopup.stackButtons`), because the burnt "Delete everything" would wrap inside a half-width pill. The typed field is now a 48 tap target (16 above and below).
+- **Guard:** `test/v3/v3_confirm_guard_test.dart` scans the v3 screens for each destructive action and fails if one runs without a confirm in the same function. Non-destructive cases are allowed by name, with the reason.
+- **Where the frames' words are not what the app does**, the frame's shape stays and the line says what really happens (flagged for Saba):
+  - Close this goal: the frame's "The goal moves to Closed." is dropped, because Savings has no Closed list.
+  - Leave this Cove: leaving removes this phone's key and access, so it is not "each of you keeps a copy".
+  - Sign out: "Sign back in with Google." (PROPOSED 3).
+  - Delete everything: keeps V3.11j's lines about this phone and the other phone (PROPOSED 3).
+

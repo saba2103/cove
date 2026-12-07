@@ -74,8 +74,6 @@ const Set<V3ProfileRow> kV3ProfileUnframedRows = {
   V3ProfileRow.about,
   V3ProfileRow.roadmap,
   V3ProfileRow.howPrivate,
-  V3ProfileRow.signOut,
-  V3ProfileRow.leaveHome,
 };
 
 /// The foot line (486:11950).
@@ -427,8 +425,29 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
                     ? 'Available in the Cove Android app'
                     : 'End-to-end encrypted',
                 icon: V3IconKey.savings,
-                last: true,
               ),
+              // Change 49 (Profile 692:13181): Sign out and Leave this Cove
+              // sit in Your data, above Delete everything.
+              _row(
+                V3ProfileRow.signOut,
+                title: 'Sign out',
+                line: partnerWord == null
+                    ? 'Signs out of your account on this phone'
+                    : 'Your Cove stays on $partnerWord’s phone',
+                icon: V3IconKey.user,
+                last: home == null,
+              ),
+              if (home != null)
+                _row(
+                  V3ProfileRow.leaveHome,
+                  title: 'Leave this Cove',
+                  line: partnerWord == null
+                      ? 'Removes the key and access to ${home.name} on this phone'
+                      : 'Stop sharing with $partnerWord',
+                  icon: V3IconKey.home,
+                  last: true,
+                ),
+              const SizedBox(height: V3Space.md),
               Align(
                 alignment: Alignment.centerLeft,
                 child: Semantics(
@@ -448,12 +467,27 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         widthFactor: 1,
-                        child: Text(
-                          'Delete everything',
-                          style: V3Text.secondary.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: V3Colors.burnt,
-                          ),
+                        // Phase 13's rule: a bin on every Delete link.
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            V3Icons.of(
+                              V3IconKey.trash,
+                              size: V3Size.deleteLinkIcon,
+                              color: V3Colors.burnt,
+                              excludeFromSemantics: true,
+                            ),
+                            const SizedBox(width: V3Size.deleteLinkGap),
+                            Flexible(
+                              child: Text(
+                                'Delete everything',
+                                style: V3Text.secondary.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: V3Colors.burnt,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -493,22 +527,8 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
             title: 'How Cove keeps this private',
             line: 'One page, plain words',
             icon: V3IconKey.shield,
+            last: true,
           ),
-          _row(
-            V3ProfileRow.signOut,
-            title: 'Sign out',
-            line: 'Signs out of your account on this phone',
-            icon: V3IconKey.arrowRight,
-            last: home == null,
-          ),
-          if (home != null)
-            _row(
-              V3ProfileRow.leaveHome,
-              title: 'Leave home',
-              line: 'Removes the key and access to ${home.name} on this phone',
-              icon: V3IconKey.close,
-              last: true,
-            ),
         ]),
         Semantics(
           sortKey: const OrdinalSortKey(7),

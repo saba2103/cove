@@ -7,6 +7,28 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14b`): the new confirms, and the Stop, Cancel and Close links (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - Edit bill and Edit subscription end with an ink **Stop this bill** / **Cancel this subscription** link above a burnt **Delete this bill** / **Delete this subscription**. Each asks once, and its toast has Undo.
+    - Edit goal gets **Stop the ₹15,000 a month** (the real amount, only while a put-in runs) and **Close this goal**, above Delete this goal. Close this goal now says how much stays in Savings ("₹1,80,000 stays in Savings."), and both have Undo.
+    - Profile: **Sign out** and **Leave this Cove** are rows in Your data, and Delete everything has the bin.
+      - Sign out asks "Sign out?" with your name: "Your Cove stays on Ancy’s phone. Sign back in with Google." (Sign out / Stay).
+      - Leave this Cove asks with "You and Ancy" (Leave / Stay).
+      - Delete everything is a pop-up: "Every spend, bill, plan and paper", type DELETE, and the burnt button stays at 40% until you do (Delete everything / Keep it all).
+    - Every Delete now asks once. That includes a loan with no payments, a one-time income and a goal (now named in the confirm), and a card now asks "Delete this card?".
+  - *Under the Hood*:
+    - New `V3ConfirmLink`: the ink link, sharing `V3DeleteLink`'s row.
+    - New `V3DeleteConfirm` and `V3DeleteKind` (NO-FRAME, PROPOSED 2), with keys for the 10 kinds.
+    - `confirmAndStopSip` and `confirmAndCloseGoal` are shared by the goal page, Edit SIP and Edit goal. `V3CloseGoalConfirmSheet` moved to `v3_saving_pickers.dart` (re-exported from the goal page) and takes `amount`.
+    - `V3ProfileConfirmSheet` takes `question` / `name` / `line`. `V3DeleteEverythingSheet` is a `V3ConfirmPopup` with `requireTyped` and keeps V3.11j's invite-link logic.
+    - `V3ConfirmPopup` gains `stackButtons` (used by Delete everything), and its typed field is now a 48 tap target.
+    - `V3DeleteAccountConfirmSheet` takes `isCard`.
+    - Decisions: [`POPUPS_V3.md`](./POPUPS_V3.md) "The new confirms and links".
+    - Tests:
+      - New: `test/v3/v3_new_confirms_test.dart` (each confirm's words, Yes / No / dim, Delete everything at 40% until typed, 200% on 320 x 568, all 10 Delete kinds, the ink link) and `test/v3/v3_confirm_guard_test.dart` (no destructive action without a confirm, with an allow list and reasons).
+      - Edit bill links, order, Stop / Delete and Undo in `v3_bill_sheets_test.dart`. Edit goal links, rows and Undo in `v3_saving_sheets_test.dart`. Profile rows in `v3_profile_page_test.dart`.
+      - Goldens: `v3_14b_stop_bill`, `v3_14b_stop_put_in`, `v3_14b_delete_paper`, `v3_14b_sign_out`, `v3_14b_delete_everything` (and `_typed`) and `v3_14b_edit_bill_links` at 393 and 320. `v3_bills_edit_sheet_bottom`, `v3_profile_full` and `v3_status_bar_profile_page_scrolled` were re-recorded; the phase 8 a11y order test now reads Sign out and Leave this Cove before Delete everything.
+
 - **Phase 14 (`V3.14a`): one pop-up, one confirm, and "Discard this?" (`Dec 7, 2026`)**:
   - *Outcome*:
     - Quick decisions now open as a card in the middle of the screen instead of sliding up from the bottom. The card scales in and fades over 260 ms, or only fades with Reduce Motion. A tap on the dim or Back closes it, the same as No.

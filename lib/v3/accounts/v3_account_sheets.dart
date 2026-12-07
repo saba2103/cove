@@ -807,6 +807,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
     final confirmedDelete = await V3DeleteAccountConfirmSheet.show(
       context: context,
       displayLabel: displayLabel,
+      isCard: _kind == AccountKind.card,
     );
     if (!mounted || !confirmedDelete) return;
 

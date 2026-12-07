@@ -26,14 +26,14 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_celebrations.dart';
-import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_sheet.dart';
 import 'v3_saving_detail_widgets.dart';
-import 'v3_saving_pickers.dart' show showV3SavingToast;
+
+export 'v3_saving_pickers.dart' show V3CloseGoalConfirmSheet;
 import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_saving_celebration_page.dart';
 import 'v3_saving_sheets.dart';
@@ -291,27 +291,17 @@ class _V3GoalPageState extends ConsumerState<V3GoalPage> {
       );
 
   /// Close without using it (`V3.6e` item 7): confirm, then close; the money
-  /// stays in Savings. Toast with Undo (Rule 6).
+  /// stays in Savings. Toast with Undo (Rule 6). Shared with Edit goal's
+  /// Close this goal link (change 49).
   Future<void> _closeGoal(BuildContext context) async {
     if (_busy) return;
-    final host = _toastHost(context);
-    final ok = await V3CloseGoalConfirmSheet.show(
-      context,
-      goalName: ref.read(v3GoalMathsByIdProvider(widget.goalId))?.name,
-    );
-    if (!ok || !context.mounted) return;
     setState(() => _busy = true);
     try {
-      final result = await ref.read(savingsRepositoryProvider).closeGoal(
-            id: widget.goalId,
-            nowOverride: ref.homeNow(),
-          );
-      if (!context.mounted) return;
-      showV3SavingToast(
-        context: context,
-        toastHost: host,
-        message: 'Goal closed',
-        onUndo: () => unawaited(result.undo()),
+      await confirmAndCloseGoal(
+        context,
+        ref,
+        goalId: widget.goalId,
+        toastHost: _toastHost(context),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1081,62 +1071,6 @@ class _GoalDetails extends ConsumerWidget {
             onTap: rows[i].onTap,
           ),
       ],
-    );
-  }
-}
-
-// =============================================================================
-// Close the goal without using it (`V3.6e` item 7; no frame, flagged)
-// =============================================================================
-
-/// "Close this goal?" (change 49, a pop-up). Change 49's words except the
-/// line: there is no Closed list for goals yet, so the line stays today's.
-class V3CloseGoalConfirmSheet extends StatelessWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_close_goal_confirm_sheet');
-  static const ValueKey<String> confirmKey =
-      ValueKey<String>('v3_close_goal_confirm');
-  static const ValueKey<String> keepKey =
-      ValueKey<String>('v3_close_goal_keep');
-
-  final String? goalName;
-  final VoidCallback onConfirm;
-  final VoidCallback onKeep;
-
-  const V3CloseGoalConfirmSheet({
-    super.key,
-    this.goalName,
-    required this.onConfirm,
-    required this.onKeep,
-  });
-
-  static Future<bool> show(BuildContext context, {String? goalName}) async {
-    final res = await V3Popup.show<bool>(
-      context: context,
-      barrierLabel: 'Keep going',
-      builder: (c) => V3CloseGoalConfirmSheet(
-        goalName: goalName,
-        onConfirm: () => Navigator.of(c).pop(true),
-        onKeep: () => Navigator.of(c).pop(false),
-      ),
-    );
-    return res == true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final name = goalName?.trim();
-    return V3ConfirmPopup(
-      key: sheetKey,
-      question: 'Close this goal?',
-      title: (name == null || name.isEmpty) ? null : name,
-      line: 'The money stays in Savings.',
-      yesLabel: 'Close goal',
-      noLabel: 'Keep going',
-      yesKey: confirmKey,
-      noKey: keepKey,
-      onYes: onConfirm,
-      onNo: onKeep,
     );
   }
 }

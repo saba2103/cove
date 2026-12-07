@@ -928,10 +928,11 @@ List<A11ySurface> buildV3Phase8SheetA11ySurfaces() {
     ),
     sheet(
       id: 'v3_sign_out_sheet',
-      title: 'V3ProfileConfirmSheet (Sign out? · no frame)',
+      title: 'V3ProfileConfirmSheet (Sign out? · 692:13488)',
       build: () => const V3ProfileConfirmSheet(
-        title: 'Sign out?',
-        lines: ['Signs out of your account on this phone.'],
+        question: 'Sign out?',
+        name: 'Saba',
+        line: 'Your Cove stays on Ancy’s phone. Sign back in with Google.',
         confirmLabel: 'Sign out',
       ),
       overrides: profile,
@@ -939,13 +940,12 @@ List<A11ySurface> buildV3Phase8SheetA11ySurfaces() {
     ),
     sheet(
       id: 'v3_leave_home_sheet',
-      title: 'V3ProfileConfirmSheet (Leave Our home? · no frame)',
+      title: 'V3ProfileConfirmSheet (Leave this Cove? · 692:13506)',
       build: () => const V3ProfileConfirmSheet(
-        title: 'Leave Our home?',
-        lines: [
-          'This removes the key and access to this home from this phone.',
-          'Ancy keeps the home.',
-        ],
+        question: 'Leave this Cove?',
+        name: 'You and Ancy',
+        line: 'You stop sharing. This removes the key and access to this '
+            'home from this phone. Ancy keeps the home.',
         confirmLabel: 'Leave',
       ),
       overrides: profile,
@@ -953,7 +953,7 @@ List<A11ySurface> buildV3Phase8SheetA11ySurfaces() {
     ),
     sheet(
       id: 'v3_delete_everything_sheet',
-      title: 'V3DeleteEverythingSheet (no frame)',
+      title: 'V3DeleteEverythingSheet (692:13524)',
       build: () => V3DeleteEverythingSheet(onDelete: (_) async {}),
       overrides: profile,
       clock: Clock.fixed(kProfileNow),

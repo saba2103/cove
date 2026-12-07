@@ -26,6 +26,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/time/time_bought/v3_time_bought_card.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -858,13 +859,13 @@ void main() {
           DateTime(2026, 10, 25),
         );
 
-        // 3. Re-open Netflix -> tap "Cancel subscription" -> Rule 6 confirm -> Undo:
+        // 3. Re-open Netflix -> tap "Cancel this subscription" -> Rule 6 confirm -> Undo:
         await tester.tap(
           find.byKey(V3BillsPage.billRowKey(createdSub.subscriptionId)),
         );
         await tester.pumpAndSettle();
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.stopButtonKey));
-        expect(find.text('Cancel subscription'), findsOneWidget);
+        expect(find.text('Cancel this subscription'), findsOneWidget);
 
         await tester.tap(find.byKey(V3BillSheet.stopButtonKey));
         await tester.pumpAndSettle();
@@ -897,6 +898,113 @@ void main() {
             await harness.db.getSubscriptionById(createdSub.subscriptionId);
         expect(restored!.isActive, isTrue);
         expect(restored.closedHow, isNull);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+  });
+
+  // ===========================================================================
+  // 4b. V3.14b: Stop this bill (ink) above Delete this bill (burnt), both ask
+  // ===========================================================================
+  group('4b. Edit bill: Stop this bill above Delete this bill (V3.14b)', () {
+    testWidgets(
+        'the ink Stop link sits above the burnt Delete; each asks once, No '
+        'and the dim do nothing, Yes acts and Undo restores', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final ctrl = ProviderContainer(overrides: harness.overrides());
+        final created = await ctrl
+            .read(commitmentsControllerProvider)
+            .addCommitment(
+              id: 'bill_cook',
+              kind: CommitmentKind.bill,
+              name: 'Cook',
+              amount: 7500,
+              dueDay: 7,
+              nextBillingDate: DateTime(2026, 11, 7),
+              category: 'Home',
+              nowOverride: DateTime(2026, 10, 1),
+            );
+        ctrl.dispose();
+        final id = created.subscriptionId;
+
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1200),
+          home: const V3BillsPage(),
+        );
+        await tester.tap(find.byKey(V3BillsPage.billRowKey(id)));
+        await tester.pumpAndSettle();
+        await _scrollSheetTo(tester, find.byKey(V3BillSheet.deleteButtonKey));
+
+        // Order and words: ink "Stop this bill" above burnt "Delete this bill".
+        final stop = find.byKey(V3BillSheet.stopButtonKey);
+        final del = find.byKey(V3BillSheet.deleteButtonKey);
+        expect(find.text('Stop this bill'), findsOneWidget);
+        expect(find.text('Delete this bill'), findsOneWidget);
+        expect(tester.getTopLeft(stop).dy, lessThan(tester.getTopLeft(del).dy));
+        expect(
+          tester.widget<Text>(find.text('Stop this bill')).style?.color,
+          V3Colors.ink,
+        );
+        expect(
+          tester.widget<Text>(find.text('Delete this bill')).style?.color,
+          V3Colors.burnt,
+        );
+
+        // Stop this bill?: the frame's words; the dim does nothing.
+        await tester.tap(stop);
+        await tester.pumpAndSettle();
+        expect(find.text('STOP THIS BILL?'), findsOneWidget);
+        expect(
+          find.text(
+            'No reminders from next month. Payments already made stay in '
+            'History.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Stop bill'), findsOneWidget);
+        expect(find.text('Keep it'), findsOneWidget);
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3ConfirmPopup), findsNothing);
+        expect((await harness.db.getSubscriptionById(id))!.isActive, isTrue);
+
+        // Delete this bill? (NO-FRAME): Keep it does nothing.
+        await tester.tap(del);
+        await tester.pumpAndSettle();
+        expect(find.text('DELETE THIS BILL?'), findsOneWidget);
+        expect(find.text('Removes Cook from Bills.'), findsOneWidget);
+        await tester.tap(find.byKey(V3DeleteKind.bill.noKey));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getSubscriptionById(id), isNotNull);
+
+        // Delete: the bill goes; Undo brings it back.
+        await tester.tap(del);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3DeleteKind.bill.yesKey));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getSubscriptionById(id), isNull);
+        expect(find.text('Cook deleted'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
+        await tester.pumpAndSettle();
+        expect(await harness.db.getSubscriptionById(id), isNotNull);
+
+        // Stop bill: stops; Undo restores.
+        await tester.tap(find.byKey(V3BillsPage.billRowKey(id)));
+        await tester.pumpAndSettle();
+        await _scrollSheetTo(tester, find.byKey(V3BillSheet.stopButtonKey));
+        await tester.tap(find.byKey(V3BillSheet.stopButtonKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3StopBillConfirmSheet.confirmButtonKey));
+        await tester.pumpAndSettle();
+        expect((await harness.db.getSubscriptionById(id))!.isActive, isFalse);
+        expect(find.text('Bill stopped'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('v3_toast_undo')));
+        await tester.pumpAndSettle();
+        expect((await harness.db.getSubscriptionById(id))!.isActive, isTrue);
       });
       await _teardownLiveApp(tester, harness);
     });

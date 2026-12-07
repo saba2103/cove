@@ -21,7 +21,6 @@ import '../../../sync/providers/active_home_provider.dart';
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
-import '../../time/sheets/time_sheet_widgets.dart' show V3TimeSheetActions;
 import '../../widgets/v3_widgets.dart';
 import 'v3_profile_page.dart' show V3ProfilePhoto;
 
@@ -32,41 +31,44 @@ import 'v3_profile_page.dart' show V3ProfilePhoto;
 void _toast(BuildContext context, String message) =>
     V3ToastHost.maybeOf(context)?.show(CoveToastEntry(message: message));
 
-/// A plain confirm: a question, lines, a burnt action and a quiet one. A
-/// [V3ConfirmPopup] in a [V3Popup] (V3.14a).
-// NO-FRAME: its users (Sign out, Leave home) keep today's words; V3.14b
-// rewrites them.
+/// The Profile confirm (change 49; Figma 692:13488 Sign out, 692:13506 Leave
+/// this Cove): the question in caps, a name, one line, a burnt action and a
+/// white one. A [V3ConfirmPopup] in a [V3Popup].
 class V3ProfileConfirmSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_profile_confirm');
   static const ValueKey<String> confirmKey = ValueKey('v3_profile_confirm_go');
   static const ValueKey<String> keepKey = ValueKey('v3_profile_confirm_keep');
 
-  final String title;
-  final List<String> lines;
+  final String question;
+  final String? name;
+  final String? line;
   final String confirmLabel;
   final String keepLabel;
 
   const V3ProfileConfirmSheet({
     super.key,
-    required this.title,
-    required this.lines,
+    required this.question,
+    this.name,
+    this.line,
     required this.confirmLabel,
-    this.keepLabel = 'Cancel',
+    this.keepLabel = 'Stay',
   });
 
   static Future<bool> show(
     BuildContext context, {
-    required String title,
-    required List<String> lines,
+    required String question,
+    String? name,
+    String? line,
     required String confirmLabel,
-    String keepLabel = 'Cancel',
+    String keepLabel = 'Stay',
   }) async {
     final res = await V3Popup.show<bool>(
       context: context,
       barrierLabel: keepLabel,
       builder: (_) => V3ProfileConfirmSheet(
-        title: title,
-        lines: lines,
+        question: question,
+        name: name,
+        line: line,
         confirmLabel: confirmLabel,
         keepLabel: keepLabel,
       ),
@@ -77,8 +79,9 @@ class V3ProfileConfirmSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => V3ConfirmPopup(
     key: sheetKey,
-    question: title,
-    line: lines.isEmpty ? null : lines.join(' '),
+    question: question,
+    title: (name == null || name!.trim().isEmpty) ? null : name!.trim(),
+    line: line,
     yesLabel: confirmLabel,
     noLabel: keepLabel,
     yesKey: confirmKey,
@@ -306,34 +309,49 @@ Future<void> openV3PairNewPhoneSheet(BuildContext context, WidgetRef ref) async 
 
 // --- Sign out, Leave home -------------------------------------------------------------
 
-// NO-FRAME: Sign out confirm (Profile and settings › More settings); a
-// pop-up now (V3.14a), today's words until V3.14b.
+/// "Sign out?" (Figma 692:13488): your name, and where the Cove stays.
+// PROPOSED (Phase 14 PROPOSED 3, tracker f02): the frame says "Sign back in
+// with your number."; sign-in stays Google, so it says "Sign back in with
+// Google."
 class V3SignOutSheet {
+  /// The line under the name; [partner] empty when there is no partner.
+  static String lineFor(String partner) => partner.isEmpty
+      ? 'Sign back in with Google.'
+      : 'Your Cove stays on $partner’s phone. Sign back in with Google.';
+
   static Future<void> show(BuildContext context, WidgetRef ref) async {
+    final partner = ref.read(partnerProfileProvider).displayName.trim();
     final ok = await V3ProfileConfirmSheet.show(
       context,
-      title: 'Sign out?',
-      lines: const ['Signs out of your account on this phone.'],
+      question: 'Sign out?',
+      name: ref.read(userProfileProvider).displayName,
+      line: lineFor(partner),
       confirmLabel: 'Sign out',
     );
     if (ok) await ref.read(authProvider.notifier).signOut();
   }
 }
 
-// NO-FRAME: Leave home confirm (Profile and settings › More settings); a
-// pop-up now (V3.14a), today's words until V3.14b.
+/// "Leave this Cove?" (Figma 692:13506), today's Leave home logic.
+// The frame's line ("Each of you keeps a copy of everything up to today.")
+// is not what leaving does here: it removes this phone's key and access. The
+// first sentence is the frame's; the rest is today's words (flagged).
 class V3LeaveHomeSheet {
+  static String lineFor(String partner) => [
+    'You stop sharing.',
+    'This removes the key and access to this home from this phone.',
+    if (partner.isNotEmpty) '$partner keeps the home.',
+  ].join(' ');
+
   static Future<void> show(BuildContext context, WidgetRef ref) async {
     final home = ref.read(activeHomeProvider).value;
     if (home == null) return;
     final partner = ref.read(partnerProfileProvider).displayName.trim();
     final ok = await V3ProfileConfirmSheet.show(
       context,
-      title: 'Leave ${home.name}?',
-      lines: [
-        'This removes the key and access to this home from this phone.',
-        if (partner.isNotEmpty) '$partner keeps the home.',
-      ],
+      question: 'Leave this Cove?',
+      name: partner.isEmpty ? home.name : 'You and $partner',
+      line: lineFor(partner),
       confirmLabel: 'Leave',
     );
     if (ok) await ref.read(homeControllerProvider).leaveHome(home.id);
@@ -342,8 +360,11 @@ class V3LeaveHomeSheet {
 
 // --- Delete everything --------------------------------------------------------------
 
-/// NO-FRAME: Delete everything (Profile and settings › Your data). Keeps the
-/// v2 wipe and its typed confirm. There is no Undo, so it says so.
+/// "Delete everything?" (Figma 692:13524, a pop-up): type DELETE, the burnt
+/// button stays at 40% until you do. Keeps the v2 wipe. No Undo.
+// PROPOSED (Phase 14 PROPOSED 3, tracker f04): the frame's line ("For both
+// of you, on both phones.") is not what the wipe does; it keeps V3.11j's
+// words about this phone and the other phone keeping the home.
 class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_delete_everything');
   static const ValueKey<String> fieldKey = ValueKey('v3_delete_everything_word');
@@ -402,10 +423,12 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
     }
   }
 
-  static Future<void> show(BuildContext context) => V3Sheet.show<void>(
+  /// The frame's name line.
+  static const String title = 'Every spend, bill, plan and paper';
+
+  static Future<void> show(BuildContext context) => V3Popup.show<void>(
     context: context,
-    barrierDismissible: false,
-    barrierLabel: 'Keep it',
+    barrierLabel: 'Keep it all',
     builder: (_) => const V3DeleteEverythingSheet(),
   );
 
@@ -416,14 +439,9 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
 
 class _V3DeleteEverythingSheetState
     extends ConsumerState<V3DeleteEverythingSheet> {
-  final TextEditingController _word = TextEditingController();
-  final FocusNode _focus = FocusNode();
   bool _deleting = false;
   bool _openLink = false;
   bool _linkMayWork = false;
-
-  bool get _typed =>
-      _word.text.trim().toUpperCase() == V3DeleteEverythingSheet.word;
 
   @override
   void initState() {
@@ -436,15 +454,8 @@ class _V3DeleteEverythingSheetState
     if (mounted && open) setState(() => _openLink = true);
   }
 
-  @override
-  void dispose() {
-    _word.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
   // V3.11j: the open invite link is cancelled first, then the wipe runs. A
-  // failed cancel never blocks the wipe, and the sheet then says so.
+  // failed cancel never blocks the wipe, and the pop-up then says so.
   Future<void> _delete() async {
     setState(() => _deleting = true);
     final nav = Navigator.of(context);
@@ -458,33 +469,30 @@ class _V3DeleteEverythingSheetState
     nav.pop();
   }
 
-  Widget _linkResult(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        V3DeleteEverythingSheet.linkMayWorkLine,
-        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-      ),
-      const SizedBox(height: V3Space.pageMargin),
-      V3Button.secondary(
-        key: V3DeleteEverythingSheet.doneKey,
-        label: 'Done',
-        size: V3ButtonSize.compact,
-        expand: true,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     if (_linkMayWork) {
-      return V3Sheet(
+      return V3Popup(
         key: V3DeleteEverythingSheet.sheetKey,
-        title: 'Delete everything?',
-        onDismiss: () => Navigator.of(context).pop(),
-        child: _linkResult(context),
+        semanticLabel: 'Delete everything?',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              V3DeleteEverythingSheet.linkMayWorkLine,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.pageMargin),
+            V3Button.secondary(
+              key: V3DeleteEverythingSheet.doneKey,
+              label: 'Done',
+              expand: true,
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
       );
     }
     final partner = ref.watch(partnerProfileProvider).displayName.trim();
@@ -503,48 +511,36 @@ class _V3DeleteEverythingSheetState
       if (_openLink) V3DeleteEverythingSheet.openLinkLine,
       'This cannot be undone.',
     ];
-    return V3Sheet(
+    return V3ConfirmPopup(
       key: V3DeleteEverythingSheet.sheetKey,
-      title: 'Delete everything?',
-      onDismiss: _deleting ? null : () => Navigator.of(context).pop(),
-      child: Column(
+      question: 'Delete everything?',
+      title: V3DeleteEverythingSheet.title,
+      lineWidget: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final l in lines) ...[
-            Text(l, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
-            const SizedBox(height: V3Space.sm),
+          for (var i = 0; i < lines.length; i++) ...[
+            if (i > 0) const SizedBox(height: V3Space.sm),
+            Text(
+              lines[i],
+              style: V3Text.secondary.copyWith(
+                color: V3Colors.graphite,
+                height: 22 / 15,
+              ),
+            ),
           ],
-          const SizedBox(height: V3Space.sm),
-          V3IncomeUnderlineTextField(
-            fieldKey: V3DeleteEverythingSheet.fieldKey,
-            capsLabel: 'TYPE ${V3DeleteEverythingSheet.word} TO CONFIRM',
-            semanticLabel:
-                'Type ${V3DeleteEverythingSheet.word} to confirm',
-            hintText: V3DeleteEverythingSheet.word,
-            controller: _word,
-            focusNode: _focus,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3TimeSheetActions(
-            first: V3Button.primary(
-              key: V3DeleteEverythingSheet.deleteKey,
-              label: _deleting ? 'Deleting…' : 'Delete everything',
-              size: V3ButtonSize.compact,
-              expand: true,
-              onPressed: _typed && !_deleting ? () => unawaited(_delete()) : null,
-            ),
-            second: V3Button.secondary(
-              key: V3DeleteEverythingSheet.keepKey,
-              label: 'Keep it',
-              size: V3ButtonSize.compact,
-              expand: true,
-              onPressed: _deleting ? null : () => Navigator.of(context).pop(),
-            ),
-          ),
         ],
       ),
+      requireTyped: V3DeleteEverythingSheet.word,
+      typedFieldKey: V3DeleteEverythingSheet.fieldKey,
+      yesLabel: _deleting ? 'Deleting…' : 'Delete everything',
+      noLabel: 'Keep it all',
+      yesKey: V3DeleteEverythingSheet.deleteKey,
+      noKey: V3DeleteEverythingSheet.keepKey,
+      busy: _deleting,
+      stackButtons: true,
+      onYes: () => unawaited(_delete()),
+      onNo: () => Navigator.of(context).pop(),
     );
   }
 }

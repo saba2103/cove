@@ -29,7 +29,6 @@ import '../income/v3_income_pickers.dart'
     show
         V3IncomeActionRow,
         V3IncomeAmountField,
-        V3IncomeDangerTextButton,
         V3IncomeUnderlineTextField;
 import '../money/money_maths.dart';
 import '../time/time_bought/time_bought_providers.dart';
@@ -309,6 +308,11 @@ class V3BillSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_bill_mark_paid_button');
   static const ValueKey<String> stopButtonKey =
       ValueKey<String>('v3_bill_stop_button');
+
+  /// "Delete this bill" / "Delete this subscription" (Figma 692:20082),
+  /// under the ink Stop / Cancel link (change 49).
+  static const ValueKey<String> deleteButtonKey =
+      ValueKey<String>('v3_bill_delete_button');
 
   final CommitmentKind initialKind;
   final V3AddBillDraft? initialDraft;
@@ -1072,6 +1076,41 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     }
   }
 
+  /// "Delete this bill" (Figma 692:20082): asks once (NO-FRAME confirm,
+  /// PROPOSED 2), then `deleteCommitment` with Undo, which restores the bill
+  /// and its payments.
+  Future<void> _handleDelete({required DateTime now}) async {
+    final existing = widget.existingSubscription;
+    if (_busy || existing == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final name = existing.name.trim();
+    final confirmed = await V3DeleteConfirm.ask(
+      context,
+      kind: _kind == CommitmentKind.subscription
+          ? V3DeleteKind.subscription
+          : V3DeleteKind.bill,
+      name: name,
+    );
+    if (!mounted || !confirmed) return;
+
+    setState(() => _busy = true);
+    try {
+      final result = await ref
+          .read(commitmentsControllerProvider)
+          .deleteCommitment(id: existing.id, nowOverride: now);
+      if (!mounted) return;
+      showV3BillToast(
+        context: context,
+        toastHost: widget.toastHost,
+        message: '$name deleted',
+        onUndo: () => unawaited(result.undo()),
+      );
+      _closeEdit(true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _buildEditTopCapsLabel() {
     final cat = _activeCategory.trim().toUpperCase();
     final cadence = _effectiveCycle.label.toUpperCase();
@@ -1224,7 +1263,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     final saveLabel = widget.isEdit
         ? 'Save changes'
         : (isSub ? 'Save subscription' : 'Save bill');
-    final stopLabel = isSub ? 'Cancel subscription' : 'Stop this bill';
+    final stopLabel = isSub ? 'Cancel this subscription' : 'Stop this bill';
 
     return V3BillSheetShell(
       key: V3BillSheet.sheetKey,
@@ -1496,11 +1535,17 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
                         ),
               ),
             ),
+            // Change 49: the ink link above the burnt Delete.
             const SizedBox(height: V3Space.sm),
-            V3IncomeDangerTextButton(
+            V3ConfirmLink(
               buttonKey: V3BillSheet.stopButtonKey,
               label: stopLabel,
               onPressed: _busy ? null : () => _handleStopOrCancel(now: now),
+            ),
+            V3DeleteLink(
+              buttonKey: V3BillSheet.deleteButtonKey,
+              label: isSub ? 'Delete this subscription' : 'Delete this bill',
+              onPressed: _busy ? null : () => _handleDelete(now: now),
             ),
           ],
         ],

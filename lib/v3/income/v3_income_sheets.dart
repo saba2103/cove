@@ -2446,6 +2446,13 @@ class _V3EditOneTimeIncomeSheetState
   Future<void> _handleDeleteIncome() async {
     if (_saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    // V3.14b: asks once (NO-FRAME confirm, PROPOSED 2).
+    final confirmed = await V3DeleteConfirm.ask(
+      context,
+      kind: V3DeleteKind.income,
+      name: widget.income.name,
+    );
+    if (!confirmed || !mounted) return;
 
     final today = ref.homeNow();
     setState(() => _saving = true);

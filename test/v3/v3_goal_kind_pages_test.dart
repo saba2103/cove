@@ -389,7 +389,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(V3ConfirmPopup), findsOneWidget);
       expect(find.text('CLOSE THIS GOAL?'), findsOneWidget);
-      expect(find.text('The money stays in Savings.'), findsOneWidget);
+      // V3.14b: the frame's line with the real amount.
+      expect(
+        find.textContaining(
+          RegExp(r'^₹[\d,]+ stays in Savings\.$'),
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(V3CloseGoalConfirmSheet.keepKey));
       await tester.pumpAndSettle();
       expect(repo.closed, isEmpty);

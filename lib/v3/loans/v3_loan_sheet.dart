@@ -1118,14 +1118,19 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
       explicitPaidRows,
     );
 
-    if (paidHistoryCount > 0) {
-      final confirmed = await V3DeleteLoanConfirmSheet.show(
-        context: context,
-        loanName: existing.name,
-        paidCount: paidHistoryCount,
-      );
-      if (!confirmed || !mounted) return;
-    }
+    // V3.14b: every loan asks once; one with payments keeps its warning.
+    final confirmed = paidHistoryCount > 0
+        ? await V3DeleteLoanConfirmSheet.show(
+            context: context,
+            loanName: existing.name,
+            paidCount: paidHistoryCount,
+          )
+        : await V3DeleteConfirm.ask(
+            context,
+            kind: V3DeleteKind.loan,
+            name: existing.name,
+          );
+    if (!confirmed || !mounted) return;
 
     setState(() => _saving = true);
     try {

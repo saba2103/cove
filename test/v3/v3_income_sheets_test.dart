@@ -851,6 +851,10 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(V3EditOneTimeIncomeSheet.deleteButtonKey));
+        await tester.pumpAndSettle();
+        // V3.14b: it asks once first (NO-FRAME Delete this income?).
+        expect(find.text('DELETE THIS INCOME?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DeleteKind.income.yesKey));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 

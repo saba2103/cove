@@ -1114,7 +1114,7 @@ void main() {
     });
 
     testWidgets(
-        'deleting a loan with 0 paid history deletes immediately without confirmation, and private loans never write to outbox',
+        'deleting a loan with 0 paid history asks once without the payments warning, and private loans never write to outbox',
         (tester) async {
       final harness = await _LiveLoansHarness.create(seedCommitments: false);
       late ProviderContainer container;
@@ -1186,7 +1186,12 @@ void main() {
         await tester.tap(find.byKey(V3LoanSheet.deleteButtonKey));
         await tester.pumpAndSettle();
 
+        // V3.14b: no paid history still asks once (NO-FRAME confirm), with
+        // no payments warning.
         expect(find.byKey(V3DeleteLoanConfirmSheet.sheetKey), findsNothing);
+        expect(find.byKey(V3DeleteKind.loan.popupKey), findsOneWidget);
+        await tester.tap(find.byKey(V3DeleteKind.loan.yesKey));
+        await tester.pumpAndSettle();
         expect(await harness.db.getSubscriptionById(privId!), isNull);
         expect(
           await harness.db.select(harness.db.localOutboxEvents).get(),

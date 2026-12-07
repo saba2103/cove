@@ -231,6 +231,10 @@ class V3ConfirmPopup extends StatefulWidget {
   /// Disables both buttons (an action is running).
   final bool busy;
 
+  /// Yes above No, full width: for a Yes too long for half the row (the
+  /// burnt "Delete everything", which would wrap inside the pill).
+  final bool stackButtons;
+
   const V3ConfirmPopup({
     super.key,
     required this.question,
@@ -253,6 +257,7 @@ class V3ConfirmPopup extends StatefulWidget {
     this.requireTyped,
     this.typedFieldKey,
     this.busy = false,
+    this.stackButtons = false,
   });
 
   /// Shows a [V3ConfirmPopup] and resolves to `true` on Yes. A tap on the dim,
@@ -479,6 +484,10 @@ class _V3ConfirmPopupState extends State<V3ConfirmPopup> {
                 hintStyle: V3Text.rowTitle.copyWith(color: V3Colors.midText),
                 semanticCounterText: '',
                 isDense: true,
+                // A 48 tap target (Android guideline); the frame's field is 41.
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: V3Space.md,
+                ),
                 enabledBorder: const UnderlineInputBorder(
                   borderSide: BorderSide(color: V3Colors.midMark),
                 ),
@@ -492,7 +501,9 @@ class _V3ConfirmPopupState extends State<V3ConfirmPopup> {
           LayoutBuilder(
             builder: (context, constraints) {
               final scale = MediaQuery.textScalerOf(context).scale(1.0);
-              if (scale > 1.35 || constraints.maxWidth < 260.0) {
+              if (widget.stackButtons ||
+                  scale > 1.35 ||
+                  constraints.maxWidth < 260.0) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

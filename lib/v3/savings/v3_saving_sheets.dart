@@ -1431,44 +1431,17 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     final sip = widget.existingSip;
     if (sip == null || _busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
-
-    final goal = sip.goalRef == null
-        ? null
-        : ref.read(v3GoalMathsByIdProvider(sip.goalRef!));
-    final symbol = ref.read(currencyPreferenceProvider).symbol;
-    final confirmed = await V3StopSipConfirmSheet.show(
-      context,
-      name: goal?.name ?? sip.name,
-      hasGoal: goal != null,
-      rows: [
-        V3ConfirmRow(
-          'Stops',
-          '${formatCoveAmount(sip.amount, symbol: symbol)} a month',
-        ),
-        if (goal != null)
-          V3ConfirmRow(
-            'Stays in it',
-            formatCoveAmount(goal.putIn, symbol: symbol),
-          ),
-      ],
-    );
-    if (!confirmed || !mounted) return;
-
     setState(() => _busy = true);
     try {
-      final repo = ref.read(savingsRepositoryProvider);
-      final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
-      final res = await repo.stopSip(
-        subscriptionId: sip.subscriptionId,
-        nowOverride: now,
-      );
-      if (!mounted) return;
-      _closeEdit(true);
-      showV3SavingToast(
-        context: mounted ? context : null,
-        toastHost: host,
-        message: kSipStoppedToastMessage,
-        onUndo: () => unawaited(res.undo()),
+      await confirmAndStopSip(
+        context,
+        ref,
+        sip: sip,
+        now: now,
+        toastHost: widget.toastHost ?? V3ToastHost.maybeOf(context),
+        onStopped: () {
+          if (mounted) _closeEdit(true);
+        },
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -2119,6 +2092,12 @@ class V3GoalSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_goal_save_button');
   static const ValueKey<String> saveAndSetupSipLinkKey =
       ValueKey<String>('v3_goal_save_and_setup_sip_link');
+  /// Change 49: **Stop the ₹… a month** and **Close this goal**, ink links
+  /// above Delete this goal.
+  static const ValueKey<String> stopPutInLinkKey =
+      ValueKey<String>('v3_goal_stop_put_in_link');
+  static const ValueKey<String> closeGoalLinkKey =
+      ValueKey<String>('v3_goal_close_link');
   static const ValueKey<String> deleteButtonKey =
       ValueKey<String>('v3_goal_delete_button');
 
@@ -2524,14 +2503,93 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
     }
   }
 
+  /// Change 49: the running put-in's **Stop the ₹15,000 a month** (only while
+  /// one runs) and **Close this goal** (while the goal is open and not
+  /// reached, as on the goal page). Both call the existing actions.
+  List<Widget> _buildGoalLinks(BuildContext context, DateTime now) {
+    final existing = widget.existingGoal;
+    if (existing == null) return const [];
+    final goal = ref.watch(v3GoalMathsByIdProvider(existing.id));
+    if (goal == null || goal.isClosed) return const [];
+    final running = goal.hasActiveSip
+        ? goal.linkedSips.where((s) => s.isActive).firstOrNull
+        : null;
+    final symbol = ref.watch(currencyPreferenceProvider).symbol;
+    final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
+    final linkStyle = V3Text.rowTitle
+        .copyWith(color: V3Colors.ink)
+        .resolveBold(context);
+    return [
+      const SizedBox(height: V3Space.sm),
+      if (running != null) ...[
+        Builder(
+          builder: (context) {
+            final label =
+                'Stop the ${formatCoveAmount(running.amount, symbol: symbol)} a month';
+            return V3ConfirmLink(
+              buttonKey: V3GoalSheet.stopPutInLinkKey,
+              label: label,
+              onPressed: _busy
+                  ? null
+                  : () => unawaited(
+                      confirmAndStopSip(
+                        context,
+                        ref,
+                        sip: running,
+                        now: now,
+                        toastHost: host,
+                        onStopped: () {
+                          if (mounted) _closeEdit(true);
+                        },
+                      ),
+                    ),
+              child: V3InlineMonoText(
+                text: label,
+                textAlign: TextAlign.center,
+                proseStyle: linkStyle,
+                monoStyle: linkStyle.copyWith(
+                  fontFamily: V3Text.monoFamily,
+                  fontWeight: FontWeight.w400,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+      if (!goal.isReached)
+        V3ConfirmLink(
+          buttonKey: V3GoalSheet.closeGoalLinkKey,
+          label: 'Close this goal',
+          onPressed: _busy
+              ? null
+              : () => unawaited(
+                  confirmAndCloseGoal(
+                    context,
+                    ref,
+                    goalId: existing.id,
+                    toastHost: host,
+                    onClosed: () {
+                      if (mounted) _closeEdit(true);
+                    },
+                  ),
+                ),
+        ),
+    ];
+  }
+
   Future<void> _handleDeleteGoal(DateTime now) async {
     final existing = widget.existingGoal;
     if (existing == null || _busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final confirmed = await V3DeleteSavingConfirmSheet.show(
-      context: context,
-      title: 'Delete this goal?',
+    final confirmed = await V3DeleteConfirm.ask(
+      context,
+      kind: V3DeleteKind.goal,
+      name: existing.name,
+      popupKey: V3DeleteSavingConfirmSheet.sheetKey,
+      yesKey: V3DeleteSavingConfirmSheet.confirmButtonKey,
+      noKey: V3DeleteSavingConfirmSheet.keepButtonKey,
     );
     if (!confirmed || !mounted) return;
 
@@ -2923,6 +2981,7 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
                       ),
             ),
           ],
+          if (widget.isEdit) ..._buildGoalLinks(context, now),
           if (widget.isEdit && canDelete) ...[
             const SizedBox(height: V3Space.sm),
             V3DeleteLink(
@@ -2935,4 +2994,84 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
       ),
     );
   }
+}
+
+// =============================================================================
+// Stop the monthly put-in and Close this goal (change 49, change 57)
+// =============================================================================
+
+/// "Stop the monthly put-in?" (Figma 692:30491): the goal's name, the rows
+/// **Stops · ₹15,000 a month** and **Stays in it · ₹1,80,000**, then
+/// `stopSip` with Undo. Used by Edit SIP and by Edit goal's **Stop the ₹… a
+/// month** link. Returns `true` when it stopped.
+Future<bool> confirmAndStopSip(
+  BuildContext context,
+  WidgetRef ref, {
+  required ResolvedSavingSip sip,
+  required DateTime now,
+  V3ToastHostState? toastHost,
+  VoidCallback? onStopped,
+}) async {
+  final goal = sip.goalRef == null
+      ? null
+      : ref.read(v3GoalMathsByIdProvider(sip.goalRef!));
+  final symbol = ref.read(currencyPreferenceProvider).symbol;
+  final host = toastHost ?? V3ToastHost.maybeOf(context);
+  final confirmed = await V3StopSipConfirmSheet.show(
+    context,
+    name: goal?.name ?? sip.name,
+    hasGoal: goal != null,
+    rows: [
+      V3ConfirmRow(
+        'Stops',
+        '${formatCoveAmount(sip.amount, symbol: symbol)} a month',
+      ),
+      if (goal != null)
+        V3ConfirmRow('Stays in it', formatCoveAmount(goal.putIn, symbol: symbol)),
+    ],
+  );
+  if (!confirmed || !context.mounted) return false;
+  final res = await ref
+      .read(savingsRepositoryProvider)
+      .stopSip(subscriptionId: sip.subscriptionId, nowOverride: now);
+  onStopped?.call();
+  showV3SavingToast(
+    context: context.mounted ? context : null,
+    toastHost: host,
+    message: kSipStoppedToastMessage,
+    onUndo: () => unawaited(res.undo()),
+  );
+  return true;
+}
+
+/// "Close this goal?" (Figma 692:30517): the real amount that stays in
+/// Savings, then `closeGoal` with Undo ("Goal closed"). Used by the goal page
+/// and by Edit goal's **Close this goal** link. Returns `true` when closed.
+Future<bool> confirmAndCloseGoal(
+  BuildContext context,
+  WidgetRef ref, {
+  required String goalId,
+  V3ToastHostState? toastHost,
+  VoidCallback? onClosed,
+}) async {
+  final goal = ref.read(v3GoalMathsByIdProvider(goalId));
+  final symbol = ref.read(currencyPreferenceProvider).symbol;
+  final host = toastHost ?? V3ToastHost.maybeOf(context);
+  final ok = await V3CloseGoalConfirmSheet.show(
+    context,
+    goalName: goal?.name,
+    amount: goal == null ? null : formatCoveAmount(goal.putIn, symbol: symbol),
+  );
+  if (!ok || !context.mounted) return false;
+  final result = await ref
+      .read(savingsRepositoryProvider)
+      .closeGoal(id: goalId, nowOverride: ref.homeNow());
+  onClosed?.call();
+  showV3SavingToast(
+    context: context.mounted ? context : null,
+    toastHost: host,
+    message: 'Goal closed',
+    onUndo: () => unawaited(result.undo()),
+  );
+  return true;
 }

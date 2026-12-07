@@ -135,6 +135,37 @@ void main() {
       expect(find.text(kV3ProfileFootLine), findsOneWidget);
     });
 
+    testWidgets('V3.14b: Sign out and Leave this Cove sit in Your data, '
+        'above Delete everything, which has the bin (692:13181)', (
+      tester,
+    ) async {
+      await _pump(tester, profileOverrides(), size: const Size(393, 2400));
+      final signOut = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.signOut));
+      final leave = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.leaveHome));
+      final delete = find.byKey(
+        V3ProfilePage.rowKey(V3ProfileRow.deleteEverything),
+      );
+      final backup = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.backup));
+      expect(signOut, findsOneWidget);
+      expect(leave, findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+      expect(find.text('Leave this Cove'), findsOneWidget);
+      expect(find.text('Leave home'), findsNothing);
+      expect(find.text('Your Cove stays on Ancy’s phone'), findsOneWidget);
+      expect(find.text('Stop sharing with Ancy'), findsOneWidget);
+      final y = tester.getTopLeft;
+      expect(y(backup).dy, lessThan(y(signOut).dy));
+      expect(y(signOut).dy, lessThan(y(leave).dy));
+      expect(y(leave).dy, lessThan(y(delete).dy));
+      expect(y(delete).dy, lessThan(y(find.text('More settings')).dy));
+      expect(
+        find.descendant(of: delete, matching: find.byType(V3Icon)),
+        findsOneWidget,
+      );
+      expect(kV3ProfileUnframedRows, isNot(contains(V3ProfileRow.signOut)));
+      expect(kV3ProfileUnframedRows, isNot(contains(V3ProfileRow.leaveHome)));
+    });
+
     test('since line', () {
       expect(
         v3ProfileSinceLine(partnerName: 'Ancy', since: DateTime(2026, 6, 3)),
@@ -391,8 +422,9 @@ void main() {
               onPressed: () async => answers.add(
                 await V3ProfileConfirmSheet.show(
                   context,
-                  title: 'Sign out?',
-                  lines: const ['Signs out of your account on this phone.'],
+                  question: 'Sign out?',
+                  name: 'Saba',
+                  line: 'Signs out of your account on this phone.',
                   confirmLabel: 'Sign out',
                 ),
               ),
@@ -430,7 +462,7 @@ void main() {
         home: Builder(
           builder: (context) => Center(
             child: TextButton(
-              onPressed: () => V3Sheet.show<void>(
+              onPressed: () => V3Popup.show<void>(
                 context: context,
                 builder: (_) => V3DeleteEverythingSheet(
                   onDelete: (_) async => wiped++,

@@ -2549,3 +2549,75 @@ class V3DeleteSavingConfirmSheet extends StatelessWidget {
     );
   }
 }
+
+// =============================================================================
+// Close the goal without using it (`V3.6e` item 7; no frame, flagged)
+// =============================================================================
+
+/// "Close this goal?" (change 49, Figma 692:30517, a pop-up). The line takes
+/// the real amount ("₹1,80,000 stays in Savings."). The frame's second
+/// sentence, "The goal moves to Closed.", is left out: Savings has no Closed
+/// list yet (flagged in V3.14b's report).
+class V3CloseGoalConfirmSheet extends StatelessWidget {
+  static const ValueKey<String> sheetKey =
+      ValueKey<String>('v3_close_goal_confirm_sheet');
+  static const ValueKey<String> confirmKey =
+      ValueKey<String>('v3_close_goal_confirm');
+  static const ValueKey<String> keepKey =
+      ValueKey<String>('v3_close_goal_keep');
+
+  final String? goalName;
+
+  /// What is in the goal, already formatted ("₹1,80,000"); `null` keeps the
+  /// line without a number.
+  final String? amount;
+  final VoidCallback onConfirm;
+  final VoidCallback onKeep;
+
+  const V3CloseGoalConfirmSheet({
+    super.key,
+    this.goalName,
+    this.amount,
+    required this.onConfirm,
+    required this.onKeep,
+  });
+
+  static String lineFor(String? amount) => amount == null
+      ? 'The money stays in Savings.'
+      : '$amount stays in Savings.';
+
+  static Future<bool> show(
+    BuildContext context, {
+    String? goalName,
+    String? amount,
+  }) async {
+    final res = await V3Popup.show<bool>(
+      context: context,
+      barrierLabel: 'Keep going',
+      builder: (c) => V3CloseGoalConfirmSheet(
+        goalName: goalName,
+        amount: amount,
+        onConfirm: () => Navigator.of(c).pop(true),
+        onKeep: () => Navigator.of(c).pop(false),
+      ),
+    );
+    return res == true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = goalName?.trim();
+    return V3ConfirmPopup(
+      key: sheetKey,
+      question: 'Close this goal?',
+      title: (name == null || name.isEmpty) ? null : name,
+      line: lineFor(amount),
+      yesLabel: 'Close goal',
+      noLabel: 'Keep going',
+      yesKey: confirmKey,
+      noKey: keepKey,
+      onYes: onConfirm,
+      onNo: onKeep,
+    );
+  }
+}

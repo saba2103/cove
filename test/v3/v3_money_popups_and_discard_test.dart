@@ -7,7 +7,6 @@ import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/income/v3_income_pickers.dart';
 import 'package:cove/v3/loans/v3_loan_detail_sheets.dart';
 import 'package:cove/v3/loans/v3_loan_pickers.dart';
-import 'package:cove/v3/savings/v3_goal_page.dart';
 import 'package:cove/v3/savings/v3_saving_pickers.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';

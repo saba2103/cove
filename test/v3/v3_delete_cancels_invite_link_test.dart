@@ -375,7 +375,12 @@ void main() {
         ),
       );
       final texts = _sheetTexts(tester);
-      expect(texts.sublist(1, 4), _todayLines);
+      // V3.14b: the pop-up's caps question and name come first.
+      expect(texts.sublist(0, 2), [
+        'DELETE EVERYTHING?',
+        V3DeleteEverythingSheet.title,
+      ]);
+      expect(texts.sublist(2, 5), _todayLines);
       expect(texts, isNot(contains(V3DeleteEverythingSheet.openLinkLine)));
     });
 
