@@ -270,6 +270,10 @@ abstract final class V3Size {
   static const double linkArrow = 14.0;
   /// Row and menu trailing chevron size (486:8120, 486:11969).
   static const double chevron = 16.0;
+  /// Bin before every Delete this … link (change 46, 692:20196).
+  static const double deleteLinkIcon = 18.0;
+  /// Gap between the bin and the words of a Delete link (change 46, 692:20196).
+  static const double deleteLinkGap = 6.0;
   /// Back chevron and repeat-row glyph size in v3 Add sheets (486:11926, 486:15472, 486:15862).
   static const double addHeaderChevron = 18.0;
   /// Default circle diameter in V3WeekDots (486:11302).

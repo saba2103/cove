@@ -415,7 +415,7 @@ final _widgets = <_W>[
   (
     name: 'bills',
     caps: 'BILLS',
-    lead: V3IconKey.money,
+    lead: V3IconKey.receipt,
     topRight: null,
     semantics: 'Bills',
     build: () => V3BillsWidget(data: _bills),
@@ -627,7 +627,9 @@ void main() {
         expect(style.fontWeight, FontWeight.w700);
         expect(style.letterSpacing,
             closeTo(0.08 * V3Text.widgetCaps.fontSize!, 0.01));
-        expect(style.color, V3Colors.graphite);
+        // The Bills To pay card is burnt, its label white (V3.13f).
+        expect(style.color,
+            w.name == 'bills' ? V3Colors.paper : V3Colors.graphite);
 
         final icons =
             find.descendant(of: label, matching: find.byType(V3Icon));

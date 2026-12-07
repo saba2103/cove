@@ -16,7 +16,6 @@ import '../home/v3_home_data.dart';
 import '../income/v3_income_pickers.dart'
     show
         V3IncomeActionRow,
-        V3IncomeDangerTextButton,
         V3IncomeUnderlineTextField;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -889,7 +888,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         ? (isCard ? 'Edit card' : 'Edit account')
         : 'Add account';
     final saveLabel = widget.isEdit ? 'Save changes' : 'Save account';
-    final deleteLabel = isCard ? 'Delete card' : 'Delete account';
+    final deleteLabel = isCard ? 'Delete this card' : 'Delete this account';
 
     final scheduleNote = formatAccountSheetScheduleNote(
       kind: _kind,
@@ -1101,7 +1100,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
                   _busy ? null : () => _handleStopOrResumeTracking(now: now),
             ),
             const SizedBox(height: V3Space.xs),
-            V3IncomeDangerTextButton(
+            V3DeleteLink(
               buttonKey: V3AccountSheet.deleteButtonKey,
               label: deleteLabel,
               onPressed: _busy ? null : () => _handleDelete(now: now),

@@ -29,7 +29,6 @@ import '../income/v3_income_pickers.dart'
     show
         V3IncomeActionRow,
         V3IncomeAmountField,
-        V3IncomeDangerTextButton,
         V3IncomeUnderlineTextField;
 import '../money/money_providers.dart';
 import '../theme/v3_tokens.dart';
@@ -2091,7 +2090,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
               ),
             ],
             const SizedBox(height: V3Space.xs),
-            V3IncomeDangerTextButton(
+            V3DeleteLink(
               buttonKey: V3LoanSheet.deleteButtonKey,
               label: 'Delete this loan',
               onPressed: _saving ? null : _handleDeleteLoan,

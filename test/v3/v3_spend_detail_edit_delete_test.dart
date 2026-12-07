@@ -1320,6 +1320,10 @@ void main() {
         await _pumpDbAndUi(tester);
 
         final delBtn = find.byKey(V3SpendDetailPage.deleteButtonKey);
+        // The centred Delete link (V3.13f) sits under the "Saved changes"
+        // toast; let it go first (3.2 s).
+        await tester.pump(const Duration(milliseconds: 3300));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(delBtn);
         await tester.pumpAndSettle();
         await tester.tap(delBtn);
@@ -1529,6 +1533,10 @@ void main() {
 
         // 2. Saba deletes Toit and lets the 3.2s Undo window finish -> Ancy sees deletion & tombstone!
         final delBtn = find.byKey(V3SpendDetailPage.deleteButtonKey);
+        // The centred Delete link (V3.13f) sits under the "Saved changes"
+        // toast; let it go first (3.2 s).
+        await tester.pump(const Duration(milliseconds: 3300));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(delBtn);
         await tester.pumpAndSettle();
         await tester.tap(delBtn);

@@ -656,23 +656,11 @@ class _V3SpendDetailPageState extends ConsumerState<V3SpendDetailPage> {
               showSeparator: false,
               onTap: () => _openEditSheet(context, exp),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Transform.translate(
-                offset: const Offset(V3Space.sm, 0),
-                child: V3Button.quiet(
-                  key: V3SpendDetailPage.deleteButtonKey,
-                  label: 'Delete this spend',
-                  foregroundColor: V3Colors.burnt,
-                  trailing: V3Icons.of(
-                    V3IconKey.arrowRight,
-                    size: V3Size.linkArrow,
-                    color: V3Colors.burnt,
-                    excludeFromSemantics: true,
-                  ),
-                  onPressed: () => _handleDeletePressed(context, exp),
-                ),
-              ),
+            // Figma 692:16804: centred, a bin before the words (change 46).
+            V3DeleteLink(
+              buttonKey: V3SpendDetailPage.deleteButtonKey,
+              label: 'Delete this spend',
+              onPressed: () => _handleDeletePressed(context, exp),
             ),
           ],
         ),

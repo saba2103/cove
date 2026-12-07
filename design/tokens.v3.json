@@ -155,6 +155,8 @@
     "legendDot":           {"$type":"dimension","$value":"10dp","$description":"Legend outline square size beneath the Daily spend calendar (486:13749)."},
     "linkArrow":           {"$type":"dimension","$value":"14dp","$description":"CTA link arrow, month-pill chevron, and small-add cross size (486:8137, 486:13474, 486:8140)."},
     "chevron":             {"$type":"dimension","$value":"16dp","$description":"Row and menu trailing chevron size (486:8120, 486:11969)."},
+    "deleteLinkIcon":      {"$type":"dimension","$value":"18dp","$description":"Bin before every Delete this … link (change 46, 692:20196)."},
+    "deleteLinkGap":       {"$type":"dimension","$value":"6dp","$description":"Gap between the bin and the words of a Delete link (change 46, 692:20196)."},
     "addHeaderChevron":    {"$type":"dimension","$value":"18dp","$description":"Back chevron and repeat-row glyph size in v3 Add sheets (486:11926, 486:15472, 486:15862)."},
     "weekDot":             {"$type":"dimension","$value":"16dp","$description":"Default circle diameter in V3WeekDots (486:11302)."},
     "avatarTiny":          {"$type":"dimension","$value":"20dp","$description":"Inline widget/who-paid avatar diameter (486:11065, 486:8452)."},

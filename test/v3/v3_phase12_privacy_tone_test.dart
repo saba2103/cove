@@ -227,6 +227,14 @@ void main() {
 /// Fixed pieces of every Phase 12 string, as listed in
 /// build/reports/V3.12l_wording.md (source in brackets there).
 const _wordingListed = <String>[
+  // V3.13f: Delete links in Figma's words (change 46; 692:31273, 692:30486,
+  // 692:32764, 692:32826, 692:16804); SIP follows its confirm title.
+  'Delete this card',
+  'Delete this account',
+  'Delete this SIP',
+  'Delete this saving',
+  'Delete this goal',
+  'Delete this spend',
   // V3.13e: existing Home widget titles, now in caps (change 70).
   'Next plan',
   'Big days',

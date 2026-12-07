@@ -495,11 +495,9 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
           ),
         sorted(
           7,
-          V3Button.quiet(
-            key: V3PaperPage.deleteKey,
+          V3DeleteLink(
+            buttonKey: V3PaperPage.deleteKey,
             label: 'Delete this paper',
-            foregroundColor: V3Colors.burnt,
-            expand: true,
             onPressed: () => unawaited(_delete(p, pages: mine ? files.length : 0, earlier: mine ? earlier.length : 0)),
           ),
         ),

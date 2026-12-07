@@ -17,13 +17,22 @@ class V3WidgetCapsLabel extends StatelessWidget {
   /// right (Mood, Documents, Free together: 692:12910, 692:12911, 692:12913).
   final V3IconKey? icon;
 
-  const V3WidgetCapsLabel({super.key, required this.title, this.icon});
+  /// One colour for the words and the icon on a coloured card (white on the
+  /// burnt Bills To pay card, change 46). Null: graphite words, ink icon.
+  final Color? color;
+
+  const V3WidgetCapsLabel({
+    super.key,
+    required this.title,
+    this.icon,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     final text = Text(
       title.toUpperCase(),
-      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+      style: V3Text.widgetCaps.copyWith(color: color ?? V3Colors.graphite),
     );
     if (icon == null) return text;
     return Row(
@@ -32,7 +41,7 @@ class V3WidgetCapsLabel extends StatelessWidget {
         V3Icons.of(
           icon!,
           size: V3Size.linkArrow,
-          color: V3Colors.ink,
+          color: color ?? V3Colors.ink,
           excludeFromSemantics: true,
         ),
         const SizedBox(width: V3Space.navPadding),

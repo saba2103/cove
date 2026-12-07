@@ -2226,7 +2226,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
             onPressed: _saving ? null : _handleStopSalary,
           ),
           // V3.11c (finding 20): styled like the one-time sheet's delete.
-          V3IncomeDangerTextButton(
+          V3DeleteLink(
             buttonKey: V3EditSalarySheet.deleteButtonKey,
             label: 'Delete this ${incomeDeleteNoun(widget.income)}',
             onPressed: _saving ? null : _handleDeleteSalary,
@@ -2625,7 +2625,7 @@ class _V3EditOneTimeIncomeSheetState
             onPressed: _canSave ? _handleSaveChanges : null,
           ),
           const SizedBox(height: V3Space.sm),
-          V3IncomeDangerTextButton(
+          V3DeleteLink(
             buttonKey: V3EditOneTimeIncomeSheet.deleteButtonKey,
             label: 'Delete this income',
             onPressed: _saving ? null : _handleDeleteIncome,

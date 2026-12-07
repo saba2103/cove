@@ -23,7 +23,6 @@ import '../income/v3_income_pickers.dart'
     show
         V3IncomeActionRow,
         V3IncomeAmountField,
-        V3IncomeDangerTextButton,
         V3IncomeNoteSheet,
         V3IncomeUnderlineTextField;
 import '../loans/v3_loan_pickers.dart' show V3LoanDueOnPickerSheet;
@@ -2030,9 +2029,11 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           ],
           if (widget.isEdit && canDelete) ...[
             const SizedBox(height: V3Space.sm),
-            V3IncomeDangerTextButton(
+            V3DeleteLink(
               buttonKey: V3SavingSheet.deleteButtonKey,
-              label: 'Delete',
+              label: widget.existingSip != null
+                  ? 'Delete this SIP'
+                  : 'Delete this saving',
               onPressed: _busy ? null : () => _handleDelete(now),
             ),
           ],
@@ -2905,9 +2906,9 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
           ],
           if (widget.isEdit && canDelete) ...[
             const SizedBox(height: V3Space.sm),
-            V3IncomeDangerTextButton(
+            V3DeleteLink(
               buttonKey: V3GoalSheet.deleteButtonKey,
-              label: 'Delete',
+              label: 'Delete this goal',
               onPressed: _busy ? null : () => _handleDeleteGoal(now),
             ),
           ],

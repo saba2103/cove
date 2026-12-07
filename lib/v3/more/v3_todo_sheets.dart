@@ -613,11 +613,9 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
             onPressed: _title.text.trim().isEmpty ? null : _save,
           ),
           const SizedBox(height: V3Space.xs),
-          V3Button.quiet(
-            key: V3TodoItemSheet.deleteKey,
+          V3DeleteLink(
+            buttonKey: V3TodoItemSheet.deleteKey,
             label: 'Delete this to-do',
-            foregroundColor: V3Colors.burnt,
-            expand: true,
             onPressed: () =>
                 Navigator.of(context).pop(const V3TodoItemEdit.deleted()),
           ),

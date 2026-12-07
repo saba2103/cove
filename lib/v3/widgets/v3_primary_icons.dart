@@ -19,7 +19,15 @@ enum V3PrimaryIconKey {
   report('report.png', 'Report'),
   bill('bill.png', 'Bill'),
   subscription('subscription.png', 'Subscription'),
-  loan('loan.png', 'Loan');
+  loan('loan.png', 'Loan'),
+
+  /// `icon1/mood` (change 40, V3.13f): a smiling face with a grey side, burnt
+  /// cheeks and three burnt sparks. Drawn from Figma's Illustration/mood.
+  mood('mood.png', 'Mood'),
+
+  /// `icon1/document` (changes 40 and 65, V3.13f): two papers in the
+  /// clipboard's plane with a burnt seal.
+  document('document.png', 'Documents');
 
   final String fileName;
   final String defaultLabel;

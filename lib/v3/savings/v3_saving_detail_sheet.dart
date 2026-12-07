@@ -8,7 +8,6 @@ import '../../sync/db/app_database.dart';
 import '../accounts/account_label_format.dart';
 import '../accounts/account_providers.dart';
 import '../commitments/commitment_backfill.dart' show kCommitmentLastDayOfMonth;
-import '../income/v3_income_pickers.dart' show V3IncomeDangerTextButton;
 import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../theme/v3_tokens.dart';
 import '../widgets/v3_widgets.dart';
@@ -267,9 +266,9 @@ class _V3SavingDetailSheetState extends ConsumerState<V3SavingDetailSheet> {
           ),
           if (canDelete) ...[
             const SizedBox(height: V3Space.sm),
-            V3IncomeDangerTextButton(
+            V3DeleteLink(
               buttonKey: V3SavingDetailSheet.deleteButtonKey,
-              label: 'Delete',
+              label: sip != null ? 'Delete this SIP' : 'Delete this saving',
               onPressed: _busy ? null : () => unawaited(_delete(sip, entry)),
             ),
           ],

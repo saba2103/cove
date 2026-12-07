@@ -49,7 +49,7 @@ class V3IconSpec {
   String? get assetPath => fileName == null ? null : 'assets/v3/icons/$fileName';
 }
 
-/// Every icon in Cove v3 ("Ancy's Cove"): all 47 cleaned SVGs in
+/// Every icon in Cove v3 ("Ancy's Cove"): all 49 cleaned SVGs in
 /// `assets/v3/icons/` plus the 3 code-drawn glyphs (`up`, `down`, `tick`).
 enum V3IconKey {
   alert,
@@ -98,6 +98,13 @@ enum V3IconKey {
   steps,
   tag,
   tasks,
+
+  /// The bin on every "Delete this …" link (`icon2/trash` 692:11969, 24 grid,
+  /// 1.5 stroke; change 46, V3.13f).
+  trash,
+
+  /// Bills (`icon2/receipt` 692:11219, a receipt with a torn foot; V3.13f).
+  receipt,
   user,
   wallet,
 
@@ -155,7 +162,7 @@ class V3IconTheme extends InheritedWidget {
       oldWidget.color != color;
 }
 
-/// Typed registry and renderer for all 47 SVG files in `assets/v3/icons/` plus
+/// Typed registry and renderer for all 49 SVG files in `assets/v3/icons/` plus
 /// code-drawn `up`, `down` (green arrows), and `tick` (`486:8639`).
 abstract final class V3Icons {
   /// Complete typed map from every [V3IconKey] to its SVG file or code painter.
@@ -222,6 +229,8 @@ abstract final class V3Icons {
         V3IconKey.steps: const V3IconSpec.svg('steps.svg'),
         V3IconKey.tag: const V3IconSpec.svg('tag.svg'),
         V3IconKey.tasks: const V3IconSpec.svg('tasks.svg'),
+        V3IconKey.trash: const V3IconSpec.svg('trash.svg'),
+        V3IconKey.receipt: const V3IconSpec.svg('receipt.svg'),
         V3IconKey.user: const V3IconSpec.svg('user.svg'),
         V3IconKey.wallet: const V3IconSpec.svg('wallet.svg'),
         V3IconKey.warning: const V3IconSpec.svg('warning.svg'),

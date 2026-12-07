@@ -19,9 +19,11 @@ import '../v3_home_data.dart';
 /// Half-width Home `Bills` widget (`486:11196`, `486:11479`, `486:11727`).
 ///
 /// Covers every state in Figma `486:11196` plus nothing-due and empty-home states:
-/// - [V3BillsState.toPay]: `mist` card, `"Bills"`, `"₹X left of ₹Y"`, big due
-///   day + month, uppercase bill name, and a top-right tap-to-mark-paid check
-///   circle (`48×48dp` hit target) wired to [markV3CommitmentPaidWithUndo].
+/// - [V3BillsState.toPay]: `burnt` card (change 46, `Widget/Bills State=To pay`
+///   692:12703): white `BILLS` label and receipt, `"₹X left"` white and
+///   `"of ₹Y"` at 72%, big due day white and month at 72%, the bill name at
+///   72%, and a top-right tap-to-mark-paid tick (white ring at 85%, check at
+///   50%; `48×48dp` hit target) wired to [markV3CommitmentPaidWithUndo].
 /// - [V3BillsState.paid]: `mist` card, `"All ₹Y paid"`, filled green check.
 /// - [V3BillsState.allPaid]: `goodTint` card, `"₹Y paid for <Month>"`,
 ///   `"All paid!"`, `"Nothing due till <date>"`, and decorative confetti around
@@ -32,12 +34,21 @@ import '../v3_home_data.dart';
 ///   compact total, and `"N BILLS · <FIRST> FIRST"`.
 /// - [V3BillsState.empty]: `mist` card, `"Bills"`, `"₹0"`, `"Add your bills"`.
 class V3BillsWidget extends ConsumerWidget {
-  static const ValueKey<String> cardKey = ValueKey<String>('v3_bills_widget');
-  static const ValueKey<String> markPaidButtonKey =
-      ValueKey<String>('v3_bills_mark_paid_button');
+  /// The quiet white on the burnt To pay card ("of ₹1.46L", "Oct", the name):
+  /// 72% white, 3.67:1 on burnt (below 4.5:1 for small text; 85% is the
+  /// nearest pass at 4.52:1). Kept at the design's 72%, flagged in V3.13f.
+  static final Color onBurntQuiet = V3Colors.paper.withValues(alpha: 0.72);
 
-  static const double _kCheckCircleDiameter =
-      V3Size.avatarSmall + V3Space.xxs;
+  /// The To pay tick's ring (85% white) and check (50% white).
+  static final Color onBurntRing = V3Colors.paper.withValues(alpha: 0.85);
+  static final Color onBurntCheck = V3Colors.paper.withValues(alpha: 0.5);
+
+  static const ValueKey<String> cardKey = ValueKey<String>('v3_bills_widget');
+  static const ValueKey<String> markPaidButtonKey = ValueKey<String>(
+    'v3_bills_mark_paid_button',
+  );
+
+  static const double _kCheckCircleDiameter = V3Size.avatarSmall + V3Space.xxs;
   static const double _kInnerMinHeight =
       V3Size.spentTrackHeight + V3Size.illustrationSmall - V3Space.navPadding;
 
@@ -101,8 +112,13 @@ class V3BillsWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isAllPaid = data.state == V3BillsState.allPaid;
-    final variant = isAllPaid ? V3CardVariant.goodTint : V3CardVariant.mist;
-    final VoidCallback handleOpenBills = onTap ??
+    final variant = isAllPaid
+        ? V3CardVariant.goodTint
+        : (data.state == V3BillsState.toPay
+              ? V3CardVariant.burnt
+              : V3CardVariant.mist);
+    final VoidCallback handleOpenBills =
+        onTap ??
         () {
           if (data.state == V3BillsState.empty) {
             unawaited(openAddBill(context, kind: CommitmentKind.bill));
@@ -112,7 +128,8 @@ class V3BillsWidget extends ConsumerWidget {
         };
     final summary = _composeSemanticSummary();
 
-    final hasMarkPaidAction = data.state == V3BillsState.toPay &&
+    final hasMarkPaidAction =
+        data.state == V3BillsState.toPay &&
         (onMarkPaid != null || data.nextCommitment != null);
 
     if (!hasMarkPaidAction) {
@@ -121,9 +138,7 @@ class V3BillsWidget extends ConsumerWidget {
         variant: variant,
         semanticLabel: summary,
         onTap: handleOpenBills,
-        child: ExcludeSemantics(
-          child: _buildCardBody(context),
-        ),
+        child: ExcludeSemantics(child: _buildCardBody(context)),
       );
     }
 
@@ -159,14 +174,14 @@ class V3BillsWidget extends ConsumerWidget {
               child: DecoratedBox(
                 decoration: CoveShape.decoration(
                   V3Radius.card,
-                  color: V3Colors.mist,
+                  color: V3Colors.burnt,
                   smoothing: V3Radius.smoothing,
                 ),
               ),
             ),
           ),
           Material(
-            color: V3Colors.mist,
+            color: V3Colors.burnt,
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -187,6 +202,8 @@ class V3BillsWidget extends ConsumerWidget {
               child: _MarkPaidCheckButton(
                 key: markPaidButtonKey,
                 onTap: handleMarkPaid,
+                ringColor: onBurntRing,
+                checkColor: onBurntCheck,
               ),
             ),
           ),
@@ -241,8 +258,11 @@ class V3BillsWidget extends ConsumerWidget {
     );
   }
 
+  bool get _isToPay => data.state == V3BillsState.toPay;
+
   Widget _buildTopSection({required bool boldText}) {
-    final reserveRight = data.state == V3BillsState.empty ||
+    final reserveRight =
+        data.state == V3BillsState.empty ||
             data.state == V3BillsState.nothingDue
         ? 0.0
         : _kCheckCircleDiameter + V3Space.sm;
@@ -257,9 +277,11 @@ class V3BillsWidget extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(right: reserveRight),
-          // Figma draws `icon2/receipt` (692:12703); it is not in the set
-          // until V3.13f, so `money` stands in (flagged in V3.13e's report).
-          child: V3WidgetCapsLabel(title: title, icon: V3IconKey.money),
+          child: V3WidgetCapsLabel(
+            title: title,
+            icon: V3IconKey.receipt,
+            color: _isToPay ? V3Colors.paper : null,
+          ),
         ),
         const SizedBox(height: V3Space.xs),
         _buildSubtitleLine(boldText: boldText),
@@ -279,25 +301,25 @@ class V3BillsWidget extends ConsumerWidget {
               TextSpan(
                 text: leftStr,
                 style: V3Text.monoSmall
-                    .copyWith(color: V3Colors.ink)
+                    .copyWith(color: V3Colors.paper)
                     .withBoldText(boldText),
               ),
               TextSpan(
                 text: ' left ',
                 style: V3Text.small
-                    .copyWith(color: V3Colors.ink)
+                    .copyWith(color: V3Colors.paper)
                     .withBoldText(boldText),
               ),
               TextSpan(
                 text: 'of ',
                 style: V3Text.small
-                    .copyWith(color: V3Colors.graphite)
+                    .copyWith(color: onBurntQuiet)
                     .withBoldText(boldText),
               ),
               TextSpan(
                 text: totStr,
                 style: V3Text.monoSmall
-                    .copyWith(color: V3Colors.graphite)
+                    .copyWith(color: onBurntQuiet)
                     .withBoldText(boldText),
               ),
             ],
@@ -407,7 +429,9 @@ class V3BillsWidget extends ConsumerWidget {
       case V3BillsState.paid:
         final date = data.dueDate;
         final dayText = date != null ? '${date.day}' : '1';
-        final monText = date != null ? ' ${DateFormat('MMM').format(date)}' : '';
+        final monText = date != null
+            ? ' ${DateFormat('MMM').format(date)}'
+            : '';
         return V3MonoFloorBox(
           child: Text.rich(
             TextSpan(
@@ -415,7 +439,7 @@ class V3BillsWidget extends ConsumerWidget {
                 TextSpan(
                   text: dayText,
                   style: V3Text.monoBig
-                      .copyWith(color: V3Colors.ink)
+                      .copyWith(color: _isToPay ? V3Colors.paper : V3Colors.ink)
                       .withBoldText(boldText),
                 ),
                 TextSpan(
@@ -423,7 +447,7 @@ class V3BillsWidget extends ConsumerWidget {
                   style: V3Text.small
                       .copyWith(
                         fontWeight: FontWeight.w600,
-                        color: V3Colors.graphite,
+                        color: _isToPay ? onBurntQuiet : V3Colors.graphite,
                       )
                       .withBoldText(boldText),
                 ),
@@ -465,7 +489,9 @@ class V3BillsWidget extends ConsumerWidget {
         final name = (data.nextCommitment?.name ?? '').toUpperCase();
         return Text(
           name,
-          style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
+          style: V3Text.tinyCaps.copyWith(
+            color: _isToPay ? onBurntQuiet : V3Colors.midText,
+          ),
         );
       case V3BillsState.allPaid:
         final date = data.dueDate;
@@ -560,10 +586,14 @@ class V3BillsWidget extends ConsumerWidget {
 
 class _MarkPaidCheckButton extends StatelessWidget {
   final VoidCallback onTap;
+  final Color ringColor;
+  final Color checkColor;
 
   const _MarkPaidCheckButton({
     super.key,
     required this.onTap,
+    required this.ringColor,
+    required this.checkColor,
   });
 
   @override
@@ -586,10 +616,10 @@ class _MarkPaidCheckButton extends StatelessWidget {
               child: Container(
                 width: V3BillsWidget._kCheckCircleDiameter,
                 height: V3BillsWidget._kCheckCircleDiameter,
-                decoration: const ShapeDecoration(
+                decoration: ShapeDecoration(
                   shape: CircleBorder(
                     side: BorderSide(
-                      color: V3Colors.midMark,
+                      color: ringColor,
                       width: V3Size.iconStroke,
                     ),
                   ),
@@ -598,7 +628,7 @@ class _MarkPaidCheckButton extends StatelessWidget {
                 child: V3Icons.of(
                   V3IconKey.tick,
                   size: V3Size.linkArrow,
-                  color: V3Colors.midMark,
+                  color: checkColor,
                   excludeFromSemantics: true,
                 ),
               ),
@@ -613,9 +643,7 @@ class _MarkPaidCheckButton extends StatelessWidget {
 class _FilledPaidCheckCircle extends StatelessWidget {
   final bool showConfetti;
 
-  const _FilledPaidCheckCircle({
-    required this.showConfetti,
-  });
+  const _FilledPaidCheckCircle({required this.showConfetti});
 
   @override
   Widget build(BuildContext context) {
