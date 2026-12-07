@@ -275,7 +275,7 @@ const _wordingListed = <String>[
   'Your partner',
   'Add a habit',
   'Jobs at home. One owner each, from noticing to done.',
-  'Cove v3.1-alpha.3 (17) · Designed for Two',
+  'Cove v3.1-alpha.4 (18) · Designed for Two',
   'Know what goes out',
   'Add the cards with a statement and the account your auto-debits come from.',
   'Nickname and last 4 only. Cove never connects to your bank.',

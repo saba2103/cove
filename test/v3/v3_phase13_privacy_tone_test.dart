@@ -204,4 +204,6 @@ const _wording = <String>{
   '[PartnerProfile] Partner profile updated: cleared a stale cache.',
   '[UserProfile] Error fetching cloud user:',
   '[UserProfile] Error updating user attributes in Supabase:',
+  // V3.13i (the release: version label, no new words).
+  '3.1.0-alpha.4', 'Cove v3.1-alpha.4 (18) · Designed for Two',
 };

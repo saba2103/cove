@@ -50,6 +50,8 @@ class _V3MonthMenuButtonState extends State<V3MonthMenuButton> {
       context: context,
       anchor: anchor,
       width: V3Size.monthMenuWidth,
+      // NO-FRAME: the screen reader's close action for the month menu
+      // (V3.13d; words modelled on the old month picker's dismiss label).
       barrierLabel: 'Close month menu',
       builder: (_) => UncontrolledProviderScope(
         container: ProviderScope.containerOf(context, listen: false),
@@ -95,6 +97,8 @@ class V3MonthMenu extends ConsumerWidget {
     final List<MonthPickerItem> items =
         itemsOverride ?? ref.watch(v3MonthPickerItemsProvider);
     // PROPOSED 1 (V3.13d): past six rows the list scrolls inside the menu.
+    // NO-FRAME: the menu with more than six months, and at 200 percent text
+    // (the frame shows three rows at 1x; rows grow, the list scrolls).
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
     final maxListHeight = items.length > V3Size.monthMenuMaxRows
         ? V3Size.monthMenuMaxRows * V3Size.monthMenuRowHeight * scale

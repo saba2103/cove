@@ -4,7 +4,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.4] — unreleased
+## [3.1.0-alpha.4] — 2026-12-07
+
+### Release Summary — Cove 3.1.0-alpha.4 (`3.1.0-alpha.4+18`, display `v3.1-alpha.4`)
+- **Outcome**:
+  - **One back arrow beside the title.** Every page you reach from a tab (Spends, Bills, Loans, Savings, Income, Routines, Habits, To-do, Mood, Documents, Accounts and cards and the pages under them) has one arrow on the title's row, never on a row of its own.
+  - **The month list drops down from the pill.** On Spends and Money the month pill opens a small menu under it: each month with its state and total, newest first. A past month opens its report.
+  - **One orange + per screen.** A page's own round + is ink on white; the burnt + in the bottom bar is the one orange add.
+  - **Caps widget titles with icons** on every Home widget (Next plan, Savings, Big days, Routines, Bills, Mood, Documents, Free together, Habits, Goals).
+  - **Spends for Others.** Money's graph and Expenses split say Spends: Expenses = Bills + Loans + Spends.
+  - **Thicker income lines** in "Where the income went" and "Where the pay goes".
+  - **Spends ask for the day only.** "Which day?" offers the last seven days; a spend never shows a time.
+  - **New Mood and Documents icons, a bin on every Delete link, and the burnt Bills widget.**
+  - **Tidy:** spacing, the Week lists, no partner name in the app's log, and Big days wraps its label in full at large text.
+  - **Still to come in 3.1:** sheets and pickers (child pages as bottom sheets, view then Edit), who pays, money, time, file sync, documents, joining and the release.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.4+18`, `kCoveCurrentAppVersion = '3.1.0-alpha.4'`; About reads `Cove v3.1-alpha.4 (18) · Designed for Two`, Profile `v3.1-alpha.4`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**: no migration, no Supabase migration and no change to `notify-partner`.
+  - The changes are V3.13a to V3.13h (below). V3.13i adds `test/v3/v3_alpha4_release_data_test.dart` (the lived-in v22 phone: nothing lost, the arrow beside the title on 11 pages, the month menu's real months and states, a spend for another day keeps its day, the Money and Income graphs with real numbers saying Spends) and `test/compare/v3_13i_unframed_render.dart` (not a test), and marks the month menu's two unframed states `NO-FRAME`. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA4.md`](./ROLLOUT_V3_1_ALPHA4.md).
 
 ### Added
 - **Phase 13 (`V3.13a`): thicker income graph lines, and Spends for Others (`Dec 7, 2026`)**:

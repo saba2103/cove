@@ -620,7 +620,7 @@ class AboutCoveScreen extends ConsumerWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => V3DebugGallery.pushIfDebug(context),
                     child: Text(
-                      'Cove v3.1-alpha.3 (17) · Designed for Two',
+                      'Cove v3.1-alpha.4 (18) · Designed for Two',
                       textAlign: TextAlign.center,
                       style: CoveType.rowSub.copyWith(
                         fontWeight: FontWeight.w600,
@@ -631,7 +631,7 @@ class AboutCoveScreen extends ConsumerWidget {
                   )
                 else
                   Text(
-                    'Cove v3.1-alpha.3 (17) · Designed for Two',
+                    'Cove v3.1-alpha.4 (18) · Designed for Two',
                     textAlign: TextAlign.center,
                     style: CoveType.rowSub.copyWith(
                       fontWeight: FontWeight.w600,
