@@ -27,7 +27,7 @@ import 'spend_providers.dart';
 /// - [details]: resting `Edit spend` layout (`486:14073`).
 /// - [amountAndCategory]: inline `How much?` keypad + category chips editor on
 ///   the same sheet (opened by tapping `"₹620 on Eating out"` or tapping the
-///   `Category` row on [V3SpendDetailPage]).
+///   `Category` row on the Spend view).
 enum V3EditSpendView {
   details,
   amountAndCategory,
@@ -101,6 +101,11 @@ class V3EditSpendSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sharedNoticeKey =
       ValueKey<String>('v3_edit_spend_shared_notice');
 
+  /// Delete this spend (moved here from the Spend view, change 34; the key
+  /// keeps the old page's value).
+  static const ValueKey<String> deleteButtonKey =
+      ValueKey<String>('v3_spend_detail_delete');
+
   static ValueKey<String> whoseChipKey(V3SpendWhose whose) =>
       ValueKey<String>('v3_edit_spend_whose_${whose.name}');
 
@@ -121,78 +126,26 @@ class V3EditSpendSheet extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onClose;
   final V3ToastHostState? toastHost;
 
+  /// Set when the form lives inside the spend's item sheet (V3.14c): the
+  /// sheet draws the Cancel · Edit spend · Save bar, so the frame, its title
+  /// and the bottom Save button go.
+  final V3ItemForm? form;
+
+  /// Delete this spend at the end of the form (change 34).
+  final VoidCallback? onDelete;
+
   const V3EditSpendSheet({
     super.key,
     required this.expense,
     this.initialView = V3EditSpendView.details,
     this.onClose,
     this.toastHost,
+    this.form,
+    this.onDelete,
   });
-
-  /// Presents [V3EditSpendSheet] over [V3Colors.scrim] and resolves to the
-  /// updated `expense.id` when saved (or `null` when dismissed).
-  static Future<String?> show({
-    required BuildContext context,
-    required LocalExpense expense,
-    V3EditSpendView initialView = V3EditSpendView.details,
-    V3ToastHostState? toastHost,
-  }) {
-    final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
-    return V3Sheet.show<String>(
-      context: context,
-      barrierDismissible: false,
-      barrierLabel: 'Dismiss edit spend',
-      builder: (dialogContext) => Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            key: const ValueKey<String>('v3_edit_spend_scrim_tap'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              final frameState = dialogContext
-                  .findDescendantStateOfType<V3AddSheetFrameState>();
-              if (frameState != null) {
-                frameState.requestClose();
-              } else {
-                Navigator.of(dialogContext).pop();
-              }
-            },
-            child: const SizedBox.expand(),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: V3EditSpendSheet(
-              expense: expense,
-              initialView: initialView,
-              toastHost: resolvedToastHost,
-              onClose: (updatedId) =>
-                  Navigator.of(dialogContext).pop(updatedId),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   ConsumerState<V3EditSpendSheet> createState() => _V3EditSpendSheetState();
-}
-
-extension _FindDescendantState on BuildContext {
-  T? findDescendantStateOfType<T extends State<StatefulWidget>>() {
-    T? found;
-    void visitor(Element element) {
-      if (found != null) return;
-      if (element is StatefulElement && element.state is T) {
-        found = element.state as T;
-        return;
-      }
-      element.visitChildren(visitor);
-    }
-
-    visitChildElements(visitor);
-    return found;
-  }
 }
 
 class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
@@ -1224,23 +1177,15 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
     );
 
     final isInAmountSubView = _view == V3EditSpendView.amountAndCategory;
+    final embedded = widget.form;
+    if (embedded != null) {
+      embedded.isChanged = () => hasChanges;
+      embedded.setSave(
+        (_saving || !_hasPositiveAmount) ? null : _handleSaveChanges,
+      );
+    }
 
-    return V3AddSheetFrame(
-      key: V3EditSpendSheet.sheetKey,
-      headerTitle: 'Edit spend',
-      hasUnsavedInput: hasChanges,
-      onBack: isInAmountSubView && _hasPositiveAmount
-          ? () => setState(() => _view = V3EditSpendView.details)
-          : null,
-      onTryStepBack: isInAmountSubView && _hasPositiveAmount
-          ? () {
-              setState(() => _view = V3EditSpendView.details);
-              return true;
-            }
-          : null,
-      onCloseConfirmed: () => _closeSheet(),
-      bodyHorizontalPadding: 0.0,
-      child: isInAmountSubView
+    final body = isInAmountSubView
           ? _buildAmountAndCategoryView(
               context,
               categories: categories,
@@ -1308,14 +1253,17 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
                         topRuleColor: V3Colors.line,
                         onTap: () => _openNoteSheet(categoryLabel),
                       ),
-                      const SizedBox(height: V3Space.pageMargin),
-                      V3Button.primary(
-                        key: V3EditSpendSheet.saveButtonKey,
-                        label: 'Save changes',
-                        expand: true,
-                        onPressed:
-                            (_saving || !_hasPositiveAmount) ? null : _handleSaveChanges,
-                      ),
+                      if (embedded == null) ...[
+                        const SizedBox(height: V3Space.pageMargin),
+                        V3Button.primary(
+                          key: V3EditSpendSheet.saveButtonKey,
+                          label: 'Save changes',
+                          expand: true,
+                          onPressed: (_saving || !_hasPositiveAmount)
+                              ? null
+                              : _handleSaveChanges,
+                        ),
+                      ],
                       if (showPartnerNotice) ...[
                         const SizedBox(height: V3Space.gridGap),
                         Text(
@@ -1325,11 +1273,40 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
                               V3Text.small.copyWith(color: V3Colors.graphite),
                         ),
                       ],
+                      if (widget.onDelete != null)
+                        // Figma 692:16804: centred, a bin before the words
+                        // (change 46); at the end of Edit (change 34).
+                        V3DeleteLink(
+                          buttonKey: V3EditSpendSheet.deleteButtonKey,
+                          label: 'Delete this spend',
+                          onPressed: widget.onDelete,
+                        ),
                     ],
                   ),
                 ),
               ],
-            ),
+            );
+
+    if (embedded != null) {
+      return KeyedSubtree(key: V3EditSpendSheet.sheetKey, child: body);
+    }
+
+    return V3AddSheetFrame(
+      key: V3EditSpendSheet.sheetKey,
+      headerTitle: 'Edit spend',
+      hasUnsavedInput: hasChanges,
+      onBack: isInAmountSubView && _hasPositiveAmount
+          ? () => setState(() => _view = V3EditSpendView.details)
+          : null,
+      onTryStepBack: isInAmountSubView && _hasPositiveAmount
+          ? () {
+              setState(() => _view = V3EditSpendView.details);
+              return true;
+            }
+          : null,
+      onCloseConfirmed: () => _closeSheet(),
+      bodyHorizontalPadding: 0.0,
+      child: body,
     );
   }
 }

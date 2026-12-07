@@ -280,6 +280,8 @@ abstract final class V3Size {
   static const double weekDot = 16.0;
   /// Inline widget/who-paid avatar diameter (486:11065, 486:8452).
   static const double avatarTiny = 20.0;
+  /// Pencil and close glyphs in the item sheet's 40dp round top-row buttons (change 44, 692:16706).
+  static const double itemSheetIcon = 20.0;
   /// Nav destination and page-header settings/search glyph size (486:8001, 486:11470).
   static const double navIcon = 22.0;
   /// Height of the dark ink Today pill in V3GrowthBars (486:10847).

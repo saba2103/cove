@@ -99,10 +99,6 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/spends/v3_budget_held_celebration_page.dart': [
     'V3BudgetHeldCelebrationPage',
   ],
-  'lib/v3/spends/v3_spend_category_detail_page.dart': [
-    'V3SpendCategoryDetailPage',
-  ],
-  'lib/v3/spends/v3_spend_detail_page.dart': ['V3SpendDetailPage'],
   'lib/v3/spends/v3_spends_page.dart': ['V3SpendsPage'],
   'lib/v3/spends/v3_spends_search_page.dart': ['V3SpendsSearchPage'],
   'lib/v3/time/calendar/calendar_header.dart': [], // the shared helper
@@ -155,18 +151,6 @@ List<A11ySurface> _allScreens() => [
 /// opened with no bar): the walk borrows that surface's data and clock and
 /// builds the page with its bar, as it is pushed from Money, Time or More.
 final Map<String, (String, Widget Function())> _withBar = {
-  'V3SpendCategoryDetailPage': (
-    'v3_spend_category_detail_page',
-    () => const V3SpendCategoryDetailPage(categoryLabel: 'Eating out'),
-  ),
-  'V3SpendDetailPage': (
-    'v3_spend_detail_page',
-    () {
-      final today = V3SpendFixtures.today();
-      final toit = today.expenses.firstWhere((e) => e.id == 's35');
-      return V3SpendDetailPage(expenseId: toit.id, fallbackExpense: toit);
-    },
-  ),
   'V3SpendsSearchPage': (
     'v3_spends_search_page',
     () => const V3SpendsSearchPage(initialQuery: 'auto', autoFocus: false),

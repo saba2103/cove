@@ -35,6 +35,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../golden/golden_harness.dart';
 import '../helpers/phase12_figures.dart';
 import '../helpers/phase13_figures.dart';
+import 'item_sheet_harness.dart';
 
 const String _base = '98d58160'; // release 3.1.0-alpha.3
 
@@ -223,7 +224,7 @@ void main() {
       container: c,
       child: MaterialApp(
         theme: buildV3GoldenTheme(),
-        home: V3SpendDetailPage(expenseId: spend.id),
+        home: ItemSheetHost(page: V3SpendSheet.pageById(spend.id)),
       ),
     ));
     for (var i = 0; i < 10; i++) {
@@ -232,13 +233,13 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byKey(V3SpendDetailPage.pageKey), findsOneWidget);
+    expect(find.byKey(V3SpendSheet.pageKey), findsOneWidget);
     final whenLabel = formatSpendDetailWhenLabel(spend.expenseDate, now: p12Clocks[2]);
     expect(whenLabel, isNot(contains(':')), reason: 'the day only, no time');
     expect(find.textContaining(whenLabel, findRichText: true), findsWidgets);
 
     // Edit: amount + 1, through the real sheet and the real writer.
-    await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+    await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
     await tester.pumpAndSettle();
     expect(find.byKey(V3EditSpendSheet.sheetKey), findsOneWidget);
     // The When row of an old spend keeps its own date (PROPOSED 3).
@@ -259,7 +260,7 @@ void main() {
     }
     await tester.tap(find.byKey(V3EditSpendSheet.amountDoneButtonKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(V3EditSpendSheet.saveButtonKey));
+    await tester.tap(find.byKey(V3ItemSheet.saveKey));
     for (var i = 0; i < 15; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 30));

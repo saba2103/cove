@@ -279,6 +279,23 @@ class V3MoodFacePainter extends CustomPainter {
       old.level != level || old.color != color;
 }
 
+/// The ruler alone, read only (the Mood day view, 692:44061).
+class V3MoodRuler extends StatelessWidget {
+  final int? fine;
+
+  const V3MoodRuler({super.key, required this.fine});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) => ExcludeSemantics(
+      child: CustomPaint(
+        size: Size(c.maxWidth, V3MoodControl.rulerHeight),
+        painter: _RulerPainter(fine: fine),
+      ),
+    ),
+  );
+}
+
 /// The ruler: thin lines every 5 px coloured by mood zone up to the pick,
 /// ghost after it, a longer line at the start of each zone and a 3 px marker
 /// at the pick (handoff components.md "Mood slider").
@@ -395,7 +412,7 @@ class V3MoodWeekView extends StatelessWidget {
   final V3AvatarPerson viewer;
   final V3AvatarPerson? partner;
 
-  /// Opens one of your past days (read-only). Null to make dots inert.
+  /// Opens one of your days as a sheet (V3.14c). Null to make dots inert.
   final ValueChanged<DateTime>? onOpenDay;
 
   /// 22 on the check-in, 26 on Mood insights ("Day by day").
@@ -477,11 +494,8 @@ class V3MoodWeekView extends StatelessWidget {
                         : mine
                         ? 'no check-in'
                         : 'not shared'}',
-                onTap:
-                    mine &&
-                        onOpenDay != null &&
-                        dots[i].level != null &&
-                        dots[i].day != today
+                // V3.14c: today opens too (its view has the pencil).
+                onTap: mine && onOpenDay != null && dots[i].level != null
                     ? () => onOpenDay!(dots[i].day)
                     : null,
               ),

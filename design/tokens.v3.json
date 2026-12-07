@@ -160,6 +160,7 @@
     "addHeaderChevron":    {"$type":"dimension","$value":"18dp","$description":"Back chevron and repeat-row glyph size in v3 Add sheets (486:11926, 486:15472, 486:15862)."},
     "weekDot":             {"$type":"dimension","$value":"16dp","$description":"Default circle diameter in V3WeekDots (486:11302)."},
     "avatarTiny":          {"$type":"dimension","$value":"20dp","$description":"Inline widget/who-paid avatar diameter (486:11065, 486:8452)."},
+    "itemSheetIcon":       {"$type":"dimension","$value":"20dp","$description":"Pencil and close glyphs in the item sheet's 40dp round top-row buttons (change 44, 692:16706)."},
     "navIcon":             {"$type":"dimension","$value":"22dp","$description":"Nav destination and page-header settings/search glyph size (486:8001, 486:11470)."},
     "todayPillHeight":     {"$type":"dimension","$value":"22dp","$description":"Height of the dark ink Today pill in V3GrowthBars (486:10847)."},
     "avatarSmall":         {"$type":"dimension","$value":"24dp","$description":"Chip avatar diameter (486:14091)."},

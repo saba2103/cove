@@ -441,25 +441,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(V3DaySpendSheet.sheetKey), findsNothing);
 
-      // Tapping a spend row inside Day sheet pushes V3SpendDetailPage; back & swipe-back work.
+      // V3.14c: a spend tapped in the Day sheet swaps in place, with
+      // "‹ Tue 20 Oct" back to the day; Android back goes back one.
       await tester.tap(find.byKey(V3SpendsDailyTab.dayCellKey(20)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3DaySpendSheet.spendRowKey('s35')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(V3DaySpendSheet.sheetKey), findsNothing);
-      expect(find.byType(V3SpendDetailPage), findsOneWidget);
-      expect(find.text('Toit', findRichText: true), findsOneWidget);
+      expect(find.byKey(V3SpendSheet.pageKey), findsOneWidget);
+      expect(find.byKey(V3ItemSheet.backKey), findsOneWidget);
       expect(find.text('SPENT'), findsOneWidget);
-      expect(find.text('₹620', findRichText: true), findsOneWidget);
 
-      await tester.flingFrom(
-        const Offset(6, 400),
-        const Offset(340, 0),
-        1200,
-      );
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendDetailPage), findsNothing);
+      expect(find.byKey(V3SpendSheet.pageKey), findsNothing);
+      expect(find.byKey(V3DaySpendSheet.sheetKey), findsOneWidget);
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DaySpendSheet.sheetKey), findsNothing);
 
       // "Add a spend" on Day 15 anchors Step 2's When row to Thu 15 Oct!
       await tester.tap(find.byKey(V3SpendsDailyTab.dayCellKey(15)));
@@ -530,17 +530,20 @@ void main() {
         findsOneWidget,
       );
 
-      // Tap spend row -> opens V3SpendDetailPage, "<" Back pops cleanly.
+      // Tap spend row -> its sheet opens over Spends; Close returns.
       await tester.tap(firstSpendRow);
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendDetailPage), findsOneWidget);
+      expect(find.byKey(V3SpendSheet.pageKey), findsOneWidget);
       expect(
-        find.text('Diwali gifts for Amma, Appa', findRichText: true),
+        find.descendant(
+          of: find.byKey(V3SpendSheet.pageKey),
+          matching: find.text('Diwali gifts for Amma, Appa', findRichText: true),
+        ),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(V3SpendDetailPage.backButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendDetailPage), findsNothing);
+      expect(find.byKey(V3SpendSheet.pageKey), findsNothing);
     });
 
     testWidgets(

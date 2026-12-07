@@ -1,6 +1,7 @@
-import 'dart:ui' show Size;
 import 'package:clock/clock.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
+import 'package:cove/v3/widgets/v3_item_sheet.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,7 +96,10 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_category_over_budget',
-      const V3SpendCategoryDetailPage(categoryLabel: 'Eating out'),
+      V3ItemSheetPreview(
+        background: const IgnorePointer(child: V3SpendsPage()),
+        page: V3SpendCategorySheet.page(categoryLabel: 'Eating out'),
+      ),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );
@@ -108,7 +112,10 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spends_category_no_budget',
-      const V3SpendCategoryDetailPage(categoryLabel: 'Travel'),
+      V3ItemSheetPreview(
+        background: const IgnorePointer(child: V3SpendsPage()),
+        page: V3SpendCategorySheet.page(categoryLabel: 'Travel'),
+      ),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
     );

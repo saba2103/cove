@@ -8,6 +8,7 @@ export 'v3_delete_confirm.dart';
 export 'v3_delete_link.dart';
 export 'v3_discard_guard.dart';
 export 'v3_icons.dart';
+export 'v3_item_sheet.dart';
 export 'v3_illustration.dart';
 export 'v3_illustration_names.dart';
 export 'v3_keypad.dart';

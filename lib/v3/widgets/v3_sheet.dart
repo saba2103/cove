@@ -42,6 +42,18 @@ class V3Sheet extends StatefulWidget {
   /// strips such as Step 1's category chips).
   final double childHorizontalPadding;
 
+  /// Gap under the grabber ([V3Space.cardPadding] by default). The item sheet
+  /// (V3.14c) uses [V3Space.navPadding] so its 40dp top row circles sit 24dp
+  /// from the top (692:16547).
+  final double grabberBottomGap;
+
+  /// Tall sheet (change 44): always [V3Size.sheetTopClearance] (54dp) from the
+  /// top, content scrolling inside, instead of as tall as its content.
+  final bool fillHeight;
+
+  /// Labels the sheet as a dialog for screen readers (V3.14c item 6).
+  final String? semanticLabel;
+
   const V3Sheet({
     super.key,
     this.capsLabel,
@@ -53,6 +65,9 @@ class V3Sheet extends StatefulWidget {
     this.backgroundColor = V3Colors.bg,
     this.scrollController,
     this.childHorizontalPadding = V3Space.pageMargin,
+    this.grabberBottomGap = V3Space.cardPadding,
+    this.fillHeight = false,
+    this.semanticLabel,
   });
 
   /// Presents a modal [V3Sheet] over [V3Colors.scrim] respecting Reduce Motion.
@@ -251,6 +266,11 @@ class _V3SheetState extends State<V3Sheet> {
     return false;
   }
 
+  BoxConstraints fillHeightConstraints(double maxSheetHeight) =>
+      widget.fillHeight
+          ? BoxConstraints.tightFor(height: maxSheetHeight)
+          : BoxConstraints(maxHeight: maxSheetHeight);
+
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -261,7 +281,7 @@ class _V3SheetState extends State<V3Sheet> {
         : screenHeight;
 
     Widget sheetSurface = ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxSheetHeight),
+      constraints: fillHeightConstraints(maxSheetHeight),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.only(bottom: keyboardInset),
@@ -273,14 +293,16 @@ class _V3SheetState extends State<V3Sheet> {
         child: Stack(
                 children: [
                   Column(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisSize: widget.fillHeight
+                        ? MainAxisSize.max
+                        : MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (widget.showGrabber)
                         Padding(
-                          padding: const EdgeInsets.only(
+                          padding: EdgeInsets.only(
                             top: V3Space.sheetTopPadding,
-                            bottom: V3Space.cardPadding,
+                            bottom: widget.grabberBottomGap,
                           ),
                           child: Center(
                             child: Container(
@@ -297,6 +319,9 @@ class _V3SheetState extends State<V3Sheet> {
                       else
                         const SizedBox(height: V3Space.md),
                       Flexible(
+                        fit: widget.fillHeight
+                            ? FlexFit.tight
+                            : FlexFit.loose,
                         child: NotificationListener<ScrollNotification>(
                           onNotification: _handleScrollNotification,
                           child: SingleChildScrollView(
@@ -393,6 +418,16 @@ class _V3SheetState extends State<V3Sheet> {
             ),
     );
 
+    if (widget.semanticLabel != null) {
+      sheetSurface = Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: widget.semanticLabel,
+        child: sheetSurface,
+      );
+    }
+
     if (Material.maybeOf(context) == null) {
       sheetSurface = Material(
         type: MaterialType.transparency,
@@ -400,12 +435,12 @@ class _V3SheetState extends State<V3Sheet> {
       );
     }
 
-    final Widget sheetContainer = _dragOffset == 0.0
-        ? sheetSurface
-        : Transform.translate(
-            offset: Offset(0, _dragOffset),
-            child: sheetSurface,
-          );
+    // Always a translate (a pure offset adds no layer), so a drag that starts
+    // in the scroll view keeps the same subtree and is not cut off.
+    final Widget sheetContainer = Transform.translate(
+      offset: Offset(0, _dragOffset),
+      child: sheetSurface,
+    );
 
     if (widget.onDismiss == null) {
       return sheetContainer;

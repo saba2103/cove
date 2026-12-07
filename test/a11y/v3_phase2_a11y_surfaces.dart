@@ -10,6 +10,7 @@ import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/widgets/v3_dropdown_menu.dart';
 import 'package:cove/v3/widgets/v3_discard_guard.dart' show V3DiscardPopup;
 import 'package:cove/v3/widgets/v3_popup.dart' show V3ConfirmPopup;
+import 'package:cove/v3/widgets/v3_item_sheet.dart' show V3ItemSheetPreview;
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,24 +136,23 @@ List<A11ySurface> buildV3Phase2ScreenA11ySurfaces() {
     ),
     _v3Surface(
       id: 'v3_spend_category_detail_page',
-      title: 'V3SpendCategoryDetailPage (Eating out)',
+      title: 'V3SpendCategorySheet (Eating out)',
       category: 'Screens',
       fixture: today,
-      build: () => const V3SpendCategoryDetailPage(
-        categoryLabel: 'Eating out',
-        hasBottomNav: false,
+      build: () => V3ItemSheetPreview(
+        background: const ColoredBox(color: V3Colors.bg),
+        page: V3SpendCategorySheet.page(categoryLabel: 'Eating out'),
       ),
       wrap: wrapInAppShellConstraint,
     ),
     _v3Surface(
       id: 'v3_spend_detail_page',
-      title: 'V3SpendDetailPage (Toit)',
+      title: 'V3SpendSheet (Toit)',
       category: 'Screens',
       fixture: today,
-      build: () => V3SpendDetailPage(
-        expenseId: toitSpend.id,
-        fallbackExpense: toitSpend,
-        hasBottomNav: false,
+      build: () => V3ItemSheetPreview(
+        background: const ColoredBox(color: V3Colors.bg),
+        page: V3SpendSheet.page(toitSpend),
       ),
       wrap: wrapInAppShellConstraint,
     ),

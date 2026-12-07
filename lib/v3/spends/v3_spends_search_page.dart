@@ -20,7 +20,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
-import 'v3_spend_detail_page.dart';
+import 'v3_spend_sheet.dart';
 import 'v3_spends_filter_sheet.dart';
 
 /// Local, debounced Spends search page (`V3.2j` item 1; Figma `486:14166`
@@ -36,7 +36,7 @@ import 'v3_spends_filter_sheet.dart';
 /// - Displays the four dropdown filter chips (`Everyone ⌄`, `All categories ⌄`,
 ///   `Any account ⌄`, `<Month> ⌄`) opening [V3SpendsFilterSheet], the summary
 ///   line (`"4 spends · ₹1,200 · all by you"`, or `"0 spends · ₹0"` when empty),
-///   newest-first day-grouped result rows opening [V3SpendDetailPage], and the
+///   newest-first day-grouped result rows opening [V3SpendSheet], and the
 ///   `"Earlier"` past-months section (`486:14215`).
 class V3SpendsSearchPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey =
@@ -380,13 +380,9 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
                           expense: entry.expense,
                           whoLabel: entry.whoLabel,
                           accountsById: accountsById,
-                          onTap: () => V3SpendDetailPage.push(
-                            context,
-                            expenseId: entry.expense.id,
-                            fallbackExpense: entry.expense,
-                            hasBottomNav: widget.hasBottomNav,
-                            onSelectNavPlace: widget.onSelectNavPlace,
-                          ),
+                          // PROPOSED 1: the spend opens over Search.
+                          onTap: () =>
+                              V3SpendSheet.show(context, entry.expense),
                         ),
                     };
                   },

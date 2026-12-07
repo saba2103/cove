@@ -36,6 +36,14 @@ List<A11ySurface> v3ScreenSurfaces() => [
       ...buildV3Phase8ScreenA11ySurfaces(),
     ];
 
+/// V3.14c: these open as item sheets now; the dim covers the status bar
+/// like every other sheet.
+const Set<String> kItemSheetSurfaceIds = {
+  'v3_spend_category_detail_page',
+  'v3_spend_detail_page',
+  'v3_spend_detail_with_card',
+};
+
 /// The pages of the scrolled goldens.
 const List<String> kGoldenSurfaceIds = [
   'v3_home_payday_card',
@@ -107,6 +115,7 @@ void main() {
 
   group('Scrolled under a 40 dp status bar, the strip is the canvas', () {
     for (final s in v3ScreenSurfaces()) {
+      if (kItemSheetSurfaceIds.contains(s.id)) continue;
       testWidgets(s.id, (tester) async {
         await _pumpSurface(tester, s, 40);
         final strip = find.byKey(V3StatusBarBackdrop.stripKey);

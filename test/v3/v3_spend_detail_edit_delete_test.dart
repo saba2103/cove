@@ -36,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
+import 'item_sheet_harness.dart';
 
 class _TestAuthNotifier extends AuthNotifier {
   final CoveUser? user;
@@ -626,21 +627,31 @@ void main() {
       await tester.pumpWidget(
         _wrapV3App(
           overrides: todayFixture.providerOverrides(),
-          home: const V3SpendDetailPage(expenseId: 's35'),
+          home: spendSheetPreview('s35'),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Toit'), findsOneWidget);
       expect(find.text('SPENT'), findsOneWidget);
-      expect(find.byKey(V3SpendDetailPage.heroAmountKey), findsOneWidget);
+      expect(find.byKey(V3SpendSheet.heroAmountKey), findsOneWidget);
       expect(
         find.text('Eating out is ₹350 over its October budget.', findRichText: true),
         findsOneWidget,
       );
       expect(find.byType(V3Section), findsOneWidget);
       expect(find.text('Details'), findsOneWidget);
-      expect(find.text('Edit anytime'), findsOneWidget);
+      // V3.14c / change 27: read only, no "Edit anytime", no chevrons.
+      expect(find.text('Edit anytime'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(V3SpendSheet.pageKey),
+          matching: find.byWidgetPredicate(
+            (w) => w is V3Icon && w.icon == V3IconKey.chevronRight,
+          ),
+        ),
+        findsNothing,
+      );
       expect(find.byType(V3Row), findsNWidgets(7));
 
       expect(find.text('Category'), findsOneWidget);
@@ -657,17 +668,17 @@ void main() {
       expect(find.text('Note'), findsOneWidget);
       expect(find.text('Friday drinks with Ria'), findsOneWidget);
       expect(find.text('Bill photo'), findsOneWidget);
-      expect(find.text('Add'), findsOneWidget);
-      expect(find.byKey(V3SpendDetailPage.editButtonKey), findsOneWidget);
-      expect(find.byKey(V3SpendDetailPage.deleteButtonKey), findsOneWidget);
+      expect(find.text('Not added'), findsOneWidget);
+      expect(find.byKey(V3SpendSheet.editButtonKey), findsOneWidget);
+      // Delete moved into Edit (change 34).
+      expect(find.byKey(V3SpendSheet.deleteButtonKey), findsNothing);
 
       // Verify interactive hit targets >= 44x44 (Rule 6).
       for (final key in <Key>[
-        V3SpendDetailPage.backButtonKey,
-        V3SpendDetailPage.editButtonKey,
-        V3SpendDetailPage.deleteButtonKey,
-        V3SpendDetailPage.detailRowKey('category'),
-        V3SpendDetailPage.detailRowKey('note'),
+        V3ItemSheet.closeKey,
+        V3SpendSheet.editButtonKey,
+        V3SpendSheet.detailRowKey('category'),
+        V3SpendSheet.detailRowKey('note'),
       ]) {
         final rect = tester.getRect(find.byKey(key));
         expect(rect.width, greaterThanOrEqualTo(44.0));
@@ -682,7 +693,7 @@ void main() {
         await tester.pumpWidget(
           _wrapV3App(
             overrides: stateFixture.providerOverrides(),
-            home: V3SpendDetailPage(expenseId: targetId),
+            home: spendSheetPreview(targetId),
           ),
         );
         await tester.pumpAndSettle();
@@ -691,7 +702,7 @@ void main() {
           expect(find.text('This spend is gone.'), findsOneWidget);
         } else {
           expect(
-            find.byKey(V3SpendDetailPage.heroAmountKey),
+            find.byKey(V3SpendSheet.heroAmountKey),
             findsOneWidget,
           );
         }
@@ -774,16 +785,16 @@ void main() {
         await tester.tap(toitRow);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(V3SpendDetailPage.pageKey), findsOneWidget);
-        expect(find.text('Toit'), findsOneWidget);
+        expect(find.byKey(V3SpendSheet.pageKey), findsOneWidget);
+        expect(_inSheet(find.text('Toit')), findsOneWidget);
 
         // Open Edit spend sheet.
-        await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
         await tester.pumpAndSettle();
 
         expect(find.byKey(V3EditSpendSheet.sheetKey), findsOneWidget);
-        expect(find.text('Edit spend', findRichText: true), findsOneWidget);
-        expect(find.text('Ancy will see this change'), findsOneWidget);
+        expect(_inSheet(find.text('Edit spend', findRichText: true)), findsOneWidget);
+        expect(_inSheet(find.text('Ancy will see this change')), findsOneWidget);
 
         // 1. Edit Amount (`620` -> `1000`) & Category (`Eating out` -> `Groceries`) on the same sheet.
         await tester.tap(find.byKey(V3EditSpendSheet.amountCategoryButtonKey));
@@ -807,7 +818,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('₹1,000 on Groceries', findRichText: true),
+          _inSheet(find.text('₹1,000 on Groceries', findRichText: true)),
           findsOneWidget,
         );
 
@@ -817,7 +828,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.text('Counts as Ancy’s.', findRichText: true),
+          _inSheet(find.text('Counts as Ancy’s.', findRichText: true)),
           findsOneWidget,
         );
 
@@ -835,7 +846,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(V3SpendWhenPickerSheet.doneButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Today', findRichText: true), findsOneWidget);
+        expect(_inSheet(find.text('Today', findRichText: true)), findsOneWidget);
 
         // 5. Edit Title (`Toit` -> `Toit Indiranagar`) and Note (`Friday drinks with Ria` -> `Craft cider`).
         await tester.tap(find.byKey(V3EditSpendSheet.noteRowKey));
@@ -850,28 +861,28 @@ void main() {
         );
         await tester.tap(find.byKey(V3EditSpendNoteSheet.doneButtonKey));
         await tester.pumpAndSettle();
-        expect(find.text('Craft cider'), findsOneWidget);
+        expect(_inSheet(find.text('Craft cider')), findsOneWidget);
 
         // Save changes!
-        await tester.tap(find.byKey(V3EditSpendSheet.saveButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
         await tester.pump(); // Single frame: verify immediate update with zero flicker!
 
         expect(postHydrationLoadingFlashes, 0);
-        expect(find.text('Toit Indiranagar', findRichText: true), findsOneWidget);
+        expect(_inSheet(find.text('Toit Indiranagar', findRichText: true)), findsOneWidget);
         await _pumpDbAndUi(tester);
 
         // Verify 'Saved changes' 3.2s toast appeared on Spend detail.
         expect(find.text('Saved changes'), findsOneWidget);
-        expect(find.text('Groceries'), findsOneWidget);
-        expect(find.text('Cash'), findsOneWidget);
-        expect(find.text('Ancy'), findsNWidgets(2)); // Who paid + For
-        expect(find.text('Wed 21 Oct', findRichText: true), findsOneWidget);
+        expect(_inSheet(find.text('Groceries')), findsOneWidget);
+        expect(_inSheet(find.text('Cash')), findsOneWidget);
+        expect(_inSheet(find.text('Ancy')), findsNWidgets(2)); // Who paid + For
+        expect(_inSheet(find.text('Wed 21 Oct', findRichText: true)), findsOneWidget);
         expect(find.textContaining('6:30'), findsNothing);
-        expect(find.text('Craft cider'), findsOneWidget);
+        expect(_inSheet(find.text('Craft cider')), findsOneWidget);
 
         // Pop back to Spends page: budget card (`38,420 - 620 + 1,000 = 38,800`)
         // and Add again list both reflect the edit straight away!
-        await tester.tap(find.byKey(V3SpendDetailPage.backButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
 
         final scrollable = tester.state<ScrollableState>(
@@ -943,23 +954,23 @@ void main() {
       await tester.pumpWidget(
         _wrapV3App(
           overrides: harness.overrides(),
-          home: const V3SpendDetailPage(expenseId: 's35'),
+          home: spendSheetHost('s35'),
         ),
       );
       await tester.pumpAndSettle();
 
       // 1. Open Edit and tap `<` back WITHOUT changing anything -> closes silently.
-      await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+      await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3EditSpendSheet.sheetKey), findsOneWidget);
 
-      await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.cancelKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
       expect(find.byKey(V3EditSpendSheet.sheetKey), findsNothing);
 
       // 2. Open Edit, change payment method to UPI, then tap grabber to close -> asks "Discard this?".
-      await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+      await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3EditSpendSheet.paymentChipKey('upi')));
       await tester.pumpAndSettle();
@@ -975,7 +986,7 @@ void main() {
       expect(find.byKey(V3EditSpendSheet.sheetKey), findsOneWidget);
 
       // Tap `<` back again and confirm "Discard" -> closes without writing any outbox event.
-      await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.cancelKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
       await tester.pumpAndSettle();
@@ -1035,26 +1046,27 @@ void main() {
       await tester.pumpWidget(
         _wrapV3App(
           overrides: soloHarness.overrides(),
-          home: const V3SpendDetailPage(expenseId: 'priv_1'),
+          home: spendSheetHost('priv_1'),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+      await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3EditSpendSheet.sharedNoticeKey), findsNothing);
-      await tester.tap(find.byKey(V3AddSheetFrame.backButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.cancelKey));
       await tester.pumpAndSettle();
 
+      await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
         _wrapV3App(
           overrides: coupleHarness.overrides(),
-          home: const V3SpendDetailPage(expenseId: 'priv_1'),
+          home: spendSheetHost('priv_1'),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Just you'), findsOneWidget);
 
-      await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+      await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
       await tester.pumpAndSettle();
       // Initially privateToMe -> partner is NOT affected yet.
       expect(find.byKey(V3EditSpendSheet.sharedNoticeKey), findsNothing);
@@ -1066,7 +1078,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ancy will see this change'), findsOneWidget);
 
-      await tester.tap(find.byKey(V3EditSpendSheet.saveButtonKey));
+      await tester.tap(find.byKey(V3ItemSheet.saveKey));
       await _pumpDbAndUi(tester);
 
       // Detail page seamlessly transitioned to the newly minted shared ID!
@@ -1124,8 +1136,11 @@ void main() {
         await tester.tap(rowFinder);
         await tester.pumpAndSettle();
 
+        // Delete lives at the end of Edit (change 34): pencil first.
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
+        await tester.pumpAndSettle();
         // Tap Delete -> "Keep it" cancels without deleting.
-        final delBtn = find.byKey(V3SpendDetailPage.deleteButtonKey);
+        final delBtn = find.byKey(V3SpendSheet.deleteButtonKey);
         await tester.ensureVisible(delBtn);
         await tester.pumpAndSettle();
         await tester.tap(delBtn);
@@ -1133,13 +1148,14 @@ void main() {
 
         expect(find.byKey(V3DeleteSpendSheet.sheetKey), findsOneWidget);
         expect(find.text('DELETE THIS SPEND?'), findsOneWidget);
-        // V3.14a: a centred pop-up, not a bottom sheet.
+        // V3.14a: a centred pop-up, not a second bottom sheet (the one
+        // V3Sheet is the spend's own item sheet behind it).
         expect(find.byType(V3ConfirmPopup), findsOneWidget);
-        expect(find.byType(V3Sheet), findsNothing);
+        expect(find.byType(V3Sheet), findsOneWidget);
         await tester.tap(find.byKey(V3DeleteSpendSheet.keepButtonKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3DeleteSpendSheet.sheetKey), findsNothing);
-        expect(find.byKey(V3SpendDetailPage.pageKey), findsOneWidget);
+        expect(find.byKey(V3EditSpendSheet.sheetKey), findsOneWidget);
 
         // Tap Delete -> confirm "Delete".
         await tester.tap(delBtn);
@@ -1192,6 +1208,8 @@ void main() {
         // Now open `s38` again, confirm Delete, and let the full 3.2s expire.
         await _scrollSpendsPageTo(tester, rowFinder);
         await tester.tap(rowFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
         await tester.pumpAndSettle();
 
         await tester.ensureVisible(delBtn);
@@ -1302,12 +1320,12 @@ void main() {
         await tester.pumpWidget(
           _wrapV3App(
             overrides: v3Harness.overrides(v3Enabled: true),
-            home: const V3SpendDetailPage(expenseId: 'exp_parity_1'),
+            home: spendSheetHost('exp_parity_1'),
           ),
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3EditSpendSheet.amountCategoryButtonKey));
         await tester.pumpAndSettle();
@@ -1319,13 +1337,16 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3EditSpendSheet.paymentChipKey('upi')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3EditSpendSheet.saveButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
         await _pumpDbAndUi(tester);
 
-        final delBtn = find.byKey(V3SpendDetailPage.deleteButtonKey);
+        final delBtn = find.byKey(V3SpendSheet.deleteButtonKey);
         // The centred Delete link (V3.13f) sits under the "Saved changes"
-        // toast; let it go first (3.2 s).
+        // toast; let it go first (3.2 s). Save landed on the view, so the
+        // pencil opens the form with Delete at its end (change 34).
         await tester.pump(const Duration(milliseconds: 3300));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
         await tester.pumpAndSettle();
         await tester.ensureVisible(delBtn);
         await tester.pumpAndSettle();
@@ -1469,13 +1490,13 @@ void main() {
         await tester.pumpWidget(
           _wrapV3App(
             overrides: sabaPhone.overrides(),
-            home: const V3SpendDetailPage(expenseId: 's35'),
+            home: spendSheetHost('s35'),
           ),
         );
         await tester.pumpAndSettle();
 
         // 1. Saba edits Toit (`₹620 -> ₹940`, category `Groceries`, note `Dinner together`).
-        await tester.tap(find.byKey(V3SpendDetailPage.editButtonKey));
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
         await tester.pumpAndSettle();
         expect(find.text('Ancy will see this change'), findsOneWidget);
 
@@ -1501,7 +1522,7 @@ void main() {
         await tester.tap(find.byKey(V3EditSpendNoteSheet.doneButtonKey));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(V3EditSpendSheet.saveButtonKey));
+        await tester.tap(find.byKey(V3ItemSheet.saveKey));
         await _pumpDbAndUi(tester);
 
         // Relay Saba's outbox event to Ancy's phone!
@@ -1535,10 +1556,13 @@ void main() {
         );
 
         // 2. Saba deletes Toit and lets the 3.2s Undo window finish -> Ancy sees deletion & tombstone!
-        final delBtn = find.byKey(V3SpendDetailPage.deleteButtonKey);
+        final delBtn = find.byKey(V3SpendSheet.deleteButtonKey);
         // The centred Delete link (V3.13f) sits under the "Saved changes"
-        // toast; let it go first (3.2 s).
+        // toast; let it go first (3.2 s). Save landed on the view, so the
+        // pencil opens the form with Delete at its end (change 34).
         await tester.pump(const Duration(milliseconds: 3300));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3SpendSheet.editButtonKey));
         await tester.pumpAndSettle();
         await tester.ensureVisible(delBtn);
         await tester.pumpAndSettle();
@@ -1581,3 +1605,7 @@ LocalExpense toitCopy(LocalExpense base, {required double splitRatio}) {
     createdAt: base.createdAt,
   );
 }
+
+/// Narrows [f] to what the item sheet draws (the page stays drawn behind).
+Finder _inSheet(Finder f) =>
+    find.descendant(of: find.byKey(V3ItemSheet.sheetKey), matching: f);

@@ -739,12 +739,14 @@ void main() {
         Navigator.of(tester.element(find.byKey(V3AccountSheet.sheetKey))).pop();
         await tester.pumpAndSettle();
 
-        // Tapping `Toit` spend row opens `V3SpendDetailPage`:
+        // Tapping `Toit` opens its sheet over the card (V3.14c, PROPOSED 1):
         await tester.tap(find.byKey(V3CardPage.spendRowKey('s35')));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3SpendDetailPage.pageKey), findsOneWidget);
-        await tester.tap(find.byKey(V3SpendDetailPage.backButtonKey));
+        expect(find.byKey(V3SpendSheet.pageKey), findsOneWidget);
+        expect(find.byKey(V3CardPage.spendRowKey('s35')), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();
+        expect(find.byKey(V3SpendSheet.pageKey), findsNothing);
 
         // Tapping `Fridge EMI` row opens `V3LoanPage`:
         await tester.tap(find.byKey(V3CardPage.emiRowKey('e8')));

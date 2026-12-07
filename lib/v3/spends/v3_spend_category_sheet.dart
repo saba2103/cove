@@ -1,49 +1,36 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
-import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_chart_motion.dart';
 import '../home/home_headline.dart';
-import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_budget_setup_sheet.dart';
-import 'v3_spend_detail_page.dart';
+import 'v3_spend_sheet.dart';
 
-/// Category detail page (`V3.2g` item 4; Figma `486:13978` `Spends · category
-/// (Eating out)` and `03-prototype/src/spends.js` `SCREENS.spCat`):
-/// - Pushed via [CupertinoPageRoute] ([V3SpendCategoryDetailPage.push]) so `<`
-///   back button, Android/system Back, and horizontal edge swipe-back all work.
-/// - Header: `<` back button (`48×48dp` target), `32dp` Bold category title,
-///   and `"<n> spend(s)"` count.
-/// - `"SPENT IN <MONTH>"` block: `1dp` ink rule, hero figure (`SpaceMonoCove`
-///   `44dp` Regular with `50%` `₹` via [CoveAmount]), `"BUDGET"` / `₹4,000` on
-///   the right when budgeted, small `6dp` two-segment budget bar
-///   ([V3CategoryBudgetSmallBar], `spends.js:162`), and right-aligned budget
-///   caption (`"₹350 over budget · 10 days to go"` in [V3Colors.burnt] or
-///   `"₹3,370 left · 10 days to go"` with [V3Colors.goodTextOnBg]) — or quiet
-///   `"Set a budget for <Category> →"` link when unbudgeted (`spends.js:164`).
-/// - Vs-last-month card (`486:14000`) when the preceding calendar month had
-///   spends in this category (`"₹1,230 more than September"`, sub-line, and
-///   small `burnt` `"Edit budget"` button when budgeted).
-/// - Collapsible per-person spend groups (`"You · 4"` / `"₹1,830"`,
-///   `"Ancy · 5"` / `"₹2,520"`) with newest-first spend rows.
-class V3SpendCategoryDetailPage extends ConsumerStatefulWidget {
+/// A spend category as a tall item sheet (V3.14c; Figma `692:16264` "Cove ·
+/// Spends · Category · Eating out (over its budget) · sheet", prototype
+/// `wave8.js` `IV.spCat`). Replaces the old category page
+/// (`V3SpendCategoryDetailPage`); its keys keep their names and values.
+///
+/// - 54dp from the top, scrolling inside, over the page it opened from.
+/// - Title, `<n> spends`, the `SPENT IN <MONTH>` card with its budget bar and
+///   caption, the vs-last-month card, then the spends by person.
+/// - A spend opens in place, with `‹ <Category>` to come back.
+/// - No pencil yet: Edit category arrives with V3.14g.
+abstract final class V3SpendCategorySheet {
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_spend_category_detail_page');
-  static const ValueKey<String> backButtonKey =
-      ValueKey<String>('v3_spend_category_detail_back');
   static const ValueKey<String> smallBarKey =
       ValueKey<String>('v3_spend_category_detail_small_bar');
   static const ValueKey<String> budgetCaptionKey =
@@ -61,51 +48,58 @@ class V3SpendCategoryDetailPage extends ConsumerStatefulWidget {
   static ValueKey<String> spendRowKey(String expenseId) =>
       ValueKey<String>('v3_spend_category_row_$expenseId');
 
-  final String categoryLabel;
-  final String? monthOverride;
-  final bool hasBottomNav;
-  final VoidCallback? onEditBudget;
-  final ValueChanged<V3NavPlace>? onSelectNavPlace;
+  static V3ItemPage page({
+    required String categoryLabel,
+    String? monthOverride,
+    VoidCallback? onEditBudget,
+  }) =>
+      V3ItemPage(
+        id: 'category:$categoryLabel:${monthOverride ?? ''}',
+        name: categoryLabel,
+        tall: true,
+        view: (_) => V3SpendCategoryView(
+          categoryLabel: categoryLabel,
+          monthOverride: monthOverride,
+          onEditBudget: onEditBudget,
+        ),
+      );
 
-  const V3SpendCategoryDetailPage({
-    super.key,
-    required this.categoryLabel,
-    this.monthOverride,
-    this.hasBottomNav = true,
-    this.onEditBudget,
-    this.onSelectNavPlace,
-  });
-
-  /// Pushes [V3SpendCategoryDetailPage] with [CupertinoPageRoute] so left-edge
-  /// horizontal swipe-back, system Back, and the `<` back button all work.
-  static Future<void> push(
+  /// Opens the category over the page [context] is on.
+  static Future<void> show(
     BuildContext context, {
     required String categoryLabel,
     String? monthOverride,
-    bool hasBottomNav = true,
     VoidCallback? onEditBudget,
-    ValueChanged<V3NavPlace>? onSelectNavPlace,
-  }) {
-    return Navigator.of(context).push<void>(
-      CupertinoPageRoute<void>(
-        builder: (_) => V3SpendCategoryDetailPage(
+  }) =>
+      V3ItemSheet.open(
+        context,
+        page(
           categoryLabel: categoryLabel,
           monthOverride: monthOverride,
-          hasBottomNav: hasBottomNav,
           onEditBudget: onEditBudget,
-          onSelectNavPlace: onSelectNavPlace,
         ),
-      ),
-    );
-  }
-
-  @override
-  ConsumerState<V3SpendCategoryDetailPage> createState() =>
-      _V3SpendCategoryDetailPageState();
+      );
 }
 
-class _V3SpendCategoryDetailPageState
-    extends ConsumerState<V3SpendCategoryDetailPage> {
+/// The category's read-only view inside its sheet.
+class V3SpendCategoryView extends ConsumerStatefulWidget {
+  final String categoryLabel;
+  final String? monthOverride;
+  final VoidCallback? onEditBudget;
+
+  const V3SpendCategoryView({
+    super.key,
+    required this.categoryLabel,
+    this.monthOverride,
+    this.onEditBudget,
+  });
+
+  @override
+  ConsumerState<V3SpendCategoryView> createState() =>
+      _V3SpendCategoryViewState();
+}
+
+class _V3SpendCategoryViewState extends ConsumerState<V3SpendCategoryView> {
   final Set<String> _collapsedGroupIds = <String>{};
 
   void _toggleGroup(String groupId) {
@@ -127,37 +121,6 @@ class _V3SpendCategoryDetailPageState
     );
   }
 
-  void _handleNavSelect(BuildContext context, V3NavPlace place) {
-    if (place == V3NavPlace.money) {
-      ref.read(v3SelectedSpendMonthProvider.notifier).resetToCurrentMonth();
-      Navigator.of(context).maybePop();
-      return;
-    }
-    Navigator.of(context).maybePop();
-    if (widget.onSelectNavPlace != null) {
-      widget.onSelectNavPlace!(place);
-      return;
-    }
-    switch (place) {
-      case V3NavPlace.home:
-        AppShell.maybeNavigateTo(context, 'home');
-      case V3NavPlace.money:
-        AppShell.maybeNavigateTo(context, 'money');
-      case V3NavPlace.time:
-        AppShell.maybeNavigateTo(context, 'day');
-      case V3NavPlace.more:
-        AppShell.maybeNavigateTo(context, 'more');
-    }
-  }
-
-  Future<void> _handleNavAdd(BuildContext context) async {
-    final now = ref.homeNow();
-    await V3AddFlow.show(
-      context,
-      anchor: now,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final detail = widget.monthOverride != null
@@ -173,34 +136,22 @@ class _V3SpendCategoryDetailPageState
 
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
-    final topInset = MediaQuery.paddingOf(context).top;
-    final headerTopPad = math.max(
-      V3Size.sheetTopClearance,
-      topInset + V3Space.md,
-    );
-
     final countLabel =
         '${detail.spendCount} ${detail.spendCount == 1 ? 'spend' : 'spends'}';
 
-    final scaffold = V3Scaffold(
-      key: V3SpendCategoryDetailPage.pageKey,
-      hasBottomNav: widget.hasBottomNav,
-      topPadding: headerTopPad,
-      headerGap: V3Space.lg,
-      bottomBar: widget.hasBottomNav
-          ? Builder(
-              builder: (navContext) => V3Nav(
-                selected: V3NavPlace.money,
-                onSelect: (place) => _handleNavSelect(navContext, place),
-                onAdd: () => _handleNavAdd(navContext),
-              ),
-            )
-          : null,
-      header: V3PageHeader(
-        title: detail.label,
-        onBack: () => Navigator.of(context).maybePop(),
-        backButtonKey: V3SpendCategoryDetailPage.backButtonKey,
-        subtitleChild: V3InlineMonoText(
+    return Column(
+      key: V3SpendCategorySheet.pageKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            detail.label,
+            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+          ),
+        ),
+        const SizedBox(height: V3Space.xs),
+        V3InlineMonoText(
           text: countLabel,
           proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
           monoStyle: V3Text.monoRow.copyWith(
@@ -208,54 +159,36 @@ class _V3SpendCategoryDetailPageState
             color: V3Colors.graphite,
           ),
         ),
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _V3CategoryHeroBudgetBlock(
+        const SizedBox(height: V3Space.lg),
+        _V3CategoryHeroBudgetBlock(
+          detail: detail,
+          onSetBudget: () => _openBudgetStubOrCallback(context),
+        ),
+        if (detail.vsPreviousHeadline != null) ...[
+          const SizedBox(height: V3Space.md),
+          _V3CategoryVsPreviousCard(
             detail: detail,
-            onSetBudget: () => _openBudgetStubOrCallback(context),
+            onEditBudget: () => _openBudgetStubOrCallback(context),
           ),
-          if (detail.vsPreviousHeadline != null) ...[
-            const SizedBox(height: V3Space.md),
-            _V3CategoryVsPreviousCard(
-              detail: detail,
-              onEditBudget: () => _openBudgetStubOrCallback(context),
-            ),
-          ],
-          if (detail.personGroups.isEmpty) ...[
-            const SizedBox(height: V3Space.lg),
-            Text(
-              'No spends yet this month.',
-              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            ),
-          ] else
-            for (final group in detail.personGroups)
-              _V3PersonCategoryGroupSection(
-                group: group,
-                isCollapsed: _collapsedGroupIds.contains(group.id),
-                onToggle: () => _toggleGroup(group.id),
-                now: now,
-                timeZoneOffset: tzOffset,
-                accountsById: ref.watch(v3AccountsByIdMapProvider),
-                onTapSpend: (expense) => V3SpendDetailPage.push(
-                  context,
-                  expenseId: expense.id,
-                  fallbackExpense: expense,
-                  hasBottomNav: widget.hasBottomNav,
-                  onSelectNavPlace: widget.onSelectNavPlace,
-                ),
-              ),
         ],
-      ),
-    );
-
-    if (V3ToastHost.maybeOf(context) != null) {
-      return scaffold;
-    }
-    return V3ToastHost(
-      aboveNavBar: widget.hasBottomNav,
-      child: scaffold,
+        if (detail.personGroups.isEmpty) ...[
+          const SizedBox(height: V3Space.lg),
+          Text(
+            'No spends yet this month.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+        ] else
+          for (final group in detail.personGroups)
+            _V3PersonCategoryGroupSection(
+              group: group,
+              isCollapsed: _collapsedGroupIds.contains(group.id),
+              onToggle: () => _toggleGroup(group.id),
+              now: now,
+              timeZoneOffset: tzOffset,
+              accountsById: ref.watch(v3AccountsByIdMapProvider),
+              onTapSpend: (expense) => V3SpendSheet.show(context, expense),
+            ),
+      ],
     );
   }
 }
@@ -370,7 +303,7 @@ class _V3CategoryHeroBudgetBlock extends StatelessWidget {
               if (detail.hasBudget) ...[
                 const SizedBox(height: V3Space.sm),
                 V3CategoryBudgetSmallBar(
-                  key: V3SpendCategoryDetailPage.smallBarKey,
+                  key: V3SpendCategorySheet.smallBarKey,
                   spent: detail.total,
                   budget: detail.budget!,
                   isOverBudget: detail.isOverBudget,
@@ -388,7 +321,7 @@ class _V3CategoryHeroBudgetBlock extends StatelessWidget {
             child: Transform.translate(
               offset: const Offset(-V3Space.sm, 0),
               child: V3Button.quiet(
-                key: V3SpendCategoryDetailPage.setBudgetButtonKey,
+                key: V3SpendCategorySheet.setBudgetButtonKey,
                 label: 'Set a budget for ${detail.label}',
                 foregroundColor: V3Colors.graphite,
                 trailing: V3Icons.of(
@@ -420,7 +353,7 @@ class _V3CategoryHeroBudgetBlock extends StatelessWidget {
       return Align(
         alignment: align,
         child: V3InlineMonoText(
-          key: V3SpendCategoryDetailPage.budgetCaptionKey,
+          key: V3SpendCategorySheet.budgetCaptionKey,
           text: '₹$overFormatted over budget$daysSuffix',
           textAlign: textAlign,
           proseStyle: V3Text.small.copyWith(
@@ -462,7 +395,7 @@ class _V3CategoryHeroBudgetBlock extends StatelessWidget {
     return Align(
       alignment: align,
       child: Text.rich(
-        key: V3SpendCategoryDetailPage.budgetCaptionKey,
+        key: V3SpendCategorySheet.budgetCaptionKey,
         TextSpan(
           children: [
             TextSpan(
@@ -636,7 +569,7 @@ class _V3CategoryVsPreviousCard extends StatelessWidget {
 
     final Widget? editButton = detail.hasBudget
         ? V3Button.primary(
-            key: V3SpendCategoryDetailPage.editBudgetButtonKey,
+            key: V3SpendCategorySheet.editBudgetButtonKey,
             label: 'Edit budget',
             size: V3ButtonSize.small,
             onPressed: onEditBudget,
@@ -644,7 +577,7 @@ class _V3CategoryVsPreviousCard extends StatelessWidget {
         : null;
 
     return V3WidgetCard(
-      key: V3SpendCategoryDetailPage.vsPrevCardKey,
+      key: V3SpendCategorySheet.vsPrevCardKey,
       variant: V3CardVariant.paper,
       padding: const EdgeInsets.all(V3Space.md),
       child: LayoutBuilder(
@@ -761,7 +694,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                key: V3SpendCategoryDetailPage.personHeaderKey(group.id),
+                key: V3SpendCategorySheet.personHeaderKey(group.id),
                 customBorder: headerShape,
                 onTap: onToggle,
                 child: ConstrainedBox(
@@ -802,7 +735,7 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
           if (!isCollapsed)
             for (final exp in group.spends)
               _V3CategorySpendItemRow(
-                key: V3SpendCategoryDetailPage.spendRowKey(exp.id),
+                key: V3SpendCategorySheet.spendRowKey(exp.id),
                 expense: exp,
                 displayDate: _zonedExpenseDate(
                   exp.expenseDate,

@@ -33,6 +33,7 @@ import '../../widgets/v3_photo_loading.dart';
 import '../../widgets/v3_photo_viewer.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
+import 'v3_mood_day_sheet.dart';
 import 'v3_mood_insights_page.dart';
 import 'v3_mood_sheets.dart';
 import 'v3_mood_widgets.dart';
@@ -482,6 +483,19 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
 
   // --- build --------------------------------------------------------------
 
+  /// Opens [day] as a sheet over Mood; today's own entry has the pencil.
+  /// The check-in reloads after, so an edit made in the sheet shows here.
+  Future<void> _openDay(DateTime day, DateTime today) async {
+    if (_typing?.isActive ?? false) {
+      _typing!.cancel();
+      _save(rebuild: false);
+    }
+    await _queue;
+    if (!mounted) return;
+    await V3MoodDaySheet.show(context, day: day, today: today, canEdit: true);
+    if (mounted) setState(() => _draft = null);
+  }
+
   void _load(LocalMoodEntry? entry, List<LocalGoodThing> goods) {
     final d = entry == null
         ? const MoodDraft()
@@ -802,16 +816,8 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
             week: week,
             viewer: people.viewer,
             partner: people.partner,
-            onOpenDay: readOnly
-                ? null
-                : (d) => unawaited(
-                    V3MoodPage.push(
-                      context,
-                      date: d,
-                      hasBottomNav: widget.hasBottomNav,
-                      onSelectNavPlace: widget.onSelectNavPlace,
-                    ),
-                  ),
+            // V3.14c: a day opens as a sheet over Mood, not as a page.
+            onOpenDay: readOnly ? null : (d) => unawaited(_openDay(d, today)),
           ),
         ),
         const SizedBox(height: V3Space.xs),

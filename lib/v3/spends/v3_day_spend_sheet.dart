@@ -10,14 +10,13 @@ import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
-import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
-import 'v3_spend_detail_page.dart';
+import 'v3_spend_sheet.dart';
 
 /// Bottom sheet showing a single calendar day's spends (`V3.2h` item 3;
 /// Figma `486:13246` `Spends · day sheet`, `sheet-11-day.png`, and
@@ -30,10 +29,13 @@ import 'v3_spend_detail_page.dart';
 ///   - Under / equal: `"₹793 under the day’s ₹1,613."` in [V3Colors.goodTextOnBg].
 /// - That day's spends ordered newest-first (`"<Title> · <Who>"` + full amount)
 ///   with `1dp` [V3Colors.ink] top hairlines (`486:13254`), or `"Nothing that day."`
-///   when empty (`spends.js:340`). Tapping any row opens [V3SpendDetailPage] (`V3.2i`).
+///   when empty (`spends.js:340`). Tapping any row opens the spend in
+///   place (V3.14c), with `‹ <day>` back to the day.
 /// - Side-by-side `"Add a spend"` (`burnt` primary, anchored to [date] so Step 2's
 ///   `When` row pre-selects that day) and `"Close"` (`paper` secondary), plus
 ///   the `"Tap a spend to see or change it."` footnote.
+/// - V3.14c: an item sheet with the top row's close (no pencil: it edits
+///   nothing).
 class V3DaySpendSheet extends ConsumerWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_day_spend_sheet');
@@ -58,6 +60,7 @@ class V3DaySpendSheet extends ConsumerWidget {
   final VoidCallback onDismiss;
   final VoidCallback? onAddSpend;
   final ValueChanged<LocalExpense>? onTapSpend;
+  final V3ToastHostState? pageToastHost;
 
   const V3DaySpendSheet({
     super.key,
@@ -66,33 +69,30 @@ class V3DaySpendSheet extends ConsumerWidget {
     required this.onDismiss,
     this.onAddSpend,
     this.onTapSpend,
+    this.pageToastHost,
   });
 
-  /// Presents [V3DaySpendSheet] over [V3Colors.scrim] and handles opening either
-  /// [V3AddFlow] (anchored to [date]) or [V3SpendDetailPage] from the parent
-  /// [context] after closing the modal sheet cleanly.
+  /// Presents [V3DaySpendSheet] over [V3Colors.scrim]. "Add a spend" closes
+  /// it and opens [V3AddFlow] anchored to [date] from [context]; a spend opens
+  /// in place inside the same sheet.
   static Future<void> show({
     required BuildContext context,
     required DateTime date,
     String? monthOverride,
-    bool hasBottomNavOnDetail = true,
-    ValueChanged<V3NavPlace>? onSelectNavPlace,
-    ValueChanged<LocalExpense>? onTapSpendOverride,
   }) async {
     Object? nextAction;
+    final pageToasts = V3ToastHost.maybeOf(context);
     await V3Sheet.show<void>(
       context: context,
+      barrierDismissible: false,
       barrierLabel: 'Dismiss day sheet',
       builder: (sheetContext) => V3DaySpendSheet(
         date: date,
         monthOverride: monthOverride,
+        pageToastHost: pageToasts,
         onDismiss: () => Navigator.of(sheetContext).pop(),
         onAddSpend: () {
           nextAction = const _OpenAddForDayAction();
-          Navigator.of(sheetContext).pop();
-        },
-        onTapSpend: (expense) {
-          nextAction = _OpenSpendDetailAction(expense);
           Navigator.of(sheetContext).pop();
         },
       ),
@@ -124,22 +124,6 @@ class V3DaySpendSheet extends ConsumerWidget {
         context,
         initialType: V3AddType.spend,
         anchor: anchor,
-      );
-      return;
-    }
-
-    if (nextAction is _OpenSpendDetailAction) {
-      final expense = (nextAction as _OpenSpendDetailAction).expense;
-      if (onTapSpendOverride != null) {
-        onTapSpendOverride(expense);
-        return;
-      }
-      await V3SpendDetailPage.push(
-        context,
-        expenseId: expense.id,
-        fallbackExpense: expense,
-        hasBottomNav: hasBottomNavOnDetail,
-        onSelectNavPlace: onSelectNavPlace,
       );
     }
   }
@@ -237,6 +221,27 @@ class V3DaySpendSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return V3ItemSheet(
+      initial: V3ItemPage(
+        id: 'day:${formatBudgetMonthKey(date)}:${date.day}',
+        name: formatSpendShortDayLabel(date),
+        view: (_) => Consumer(builder: (c, r, _) => _buildBody(c, r)),
+      ),
+      onClose: onDismiss,
+      pageToastHost: pageToastHost,
+    );
+  }
+
+  Widget _buildBody(BuildContext context, WidgetRef ref) {
+    void close() {
+      final sheet = V3ItemSheet.maybeOf(context);
+      if (sheet != null) {
+        sheet.close();
+      } else {
+        onDismiss();
+      }
+    }
+
     final targetMonth = monthOverride ?? formatBudgetMonthKey(date);
     final series = ref.watch(v3DailySpendSeriesForMonthProvider(targetMonth));
     final headerData = ref.watch(v3HomeHeaderProvider);
@@ -262,19 +267,18 @@ class V3DaySpendSheet extends ConsumerWidget {
       label: 'Add a spend',
       size: V3ButtonSize.compact,
       expand: true,
-      onPressed: onAddSpend ?? onDismiss,
+      onPressed: onAddSpend ?? close,
     );
     final closeButton = V3Button.secondary(
       key: closeButtonKey,
       label: 'Close',
       size: V3ButtonSize.compact,
       expand: true,
-      onPressed: onDismiss,
+      onPressed: close,
     );
 
-    return V3Sheet(
+    return KeyedSubtree(
       key: sheetKey,
-      onDismiss: onDismiss,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -326,7 +330,9 @@ class V3DaySpendSheet extends ConsumerWidget {
                     ? 'You'
                     : partnerLabel,
                 textScale: textScale,
-                onTap: onTapSpend == null ? null : () => onTapSpend!(expense),
+                onTap: () => onTapSpend != null
+                    ? onTapSpend!(expense)
+                    : V3SpendSheet.show(context, expense),
               ),
           const SizedBox(height: V3Space.pageMargin),
           LayoutBuilder(
@@ -466,7 +472,3 @@ class _OpenAddForDayAction {
   const _OpenAddForDayAction();
 }
 
-class _OpenSpendDetailAction {
-  final LocalExpense expense;
-  const _OpenSpendDetailAction(this.expense);
-}

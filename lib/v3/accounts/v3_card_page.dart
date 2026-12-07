@@ -18,7 +18,7 @@ import '../home/v3_home_data.dart';
 import '../loans/v3_loan_page.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
-import '../spends/v3_spend_detail_page.dart';
+import '../spends/v3_spend_sheet.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -55,7 +55,7 @@ typedef V3CardStatementCheckSlotBuilder = Widget Function(
 ///   section header, followed by a lazy [SliverList.builder] rendering linked
 ///   card EMIs (`"Fridge EMI"`, `"EMI · 6 left"`) and linked spends newest-first
 ///   (`"Toit"`, `"Eating out · 20 Oct · You"`). Tapping a spend opens
-///   [V3SpendDetailPage]; tapping a card EMI opens [V3LoanPage].
+///   [V3SpendSheet]; tapping a card EMI opens [V3LoanPage].
 /// - **Footer (`486:34126`)**: `"Card EMIs are paid with the card bill. Pay the
 ///   bill, then tick it."`
 /// - **Stopped state (`V3.5e` item 6)**: read-only page (no `"Edit"`, no totals,
@@ -307,13 +307,8 @@ class _V3CardPageState extends ConsumerState<V3CardPage> {
       widget.onOpenSpendDetail!(spend.expense.id);
       return;
     }
-    await V3SpendDetailPage.push(
-      context,
-      expenseId: spend.expense.id,
-      fallbackExpense: spend.expense,
-      hasBottomNav: widget.hasBottomNav,
-      onSelectNavPlace: widget.onSelectNavPlace,
-    );
+    // PROPOSED 1: the spend opens over the card.
+    await V3SpendSheet.show(context, spend.expense);
   }
 
   Widget _buildScaffold(BuildContext hostContext) {

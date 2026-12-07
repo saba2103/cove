@@ -19,6 +19,7 @@ import 'package:cove/v3/income/v3_income.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_item_sheet.dart' show V3ItemSheetPreview;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show WidgetTester;
@@ -182,9 +183,12 @@ List<A11ySurface> buildV3Phase5ScreenA11ySurfaces() {
     ),
     screen(
       id: 'v3_spend_detail_with_card',
-      title: 'V3SpendDetailPage (Toit · Paid with HDFC Regalia ··4821)',
+      title: 'V3SpendSheet (Toit · Paid with HDFC Regalia ··4821)',
       fixture: today,
-      build: () => const V3SpendDetailPage(expenseId: 's35'),
+      build: () => V3ItemSheetPreview(
+        background: const ColoredBox(color: V3Colors.bg),
+        page: V3SpendSheet.pageById('s35', name: 'Toit'),
+      ),
     ),
     screen(
       id: 'v3_loan_page_iphone_linked_card',

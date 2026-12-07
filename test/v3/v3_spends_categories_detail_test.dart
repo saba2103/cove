@@ -296,7 +296,7 @@ void main() {
     });
   });
 
-  group('V3.2g — Category detail page (486:13978)', () {
+  group('V3.2g — Category sheet (486:13978, V3.14c)', () {
     testWidgets(
         '1. Tapping Eating out opens Category detail with hero, small bar, burnt caption, vs-Sep card, collapsible groups, Back, system Back & swipe-back',
         (tester) async {
@@ -308,90 +308,89 @@ void main() {
         disableAnimations: false,
       );
 
-      // Tap "Eating out" row -> pushes V3SpendCategoryDetailPage.
+      // Tap "Eating out" row -> its tall sheet opens over Spends (V3.14c).
       await tester.tap(find.byKey(V3SpendsCategoriesTab.rowKey('Eating out')));
       await tester.pumpAndSettle();
 
-      expect(find.byType(V3SpendCategoryDetailPage), findsOneWidget);
-      expect(find.text('Eating out'), findsOneWidget);
-      expect(find.text('9 spends', findRichText: true), findsOneWidget);
-      expect(find.text('SPENT IN OCTOBER'), findsOneWidget);
-      expect(find.text('₹4,350', findRichText: true), findsOneWidget);
-      expect(find.text('BUDGET'), findsOneWidget);
-      expect(find.text('₹4,000', findRichText: true), findsOneWidget);
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsOneWidget);
+      expect(_inSheet(find.text('Eating out')), findsOneWidget);
+      expect(_inSheet(find.text('9 spends', findRichText: true)), findsOneWidget);
+      expect(_inSheet(find.text('SPENT IN OCTOBER')), findsOneWidget);
+      expect(_inSheet(find.text('₹4,350', findRichText: true)), findsOneWidget);
+      expect(_inSheet(find.text('BUDGET')), findsOneWidget);
+      expect(_inSheet(find.text('₹4,000', findRichText: true)), findsOneWidget);
       expect(
-        find.byKey(V3SpendCategoryDetailPage.smallBarKey),
+        find.byKey(V3SpendCategorySheet.smallBarKey),
         findsOneWidget,
       );
       expect(
-        find.text('₹350 over budget · 10 days to go', findRichText: true),
+        _inSheet(find.text('₹350 over budget · 10 days to go', findRichText: true)),
         findsOneWidget,
       );
       expect(
-        find.text('₹1,230 more than September', findRichText: true),
+        _inSheet(find.text('₹1,230 more than September', findRichText: true)),
         findsOneWidget,
       );
       expect(
-        find.text('Raise the budget, or keep the rest of October light.'),
+        _inSheet(find.text('Raise the budget, or keep the rest of October light.')),
         findsOneWidget,
       );
 
       // Rule 1: at most ONE primary burnt V3Button on Category detail.
       final primaryButtons = tester
-          .widgetList<V3Button>(find.byType(V3Button))
+          .widgetList<V3Button>(_inSheet(find.byType(V3Button)))
           .where((b) => b.variant == V3ButtonVariant.primary)
           .toList();
       expect(primaryButtons.length, 1);
       expect(primaryButtons.single.label, 'Edit budget');
 
       // Person sections: You · 4 (₹1,830) and Ancy · 5 (₹2,520).
-      expect(find.text('You · 4', findRichText: true), findsOneWidget);
-      expect(find.text('₹1,830', findRichText: true), findsOneWidget);
-      expect(find.text('Toit'), findsOneWidget);
-      expect(find.text('Ancy · 5', findRichText: true), findsOneWidget);
-      expect(find.text('₹2,520', findRichText: true), findsOneWidget);
-      expect(find.text('Momos'), findsOneWidget);
+      expect(_inSheet(find.text('You · 4', findRichText: true)), findsOneWidget);
+      expect(_inSheet(find.text('₹1,830', findRichText: true)), findsOneWidget);
+      expect(_inSheet(find.text('Toit')), findsOneWidget);
+      expect(_inSheet(find.text('Ancy · 5', findRichText: true)), findsOneWidget);
+      expect(_inSheet(find.text('₹2,520', findRichText: true)), findsOneWidget);
+      expect(_inSheet(find.text('Momos')), findsOneWidget);
 
       // Collapse and re-expand "You · 4".
       await tester.tap(
-        find.byKey(V3SpendCategoryDetailPage.personHeaderKey('viewer')),
+        find.byKey(V3SpendCategorySheet.personHeaderKey('viewer')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Toit'), findsNothing);
+      expect(_inSheet(find.text('Toit')), findsNothing);
 
       await tester.tap(
-        find.byKey(V3SpendCategoryDetailPage.personHeaderKey('viewer')),
+        find.byKey(V3SpendCategorySheet.personHeaderKey('viewer')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Toit'), findsOneWidget);
+      expect(_inSheet(find.text('Toit')), findsOneWidget);
 
-      // 1a. "<" Back button pops back to Spends.
-      await tester.tap(find.byKey(V3SpendCategoryDetailPage.backButtonKey));
+      // 1a. Close returns to Spends, which stayed drawn behind.
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendCategoryDetailPage), findsNothing);
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsNothing);
       expect(find.byType(V3SpendsPage), findsOneWidget);
 
       // 1b. Re-open and test Android/system Back (`handlePopRoute`).
       await tester.tap(find.byKey(V3SpendsCategoriesTab.rowKey('Eating out')));
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendCategoryDetailPage), findsOneWidget);
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsOneWidget);
       final popped = await tester.binding.handlePopRoute();
       expect(popped, isTrue);
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendCategoryDetailPage), findsNothing);
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsNothing);
 
-      // 1c. Re-open and test horizontal left-edge swipe-back (`CupertinoPageRoute`).
+      // 1c. Re-open and drag the sheet down to close it.
       await tester.tap(find.byKey(V3SpendsCategoriesTab.rowKey('Eating out')));
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendCategoryDetailPage), findsOneWidget);
-
-      await tester.flingFrom(
-        const Offset(6, 400),
-        const Offset(340, 0),
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsOneWidget);
+      await tester.fling(
+        find.byKey(const ValueKey<String>('v3_sheet_grabber')),
+        const Offset(0, 300),
         1200,
       );
       await tester.pumpAndSettle();
-      expect(find.byType(V3SpendCategoryDetailPage), findsNothing);
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsNothing);
       expect(find.byType(V3SpendsPage), findsOneWidget);
     });
 
@@ -402,7 +401,10 @@ void main() {
       await _pumpSpendsApp(
         tester,
         fixture: fixture,
-        home: const V3SpendCategoryDetailPage(categoryLabel: 'Travel'),
+        home: V3ItemSheetPreview(
+          background: const SizedBox.expand(),
+          page: V3SpendCategorySheet.page(categoryLabel: 'Travel'),
+        ),
       );
 
       expect(find.text('Travel'), findsOneWidget);
@@ -411,11 +413,11 @@ void main() {
       expect(find.text('₹9,200', findRichText: true), findsNWidgets(3));
       expect(find.text('BUDGET'), findsNothing);
       expect(
-        find.byKey(V3SpendCategoryDetailPage.smallBarKey),
+        find.byKey(V3SpendCategorySheet.smallBarKey),
         findsNothing,
       );
       expect(
-        find.byKey(V3SpendCategoryDetailPage.setBudgetButtonKey),
+        find.byKey(V3SpendCategorySheet.setBudgetButtonKey),
         findsOneWidget,
       );
       expect(find.text('Set a budget for Travel'), findsOneWidget);
@@ -432,10 +434,17 @@ void main() {
           size: CoveWidth.cover,
           textScale: 2.0,
           boldText: true,
-          home: V3SpendCategoryDetailPage(categoryLabel: category),
+          home: V3ItemSheetPreview(
+            background: const SizedBox.expand(),
+            page: V3SpendCategorySheet.page(categoryLabel: category),
+          ),
         );
         expect(tester.takeException(), isNull);
       }
     });
   });
 }
+
+/// Narrows [f] to the item sheet (Spends stays drawn behind it).
+Finder _inSheet(Finder f) =>
+    find.descendant(of: find.byKey(V3ItemSheet.sheetKey), matching: f);

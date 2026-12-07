@@ -26,6 +26,7 @@ import 'package:cove/v3/more/mood/mood_data.dart';
 import 'package:cove/v3/more/mood/mood_files.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/mood_reminder.dart';
+import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_sheets.dart';
@@ -647,27 +648,89 @@ void main() {
       expect(h.relayed, isEmpty);
     });
 
-    _testPage('a past day opens read-only', (tester) async {
+    _testPage('a past day opens as a read-only sheet over Mood (V3.14c)', (
+      tester,
+    ) async {
       final h = await _Harness.create();
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodWeekView.dotKey('you', 4)));
-      expect(find.text('Mon 19 Oct'), findsOneWidget);
-      expect(find.text('Saved'), findsNothing);
       final mon = await (h.db.select(
         h.db.localMoodEntries,
       )..where((t) => t.id.equals(moodEntryId(_you, '2026-10-19')))).getSingle();
-      await _tap(tester, find.byKey(V3MoodControl.faceKey(5)).last);
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Proud')).last);
+      await _tap(tester, find.byKey(V3MoodWeekView.dotKey('you', 4)));
+      // A sheet over the page, not a page push: Mood stays drawn behind.
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
+      expect(find.byKey(V3MoodPage.pageKey), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(V3ItemSheet.sheetKey),
+          matching: find.text('Mon 19 Oct'),
+        ),
+        findsOneWidget,
+      );
+      // Read only: no pencil on a past day, nothing to type or tap.
+      expect(find.byKey(V3MoodDaySheet.editKey), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(V3ItemSheet.sheetKey),
+          matching: find.byType(TextField),
+        ),
+        findsNothing,
+      );
+      // Android back closes it; nothing was written.
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsNothing);
       final after = await (h.db.select(
         h.db.localMoodEntries,
       )..where((t) => t.id.equals(moodEntryId(_you, '2026-10-19')))).getSingle();
       expect(after, mon);
-      final field = tester.widget<TextField>(
-        find.byKey(V3MoodPage.lineKey).last,
+    });
+
+    _testPage('today: view, pencil, the same sheet becomes the form (V3.14c)', (
+      tester,
+    ) async {
+      final h = await _Harness.create(keepToday: true);
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodWeekView.dotKey('you', 6)));
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(V3ItemSheet.sheetKey),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
       );
-      expect(field.readOnly, isTrue);
-      // Nothing to add on a past day.
-      expect(find.byKey(V3MoodPage.photoKey), findsNothing);
+      final pencil = find.byKey(V3MoodDaySheet.editKey);
+      expect(pencil, findsOneWidget);
+      expect(tester.getSemantics(pencil).label, 'Edit Today');
+
+      // Pencil: the same sheet (one V3Sheet, no second route) is the form.
+      await _tap(tester, pencil);
+      expect(find.byKey(V3MoodDaySheet.formKey), findsOneWidget);
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsNothing);
+      expect(find.byType(V3Sheet), findsOneWidget);
+      expect(find.text('Edit today'), findsOneWidget);
+
+      // Cancel untouched: back on the view, no confirm.
+      await _tap(tester, find.byKey(V3ItemSheet.cancelKey));
+      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
+
+      // Changed: Cancel asks; Keep editing stays; Save lands on the view.
+      await _tap(tester, pencil);
+      final entry = (await h.today())!;
+      final had = decodeMoodFeelings(entry.feelingsJson);
+      final pick = kMoodFeelings.firstWhere((f) => !had.contains(f));
+      await _tap(tester, find.byKey(V3MoodDaySheet.feelingKey(pick)));
+      await _tap(tester, find.byKey(V3ItemSheet.cancelKey));
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3DiscardPopup.keepButtonKey));
+      expect(find.byKey(V3MoodDaySheet.formKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3ItemSheet.saveKey));
+      await _settle(tester);
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
+      expect(find.text('Saved changes'), findsOneWidget);
+      expect(decodeMoodFeelings((await h.today())!.feelingsJson), contains(pick));
     });
 
     _testPage('a photo stays on this phone; remove has Undo', (

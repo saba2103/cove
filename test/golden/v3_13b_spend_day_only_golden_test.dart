@@ -5,6 +5,7 @@ import 'package:clock/clock.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_item_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,7 +131,10 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_13b_spend_page',
-      const V3SpendDetailPage(expenseId: 's35'),
+      V3ItemSheetPreview(
+        background: const ColoredBox(color: V3Colors.bg),
+        page: V3SpendSheet.pageById('s35', name: 'Toit'),
+      ),
       widths: _sizes,
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(now),

@@ -6,6 +6,7 @@ import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/commitments/commitment_fixtures.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_item_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -127,7 +128,10 @@ void main() {
         tester,
         'v3_edit_spend_sheet_cards',
         _sheetHost(
-          background: const V3SpendDetailPage(expenseId: 's35'),
+          background: V3ItemSheetPreview(
+            background: const ColoredBox(color: V3Colors.bg),
+            page: V3SpendSheet.page(toit),
+          ),
           sheet: V3EditSpendSheet(
             expense: toit,
             onClose: _noopClose,

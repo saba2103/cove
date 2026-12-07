@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_item_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,8 +22,9 @@ void main() {
     await v3ScreenGoldenMatrix(
       tester,
       'v3_spend_detail_toit',
-      const V3SpendDetailPage(
-        expenseId: 's35',
+      V3ItemSheetPreview(
+        background: const IgnorePointer(child: V3SpendsPage()),
+        page: V3SpendSheet.pageById('s35', name: 'Toit'),
       ),
       overrides: fixture.providerOverrides(),
       clock: Clock.fixed(fixture.now),
@@ -40,9 +42,7 @@ void main() {
       Stack(
         fit: StackFit.expand,
         children: [
-          const IgnorePointer(
-            child: V3SpendDetailPage(expenseId: 's35'),
-          ),
+          const IgnorePointer(child: V3SpendsPage()),
           const ColoredBox(color: V3Colors.scrim),
           Align(
             alignment: Alignment.bottomCenter,
@@ -74,9 +74,7 @@ void main() {
       Stack(
         fit: StackFit.expand,
         children: [
-          const IgnorePointer(
-            child: V3SpendDetailPage(expenseId: 's35'),
-          ),
+          const IgnorePointer(child: V3SpendsPage()),
           const ColoredBox(color: V3Colors.scrim),
           // V3.14a: a centred pop-up, 20 from each side.
           Center(

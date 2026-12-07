@@ -35,8 +35,8 @@ import 'v3_budget_held_celebration_page.dart';
 import 'v3_budget_setup_sheet.dart';
 import 'v3_day_spend_sheet.dart';
 import 'v3_month_menu.dart';
-import 'v3_spend_category_detail_page.dart';
-import 'v3_spend_detail_page.dart';
+import 'v3_spend_category_sheet.dart';
+import 'v3_spend_sheet.dart';
 import 'v3_spends_all_tab.dart';
 import 'v3_spends_categories_sections.dart';
 import 'v3_spends_daily_tab.dart';
@@ -311,17 +311,15 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     BuildContext context,
     String categoryLabel,
   ) async {
-    await V3SpendCategoryDetailPage.push(
+    await V3SpendCategorySheet.show(
       context,
       categoryLabel: categoryLabel,
-      hasBottomNav: widget.hasBottomNav,
       onEditBudget: widget.onOpenBudgetSetup != null
           ? () => _openBudgetSetup(
                 context,
                 initialFocusCategoryLabel: categoryLabel,
               )
           : null,
-      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 
@@ -329,13 +327,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     BuildContext context,
     LocalExpense expense,
   ) async {
-    await V3SpendDetailPage.push(
-      context,
-      expenseId: expense.id,
-      fallbackExpense: expense,
-      hasBottomNav: widget.hasBottomNav,
-      onSelectNavPlace: widget.onSelectNavPlace,
-    );
+    await V3SpendSheet.show(context, expense);
   }
 
   Future<void> _openDaySheet(
@@ -347,8 +339,6 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       context: context,
       date: point.date,
       monthOverride: monthKey,
-      hasBottomNavOnDetail: widget.hasBottomNav,
-      onSelectNavPlace: widget.onSelectNavPlace,
     );
   }
 

@@ -165,15 +165,8 @@ void main() {
       height: 852,
       lock: null,
     ),
-    (
-      name: 'spend_category',
-      title: 'Eating out',
-      page: const V3SpendCategoryDetailPage(categoryLabel: 'Eating out'),
-      overrides: () => V3SpendFixtures.today().providerOverrides(),
-      now: V3SpendFixtures.today().now,
-      height: 852,
-      lock: null,
-    ),
+    // V3.14c: the category is a sheet over Spends now, not a page with an
+    // arrow; its golden moved to v3_14c_item_sheet_golden_test.dart.
     (
       name: 'spends',
       title: 'Spends',

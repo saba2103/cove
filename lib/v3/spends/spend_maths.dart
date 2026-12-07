@@ -2891,7 +2891,7 @@ class PersonCategorySpendGroup {
       );
 }
 
-/// Computed view model for `V3SpendCategoryDetailPage` (`V3.2g` item 4;
+/// Computed view model for `V3SpendCategorySheet` (`V3.2g` item 4;
 /// Figma `486:13978`, `spends.js:148-168`).
 @immutable
 class CategoryDetailData {
@@ -3199,7 +3199,7 @@ String formatEditSpendWhenRowLabel(
   return formatSpendDetailWhenLabel(date, now: now);
 }
 
-/// Computed view model for [V3SpendDetailPage] (`486:14023`) and
+/// Computed view model for the Spend view (`V3SpendView`) (`486:14023`) and
 /// [V3DeleteSpendSheet] (`486:14128`).
 @immutable
 class SpendDetailViewData {

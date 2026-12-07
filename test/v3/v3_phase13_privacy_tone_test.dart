@@ -157,7 +157,7 @@ void main() {
       'lib/v3/home/widgets/goal_widget.dart',
       'lib/v3/home/widgets/big_days_widget.dart',
       'lib/v3/time/sheets/v3_plan_sheet.dart',
-      'lib/v3/spends/v3_spend_detail_page.dart',
+      'lib/v3/spends/v3_spend_sheet.dart', // V3.14c: was v3_spend_detail_page.dart
     ]) {
       expect(_logCalls(File(p).readAsStringSync()).toList(), isEmpty, reason: p);
     }

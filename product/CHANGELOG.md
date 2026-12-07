@@ -7,6 +7,26 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14c`): the item sheet, view first then edit, for spends, categories and mood (`Dec 7, 2026`)**:
+  - *Outcome*:
+    - A spend opens as a short sheet over the page you were on, which stays drawn (dimmed) behind and keeps its scroll position. A category opens as a tall sheet, 54 from the top.
+    - The view is read only: no chevrons and no Delete, and an empty field reads "Not added". A pencil and a close sit at top right. Close, a drag down or a tap on the dim closes it.
+    - The pencil turns the same sheet into the form, full height, under one bar: Cancel · Edit spend · Save. Delete this spend sits at the end of the form. Save lands back on the view with "Saved changes". A changed form asks "Discard this?" on Cancel, the dim or Back.
+    - A spend tapped inside a category or the Day sheet swaps in place, with "‹ Eating out" to go back. Android back goes back one view, closes the sheet, or acts as Cancel in a form.
+    - Search and the card page open the spend over themselves (PROPOSED 1).
+    - Mood: a day in the week opens its view sheet (today included). Today's has a pencil that edits the check-in, saved once on Save. Feelings show as ink pills.
+  - *Under the Hood*:
+    - New `V3ItemSheet`, `V3ItemPage`, `V3ItemForm` and `V3ItemSheetPreview` in `lib/v3/widgets/v3_item_sheet.dart`. `V3Sheet` gains `fillHeight`, `grabberBottomGap` and `semanticLabel` (dialog named after the thing). The sheet now always wraps itself in a translate, so a drag-down that starts in the scroll view is no longer cut off.
+    - `V3SpendDetailPage` and `V3SpendCategoryDetailPage` are gone. They are replaced by `V3SpendSheet` (`v3_spend_sheet.dart`) and `V3SpendCategorySheet` (`v3_spend_category_sheet.dart`), which keep every old key.
+    - `V3EditSpendSheet` embeds in the item sheet (`form`, `onDelete`). Its static `show` is removed, and `deleteButtonKey` moved onto it.
+    - `V3DaySpendSheet` is built on the item sheet.
+    - New `V3MoodDaySheet` (`v3_mood_day_sheet.dart`) and `V3MoodRuler`. New token `V3Size.itemSheetIcon` (20).
+    - Decisions: [`ITEM_SHEETS_V3.md`](./ITEM_SHEETS_V3.md).
+    - Tests:
+      - New: `test/v3/v3_14c_item_sheet_test.dart` (tall and short, swap and ‹ back, Android back, read only, same sheet in edit, Cancel and Discard, dim and scroll kept, Day sheet, Search, 200% on 320 x 568, and a guard that no code pushes the old pages).
+      - Mood today view and edit added to `v3_mood_test.dart`. The spend, category, Day sheet, card, one-bar and status-bar tests were moved onto the sheet.
+      - Goldens: `v3_14c_spend_view`, `v3_14c_edit_spend`, `v3_14c_category_view`, `v3_14c_swapped_spend` and `v3_14c_mood_view` at 393 and 320. The spend, edit spend, category, Day sheet and text-scale goldens were re-recorded.
+
 - **Phase 14 (`V3.14b`): the new confirms, and the Stop, Cancel and Close links (`Dec 7, 2026`)**:
   - *Outcome*:
     - Edit bill and Edit subscription end with an ink **Stop this bill** / **Cancel this subscription** link above a burnt **Delete this bill** / **Delete this subscription**. Each asks once, and its toast has Undo.

@@ -1150,7 +1150,10 @@ void main() {
           await tester.pumpWidget(
             _wrapApp(
               overrides: env.overrides,
-              child: V3SpendDetailPage(expenseId: targetSpendId),
+              child: V3ItemSheetPreview(
+                background: const SizedBox.expand(),
+                page: V3SpendSheet.pageById(targetSpendId),
+              ),
             ),
           );
           await tester.pumpAndSettle();

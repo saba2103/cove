@@ -136,8 +136,8 @@ const _deleteLinks = <(String, String)>[
   ('lib/v3/more/v3_todo_sheets.dart', 'V3TodoItemSheet.deleteKey'),
   ('lib/v3/documents/v3_paper_page.dart', 'V3PaperPage.deleteKey'),
   (
-    'lib/v3/spends/v3_spend_detail_page.dart',
-    'V3SpendDetailPage.deleteButtonKey',
+    'lib/v3/spends/v3_edit_spend_sheet.dart',
+    'V3EditSpendSheet.deleteButtonKey',
   ),
 ];
 
