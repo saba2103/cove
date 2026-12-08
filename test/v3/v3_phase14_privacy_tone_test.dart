@@ -256,6 +256,27 @@ const _wording = <String>{
   'Who pays, You',
   // V3.15g (Phase 15): Who pays the EMIs, change log entry 29.
   'Who pays the EMIs, a month',
+  // V3.15h (Phase 15): who put in what, change log entry 24 (missed by the
+  // V3.15h commit; added in V3.15i).
+  'All yours.',
+  'Cove counts each of you separately from today.',
+  'Half each',
+  'Set amounts',
+  'Type yours.',
+  'What you put in',
+  'Yours can’t exceed ₹',
+  '’s half',
+  '’s is the rest.',
+  '’s. You see it too.',
+  r'\u0000', // a map key in saving_who_put_in.dart, not copy
+  // V3.15i (Phase 15): the Who spent pick, change log entry 43 (692:16118).
+  '% of your spends',
+  '’s spends',
+  '’s spends below.',
+  'Showing both.',
+  'Showing your spends below. Tap the card again for both.',
+  'Tap the card again for both.',
+  'below. Tap the card again for both.',
   'sees it too.',
   // V3.15b (Phase 15): the view switch on Routines and Habits, from the
   // prototype (wave7.js §4) and frames 692:38905, 692:40878, 692:41137.

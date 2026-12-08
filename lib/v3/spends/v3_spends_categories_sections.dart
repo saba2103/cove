@@ -449,7 +449,15 @@ class V3BiggestSpendsSection extends ConsumerWidget {
           V3Section(
             label: 'Biggest spends',
             trailing: V3InlineMonoText(
-              text: biggest.shareLabel,
+              // V3.15i: "42% of Ancy's spends" (692:16118) with a pick;
+              // "of your spends" is PROPOSED (no frame for Saba picked).
+              text: switch (ref.watch(v3SpendsWhoPickProvider)) {
+                null => biggest.shareLabel,
+                V3SpendsWhoPick.viewer =>
+                  '${biggest.topThreeSharePercent}% of your spends',
+                V3SpendsWhoPick.partner =>
+                  '${biggest.topThreeSharePercent}% of $partnerLabel’s spends',
+              },
               proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
               monoStyle: V3Text.monoSmall.copyWith(
                 fontWeight: FontWeight.w400,

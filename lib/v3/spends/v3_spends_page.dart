@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
@@ -5,7 +6,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderSliver, RenderSliverOffstage, SliverConstraints, SliverGeometry;
-import 'package:flutter/semantics.dart' show OrdinalSortKey;
+import 'package:flutter/semantics.dart' show OrdinalSortKey, SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -92,6 +93,8 @@ class V3SpendsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_spends_who_you_card');
   static const ValueKey<String> whoSpentPartnerCardKey =
       ValueKey<String>('v3_spends_who_partner_card');
+  static const ValueKey<String> whoSpentNoteKey =
+      ValueKey<String>('v3_spends_who_note');
   static const ValueKey<String> tabRightCountKey =
       ValueKey<String>('v3_spends_tab_right_count');
   static const ValueKey<String> monthPickerDebugSheetKey =
@@ -550,12 +553,13 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       }
 
       final whoSpent = ref.watch(v3ActiveWhoSpentProvider);
+      final whoPick = ref.watch(v3SpendsWhoPickProvider);
       final categoryRows = ref.watch(v3ActiveCategorySpendRowsProvider);
       final headerData = ref.watch(v3HomeHeaderProvider);
       final filter = ref.watch(v3SpendsFilterProvider);
       final hasActiveAllFilters =
           filter.hasActiveAllTabFilters(viewedMonth: totals.month);
-      final filteredSpendCount = hasActiveAllFilters
+      final filteredSpendCount = hasActiveAllFilters || whoPick != null
           ? ref.watch(v3FilteredAllTabSpendsProvider).length
           : totals.spendCount;
 
@@ -642,6 +646,10 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                     viewerAvatar: headerData.viewer,
                     partnerAvatar: headerData.partner ??
                         V3AvatarPerson(name: whoSpent.partner.label),
+                    pick: whoPick,
+                    onToggle: (who) => ref
+                        .read(v3SpendsWhoPickProvider.notifier)
+                        .toggle(who),
                   ),
                 ),
                 const SizedBox(height: V3Space.lg),
@@ -654,9 +662,10 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                       tab: activeTab,
                       totals: totals,
                       categoryCount: categoryRows.length,
-                      allTabSpendCount: activeTab == V3SpendsTab.all
-                          ? filteredSpendCount
-                          : totals.spendCount,
+                      allTabSpendCount:
+                          activeTab == V3SpendsTab.all || whoPick != null
+                              ? filteredSpendCount
+                              : totals.spendCount,
                     ),
                     onSelectTab: (tab) {
                       if (tab == V3SpendsTab.all) {
@@ -1117,12 +1126,27 @@ class _V3WhoSpentSection extends StatelessWidget {
   final WhoSpentSummary whoSpent;
   final V3AvatarPerson viewerAvatar;
   final V3AvatarPerson partnerAvatar;
+  final V3SpendsWhoPick? pick;
+  final ValueChanged<V3SpendsWhoPick> onToggle;
 
   const _V3WhoSpentSection({
     required this.whoSpent,
     required this.viewerAvatar,
     required this.partnerAvatar,
+    required this.pick,
+    required this.onToggle,
   });
+
+  /// "Showing Ancy’s spends below. Tap the card again for both." (`692:16118`,
+  /// change 43); the viewer's own card reads "Showing your spends below. …".
+  String? get _note => switch (pick) {
+        null => null,
+        V3SpendsWhoPick.viewer =>
+          'Showing your spends below. Tap the card again for both.',
+        V3SpendsWhoPick.partner =>
+          'Showing ${whoSpent.partner.label}’s spends below. '
+              'Tap the card again for both.',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -1132,12 +1156,19 @@ class _V3WhoSpentSection extends StatelessWidget {
       key: V3SpendsPage.whoSpentYouCardKey,
       person: viewerAvatar,
       share: whoSpent.viewer,
+      picked: pick == V3SpendsWhoPick.viewer,
+      faded: pick == V3SpendsWhoPick.partner,
+      onTap: () => _toggle(context, V3SpendsWhoPick.viewer),
     );
     final partnerCard = _V3WhoSpentCard(
       key: V3SpendsPage.whoSpentPartnerCardKey,
       person: partnerAvatar,
       share: whoSpent.partner,
+      picked: pick == V3SpendsWhoPick.partner,
+      faded: pick == V3SpendsWhoPick.viewer,
+      onTap: () => _toggle(context, V3SpendsWhoPick.partner),
     );
+    final note = _note;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1174,76 +1205,139 @@ class _V3WhoSpentSection extends StatelessWidget {
             );
           },
         ),
+        if (note != null) ...[
+          // Prototype `.sp-whonote{margin-top:14px}` (`style.css`).
+          const SizedBox(height: V3Space.cardPadding),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              note,
+              key: V3SpendsPage.whoSpentNoteKey,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+          ),
+        ],
       ],
     );
+  }
+
+  void _toggle(BuildContext context, V3SpendsWhoPick who) {
+    onToggle(who);
+    final next = pick == who ? null : who;
+    final message = switch (next) {
+      null => 'Showing both.',
+      V3SpendsWhoPick.viewer =>
+        'Showing your spends below. Tap the card again for both.',
+      V3SpendsWhoPick.partner => 'Showing ${whoSpent.partner.label}’s spends '
+          'below. Tap the card again for both.',
+    };
+    // NO-FRAME: the "Showing both." announcement has no on-screen words.
+    unawaited(SemanticsService.sendAnnouncement(
+      View.of(context),
+      message,
+      Directionality.of(context),
+    ));
   }
 }
 
 class _V3WhoSpentCard extends StatelessWidget {
   final V3AvatarPerson person;
   final PersonSpendShare share;
+  final bool picked;
+  final bool faded;
+  final VoidCallback onTap;
 
   const _V3WhoSpentCard({
     super.key,
     required this.person,
     required this.share,
+    required this.picked,
+    required this.faded,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final amountStr = '₹${formatCoveAmount(share.amount)}';
-    final summary =
-        '${share.label} spent $amountStr, ${share.sharePercent} percent of total.';
+    final summary = '${share.label}, $amountStr, ${share.sharePercent} percent, '
+        '${faded ? 'not showing' : 'showing'}';
 
     // Snapped from Figma 20px (`486:13490`) to handoff display step 22 (`planTitle`).
     final amountStyle = V3Text.planTitle.copyWith(
       fontWeight: FontWeight.w400,
     );
 
-    return V3WidgetCard(
+    final card = V3WidgetCard(
       variant: V3CardVariant.paper,
       padding: const EdgeInsets.all(V3Space.cardPadding),
-      semanticLabel: summary,
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                V3AvatarStack(
-                  people: <V3AvatarPerson>[person],
-                  size: V3AvatarSize.s28,
-                ),
-                const SizedBox(width: V3Space.sm),
-                Expanded(
-                  child: Text(
-                    share.label,
-                    style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                  ),
-                ),
-                const SizedBox(width: V3Space.xs),
-                Text(
-                  '${share.sharePercent}%',
-                  style: V3Text.monoSmall.copyWith(
-                    color: V3Colors.graphite,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: V3Space.gridGap),
-            V3MonoFloorBox.figureOnly(
-              child: CoveAmount(
-                amount: share.amount,
-                compact: false,
-                style: amountStyle,
-                color: V3Colors.ink,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              V3AvatarStack(
+                people: <V3AvatarPerson>[person],
+                size: V3AvatarSize.s28,
               ),
+              const SizedBox(width: V3Space.sm),
+              Expanded(
+                child: Text(
+                  share.label,
+                  style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+                ),
+              ),
+              const SizedBox(width: V3Space.xs),
+              Text(
+                '${share.sharePercent}%',
+                style: V3Text.monoSmall.copyWith(
+                  color: V3Colors.graphite,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: V3Space.gridGap),
+          V3MonoFloorBox.figureOnly(
+            child: CoveAmount(
+              amount: share.amount,
+              compact: false,
+              style: amountStyle,
+              color: V3Colors.ink,
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+
+    // V3.15i (`692:16118`, `wave7.js` §10): the picked card gets a 2px ink
+    // outline drawn inside its edge; the other card fades to half.
+    Widget body = card;
+    if (picked) {
+      body = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: CoveShape.decoration(
+          V3Radius.card,
+          side: const BorderSide(color: V3Colors.ink, width: 2),
+          smoothing: V3Radius.smoothing,
         ),
+        child: card,
+      );
+    } else if (faded) {
+      body = Opacity(opacity: 0.5, child: card);
+    }
+
+    return Semantics(
+      button: true,
+      toggled: picked,
+      label: summary,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: body,
       ),
     );
   }

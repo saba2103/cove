@@ -7,6 +7,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15i`): The Who spent cards pick whose spends show (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Spends (change 43):** tap Ancy's card under WHO SPENT and it gets an ink outline, your card fades, and a line says "Showing Ancy’s spends below. Tap the card again for both." Categories, Daily, All and Biggest spends then show only Ancy's spends; category rows drop the budget left (budgets are shared) and Biggest spends reads "42% of Ancy’s spends". Your own card works the same way ("Showing your spends below. …"). Tap the picked card again for both. The month's hero and Bills stay for both. The pick clears when you leave Spends or change month.
+    - **Accessibility:** the cards are toggle buttons ("Ancy, ₹16,860, 44 percent, showing" / "not showing"), the line is a live region and is announced on each tap, and the cards stack at 200 percent on 320 by 568.
+  - *Under the Hood*:
+    - `spend_providers.dart`: `V3SpendsWhoPick`, `v3SpendsWhoPickProvider` (auto-dispose, watches the viewed month), `filterSpendsByWhoPick`, `v3ActivePickedMonthSpendsProvider`; the active Category, Daily, Day-groups, Biggest and All-tab providers read it. The hero, Who spent and Bills providers do not. No schema change; nothing syncs.
+    - `v3_spends_page.dart`: `_V3WhoSpentSection` and `_V3WhoSpentCard` take the pick (outline through `CoveShape.decoration`, `Opacity(0.5)` only when faded, so an unpicked page adds no layer). The All count follows the pick.
+    - Tests: `test/v3/v3_15i_spends_who_pick_test.dart`. Goldens: `test/golden/v3_15i_spends_who_pick_golden_test.dart` (Ancy picked and Saba picked, at 393 and 320).
 - **Phase 15 (`V3.15h`): Each holding says who put in what (`Dec 9, 2026`)**:
   - *Outcome*:
     - **A holding (Mutual funds sheet, change 24):** under Worth now and the Values from card, WHO PUT IT IN shows the two cards of V3.15g for this holding, for example "You ₹1,25,000 · 57%" and "Ancy ₹95,000 · 43%". The two add up to the holding's Put in. In the Together view, a "You · 2" and an "Ancy · 2" section follow with the funds each of you holds and what they are worth now: a joint SIP shows in both, as "your half" and "Ancy's half". Then Coming up and History as before. A holding that is all one person's, or all joint, says so on a "Who put it in" row instead ("You", "Ancy", "Both, ₹5,000 each").

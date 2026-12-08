@@ -153,11 +153,11 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.bySemanticsLabel('You spent ₹21,560, 56 percent of total.'),
+          find.bySemanticsLabel('You, ₹21,560, 56 percent, showing'),
           findsOneWidget,
         );
         expect(
-          find.bySemanticsLabel('Ancy spent ₹16,860, 44 percent of total.'),
+          find.bySemanticsLabel('Ancy, ₹16,860, 44 percent, showing'),
           findsOneWidget,
         );
       } finally {
