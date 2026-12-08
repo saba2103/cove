@@ -27,6 +27,10 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
+import '../../sync/providers/active_home_provider.dart';
+import '../view/v3_view_pill.dart';
+import '../view/v3_view_scope.dart';
+import 'loan_row_sub_line.dart';
 import 'v3_all_loans_page.dart';
 import 'v3_loan_view.dart';
 import 'v3_loan_sheet.dart';
@@ -82,6 +86,8 @@ class V3LoansPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loans_back_button');
   static const ValueKey<String> headerAddButtonKey =
       ValueKey<String>('v3_loans_header_add_button');
+  static const ValueKey<String> viewSubKey =
+      ValueKey<String>('v3_loans_view_sub');
   static const ValueKey<String> missedLoanCardKey =
       ValueKey<String>('v3_loans_missed_card');
   static const ValueKey<String> missedMarkPaidButtonKey =
@@ -347,7 +353,11 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
-    final overview = ref.watch(v3LoansBaseOverviewProvider);
+    // V3.15e: the page reads the tab's view; Day one is the household's.
+    final household = ref.watch(v3LoansBaseOverviewProvider);
+    final overview = ref.watch(v3ViewLoansBaseOverviewProvider);
+    final scope = ref.watch(v3ViewScopeProvider);
+    final hasPartner = ref.watch(activeHomeHasPartnerProvider);
     final viewerDue = ref.watch(v3ViewerCommitmentsDueProvider);
 
     // One nudge at a time (`04-states-and-reminders.md` & `V3.4e` item 8):
@@ -382,7 +392,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
     // Day one only while there are no loans at all: closed loans are data,
     // so the page never falls back to Day one over them (V3.8k).
     final isDayOne =
-        !overview.hasRunningLoans && overview.closedLoans.isEmpty;
+        !household.hasRunningLoans && household.closedLoans.isEmpty;
     if (isDayOne) {
       return V3Scaffold(
         key: V3LoansPage.pageKey,
@@ -436,14 +446,23 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
         explicitChildNodes: true,
         child: V3PageHeader(
           title: 'Loans',
+          // V3.15e: "Saba's share" names a person's view.
+          subtitle: scope.sub(),
+          subtitleKey: V3LoansPage.viewSubKey,
           onBack: () => v3BackOrMoney(hostContext),
           backButtonKey: V3LoansPage.backButtonKey,
-          trailing: _V3LoansHeaderAddButton(
-            key: V3LoansPage.headerAddButtonKey,
-            onTap: () => _handleOpenAddLoan(
-              hostContext,
-              loanType: CommitmentLoanType.bank,
-            ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasPartner) const V3ViewPill(),
+              _V3LoansHeaderAddButton(
+                key: V3LoansPage.headerAddButtonKey,
+                onTap: () => _handleOpenAddLoan(
+                  hostContext,
+                  loanType: CommitmentLoanType.bank,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -519,7 +538,7 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
             child: RepaintBoundary(
               child: Consumer(
                 builder: (context, ref, _) {
-                  final plan = ref.watch(v3LoanPlanComparisonProvider);
+                  final plan = ref.watch(v3ViewLoanPlanComparisonProvider);
                   final selectedExtra = ref.watch(
                     v3SelectedLoanExtraChipProvider,
                   );
@@ -1889,7 +1908,7 @@ class _V3LoanComingUpRow extends ConsumerWidget {
         '${dueDate.day} ${shortSpendMonthName(dueDate.month)}';
     final justAddedSpoken = isJustAdded ? 'just added, ' : '';
     final semanticSummary =
-        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loan.typeThenLenderSubtitle}$whoSpeech, due $dateSpoken.';
+        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loanRowSubText(loan, loan.typeThenLenderSubtitle)}$whoSpeech, due $dateSpoken.';
 
     final Widget? customTitle = isJustAdded
         ? Wrap(
@@ -1913,6 +1932,9 @@ class _V3LoanComingUpRow extends ConsumerWidget {
       title: loan.subscription.name,
       titleWidget: customTitle,
       subLine: loan.typeThenLenderSubtitle,
+      subLineWidget: loan.viewPartLabel == null
+          ? null
+          : V3LoanRowSubLine(loan: loan, base: loan.typeThenLenderSubtitle),
       trailing: V3RowWhoAmount(
         who: rowWho,
         photosKey: V3WhoPaysKeys.rowPhotos(loan.subscription.id),

@@ -43,6 +43,10 @@ class V3ViewScope {
 
   static const V3ViewScope together = V3ViewScope(view: V3View.together);
 
+  /// The home creator's own view (household words), for working out the home
+  /// creator's part of something.
+  static const V3ViewScope homeCreator = V3ViewScope(view: V3View.viewer);
+
   bool get isTogether => view == V3View.together;
 
   /// `true` for the phone owner's own view.
@@ -53,6 +57,20 @@ class V3ViewScope {
     if (isTogether || viewerIsHomeCreator) return view;
     return view == V3View.viewer ? V3View.partner : V3View.viewer;
   }
+
+  /// `true` for the home creator's own view (whoever holds the phone).
+  bool get isHomeCreatorView => !isTogether && _household == V3View.viewer;
+
+  /// The other person's view on this phone (Together stays Together).
+  V3ViewScope get otherPerson => isTogether
+      ? this
+      : V3ViewScope(
+          view: isViewer ? V3View.partner : V3View.viewer,
+          viewerIsHomeCreator: viewerIsHomeCreator,
+          homeCreatorId: homeCreatorId,
+          viewerName: viewerName,
+          partnerName: partnerName,
+        );
 
   /// "Saba's share", "Saba's share · [rest]", or null in Together.
   String? sub([String? rest]) => viewSub(
@@ -86,6 +104,35 @@ class V3ViewScope {
           _household,
           viewerIsHomeCreator: true,
         ).amount;
+
+  /// What this view counts of a saving (a goal, a SIP or a put-in) owned by
+  /// [householdWho] in the household's words (`you` is the home creator), as
+  /// Savings stores it (`V3.15e`). [realSplit] (household words, `youAmount`
+  /// is the home creator's) is the known split of a joint one (`V3.15h`).
+  V3ViewShare saving(
+    CommitmentWhoPays householdWho,
+    double amount, {
+    CommitmentCustomSplit? realSplit,
+  }) {
+    if (isTogether) return V3ViewShare(shows: true, amount: amount);
+    return viewShare(
+      V3ShareItem(who: householdWho, amount: amount, realSplit: realSplit),
+      _household,
+      viewerIsHomeCreator: true,
+    );
+  }
+
+  /// This view's part of [amount] when the home creator's part is
+  /// [creatorFraction] of it: the home creator's part is rounded to the
+  /// paisa and the other person's is the rest, so the two add up (`V3.15e`,
+  /// a holding's worth).
+  double partOf(double amount, {required double creatorFraction}) {
+    if (isTogether) return amount;
+    final total = (amount * 100).round();
+    final creator = (total * creatorFraction.clamp(0.0, 1.0)).round();
+    final mine = _household == V3View.viewer ? creator : total - creator;
+    return mine / 100;
+  }
 
   /// Whether an income or a spend of the phone owner ([byViewer]) or of the
   /// partner shows in this view.

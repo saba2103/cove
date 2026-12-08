@@ -24,6 +24,8 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_close_early_page.dart';
+import '../view/v3_view_scope.dart';
+import 'loan_row_sub_line.dart';
 import 'v3_loan_view.dart';
 import 'v3_loan_sheet.dart';
 import 'v3_loans_page.dart';
@@ -80,6 +82,8 @@ class V3AllLoansPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_all_loans_page');
   static const ValueKey<String> backButtonKey =
       ValueKey<String>('v3_all_loans_back_button');
+  static const ValueKey<String> viewSubKey =
+      ValueKey<String>('v3_all_loans_view_sub');
   static const ValueKey<String> heroSectionKey =
       ValueKey<String>('v3_all_loans_hero_section');
   static const ValueKey<String> runningCountLabelKey =
@@ -317,8 +321,10 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
   }
 
   Widget _buildScaffold(BuildContext hostContext) {
-    final baseOverview = ref.watch(v3LoansBaseOverviewProvider);
-    final overview = ref.watch(v3LoansOverviewProvider);
+    // V3.15e: All loans reads the tab's view, as Loans does.
+    final baseOverview = ref.watch(v3ViewLoansBaseOverviewProvider);
+    final overview = ref.watch(v3ViewLoansOverviewProvider);
+    final viewSubLine = ref.watch(v3ViewScopeProvider).sub();
     final sortMode = ref.watch(v3SelectedLoanSortProvider);
     final foldedGroups = ref.watch(v3FoldedLoanGroupsProvider);
     final justAddedLoanId = ref.watch(v3JustAddedLoanIdProvider);
@@ -336,8 +342,9 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
 
     // True Day-one (`0` running loans and `0` closed loans): render the
     // approved Loans Day-one body cleanly without inventing copy.
-    if (!overview.hasRunningLoans &&
-        overview.closedLoans.isEmpty &&
+    final household = ref.watch(v3LoansBaseOverviewProvider);
+    if (!household.hasRunningLoans &&
+        household.closedLoans.isEmpty &&
         justClosedBanner == null) {
       return V3Scaffold(
         key: V3AllLoansPage.pageKey,
@@ -351,6 +358,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
           container: true,
           explicitChildNodes: true,
           child: _V3AllLoansHeader(
+            subtitle: viewSubLine,
             onBack: () => Navigator.of(hostContext).maybePop(),
           ),
         ),
@@ -648,6 +656,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
         container: true,
         explicitChildNodes: true,
         child: _V3AllLoansHeader(
+          subtitle: viewSubLine,
           onBack: () => Navigator.of(hostContext).maybePop(),
         ),
       ),
@@ -680,11 +689,16 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
 class _V3AllLoansHeader extends StatelessWidget {
   final VoidCallback onBack;
 
-  const _V3AllLoansHeader({required this.onBack});
+  /// "Saba's share" in a person's view (`V3.15e`).
+  final String? subtitle;
+
+  const _V3AllLoansHeader({required this.onBack, this.subtitle});
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
         title: 'All loans',
+        subtitle: subtitle,
+        subtitleKey: V3AllLoansPage.viewSubKey,
         onBack: onBack,
         backButtonKey: V3AllLoansPage.backButtonKey,
       );
@@ -1186,7 +1200,7 @@ class _V3AllLoansRow extends ConsumerWidget {
     final rowWho = watchRowWho(ref, loan.whoPays);
     final whoSpeech = rowWho == null ? '' : ', ${rowWho.spoken}';
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final subtitle = loan.lenderThenTypeSubtitle;
+    final subtitle = loanRowSubText(loan, loan.lenderThenTypeSubtitle);
     final leftLabel = '${loan.leftInstallments} left';
     final paidShare = loan.totalInstallments > 0
         ? (loan.paidInstallments / loan.totalInstallments).clamp(0.0, 1.0)
@@ -1231,6 +1245,9 @@ class _V3AllLoansRow extends ConsumerWidget {
         titleLine,
         const SizedBox(height: V3Space.xxs),
         V3InlineMonoText(
+          key: loan.viewPartLabel == null
+              ? null
+              : loanRowPartKey(loan.subscription.id),
           text: subtitle,
           proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
           monoStyle: V3Text.monoRow.copyWith(

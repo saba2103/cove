@@ -7,6 +7,38 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15e`): Loans and Savings read the view (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - Loans and Savings carry the view pill left of the +, and the two Savings tabs share one view. Together is the default. The pick holds from Loans to All loans to a loan.
+    - In Saba's or Ancy's view, Loans shows that person's loans plus their half of the joint ones. Left to pay, Every month, the going-down chart, Loans by kind, Your plan, Coming up and All loans all follow. **Loan-free** is that person's own date, worked out from their own EMIs. A joint row says "Bank loan · Cred · Half of ₹12,000". "Share of your pay" stays the household's (V3.15g replaces it).
+    - In a person's view, Savings shows:
+      - their own goals, plus each joint goal at half its target;
+      - their put-ins, plus half of each joint put-in;
+      - their SIPs, plus half of each joint SIP.
+      Put in, Worth now, Grown, the holdings, the worth chart, Coming up and Saved from pay (against that person's pay) all follow. A holding's typed worth is split by what each person put into it, or half when nothing is in yet. History lists the put-ins that person made or shared, at the amount put in.
+    - Sub-lines: "Saba's share" (Loans, All loans), "Saba's share · 2 goals" (Savings). Saba's share + Ancy's share = Together, to the paisa.
+    - Some things stay as they were in a person's view:
+      - Savings keeps its tab, and Loans keeps its sort and folded groups.
+      - The missed-EMI and missed-saving cards are still the phone owner's (V3.15a).
+      - Who put it in stays as it is (V3.15g).
+      - The Emergency fund card stays the household's, because its goal is shared and its buttons change it.
+    - Ticking a joint SIP in a person's view puts in the whole instalment, not the half shown.
+    - Money's savings figures in a person's view now use the same rows, instead of a flat half.
+  - *Under the Hood*:
+    - `loans_maths.dart`:
+      - `computeLoansOverview(share:)`.
+      - `LoanSummaryItem.inView`, `fullInstallmentAmount` and `viewPartLabel`.
+      - Share of pay is computed from the household's EMIs.
+    - `commitment_providers.dart`: `v3ViewLoansBaseOverviewProvider`, `v3ViewLoansOverviewProvider` and `v3ViewLoanPlanComparisonProvider`. Home, Close early and the sheets keep the household providers.
+    - `lib/v3/loans/loan_row_sub_line.dart`: the joint row line, with mono digits.
+    - `lib/v3/savings/saving_view.dart`:
+      - `computeSavingViewRows`.
+      - `computeSavingViewPortfolio` and `complementSavingPortfolio`: the other person's holding worth is the household's less the home creator's, because PPF and deposit accrual round per entry.
+      - View providers for goals, portfolio, projection, Coming up, History and Saved from pay.
+    - `V3ViewScope`: `saving`, `partOf`, `homeCreator`, `isHomeCreatorView` and `otherPerson`.
+    - Tests: `test/v3/v3_15e_view_loans_savings_test.dart`.
+    - Goldens: `test/golden/v3_15e_view_golden_test.dart` (Loans, Savings Goals and Portfolio, in Together, Saba and Ancy, at 393 and 320). Loans, Savings and account-sheet goldens with a partner are re-recorded for the pill.
+    - Decision: [`V3_DECISIONS.md`](./V3_DECISIONS.md) (V3.15e).
 - **Phase 15 (`V3.15d`): Money, Income and Bills read the view (`Dec 8, 2026`)**:
   - *Outcome*:
     - Money, Income and Bills carry the view pill (Money: left of the month pill; Income and Bills: left of the +). Together is the default; a pick holds from Money to Bills to a bill and goes back to Together on another tab. Nothing is saved or synced, and the data never changes.

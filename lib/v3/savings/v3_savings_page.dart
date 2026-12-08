@@ -17,6 +17,9 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import '../view/v3_view_pill.dart';
+import '../view/v3_view_scope.dart';
+import 'saving_view.dart';
 import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
@@ -115,6 +118,8 @@ class V3SavingsPage extends ConsumerStatefulWidget {
   static const ValueKey<String> whoPutItInKey =
       ValueKey<String>('v3_savings_who_put_it_in');
   static const ValueKey<String> tabsKey = ValueKey<String>('v3_savings_tabs');
+  static const ValueKey<String> subtitleKey =
+      ValueKey<String>('v3_savings_subtitle');
   static const ValueKey<String> goalsTabKey =
       ValueKey<String>('v3_savings_tab_goals');
   static const ValueKey<String> portfolioTabKey =
@@ -376,7 +381,15 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
     unawaited(openUpdateValuesSheet(context, toastHost: _toastHost(context)));
   }
 
-  void _openDidYouPutItIn(BuildContext context, V3ComingUpSipItem item) {
+  void _openDidYouPutItIn(BuildContext context, V3ComingUpSipItem viewItem) {
+    // A person's view shows half of a joint SIP; what goes in is the whole
+    // instalment (V3.15e), so the sheet gets the household's item.
+    final item = findSavingSipItem(
+          ref,
+          subscriptionId: viewItem.sip.subscriptionId,
+          dueOn: viewItem.dueOn,
+        ) ??
+        viewItem;
     if (widget.onOpenDidYouPutItIn != null) {
       widget.onOpenDidYouPutItIn!(item);
       return;
@@ -493,13 +506,19 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
   }
 
   Widget _buildPage(BuildContext hostContext) {
-    final goals = ref.watch(v3ActiveGoalsMathsProvider);
-    final portfolio = ref.watch(v3PortfolioSummaryProvider);
+    // V3.15e: the page reads the tab's view (both tabs share it); Day one is
+    // the household's.
+    final scope = ref.watch(v3ViewScopeProvider);
+    final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+    final goals = ref.watch(v3ViewActiveGoalsMathsProvider);
+    final portfolio = ref.watch(v3ViewPortfolioSummaryProvider);
     final sips = ref.watch(v3SavingSipsProvider);
-    final comingUp = ref.watch(v3ComingUpSummaryProvider);
-    final history = ref.watch(v3SavingHistoryGroupsProvider);
+    final comingUp = ref.watch(v3ViewComingUpSummaryProvider);
+    final history = ref.watch(v3ViewSavingHistoryGroupsProvider);
 
-    final isDayOne = goals.isEmpty && !portfolio.hasData && sips.isEmpty;
+    final isDayOne = ref.watch(v3ActiveGoalsMathsProvider).isEmpty &&
+        !ref.watch(v3PortfolioSummaryProvider).hasData &&
+        sips.isEmpty;
     final topPad = V3Scaffold.backHeaderTopPaddingFor(hostContext);
 
     if (isDayOne) {
@@ -569,11 +588,11 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         V3SavedTogetherSection(
           key: V3SavingsPage.savedTogetherKey,
           portfolio: portfolio,
-          savedFromPay: ref.watch(v3CurrentMonthSavedFromPayProvider),
+          savedFromPay: ref.watch(v3ViewCurrentMonthSavedFromPayProvider),
         ),
         gapAfter: V3Space.lg,
       );
-      if (ref.watch(activeHomeHasPartnerProvider)) {
+      if (hasPartner) {
         addBox(
           4.0,
           V3WhoPutItInSection(
@@ -598,7 +617,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         2.0,
         V3SavedFromPaySection(
           key: V3SavingsPage.savedFromPayKey,
-          summary: ref.watch(v3CurrentMonthSavedFromPayProvider),
+          summary: ref.watch(v3ViewCurrentMonthSavedFromPayProvider),
         ),
         gapAfter: V3Space.lg,
       );
@@ -608,11 +627,13 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
           V3WorthNowCard(
             key: V3SavingsPage.worthCardKey,
             portfolio: portfolio,
-            projection: ref.watch(v3SavingsProjectionProvider),
+            projection: ref.watch(v3ViewSavingsProjectionProvider),
             onOpenValues: () => _openUpdateValues(hostContext),
           ),
         );
       }
+      // The emergency fund stays the household's: its goal is shared and its
+      // actions change it (V3.15e).
       final ef = ref.watch(v3EmergencyFundSummaryProvider);
       if (ef != null) {
         addBox(
@@ -733,13 +754,24 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
           title: 'Savings',
           onBack: () => v3BackOrMoney(hostContext),
           backButtonKey: V3SavingsPage.backButtonKey,
-          subtitle: goalCount == 0
-              ? null
-              : '$goalCount ${goalCount == 1 ? 'goal' : 'goals'}',
-          trailing: V3HeaderIconButton.add(
-            key: V3SavingsPage.headerAddButtonKey,
-            semanticLabel: 'Add a saving',
-            onTap: () => _openAddSaving(hostContext),
+          // V3.15e: "Saba's share · 2 goals" names a person's view.
+          subtitle: () {
+            final count = goalCount == 0
+                ? null
+                : '$goalCount ${goalCount == 1 ? 'goal' : 'goals'}';
+            return scope.sub(count) ?? count;
+          }(),
+          subtitleKey: V3SavingsPage.subtitleKey,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasPartner) const V3ViewPill(),
+              V3HeaderIconButton.add(
+                key: V3SavingsPage.headerAddButtonKey,
+                semanticLabel: 'Add a saving',
+                onTap: () => _openAddSaving(hostContext),
+              ),
+            ],
           ),
         ),
       ),

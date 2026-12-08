@@ -11,6 +11,9 @@ import '../income/income_data.dart';
 import '../reports/report_data.dart' show v3ExtraAllocatedForMonthProvider;
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
+import '../savings/saving_providers.dart';
+import '../savings/saving_models.dart' show V3SavingsMoneySource;
+import '../savings/saving_view.dart';
 import '../view/v3_view_scope.dart';
 import 'money_maths.dart';
 import 'money_providers.dart';
@@ -48,18 +51,22 @@ final v3ViewLoansForMonthProvider =
   ).loansForMonth(month: month, now: ref.watch(homeClockNowProvider));
 });
 
-/// Savings for [month] in the view. Savings are joint until each goal and
-/// holding says who put in what (`V3.15e`, `V3.15h`), so a person's view
-/// counts half.
+/// Savings for [month] in the view: that person's put-ins and SIPs and their
+/// half of the joint ones, as Savings counts them (`V3.15e`).
 final v3ViewSavingsForMonthProvider =
     Provider.family<MoneySavingsSnapshot, String>((ref, month) {
   final scope = ref.watch(v3ViewScopeProvider);
   final all = ref.watch(v3MoneySavingsForMonthProvider(month));
   if (scope.isTogether || !all.hasData) return all;
-  return MoneySavingsSnapshot(
-    savedThisMonth: scope.half(all.savedThisMonth),
-    savedSoFar: scope.half(all.savedSoFar),
-  );
+  final rows = ref.watch(v3ViewSavingRowsProvider);
+  return V3SavingsMoneySource(
+    sips: rows.sips,
+    payments: ref.watch(v3FilteredCommitmentPaymentsProvider),
+    goals: rows.goals,
+    kindRows: ref.watch(v3FilteredSavingKindRowsProvider),
+    entries: rows.entries,
+    values: rows.values,
+  ).savingsForMonth(month: month, now: ref.watch(homeClockNowProvider));
 });
 
 /// The incomes the view shows: that person's only.

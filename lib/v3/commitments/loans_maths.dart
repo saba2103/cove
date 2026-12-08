@@ -13,6 +13,7 @@ import '../theme/v3_tokens.dart';
 import 'commitment_backfill.dart';
 import 'commitment_data.dart';
 import 'commitment_due_maths.dart';
+import 'view_share.dart';
 
 /// Formats a canonical `'YYYY-MM'` month key as `'Aug ’29'` (`486:16857`).
 String formatShortLoanMonthYear(String monthKey) {
@@ -298,6 +299,10 @@ class LoanSummaryItem {
   /// Next unpaid due date (`null` when finished/closed).
   final DateTime? nextDueDate;
 
+  /// The whole instalment when the money figures are one person's part of a
+  /// joint loan (`V3.15e`: "Home loan · Half of ₹9,000"); null otherwise.
+  final double? fullInstallmentAmount;
+
   const LoanSummaryItem({
     required this.subscription,
     required this.loanType,
@@ -322,7 +327,59 @@ class LoanSummaryItem {
     required this.isClosed,
     required this.closedHow,
     required this.nextDueDate,
+    this.fullInstallmentAmount,
   });
+
+  /// This loan as one view counts it (`V3.15e`): [part] gives that view's
+  /// share of an amount, so the money figures are its part; null when the
+  /// view does not show the loan. The schedule (months, EMIs left) is the
+  /// loan's own.
+  LoanSummaryItem? inView(V3CommitmentShare part) {
+    final emi = part(subscription, installmentAmount);
+    if (!emi.shows) return null;
+    if (!emi.isPart) return this;
+    double p(double v) => part(subscription, v).amount;
+    return LoanSummaryItem(
+      subscription: subscription,
+      loanType: loanType,
+      markedHow: markedHow,
+      whoPays: whoPays,
+      lender: lender,
+      dueDay: dueDay,
+      cycleMonths: cycleMonths,
+      firstEmiMonth: firstEmiMonth,
+      endMonth: endMonth,
+      loanFreeMonth: loanFreeMonth,
+      totalInstallments: totalInstallments,
+      paidInstallments: paidInstallments,
+      leftInstallments: leftInstallments,
+      installmentAmount: emi.amount,
+      monthlyEmi: p(monthlyEmi),
+      leftToPay: p(leftToPay),
+      paidSoFar: p(paidSoFar),
+      totalPayable: p(totalPayable),
+      effectiveInterestRate: effectiveInterestRate,
+      isNoCost: isNoCost,
+      isClosed: isClosed,
+      closedHow: closedHow,
+      nextDueDate: nextDueDate,
+      fullInstallmentAmount: installmentAmount,
+    );
+  }
+
+  /// A joint loan in a person's view says its part (`V3.15e`, change log 16):
+  /// "Half of ₹9,000", or "60% of ₹9,000" for a legacy custom split. Null when
+  /// the row is the whole loan.
+  String? get viewPartLabel {
+    final full = fullInstallmentAmount;
+    if (full == null) return null;
+    final fullPaise = moneyAmountInPaise(full);
+    if (fullPaise <= 0) return null;
+    final partPaise = moneyAmountInPaise(installmentAmount);
+    final isHalf = (partPaise * 2 - fullPaise).abs() <= 1;
+    final part = isHalf ? 'Half' : '${(partPaise * 100 / fullPaise).round()}%';
+    return '$part of ₹${formatCoveAmount(full)}';
+  }
 
   bool get isRunning => !isClosed && leftInstallments > 0;
   bool get hasInterestRate => effectiveInterestRate != null;
@@ -377,7 +434,8 @@ class LoanSummaryItem {
           isNoCost == other.isNoCost &&
           isClosed == other.isClosed &&
           closedHow == other.closedHow &&
-          nextDueDate == other.nextDueDate;
+          nextDueDate == other.nextDueDate &&
+          fullInstallmentAmount == other.fullInstallmentAmount;
 
   @override
   int get hashCode => Object.hash(
@@ -1961,6 +2019,7 @@ LoansOverviewSummary computeLoansOverview({
   CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
   Duration? timeZoneOffset,
   String? homeCreatorId,
+  V3CommitmentShare? share,
 }) {
   final today = resolveCommitmentToday(now, timeZoneOffset: timeZoneOffset);
   final todayMonth = formatCommitmentMonthKey(today);
@@ -1974,14 +2033,25 @@ LoansOverviewSummary computeLoansOverview({
   final running = <LoanSummaryItem>[];
   final closed = <LoanSummaryItem>[];
 
+  // "Share of your pay" stays the household's in a person's view (`V3.15e`;
+  // `V3.15g` replaces the block).
+  var householdMonthlyPaise = 0;
+
   for (final sub in subList) {
-    final item = computeLoanSummaryItem(
+    final whole = computeLoanSummaryItem(
       subscription: sub,
       payments: payList,
       now: now,
       timeZoneOffset: timeZoneOffset,
       homeCreatorId: homeCreatorId,
     );
+    if (whole == null) continue;
+    if (whole.isRunning) {
+      householdMonthlyPaise += moneyAmountInPaise(whole.monthlyEmi);
+    }
+    // A person's view (`V3.15e`): their loans and their part of the joint
+    // ones, so loan-free is that person's own date.
+    final item = share == null ? whole : whole.inView(share);
     if (item == null) continue;
     if (item.isRunning) {
       running.add(item);
@@ -2024,7 +2094,7 @@ LoansOverviewSummary computeLoansOverview({
       : 0;
 
   final shareOfPay = computeLoanShareOfPay(
-    monthlyEmis: paiseToRupees(monthlyPaise),
+    monthlyEmis: paiseToRupees(share == null ? monthlyPaise : householdMonthlyPaise),
     regularPay: regularPay,
   );
   final curve = computeLoanPayoffCurve(

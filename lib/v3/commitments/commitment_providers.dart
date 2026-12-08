@@ -501,6 +501,54 @@ final v3LoanPlanComparisonProvider = Provider<LoanPlanComparison>((ref) {
   return ref.watch(v3LoansOverviewProvider.select((o) => o.plan));
 });
 
+/// [v3LoansBaseOverviewProvider] in the tab's view (`V3.15e`, change log 16):
+/// a person's loans and their part of the joint ones, so Left to pay, the
+/// lists, the charts and loan-free are that person's. The household one in
+/// Together. Loans and All loans read this; Home, Close early and the sheets
+/// keep the household one.
+final v3ViewLoansBaseOverviewProvider = Provider<LoansOverviewSummary>((ref) {
+  final scope = ref.watch(v3ViewScopeProvider);
+  if (scope.isTogether) return ref.watch(v3LoansBaseOverviewProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final partnerLabel = header.partner?.name.trim().isNotEmpty == true
+      ? header.partner!.name.trim()
+      : 'Ancy';
+  return computeLoansOverview(
+    subscriptions: ref.watch(v3FilteredSubscriptionsProvider),
+    payments: ref.watch(v3FilteredCommitmentPaymentsProvider),
+    now: ref.watch(homeClockNowProvider),
+    regularPay: ref.watch(
+      v3CurrentMonthIncomeFiguresProvider.select((f) => f.regularPay),
+    ),
+    viewerLabel: 'You',
+    partnerLabel: partnerLabel,
+    viewerRole: ref.watch(v3ViewerCommitmentRoleProvider),
+    timeZoneOffset: ref.watch(homeTimeZoneOffsetProvider),
+    homeCreatorId: ref.watch(v3SafeActiveHomeCreatorIdProvider),
+    share: scope.commitment,
+  );
+});
+
+/// [v3LoansOverviewProvider] in the tab's view. The sort, the folded groups,
+/// the plan and the extra chip do not depend on the view, so they hold when it
+/// changes (`V3.15e` item 4).
+final v3ViewLoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
+  if (ref.watch(v3ViewScopeProvider).isTogether) {
+    return ref.watch(v3LoansOverviewProvider);
+  }
+  return ref.watch(v3ViewLoansBaseOverviewProvider).withSortAndPlan(
+        sortMode: ref.watch(v3SelectedLoanSortProvider),
+        planStrategy: ref.watch(v3SelectedLoanPlanStrategyProvider),
+        selectedExtra: ref.watch(v3SelectedLoanExtraChipProvider).toDouble(),
+        rolledClosedEmi: ref.watch(v3LoanPlanRolledClosedEmiProvider),
+      );
+});
+
+/// [v3LoanPlanComparisonProvider] in the tab's view.
+final v3ViewLoanPlanComparisonProvider = Provider<LoanPlanComparison>((ref) {
+  return ref.watch(v3ViewLoansOverviewProvider.select((o) => o.plan));
+});
+
 /// Picked loan IDs on the Close early flow (`V3.4b` item 6 & `V3.4j`).
 class V3CloseEarlyPickedIdsNotifier extends Notifier<Set<String>> {
   @override
