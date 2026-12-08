@@ -27,7 +27,7 @@ import 'package:cove/v3/documents/documents_providers.dart';
 import 'package:cove/v3/documents/paper_crypto.dart';
 import 'package:cove/v3/documents/paper_lock.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
+import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/home_photo_image.dart';
 import 'package:cove/v3/home/home_photo_store.dart';
@@ -55,6 +55,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../drift/generated/schema.dart';
 import '../golden/golden_harness.dart' show loadV3GoldenAssets;
 import 'v3_phase10_release_data_test.dart' show seedV21Phone;
+import 'paper_sheet_harness.dart';
 
 const String _home = 'home_1';
 const String _saba = 'user_saba';
@@ -422,9 +423,9 @@ void main() {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: CoveTheme.lightTheme,
-        home: const V3ToastHost(
+        home: V3ToastHost(
           autoDismiss: false,
-          child: V3PaperPage(paperId: 'paper_2', hasBottomNav: false),
+          child: paperSheetPreview('paper_2'),
         ),
       ),
     ));
@@ -438,11 +439,11 @@ void main() {
     if (find.byKey(V3DocumentsLockGate.unlockKey).evaluate().isNotEmpty) {
       await tester.tap(find.byKey(V3DocumentsLockGate.unlockKey));
     }
-    for (var i = 0; i < 60 && find.byKey(V3PaperPage.pageKey).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 60 && find.byKey(V3PaperView.pageKey).evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 1));
     }
-    expect(find.byKey(V3PaperPage.pageKey), findsOneWidget,
+    expect(find.byKey(V3PaperView.pageKey), findsOneWidget,
         reason: [for (final t in tester.widgetList<Text>(find.byType(Text))) t.data].join(' | '));
     expect(calls, [true]);
     expect(V3SecureScreen.instance.isSecure, isTrue);
@@ -462,7 +463,7 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(Image), findsWidgets);
-    expect(find.byKey(V3PaperPage.photoPreviewKey), findsOneWidget);
+    expect(find.byKey(V3PaperView.photoPreviewKey), findsOneWidget);
 
     // Leaving clears it.
     await tester.pumpWidget(const SizedBox());

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -11,11 +12,13 @@ import '../home/home_headline.dart' show HomeNowWidgetRef;
 import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../widgets/v3_secure_screen.dart';
 import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
 import 'paper_file_store.dart';
 import 'paper_media.dart';
+import 'paper_reminders.dart' show paperRemindDays;
 import 'papers_repository.dart';
 import 'v3_documents_common.dart';
 
@@ -32,6 +35,11 @@ const String kPaperNoKeyLine = 'This phone cannot lock papers yet. Try again onc
 ///
 /// With [renewPaperId] it is "Add the new policy": the pages and the date
 /// become the paper's current version and the old one moves to History.
+///
+/// With [editPaperId] and [form] it is **Edit paper** inside the paper's item
+/// sheet (`V3.14f`, Figma `692:46366`): the same form filled in, the
+/// sheet's Cancel · Edit paper · Save bar instead of its own title and Save,
+/// and "Delete this paper" at the end (34; no Undo, V3.14b).
 class V3AddPaperSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_add_paper_sheet');
   static const ValueKey<String> photoKey = ValueKey('v3_add_paper_photo');
@@ -45,9 +53,23 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
   static ValueKey<String> folderKey(String id) => ValueKey('v3_add_paper_folder_$id');
   static ValueKey<String> pageKey(int i) => ValueKey('v3_add_paper_page_$i');
   static ValueKey<String> removePageKey(int i) => ValueKey('v3_add_paper_remove_$i');
+  static const ValueKey<String> editSubtitleKey = ValueKey('v3_edit_paper_subtitle');
+  static const ValueKey<String> insurerKey = ValueKey('v3_edit_paper_insurer');
+  static const ValueKey<String> policyKey = ValueKey('v3_edit_paper_policy');
+  static const ValueKey<String> coversKey = ValueKey('v3_edit_paper_covers');
+  static const ValueKey<String> remindKey = ValueKey('v3_edit_paper_remind');
+
+  /// "Delete this paper" (the key the paper page used).
+  static const ValueKey<String> deleteKey = ValueKey('v3_paper_delete');
 
   final String? initialFolderId;
   final String? renewPaperId;
+
+  /// The paper Edit paper changes (with [form]).
+  final String? editPaperId;
+
+  /// The item sheet's form hooks when this is Edit paper.
+  final V3ItemForm? form;
   final V3ToastHostState? toastHost;
 
   /// Called with the saved paper's id.
@@ -62,6 +84,8 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
     super.key,
     this.initialFolderId,
     this.renewPaperId,
+    this.editPaperId,
+    this.form,
     this.toastHost,
     this.onSaved,
     this.initialName = '',
@@ -104,14 +128,144 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
   final GlobalKey<V3DiscardGuardState> _guard = GlobalKey<V3DiscardGuardState>();
 
   bool get _renew => widget.renewPaperId != null;
+  bool get _edit => widget.editPaperId != null;
+
+  // --- Edit paper -----------------------------------------------------------
+  final TextEditingController _insurer = TextEditingController();
+  final TextEditingController _policy = TextEditingController();
+  final TextEditingController _covers = TextEditingController();
+  LocalPaper? _was;
+  List<int> _remind = const [];
 
   @override
   void dispose() {
     _name.dispose();
+    _insurer.dispose();
+    _policy.dispose();
+    _covers.dispose();
     super.dispose();
   }
 
-  V3ToastHostState? get _host => widget.toastHost ?? V3ToastHost.maybeOf(context);
+  /// Fills the form from [p] once (Edit paper).
+  void _load(LocalPaper p) {
+    _was = p;
+    final details = decodePaperDetails(p.detailsJson);
+    _name.text = p.name;
+    _folderId = p.folderId;
+    _endsOn = parsePaperDate(p.endsOn);
+    _both = p.visibility == 'both';
+    _insurer.text = (details[PaperDetailKeys.insurer] as String?) ?? '';
+    _policy.text = (details[PaperDetailKeys.policyLast4] as String?) ?? '';
+    _covers.text = (details[PaperDetailKeys.covers] as String?) ?? '';
+    _remind = paperRemindDays(p);
+  }
+
+  String? get _endsKey => _endsOn == null ? null : paperDateKey(_endsOn!);
+
+  bool _editChanged() {
+    final p = _was;
+    if (p == null) return false;
+    final details = decodePaperDetails(p.detailsJson);
+    String d(String k) => (details[k] as String?) ?? '';
+    return _pages.isNotEmpty ||
+        _name.text.trim() != p.name ||
+        _folderId != p.folderId ||
+        _endsKey != p.endsOn ||
+        _both != (p.visibility == 'both') ||
+        _insurer.text.trim() != d(PaperDetailKeys.insurer) ||
+        _policy.text.trim() != d(PaperDetailKeys.policyLast4) ||
+        _covers.text.trim() != d(PaperDetailKeys.covers) ||
+        _remind.join(',') != paperRemindDays(p).join(',');
+  }
+
+  bool get _editValid {
+    final policy = _policy.text.trim();
+    return _name.text.trim().isNotEmpty && (policy.isEmpty || PaperLastFour.isValid(policy));
+  }
+
+  Future<void> _saveEdit() async {
+    final p = _was;
+    final form = widget.form;
+    if (p == null || form == null || _saving || !_editValid) return;
+    _saving = true;
+    final repo = ref.read(v3PapersRepositoryProvider);
+    final viewer = ref.read(v3PaperViewerIdProvider);
+    try {
+      // PROPOSED (V3.14f): a picked file swaps the current one as a new
+      // version; the old pages move to History, so nothing is lost.
+      if (_pages.isNotEmpty) {
+        await repo.addNewVersion(
+          p.id,
+          endsOn: _endsKey,
+          uploads: [for (final pg in _pages) PaperUpload(pg.bytes, photo: pg.photo)],
+        );
+      }
+      final details = {
+        ...decodePaperDetails(p.detailsJson),
+        PaperDetailKeys.insurer: _insurer.text.trim(),
+        PaperDetailKeys.policyLast4: _policy.text.trim(),
+        PaperDetailKeys.covers: _covers.text.trim(),
+      }..removeWhere((_, v) => v is String && v.isEmpty);
+      final endsKey = _endsKey;
+      await repo.editPaper(
+        p.id,
+        name: _name.text.trim(),
+        endsOn: () => endsKey,
+        remindDays: _remind,
+        details: details,
+      );
+      final folderId = _folderId;
+      if (folderId != null && folderId != p.folderId) await repo.movePaper(p.id, folderId);
+      final visibility = _both ? 'both' : 'justOwner';
+      if (p.ownerMemberId == viewer && visibility != p.visibility) {
+        await repo.setVisibility(p.id, visibility, viewerId: viewer);
+      }
+      if (!mounted) return;
+      final host = form.toastHost;
+      form.saved();
+      host?.show(const CoveToastEntry(message: 'Saved changes'));
+    } on PaperFileRefusedException catch (e) {
+      _toast(e.message);
+    } on PaperKeyMissingException {
+      _toast(kPaperNoKeyLine);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _deleteEdit({required int pages, required int earlier}) async {
+    final p = _was;
+    final form = widget.form;
+    if (p == null || form == null) return;
+    final ok = await V3DeletePaperSheet.show(
+      context,
+      name: p.name,
+      // Change 49's line for a shared paper; a "just me" paper keeps the
+      // line that says what goes from this phone.
+      body: p.visibility == 'both'
+          ? V3DeletePaperSheet.sharedLine
+          : paperDeleteBody(pages: pages, earlier: earlier, shared: false),
+    );
+    if (!ok || !mounted) return;
+    final host = form.pageToastHost;
+    await ref.read(v3PapersRepositoryProvider).deletePaper(p.id);
+    form.closeSheet();
+    // No Undo: the file goes too (V3.14b).
+    host?.show(CoveToastEntry(message: '${p.name} deleted'));
+  }
+
+  Future<void> _pickRemind() async {
+    final i = await V3PaperChoiceSheet.show(
+      context,
+      title: 'Remind me',
+      options: [for (final c in kPaperRemindChoices) c.$2],
+      selected: kPaperRemindChoices.indexWhere((c) => c.$2 == paperRemindLabel(_remind)),
+    );
+    if (i == null || !mounted) return;
+    setState(() => _remind = kPaperRemindChoices[i].$1);
+  }
+
+  V3ToastHostState? get _host => widget.form?.toastHost ?? widget.toastHost ?? V3ToastHost.maybeOf(context);
 
   void _toast(String message) => _host?.show(CoveToastEntry(message: message));
 
@@ -152,7 +306,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
     final today = ref.homeNow();
     final res = await V3SavingDatePickerSheet.show(
       context: context,
-      title: 'Runs out on',
+      title: _edit ? _dateLabel : 'Runs out on',
       initialDate: _endsOn ?? today,
       today: today,
       allowClear: true,
@@ -208,11 +362,18 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
     }
   }
 
+  String get _dateLabel => _was?.kind == 'renews' ? 'Renews on' : 'Ends on';
+
   static String _pageKind(PaperPick p) =>
       !p.photo && sniffPaperMime(p.bytes) == PaperFileLimits.pdf ? 'PDF' : 'Photo';
 
   @override
   Widget build(BuildContext context) {
+    if (_edit && _was == null) {
+      final paper = ref.watch(v3PaperByIdProvider(widget.editPaperId!)).value;
+      if (paper == null) return const SizedBox.shrink();
+      _load(paper);
+    }
     final folders = ref.watch(v3DocFoldersProvider).value ?? const <LocalDocFolder>[];
     bool has(String? id) => id != null && folders.any((f) => f.id == id);
     final folderId = has(_folderId)
@@ -291,47 +452,68 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       ],
     );
 
-    final nameField = Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: V3Colors.ink, width: V3Size.hairline)),
-      ),
-      padding: const EdgeInsets.only(bottom: V3Space.sm),
-      child: Row(
-        children: [
-          Expanded(
-            // 20 tall in the frame; the ring makes the target 48 (V3.8l).
-            child: V3MinTapArea(
-              // Named by its NAME caps label (V3.8l).
-              child: Semantics(
-                label: 'Name',
-                child: TextField(
-                  key: V3AddPaperSheet.nameKey,
-                  controller: _name,
-                  onChanged: (_) => setState(() => _nameTyped = true),
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.done,
-                  cursorColor: V3Colors.burnt,
-                  cursorWidth: V3Size.iconStroke,
-                  minLines: 1,
-                  maxLines: null,
-                  style: V3Text.planTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
-                  decoration: InputDecoration(
-                    isCollapsed: true,
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    hintText: 'Car insurance, 2027',
-                    hintStyle: V3Text.planTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.midText),
+    // The underlined field of 692:46366: the words over an ink line, the
+    // pencil at the right.
+    Widget underline({
+      required Key key,
+      required TextEditingController controller,
+      required String semantics,
+      String? hint,
+      List<TextInputFormatter>? formatters,
+      TextInputType? keyboard,
+      ValueChanged<String>? onChanged,
+    }) =>
+        Container(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: V3Colors.ink, width: V3Size.hairline)),
+          ),
+          padding: const EdgeInsets.only(bottom: V3Space.sm),
+          child: Row(
+            children: [
+              Expanded(
+                // 20 tall in the frame; the ring makes the target 48 (V3.8l).
+                child: V3MinTapArea(
+                  // Named by its caps label (V3.8l).
+                  child: Semantics(
+                    label: semantics,
+                    child: TextField(
+                      key: key,
+                      controller: controller,
+                      onChanged: onChanged ?? (_) => setState(() {}),
+                      inputFormatters: formatters,
+                      keyboardType: keyboard,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.done,
+                      cursorColor: V3Colors.burnt,
+                      cursorWidth: V3Size.iconStroke,
+                      minLines: 1,
+                      maxLines: keyboard == null ? null : 1,
+                      style: V3Text.planTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: hint,
+                        hintStyle: V3Text.planTitle.copyWith(fontWeight: FontWeight.w500, color: V3Colors.midText),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(width: V3Space.sm),
+              V3Icons.of(V3IconKey.edit, size: V3Size.addHeaderChevron, color: V3Colors.ink, excludeFromSemantics: true),
+            ],
           ),
-          const SizedBox(width: V3Space.sm),
-          V3Icons.of(V3IconKey.edit, size: V3Size.addHeaderChevron, color: V3Colors.ink, excludeFromSemantics: true),
-        ],
-      ),
+        );
+
+    final nameField = underline(
+      key: V3AddPaperSheet.nameKey,
+      controller: _name,
+      semantics: 'Name',
+      hint: 'Car insurance, 2027',
+      onChanged: (_) => setState(() => _nameTyped = true),
     );
 
     final folderChips = SingleChildScrollView(
@@ -353,11 +535,12 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
     );
 
     final ends = _endsOn;
+    final dateLabel = _edit ? _dateLabel : 'Runs out on';
     final runsOut = V3Row(
       key: V3AddPaperSheet.runsOutKey,
-      title: 'Runs out on',
-      titleWidget: Text('Runs out on', style: V3Text.secondary.copyWith(color: V3Colors.ink)),
-      semanticLabel: ends == null ? 'Runs out on, add a date' : 'Runs out on ${paperFullDate(ends)}',
+      title: dateLabel,
+      titleWidget: Text(dateLabel, style: V3Text.secondary.copyWith(color: V3Colors.ink)),
+      semanticLabel: ends == null ? '$dateLabel, add a date' : '$dateLabel ${paperFullDate(ends)}',
       excludeSemanticsWhenLabeled: true,
       trailing: V3PaperValue(value: ends == null ? null : paperFullDate(ends)),
       onTap: () => unawaited(_pickDate()),
@@ -399,6 +582,20 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
         ),
       ],
     );
+
+    if (_edit) {
+      return _buildEdit(
+        label: label,
+        underline: underline,
+        tiles: tiles,
+        pages: pages,
+        nameField: nameField,
+        folderChips: folderChips,
+        runsOut: runsOut,
+        who: who,
+        folderId: folderId,
+      );
+    }
 
     final form = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,6 +643,117 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       ),
     );
   }
+
+  /// Edit paper (692:46366): "Swap the file, or change the details.", the
+  /// two tiles, NAME, FOLDER, the insurer and policy number for insurance,
+  /// the date, Remind me, WHO SEES IT for the owner, then Delete this paper.
+  Widget _buildEdit({
+    required Widget Function(String) label,
+    required Widget Function({
+      required Key key,
+      required TextEditingController controller,
+      required String semantics,
+      String? hint,
+      List<TextInputFormatter>? formatters,
+      TextInputType? keyboard,
+      ValueChanged<String>? onChanged,
+    }) underline,
+    required Widget tiles,
+    required Widget pages,
+    required Widget nameField,
+    required Widget folderChips,
+    required Widget runsOut,
+    required Widget who,
+    required String? folderId,
+  }) {
+    final p = _was!;
+    final form = widget.form;
+    final viewer = ref.watch(v3PaperViewerIdProvider);
+    final mine = p.ownerMemberId == viewer;
+    final versions = ref.watch(v3PaperVersionsProvider(p.id)).value ?? const <LocalPaperVersion>[];
+    final current = versions.where((v) => v.isCurrent).firstOrNull;
+    final earlier = versions.where((v) => !v.isCurrent).length;
+    final files = current == null
+        ? const <LocalPaperFile>[]
+        : ref.watch(v3PaperVersionFilesProvider(current.id)).value ?? const <LocalPaperFile>[];
+    final insurance = (folderId ?? '').endsWith(':insurance');
+    if (form != null) {
+      form.isChanged = _editChanged;
+      form.setSave(_editValid ? () => unawaited(_saveEdit()) : null);
+    }
+
+    final remind = V3Row(
+      key: V3AddPaperSheet.remindKey,
+      title: 'Remind me',
+      titleWidget: Text('Remind me', style: V3Text.secondary.copyWith(color: V3Colors.ink)),
+      semanticLabel: 'Remind me, ${paperRemindLabel(_remind)}',
+      excludeSemanticsWhenLabeled: true,
+      trailing: V3PaperValue(value: paperRemindLabel(_remind)),
+      onTap: () => unawaited(_pickRemind()),
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Swap the file, or change the details.',
+          key: V3AddPaperSheet.editSubtitleKey,
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.md),
+        tiles,
+        if (_pages.isNotEmpty) ...[const SizedBox(height: V3Space.xs), pages],
+        label('NAME'),
+        nameField,
+        label('FOLDER'),
+        folderChips,
+        if (insurance) ...[
+          label('INSURER'),
+          underline(key: V3AddPaperSheet.insurerKey, controller: _insurer, semantics: 'Insurer'),
+          label('POLICY NUMBER'),
+          underline(
+            key: V3AddPaperSheet.policyKey,
+            controller: _policy,
+            semantics: 'Policy number',
+            // NO-FRAME: the hint "Last four digits" (V3.8h).
+            hint: 'Last four digits',
+            formatters: PaperLastFour.inputFormatters,
+            keyboard: TextInputType.number,
+          ),
+        ],
+        // Covers has no field in 692:46366; it stays editable where the
+        // paper has one.
+        if (_covers.text.isNotEmpty || _hasCovers(p)) ...[
+          label('COVERS'),
+          underline(key: V3AddPaperSheet.coversKey, controller: _covers, semantics: 'Covers'),
+        ],
+        const SizedBox(height: V3Space.sm),
+        runsOut,
+        remind,
+        if (mine) ...[label('WHO SEES IT'), who],
+        const SizedBox(height: V3Space.md),
+        V3DeleteLink(
+          buttonKey: V3AddPaperSheet.deleteKey,
+          label: 'Delete this paper',
+          onPressed: () => unawaited(
+            _deleteEdit(pages: mine ? files.length : 0, earlier: mine ? earlier : 0),
+          ),
+        ),
+        const SizedBox(height: V3Space.pageMargin),
+      ],
+    );
+    // V3.11f: no screenshots while a paper is open, in Edit too.
+    return V3SecureScope(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
+        child: V3DocumentsLockGate(compact: true, builder: (_) => body),
+      ),
+    );
+  }
+
+  static bool _hasCovers(LocalPaper p) =>
+      ((decodePaperDetails(p.detailsJson)[PaperDetailKeys.covers] as String?) ?? '').isNotEmpty;
 }
 
 /// "Take a photo" / "Pick a file" (486:33795): a white tile, the icon over the

@@ -12,7 +12,6 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/profile/v3_categories_page.dart';
@@ -31,6 +30,7 @@ import '../golden/v3_documents_golden_test.dart' show documentsGoldenOverrides;
 import 'v3_phase10_scenarios.dart';
 import '../golden/v3_home_golden_test.dart'
     show buildPopulatedHomeOverrides, createSharedHomePhotoFixture, kHomeEveningClock;
+import '../v3/paper_sheet_harness.dart';
 
 final Map<String, Object> _summary = <String, Object>{
   'platform': 'macos_desktop_darwin_arm64_flutter_test_debug',
@@ -163,7 +163,7 @@ void main() {
     await _bench(
       tester,
       'paper_10_pages',
-      const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false),
+      paperSheetPreview('paper_car_insurance'),
       documentsGoldenOverrides(v3PaperWithTenPages(), filesMime: 'image/png'),
       Clock.fixed(V3MoreFixture.now),
       shows: find.bySemanticsLabel(RegExp('page 1 of 10')),

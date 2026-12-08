@@ -21,7 +21,7 @@ import 'papers_repository.dart';
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
 import 'v3_folder_page.dart';
-import 'v3_paper_page.dart';
+import 'v3_paper_item_sheet.dart';
 
 /// "Other papers": shared papers whose folder this phone does not have (a
 /// folder the other phone added). NO-FRAME; flagged in the report.
@@ -122,7 +122,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
       );
 
   void _openPaper(BuildContext context, String paperId) => unawaited(
-        V3PaperPage.push(context, paperId: paperId, hasBottomNav: widget.hasBottomNav, onSelectNavPlace: widget.onSelectNavPlace),
+        V3PaperItem.open(context, paperId),
       );
 
   Widget _buildPage(BuildContext context, Widget? bottomBar) {

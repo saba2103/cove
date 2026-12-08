@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../sync/db/app_database.dart';
+import '../../../sync/pending_delete_service.dart';
 import '../../add/v3_add_sheet_frame.dart';
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
@@ -50,6 +51,9 @@ class V3RoutineForm extends ConsumerStatefulWidget {
   static const ValueKey<String> stopKey = ValueKey<String>(
     'v3_routine_form_stop',
   );
+  static const ValueKey<String> deleteKey = ValueKey<String>(
+    'v3_routine_form_delete',
+  );
   static ValueKey<String> whoKey(RoutineWho w) =>
       ValueKey<String>('v3_routine_form_who_${w.name}');
   static ValueKey<String> oftenKey(RoutineHowOften o) =>
@@ -66,11 +70,17 @@ class V3RoutineForm extends ConsumerStatefulWidget {
   /// What a new form holds (goldens and tests).
   final RoutineDraft initialDraft;
 
+  /// Set when Edit routine sits inside the routine's item sheet (V3.14f):
+  /// the sheet's bar has Cancel and Save; Stop this routine and Delete this
+  /// routine end the form.
+  final V3ItemForm? form;
+
   const V3RoutineForm({
     super.key,
     this.routineEventId,
     this.toastHost,
     this.initialDraft = const RoutineDraft(),
+    this.form,
   });
 
   static Future<void> show(
@@ -105,6 +115,10 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
   bool _saving = false;
 
   bool get _editing => widget.routineEventId != null;
+  bool get _embedded => widget.form != null;
+
+  V3ToastHostState? get _formToasts =>
+      _toastKey.currentState ?? V3ToastHost.maybeOf(context);
 
   @override
   void initState() {
@@ -215,7 +229,7 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
   Future<void> _save(V3TimePeople people) async {
     final d = _current;
     if (d.name.trim().isEmpty) {
-      showTimeSheetToast(_toastKey.currentState, 'Name the routine first');
+      showTimeSheetToast(_formToasts, 'Name the routine first');
       _nameFocus.requestFocus();
       return;
     }
@@ -240,6 +254,15 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
       if (mounted) setState(() => _saving = false);
       rethrow;
     }
+    final form = widget.form;
+    if (form != null) {
+      // V3.14f: Save lands on the view with "Saved changes" (44).
+      final sheetHost = form.toastHost;
+      if (mounted) unawaited(syncActiveHomeRoutineReminders(ref));
+      form.saved();
+      showTimeSheetToast(sheetHost, 'Saved changes');
+      return;
+    }
     if (mounted) nav.pop();
     showTimeSheetToast(host, routineSavedToast(d.name.trim(), d.who, people));
     if (mounted) unawaited(syncActiveHomeRoutineReminders(ref));
@@ -254,14 +277,49 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
     );
     if (!ok || !mounted) return;
     final writer = ref.read(v3RoutineWriterProvider);
-    final host = widget.toastHost;
-    Navigator.of(context).pop();
+    final form = widget.form;
+    final host = form?.pageToastHost ?? widget.toastHost;
+    if (form != null) {
+      form.closeSheet();
+    } else {
+      Navigator.of(context).pop();
+    }
     await writer.setActive(was, active: false);
     showTimeSheetToast(
       host,
       '${was.title} stopped',
       onUndo: () => unawaited(writer.setActive(was, active: true)),
     );
+  }
+
+  /// Delete this routine (34): asks once (V3.14b's NO-FRAME confirm), then
+  /// hides it at once with Undo in the toast; the delete itself goes when
+  /// the toast does.
+  Future<void> _delete() async {
+    final was = _was;
+    final form = widget.form;
+    if (was == null || form == null) return;
+    final ok = await V3DeleteConfirm.ask(
+      context,
+      kind: V3DeleteKind.routine,
+      name: was.title,
+    );
+    if (!ok || !mounted) return;
+    final pending = ref.read(pendingDeleteServiceProvider);
+    final host = form.pageToastHost;
+    await pending.scheduleDelete(
+      kind: PendingDeleteKind.routineEvent,
+      id: was.id,
+    );
+    form.closeSheet();
+    showTimeSheetToast(
+      host,
+      '${was.title} deleted',
+      onUndo: () => unawaited(
+        pending.undoDelete(kind: PendingDeleteKind.routineEvent, id: was.id),
+      ),
+    );
+    if (mounted) unawaited(syncActiveHomeRoutineReminders(ref));
   }
 
   @override
@@ -271,6 +329,15 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
       final sources = ref.watch(v3TimeSourcesProvider).value;
       if (sources != null) _load(sources, people);
       if (_initial == null) return const SizedBox.shrink();
+    }
+    final form = widget.form;
+    if (form != null) {
+      form.isChanged = () => _dirty;
+      form.setSave(_saving ? null : () => unawaited(_save(people)));
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
+        child: KeyedSubtree(key: V3RoutineForm.formKey, child: _body(people)),
+      );
     }
     // ARTWORK MISSING: 486:31760, the frame's header is an isometric
     // icon (not on the illustration sheet) with a right-hand mono label, so the
@@ -312,10 +379,12 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        V3TimeSheetTitle(
-          _editing ? (_initial?.name ?? '') : 'What needs doing?',
-        ),
-        const SizedBox(height: V3Space.md),
+        if (!_embedded) ...[
+          V3TimeSheetTitle(
+            _editing ? (_initial?.name ?? '') : 'What needs doing?',
+          ),
+          const SizedBox(height: V3Space.md),
+        ],
         V3IncomeUnderlineTextField(
           fieldKey: V3RoutineForm.nameKey,
           capsLabel: 'NAME',
@@ -399,14 +468,29 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
           'Shows on both calendars on the day.',
           style: V3Text.secondary.copyWith(color: V3Colors.graphite),
         ),
-        const SizedBox(height: V3Space.lg),
-        V3Button.primary(
-          key: V3RoutineForm.saveKey,
-          label: _editing ? 'Save changes' : 'Save routine',
-          expand: true,
-          onPressed: _saving ? null : () => unawaited(_save(people)),
-        ),
-        if (_editing) ...[
+        if (_embedded) ...[
+          const SizedBox(height: V3Space.sm),
+          V3ConfirmLink(
+            buttonKey: V3RoutineForm.stopKey,
+            label: 'Stop this routine',
+            onPressed: _saving ? null : () => unawaited(_stop()),
+          ),
+          V3DeleteLink(
+            buttonKey: V3RoutineForm.deleteKey,
+            label: 'Delete this routine',
+            onPressed: _saving ? null : () => unawaited(_delete()),
+          ),
+          const SizedBox(height: V3Space.pageMargin),
+        ] else ...[
+          const SizedBox(height: V3Space.lg),
+          V3Button.primary(
+            key: V3RoutineForm.saveKey,
+            label: _editing ? 'Save changes' : 'Save routine',
+            expand: true,
+            onPressed: _saving ? null : () => unawaited(_save(people)),
+          ),
+        ],
+        if (_editing && !_embedded) ...[
           const SizedBox(height: V3Space.xs),
           // NO-FRAME: "Stop this routine" (prototype `addRoutine`).
           V3Button.quiet(

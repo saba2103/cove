@@ -15,7 +15,6 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:clock/clock.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
@@ -34,6 +33,7 @@ import '../a11y/v3_phase7_a11y_surfaces.dart' show wrapV3Phase7Sheet;
 import '../a11y/v3_phase8_a11y_surfaces.dart';
 import '../golden/v3_mood_golden_test.dart' show moodGoldenOverrides;
 import '../golden/v3_todo_page_golden_test.dart' show todoGoldenOverrides;
+import 'paper_sheet_harness.dart';
 
 const List<Size> _kWidths = <Size>[
   Size(320, 780),
@@ -566,8 +566,9 @@ void main() {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_paper_car_insurance'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('Back'),
-        _is('Rename Car insurance'),
+        // V3.14f: a tall item sheet; the pencil opens Edit paper.
+        _is('Edit Car insurance'),
+        _is('Close'),
         _is('Car insurance'),
         _starts('Policy PDF, 3 pages · 704\u00A0KB. Tap to open'),
         _is('Renews 22 Nov 2026, in 32 days'),
@@ -576,7 +577,6 @@ void main() {
         _is('Renews on, 22 Nov 2026'),
         _is('Who sees it, Both of you'),
         _is('Add the new policy'),
-        _is('Delete this paper'),
       ]);
       await _pumpSurface(tester, byId('v3_paper_expired'), size: tall);
       expect(_traversal(tester), contains('Ran out 14 Oct 2026, 7 days ago'));
@@ -975,10 +975,7 @@ void main() {
           ),
           (
             'Paper',
-            const V3PaperPage(
-              paperId: 'paper_car_insurance',
-              hasBottomNav: false,
-            ),
+            paperSheetPreview('paper_car_insurance'),
           ),
         ]) {
           await _pumpPage(

@@ -16,17 +16,112 @@ import '../time_page_data.dart';
 import '../time_page_providers.dart';
 import '../routines/v3_routine_form.dart';
 import 'time_sheet_data.dart';
-import 'time_sheet_pickers.dart';
 import 'time_sheet_widgets.dart';
 import 'time_sheet_writer.dart';
 import 'v3_plan_sheet.dart'
     show showTimeSheetToast, timeSheetNow, timeSheetPeople;
 
-/// The routine sheet. From the calendar (Calendar 6, 486:28637) it shows the
+/// The routine as an item sheet (V3.14f, changes 27 and 44; Figma
+/// `692:35715` Calendar 6, `692:39034` Evening walk (yours), `692:42355`
+/// Edit routine). The view is read only; the pencil turns the same sheet into
+/// Edit routine. A routine you can't change (Ancy's) or a stopped one has no
+/// pencil.
+abstract final class V3RoutineItem {
+  static const String editTitle = 'Edit routine';
+
+  static V3ItemPage page(
+    String routineEventId, {
+    String? name,
+    DateTime? day,
+    bool fromList = false,
+    void Function(BuildContext, String)? onHandOver,
+  }) {
+    final n = name?.trim() ?? '';
+    return V3ItemPage(
+      id: 'routine:$routineEventId',
+      name: n.isEmpty ? 'Routine' : n,
+      tall: false,
+      editTitle: editTitle,
+      editKey: V3RoutineSheet.editKey,
+      leading: _V3RoutineLeading(
+        routineEventId: routineEventId,
+        fromList: fromList,
+      ),
+      editGate: (_, pencil) =>
+          _V3RoutineEditGate(routineEventId: routineEventId, child: pencil),
+      view: (_) => V3RoutineSheet(
+        routineEventId: routineEventId,
+        day: day,
+        fromList: fromList,
+        onHandOver: onHandOver,
+      ),
+      edit: (_, form) => V3RoutineForm(
+        key: ValueKey<String>('v3_routine_edit_form_$routineEventId'),
+        routineEventId: routineEventId,
+        toastHost: form.pageToastHost,
+        form: form,
+      ),
+    );
+  }
+}
+
+LocalRoutineEvent? _routineRow(WidgetRef ref, String id) {
+  for (final e
+      in ref.watch(v3TimeSourcesProvider).value?.routineEvents ??
+          const <LocalRoutineEvent>[]) {
+    if (e.id == id) return e;
+  }
+  return null;
+}
+
+/// The pencil only on a routine you can change, while it runs.
+class _V3RoutineEditGate extends ConsumerWidget {
+  final String routineEventId;
+  final Widget child;
+  const _V3RoutineEditGate({required this.routineEventId, required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = _routineRow(ref, routineEventId);
+    if (e == null || !(e.isActive ?? true)) return const SizedBox.shrink();
+    final owner = timeOwnerOf(
+      e.owner ?? kOwnerBoth,
+      ref.watch(v3TimePeopleProvider),
+    );
+    if (!canChange(owner)) return const SizedBox.shrink();
+    return child;
+  }
+}
+
+/// The top row's left: the routine swatch and "ROUTINE" (calendar), or
+/// "ROUTINE · YOURS" (the Routines list).
+class _V3RoutineLeading extends ConsumerWidget {
+  final String routineEventId;
+  final bool fromList;
+  const _V3RoutineLeading({
+    required this.routineEventId,
+    required this.fromList,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!fromList) return const V3TimeSheetTag(label: 'Routine', routine: true);
+    final e = _routineRow(ref, routineEventId);
+    if (e == null) return const SizedBox.shrink();
+    final people = ref.watch(v3TimePeopleProvider);
+    final owner = timeOwnerOf(e.owner ?? kOwnerBoth, people);
+    return Text(
+      routineOwnerCaps(owner, people).toUpperCase(),
+      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+    );
+  }
+}
+
+/// The routine's read-only view. From the calendar (Calendar 6) it shows the
 /// time, the days, who, the reminder and "Show on calendar", then "Skip
-/// tonight" and "Ask Ancy". From the Routines list (frame 21, 486:31426) it
-/// is the owner variant: whose it is, the days, Remind me, "Done for today",
-/// "Can you take this?" and "Edit routine".
+/// tonight" and "Ask Ancy". From the Routines list (frame 21) it is the
+/// owner variant: whose it is, the days, Remind me, "Done for today" and
+/// "Can you take this?". Edit routine is the pencil.
 class V3RoutineSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_routine_sheet');
   static const ValueKey<String> timeRowKey = ValueKey<String>(
@@ -58,11 +153,6 @@ class V3RoutineSheet extends ConsumerStatefulWidget {
   /// The Routines list variant (frame 21).
   final bool fromList;
 
-  final V3ToastHostState? pageToastHost;
-
-  /// "Edit routine"; the routine form (V3.7i) when null.
-  final void Function(BuildContext context, String routineEventId)? onEdit;
-
   /// "Ask Ancy" / "Can you take this?"; Hand it over (V3.7j) when null.
   final void Function(BuildContext context, String routineEventId)? onHandOver;
 
@@ -71,32 +161,36 @@ class V3RoutineSheet extends ConsumerStatefulWidget {
     required this.routineEventId,
     this.day,
     this.fromList = false,
-    this.pageToastHost,
-    this.onEdit,
     this.onHandOver,
   });
 
+  /// Opens the routine's item sheet over the page [context] is on
+  /// (PROPOSED 1), or in place inside an item sheet.
   static Future<void> show(
     BuildContext context, {
     required String routineEventId,
     DateTime? day,
     bool fromList = false,
     V3ToastHostState? toastHost,
-    void Function(BuildContext, String)? onEdit,
     void Function(BuildContext, String)? onHandOver,
   }) {
-    final host = toastHost ?? V3ToastHost.maybeOf(context);
-    return V3Sheet.show<void>(
-      context: context,
-      barrierLabel: 'Close routine',
-      builder: (_) => V3RoutineSheet(
-        routineEventId: routineEventId,
+    final container = ProviderScope.containerOf(context, listen: false);
+    String? name;
+    for (final e
+        in container.read(v3TimeSourcesProvider).value?.routineEvents ??
+            const <LocalRoutineEvent>[]) {
+      if (e.id == routineEventId) name = e.title;
+    }
+    return V3ItemSheet.open(
+      context,
+      V3RoutineItem.page(
+        routineEventId,
+        name: name,
         day: day,
         fromList: fromList,
-        pageToastHost: host,
-        onEdit: onEdit,
         onHandOver: onHandOver,
       ),
+      pageToastHost: toastHost,
     );
   }
 
@@ -105,9 +199,23 @@ class V3RoutineSheet extends ConsumerStatefulWidget {
 }
 
 class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
-  final GlobalKey<V3ToastHostState> _toastKey = GlobalKey<V3ToastHostState>();
-
   V3TimeSheetWriter get _writer => ref.read(v3TimeSheetWriterProvider);
+
+  V3ItemSheetState? get _sheet => V3ItemSheet.maybeOf(context);
+
+  /// The page's toast host (the toast outlives the sheet).
+  V3ToastHostState? get _pageHost =>
+      _sheet?.widget.pageToastHost ?? V3ToastHost.maybeOf(context);
+
+  /// Closes the sheet after an action (Skip, Done, Hand over).
+  Future<void> _closeSheet() async {
+    final sheet = _sheet;
+    if (sheet != null && sheet.mounted) {
+      await sheet.close();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
 
   Future<void> _save(
     LocalRoutineEvent was,
@@ -117,8 +225,9 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
     String? oldDaysJson,
   }) async {
     await _writer.updateRoutine(next, parent: parent, daysJson: daysJson);
+    if (!mounted) return;
     showTimeSheetToast(
-      _toastKey.currentState,
+      V3ToastHost.maybeOf(context),
       'Saved',
       onUndo: () => unawaited(
         _writer.updateRoutine(was, parent: parent, daysJson: oldDaysJson),
@@ -126,89 +235,13 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
     );
   }
 
-  Future<void> _pickTime(LocalRoutineEvent e, String? note) async {
-    final len = e.endMinutes > e.startMinutes
-        ? e.endMinutes - e.startMinutes
-        : e.endMinutes + 1440 - e.startMinutes;
-    final picked = await showTimeRangePicker(
-      context,
-      start: e.startMinutes,
-      end: e.startMinutes + len,
-      sharedNote: note,
-    );
-    if (picked == null || !mounted) return;
-    if (picked.$1 == e.startMinutes && picked.$2 == e.startMinutes + len) {
-      return;
-    }
-    await _save(
-      e,
-      e.copyWith(startMinutes: picked.$1, endMinutes: picked.$2 % 1440),
-    );
-  }
-
-  Future<void> _pickDays(
-    LocalRoutineEvent e,
-    RoutineInput r,
-    LocalRoutine? parent,
-    String? note,
-  ) async {
-    final was = routineRunDays(r);
-    final picked = await showDaysPicker(context, days: was, sharedNote: note);
-    if (picked == null || !mounted) return;
-    if (picked.join() == was.join()) return;
-    await _save(
-      e,
-      e.copyWith(
-        frequency: Value(routineFrequencyForDays(picked, r.frequency)),
-      ),
-      parent: parent,
-      daysJson: encodeWeekdays(picked),
-      oldDaysJson: parent?.daysJson,
-    );
-  }
-
-  Future<void> _pickWho(
-    LocalRoutineEvent e,
-    V3TimePeople people,
-    String? note,
-  ) async {
-    final current = e.owner ?? kOwnerBoth;
-    final picked = await showChoicePicker<String>(
-      context,
-      title: 'Who',
-      choices: [
-        (people.viewerId, 'You'),
-        if (people.partnerId != null)
-          (people.partnerId!, people.partnerName ?? 'Ancy'),
-        if (people.partnerId != null) (kOwnerBoth, 'Both of you'),
-      ],
-      selected: current,
-      sharedNote: note,
-    );
-    if (picked == null || picked == current || !mounted) return;
-    await _save(e, e.copyWith(owner: Value(picked)));
-  }
-
-  Future<void> _pickReminder(LocalRoutineEvent e, String? note) async {
-    final picked = await showReminderPicker(
-      context,
-      title: widget.fromList ? 'Remind me' : 'Reminder',
-      selected: e.reminderMinutes,
-      sharedNote: note,
-    );
-    if (picked == null || picked.minutes == e.reminderMinutes || !mounted) {
-      return;
-    }
-    await _save(e, e.copyWith(reminderMinutes: Value(picked.minutes)));
-  }
-
   Future<void> _toggleShow(LocalRoutineEvent e) =>
       _save(e, e.copyWith(showOnCalendar: Value(!(e.showOnCalendar ?? true))));
 
   Future<void> _skip(LocalRoutineEvent e, String date, String me) async {
     final writer = _writer;
-    final host = widget.pageToastHost;
-    Navigator.of(context).pop();
+    final host = _pageHost;
+    await _closeSheet();
     await writer.skipRoutine(routineEventId: e.id, date: date, memberId: me);
     showTimeSheetToast(
       host,
@@ -220,8 +253,8 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
 
   Future<void> _done(LocalRoutineEvent e, String date, String me) async {
     final tick = ref.read(v3RoutineTickWriterProvider);
-    final host = widget.pageToastHost;
-    Navigator.of(context).pop();
+    final host = _pageHost;
+    await _closeSheet();
     await tick.tick(routineEventId: e.id, date: date, memberId: me);
     showTimeSheetToast(
       host,
@@ -243,23 +276,14 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
     }
     // Hand it over (V3.7j): the sheet asks for tonight or from now on.
     final nav = Navigator.of(context);
-    final host = widget.pageToastHost;
-    nav.pop();
+    final host = _pageHost;
+    await _closeSheet();
+    if (!nav.mounted) return;
     await V3HandOverSheet.show(
       nav.context,
       routineEventId: e.id,
       day: day,
       toastHost: host,
-    );
-  }
-
-  void _edit(String id) {
-    if (widget.onEdit != null) return widget.onEdit!(context, id);
-    final nav = Navigator.of(context);
-    final host = widget.pageToastHost;
-    nav.pop();
-    unawaited(
-      V3RoutineForm.show(nav.context, routineEventId: id, toastHost: host),
     );
   }
 
@@ -290,14 +314,12 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
 
     final owner = timeOwnerOf(e.owner ?? kOwnerBoth, people);
     final editable = canChange(owner);
-    final shared = owner == V3TimeOwner.both && people.partnerName != null;
-    final note = shared ? '${people.partnerName} will see this change' : null;
     final canAsk = owner == V3TimeOwner.viewer && people.partnerId != null;
 
     VoidCallback? tap(Future<void> Function() f) =>
         editable ? () => unawaited(f()) : null;
 
-    final sheet = widget.fromList
+    return widget.fromList
         ? _listBody(e, r, owner, people, editable, canAsk, date, day, now.zone)
         : _calendarBody(
             e: e,
@@ -307,7 +329,6 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
             people: people,
             editable: editable,
             canAsk: canAsk,
-            note: note,
             tap: tap,
             date: date,
             day: day,
@@ -322,11 +343,6 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
                 : null,
             zone: now.zone,
           );
-    return V3ToastHost(
-      key: _toastKey,
-      aboveNavBar: false,
-      child: Align(alignment: Alignment.bottomCenter, child: sheet),
-    );
   }
 
   Widget _calendarBody({
@@ -337,7 +353,6 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
     required V3TimePeople people,
     required bool editable,
     required bool canAsk,
-    required String? note,
     required VoidCallback? Function(Future<void> Function()) tap,
     required String date,
     required DateTime day,
@@ -346,15 +361,14 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
   }) {
     final takes = routineTakes(r);
     final monthly = r.frequency == RoutineFrequency.monthly;
-    return V3Sheet(
+    // The swatch and ROUTINE sit in the item sheet's top row (44).
+    return Padding(
       key: V3RoutineSheet.sheetKey,
-      onDismiss: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.only(bottom: V3Space.pageMargin),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const V3TimeSheetTag(label: 'Routine', routine: true),
-          const SizedBox(height: V3Space.sm),
           V3TimeSheetTitle(e.title),
           const SizedBox(height: V3Space.xs),
           V3TimeSheetMeta(routineLoadLine(r)),
@@ -364,7 +378,6 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
             label: 'Time',
             value: formatClockRangeFull(r.startMinute, r.startMinute + takes),
             firstRule: true,
-            onTap: tap(() => _pickTime(e, note)),
           ),
           V3TimeDetailRow(
             key: V3RoutineSheet.repeatsRowKey,
@@ -373,7 +386,6 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
                 ? routineFrequencyLabel(r)
                 : weekdayList(routineRunDays(r)),
             trailing: monthly ? null : V3DayCircles(on: routineRunDays(r)),
-            onTap: monthly ? null : tap(() => _pickDays(e, r, parent, note)),
           ),
           V3TimeDetailRow(
             key: V3RoutineSheet.whoRowKey,
@@ -384,13 +396,11 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
               size: V3AvatarSize.s24,
               ringColor: V3Colors.paper,
             ),
-            onTap: tap(() => _pickWho(e, people, note)),
           ),
           V3TimeDetailRow(
             key: V3RoutineSheet.reminderRowKey,
             label: 'Reminder',
             value: formatTimeReminder(e.reminderMinutes),
-            onTap: tap(() => _pickReminder(e, note)),
           ),
           Semantics(
             toggled: e.showOnCalendar ?? true,
@@ -455,18 +465,15 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
   ) {
     final (ownLine, ownSub) = routineOwnerLines(owner, people);
     final monthly = r.frequency == RoutineFrequency.monthly;
-    return V3Sheet(
+    // "ROUTINE · YOURS" sits in the item sheet's top row (44); Edit routine
+    // is the pencil.
+    return Padding(
       key: V3RoutineSheet.sheetKey,
-      onDismiss: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.only(bottom: V3Space.pageMargin),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            routineOwnerCaps(owner, people).toUpperCase(),
-            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xs),
           V3TimeSheetTitle(e.title, compact: true),
           const SizedBox(height: V3Space.xs),
           V3TimeSheetMeta(routineSummaryLine(r)),
@@ -536,15 +543,6 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
                   )
                 : null,
           ),
-          if (editable)
-            V3Button(
-              key: V3RoutineSheet.editKey,
-              label: 'Edit routine',
-              variant: V3ButtonVariant.quiet,
-              foregroundColor: V3Colors.ink,
-              expand: true,
-              onPressed: () => _edit(e.id),
-            ),
         ],
       ),
     );

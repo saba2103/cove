@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../sync/db/app_database.dart';
-import 'habits/v3_habit_page.dart';
+import 'habits/v3_habit_view.dart';
 import 'habits/v3_habits_page.dart';
 import 'routines/v3_routines_page.dart';
 import 'sheets/v3_plan_sheet.dart';
@@ -86,6 +86,6 @@ Future<void> openV3TimeNotification(
         await V3HabitsPage.push(context);
         return;
       }
-      await V3HabitPage.push(context, habitId: habit.id);
+      await V3HabitItem.open(context, habitId: habit.id);
   }
 }

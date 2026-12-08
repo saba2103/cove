@@ -1,16 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/shape/cove_shape.dart';
-import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
+import '../../../sync/db/app_database.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
-import '../calendar/calendar_header.dart' show calendarBottomNav;
 import '../sheets/v3_plan_sheet.dart' show showTimeSheetToast, timeSheetNow;
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
@@ -18,15 +15,96 @@ import 'habit_marks.dart';
 import 'habit_writer.dart';
 import 'habits_data.dart';
 import 'v3_habit_sheets.dart';
-import 'v3_habits_page.dart' show habitHero, openAddHabit;
+import 'v3_habit_form.dart';
+import 'v3_habits_page.dart' show habitHero;
 
-/// One habit up close (`V3.7k`): a day habit (Figma 486:32418, Morning walk)
-/// or a week habit (486:32590, Gym). Shown for [member]; another person's
-/// habit is read only.
-class V3HabitPage extends ConsumerStatefulWidget {
-  static const String routeName = '/v3/time/habit';
+/// The habit as a tall item sheet (V3.14f, changes 27 and 44; Figma
+/// `692:40063` Morning walk, `692:40494` Gym, `692:42410` Edit habit).
+///
+/// Replaces the Habit page (`V3.7k`). A habit opens over the page it was
+/// tapped on (PROPOSED 1); the pencil turns the same sheet into Edit habit.
+/// Another person's habit and a stopped one are read only: no pencil.
+abstract final class V3HabitItem {
+  static const String editTitle = 'Edit habit';
+
+  /// The habit as a tall sheet page, shown for [member] (the viewer when
+  /// null).
+  static V3ItemPage page(String habitId, {String? name, String? member}) {
+    final n = name?.trim() ?? '';
+    return V3ItemPage(
+      id: 'habit:$habitId:${member ?? ''}',
+      name: n.isEmpty ? 'Habit' : n,
+      tall: true,
+      editTitle: editTitle,
+      editKey: V3HabitView.editKey,
+      editGate: (_, pencil) =>
+          _V3HabitEditGate(habitId: habitId, member: member, child: pencil),
+      view: (_) => V3HabitView(habitId: habitId, member: member),
+      edit: (_, form) => V3HabitForm(
+        key: ValueKey<String>('v3_habit_edit_form_$habitId'),
+        habitId: habitId,
+        toastHost: form.pageToastHost,
+        form: form,
+      ),
+    );
+  }
+
+  /// Opens the habit over the page [context] is on (the Habits page, the
+  /// calendar, a notification), or in place inside an item sheet.
+  static Future<void> open(
+    BuildContext context, {
+    required String habitId,
+    String? member,
+    V3ToastHostState? toastHost,
+  }) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    String? name;
+    for (final h
+        in container.read(v3TimeSourcesProvider).value?.habits ??
+            const <LocalHabit>[]) {
+      if (h.id == habitId) name = h.name;
+    }
+    return V3ItemSheet.open(
+      context,
+      page(habitId, name: name, member: member),
+      pageToastHost: toastHost,
+    );
+  }
+}
+
+/// The pencil only on your own habit while it runs.
+class _V3HabitEditGate extends ConsumerWidget {
+  final String habitId;
+  final String? member;
+  final Widget child;
+  const _V3HabitEditGate({
+    required this.habitId,
+    required this.member,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final people = ref.watch(v3TimePeopleProvider);
+    if (member != null && member != people.viewerId) {
+      return const SizedBox.shrink();
+    }
+    LocalHabit? row;
+    for (final h
+        in ref.watch(v3TimeSourcesProvider).value?.habits ??
+            const <LocalHabit>[]) {
+      if (h.id == habitId) row = h;
+    }
+    if (row == null || row.stoppedAt != null) return const SizedBox.shrink();
+    return child;
+  }
+}
+
+/// One habit up close, read only (was the Habit page, `V3.7k`): a day habit
+/// (Morning walk) or a week habit (Gym), shown for [member]; another
+/// person's habit is read only. Pause and Stop stay in the view.
+class V3HabitView extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_habit_page');
-  static const ValueKey<String> backKey = ValueKey<String>('v3_habit_back');
   static const ValueKey<String> editKey = ValueKey<String>('v3_habit_edit');
   static const ValueKey<String> heroKey = ValueKey<String>('v3_habit_hero');
   static const ValueKey<String> withKey = ValueKey<String>('v3_habit_with');
@@ -34,52 +112,20 @@ class V3HabitPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pauseKey = ValueKey<String>('v3_habit_pause');
   static const ValueKey<String> stopKey = ValueKey<String>('v3_habit_stop');
   static const ValueKey<String> pausedKey = ValueKey<String>('v3_habit_paused');
+  static const ValueKey<String> titleKey = ValueKey<String>('v3_habit_title');
   static ValueKey<String> detailKey(String label) =>
       ValueKey<String>('v3_habit_detail_$label');
 
   final String habitId;
   final String? member;
-  final bool hasBottomNav;
 
-  /// Where "Gym stopped" shows once this page has closed (the page it
-  /// was opened from).
-  final V3ToastHostState? toastHost;
-
-  const V3HabitPage({
-    super.key,
-    required this.habitId,
-    this.member,
-    this.hasBottomNav = true,
-    this.toastHost,
-  });
-
-  static Future<void> push(
-    BuildContext context, {
-    required String habitId,
-    String? member,
-    V3ToastHostState? toastHost,
-  }) => Navigator.of(context).push<void>(
-    CupertinoPageRoute<void>(
-      settings: const RouteSettings(name: routeName),
-      builder: (_) => V3HabitPage(
-        habitId: habitId,
-        member: member,
-        toastHost: toastHost ?? V3ToastHost.maybeOf(context),
-      ),
-    ),
-  );
+  const V3HabitView({super.key, required this.habitId, this.member});
 
   @override
-  ConsumerState<V3HabitPage> createState() => _V3HabitPageState();
+  ConsumerState<V3HabitView> createState() => _V3HabitViewState();
 }
 
-class _V3HabitPageState extends ConsumerState<V3HabitPage> {
-  final GlobalKey<V3ToastHostState> _localToastHostKey =
-      GlobalKey<V3ToastHostState>();
-
-  V3ToastHostState? _toastHost(BuildContext context) =>
-      V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
-
+class _V3HabitViewState extends ConsumerState<V3HabitView> {
   Widget _sorted(double order, Widget child) => Semantics(
     sortKey: OrdinalSortKey(order),
     container: true,
@@ -88,7 +134,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
   );
 
   Future<void> _pause(BuildContext context, HabitDetailData d) async {
-    final host = _toastHost(context);
+    final host = V3ToastHost.maybeOf(context);
     final until = await V3HabitPauseSheet.show(context, d.today);
     if (until == null || !mounted) return;
     final writer = ref.read(v3HabitWriterProvider);
@@ -102,8 +148,8 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
   }
 
   Future<void> _stop(BuildContext context, HabitDetailData d) async {
-    final host = widget.toastHost ?? _toastHost(context);
-    final nav = Navigator.of(context);
+    final sheet = V3ItemSheet.maybeOf(context);
+    final host = sheet?.widget.pageToastHost ?? V3ToastHost.maybeOf(context);
     final ok = await V3StopHabitConfirmSheet.show(
       context,
       habitName: d.habit.name,
@@ -113,7 +159,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
     if (!ok || !mounted) return;
     final writer = ref.read(v3HabitWriterProvider);
     await writer.stop(d.row, stopped: true);
-    nav.pop();
+    if (sheet != null && sheet.mounted) await sheet.close();
     showTimeSheetToast(
       host,
       '${d.habit.name} stopped',
@@ -123,16 +169,6 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
 
   @override
   Widget build(BuildContext context) {
-    final child = Builder(builder: _buildPage);
-    if (V3ToastHost.maybeOf(context) != null) return child;
-    return V3ToastHost(
-      key: _localToastHostKey,
-      aboveNavBar: widget.hasBottomNav,
-      child: child,
-    );
-  }
-
-  Widget _buildPage(BuildContext context) {
     final sources = ref.watch(v3TimeSourcesProvider).value;
     final people = ref.watch(v3TimePeopleProvider);
     final now = timeSheetNow(ref);
@@ -147,9 +183,11 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
             member: member,
             today: today,
           );
+    if (d == null) {
+      return const SizedBox(key: V3HabitView.pageKey, height: V3Size.rowHeight);
+    }
     final mine = member == people.viewerId;
-    final canChange = mine && d != null && !d.stopped;
-    void edit() => unawaited(openAddHabit(context, existing: d!.row));
+    final canChange = mine && !d.stopped;
 
     final header = _sorted(
       1,
@@ -157,30 +195,19 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              V3SavingBackButton(
-                key: V3HabitPage.backKey,
-                onTap: () => Navigator.of(context).maybePop(),
-              ),
-              const Spacer(),
-              if (canChange) _EditPill(key: V3HabitPage.editKey, onTap: edit),
-            ],
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-          if (d != null)
-            Semantics(
-              header: true,
-              child: Text(
-                d.habit.name,
-                style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
-              ),
+          Semantics(
+            header: true,
+            child: Text(
+              d.habit.name,
+              key: V3HabitView.titleKey,
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
             ),
-          if (d != null && d.paused && d.pausedUntil != null) ...[
+          ),
+          if (d.paused && d.pausedUntil != null) ...[
             const SizedBox(height: V3Space.xs),
             V3HabitMonoText(
               habitPausedLine(d.pausedUntil!),
-              key: V3HabitPage.pausedKey,
+              key: V3HabitView.pausedKey,
               style: V3Text.secondary.copyWith(color: V3Colors.graphite),
             ),
           ],
@@ -188,35 +215,23 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
       ),
     );
 
-    return V3Scaffold(
-      key: V3HabitPage.pageKey,
-      hasBottomNav: widget.hasBottomNav,
-      topPadding: V3Scaffold.topPaddingFor(context),
-      headerGap: V3Space.pickerSectionTop,
-      header: header,
-      bottomBar: calendarBottomNav(
-        context,
-        hasBottomNav: widget.hasBottomNav,
-        day: today,
-      ),
-      body: d == null
-          ? const SizedBox(height: V3Size.rowHeight)
-          : _body(
-              context,
-              d,
-              partnerName: people.partnerName,
-              canChange: canChange,
-              onEdit: edit,
-            ),
+    return Column(
+      key: V3HabitView.pageKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        header,
+        const SizedBox(height: V3Space.lg),
+        _body(context, d, canChange: canChange),
+        const SizedBox(height: V3Space.pageMargin),
+      ],
     );
   }
 
   Widget _body(
     BuildContext context,
     HabitDetailData d, {
-    required String? partnerName,
     required bool canChange,
-    required VoidCallback onEdit,
   }) {
     final s = d.streak;
     final unit = d.isWeek
@@ -284,7 +299,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
             'With ${d.withWho}',
             d.keptTogether.toString(),
             'days together',
-            key: V3HabitPage.withKey,
+            key: V3HabitView.withKey,
           ),
         ] else
           const Spacer(),
@@ -328,7 +343,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
         _sorted(
           2,
           Semantics(
-            key: V3HabitPage.heroKey,
+            key: V3HabitView.heroKey,
             container: true,
             label:
                 '${d.isWeek ? 'Week' : 'Day'} streak: ${s.current} $unit in '
@@ -421,7 +436,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
           _sorted(
             5,
             Column(
-              key: V3HabitPage.sticksKey,
+              key: V3HabitView.sticksKey,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -464,21 +479,12 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              V3Section(
-                label: 'Details',
-                trailing: canChange
-                    ? Text(
-                        'Edit anytime',
-                        style: V3Text.small.copyWith(color: V3Colors.graphite),
-                      )
-                    : null,
-              ),
+              const V3Section(label: 'Details'),
               for (final (label, value) in details)
                 _DetailRow(
-                  key: V3HabitPage.detailKey(label),
+                  key: V3HabitView.detailKey(label),
                   label: label,
                   value: value,
-                  onTap: canChange ? onEdit : null,
                 ),
             ],
           ),
@@ -492,7 +498,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
               children: [
                 Expanded(
                   child: _FootButton(
-                    key: V3HabitPage.pauseKey,
+                    key: V3HabitView.pauseKey,
                     label: 'Pause for a few days',
                     color: V3Colors.graphite,
                     onTap: () => unawaited(_pause(context, d)),
@@ -501,7 +507,7 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
                 const SizedBox(width: V3Space.gridGap),
                 Expanded(
                   child: _FootButton(
-                    key: V3HabitPage.stopKey,
+                    key: V3HabitView.stopKey,
                     label: 'Stop this habit',
                     color: V3Colors.burnt,
                     end: true,
@@ -517,102 +523,46 @@ class _V3HabitPageState extends ConsumerState<V3HabitPage> {
   }
 }
 
-class _EditPill extends StatelessWidget {
-  final VoidCallback onTap;
-  const _EditPill({super.key, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Edit',
-    excludeSemantics: true,
-    onTap: onTap,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-        child: Center(
-          child: Container(
-            height: V3Size.monthPillHeight,
-            padding: const EdgeInsets.symmetric(horizontal: V3Space.md),
-            alignment: Alignment.center,
-            decoration: CoveShape.decoration(
-              V3Radius.monthPill,
-              color: V3Colors.paper,
-              smoothing: V3Radius.smoothing,
-            ),
-            child: Text(
-              'Edit',
-              style: V3Text.pill.copyWith(color: V3Colors.ink),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
+/// A read-only detail row (change 27: no chevron, no tap).
 class _DetailRow extends StatelessWidget {
   final String label;
   final String value;
-  final VoidCallback? onTap;
-  const _DetailRow({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
+  const _DetailRow({super.key, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     const style = V3Text.secondary;
     return Semantics(
-      button: onTap != null,
       label: '$label, $value',
       excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          // The sheets' detail-row height (52); the frame's rows are 50.
-          constraints: const BoxConstraints(
-            minHeight: V3Size.rowMinHeight - V3Space.xs,
-          ),
-          padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: V3Colors.line)),
-          ),
-          // The label takes its own width (up to half), so the value and
-          // chevron sit at the right edge (486:32418). A loose Flexible label
-          // left its unused share empty after the chevron.
-          child: Row(
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width / 2,
-                ),
-                child: Text(label, style: style.copyWith(color: V3Colors.ink)),
+      child: Container(
+        // The sheets' detail-row height (52); the frame's rows are 50.
+        constraints: const BoxConstraints(
+          minHeight: V3Size.rowMinHeight - V3Space.xs,
+        ),
+        padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: V3Colors.line)),
+        ),
+        // The label takes its own width (up to half), so the value sits at
+        // the right edge (692:40063).
+        child: Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width / 2,
               ),
-              const SizedBox(width: V3Space.sm),
-              Expanded(
-                child: V3HabitMonoText(
-                  value,
-                  textAlign: TextAlign.right,
-                  style: style.copyWith(color: V3Colors.graphite),
-                ),
+              child: Text(label, style: style.copyWith(color: V3Colors.ink)),
+            ),
+            const SizedBox(width: V3Space.sm),
+            Expanded(
+              child: V3HabitMonoText(
+                value,
+                textAlign: TextAlign.right,
+                style: style.copyWith(color: V3Colors.graphite),
               ),
-              if (onTap != null) ...[
-                const SizedBox(width: V3Space.sm),
-                V3Icons.of(
-                  V3IconKey.chevronRight,
-                  size: V3Size.addHeaderChevron,
-                  color: V3Colors.graphite,
-                  excludeFromSemantics: true,
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

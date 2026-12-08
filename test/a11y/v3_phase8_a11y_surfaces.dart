@@ -30,7 +30,7 @@ import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
+import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/home/home_headline.dart' show homeClockNowProvider;
 import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
@@ -74,6 +74,7 @@ import '../v3/time/time_page_harness.dart' show kTimePageNow;
 import 'a11y_harness.dart';
 import 'v3_phase6_a11y_surfaces.dart' show v3A11yScrollTo;
 import 'v3_phase7_a11y_surfaces.dart' show wrapV3Phase7Card, wrapV3Phase7Sheet;
+import '../v3/paper_sheet_harness.dart';
 
 const String _today = '2026-10-21';
 const String kV3A11yInsurance = 'doc_folder:${V3MoreFixture.homeId}:insurance';
@@ -616,36 +617,27 @@ List<A11ySurface> buildV3Phase8ScreenA11ySurfaces() {
     ),
     screen(
       id: 'v3_paper_car_insurance',
-      title: 'V3PaperPage (Car insurance · 486:33719)',
-      build: () => const V3PaperPage(
-        paperId: 'paper_car_insurance',
-        hasBottomNav: false,
-      ),
+      title: 'V3PaperView sheet (Car insurance · 486:33719)',
+      build: () => paperSheetPreview('paper_car_insurance', name: 'Car insurance'),
       overrides: docs,
     ),
     screen(
       id: 'v3_paper_car_insurance_bottom',
-      title: 'V3PaperPage (Car insurance · scrolled to the details)',
-      build: () => const V3PaperPage(
-        paperId: 'paper_car_insurance',
-        hasBottomNav: false,
-      ),
+      title: 'V3PaperView sheet (Car insurance · scrolled to the details)',
+      build: () => paperSheetPreview('paper_car_insurance', name: 'Car insurance'),
       overrides: docs,
       afterPump: v3A11yScrollTo(1.0),
     ),
     screen(
       id: 'v3_paper_expired',
-      title: 'V3PaperPage (Pollution certificate, ran out)',
-      build: () => const V3PaperPage(paperId: 'paper_puc', hasBottomNav: false),
+      title: 'V3PaperView sheet (Pollution certificate, ran out)',
+      build: () => paperSheetPreview('paper_puc', name: 'Pollution certificate'),
       overrides: docs,
     ),
     screen(
       id: 'v3_paper_partner',
-      title: "V3PaperPage (Car insurance on Ancy's phone)",
-      build: () => const V3PaperPage(
-        paperId: 'paper_car_insurance',
-        hasBottomNav: false,
-      ),
+      title: "V3PaperView sheet (Car insurance on Ancy's phone)",
+      build: () => paperSheetPreview('paper_car_insurance', name: 'Car insurance'),
       overrides: () => documentsGoldenOverrides(
         V3MoreFixture.today(),
         viewerId: V3MoreFixture.ancyId,

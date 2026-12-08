@@ -159,7 +159,7 @@ void main() {
       'lib/v3/home/widgets/photo_carousel.dart',
       'lib/v3/widgets/v3_photo_loading.dart',
       'lib/v3/widgets/v3_secure_screen.dart',
-      'lib/v3/documents/v3_paper_page.dart',
+      'lib/v3/documents/v3_paper_view.dart',
       'lib/v3/income/income_repair.dart',
       'lib/v3/income/income_data.dart',
       'lib/v3/income/v3_income_sheets.dart',

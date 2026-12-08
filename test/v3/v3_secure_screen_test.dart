@@ -125,29 +125,33 @@ void main() {
       final src = f.readAsStringSync();
       if (src.contains('v3PaperFileStoreProvider).read(') || src.contains('.read(f, homeId:')) readers.add(f.path);
     }
-    expect(readers, ['lib/v3/documents/v3_paper_page.dart'], reason: 'a new place reads paper files: make it secure');
-    final src = File('lib/v3/documents/v3_paper_page.dart').readAsStringSync();
-    for (final cls in ['_V3PaperPageState', '_V3PaperViewerPageState']) {
+    expect(readers, ['lib/v3/documents/v3_paper_view.dart'], reason: 'a new place reads paper files: make it secure');
+    final src = File('lib/v3/documents/v3_paper_view.dart').readAsStringSync();
+    for (final cls in ['_V3PaperViewState', '_V3PaperViewerPageState']) {
       final start = src.indexOf('class $cls');
       final end = src.indexOf('\nclass ', start + 1);
       final body = src.substring(start, end < 0 ? src.length : end);
       expect(body, contains('V3SecureScope('), reason: '$cls must be secure');
     }
-    // The photo viewer of a paper opens only from the paper page, which
+    // The photo viewer of a paper opens only from the paper's sheet, which
     // stays mounted (and secure) under it.
     final pushes = RegExp(r'V3PhotoViewerPage\.push\(').allMatches(src).length;
     expect(pushes, 1);
-    // The paper routes are pushed only from the Papers list and a folder.
+    // V3.14f: a paper is an item sheet, not a route; the viewer is pushed
+    // only from the paper's view. Edit paper is secure too.
+    final edit = File('lib/v3/documents/v3_add_paper_sheet.dart').readAsStringSync();
+    final editStart = edit.indexOf('Widget _buildEdit(');
+    expect(edit.substring(editStart, edit.indexOf('static bool _hasCovers', editStart)), contains('V3SecureScope('));
     final pushers = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
       final s = f.readAsStringSync();
-      if (s.contains('V3PaperPage.push(') || s.contains('V3PaperViewerPage(versionId')) pushers.add(f.path);
+      if (s.contains('V3PaperItem.open(') || s.contains('V3PaperViewerPage(versionId')) pushers.add(f.path);
     }
     pushers.sort();
     expect(pushers, [
       'lib/v3/documents/v3_documents_page.dart',
       'lib/v3/documents/v3_folder_page.dart',
-      'lib/v3/documents/v3_paper_page.dart',
+      'lib/v3/documents/v3_paper_view.dart',
     ]);
   });
 }

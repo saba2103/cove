@@ -530,13 +530,17 @@ String paperDeleteBody({required int pages, required int earlier, required bool 
 class V3PaperValue extends StatelessWidget {
   final String? value;
   final bool showChevron;
-  const V3PaperValue({super.key, this.value, this.showChevron = true});
+
+  /// What an empty value reads: "Add" on a form row, "Not added" on the
+  /// read-only view (change 27).
+  final String emptyLabel;
+  const V3PaperValue({super.key, this.value, this.showChevron = true, this.emptyLabel = 'Add'});
 
   @override
   Widget build(BuildContext context) {
     final v = value;
     final text = v == null || v.isEmpty
-        ? Text('Add', style: V3Text.secondary.copyWith(color: V3Colors.midText))
+        ? Text(emptyLabel, style: V3Text.secondary.copyWith(color: V3Colors.midText))
         : V3InlineMonoText(
             text: v,
             textAlign: TextAlign.end,

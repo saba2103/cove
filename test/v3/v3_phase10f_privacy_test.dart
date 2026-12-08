@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _files = [
   'lib/v3/widgets/v3_photo_viewer.dart',
-  'lib/v3/documents/v3_paper_page.dart',
+  'lib/v3/documents/v3_paper_view.dart',
   'lib/v3/documents/documents_copy.dart',
   'lib/v3/more/mood/v3_mood_page.dart',
 ];
@@ -39,7 +39,7 @@ void main() {
       r'appTemporaryDirectory|playbackCopy|\bShare\.|share_plus|Clipboard|ImageGallerySaver|saveImage',
     );
     final hits = <String>[
-      for (final f in ['lib/v3/widgets/v3_photo_viewer.dart', 'lib/v3/documents/v3_paper_page.dart'])
+      for (final f in ['lib/v3/widgets/v3_photo_viewer.dart', 'lib/v3/documents/v3_paper_view.dart'])
         for (final l in _code(f))
           if (disk.hasMatch(l)) '$f: ${l.trim()}',
     ];
@@ -48,7 +48,7 @@ void main() {
 
   test('image errors are caught on screen, never passed on to a reporter', () {
     final viewer = File('lib/v3/widgets/v3_photo_viewer.dart').readAsStringSync();
-    final page = File('lib/v3/documents/v3_paper_page.dart').readAsStringSync();
+    final page = File('lib/v3/documents/v3_paper_view.dart').readAsStringSync();
     // Every Image in the new code has an errorBuilder, so Flutter does not
     // report a decode error (which could name the source) to FlutterError.
     expect(RegExp(r'\bImage\(').allMatches(viewer).length, RegExp('errorBuilder:').allMatches(viewer).length);

@@ -147,8 +147,12 @@ class V3ItemSheet extends StatefulWidget {
 
   /// Opens [page] as a sheet over the page [context] belongs to
   /// (PROPOSED 1: an item opened from anywhere opens over where you are).
-  static Future<void> show(BuildContext context, V3ItemPage page) {
-    final pageToasts = V3ToastHost.maybeOf(context);
+  static Future<void> show(
+    BuildContext context,
+    V3ItemPage page, {
+    V3ToastHostState? pageToastHost,
+  }) {
+    final pageToasts = pageToastHost ?? V3ToastHost.maybeOf(context);
     return V3Sheet.show<void>(
       context: context,
       barrierDismissible: false,
@@ -162,13 +166,17 @@ class V3ItemSheet extends StatefulWidget {
 
   /// Opens [page] in place when [context] is inside an item sheet, else as
   /// a new sheet over the page.
-  static Future<void> open(BuildContext context, V3ItemPage page) {
+  static Future<void> open(
+    BuildContext context,
+    V3ItemPage page, {
+    V3ToastHostState? pageToastHost,
+  }) {
     final sheet = maybeOf(context);
     if (sheet != null) {
       sheet.push(page);
       return Future<void>.value();
     }
-    return show(context, page);
+    return show(context, page, pageToastHost: pageToastHost);
   }
 
   @override

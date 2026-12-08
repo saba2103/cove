@@ -6,6 +6,7 @@ import 'package:cove/v3/time/handover/v3_hand_over_sheet.dart';
 import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/sheets/time_sheet_writer.dart';
 import 'package:cove/v3/time/sheets/v3_plan_sheet.dart';
+import 'package:cove/v3/time/routines/v3_routine_form.dart';
 import 'package:cove/v3/time/sheets/v3_routine_sheet.dart';
 import 'package:cove/v3/time/time_data.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
@@ -139,15 +140,23 @@ void main() {
       expect(find.text('BIG DAY'), findsNothing);
     });
 
-    testWidgets('every row opens its own picker with the shared-change line', (
+    testWidgets('the view is read only: a row opens nothing (V3.14f)', (
       tester,
     ) async {
       await _openPlan(tester);
+      await _tap(tester, V3PlanSheet.timeRowKey);
+      expect(find.byKey(V3TimePickerKeys.done), findsNothing);
+    });
+
+    testWidgets('Edit plan: every row opens its own picker with the '
+        'shared-change line', (tester) async {
+      await _openPlan(tester);
+      await _tap(tester, V3PlanSheet.editKey);
       for (final (key, title) in [
-        (V3PlanSheet.timeRowKey, 'Time'),
-        (V3PlanSheet.repeatsRowKey, 'Repeats'),
-        (V3PlanSheet.whoRowKey, 'Who'),
-        (V3PlanSheet.reminderRowKey, 'Reminder'),
+        (V3EditPlanForm.timeKey, 'Time'),
+        (V3EditPlanForm.repeatsKey, 'Repeats'),
+        (V3EditPlanForm.whoKey, 'Who'),
+        (V3EditPlanForm.reminderKey, 'Reminder'),
       ]) {
         await _tap(tester, key);
         expect(
@@ -162,31 +171,37 @@ void main() {
       }
     });
 
-    testWidgets('a picked reminder saves the plan with a toast', (
-      tester,
-    ) async {
+    testWidgets('Edit plan: a picked reminder saves once on Save, back on '
+        'the view with a toast', (tester) async {
       final writer = FakeTimeSheetWriter();
       await _openPlan(tester, writer: writer);
-      await _tap(tester, V3PlanSheet.reminderRowKey);
+      await _tap(tester, V3PlanSheet.editKey);
+      await _tap(tester, V3EditPlanForm.reminderKey);
       await _tap(tester, V3TimePickerKeys.choice('1 hour before'));
       await _tap(tester, V3TimePickerKeys.done);
+      expect(writer.plans, isEmpty, reason: 'nothing written before Save');
+      await _tap(tester, V3ItemSheet.saveKey);
       expect(writer.plans.single.reminderMinutes, 60);
       expect(writer.plans.single.id, 'p1');
-      expect(find.text('Saved'), findsOneWidget);
+      expect(find.text('Saved changes'), findsOneWidget);
+      expect(find.byKey(V3PlanSheet.sheetKey), findsOneWidget);
+      expect(find.byKey(V3EditPlanForm.formKey), findsNothing);
     });
 
-    testWidgets('Repeats and Who save their choice', (tester) async {
+    testWidgets('Edit plan: Repeats and Who save their choice', (tester) async {
       final writer = FakeTimeSheetWriter();
       await _openPlan(tester, writer: writer);
-      await _tap(tester, V3PlanSheet.repeatsRowKey);
+      await _tap(tester, V3PlanSheet.editKey);
+      await _tap(tester, V3EditPlanForm.repeatsKey);
       await _tap(tester, V3TimePickerKeys.choice('Weekdays'));
       await _tap(tester, V3TimePickerKeys.done);
-      expect(writer.plans.last.recurrence, 'weekly');
-      expect(writer.plans.last.daysJson, '[1,2,3,4,5]');
-      await _tap(tester, V3PlanSheet.whoRowKey);
+      await _tap(tester, V3EditPlanForm.whoKey);
       await _tap(tester, V3TimePickerKeys.choice('You'));
       await _tap(tester, V3TimePickerKeys.done);
-      expect(writer.plans.last.owner, _you);
+      await _tap(tester, V3ItemSheet.saveKey);
+      expect(writer.plans.single.recurrence, 'weekly');
+      expect(writer.plans.single.daysJson, '[1,2,3,4,5]');
+      expect(writer.plans.single.owner, _you);
     });
 
     testWidgets('Move it keeps the length and moves the start', (tester) async {
@@ -299,7 +314,8 @@ void main() {
       tester,
     ) async {
       await _openPlan(tester, sources: _with([_plan('p1', owner: _you)]));
-      await _tap(tester, V3PlanSheet.timeRowKey);
+      await _tap(tester, V3PlanSheet.editKey);
+      await _tap(tester, V3EditPlanForm.timeKey);
       expect(find.byKey(V3TimePickerKeys.done), findsOneWidget);
       expect(find.byKey(V3TimePickerKeys.sharedNote), findsNothing);
     });
@@ -310,6 +326,7 @@ void main() {
       expect(find.byKey(V3PlanSheet.moveKey), findsNothing);
       expect(find.byKey(V3PlanSheet.cancelKey), findsNothing);
       expect(find.byKey(V3PlanSheet.freeLineKey), findsNothing);
+      expect(find.byKey(V3PlanSheet.editKey), findsNothing);
       await tester.tap(find.byKey(V3PlanSheet.timeRowKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3TimePickerKeys.done), findsNothing);
@@ -336,7 +353,10 @@ void main() {
         final f = find.bySemanticsLabel(l);
         expect(f, findsOneWidget, reason: l);
         final node = tester.getSemantics(f);
-        expect(node.flagsCollection.isButton, isTrue, reason: l);
+        // The rows are read only now (V3.14f); the buttons stay buttons.
+        if (l == 'Move it' || l == 'Cancel plan') {
+          expect(node.flagsCollection.isButton, isTrue, reason: l);
+        }
         final top = tester.getCenter(f).dy;
         expect(top, greaterThanOrEqualTo(lastTop), reason: l);
         lastTop = top;
@@ -375,7 +395,9 @@ void main() {
       );
     });
 
-    testWidgets('every row opens its picker; the switch saves', (tester) async {
+    testWidgets('the rows are read only (V3.14f); the switch still saves', (
+      tester,
+    ) async {
       final writer = FakeTimeSheetWriter();
       await _openRoutine(tester, writer: writer);
       for (final key in [
@@ -385,23 +407,20 @@ void main() {
         V3RoutineSheet.reminderRowKey,
       ]) {
         await _tap(tester, key);
-        expect(find.byKey(V3TimePickerKeys.done), findsOneWidget);
-        await tester.tapAt(const Offset(200, 20));
-        await tester.pumpAndSettle();
+        expect(find.byKey(V3TimePickerKeys.done), findsNothing);
       }
       await _tap(tester, V3RoutineSheet.showRowKey);
       expect(writer.routines.single.routine.showOnCalendar, isFalse);
     });
 
-    testWidgets('Repeats writes the days and the frequency', (tester) async {
-      final writer = FakeTimeSheetWriter();
-      await _openRoutine(tester, writer: writer);
-      await _tap(tester, V3RoutineSheet.repeatsRowKey);
-      await _tap(tester, const ValueKey<String>('v3_day_7'));
-      await _tap(tester, const ValueKey<String>('v3_day_6'));
-      await _tap(tester, V3TimePickerKeys.done);
-      expect(writer.routines.single.daysJson, '[1,2,3,4,5]');
-      expect(writer.routines.single.routine.frequency, 'days');
+    testWidgets('the pencil turns the same sheet into Edit routine', (
+      tester,
+    ) async {
+      await _openRoutine(tester);
+      await _tap(tester, V3RoutineSheet.editKey);
+      expect(find.byType(V3ItemSheet), findsOneWidget);
+      expect(find.byKey(V3RoutineForm.formKey), findsOneWidget);
+      expect(find.text('Edit routine'), findsOneWidget);
     });
 
     testWidgets('Skip tonight writes a skipped date with Undo', (tester) async {
@@ -433,6 +452,7 @@ void main() {
       expect(find.text('Ancy'), findsOneWidget);
       expect(find.byKey(V3RoutineSheet.skipKey), findsNothing);
       expect(find.byKey(V3RoutineSheet.askKey), findsNothing);
+      expect(find.byKey(V3RoutineSheet.editKey), findsNothing);
       await tester.tap(find.byKey(V3RoutineSheet.timeRowKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3TimePickerKeys.done), findsNothing);
@@ -481,7 +501,8 @@ void main() {
       expect(find.text('Remind me'), findsOneWidget);
       expect(find.text('Done for today'), findsOneWidget);
       expect(find.text('Can you take this?'), findsOneWidget);
-      expect(find.text('Edit routine'), findsOneWidget);
+      // Edit routine is the pencil now (V3.14f).
+      expect(find.byKey(V3RoutineSheet.editKey), findsOneWidget);
     });
 
     testWidgets('Done for today ticks, with Undo', (tester) async {
@@ -510,19 +531,13 @@ void main() {
       expect(handed, 're_walk');
     });
 
-    testWidgets('Edit routine opens the routine form', (tester) async {
-      String? edited;
-      await _open(
-        tester,
-        (ctx) => V3RoutineSheet.show(
-          ctx,
-          routineEventId: 're_walk',
-          fromList: true,
-          onEdit: (_, id) => edited = id,
-        ),
-      );
+    testWidgets('the pencil opens Edit routine in the same sheet', (
+      tester,
+    ) async {
+      await _openRoutine(tester, fromList: true);
       await _tap(tester, V3RoutineSheet.editKey);
-      expect(edited, 're_walk');
+      expect(find.byType(V3ItemSheet), findsOneWidget);
+      expect(find.byKey(V3RoutineForm.formKey), findsOneWidget);
     });
 
     testWidgets("Ancy's: says whose it is, no hand-over, no edit", (

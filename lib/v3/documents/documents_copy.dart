@@ -220,3 +220,6 @@ String suggestPaperName(String? fileName) {
 String addPaperLockLine({required bool both}) =>
     "Locked with your phone's lock. Add a date and Cove reminds "
     '${both ? 'you both' : 'you'} before it runs out.';
+
+/// An empty field on the read-only paper view (change 27).
+const String kPaperNotAdded = 'Not added';

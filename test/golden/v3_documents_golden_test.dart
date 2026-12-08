@@ -12,7 +12,7 @@ import 'package:cove/v3/documents/paper_media.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
+import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../v3/time/time_sheets_harness.dart';
 import 'golden_harness.dart';
+import '../v3/paper_sheet_harness.dart';
 
 class _Auth extends AuthNotifier {
   final String id;
@@ -153,22 +154,22 @@ void main() {
     ),
     // 486:33719
     'v3_documents_car_insurance': (
-      const V3PaperPage(paperId: 'paper_car_insurance'),
+      paperSheetPreview('paper_car_insurance'),
       documentsGoldenOverrides(today),
     ),
     // No frame: Ancy's phone, a shared paper Saba added.
     'v3_documents_car_insurance_partner': (
-      const V3PaperPage(paperId: 'paper_car_insurance'),
+      paperSheetPreview('paper_car_insurance'),
       documentsGoldenOverrides(today, viewerId: V3MoreFixture.ancyId),
     ),
     // V3.10f, no frame: a photo paper's pages on its page.
     'v3_documents_paper_photo': (
-      const V3PaperPage(paperId: 'paper_car_insurance'),
+      paperSheetPreview('paper_car_insurance'),
       documentsGoldenOverrides(today, filesMime: 'image/png'),
     ),
     // V3.10f, no frame: the PDF card with its first page.
     'v3_documents_paper_pdf_preview': (
-      const V3PaperPage(paperId: 'paper_car_insurance'),
+      paperSheetPreview('paper_car_insurance'),
       documentsGoldenOverrides(today, pdfRenderer: const _GoldenPdf()),
     ),
     // 486:36175

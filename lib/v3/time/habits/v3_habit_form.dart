@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
 import '../../../sync/db/app_database.dart';
+import '../../../sync/pending_delete_service.dart';
 import '../../add/v3_add_sheet_frame.dart';
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
@@ -21,6 +22,7 @@ import '../time_page_providers.dart';
 import 'habit_form_data.dart';
 import 'habit_reminders.dart';
 import 'habit_writer.dart';
+import 'habit_marks.dart' show V3HabitMonoText;
 import 'habits_data.dart';
 
 /// Add habit and Edit habit (`V3.7l`, Figma 486:32722 Weekdays, 486:32808
@@ -56,6 +58,12 @@ class V3HabitForm extends ConsumerStatefulWidget {
   static const ValueKey<String> saveKey = ValueKey<String>(
     'v3_habit_form_save',
   );
+  static const ValueKey<String> streakStaysKey = ValueKey<String>(
+    'v3_habit_form_streak_stays',
+  );
+  static const ValueKey<String> deleteKey = ValueKey<String>(
+    'v3_habit_form_delete',
+  );
   static ValueKey<String> oftenKey(HabitOften o) =>
       ValueKey<String>('v3_habit_form_often_${o.name}');
   static ValueKey<String> dayKey(int d) =>
@@ -76,11 +84,16 @@ class V3HabitForm extends ConsumerStatefulWidget {
   /// What a new form holds (goldens, tests, "Start the next one on Monday").
   final HabitFormDraft initialDraft;
 
+  /// Set when Edit habit sits inside the habit's item sheet (V3.14f): the
+  /// sheet's bar has Cancel and Save, and Delete this habit ends the form.
+  final V3ItemForm? form;
+
   const V3HabitForm({
     super.key,
     this.habitId,
     this.toastHost,
     this.initialDraft = const HabitFormDraft(),
+    this.form,
   });
 
   /// Opens the form over [context]; [startOn] presets the first day.
@@ -119,6 +132,10 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
   bool _saving = false;
 
   bool get _editing => widget.habitId != null;
+  bool get _embedded => widget.form != null;
+
+  V3ToastHostState? get _formToasts =>
+      _toastKey.currentState ?? V3ToastHost.maybeOf(context);
 
   @override
   void initState() {
@@ -186,13 +203,13 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
   Future<void> _save() async {
     final d = _current;
     if (d.name.trim().isEmpty) {
-      showTimeSheetToast(_toastKey.currentState, 'Name the habit first');
+      showTimeSheetToast(_formToasts, 'Name the habit first');
       _nameFocus.requestFocus();
       return;
     }
     if (!d.hasDays) {
       // NO-FRAME: the refusal for Custom with no day picked.
-      showTimeSheetToast(_toastKey.currentState, 'Pick a day first');
+      showTimeSheetToast(_formToasts, 'Pick a day first');
       return;
     }
     if (_saving) return;
@@ -207,8 +224,48 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
       if (mounted) setState(() => _saving = false);
       rethrow;
     }
+    final form = widget.form;
+    if (form != null) {
+      // V3.14f: Save lands on the view with "Saved changes" (44).
+      final sheetHost = form.toastHost;
+      if (mounted) unawaited(syncActiveHomeHabitReminders(ref));
+      form.saved();
+      showTimeSheetToast(sheetHost, 'Saved changes');
+      return;
+    }
     if (mounted) nav.pop();
     showTimeSheetToast(host, habitSavedToast(d, today, editing: _editing));
+    if (mounted) unawaited(syncActiveHomeHabitReminders(ref));
+  }
+
+  /// Delete this habit (34): asks once (V3.14b's NO-FRAME confirm), then
+  /// hides it at once with Undo in the toast; the delete itself goes when
+  /// the toast does.
+  Future<void> _delete() async {
+    final was = _was;
+    final form = widget.form;
+    if (was == null || form == null) return;
+    final ok = await V3DeleteConfirm.ask(
+      context,
+      kind: V3DeleteKind.habit,
+      name: was.name,
+    );
+    if (!ok || !mounted) return;
+    final pending = ref.read(pendingDeleteServiceProvider);
+    final host = form.pageToastHost;
+    await pending.scheduleDelete(
+      kind: PendingDeleteKind.habit,
+      id: was.id,
+      habit: was,
+    );
+    form.closeSheet();
+    showTimeSheetToast(
+      host,
+      '${was.name} deleted',
+      onUndo: () => unawaited(
+        pending.undoDelete(kind: PendingDeleteKind.habit, id: was.id),
+      ),
+    );
     if (mounted) unawaited(syncActiveHomeHabitReminders(ref));
   }
 
@@ -219,6 +276,15 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
       final sources = ref.watch(v3TimeSourcesProvider).value;
       if (sources != null) _load(sources);
       if (_initial == null) return const SizedBox.shrink();
+    }
+    final form = widget.form;
+    if (form != null) {
+      form.isChanged = () => _dirty;
+      form.setSave(_saving ? null : () => unawaited(_save()));
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
+        child: KeyedSubtree(key: V3HabitForm.formKey, child: _body(people)),
+      );
     }
     final frame = V3AddSheetFrame(
       key: V3HabitForm.formKey,
@@ -242,8 +308,10 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const V3TimeSheetTitle("What's the habit?"),
-        const SizedBox(height: V3Space.md),
+        if (!_embedded) ...[
+          const V3TimeSheetTitle("What's the habit?"),
+          const SizedBox(height: V3Space.md),
+        ],
         V3IncomeUnderlineTextField(
           fieldKey: V3HabitForm.nameKey,
           capsLabel: 'NAME',
@@ -317,15 +385,50 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
           const SizedBox(height: V3Space.md),
           V3TimeSheetMeta(startLine, key: V3HabitForm.startKey),
         ],
-        const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3HabitForm.saveKey,
-          label: 'Save habit',
-          expand: true,
-          onPressed: _saving ? null : () => unawaited(_save()),
-        ),
+        if (_embedded) ...[
+          if (_streakStays() case final line?) ...[
+            const SizedBox(height: V3Space.md),
+            V3HabitMonoText(
+              line,
+              key: V3HabitForm.streakStaysKey,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+          ],
+          const SizedBox(height: V3Space.sm),
+          V3DeleteLink(
+            buttonKey: V3HabitForm.deleteKey,
+            label: 'Delete this habit',
+            onPressed: _saving ? null : () => unawaited(_delete()),
+          ),
+          const SizedBox(height: V3Space.pageMargin),
+        ] else ...[
+          const SizedBox(height: V3Space.pageMargin),
+          V3Button.primary(
+            key: V3HabitForm.saveKey,
+            label: 'Save habit',
+            expand: true,
+            onPressed: _saving ? null : () => unawaited(_save()),
+          ),
+        ],
       ],
     );
+  }
+
+  /// "The 23-day streak stays." (692:42410); nothing with no streak.
+  String? _streakStays() {
+    final sources = ref.watch(v3TimeSourcesProvider).value;
+    final id = widget.habitId;
+    if (sources == null || id == null) return null;
+    final people = ref.watch(v3TimePeopleProvider);
+    final d = computeHabitDetail(
+      sources: sources,
+      people: people,
+      habitId: id,
+      member: people.viewerId,
+      today: _today(),
+    );
+    if (d == null || d.streak.current <= 0) return null;
+    return 'The ${d.streak.current}-${d.isWeek ? 'week' : 'day'} streak stays.';
   }
 }
 

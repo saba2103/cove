@@ -12,7 +12,7 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:cove/sync/key_management/invite_link.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
+import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/joining/v3_invite_link_screens.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
@@ -34,6 +34,7 @@ import '../golden/v3_documents_golden_test.dart' show documentsGoldenOverrides;
 import '../v3/joining_harness.dart';
 import 'a11y_harness.dart';
 import 'v3_phase7_a11y_surfaces.dart' show wrapV3Phase7Sheet;
+import '../v3/paper_sheet_harness.dart';
 
 final Clock kV3Phase10JoinClock = Clock.fixed(DateTime.utc(2026, 12, 5, 9));
 
@@ -191,15 +192,15 @@ List<A11ySurface> buildV3Phase10ScreenA11ySurfaces() {
     ),
     screen(
       'v3_paper_photo_pages',
-      "V3PaperPage, a photo paper's pages (no frame)",
-      () => const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false),
+      "V3PaperView sheet, a photo paper's pages (no frame)",
+      () => paperSheetPreview('paper_car_insurance', name: 'Car insurance'),
       () => documentsGoldenOverrides(V3MoreFixture.today(), filesMime: 'image/png'),
       docsClock,
     ),
     screen(
       'v3_paper_pdf_preview',
-      'V3PaperPage, the PDF card with its first page (no frame)',
-      () => const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false),
+      'V3PaperView sheet, the PDF card with its first page (no frame)',
+      () => paperSheetPreview('paper_car_insurance', name: 'Car insurance'),
       () => documentsGoldenOverrides(V3MoreFixture.today(), pdfRenderer: const _Pdf()),
       docsClock,
     ),

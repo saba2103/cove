@@ -19,7 +19,6 @@ import 'dart:convert' show jsonEncode;
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/profile/v3_categories_page.dart';
@@ -38,6 +37,7 @@ import '../test/golden/v3_documents_golden_test.dart' show documentsGoldenOverri
 import '../test/golden/v3_home_golden_test.dart'
     show buildPopulatedHomeOverrides, createSharedHomePhotoFixture, kHomeEveningClock;
 import '../test/performance/v3_phase10_scenarios.dart';
+import '../test/v3/paper_sheet_harness.dart';
 
 double _pct(List<double> sorted, double p) =>
     sorted.isEmpty ? 0 : double.parse(sorted[((sorted.length - 1) * p).round()].toStringAsFixed(2));
@@ -87,7 +87,7 @@ void main() {
       ),
       (
         'paper_10_pages',
-        () => const V3PaperPage(paperId: 'paper_car_insurance', hasBottomNav: false),
+        () => paperSheetPreview('paper_car_insurance'),
         () => documentsGoldenOverrides(v3PaperWithTenPages(), filesMime: 'image/png'),
         Clock.fixed(V3MoreFixture.now),
       ),

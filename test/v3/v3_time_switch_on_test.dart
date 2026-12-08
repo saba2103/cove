@@ -8,7 +8,7 @@ import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/time/asks/ask_providers.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_month_page.dart';
-import 'package:cove/v3/time/habits/v3_habit_page.dart';
+import 'package:cove/v3/time/habits/v3_habit_view.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:cove/v3/time/sheets/v3_plan_sheet.dart';
@@ -492,7 +492,7 @@ void main() {
 
     testWidgets('a habit reminder opens the habit page', (tester) async {
       await tap(tester, V3TimeNotificationTarget.habit, 'h_walk');
-      expect(find.byKey(V3HabitPage.pageKey), findsOneWidget);
+      expect(find.byKey(V3HabitView.pageKey), findsOneWidget);
     });
 
     testWidgets('a habit with no id opens Habits', (tester) async {

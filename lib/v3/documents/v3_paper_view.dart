@@ -11,9 +11,7 @@ import 'package:pdfrx/pdfrx.dart' show PdfDocumentRefData, PdfDocumentViewBuilde
 import '../../core/shape/cove_shape.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_inline_mono_text.dart';
-import '../home/home_headline.dart' show homeClockNowProvider, HomeNowWidgetRef;
-import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
-import '../shell/v3_nav.dart';
+import '../home/home_headline.dart' show homeClockNowProvider;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_photo_loading.dart';
@@ -28,15 +26,18 @@ import 'papers_repository.dart';
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
 
-/// Cove v3 **a paper** (`V3.8h` item 3, Figma 486:33719).
+
+/// Cove v3 **a paper** as the body of its tall item sheet (`V3.14f`,
+/// changes 27 and 44; Figma `692:44282` Car insurance, `692:46763` the file
+/// on Ancy's phone, `692:46904` earlier versions). Was `V3PaperPage`.
 ///
-/// - The file card ("Policy PDF · 3 pages", "Tap to open") on the phone that
-///   added it; on the other phone, "The file is on Saba's phone." instead.
-/// - The date block when the date is within 90 days or past ("IN 32 DAYS" in
-///   burnt at 30 days or fewer).
-/// - Details, each editable in place; History (earlier versions); "Add the
-///   new policy"; "Delete this paper".
-class V3PaperPage extends ConsumerStatefulWidget {
+/// Read only: the name and its line, the file card ("Policy PDF · 3 pages",
+/// "Tap to open") on the phone that added it, or "The file is on Saba's
+/// phone." on the other; the date block when the date is within 90 days or
+/// past; Details with no chevrons ("Not added" when empty); History; "Add
+/// the new policy". The pencil of `V3PaperItem` opens Edit paper, where
+/// "Delete this paper" now lives (34).
+class V3PaperView extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_paper_page');
   static const ValueKey<String> editKey = ValueKey('v3_paper_edit');
   static const ValueKey<String> subtitleKey = ValueKey('v3_paper_subtitle');
@@ -54,40 +55,22 @@ class V3PaperPage extends ConsumerStatefulWidget {
   static const ValueKey<String> dateBlockKey = ValueKey('v3_paper_date_block');
   static const ValueKey<String> daysKey = ValueKey('v3_paper_days');
   static const ValueKey<String> renewKey = ValueKey('v3_paper_renew');
-  static const ValueKey<String> deleteKey = ValueKey('v3_paper_delete');
   static const ValueKey<String> historyKey = ValueKey('v3_paper_history');
   static ValueKey<String> detailKey(String name) => ValueKey('v3_paper_detail_$name');
   static ValueKey<String> historyRowKey(String versionId) => ValueKey('v3_paper_history_$versionId');
 
   final String paperId;
-  final bool hasBottomNav;
-  final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  const V3PaperPage({super.key, required this.paperId, this.hasBottomNav = true, this.onSelectNavPlace});
-
-  static Future<void> push(
-    BuildContext context, {
-    required String paperId,
-    bool hasBottomNav = true,
-    ValueChanged<V3NavPlace>? onSelectNavPlace,
-  }) =>
-      Navigator.of(context).push<void>(
-        CupertinoPageRoute<void>(
-          builder: (_) => V3PaperPage(paperId: paperId, hasBottomNav: hasBottomNav, onSelectNavPlace: onSelectNavPlace),
-        ),
-      );
+  const V3PaperView({super.key, required this.paperId});
 
   @override
-  ConsumerState<V3PaperPage> createState() => _V3PaperPageState();
+  ConsumerState<V3PaperView> createState() => _V3PaperViewState();
 }
 
-class _V3PaperPageState extends ConsumerState<V3PaperPage> {
-  final GlobalKey<V3ToastHostState> _localToastHost = GlobalKey();
-  final ScrollController _scroll = ScrollController();
-
-  /// Decrypted files, in memory only, for this page's life (`V3.10f`):
+class _V3PaperViewState extends ConsumerState<V3PaperView> {
+  /// Decrypted files, in memory only, for this view's life (`V3.10f`):
   /// the preview and the full-screen viewer share them; they go when the
-  /// page closes.
+  /// sheet closes.
   final Map<String, Future<Uint8List?>> _reads = {};
 
   Future<Uint8List?> _readFile(LocalPaperFile f, String homeId) => _reads[f.id] ??= ref
@@ -99,146 +82,16 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
 
   @override
   void dispose() {
-    _scroll.dispose();
     _reads.clear();
     super.dispose();
   }
 
-  V3ToastHostState? get _host => V3ToastHost.maybeOf(context) ?? _localToastHost.currentState;
-
-  void _toast(String m, {VoidCallback? onUndo}) => _host?.show(CoveToastEntry(message: m, onUndo: onUndo));
-
-  PapersRepository get _repo => ref.read(v3PapersRepositoryProvider);
-
   @override
   Widget build(BuildContext context) {
-    final page = Builder(builder: (context) {
-      final bottomBar = v3DocumentsBottomBar(
-        context,
-        ref,
-        hasBottomNav: widget.hasBottomNav,
-        scroll: _scroll,
-        onSelectNavPlace: widget.onSelectNavPlace,
-      );
-      return V3DocumentsLockGate(
-        hasBottomNav: widget.hasBottomNav,
-        bottomBar: bottomBar,
-        builder: (context) => _buildPage(context, bottomBar),
-      );
-    });
     // V3.11f: no screenshots while a paper is open.
-    if (V3ToastHost.maybeOf(context) != null) return V3SecureScope(child: page);
-    return V3SecureScope(child: V3ToastHost(key: _localToastHost, aboveNavBar: widget.hasBottomNav, child: page));
-  }
-
-  // --- edits ---------------------------------------------------------------
-
-  Future<void> _editText(
-    LocalPaper p, {
-    required String key,
-    required String title,
-    String? hint,
-    bool lastFour = false,
-  }) async {
-    final details = decodePaperDetails(p.detailsJson);
-    final current = (details[key] as String?) ?? '';
-    final v = await V3PaperTextSheet.show(
-      context,
-      title: title,
-      initial: current,
-      hint: hint,
-      formatters: lastFour ? PaperLastFour.inputFormatters : null,
-      keyboard: lastFour ? TextInputType.number : null,
-      isValid: lastFour ? PaperLastFour.isValid : null,
+    return V3SecureScope(
+      child: V3DocumentsLockGate(compact: true, builder: _buildView),
     );
-    if (v == null || v == current) return;
-    await _repo.editPaper(p.id, details: {...details, key: v});
-    _toast('Saved');
-  }
-
-  Future<void> _editDate(LocalPaper p) async {
-    final today = ref.homeNow();
-    final res = await V3SavingDatePickerSheet.show(
-      context: context,
-      title: p.kind == 'renews' ? 'Renews on' : 'Ends on',
-      initialDate: parsePaperDate(p.endsOn) ?? today,
-      today: today,
-      allowClear: true,
-    );
-    if (res == null) return;
-    final d = res.date;
-    final key = res.cleared || d == null ? null : paperDateKey(DateTime(d.year, d.month, d.day));
-    if (key == p.endsOn) return;
-    await _repo.editPaper(p.id, endsOn: () => key);
-    _toast('Saved');
-  }
-
-  Future<void> _editRemind(LocalPaper p) async {
-    final current = paperRemindDays(p);
-    final i = await V3PaperChoiceSheet.show(
-      context,
-      title: 'Remind me',
-      options: [for (final c in kPaperRemindChoices) c.$2],
-      selected: kPaperRemindChoices.indexWhere((c) => c.$2 == paperRemindLabel(current)),
-    );
-    if (i == null) return;
-    await _repo.editPaper(p.id, remindDays: kPaperRemindChoices[i].$1);
-    _toast('Saved');
-  }
-
-  Future<void> _editWho(LocalPaper p, String viewer) async {
-    final i = await V3PaperChoiceSheet.show(
-      context,
-      title: 'Who sees it',
-      options: const ['Both of you', 'Just you'],
-      selected: p.visibility == 'both' ? 0 : 1,
-    );
-    if (i == null) return;
-    final next = i == 0 ? 'both' : 'justOwner';
-    if (next == p.visibility) return;
-    final before = p.visibility;
-    await _repo.setVisibility(p.id, next, viewerId: viewer);
-    _toast(
-      'Saved',
-      onUndo: () => unawaited(_repo.setVisibility(p.id, before, viewerId: viewer)),
-    );
-  }
-
-  Future<void> _editFolder(LocalPaper p, List<LocalDocFolder> folders) async {
-    final i = await V3PaperChoiceSheet.show(
-      context,
-      title: 'Folder',
-      options: [for (final f in folders) f.name],
-      selected: folders.indexWhere((f) => f.id == p.folderId),
-    );
-    if (i == null || folders[i].id == p.folderId) return;
-    await _repo.movePaper(p.id, folders[i].id);
-    _toast('Moved to ${folders[i].name}');
-  }
-
-  Future<void> _rename(LocalPaper p) async {
-    final v = await V3PaperTextSheet.show(context, title: 'Rename paper', initial: p.name);
-    if (v == null || v == p.name) return;
-    await _repo.editPaper(p.id, name: v);
-    _toast('Renamed to $v');
-  }
-
-  Future<void> _delete(LocalPaper p, {required int pages, required int earlier}) async {
-    final ok = await V3DeletePaperSheet.show(
-      context,
-      name: p.name,
-      // Change 49's line for a shared paper; a "just me" paper keeps the
-      // line that says what goes from this phone.
-      body: p.visibility == 'both'
-          ? V3DeletePaperSheet.sharedLine
-          : paperDeleteBody(pages: pages, earlier: earlier, shared: false),
-    );
-    if (!ok || !mounted) return;
-    final host = _host;
-    final nav = Navigator.of(context);
-    await _repo.deletePaper(p.id);
-    if (nav.canPop()) nav.pop();
-    host?.show(CoveToastEntry(message: '${p.name} deleted'));
   }
 
   void _openViewer(String versionId, String homeId) => unawaited(
@@ -249,28 +102,14 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
         ),
       );
 
-  // --- build ---------------------------------------------------------------
-
-  Widget _buildPage(BuildContext context, Widget? bottomBar) {
-    final paperAsync = ref.watch(v3PaperByIdProvider(widget.paperId));
+  Widget _buildView(BuildContext context) {
+    final p = ref.watch(v3PaperByIdProvider(widget.paperId)).value;
     final folders = ref.watch(v3DocFoldersProvider).value ?? const <LocalDocFolder>[];
     final versions = ref.watch(v3PaperVersionsProvider(widget.paperId)).value ?? const <LocalPaperVersion>[];
     final viewer = ref.watch(v3PaperViewerIdProvider);
     final partnerName = ref.watch(v3PaperPartnerNameProvider);
     final today = ref.watch(homeClockNowProvider);
-    final topPadding = V3Scaffold.topPaddingFor(context) - V3Space.gridGap;
-    final p = paperAsync.value;
-    if (p == null) {
-      return V3Scaffold(
-        key: V3PaperPage.pageKey,
-        controller: _scroll,
-        hasBottomNav: widget.hasBottomNav,
-        topPadding: topPadding,
-        bottomBar: bottomBar,
-        header: const V3DocumentsTopBar(),
-        body: const SizedBox.shrink(),
-      );
-    }
+    if (p == null) return const SizedBox(key: V3PaperView.pageKey, height: V3Size.rowHeight);
 
     final mine = p.ownerMemberId == viewer;
     final current = versions.where((v) => v.isCurrent).firstOrNull;
@@ -292,20 +131,11 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          V3DocumentsTopBar(
-            trailing: V3DocumentsPillButton(
-              key: V3PaperPage.editKey,
-              label: 'Edit',
-              semanticLabel: 'Rename ${p.name}',
-              onTap: () => unawaited(_rename(p)),
-            ),
-          ),
-          const SizedBox(height: V3Space.gridGap),
           // Wraps between words, never inside one (V3.8l).
           Semantics(header: true, child: V3PageTitleText(p.name, style: V3Text.pageTitle.copyWith(color: V3Colors.ink))),
           const SizedBox(height: V3Space.xs),
           V3InlineMonoText(
-            key: V3PaperPage.subtitleKey,
+            key: V3PaperView.subtitleKey,
             text: paperSubtitle(folderName: folderName, paper: p, viewerId: viewer, partnerName: partnerName),
             proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
             monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
@@ -317,7 +147,7 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
     Widget? fileBlock;
     if (!mine) {
       fileBlock = Row(
-        key: V3PaperPage.fileElsewhereKey,
+        key: V3PaperView.fileElsewhereKey,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           V3Icons.of(V3IconKey.doc, size: V3Size.addHeaderChevron, color: V3Colors.graphite, excludeFromSemantics: true),
@@ -356,7 +186,7 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
           )),
         );
       }
-      fileBlock = KeyedSubtree(key: V3PaperPage.fileCardKey, child: fileBlock);
+      fileBlock = KeyedSubtree(key: V3PaperView.fileCardKey, child: fileBlock);
     }
 
     Widget? dateBlock;
@@ -364,7 +194,7 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
       final urgent = paperIsUrgent(days);
       final line = paperDateLine(p, days);
       dateBlock = Semantics(
-        key: V3PaperPage.dateBlockKey,
+        key: V3PaperView.dateBlockKey,
         container: true,
         label: paperDateSemantics(p, ends, days),
         excludeSemantics: true,
@@ -377,7 +207,7 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
               children: [
                 Text(paperDateCaps(p, days), style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite)),
                 V3InlineMonoText(
-                  key: V3PaperPage.daysKey,
+                  key: V3PaperView.daysKey,
                   text: paperDaysCaps(days),
                   proseStyle: V3Text.tinyCaps.copyWith(color: urgent ? V3Colors.burnt : V3Colors.graphite),
                   monoStyle: V3Text.monoCaps.copyWith(color: urgent ? V3Colors.burnt : V3Colors.graphite),
@@ -405,55 +235,33 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
     }
 
     final policy = details[PaperDetailKeys.policyLast4] as String?;
-    final rows = <(String, String, String?, VoidCallback?)>[
-      (
-        'insurer',
-        'Insurer',
-        details[PaperDetailKeys.insurer] as String?,
-        () => unawaited(_editText(p, key: PaperDetailKeys.insurer, title: 'Insurer')),
-      ),
-      (
-        'policy',
-        'Policy number',
-        policy == null ? null : PaperLastFour.label(policy),
-        // NO-FRAME: the hint "Last four digits".
-        () => unawaited(_editText(p, key: PaperDetailKeys.policyLast4, title: 'Policy number', hint: 'Last four digits', lastFour: true)),
-      ),
-      (
-        'covers',
-        'Covers',
-        details[PaperDetailKeys.covers] as String?,
-        () => unawaited(_editText(p, key: PaperDetailKeys.covers, title: 'Covers')),
-      ),
-      (
-        'date',
-        p.kind == 'renews' ? 'Renews on' : 'Ends on',
-        ends == null ? null : paperFullDate(ends),
-        () => unawaited(_editDate(p)),
-      ),
-      ('remind', 'Remind me', paperRemindLabel(paperRemindDays(p)), () => unawaited(_editRemind(p))),
-      // Only the owner changes who sees a paper (`V3.8g`).
-      ('who', 'Who sees it', paperSeesWords(p), mine ? () => unawaited(_editWho(p, viewer)) : null),
-      ('folder', 'Folder', folderName, () => unawaited(_editFolder(p, folders))),
+    final rows = <(String, String, String?)>[
+      ('insurer', 'Insurer', details[PaperDetailKeys.insurer] as String?),
+      ('policy', 'Policy number', policy == null ? null : PaperLastFour.label(policy)),
+      ('covers', 'Covers', details[PaperDetailKeys.covers] as String?),
+      ('date', p.kind == 'renews' ? 'Renews on' : 'Ends on', ends == null ? null : paperFullDate(ends)),
+      ('remind', 'Remind me', paperRemindLabel(paperRemindDays(p))),
+      ('who', 'Who sees it', paperSeesWords(p)),
+      ('folder', 'Folder', folderName),
     ];
 
+    // Read only (27): no chevrons, and an empty field reads "Not added".
     final detailRows = [
-      for (var i = 0; i < rows.length; i++)
+      for (final (key, label, value) in rows)
         V3Row(
-          key: V3PaperPage.detailKey(rows[i].$1),
-          title: rows[i].$2,
-          titleWidget: Text(rows[i].$2, style: V3Text.secondary.copyWith(color: V3Colors.ink)),
-          trailing: V3PaperValue(value: rows[i].$3, showChevron: rows[i].$4 != null),
-          semanticLabel: '${rows[i].$2}, ${rows[i].$3 ?? 'Add'}',
+          key: V3PaperView.detailKey(key),
+          title: label,
+          titleWidget: Text(label, style: V3Text.secondary.copyWith(color: V3Colors.ink)),
+          trailing: V3PaperValue(value: value, showChevron: false, emptyLabel: kPaperNotAdded),
+          semanticLabel: '$label, ${value == null || value.isEmpty ? kPaperNotAdded : value}',
           excludeSemanticsWhenLabeled: true,
-          onTap: rows[i].$4,
         ),
     ];
 
     final history = earlier.isEmpty
         ? null
         : Column(
-            key: V3PaperPage.historyKey,
+            key: V3PaperView.historyKey,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               V3Section(label: 'History', readout: '${earlier.length}'),
@@ -466,9 +274,13 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
             ],
           );
 
-    final body = Column(
+    return Column(
+      key: V3PaperView.pageKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
+        header,
+        const SizedBox(height: V3Space.lg),
         if (fileBlock != null) sorted(2, fileBlock),
         if (dateBlock != null) ...[const SizedBox(height: V3Space.lg), sorted(3, dateBlock)],
         const SizedBox(height: V3Space.lg),
@@ -477,10 +289,7 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              V3Section(
-                label: 'Details',
-                trailing: Text('Edit anytime', style: V3Text.small.copyWith(color: V3Colors.graphite)),
-              ),
+              const V3Section(label: 'Details'),
               ...detailRows,
             ],
           ),
@@ -491,32 +300,14 @@ class _V3PaperPageState extends ConsumerState<V3PaperPage> {
           sorted(
             6,
             V3Button.primary(
-              key: V3PaperPage.renewKey,
+              key: V3PaperView.renewKey,
               label: 'Add the new policy',
               expand: true,
               onPressed: () => unawaited(V3AddPaperSheet.show(context, renewPaperId: p.id)),
             ),
           ),
-        sorted(
-          7,
-          V3DeleteLink(
-            buttonKey: V3PaperPage.deleteKey,
-            label: 'Delete this paper',
-            onPressed: () => unawaited(_delete(p, pages: mine ? files.length : 0, earlier: mine ? earlier.length : 0)),
-          ),
-        ),
+        const SizedBox(height: V3Space.pageMargin),
       ],
-    );
-
-    return V3Scaffold(
-      key: V3PaperPage.pageKey,
-      controller: _scroll,
-      hasBottomNav: widget.hasBottomNav,
-      topPadding: topPadding,
-      headerGap: V3Space.lg,
-      bottomBar: bottomBar,
-      header: header,
-      body: body,
     );
   }
 }
@@ -570,7 +361,7 @@ class _PhotoStripState extends State<_PhotoStrip> {
               itemCount: n,
               onPageChanged: (i) => setState(() => _index = i),
               itemBuilder: (context, i) => _PreviewPage(
-                key: V3PaperPage.previewPageKey(i),
+                key: V3PaperView.previewPageKey(i),
                 file: widget.files[i],
                 read: widget.read,
                 forget: widget.forget,
@@ -583,7 +374,7 @@ class _PhotoStripState extends State<_PhotoStrip> {
       ),
     );
     return Column(
-      key: V3PaperPage.photoPreviewKey,
+      key: V3PaperView.photoPreviewKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         strip,
@@ -595,7 +386,7 @@ class _PhotoStripState extends State<_PhotoStrip> {
                 // The page is in the strip's own label ("page 1 of 3").
                 child: ExcludeSemantics(
                   child: V3InlineMonoText(
-                  key: V3PaperPage.pageCounterKey,
+                  key: V3PaperView.pageCounterKey,
                   text: 'Page ${_index + 1} of $n',
                   proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
                   monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
@@ -604,7 +395,7 @@ class _PhotoStripState extends State<_PhotoStrip> {
               ),
               ExcludeSemantics(
                 child: Row(
-                  key: V3PaperPage.dotsKey,
+                  key: V3PaperView.dotsKey,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     for (var i = 0; i < n; i++)
@@ -671,7 +462,7 @@ class _PreviewPageState extends State<_PreviewPage> {
       });
 
   Widget _cannotOpen() => Center(
-        key: V3PaperPage.cannotOpenKey,
+        key: V3PaperView.cannotOpenKey,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(V3Space.md),
           child: Column(
@@ -679,7 +470,7 @@ class _PreviewPageState extends State<_PreviewPage> {
             children: [
               Text(kV3PhotoCannotOpen, textAlign: TextAlign.center, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
               const SizedBox(height: V3Space.sm),
-              V3Button.secondary(key: V3PaperPage.retryKey, label: 'Try again', onPressed: _retry),
+              V3Button.secondary(key: V3PaperView.retryKey, label: 'Try again', onPressed: _retry),
             ],
           ),
         ),
@@ -696,7 +487,7 @@ class _PreviewPageState extends State<_PreviewPage> {
           if (snap.connectionState != ConnectionState.done) {
             // Still decrypting: the calm loader (V3.11f), still with Reduce Motion.
             return ExcludeSemantics(
-              child: V3PhotoReveal(key: _reveal, image: null, loadingKey: V3PaperPage.loadingKey),
+              child: V3PhotoReveal(key: _reveal, image: null, loadingKey: V3PaperView.loadingKey),
             );
           }
           final bytes = snap.data;
@@ -719,7 +510,7 @@ class _PreviewPageState extends State<_PreviewPage> {
                     key: _reveal,
                     image: _image,
                     fit: BoxFit.contain,
-                    loadingKey: V3PaperPage.loadingKey,
+                    loadingKey: V3PaperView.loadingKey,
                     failedChild: _cannotOpen(),
                   ),
                 ),
@@ -789,7 +580,7 @@ class _PdfCardState extends State<_PdfCard> {
     final title = paperPdfTitle(insurance: widget.insurance);
     final line = paperPdfLine(widget.files, pageCount: pageCount);
     return Semantics(
-      key: V3PaperPage.pdfCardKey,
+      key: V3PaperView.pdfCardKey,
       button: true,
       label: '$title, $line. Tap to open',
       onTap: widget.onTap,
@@ -856,7 +647,7 @@ class _PdfCardState extends State<_PdfCard> {
         return renderer.firstPage(
           b,
           widget.readId,
-          (page, count) => _card(page == null ? icon : KeyedSubtree(key: V3PaperPage.pdfPreviewKey, child: page), count),
+          (page, count) => _card(page == null ? icon : KeyedSubtree(key: V3PaperView.pdfPreviewKey, child: page), count),
         );
       },
     );
@@ -883,7 +674,7 @@ class _HistoryRow extends ConsumerWidget {
     ];
     final line = parts.join(' · ');
     return V3Row(
-      key: V3PaperPage.historyRowKey(version.id),
+      key: V3PaperView.historyRowKey(version.id),
       title: title,
       titleWidget: V3InlineMonoText(
         text: title,

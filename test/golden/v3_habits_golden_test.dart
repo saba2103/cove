@@ -2,12 +2,12 @@ import 'package:clock/clock.dart';
 import 'package:cove/v3/time/habits/habit_form_data.dart';
 import 'package:cove/v3/time/habits/habit_sticks.dart';
 import 'package:cove/v3/time/habits/v3_habit_form.dart';
-import 'package:cove/v3/time/habits/v3_habit_page.dart';
 import 'package:cove/v3/time/habits/v3_habit_sticks_page.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../v3/item_sheet_harness.dart';
 import '../v3/time/habits_harness.dart';
 import '../v3/time/time_page_harness.dart';
 import '../v3/time/time_sheets_harness.dart';
@@ -45,7 +45,7 @@ void main() {
     await _matrix(
       tester,
       'v3_habit_morning_walk',
-      const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+      habitSheetPreview('h_walk', name: 'Morning walk'),
       height: 1341,
     );
   });
@@ -54,7 +54,7 @@ void main() {
     await _matrix(
       tester,
       'v3_habit_gym',
-      const V3HabitPage(habitId: 'h_gym', hasBottomNav: false),
+      habitSheetPreview('h_gym', name: 'Gym'),
       height: 1177,
     );
   });

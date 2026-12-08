@@ -13,7 +13,6 @@ import 'package:cove/v3/documents/paper_media.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/joining/v3_joined_screen.dart';
@@ -44,6 +43,7 @@ import '../golden/v3_profile_golden_test.dart' show kProfileNow, profileOverride
 import '../golden/v3_todo_page_golden_test.dart' show todoGoldenOverrides;
 import '../v3/joining_harness.dart';
 import '../v3/time/time_sheets_harness.dart';
+import '../v3/paper_sheet_harness.dart';
 
 const String kBuilt = '../../build/compare/V3.8l/built';
 
@@ -212,7 +212,7 @@ void main() {
     await shot(
       t,
       '486-33719',
-      const V3PaperPage(paperId: 'paper_car_insurance'),
+      paperSheetPreview('paper_car_insurance'),
       overrides: documentsGoldenOverrides(today),
       height: 1156,
     );

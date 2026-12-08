@@ -7,6 +7,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14f`): habits, routines, plans and papers as item sheets (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - A habit opens as a tall read-only sheet over the page you were on (Habits, the calendar, a reminder). Its streak, the strip, Till it sticks, This week and Details stay, and Details have no chevrons. Pause for a few days and Stop this habit stay in the view. The pencil opens Edit habit in the same sheet ("The 23-day streak stays."), with Delete this habit at its end. Ancy's habit and a stopped one have no pencil.
+    - A routine and a plan keep their sheet but get the item sheet's top row: their tag on the left ("ROUTINE · YOURS", "PLAN"), the pencil and close on the right. Their rows are read only. Skip tonight, Ask Ancy, Done for today, Can you take this?, Show on calendar, Move it and Cancel plan stay in the view.
+    - The routine's pencil opens Edit routine in the same sheet (Cancel · Edit routine · Save), with Stop this routine above Delete this routine. The plan's pencil opens Edit plan (the name, Time, Repeats, Who, Reminder, saved once on Save), with Cancel plan at its end. A plan waiting for Ancy, or one that is Ancy's, has no pencil.
+    - Delete this habit and Delete this routine ask once, then hide the item at once with Undo in the toast; the delete goes when the toast does.
+    - A paper opens as a tall read-only sheet over Documents or its folder, behind the unlock gate and still secure. Details show "Not added" when empty, and the file viewer and Add a paper stay. The pencil opens Edit paper (swap the file, name, folder, insurer, policy number, covers, dates, Remind me, Who sees it) with Delete this paper at its end: one confirm, no Undo.
+  - *Under the Hood*:
+    - `v3_habit_page.dart` became `v3_habit_view.dart` (`V3HabitItem`, `V3HabitView`; every key kept except the back button). `V3RoutineSheet` and `V3PlanSheet` are now the read-only views inside `V3ItemSheet`. Their `show` opens the item sheet, and `V3RoutineSheet.onEdit` is gone. New `V3RoutineItem`, `V3PlanSheetItem` and `V3EditPlanForm`.
+    - `V3HabitForm` and `V3RoutineForm` take `form` to embed in the item sheet. `V3ItemSheet.show` / `open` take an optional `pageToastHost`.
+    - `v3_paper_page.dart` became `v3_paper_view.dart` (`V3PaperView`, same key values), with `V3PaperItem` in `v3_paper_item_sheet.dart`. `V3AddPaperSheet` has an Edit paper mode (`editPaperId` + `form`). `V3PaperView.editKey` (`v3_paper_edit`) is now the pencil, and Delete moved to `V3AddPaperSheet.deleteKey` (same `v3_paper_delete`).
+    - Routine jobs are filtered by pending deletes like habits and plans (`v3TimeRoutineEventsProvider`). No schema change (v22).
+    - Decisions: [`ITEM_SHEETS_V3.md`](./ITEM_SHEETS_V3.md) "Habits, routines, plans and papers".
+    - Tests:
+      - New: `test/v3/v3_14f_time_item_sheets_test.dart` (guard against `V3HabitPage`; view, pencil in the same route, Save, Cancel, Discard, Android back, Stop, Delete and Undo, no pencil for Ancy's or waiting items, opening over another page, 200% on 320 x 568) and `test/v3/v3_14f_paper_sheet_test.dart` (guards: no `V3PaperPage`, no route pushes `V3PaperView`, secure and locked). Paper behaviour tests are a V3.14f group in `v3_documents_pages_test.dart`.
+      - The habits, time sheets, a11y, one-bar, hardening and switch-on tests were moved onto the sheets.
+      - Goldens `v3_14f_*` at 393 and 320. The habit, plan sheet, routine sheet and text-scale goldens were re-recorded.
+
 - **Phase 14 (`V3.14e`): goals, holdings, savings, cards and accounts as item sheets (`Dec 8, 2026`)**:
   - *Outcome*:
     - A goal opens as a tall read-only sheet over the page you were on, Home included. Did you put it in, Skip this month, Use it, month by month and history stay in the view, and Details are read only ("Not added"). The pencil opens Edit goal ("What you’ve saved so far stays.") with Stop the SIP, Close this goal and Delete this goal at its end.

@@ -124,6 +124,16 @@ Widget timeSheetBackdrop(Widget sheet) => Scaffold(
   ),
 );
 
-Widget planSheetFor(String id) => V3PlanSheet(planId: id);
-Widget routineSheetFor(String id, {bool fromList = false}) =>
-    V3RoutineSheet(routineEventId: id, fromList: fromList);
+/// V3.14f: the plan's item sheet, drawn without a route (no dim of its own;
+/// [timeSheetBackdrop] draws it).
+Widget planSheetFor(String id, {String? name}) => V3ItemSheet(
+  initial: V3PlanSheetItem.page(id, name: name),
+  onClose: () {},
+);
+
+/// V3.14f: the routine's item sheet, drawn without a route.
+Widget routineSheetFor(String id, {bool fromList = false, String? name}) =>
+    V3ItemSheet(
+      initial: V3RoutineItem.page(id, name: name, fromList: fromList),
+      onClose: () {},
+    );

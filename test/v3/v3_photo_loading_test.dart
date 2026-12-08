@@ -125,7 +125,7 @@ void main() {
     // V3.11f item 6: the places found by grep (Image.memory, a FutureBuilder
     // over decrypted bytes, the still picture placeholders).
     const places = <String, String>{
-      'lib/v3/documents/v3_paper_page.dart': 'V3PhotoReveal(', // strip and paper viewer
+      'lib/v3/documents/v3_paper_view.dart': 'V3PhotoReveal(', // strip and paper viewer
       'lib/v3/widgets/v3_photo_viewer.dart': 'V3PhotoReveal(', // Mood, paper and gallery viewer
       'lib/v3/more/mood/v3_mood_page.dart': 'V3PhotoReveal(', // Mood thumbnail
       'lib/v3/home/widgets/photo_carousel.dart': 'V3PhotoReveal(', // Home carousel and gallery tiles
@@ -135,7 +135,7 @@ void main() {
     for (final e in places.entries) {
       expect(File(e.key).readAsStringSync(), contains(e.value), reason: e.key);
     }
-    expect(File('lib/v3/documents/v3_paper_page.dart').readAsStringSync(), contains('_card(const V3PhotoLoading()'),
+    expect(File('lib/v3/documents/v3_paper_view.dart').readAsStringSync(), contains('_card(const V3PhotoLoading()'),
         reason: 'the PDF card thumbnail');
     // No decrypted picture is drawn any other way in v3.
     final offenders = <String>[];

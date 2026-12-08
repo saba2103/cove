@@ -13,7 +13,6 @@ import 'dart:io';
 
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
 import 'package:cove/v3/gallery/v3_gallery_screen.dart';
 import 'package:cove/v3/home/v3_home_photo_adjust_page.dart';
 import 'package:cove/v3/home/v3_home_photos_page.dart';
@@ -25,7 +24,6 @@ import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_month_page.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_week_page.dart';
-import 'package:cove/v3/time/habits/v3_habit_page.dart';
 import 'package:cove/v3/time/habits/v3_habit_sticks_page.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
@@ -63,7 +61,6 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/documents/v3_documents_common.dart': [], // the shared helper
   'lib/v3/documents/v3_documents_page.dart': ['V3DocumentsPage'],
   'lib/v3/documents/v3_folder_page.dart': ['V3FolderPage'],
-  'lib/v3/documents/v3_paper_page.dart': ['V3PaperPage'],
   'lib/v3/gallery/v3_gallery_screen.dart': ['V3GalleryScreen'],
   'lib/v3/home/v3_home_photo_adjust_page.dart': ['V3HomePhotoAdjustPage'],
   'lib/v3/home/v3_home_photos_page.dart': ['V3HomePhotosPage'],
@@ -100,7 +97,6 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/time/calendar/v3_calendar_day_page.dart': ['V3CalendarDayPage'],
   'lib/v3/time/calendar/v3_calendar_month_page.dart': ['V3CalendarMonthPage'],
   'lib/v3/time/calendar/v3_calendar_week_page.dart': ['V3CalendarWeekPage'],
-  'lib/v3/time/habits/v3_habit_page.dart': ['V3HabitPage'],
   'lib/v3/time/habits/v3_habit_sticks_page.dart': ['V3HabitSticksPage'],
   'lib/v3/time/habits/v3_habits_page.dart': ['V3HabitsPage'],
   'lib/v3/time/routines/v3_routines_page.dart': ['V3RoutinesPage'],
@@ -178,10 +174,6 @@ final Map<String, (String, Widget Function())> _withBar = {
   ),
   'V3RoutinesPage': ('v3_routines_page', () => const V3RoutinesPage()),
   'V3HabitsPage': ('v3_habits_page', () => const V3HabitsPage()),
-  'V3HabitPage': (
-    'v3_habit_page_morning_walk',
-    () => const V3HabitPage(habitId: 'h_walk'),
-  ),
   'V3HabitSticksPage': (
     'v3_habit_sticks_page',
     () => V3HabitSticksPage(moment: v3A11yStickMoment()),
@@ -193,10 +185,6 @@ final Map<String, (String, Widget Function())> _withBar = {
   'V3FolderPage': (
     'v3_folder_insurance',
     () => const V3FolderPage(folderId: kV3A11yInsurance),
-  ),
-  'V3PaperPage': (
-    'v3_paper_car_insurance',
-    () => const V3PaperPage(paperId: 'paper_car_insurance'),
   ),
 };
 

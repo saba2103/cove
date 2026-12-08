@@ -4,6 +4,7 @@ import 'package:cove/v3/income/v3_income_item_sheet.dart';
 import 'package:cove/v3/loans/v3_loan_view.dart';
 import 'package:cove/v3/spends/v3_spend_sheet.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/time/habits/v3_habit_view.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
 
@@ -92,3 +93,17 @@ Widget billSheetHost(LocalSubscription subscription) =>
 /// An income opened as its sheet over a plain page.
 Widget incomeSheetHost(LocalIncome income) =>
     ItemSheetHost(page: V3IncomeItem.page(income));
+
+/// V3.14f: a habit (was `V3HabitPage`) opened as its tall sheet over a plain
+/// page; [member] shows another person's habit (read only).
+Widget habitSheetHost(String habitId, {String? member, String? name}) =>
+    ItemSheetHost(
+      page: V3HabitItem.page(habitId, member: member, name: name),
+    );
+
+/// A habit's sheet drawn inline (no route) over the dim (goldens).
+Widget habitSheetPreview(String habitId, {String? member, String? name}) =>
+    V3ItemSheetPreview(
+      background: const ColoredBox(color: V3Colors.bg),
+      page: V3HabitItem.page(habitId, member: member, name: name),
+    );

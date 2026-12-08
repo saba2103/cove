@@ -44,8 +44,8 @@ const Map<String, List<String>> _order = {
   ],
   'v3_saving_detail_one_time': ['Close sheet', 'Edit', 'Close', 'ONE-TIME', 'Amount'],
   'v3_photo_viewer': ['Close', 'Car insurance', 'Page 1 of 3', V3PhotoViewerPage.photoLabel],
-  'v3_paper_photo_pages': ['Back', 'Rename Car insurance', 'Car insurance', 'Photos · 3 pages, page 1 of 3. Tap to open', 'Renews'],
-  'v3_paper_pdf_preview': ['Back', 'Rename Car insurance', 'Car insurance', 'Policy PDF, 3 pages', 'Renews'],
+  'v3_paper_photo_pages': ['Edit Car insurance', 'Close', 'Car insurance', 'Photos · 3 pages, page 1 of 3. Tap to open', 'Renews'],
+  'v3_paper_pdf_preview': ['Edit Car insurance', 'Close', 'Car insurance', 'Policy PDF, 3 pages', 'Renews'],
   'v3_categories_page': [
     'Back', 'Categories', 'Built in', 'Groceries, 13 spends, shown', 'Pets, 6 spends · Hidden, hidden', 'Others',
     'Shopping, No spends, shown', 'Move Shopping up', 'Move Shopping down', 'Rename or remove Shopping',

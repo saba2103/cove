@@ -13,7 +13,7 @@ import 'package:cove/v3/time/habit_maths.dart';
 import 'package:cove/v3/time/habits/habit_marks.dart';
 import 'package:cove/v3/time/habits/habit_writer.dart';
 import 'package:cove/v3/time/habits/habits_data.dart';
-import 'package:cove/v3/time/habits/v3_habit_page.dart';
+import 'package:cove/v3/time/habits/v3_habit_view.dart';
 import 'package:cove/v3/time/habits/v3_habit_sheets.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../item_sheet_harness.dart';
 import 'habits_harness.dart';
 import 'time_page_harness.dart';
 
@@ -342,11 +343,10 @@ void main() {
     testWidgets('Morning walk page (486:32418)', (tester) async {
       await _pump(
         tester,
-        home: const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+        home: habitSheetHost('h_walk'),
       );
       for (final t in [
         'Morning walk',
-        'Edit',
         'DAY STREAK',
         '23',
         'days in a row',
@@ -361,7 +361,6 @@ void main() {
         'This week',
         '3 of 3 so far',
         'Details',
-        'Edit anytime',
         'How often',
         'Every day',
         'When',
@@ -389,7 +388,7 @@ void main() {
     testWidgets('Gym page (486:32590)', (tester) async {
       await _pump(
         tester,
-        home: const V3HabitPage(habitId: 'h_gym', hasBottomNav: false),
+        home: habitSheetHost('h_gym'),
       );
       for (final t in [
         'WEEK STREAK',
@@ -420,23 +419,19 @@ void main() {
     testWidgets("Ancy's habit is read only", (tester) async {
       await _pump(
         tester,
-        home: const V3HabitPage(
-          habitId: 'h_yoga',
-          member: kAncy,
-          hasBottomNav: false,
-        ),
+        home: habitSheetHost('h_yoga', member: kAncy),
       );
       expect(find.text('Yoga'), findsOneWidget);
-      expect(find.byKey(V3HabitPage.editKey), findsNothing);
-      expect(find.byKey(V3HabitPage.pauseKey), findsNothing);
-      expect(find.byKey(V3HabitPage.stopKey), findsNothing);
+      expect(find.byKey(V3HabitView.editKey), findsNothing);
+      expect(find.byKey(V3HabitView.pauseKey), findsNothing);
+      expect(find.byKey(V3HabitView.stopKey), findsNothing);
     });
 
     testWidgets('a row opens its habit', (tester) async {
       await _pump(tester);
       await tester.tap(find.text('Gym'));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3HabitPage.pageKey), findsOneWidget);
+      expect(find.byKey(V3HabitView.pageKey), findsOneWidget);
       expect(find.text('WEEK STREAK'), findsOneWidget);
     });
   });
@@ -480,9 +475,9 @@ void main() {
       await _pump(
         tester,
         writer: writer,
-        home: const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+        home: habitSheetHost('h_walk'),
       );
-      await tester.tap(find.byKey(V3HabitPage.pauseKey));
+      await tester.tap(find.byKey(V3HabitView.pauseKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3HabitPauseSheet.sheetKey), findsOneWidget);
       expect(
@@ -570,22 +565,24 @@ void main() {
       await _pump(tester, writer: writer);
       await tester.tap(find.text('Gym'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3HabitPage.stopKey));
+      await tester.tap(find.byKey(V3HabitView.stopKey));
       await tester.pumpAndSettle();
-      // A centred pop-up now (V3.14a), not a sheet.
+      // A centred pop-up now (V3.14a), not a sheet: only the habit's own
+      // item sheet is a sheet (V3.14f).
       expect(find.byType(V3ConfirmPopup), findsOneWidget);
-      expect(find.byType(V3Sheet), findsNothing);
+      expect(find.byType(V3Sheet), findsOneWidget);
       expect(find.text('STOP THIS HABIT?'), findsOneWidget);
       expect(find.text('Stop habit'), findsOneWidget);
       await tester.tap(find.byKey(V3StopHabitConfirmSheet.keepKey));
       await tester.pumpAndSettle();
       expect(writer.stops, isEmpty);
-      await tester.tap(find.byKey(V3HabitPage.stopKey));
+      await tester.tap(find.byKey(V3HabitView.stopKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3StopHabitConfirmSheet.confirmKey));
       await tester.pumpAndSettle();
       expect(writer.stops.single, (id: 'h_gym', stopped: true));
       expect(find.byKey(V3HabitsPage.pageKey), findsOneWidget);
+      expect(find.byKey(V3ItemSheet.sheetKey), findsNothing);
       expect(_text('Gym stopped'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
@@ -614,7 +611,7 @@ void main() {
       await tester.tap(find.text('Gym'));
       await tester.pumpAndSettle();
       expect(find.text('WEEK STREAK'), findsOneWidget);
-      expect(find.byKey(V3HabitPage.stopKey), findsNothing);
+      expect(find.byKey(V3HabitView.stopKey), findsNothing);
     });
   });
 
@@ -779,9 +776,9 @@ void main() {
       ('Habits', const V3HabitsPage(hasBottomNav: false) as Widget),
       (
         'Morning walk',
-        const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+        habitSheetHost('h_walk'),
       ),
-      ('Gym', const V3HabitPage(habitId: 'h_gym', hasBottomNav: false)),
+      ('Gym', habitSheetHost('h_gym')),
     ]) {
       for (final width in [320.0, 411.0]) {
         testWidgets('$name at 200% text, $width wide', (tester) async {
@@ -817,10 +814,10 @@ void main() {
       final handle = tester.ensureSemantics();
       await _pump(
         tester,
-        home: const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+        home: habitSheetHost('h_walk'),
       );
       expect(
-        tester.getSemantics(find.byKey(V3HabitPage.heroKey)).label,
+        tester.getSemantics(find.byKey(V3HabitView.heroKey)).label,
         'Day streak: 23 days in a row, since tue 29 sep. Best 36 days.',
       );
       handle.dispose();

@@ -64,6 +64,15 @@ const Set<String> kItemSheetSurfaceIds = {
   'v3_card_page_stopped',
   'v3_bank_account_page',
   'v3_bank_account_page_stopped',
+  // V3.14f: habits are tall item sheets.
+  'v3_habit_page_morning_walk',
+  'v3_habit_page_morning_walk_bottom',
+  'v3_habit_page_gym',
+  // V3.14f: papers are tall item sheets.
+  'v3_paper_car_insurance',
+  'v3_paper_car_insurance_bottom',
+  'v3_paper_expired',
+  'v3_paper_partner',
 };
 
 /// The pages of the scrolled goldens.

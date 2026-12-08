@@ -22,13 +22,14 @@ import 'package:cove/v3/documents/paper_reminders.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
-import 'package:cove/v3/documents/v3_paper_page.dart';
+import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/more/export/v3_export_sheet.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'paper_sheet_harness.dart';
 
 /// The first Phase 8 commit is `6a0bc74` ("schema v21, mood, papers, to-do
 /// estimates").
@@ -595,7 +596,8 @@ void main() {
     const documentsWidgets = [
       'V3DocumentsPage',
       'V3FolderPage',
-      'V3PaperPage',
+      'V3PaperView',
+      'V3PaperItem',
       'V3PaperViewerPage',
       'V3AddPaperSheet',
     ];
@@ -818,7 +820,7 @@ void main() {
       for (final f in [
         'lib/v3/documents/v3_documents_page.dart',
         'lib/v3/documents/v3_folder_page.dart',
-        'lib/v3/documents/v3_paper_page.dart',
+        'lib/v3/documents/v3_paper_view.dart',
         'lib/v3/documents/v3_add_paper_sheet.dart',
       ]) {
         expect(
@@ -831,7 +833,7 @@ void main() {
       expect(
         'V3DocumentsLockGate('
             .allMatches(
-              File('lib/v3/documents/v3_paper_page.dart').readAsStringSync(),
+              File('lib/v3/documents/v3_paper_view.dart').readAsStringSync(),
             )
             .length,
         2,
@@ -843,7 +845,7 @@ void main() {
             _path(f),
       ];
       expect(readers.toSet(), {
-        'lib/v3/documents/v3_paper_page.dart',
+        'lib/v3/documents/v3_paper_view.dart',
         'lib/v3/more/export/v3_export_sheet.dart',
       });
       // The export puts paper files in only when the lock is open.
@@ -894,8 +896,8 @@ void main() {
       ),
       (
         'a paper',
-        const V3PaperPage(paperId: 'paper_car', hasBottomNav: false),
-        V3PaperPage.pageKey,
+        paperSheetPreview('paper_car'),
+        V3PaperView.pageKey,
       ),
       (
         'the viewer',

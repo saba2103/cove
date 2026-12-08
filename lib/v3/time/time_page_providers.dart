@@ -6,6 +6,7 @@ import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/db/local_state_store_impl.dart';
 import '../../sync/local_state_store.dart';
+import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart'
@@ -29,8 +30,14 @@ final v3TimeRoutinesProvider = StreamProvider<List<LocalRoutine>>(
   (ref) => _watchHome(ref, (db, h) => db.watchRoutines(h)),
 );
 
+/// Routine jobs, without one whose Delete is waiting on its Undo (V3.14f).
 final v3TimeRoutineEventsProvider = StreamProvider<List<LocalRoutineEvent>>(
-  (ref) => _watchHome(ref, (db, h) => db.watchAllRoutineEvents(h)),
+  (ref) => watchWithoutPendingDeletes<LocalRoutineEvent>(
+    ref: ref,
+    kind: PendingDeleteKind.routineEvent,
+    source: _watchHome(ref, (db, h) => db.watchAllRoutineEvents(h)),
+    idOf: (e) => e.id,
+  ),
 );
 
 final v3TimeRoutineTicksProvider = StreamProvider<List<LocalRoutineTick>>(

@@ -416,7 +416,6 @@ void main() {
         size: tall,
       );
       _expectInOrder(_traversal(tester), [
-        _is('Back'),
         _is('Morning walk'),
         _starts('Day streak: 23 days in a row'),
         _is('Last 30 days: 28 kept, 1 rest day.'),

@@ -25,7 +25,7 @@ import '../time_page_providers.dart';
 import 'habit_marks.dart';
 import 'habit_writer.dart';
 import 'habits_data.dart';
-import 'v3_habit_page.dart';
+import 'v3_habit_view.dart';
 import 'v3_habit_sheets.dart';
 import 'habit_reminders.dart';
 import 'habit_sticks.dart';
@@ -309,7 +309,7 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
                 if (row != null) unawaited(_keep(row, today, kept));
               },
         onOpen: (id) => unawaited(
-          V3HabitPage.push(
+          V3HabitItem.open(
             context,
             habitId: id,
             member: member,

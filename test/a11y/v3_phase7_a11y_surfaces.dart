@@ -37,7 +37,6 @@ import 'package:cove/v3/time/calendar/v3_calendar_week_page.dart';
 import 'package:cove/v3/time/habits/habit_form_data.dart';
 import 'package:cove/v3/time/habits/habit_sticks.dart';
 import 'package:cove/v3/time/habits/v3_habit_form.dart';
-import 'package:cove/v3/time/habits/v3_habit_page.dart';
 import 'package:cove/v3/time/habits/v3_habit_sheets.dart';
 import 'package:cove/v3/time/habits/v3_habit_sticks_page.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
@@ -67,6 +66,7 @@ import '../v3/time/routines_harness.dart';
 import '../v3/time/time_page_harness.dart';
 import '../v3/time/time_sheets_harness.dart';
 import 'a11y_harness.dart';
+import '../v3/item_sheet_harness.dart';
 import 'v3_phase6_a11y_surfaces.dart' show v3A11yScrollTo;
 
 A11ySurface _v3TimeSurface({
@@ -517,21 +517,21 @@ List<A11ySurface> buildV3Phase7ScreenA11ySurfaces() {
     ),
     screen(
       id: 'v3_habit_page_morning_walk',
-      title: 'V3HabitPage (Morning walk, a day habit · 486:32418)',
-      build: () => const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+      title: 'V3HabitView sheet (Morning walk, a day habit · 486:32418)',
+      build: () => habitSheetHost('h_walk', name: 'Morning walk'),
       overrides: habitsOverrides,
     ),
     screen(
       id: 'v3_habit_page_morning_walk_bottom',
-      title: 'V3HabitPage (Morning walk · details and buttons)',
-      build: () => const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+      title: 'V3HabitView sheet (Morning walk · details and buttons)',
+      build: () => habitSheetHost('h_walk', name: 'Morning walk'),
       overrides: habitsOverrides,
       afterPump: v3A11yScrollTo(1.0),
     ),
     screen(
       id: 'v3_habit_page_gym',
-      title: 'V3HabitPage (Gym, a week habit · 486:32590)',
-      build: () => const V3HabitPage(habitId: 'h_gym', hasBottomNav: false),
+      title: 'V3HabitView sheet (Gym, a week habit · 486:32590)',
+      build: () => habitSheetHost('h_gym', name: 'Gym'),
       overrides: habitsOverrides,
     ),
     screen(

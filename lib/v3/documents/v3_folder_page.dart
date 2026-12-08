@@ -16,7 +16,7 @@ import 'documents_providers.dart';
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
 import 'v3_documents_page.dart' show kOtherPapersFolderId, kOtherPapersFolderName;
-import 'v3_paper_page.dart';
+import 'v3_paper_item_sheet.dart';
 
 /// Cove v3 **a folder** (`V3.8h` item 2, Figma 486:33676): its name, count,
 /// "Rename", the paper rows (a lock icon for Only you) and "Add to" plus the folder name.
@@ -223,7 +223,7 @@ class _V3FolderPageState extends ConsumerState<V3FolderPage> {
       semanticLabel: '${p.name}, $line',
       excludeSemanticsWhenLabeled: true,
       onTap: () => unawaited(
-        V3PaperPage.push(context, paperId: p.id, hasBottomNav: widget.hasBottomNav, onSelectNavPlace: widget.onSelectNavPlace),
+        V3PaperItem.open(context, p.id),
       ),
     );
   }

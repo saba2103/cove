@@ -24,7 +24,6 @@ import 'package:cove/v3/time/habits/habit_form_data.dart';
 import 'package:cove/v3/time/habits/habit_writer.dart';
 import 'package:cove/v3/time/habits/habit_sticks.dart';
 import 'package:cove/v3/time/habits/v3_habit_form.dart';
-import 'package:cove/v3/time/habits/v3_habit_page.dart';
 import 'package:cove/v3/time/habits/v3_habit_sheets.dart';
 import 'package:cove/v3/time/habits/v3_habit_sticks_page.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
@@ -54,6 +53,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../golden/golden_harness.dart';
 import '../v3/time/add_plan_harness.dart';
 import '../v3/time/calendar_day_harness.dart';
+import 'package:cove/v3/time/habits/v3_habit_view.dart';
+import '../v3/item_sheet_harness.dart';
 import '../v3/time/habits_harness.dart';
 import '../v3/time/routines_harness.dart';
 import '../v3/time/time_page_harness.dart';
@@ -559,7 +560,7 @@ void main() {
       (t) => habit(
         t,
         '486-32418',
-        const V3HabitPage(habitId: 'h_walk', hasBottomNav: false),
+        habitSheetPreview('h_walk', name: 'Morning walk'),
         1341,
       ),
     );
@@ -568,7 +569,7 @@ void main() {
       (t) => habit(
         t,
         '486-32590',
-        const V3HabitPage(habitId: 'h_gym', hasBottomNav: false),
+        habitSheetPreview('h_gym', name: 'Gym'),
         1177,
       ),
     );
@@ -871,7 +872,7 @@ void main() {
     );
     testWidgets(
       'plan_time_picker',
-      (t) => planSheet(t, 'plan_time_picker', [V3PlanSheet.timeRowKey]),
+      (t) => planSheet(t, 'plan_time_picker', [V3PlanSheet.editKey, V3EditPlanForm.timeKey]),
     );
     testWidgets(
       'plan_move_it',
@@ -879,15 +880,15 @@ void main() {
     );
     testWidgets(
       'plan_repeats_picker',
-      (t) => planSheet(t, 'plan_repeats_picker', [V3PlanSheet.repeatsRowKey]),
+      (t) => planSheet(t, 'plan_repeats_picker', [V3PlanSheet.editKey, V3EditPlanForm.repeatsKey]),
     );
     testWidgets(
       'plan_who_picker',
-      (t) => planSheet(t, 'plan_who_picker', [V3PlanSheet.whoRowKey]),
+      (t) => planSheet(t, 'plan_who_picker', [V3PlanSheet.editKey, V3EditPlanForm.whoKey]),
     );
     testWidgets(
       'plan_reminder_picker',
-      (t) => planSheet(t, 'plan_reminder_picker', [V3PlanSheet.reminderRowKey]),
+      (t) => planSheet(t, 'plan_reminder_picker', [V3PlanSheet.editKey, V3EditPlanForm.reminderKey]),
     );
     testWidgets(
       'plan_cancel_confirm',
@@ -900,7 +901,7 @@ void main() {
         timeSheetBackdrop(routineSheetFor('re_walk')),
         dir: u,
         overrides: timeSheetOverrides(),
-        onCapture: tapThen([V3RoutineSheet.repeatsRowKey]),
+        onCapture: tapThen([V3RoutineSheet.editKey]),
       );
     });
     testWidgets('routine_sheet_ancys', (t) async {
@@ -1126,14 +1127,14 @@ void main() {
             ],
       onCapture: onCapture,
     );
-    const walk = V3HabitPage(habitId: 'h_walk', hasBottomNav: false);
+    final walk = habitSheetPreview('h_walk', name: 'Morning walk');
     testWidgets(
       'habit_pause_sheet',
       (t) => habit(
         t,
         'habit_pause_sheet',
         walk,
-        onCapture: tapThen([V3HabitPage.pauseKey]),
+        onCapture: tapThen([V3HabitView.pauseKey]),
       ),
     );
     testWidgets(
@@ -1142,7 +1143,7 @@ void main() {
         t,
         'habit_stop_confirm',
         walk,
-        onCapture: tapThen([V3HabitPage.stopKey]),
+        onCapture: tapThen([V3HabitView.stopKey]),
       ),
     );
     testWidgets(

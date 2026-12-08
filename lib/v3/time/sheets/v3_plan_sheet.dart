@@ -11,6 +11,7 @@ import '../../home/home_headline.dart'
     show homeClockNowProvider, homeTimeZoneOffsetProvider;
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../../core/shape/cove_shape.dart';
+import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -64,15 +65,113 @@ List<V3AvatarPerson> timeSheetPeople(WidgetRef ref, V3TimeOwner owner) {
   };
 }
 
-/// The plan sheet (Calendar 5, 486:28588): the plan's time, repeat, who and
-/// reminder, each opening its own picker, then "Move it" and "Cancel plan".
-/// A plan for one person is changed by that person only; the other sees it
-/// read only.
+LocalCalendarEvent? _planRow(WidgetRef ref, String id) {
+  for (final p
+      in ref.watch(v3TimeSourcesProvider).value?.plans ??
+          const <LocalCalendarEvent>[]) {
+    if (p.id == id) return p;
+  }
+  return null;
+}
+
+/// "Ancy will see this change" on a shared plan's pickers.
+String? _sharedNote(V3TimeOwner owner, V3TimePeople people) =>
+    owner == V3TimeOwner.both && people.partnerName != null
+    ? '${people.partnerName} will see this change'
+    : null;
+
+/// Cancel plan: asks once (V3.14b's confirm), then the plan leaves the
+/// calendar with Undo in the toast on [host].
+Future<bool> _cancelPlan(
+  BuildContext context,
+  WidgetRef ref,
+  LocalCalendarEvent p,
+  V3TimePeople people, {
+  required V3ToastHostState? host,
+  required VoidCallback close,
+}) async {
+  final owner = timeOwnerOf(p.owner ?? kOwnerBoth, people);
+  final shared = owner == V3TimeOwner.both && people.partnerName != null;
+  final ok = await V3CancelPlanConfirmSheet.show(
+    context,
+    planTitle: p.title,
+    partnerName: shared ? people.partnerName : null,
+  );
+  if (!ok || !context.mounted) return false;
+  final writer = ref.read(v3TimeSheetWriterProvider);
+  close();
+  await writer.cancelPlan(p.id);
+  showTimeSheetToast(
+    host,
+    '${p.title} cancelled',
+    onUndo: () => unawaited(writer.undoCancelPlan(p.id)),
+  );
+  return true;
+}
+
+/// The plan as an item sheet (V3.14f, changes 27 and 44; Figma `692:35666`
+/// Calendar 5, `692:42161` waiting for Ancy). The "Plan" tag sits on the
+/// left of the top row; the pencil turns the same sheet into Edit plan.
+/// A plan waiting for Ancy, or one you can't change, has no pencil.
+abstract final class V3PlanSheetItem {
+  static const String editTitle = 'Edit plan';
+
+  static V3ItemPage page(String planId, {String? name}) {
+    final n = name?.trim() ?? '';
+    return V3ItemPage(
+      id: 'plan:$planId',
+      name: n.isEmpty ? 'Plan' : n,
+      editTitle: editTitle,
+      editKey: V3PlanSheet.editKey,
+      leading: const V3TimeSheetTag(label: 'Plan'),
+      editGate: (_, pencil) => _V3PlanEditGate(planId: planId, child: pencil),
+      view: (_) => V3PlanSheet(planId: planId),
+      edit: (_, form) => V3EditPlanForm(
+        key: ValueKey<String>('v3_plan_edit_form_$planId'),
+        planId: planId,
+        form: form,
+      ),
+    );
+  }
+}
+
+/// The pencil only on a plan you can change that isn't waiting for Ancy.
+class _V3PlanEditGate extends ConsumerWidget {
+  final String planId;
+  final Widget child;
+  const _V3PlanEditGate({required this.planId, required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = _planRow(ref, planId);
+    if (p == null) return const SizedBox.shrink();
+    final people = ref.watch(v3TimePeopleProvider);
+    if (!canChange(timeOwnerOf(p.owner ?? kOwnerBoth, people))) {
+      return const SizedBox.shrink();
+    }
+    final now = timeSheetNow(ref);
+    final waiting =
+        askSentAbout(
+          ref.watch(v3AsksNowProvider),
+          p.id,
+          people.viewerId,
+          now.instant,
+        ) !=
+        null;
+    if (waiting) return const SizedBox.shrink();
+    return child;
+  }
+}
+
+/// The plan's read-only view (Calendar 5, 692:35666): the plan's time,
+/// repeat, who and reminder, then "Move it" and "Cancel plan". A plan for one
+/// person is changed by that person only; the other sees it read only.
 class V3PlanSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> waitingKey = ValueKey<String>(
     'v3_plan_sheet_waiting',
   );
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_plan_sheet');
+  static const ValueKey<String> editKey = ValueKey<String>('v3_plan_edit');
   static const ValueKey<String> timeRowKey = ValueKey<String>('v3_plan_time');
   static const ValueKey<String> repeatsRowKey = ValueKey<String>(
     'v3_plan_repeats',
@@ -89,21 +188,26 @@ class V3PlanSheet extends ConsumerStatefulWidget {
 
   final String planId;
 
-  /// Where toasts go once the sheet has closed (the page's host).
-  final V3ToastHostState? pageToastHost;
+  const V3PlanSheet({super.key, required this.planId});
 
-  const V3PlanSheet({super.key, required this.planId, this.pageToastHost});
-
+  /// Opens the plan's item sheet over the page [context] is on (PROPOSED 1:
+  /// the calendar, Home, a notification), or in place inside an item sheet.
   static Future<void> show(
     BuildContext context, {
     required String planId,
     V3ToastHostState? toastHost,
   }) {
-    final host = toastHost ?? V3ToastHost.maybeOf(context);
-    return V3Sheet.show<void>(
-      context: context,
-      barrierLabel: 'Close plan',
-      builder: (_) => V3PlanSheet(planId: planId, pageToastHost: host),
+    final container = ProviderScope.containerOf(context, listen: false);
+    String? name;
+    for (final p
+        in container.read(v3TimeSourcesProvider).value?.plans ??
+            const <LocalCalendarEvent>[]) {
+      if (p.id == planId) name = p.title;
+    }
+    return V3ItemSheet.open(
+      context,
+      V3PlanSheetItem.page(planId, name: name),
+      pageToastHost: toastHost,
     );
   }
 
@@ -112,120 +216,40 @@ class V3PlanSheet extends ConsumerStatefulWidget {
 }
 
 class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
-  final GlobalKey<V3ToastHostState> _toastKey = GlobalKey<V3ToastHostState>();
-
   V3TimeSheetWriter get _writer => ref.read(v3TimeSheetWriterProvider);
 
-  Future<void> _save(LocalCalendarEvent was, LocalCalendarEvent next) async {
-    await _writer.updatePlan(next);
-    showTimeSheetToast(
-      _toastKey.currentState,
-      'Saved',
-      onUndo: () => unawaited(_writer.updatePlan(was)),
-    );
-  }
-
-  Future<void> _pickTime(
+  /// Move it: the time picker in its move mode, saved at once.
+  Future<void> _move(
     LocalCalendarEvent p,
     CoveTimeZone zone,
-    String? note, {
-    bool move = false,
-  }) async {
-    final ws = zone.toWall(p.startTime);
-    final we = zone.toWall(p.endTime);
-    final start = ws.hour * 60 + ws.minute;
-    final end = start + we.difference(ws).inMinutes;
-    final picked = await showTimeRangePicker(
-      context,
-      start: start,
-      end: end,
-      move: move,
-      sharedNote: note,
-    );
-    if (picked == null || !mounted) return;
-    if (picked.$1 == start && picked.$2 == end) return;
-    final newStart = zone.toInstant(
-      DateTime.utc(ws.year, ws.month, ws.day, picked.$1 ~/ 60, picked.$1 % 60),
-    );
-    await _save(
-      p,
-      p.copyWith(
-        startTime: newStart,
-        endTime: newStart.add(Duration(minutes: picked.$2 - picked.$1)),
-      ),
-    );
-  }
-
-  Future<void> _pickRepeat(LocalCalendarEvent p, String? note) async {
-    final picked = await showChoicePicker<PlanRepeatChoice?>(
-      context,
-      title: 'Repeats',
-      choices: [for (final c in PlanRepeatChoice.values) (c, c.label)],
-      selected: PlanRepeatChoice.of(p),
-      sharedNote: note,
-    );
-    if (picked == null || picked == PlanRepeatChoice.of(p) || !mounted) {
-      return;
-    }
-    await _save(
-      p,
-      p.copyWith(
-        recurrence: Value(picked.recurrence),
-        daysJson: Value(picked.daysJson),
-      ),
-    );
-  }
-
-  Future<void> _pickWho(
-    LocalCalendarEvent p,
-    V3TimePeople people,
     String? note,
   ) async {
-    final current = p.owner ?? kOwnerBoth;
-    final picked = await showChoicePicker<String>(
-      context,
-      title: 'Who',
-      choices: [
-        (people.viewerId, 'You'),
-        if (people.partnerId != null)
-          (people.partnerId!, people.partnerName ?? 'Ancy'),
-        if (people.partnerId != null) (kOwnerBoth, 'Both of you'),
-      ],
-      selected: current,
-      sharedNote: note,
-    );
-    if (picked == null || picked == current || !mounted) return;
-    await _save(p, p.copyWith(owner: Value(picked)));
-  }
-
-  Future<void> _pickReminder(LocalCalendarEvent p, String? note) async {
-    final picked = await showReminderPicker(
-      context,
-      title: 'Reminder',
-      selected: p.reminderMinutes,
-      sharedNote: note,
-    );
-    if (picked == null || picked.minutes == p.reminderMinutes || !mounted) {
-      return;
-    }
-    await _save(p, p.copyWith(reminderMinutes: Value(picked.minutes)));
-  }
-
-  Future<void> _cancel(LocalCalendarEvent p, String? partnerName) async {
-    final ok = await V3CancelPlanConfirmSheet.show(
-      context,
-      planTitle: p.title,
-      partnerName: partnerName,
-    );
-    if (!ok || !mounted) return;
-    final writer = _writer;
-    final host = widget.pageToastHost;
-    Navigator.of(context).pop();
-    await writer.cancelPlan(p.id);
+    final picked = await pickPlanTime(context, p, zone, note, move: true);
+    if (picked == null || !mounted) return;
+    await _writer.updatePlan(picked);
+    if (!mounted) return;
     showTimeSheetToast(
-      host,
-      '${p.title} cancelled',
-      onUndo: () => unawaited(writer.undoCancelPlan(p.id)),
+      V3ToastHost.maybeOf(context),
+      'Saved',
+      onUndo: () => unawaited(_writer.updatePlan(p)),
+    );
+  }
+
+  Future<void> _cancel(LocalCalendarEvent p, V3TimePeople people) {
+    final sheet = V3ItemSheet.maybeOf(context);
+    return _cancelPlan(
+      context,
+      ref,
+      p,
+      people,
+      host: sheet?.widget.pageToastHost ?? V3ToastHost.maybeOf(context),
+      close: () {
+        if (sheet != null) {
+          unawaited(sheet.close());
+        } else if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      },
     );
   }
 
@@ -234,12 +258,8 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     final sources = ref.watch(v3TimeSourcesProvider).value;
     final people = ref.watch(v3TimePeopleProvider);
     final now = timeSheetNow(ref);
-    LocalCalendarEvent? plan;
-    for (final p in sources?.plans ?? const <LocalCalendarEvent>[]) {
-      if (p.id == widget.planId) plan = p;
-    }
-    if (plan == null) return const SizedBox.shrink();
-    final p = plan;
+    final p = _planRow(ref, widget.planId);
+    if (p == null || sources == null) return const SizedBox.shrink();
 
     final owner = timeOwnerOf(p.owner ?? kOwnerBoth, people);
     final waiting =
@@ -251,20 +271,12 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
         ) !=
         null;
     final editable = canChange(owner);
-    final shared = owner == V3TimeOwner.both && people.partnerName != null;
-    final note = shared ? '${people.partnerName} will see this change' : null;
-
-    final ws = now.zone.toWall(p.startTime);
-    final we = now.zone.toWall(p.endTime);
-    final start = ws.hour * 60 + ws.minute;
-    final timeValue = p.isAllDay
-        ? 'All day'
-        : formatClockRangeFull(start, start + we.difference(ws).inMinutes);
+    final note = _sharedNote(owner, people);
     final input = PlanInput.fromRow(p);
 
     final gained = editable
         ? freeGainedTonight(
-            parsed: CalendarParsed(sources!),
+            parsed: CalendarParsed(sources),
             kind: TimeSourceKind.plan,
             sourceId: p.id,
             instant: now.instant,
@@ -273,18 +285,14 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
           )
         : null;
 
-    VoidCallback? tap(Future<void> Function() f) =>
-        editable ? () => unawaited(f()) : null;
-
-    final sheet = V3Sheet(
+    // Read only (27): the rows have no chevrons; the pencil edits.
+    return Padding(
       key: V3PlanSheet.sheetKey,
-      onDismiss: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.only(bottom: V3Space.pageMargin),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const V3TimeSheetTag(label: 'Plan'),
-          const SizedBox(height: V3Space.sm),
           if (p.isBigDay ?? false) ...[
             const Align(
               alignment: Alignment.centerLeft,
@@ -297,15 +305,13 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
           V3TimeDetailRow(
             key: V3PlanSheet.timeRowKey,
             label: 'Time',
-            value: timeValue,
+            value: planTimeValue(p, now.zone),
             firstRule: true,
-            onTap: p.isAllDay ? null : tap(() => _pickTime(p, now.zone, note)),
           ),
           V3TimeDetailRow(
             key: V3PlanSheet.repeatsRowKey,
             label: 'Repeats',
             value: planRepeatLabel(input.repeat, input.days),
-            onTap: tap(() => _pickRepeat(p, note)),
           ),
           V3TimeDetailRow(
             key: V3PlanSheet.whoRowKey,
@@ -316,13 +322,11 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
               size: V3AvatarSize.s24,
               ringColor: V3Colors.paper,
             ),
-            onTap: tap(() => _pickWho(p, people, note)),
           ),
           V3TimeDetailRow(
             key: V3PlanSheet.reminderRowKey,
             label: 'Reminder',
             value: formatTimeReminder(p.reminderMinutes),
-            onTap: tap(() => _pickReminder(p, note)),
           ),
           // "Waiting for Ancy" as a white card (Plan · waiting for Ancy,
           // 692:42161; change 78: banners are white).
@@ -343,15 +347,14 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
                 expand: true,
                 onPressed: p.isAllDay
                     ? null
-                    : () => unawaited(_pickTime(p, now.zone, note, move: true)),
+                    : () => unawaited(_move(p, now.zone, note)),
               ),
               second: V3Button.secondary(
                 key: V3PlanSheet.cancelKey,
                 label: 'Cancel plan',
                 size: V3ButtonSize.compact,
                 expand: true,
-                onPressed: () =>
-                    unawaited(_cancel(p, shared ? people.partnerName : null)),
+                onPressed: () => unawaited(_cancel(p, people)),
               ),
             ),
             if (gained != null) ...[
@@ -369,10 +372,284 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
         ],
       ),
     );
-    return V3ToastHost(
-      key: _toastKey,
-      aboveNavBar: false,
-      child: Align(alignment: Alignment.bottomCenter, child: sheet),
+  }
+}
+
+/// "7:00 to 7:30 PM", or "All day".
+String planTimeValue(LocalCalendarEvent p, CoveTimeZone zone) {
+  if (p.isAllDay) return 'All day';
+  final ws = zone.toWall(p.startTime);
+  final we = zone.toWall(p.endTime);
+  final start = ws.hour * 60 + ws.minute;
+  return formatClockRangeFull(start, start + we.difference(ws).inMinutes);
+}
+
+/// The time picker over [p]; the plan moved to the picked time, or null.
+Future<LocalCalendarEvent?> pickPlanTime(
+  BuildContext context,
+  LocalCalendarEvent p,
+  CoveTimeZone zone,
+  String? note, {
+  bool move = false,
+}) async {
+  final ws = zone.toWall(p.startTime);
+  final we = zone.toWall(p.endTime);
+  final start = ws.hour * 60 + ws.minute;
+  final end = start + we.difference(ws).inMinutes;
+  final picked = await showTimeRangePicker(
+    context,
+    start: start,
+    end: end,
+    move: move,
+    sharedNote: note,
+  );
+  if (picked == null) return null;
+  if (picked.$1 == start && picked.$2 == end) return null;
+  final newStart = zone.toInstant(
+    DateTime.utc(ws.year, ws.month, ws.day, picked.$1 ~/ 60, picked.$1 % 60),
+  );
+  return p.copyWith(
+    startTime: newStart,
+    endTime: newStart.add(Duration(minutes: picked.$2 - picked.$1)),
+  );
+}
+
+/// Edit plan inside the plan's sheet (V3.14f): the name, Time, Repeats, Who
+/// and Reminder on a draft, written once on Save; Cancel plan at the end
+/// (34; its confirm is V3.14b's).
+// NO-FRAME: Edit plan. No frame shows it (the prototype's pencil opens the
+// Move picker); built from the plan sheet's rows and the Edit routine
+// layout (692:42355).
+class V3EditPlanForm extends ConsumerStatefulWidget {
+  static const ValueKey<String> formKey = ValueKey<String>('v3_plan_form');
+  static const ValueKey<String> nameKey = ValueKey<String>('v3_plan_form_name');
+  static const ValueKey<String> timeKey = ValueKey<String>('v3_plan_form_time');
+  static const ValueKey<String> repeatsKey = ValueKey<String>(
+    'v3_plan_form_repeats',
+  );
+  static const ValueKey<String> whoKey = ValueKey<String>('v3_plan_form_who');
+  static const ValueKey<String> reminderKey = ValueKey<String>(
+    'v3_plan_form_reminder',
+  );
+  static const ValueKey<String> cancelPlanKey = ValueKey<String>(
+    'v3_plan_form_cancel_plan',
+  );
+
+  final String planId;
+  final V3ItemForm form;
+
+  const V3EditPlanForm({super.key, required this.planId, required this.form});
+
+  @override
+  ConsumerState<V3EditPlanForm> createState() => _V3EditPlanFormState();
+}
+
+class _V3EditPlanFormState extends ConsumerState<V3EditPlanForm> {
+  final TextEditingController _name = TextEditingController();
+  final FocusNode _nameFocus = FocusNode();
+  LocalCalendarEvent? _was;
+  LocalCalendarEvent? _draft;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _nameFocus.dispose();
+    super.dispose();
+  }
+
+  LocalCalendarEvent get _current => _draft!.copyWith(title: _name.text.trim());
+
+  bool get _dirty {
+    final was = _was;
+    if (was == null) return false;
+    final c = _current;
+    return c.title != was.title ||
+        c.startTime != was.startTime ||
+        c.endTime != was.endTime ||
+        c.recurrence != was.recurrence ||
+        c.daysJson != was.daysJson ||
+        c.owner != was.owner ||
+        c.reminderMinutes != was.reminderMinutes;
+  }
+
+  void _set(LocalCalendarEvent next) => setState(() => _draft = next);
+
+  Future<void> _pickTime(CoveTimeZone zone, String? note) async {
+    final next = await pickPlanTime(context, _draft!, zone, note);
+    if (next != null && mounted) _set(next);
+  }
+
+  Future<void> _pickRepeat(String? note) async {
+    final p = _draft!;
+    final picked = await showChoicePicker<PlanRepeatChoice?>(
+      context,
+      title: 'Repeats',
+      choices: [for (final c in PlanRepeatChoice.values) (c, c.label)],
+      selected: PlanRepeatChoice.of(p),
+      sharedNote: note,
+    );
+    if (picked == null || !mounted) return;
+    _set(
+      p.copyWith(
+        recurrence: Value(picked.recurrence),
+        daysJson: Value(picked.daysJson),
+      ),
+    );
+  }
+
+  Future<void> _pickWho(V3TimePeople people, String? note) async {
+    final p = _draft!;
+    final current = p.owner ?? kOwnerBoth;
+    final picked = await showChoicePicker<String>(
+      context,
+      title: 'Who',
+      choices: [
+        (people.viewerId, 'You'),
+        if (people.partnerId != null)
+          (people.partnerId!, people.partnerName ?? 'Ancy'),
+        if (people.partnerId != null) (kOwnerBoth, 'Both of you'),
+      ],
+      selected: current,
+      sharedNote: note,
+    );
+    if (picked == null || !mounted) return;
+    _set(p.copyWith(owner: Value(picked)));
+  }
+
+  Future<void> _pickReminder(String? note) async {
+    final p = _draft!;
+    final picked = await showReminderPicker(
+      context,
+      title: 'Reminder',
+      selected: p.reminderMinutes,
+      sharedNote: note,
+    );
+    if (picked == null || !mounted) return;
+    _set(p.copyWith(reminderMinutes: Value(picked.minutes)));
+  }
+
+  Future<void> _save() async {
+    final was = _was;
+    if (was == null || _saving) return;
+    if (_name.text.trim().isEmpty) {
+      // Add a plan's refusal for a plan with no name.
+      showTimeSheetToast(V3ToastHost.maybeOf(context), 'Name the plan first');
+      _nameFocus.requestFocus();
+      return;
+    }
+    final next = _current;
+    setState(() => _saving = true);
+    final writer = ref.read(v3TimeSheetWriterProvider);
+    try {
+      await writer.updatePlan(next);
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      rethrow;
+    }
+    final host = widget.form.toastHost;
+    widget.form.saved();
+    // V3.14f: Save lands on the view with "Saved changes" (44).
+    showTimeSheetToast(
+      host,
+      'Saved changes',
+      onUndo: () => unawaited(writer.updatePlan(was)),
+    );
+  }
+
+  Future<void> _cancelThePlan(V3TimePeople people) async {
+    final was = _was;
+    if (was == null) return;
+    await _cancelPlan(
+      context,
+      ref,
+      was,
+      people,
+      host: widget.form.pageToastHost,
+      close: widget.form.closeSheet,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final people = ref.watch(v3TimePeopleProvider);
+    final now = timeSheetNow(ref);
+    if (_was == null) {
+      final row = _planRow(ref, widget.planId);
+      if (row == null) return const SizedBox.shrink();
+      _was = row;
+      _draft = row;
+      _name.text = row.title;
+    }
+    final form = widget.form;
+    form.isChanged = () => _dirty;
+    form.setSave(_saving ? null : () => unawaited(_save()));
+
+    final p = _current;
+    final owner = timeOwnerOf(p.owner ?? kOwnerBoth, people);
+    final note = _sharedNote(
+      timeOwnerOf(_was!.owner ?? kOwnerBoth, people),
+      people,
+    );
+    final input = PlanInput.fromRow(p);
+    return Padding(
+      key: V3EditPlanForm.formKey,
+      padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          V3IncomeUnderlineTextField(
+            fieldKey: V3EditPlanForm.nameKey,
+            capsLabel: 'NAME',
+            semanticLabel: 'Name',
+            hintText: '',
+            controller: _name,
+            focusNode: _nameFocus,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.md),
+          V3TimeDetailRow(
+            key: V3EditPlanForm.timeKey,
+            label: 'Time',
+            value: planTimeValue(p, now.zone),
+            onTap: p.isAllDay
+                ? null
+                : () => unawaited(_pickTime(now.zone, note)),
+          ),
+          V3TimeDetailRow(
+            key: V3EditPlanForm.repeatsKey,
+            label: 'Repeats',
+            value: planRepeatLabel(input.repeat, input.days),
+            onTap: () => unawaited(_pickRepeat(note)),
+          ),
+          V3TimeDetailRow(
+            key: V3EditPlanForm.whoKey,
+            label: 'Who',
+            value: timeWhoLabel(owner, people),
+            leading: V3AvatarStack(
+              people: timeSheetPeople(ref, owner),
+              size: V3AvatarSize.s24,
+              ringColor: V3Colors.paper,
+            ),
+            onTap: () => unawaited(_pickWho(people, note)),
+          ),
+          V3TimeDetailRow(
+            key: V3EditPlanForm.reminderKey,
+            label: 'Reminder',
+            value: formatTimeReminder(p.reminderMinutes),
+            lastRule: true,
+            onTap: () => unawaited(_pickReminder(note)),
+          ),
+          const SizedBox(height: V3Space.sm),
+          V3DeleteLink(
+            buttonKey: V3EditPlanForm.cancelPlanKey,
+            label: 'Cancel plan',
+            onPressed: _saving ? null : () => unawaited(_cancelThePlan(people)),
+          ),
+          const SizedBox(height: V3Space.pageMargin),
+        ],
+      ),
     );
   }
 }

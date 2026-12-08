@@ -57,3 +57,23 @@ An item opened from elsewhere opens its sheet over that page: Search, and the ca
 - **Swap and scroll:** a view swapped in starts at its top; ‹ back restores the offset of the view under it.
 - **Edit bar at large text:** Cancel and Save sit in equal slots as wide as the wider of the two, and the title wraps between them.
 - **Built without a design:** "This goal is gone.", "This saving is gone.", the card or account deleted while open ("Deleted"), and the Edit holding save rules above.
+
+## Habits, routines, plans and papers (V3.14f)
+*8 Dec 2026. Frames: Habits `692:39797`, Morning walk `692:40063`, Gym `692:40494`, Edit habit `692:42410`, Add a habit `692:41272`, Habit sticks `692:41508`, Delete habit link `692:42457`, Stop this habit `692:41254`, Routines `692:38905`, Calendar 6 Routine `692:35715`, Evening walk (yours) `692:39034`, Edit routine `692:42355`, Stop this routine `692:39582`, Calendar 5 Plan `692:35666`, waiting for Ancy `692:42161`, Ask Ancy first `692:42114`, Cancel this plan `692:37739`, Paper `692:44282`, Edit paper `692:46366`.*
+
+- **Habit** (`V3HabitItem` / `V3HabitView`, `v3_habit_view.dart`): tall.
+  - **View:** the title, the streak hero, the strip, the stats, Till it sticks, This week, and Details (read only, no chevrons).
+  - **Action (stays in the view):** Pause for a few days, Stop this habit (its confirm).
+  - The pencil opens Edit habit (`V3HabitForm(form:)`) with "The N-day streak stays." (weeks for a week habit) and Delete this habit. The pencil hides on another person's habit and on a stopped one.
+- **Routine** (`V3RoutineItem`, `V3RoutineSheet` is the view): short.
+  - The top row's left is the routine swatch and ROUTINE (from the calendar) or "ROUTINE · YOURS" (from Routines).
+  - The rows are read only. Show on calendar stays a switch in the view: it is a quick on/off like Pause, and the form has no field for it.
+  - The pencil opens Edit routine (`V3RoutineForm(form:)`): Stop this routine (ink link) above Delete this routine. The pencil hides on a routine you can't change and on a stopped one.
+- **Plan** (`V3PlanSheetItem`, `V3PlanSheet` is the view): short, with the PLAN tag on the left of the top row. Move it and Cancel plan stay in the view.
+  - The pencil opens **Edit plan** (`V3EditPlanForm`, NO-FRAME): the name, Time, Repeats, Who and Reminder on a draft, written once on Save with Undo, then Cancel plan (V3.14b's confirm) as its delete. The prototype's pencil opens the Move picker, and no frame shows an Edit plan, so this is built from the plan's own rows and the Edit routine layout.
+  - The pencil hides while the plan waits for Ancy and on a plan you can't change.
+- **Paper** (`V3PaperItem` / `V3PaperView`, `v3_paper_view.dart`): tall, opened only after the unlock gate; FLAG_SECURE stays on the sheet. Empty details read "Not added". The file viewer and Add a paper stay.
+  - The pencil opens Edit paper (`V3AddPaperSheet(editPaperId:, form:)`), ending with Delete this paper: one confirm, no Undo (the file is gone for good).
+  - **PROPOSED:** a file picked in Edit paper is saved as a new version; the old pages move to History.
+  - Covers and Remind me are in Edit paper though frame `692:46366` doesn't show them, so they can still be changed.
+- **Delete with Undo:** Delete this habit and Delete this routine use the pending-delete service (`PendingDeleteKind.habit`, `routineEvent`). The item hides at once, Undo brings it back, and the real delete (`habit_deleted`, `routine_event_deleted`) goes when the toast does. Habits, plans and now routine jobs are filtered while pending.
