@@ -11,6 +11,7 @@ import 'bills_maths.dart';
 import 'commitment_backfill.dart';
 import 'commitment_due_maths.dart';
 import 'loans_maths.dart';
+import 'view_share.dart';
 
 /// Phase 4 (`V3.4b` item 1) implementation of [MoneyBillsSource] reading
 /// schema-v17 `LocalSubscriptions` and `LocalCommitmentPayments`.
@@ -26,11 +27,15 @@ class V3CommitmentsBillsSource implements MoneyBillsSource {
   final List<LocalCommitmentPayment> payments;
   final String? homeCreatorId;
 
+  /// One person's view (`V3.15d`); null counts everything.
+  final V3CommitmentShare? share;
+
   V3CommitmentsBillsSource({
     required Iterable<LocalSubscription> subscriptions,
     Iterable<LocalCommitmentPayment> payments =
         const <LocalCommitmentPayment>[],
     this.homeCreatorId,
+    this.share,
   })  : subscriptions = List<LocalSubscription>.unmodifiable(subscriptions),
         payments = List<LocalCommitmentPayment>.unmodifiable(payments);
 
@@ -58,6 +63,7 @@ class V3CommitmentsBillsSource implements MoneyBillsSource {
       now: now,
       tab: BillsTabFilter.all,
       homeCreatorId: homeCreatorId,
+      share: share,
     );
 
     final activeBillCount = overview.tabCounts.all + overview.tabCounts.yearlyBills;
@@ -200,11 +206,16 @@ class V3CommitmentsLoansSource implements MoneyLoansSource {
   final List<LocalCommitmentPayment> payments;
   final String? homeCreatorId;
 
+  /// One person's view (`V3.15d`): their loans and their part of the joint
+  /// ones, so the loan-free date is that person's. Null counts everything.
+  final V3CommitmentShare? share;
+
   V3CommitmentsLoansSource({
     required Iterable<LocalSubscription> subscriptions,
     Iterable<LocalCommitmentPayment> payments =
         const <LocalCommitmentPayment>[],
     this.homeCreatorId,
+    this.share,
   })  : subscriptions = List<LocalSubscription>.unmodifiable(subscriptions),
         payments = List<LocalCommitmentPayment>.unmodifiable(payments);
 
@@ -223,9 +234,14 @@ class V3CommitmentsLoansSource implements MoneyLoansSource {
                 .toList(growable: false);
           }()
         : subscriptions;
+    final viewSubs = share == null
+        ? eligibleSubs
+        : eligibleSubs
+            .where((s) => share!(s, s.amount).shows)
+            .toList(growable: false);
 
     final overview = computeLoansOverview(
-      subscriptions: eligibleSubs,
+      subscriptions: viewSubs,
       payments: payments,
       now: now,
       homeCreatorId: homeCreatorId,
@@ -235,14 +251,35 @@ class V3CommitmentsLoansSource implements MoneyLoansSource {
       return MoneyLoansSnapshot.empty(month: month);
     }
 
+    final part = share;
+    if (part == null) {
+      return MoneyLoansSnapshot(
+        month: month,
+        emisPerMonth: overview.monthlyEmis,
+        emisLeft: overview.maxEmisLeft,
+        loanFreeDate: overview.loanFreeDate,
+        activeLoanCount: overview.activeLoanCount,
+        remainingBalance: overview.leftToPay,
+        totalBalance: overview.totalPayable,
+      );
+    }
+    var emiPaise = 0;
+    var leftPaise = 0;
+    var totalPaise = 0;
+    for (final loan in overview.runningLoans) {
+      final sub = loan.subscription;
+      emiPaise += moneyAmountInPaise(part(sub, loan.monthlyEmi).amount);
+      leftPaise += moneyAmountInPaise(part(sub, loan.leftToPay).amount);
+      totalPaise += moneyAmountInPaise(part(sub, loan.totalPayable).amount);
+    }
     return MoneyLoansSnapshot(
       month: month,
-      emisPerMonth: overview.monthlyEmis,
+      emisPerMonth: paiseToRupees(emiPaise),
       emisLeft: overview.maxEmisLeft,
       loanFreeDate: overview.loanFreeDate,
       activeLoanCount: overview.activeLoanCount,
-      remainingBalance: overview.leftToPay,
-      totalBalance: overview.totalPayable,
+      remainingBalance: paiseToRupees(leftPaise),
+      totalBalance: paiseToRupees(totalPaise),
     );
   }
 }

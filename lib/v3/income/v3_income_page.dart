@@ -9,16 +9,20 @@ import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_add.dart';
 import '../charts/v3_split_bars.dart';
 import '../home/home_headline.dart';
 import '../money/money_maths.dart';
 import '../money/money_providers.dart';
+import '../money/money_view_providers.dart';
 import '../shell/v3_nav.dart';
 import '../spends/spend_providers.dart';
 import '../spends/v3_budget_setup_sheet.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../view/v3_view_pill.dart';
+import '../view/v3_view_scope.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
@@ -85,6 +89,9 @@ class V3IncomePage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_income_page');
   static const ValueKey<String> backButtonKey =
       ValueKey<String>('v3_income_back_button');
+  /// "Saba's share" under the title in a person's view (`V3.15d`).
+  static const ValueKey<String> viewSubKey =
+      ValueKey<String>('v3_income_view_sub');
   static const ValueKey<String> headerAddButtonKey =
       ValueKey<String>('v3_income_header_add_button');
   static const ValueKey<String> thisMonthHeroKey =
@@ -362,9 +369,19 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
         ),
       );
     } else {
-      final figures = ref.watch(v3IncomeFiguresForMonthProvider(viewedMonth));
-      final payday = ref.watch(v3PaydayProvider);
-      final payPlan = ref.watch(v3PayPlanForMonthProvider(viewedMonth));
+      // The tab's view (`V3.15d`, change log 36): a person's view is that
+      // person's income only.
+      final scope = ref.watch(v3ViewScopeProvider);
+      final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+      final figures =
+          ref.watch(v3ViewIncomeFiguresForMonthProvider(viewedMonth));
+      final payday = ref.watch(v3ViewPaydayProvider);
+      final payPlan = ref.watch(v3ViewPayPlanForMonthProvider(viewedMonth));
+      Widget addButton(BuildContext headerContext) => _V3IncomeHeaderAddButton(
+            key: V3IncomePage.headerAddButtonKey,
+            onTap: () =>
+                _handleAddIncome(headerContext, kind: IncomeKind.monthly),
+          );
       final hasGoals = ref.watch(v3HasSavingsGoalsProvider);
       final isCurrentMonth = viewedMonth == currentMonthKey;
 
@@ -384,13 +401,17 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
               title: 'Income',
               onBack: () => v3BackOrMoney(headerContext),
               backButtonKey: V3IncomePage.backButtonKey,
-              trailing: _V3IncomeHeaderAddButton(
-                key: V3IncomePage.headerAddButtonKey,
-                onTap: () => _handleAddIncome(
-                  headerContext,
-                  kind: IncomeKind.monthly,
-                ),
-              ),
+              subtitle: scope.sub(),
+              subtitleKey: V3IncomePage.viewSubKey,
+              trailing: hasPartner
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const V3ViewPill(),
+                        addButton(headerContext),
+                      ],
+                    )
+                  : addButton(headerContext),
             ),
           ),
         ),

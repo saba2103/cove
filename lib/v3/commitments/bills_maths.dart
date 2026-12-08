@@ -10,6 +10,7 @@ import '../spends/spend_maths.dart';
 import 'commitment_backfill.dart';
 import 'commitment_data.dart';
 import 'commitment_due_maths.dart';
+import 'view_share.dart';
 
 int _roundDivPaise(int numeratorPaise, int divisor) {
   if (divisor <= 1 || numeratorPaise == 0) return numeratorPaise;
@@ -447,6 +448,7 @@ YearlyBillsSetAsideSummary computeYearlyBillsSetAside({
   Duration? timeZoneOffset,
   bool includeYearlySubscriptions = true,
   String? homeCreatorId,
+  V3CommitmentShare? share,
 }) {
   parseCommitmentMonthKey(month);
   final items = <YearlyBillSetAsideItem>[];
@@ -524,7 +526,9 @@ YearlyBillsSetAsideSummary computeYearlyBillsSetAside({
         (commitmentMonthDifference(createdMonthKey, month) + 1).clamp(0, 12);
     final elapsed = math.min(nominalElapsed, monthsSinceCreated);
 
-    final yearlyPaise = moneyAmountInPaise(sub.amount);
+    final viewPart = share?.call(sub, sub.amount);
+    if (viewPart != null && !viewPart.shows) continue;
+    final yearlyPaise = moneyAmountInPaise(viewPart?.amount ?? sub.amount);
     final monthlyPaise = _roundDivPaise(yearlyPaise, 12);
     final setAsidePaise = elapsed >= 12
         ? yearlyPaise
@@ -587,6 +591,10 @@ class BillMonthItem {
   /// Optional price-change tag (`"up ₹150 from ₹499"`).
   final SubscriptionPriceChange? priceChange;
 
+  /// The whole bill when [amount] is one person's part of a joint one
+  /// (`V3.15d`: "Home · Half of ₹9,000"); null otherwise.
+  final double? fullAmount;
+
   const BillMonthItem({
     required this.subscription,
     required this.kind,
@@ -597,6 +605,7 @@ class BillMonthItem {
     required this.dueDayOfMonth,
     required this.amount,
     this.priceChange,
+    this.fullAmount,
   });
 
   /// Whether this month's cycle is settled (`paid`, or `'auto'` on/past due day
@@ -605,6 +614,20 @@ class BillMonthItem {
 
   bool get isMissed => resolution.isMissed;
   bool get isUnpaid => !isPaid && !resolution.isSkipped;
+
+  /// A joint row in a person's view says its part (`V3.15d`, change log 16):
+  /// "Half of ₹9,000", or "60% of ₹9,000" for a legacy custom split. Null
+  /// when the row is the whole bill.
+  String? get viewPartLabel {
+    final full = fullAmount;
+    if (full == null) return null;
+    final fullPaise = moneyAmountInPaise(full);
+    if (fullPaise <= 0) return null;
+    final partPaise = moneyAmountInPaise(amount);
+    final isHalf = (partPaise * 2 - fullPaise).abs() <= 1;
+    final part = isHalf ? 'Half' : '${(partPaise * 100 / fullPaise).round()}%';
+    return '$part of ₹${formatCoveAmount(full)}';
+  }
 
   String get categoryLabel {
     final raw = subscription.category?.trim();
@@ -624,7 +647,8 @@ class BillMonthItem {
           dueDate == other.dueDate &&
           dueDayOfMonth == other.dueDayOfMonth &&
           areSameMoneyAmounts(amount, other.amount) &&
-          priceChange == other.priceChange;
+          priceChange == other.priceChange &&
+          fullAmount == other.fullAmount;
 
   @override
   int get hashCode => Object.hash(
@@ -1116,14 +1140,20 @@ BillsOverviewSummary computeBillsOverview({
   Duration? timeZoneOffset,
   bool hasHigherPriorityNudge = false,
   String? homeCreatorId,
+  V3CommitmentShare? share,
 }) {
   final parsed = parseCommitmentMonthKey(month);
   final monthName = fullSpendMonthName(parsed.month);
   final monthShort = shortSpendMonthName(parsed.month);
   final today = resolveCommitmentToday(now, timeZoneOffset: timeZoneOffset);
-  final subList = subscriptions is List<LocalSubscription>
-      ? subscriptions
-      : subscriptions.toList(growable: false);
+  // A person's view (`V3.15d`): only the bills that person pays or shares.
+  final subList = share == null
+      ? (subscriptions is List<LocalSubscription>
+          ? subscriptions
+          : subscriptions.toList(growable: false))
+      : subscriptions
+          .where((s) => share(s, s.amount).shows)
+          .toList(growable: false);
   final payList = payments is List<LocalCommitmentPayment>
       ? payments
       : payments.toList(growable: false);
@@ -1154,7 +1184,8 @@ BillsOverviewSummary computeBillsOverview({
     }
 
     final cycleMonths = getBillingCycleMonths(sub.billingCycle);
-    final subPaise = moneyAmountInPaise(sub.amount);
+    final subPaise =
+        moneyAmountInPaise(share?.call(sub, sub.amount).amount ?? sub.amount);
     billsPerMonthPaise += _roundDivPaise(subPaise, cycleMonths);
 
     if (kind == CommitmentKind.subscription) {
@@ -1207,6 +1238,7 @@ BillsOverviewSummary computeBillsOverview({
       final effAmount = isSettled
           ? (res.paidAmount ?? res.scheduledAmount ?? sub.amount)
           : (res.scheduledAmount ?? sub.amount);
+      final viewPart = share?.call(sub, effAmount);
       filteredScheduledItems.add(
         BillMonthItem(
           subscription: sub,
@@ -1216,8 +1248,13 @@ BillsOverviewSummary computeBillsOverview({
           resolution: res,
           dueDate: dueDate,
           dueDayOfMonth: dueDate.day,
-          amount: paiseToRupees(moneyAmountInPaise(effAmount)),
+          amount: paiseToRupees(
+            moneyAmountInPaise(viewPart?.amount ?? effAmount),
+          ),
           priceChange: priceChanges[sub.id],
+          fullAmount: viewPart != null && viewPart.isPart
+              ? paiseToRupees(moneyAmountInPaise(effAmount))
+              : null,
         ),
       );
     }
@@ -1380,6 +1417,7 @@ BillsOverviewSummary computeBillsOverview({
           timeZoneOffset: timeZoneOffset,
           includeYearlySubscriptions: tab == BillsTabFilter.all,
           homeCreatorId: homeCreatorId,
+          share: share,
         );
 
   return BillsOverviewSummary(

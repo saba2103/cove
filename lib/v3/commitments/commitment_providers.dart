@@ -1,3 +1,4 @@
+import '../view/v3_view_scope.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -175,9 +176,12 @@ final v3BillsOverviewForMonthProvider =
   );
 });
 
-/// Current-month [BillsOverviewSummary] filtered by [v3SelectedBillsTabProvider].
+/// Current-month [BillsOverviewSummary] filtered by [v3SelectedBillsTabProvider],
+/// in the tab's view (`V3.15d`: a person's bills and their part of the joint
+/// ones).
 final v3CurrentBillsPageOverviewProvider =
     Provider<BillsOverviewSummary>((ref) {
+  final scope = ref.watch(v3ViewScopeProvider);
   final subscriptions = ref.watch(v3FilteredSubscriptionsProvider);
   final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
   final now = ref.watch(homeClockNowProvider);
@@ -199,6 +203,7 @@ final v3CurrentBillsPageOverviewProvider =
     timeZoneOffset: tzOffset,
     hasHigherPriorityNudge: hasMissedAny,
     homeCreatorId: homeCreatorId,
+    share: scope.isTogether ? null : scope.commitment,
   );
 });
 

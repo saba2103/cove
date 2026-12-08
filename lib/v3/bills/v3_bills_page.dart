@@ -12,6 +12,7 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
 import '../../features/subscriptions/subscription_controller.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
 import '../commitments/bills_maths.dart';
@@ -30,6 +31,8 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_day_one.dart';
+import '../view/v3_view_pill.dart';
+import '../view/v3_view_scope.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_bill_item_sheet.dart';
 import 'v3_bill_sheets.dart';
@@ -89,6 +92,10 @@ class V3BillsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_bills_back_button');
   static const ValueKey<String> headerAddButtonKey =
       ValueKey<String>('v3_bills_header_add_button');
+  /// A joint row's "Half of ₹9,000" sub-line in a person's view (`V3.15d`).
+  static ValueKey<String> rowPartKey(String id) =>
+      ValueKey<String>('v3_bills_row_part_$id');
+
   static const ValueKey<String> monthlyTotalLabelKey =
       ValueKey<String>('v3_bills_monthly_total_label');
   static const ValueKey<String> filterChipsRowKey =
@@ -455,6 +462,7 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
     final hasMissedAny = ref.watch(
       v3CommitmentsDueProvider.select((d) => d.missedCount > 0),
     );
+    final scope = ref.watch(v3ViewScopeProvider);
     return computeBillsOverview(
       subscriptions: subscriptions,
       payments: payments,
@@ -464,12 +472,15 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
       timeZoneOffset: tzOffset,
       hasHigherPriorityNudge: hasMissedAny,
       homeCreatorId: homeCreatorId,
+      share: scope.isTogether ? null : scope.commitment,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final overview = _watchOverview();
+    final scope = ref.watch(v3ViewScopeProvider);
+    final hasPartner = ref.watch(activeHomeHasPartnerProvider);
     final selectedTab = ref.watch(v3SelectedBillsTabProvider);
     final viewerRole = ref.watch(v3ViewerCommitmentRoleProvider);
     final partnerRole = viewerRole == CommitmentWhoPays.ancy
@@ -604,7 +615,10 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
           explicitChildNodes: true,
           child: Builder(
             builder: (headerContext) => _V3BillsHeader(
-              monthlyTotalLabel: overview.formatBillsPerMonthLabel(),
+              monthlyTotalLabel:
+                  scope.sub(overview.formatBillsPerMonthLabel()) ??
+                      overview.formatBillsPerMonthLabel(),
+              showViewPill: hasPartner,
               onBack: () => v3BackOrMoney(headerContext),
               onAdd: () => _handleOpenAddBill(
                 headerContext,
@@ -779,11 +793,13 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
 
 class _V3BillsHeader extends StatelessWidget {
   final String monthlyTotalLabel;
+  final bool showViewPill;
   final VoidCallback onBack;
   final VoidCallback onAdd;
 
   const _V3BillsHeader({
     required this.monthlyTotalLabel,
+    required this.showViewPill,
     required this.onBack,
     required this.onAdd,
   });
@@ -794,7 +810,15 @@ class _V3BillsHeader extends StatelessWidget {
       title: 'Bills',
       onBack: onBack,
       backButtonKey: V3BillsPage.backButtonKey,
-      trailing: _V3BillsHeaderAddButton(onTap: onAdd),
+      trailing: showViewPill
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const V3ViewPill(),
+                _V3BillsHeaderAddButton(onTap: onAdd),
+              ],
+            )
+          : _V3BillsHeaderAddButton(onTap: onAdd),
       // Bills' sub-line stays at the page margin, where Ancy placed it (14).
       subtitleAtMargin: true,
       subtitleChild: V3InlineMonoText(
@@ -1928,18 +1952,31 @@ class _V3BillListRow extends ConsumerWidget {
     // V3.15c: who pays as photos, in the Together view only.
     final rowWho = watchRowWho(ref, item.whoPays);
     final boldText = MediaQuery.boldTextOf(context);
-    final baseSubText = _showsByYou
-        ? '${item.categoryLabel} · by you'
-        : item.categoryLabel;
+    final partLabel = item.viewPartLabel;
+    final baseSubText = [
+      item.categoryLabel,
+      if (_showsByYou) 'by you',
+      ?partLabel,
+    ].join(' · ');
     final priceChange = item.priceChange;
     final priceChangeText = priceChange?.formatInlineLabel();
+    final graphiteMono = V3Text.monoRow
+        .copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite)
+        .withBoldText(boldText);
 
     final Widget subLineWidget;
     if (priceChangeText == null) {
-      subLineWidget = Text(
-        baseSubText,
-        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-      );
+      subLineWidget = partLabel == null
+          ? Text(
+              baseSubText,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            )
+          : V3InlineMonoText(
+              key: V3BillsPage.rowPartKey(item.subscription.id),
+              text: baseSubText,
+              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              monoStyle: graphiteMono,
+            );
     } else {
       final graphiteProse = V3Text.secondary
           .copyWith(color: V3Colors.graphite)
@@ -1956,7 +1993,11 @@ class _V3BillListRow extends ConsumerWidget {
       subLineWidget = Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: '$baseSubText · ', style: graphiteProse),
+            ...V3InlineMonoText.buildSpans(
+              input: '$baseSubText · ',
+              prose: graphiteProse,
+              mono: graphiteMono,
+            ),
             ...V3InlineMonoText.buildSpans(
               input: priceChangeText,
               prose: burntProse,

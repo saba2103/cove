@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 
+import '../../sync/db/app_database.dart' show LocalSubscription;
 import '../view/v3_view.dart';
 import 'commitment_backfill.dart' show CommitmentWhoPays;
 import 'commitment_data.dart' show CommitmentCustomSplit;
@@ -17,6 +18,13 @@ import 'commitment_data.dart' show CommitmentCustomSplit;
 //
 // Saba's share + Ancy's share = Together for every total: the extra paisa of
 // an odd half goes to the home creator, so both phones count the same.
+
+/// What one view counts of [amount] on a bill, subscription, loan or SIP
+/// (`V3ViewScope.commitment`); the maths take it so a page can read its view.
+typedef V3CommitmentShare = V3ViewShare Function(
+  LocalSubscription sub,
+  double amount,
+);
 
 /// One item as the share rule reads it.
 @immutable

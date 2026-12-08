@@ -233,6 +233,22 @@ void main() {
 /// Every new Phase 14 string piece, as listed (with its source) in
 /// build/reports/V3.14j_wording.md.
 const _wording = <String>{
+  // V3.15d (Phase 15): Money's spends line in a person's view, from the
+  // change log (entry 16) and the prototype (wave6.js, the Money override).
+  ', the ₹',
+  'budget is shared',
+  // V3.15c (Phase 15): who pays as tiles, from the change log (entry 15),
+  // the prototype (wave6.js) and the V3.15c report (the NO-FRAME line).
+  '. You see it too.',
+  'Half each, the same for both of you.',
+  'It’s on',
+  'It’s on you.',
+  'Saved with',
+  'Saving makes it half each.',
+  'Who pays,',
+  'Who pays, Both',
+  'Who pays, You',
+  'sees it too.',
   // V3.15b (Phase 15): the view switch on Routines and Habits, from the
   // prototype (wave7.js §4) and frames 692:38905, 692:40878, 692:41137.
   ', with the shared ones',

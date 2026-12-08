@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/app_shell.dart';
+import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_add.dart';
 import '../bills/v3_bill_sheets.dart';
 import '../bills/v3_bills_page.dart';
@@ -27,11 +28,14 @@ import '../reports/v3_month_report_sheet.dart';
 import '../spends/v3_month_menu.dart';
 import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
+import '../view/v3_view_pill.dart';
+import '../view/v3_view_scope.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'money_maths.dart';
 import 'money_providers.dart';
+import 'money_view_providers.dart';
 import 'money_sources.dart';
 
 /// Cove v3 Money overview and Day-one Money page (`V3.3e`; Figma `486:12083`
@@ -91,6 +95,13 @@ class V3MoneyPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_money_expenses_hero_amount');
   static const ValueKey<String> statusCardsGridKey =
       ValueKey<String>('v3_money_status_cards_grid');
+  /// "Saba's share" under the title in a person's view (`V3.15d`).
+  static const ValueKey<String> viewSubKey =
+      ValueKey<String>('v3_money_view_sub');
+  static const ValueKey<String> viewSpentAmountKey =
+      ValueKey<String>('v3_money_view_spent_amount');
+  static const ValueKey<String> viewSpentLineKey =
+      ValueKey<String>('v3_money_view_spent_line');
   static const ValueKey<String> leftToSpendCardKey =
       ValueKey<String>('v3_money_card_left_to_spend');
   static const ValueKey<String> billsLeftCardKey =
@@ -397,24 +408,33 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
         ),
       );
     } else {
+      // The tab's view (`V3.15d`): Together, or one person's copy.
+      final scope = ref.watch(v3ViewScopeProvider);
+      final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+      final together = scope.isTogether;
       final incomeFigures =
-          ref.watch(v3IncomeFiguresForMonthProvider(viewedMonth));
-      final payday = ref.watch(v3PaydayProvider);
-      final split = ref.watch(v3MoneyOverviewSplitForMonthProvider(viewedMonth));
+          ref.watch(v3ViewIncomeFiguresForMonthProvider(viewedMonth));
+      final payday = ref.watch(v3ViewPaydayProvider);
+      final split = ref.watch(v3ViewOverviewSplitForMonthProvider(viewedMonth));
       final spendTotals = ref.watch(v3MonthSpendTotalsProvider(viewedMonth));
-      final billsSnapshot = ref.watch(v3MoneyBillsForMonthProvider(viewedMonth));
-      final loansSnapshot = ref.watch(v3MoneyLoansForMonthProvider(viewedMonth));
+      final viewSpent = ref.watch(v3ViewSpentForMonthProvider(viewedMonth));
+      final billsSnapshot = ref.watch(v3ViewBillsForMonthProvider(viewedMonth));
+      final loansSnapshot = ref.watch(v3ViewLoansForMonthProvider(viewedMonth));
       final savingsSnapshot =
-          ref.watch(v3MoneySavingsForMonthProvider(viewedMonth));
+          ref.watch(v3ViewSavingsForMonthProvider(viewedMonth));
 
       // Home widget providers read directly on the current month (`V3.3e` item 4)
       // so every card figure on Money overview matches Home by construction.
-      final homeSpent =
-          isCurrentMonth ? ref.watch(v3SpentWidgetDataProvider) : null;
-      final homeBills =
-          isCurrentMonth ? ref.watch(v3BillsWidgetDataProvider) : null;
-      final homeLoanFree =
-          isCurrentMonth ? ref.watch(v3LoanFreeWidgetDataProvider) : null;
+      // A person's view reads its own snapshots instead.
+      final homeSpent = isCurrentMonth && together
+          ? ref.watch(v3SpentWidgetDataProvider)
+          : null;
+      final homeBills = isCurrentMonth && together
+          ? ref.watch(v3BillsWidgetDataProvider)
+          : null;
+      final homeLoanFree = isCurrentMonth && together
+          ? ref.watch(v3LoanFreeWidgetDataProvider)
+          : null;
 
       scaffold = V3Scaffold(
         key: V3MoneyPage.pageKey,
@@ -428,15 +448,29 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
           container: true,
           explicitChildNodes: true,
           child: Builder(
-            builder: (headerContext) => V3PageHeader(
-              title: 'Money',
-              trailing: V3MonthMenuButton(
+            builder: (headerContext) {
+              final monthPill = V3MonthMenuButton(
                 key: V3MoneyPage.monthPillKey,
                 label: spendTotals.monthName,
                 onOpenReport: (month) =>
                     _openMonthReport(headerContext, month),
-              ),
-            ),
+              );
+              return V3PageHeader(
+                title: 'Money',
+                subtitle: scope.sub(),
+                subtitleKey: V3MoneyPage.viewSubKey,
+                trailing: hasPartner
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const V3ViewPill(),
+                          const SizedBox(width: V3Space.sm),
+                          monthPill,
+                        ],
+                      )
+                    : monthPill,
+              );
+            },
           ),
         ),
         body: Builder(
@@ -481,6 +515,7 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
                     zonedNow: zonedNow,
                     isCurrentMonth: isCurrentMonth,
                     spendTotals: spendTotals,
+                    viewSpent: viewSpent,
                     homeSpent: homeSpent,
                     billsSnapshot: billsSnapshot,
                     homeBills: homeBills,
@@ -1039,6 +1074,9 @@ class _V3MoneyStatusCardsGrid extends StatelessWidget {
   final DateTime zonedNow;
   final bool isCurrentMonth;
   final MonthSpendTotals spendTotals;
+
+  /// A person's view (`V3.15d`): their spends against the shared budget.
+  final V3ViewSpent? viewSpent;
   final V3SpentWidgetData? homeSpent;
   final MoneyBillsSnapshot billsSnapshot;
   final V3BillsWidgetData? homeBills;
@@ -1055,6 +1093,7 @@ class _V3MoneyStatusCardsGrid extends StatelessWidget {
     required this.zonedNow,
     required this.isCurrentMonth,
     required this.spendTotals,
+    this.viewSpent,
     required this.homeSpent,
     required this.billsSnapshot,
     required this.homeBills,
@@ -1067,7 +1106,46 @@ class _V3MoneyStatusCardsGrid extends StatelessWidget {
     this.onTapSavedSoFar,
   });
 
+  /// A person's view: the budget is shared, so the card says what this
+  /// person spent and their part of both (change log 16, prototype
+  /// `wave6.js`: "Spent ₹21.6K · 56% of ₹38.4K, the ₹50K budget is shared").
+  Widget _buildViewSpentCard(BuildContext context, V3ViewSpent spent) {
+    final mine = '₹${formatCoveAmount(spent.mine, compact: true)}';
+    final line = moneyViewSpentLine(spent);
+    return _V3MoneyStatusCardShell(
+      key: V3MoneyPage.leftToSpendCardKey,
+      icon: V3IconKey.card,
+      label: 'SPENT',
+      semanticLabel: 'Spent: $mine. $line.',
+      onTap: onTapLeftToSpend,
+      figure: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: V3MonoFloorBox.figureOnly(
+          child: CoveAmount(
+            key: V3MoneyPage.viewSpentAmountKey,
+            amount: spent.mine,
+            compact: true,
+            style: V3Text.monoCard,
+            color: V3Colors.ink,
+          ),
+        ),
+      ),
+      subline: V3InlineMonoText(
+        key: V3MoneyPage.viewSpentLineKey,
+        text: line,
+        proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+        monoStyle: V3Text.monoSmall.copyWith(
+          fontWeight: FontWeight.w400,
+          color: V3Colors.graphite,
+        ),
+      ),
+    );
+  }
+
   Widget _buildLeftToSpendCard(BuildContext context) {
+    final spent = viewSpent;
+    if (spent != null) return _buildViewSpentCard(context, spent);
     final boldText = MediaQuery.boldTextOf(context);
     final effectiveHasBudget =
         homeSpent != null ? homeSpent!.hasBudget : spendTotals.hasBudget;
@@ -1458,8 +1536,9 @@ class _V3MoneyStatusCardsGrid extends StatelessWidget {
 
   Widget _buildLoanFreeCard(BuildContext context) {
     final boldText = MediaQuery.boldTextOf(context);
-    final DateTime? loanFreeDate = isCurrentMonth
-        ? homeLoanFree?.lastInstalmentMonth
+    // A person's view has no Home figure; its own snapshot has their date.
+    final DateTime? loanFreeDate = isCurrentMonth && homeLoanFree != null
+        ? homeLoanFree!.lastInstalmentMonth
         : loansSnapshot.loanFreeDate;
     final emisLeft = loansSnapshot.emisLeft;
 
@@ -1805,4 +1884,16 @@ class _V3MoneyDayOneBody extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The spends line in a person's view (`V3.15d`, prototype `wave6.js`):
+/// "56% of ₹38.4K, the ₹50K budget is shared". Without a budget the clause
+/// about it is left out.
+String moneyViewSpentLine(V3ViewSpent spent) {
+  final all = '₹${formatCoveAmount(spent.all, compact: true)}';
+  final budget = spent.budget;
+  final head = '${spent.percent}% of $all';
+  // NO-FRAME: the line with no budget set (the prototype always has one).
+  if (budget == null || budget <= 0) return head;
+  return '$head, the ₹${formatCoveAmount(budget, compact: true)} budget is shared';
 }

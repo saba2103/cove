@@ -7,6 +7,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15d`): Money, Income and Bills read the view (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - Money, Income and Bills carry the view pill (Money: left of the month pill; Income and Bills: left of the +). Together is the default; a pick holds from Money to Bills to a bill and goes back to Together on another tab. Nothing is saved or synced, and the data never changes.
+    - In Saba's or Ancy's view each page shows that person's bills, subscriptions, loans, income and spends, plus their half of the joint ones: totals, the Bills list, overview and calendar, "left this month", the Income hero and rows, Where the pay goes, and every Money block. Saba's share + Ancy's share = Together.
+    - Sub-lines say whose it is: "Saba's share" (Money, Income), "Saba's share · ₹82,352 a month" (Bills). A joint bill row says "Home · Half of ₹9,000".
+    - Money's spend budget is shared, so the Left to spend card reads SPENT ₹21.6K, "56% of ₹38.4K, the ₹50K budget is shared". Loan-free is that person's own date.
+    - The All bills paid celebration and the missed-payment cards still count the phone owner's bills (V3.15a), not the view's.
+  - *Under the Hood*:
+    - `lib/v3/view/v3_view_scope.dart`: `V3ViewScope` (`commitment`, `half`, `showsPerson`, `sub`) and `v3ViewScopeProvider` (Together without a partner).
+    - `V3CommitmentShare` typedef in `view_share.dart`; `share:` on `computeBillsOverview`, `computeYearlyBillsSetAside`, `V3CommitmentsBillsSource`, `V3CommitmentsLoansSource`. `BillMonthItem.fullAmount` and `viewPartLabel`.
+    - `lib/v3/money/money_view_providers.dart`: view-scoped bills, loans, savings, incomes, income figures, payday, spent (`V3ViewSpent`), overview split and pay plan; Together returns the household providers. `v3CurrentBillsPageOverviewProvider` reads the view.
+    - Money's Loan-free card falls back to its own snapshot when there is no Home figure.
+    - Tests: `test/v3/v3_15d_view_money_test.dart` (Saba + Ancy = Together for Bills, Money sources, every Money split total, Income and Where the pay goes, from both phones, with a legacy custom split and an odd joint amount; the joint row line; the spends sentence; the sub-lines; the view holds and resets; the other phone and the data unaffected; 200 percent on 320 x 568); goldens `test/golden/v3_15d_view_golden_test.dart` (Money, Income, Bills in Together, Saba, Ancy at 393 and 320). Money, Income and Bills goldens with a partner are re-recorded for the pill.
+    - Decision: [`V3_DECISIONS.md`](./V3_DECISIONS.md) (V3.15d).
 - **Phase 15 (`V3.15c`): who pays as three photo tiles, half each, photos on the rows (`Dec 8, 2026`)**:
   - *Outcome*:
     - Adding or editing a bill, subscription, yearly bill or loan shows WHO PAYS as three tiles: You, Ancy (the real name) and Both, each with its photo(s). The picked tile is white with an ink edge.
