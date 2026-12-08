@@ -1150,6 +1150,7 @@ class _V3WhoSpentSection extends StatelessWidget {
 
   /// "Showing Ancy’s spends below. Tap the card again for both." (`692:16118`,
   /// change 43); the viewer's own card reads "Showing your spends below. …".
+  // NO-FRAME: "Showing your spends below." for your own card (V3.15i).
   String? get _note => switch (pick) {
         null => null,
         V3SpendsWhoPick.viewer =>

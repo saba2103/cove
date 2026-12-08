@@ -1200,6 +1200,7 @@ class _TogetherCard extends StatelessWidget {
             ),
             Text('$unit, $_kEveryHabitKept', style: meta),
             const SizedBox(height: V3Space.navPadding),
+            // NO-FRAME: "All done today" on a Together card (V3.15b).
             if (left)
               V3HabitMonoText('${card.left} left today', style: meta)
             else

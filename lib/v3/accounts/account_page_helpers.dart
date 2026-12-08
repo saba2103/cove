@@ -89,6 +89,7 @@ abstract final class V3AccountPageHelpers {
     final covering = from.length == 1
         ? from.single.bankAutoDebits!.firstCoveringIncome
         : null;
+    // NO-FRAME: the hero note with more than one bank (V3.15f).
     if (covering == null) return 'From $joined.';
     final name = covering.income.name.trim();
     final isSalary =

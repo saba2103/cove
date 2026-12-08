@@ -618,6 +618,7 @@ class BillMonthItem {
   /// A joint row in a person's view says its part (`V3.15d`, change log 16):
   /// "Half of ₹9,000", or "60% of ₹9,000" for a legacy custom split. Null
   /// when the row is the whole bill.
+  // NO-FRAME: the joint and legacy-split row lines in a person's view.
   String? get viewPartLabel {
     final full = fullAmount;
     if (full == null) return null;

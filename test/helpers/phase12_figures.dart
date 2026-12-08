@@ -204,9 +204,26 @@ class _Partner extends PartnerProfileNotifier {
       PartnerProfileState(userId: p12Ancy, displayName: 'Ancy');
 }
 
+// Ancy's phone (V3.15k): she is signed in, Saba is her partner.
+class _AncyAuth extends AuthNotifier {
+  @override
+  AsyncValue<CoveUser?> build() => AsyncValue.data(
+        CoveUser(id: p12Ancy, email: 'ancy@cove.app', displayName: 'Ancy'),
+      );
+}
+
+class _AncyPartner extends PartnerProfileNotifier {
+  @override
+  PartnerProfileState build() =>
+      PartnerProfileState(userId: p12Saba, displayName: 'Saba');
+}
+
 /// Saba's phone over [db] with the clock pinned at [now], plus [extra].
+/// [onAncyPhone] signs Ancy in instead (Saba is her partner).
 Future<ProviderContainer> phase12Container(AppDatabase db, DateTime now,
-    {List<Override> extra = const <Override>[]}) async {
+    {List<Override> extra = const <Override>[],
+    bool onAncyPhone = false}) async {
+  final me = onAncyPhone ? p12Ancy : p12Saba;
   final keys = _Keys();
   await keys.saveKey(p12Home, _homeKey);
   final crypto = SodiumCryptoService();
@@ -217,7 +234,7 @@ Future<ProviderContainer> phase12Container(AppDatabase db, DateTime now,
     localStateStore: store,
     encryptionService: crypto,
     keyStore: keys,
-    getCurrentUserId: () => p12Saba,
+    getCurrentUserId: () => me,
     getActiveHomeId: () => p12Home,
   );
   return ProviderContainer(overrides: <Override>[
@@ -228,8 +245,9 @@ Future<ProviderContainer> phase12Container(AppDatabase db, DateTime now,
     localStateStoreProvider.overrideWithValue(store),
     syncEngineProvider.overrideWithValue(engine),
     activeHomeIdProvider.overrideWith(_HomeId.new),
-    authProvider.overrideWith(_Auth.new),
-    partnerProfileProvider.overrideWith(_Partner.new),
+    authProvider.overrideWith(onAncyPhone ? _AncyAuth.new : _Auth.new),
+    partnerProfileProvider
+        .overrideWith(onAncyPhone ? _AncyPartner.new : _Partner.new),
     homeClockNowProvider.overrideWithValue(now),
     ...extra,
   ]);

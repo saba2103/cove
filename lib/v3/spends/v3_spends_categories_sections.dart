@@ -449,6 +449,7 @@ class V3BiggestSpendsSection extends ConsumerWidget {
           V3Section(
             label: 'Biggest spends',
             trailing: V3InlineMonoText(
+              // NO-FRAME: "N% of your spends" with your card picked.
               // V3.15i: "42% of Ancy's spends" (692:16118) with a pick;
               // "of your spends" is PROPOSED (no frame for Saba picked).
               text: switch (ref.watch(v3SpendsWhoPickProvider)) {

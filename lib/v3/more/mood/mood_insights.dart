@@ -312,6 +312,7 @@ MoodStandsOut? moodStandsOut({
 
   final members = [if (mine != null) viewerId, if (theirs != null) ?partnerId];
   final kept = habitsKept != null && members.every((m) => habitsKept(m, day));
+  // NO-FRAME: "<day> was Ancy's best day." in the partner's view.
   // PROPOSED (V3.15f): the partner's view names whose best day it was.
   final whose = bestDayOf == null ? 'your' : "$bestDayOf's";
   return MoodStandsOut(

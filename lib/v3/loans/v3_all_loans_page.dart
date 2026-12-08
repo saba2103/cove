@@ -689,6 +689,7 @@ class _V3AllLoansPageState extends ConsumerState<V3AllLoansPage> {
 class _V3AllLoansHeader extends StatelessWidget {
   final VoidCallback onBack;
 
+  // NO-FRAME: All loans in a person's view has no frame (V3.15e).
   /// "Saba's share" in a person's view (`V3.15e`).
   final String? subtitle;
 

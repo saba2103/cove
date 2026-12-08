@@ -429,6 +429,7 @@ V3RowWho? rowWhoFor({
   required V3AvatarPerson viewer,
   required V3AvatarPerson? partner,
 }) {
+  // NO-FRAME: the row's spoken label "Who pays, <name>" (V3.15c).
   if (view != V3View.together || !hasPartner || partner == null) return null;
   return switch (who) {
     CommitmentWhoPays.you => V3RowWho(

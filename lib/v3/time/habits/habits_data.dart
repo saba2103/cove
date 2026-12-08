@@ -971,6 +971,7 @@ HabitsTogetherData computeHabitsTogether({
       for (final s in shared)
         if (s.$2 >= 0) s,
     ].firstOrNull;
+    // NO-FRAME: the Together line is counted from the real habits (V3.15b).
     final head = '${shared.length} you do together.';
     sharedLine = lead == null
         ? head

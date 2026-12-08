@@ -4,7 +4,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.6] — in progress
+## [3.1.0-alpha.6] — 2026-12-09
+
+### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)
+- **Outcome**:
+  - **One view switch on every shared page.** Money, Income, Bills, Loans, Savings, Time and Calendar, Routines, Habits, To-do and Mood carry one photo pill that opens a small menu under it: Together, Saba, Ancy. Every tab opens on Together; a pick holds while you move inside the tab and goes back to Together when you switch tabs. Habits opens on your own view. A person's view of a joint item is their half.
+  - **Who pays is three photo tiles: You, Ancy, Both.** Both is half each; Custom split is gone. The rows of bills, subscriptions and loans show the payer's photo (two for Both). A bill or loan already saved with a custom split keeps its two amounts until it is edited.
+  - **Who pays the EMIs and Who put it in.** Two Together cards: each person's EMIs and what is left to pay on Loans, and what each of you put in on Savings. They add up to the totals above them.
+  - **Each holding says who put in what.** Mutual funds and every holding show each person's part; Bring in asks who put it in.
+  - **The Who spent cards pick whose spends show.** On Spends, tap a person's card and Categories, Daily, All and Biggest spends show only theirs; tap it again for both.
+  - **Mine and hers agree on both phones.** A bill or loan that read as "mine" on one phone and "hers" on the other now reads as the same person on both.
+  - **Still to come in 3.1:** money changes and Skip this month, time, file sync, documents, joining and the release.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.6+20`, `kCoveCurrentAppVersion = '3.1.0-alpha.6'`; About reads `Cove v3.1-alpha.6 (20) · Designed for Two`, Profile `v3.1-alpha.6`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**: no migration, no Supabase migration and no change to `notify-partner`. The view is held in memory only (not on the phone, not synced).
+  - The changes are V3.15a to V3.15j (below). V3.15k adds `test/v3/v3_alpha6_release_data_test.dart` (the lived-in v22 phone opened as Saba's and as Ancy's phone: nothing lost and nothing written; Saba's view + Ancy's view = Together on Money, Income, Bills, Loans, Savings and the Calendar on both phones; a bill, a loan and a saving saved by each person, as You, as the other and as Both, read as the same person on both phones; a legacy custom split keeps its amounts; Who pays the EMIs and Who put it in add up) and lets `phase12Container` open Ancy's phone. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA6.md`](./ROLLOUT_V3_1_ALPHA6.md).
 
 ### Added
 - **Phase 15 (`V3.15j`): hardening (`Dec 9, 2026`)**:

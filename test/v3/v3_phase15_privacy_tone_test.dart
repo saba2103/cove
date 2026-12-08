@@ -318,4 +318,6 @@ const _wording = <String>{
   '% of your spends',
   'Showing your spends below. Tap the card again for both.',
   'Showing both.',
+  // V3.15k (the release: version label, no new words).
+  '3.1.0-alpha.6', 'Cove v3.1-alpha.6 (20) · Designed for Two',
 };

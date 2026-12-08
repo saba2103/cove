@@ -291,6 +291,7 @@ class V3WhoPutInDraft {
   int get hashCode => Object.hash(who, split, rawYours);
 }
 
+// NO-FRAME: the You / Ancy lines in Bring in, from the prototype (V3.15h).
 /// The line under the You or Ancy tile (prototype `wave6.js` bringIn).
 String whoPutInOneLine(SavingPutInBy who, String partnerName) =>
     who == SavingPutInBy.ancy
@@ -305,6 +306,7 @@ String whoPutInBothLine(V3PutInSplit split, String partnerName) =>
         : 'Half each of what you put in. '
             'Cove counts each of you separately from today.';
 
+// NO-FRAME: the refusal line in Bring in › Set amounts (V3.15h).
 /// PROPOSED (no frame): typing more than the put-in, worded like "Paid EMIs
 /// can’t exceed …".
 String whoPutInTooMuchLine(int totalPaise) =>
