@@ -28,6 +28,10 @@ import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_pickers.dart';
+import 'v3_saving_sheets.dart' show resolveSavingHouseholdContext;
+import 'v3_who_put_in_picker.dart';
+import '../commitments/commitment_providers.dart'
+    show v3ViewerCommitmentRoleProvider;
 import 'v3_savings_page.dart';
 
 /// Opens "Bring in what you have" (`V3.6g`). On Done it closes any sheet
@@ -497,6 +501,7 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         drafts: _drafts,
         now: now,
         hasPartner: ref.read(activeHomeHasPartnerProvider),
+        viewerRole: ref.read(v3ViewerCommitmentRoleProvider),
       );
       if (mounted) _close(result);
     } finally {
@@ -644,6 +649,9 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         .watch(v3FilteredSavingGoalRowsProvider)
         .where((g) => g.closedAt == null)
         .toList(growable: false);
+    final household = resolveSavingHouseholdContext(ref);
+    final hasPartner = household.hasPartner;
+    final partnerName = household.partnerName;
     String? goalName;
     for (final g in goals) {
       if (g.id == draft.goalId) goalName = g.name;
@@ -717,6 +725,15 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
               ),
             ],
           ],
+        ],
+        if (hasPartner) ...[
+          const SizedBox(height: V3Space.lg),
+          V3WhoPutInPicker(
+            draft: draft.who,
+            totalPaise: draft.putInPaise,
+            partnerName: partnerName,
+            onChanged: (w) => _update((e) => e.copyWith(who: w)),
+          ),
         ],
         const SizedBox(height: V3Space.lg),
         _caps('STILL PUTTING IN?'),

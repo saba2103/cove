@@ -12,6 +12,8 @@ import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
+import 'package:cove/v3/commitments/commitment_backfill.dart'
+    show CommitmentWhoPays;
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
@@ -762,6 +764,173 @@ void main() {
         expect(find.bySemanticsLabel('Step 3 of 3'), findsOneWidget);
       });
       handle.dispose();
+    });
+  });
+
+  // ── Who put it in (V3.15h) ───────────────────────────────────────────────
+
+  group('Who put it in (V3.15h)', () {
+    const mf = V3BringInSamples.mutualFunds;
+    Future<List<LocalSavingEntry>> run(
+      WidgetTester tester,
+      V3WhoPutInDraft who, {
+      CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
+      void Function(List<LocalSavingValue> values)? checkValues,
+    }) async {
+      return (await tester.runAsync(() async {
+        final env = await _Env.create();
+        try {
+          await commitBringIn(
+            repo: env.repo,
+            picks: const [mf],
+            drafts: {
+              mf.kindKey: [
+                V3BringInEntryDraft(
+                  heldWith: 'Groww',
+                  rawPutIn: '1,20,000',
+                  rawWorth: '1,04,000',
+                  stillPuttingIn: false,
+                  who: who,
+                ),
+              ],
+            },
+            now: _now,
+            hasPartner: true,
+            viewerRole: viewerRole,
+          );
+          checkValues?.call(await env.values());
+          return env.entries();
+        } finally {
+          await env.dispose();
+        }
+      }))!;
+    }
+
+    testWidgets('You, Ancy and Both half each write one entry',
+        (tester) async {
+      for (final (who, wire) in [
+        (SavingPutInBy.you, 'you'),
+        (SavingPutInBy.ancy, 'ancy'),
+        (SavingPutInBy.both, 'both'),
+      ]) {
+        final e = await run(tester, V3WhoPutInDraft(who: who));
+        expect(e, hasLength(1));
+        expect(e.single.putInBy, wire);
+        expect(e.single.amount, 120000);
+      }
+    });
+
+    testWidgets('Both, set amounts writes yours and the rest, worth shared',
+        (tester) async {
+      final e = await run(
+        tester,
+        const V3WhoPutInDraft(
+          split: V3PutInSplit.setAmounts,
+          rawYours: '70,000',
+        ),
+        checkValues: (v) => expect(v.single.worth, 104000),
+      );
+      expect(e, hasLength(2));
+      final you = e.firstWhere((x) => x.putInBy == 'you');
+      final ancy = e.firstWhere((x) => x.putInBy == 'ancy');
+      expect(you.amount, 70000);
+      expect(ancy.amount, 50000);
+      expect(you.amount + ancy.amount, 120000);
+    });
+
+    testWidgets('on Ancy’s phone, "You" is stored as hers', (tester) async {
+      final e = await run(
+        tester,
+        const V3WhoPutInDraft(
+          split: V3PutInSplit.setAmounts,
+          rawYours: '70,000',
+        ),
+        viewerRole: CommitmentWhoPays.ancy,
+      );
+      expect(e.firstWhere((x) => x.putInBy == 'ancy').amount, 70000);
+      expect(e.firstWhere((x) => x.putInBy == 'you').amount, 50000);
+    });
+
+    test('typing more than the put-in is refused', () {
+      const d = V3BringInEntryDraft(
+        rawPutIn: '1,20,000',
+        rawWorth: '1,04,000',
+        who: V3WhoPutInDraft(
+          split: V3PutInSplit.setAmounts,
+          rawYours: '1,30,000',
+        ),
+      );
+      expect(d.isCompleteFor(mf), isFalse);
+      expect(whoPutInTooMuchLine(d.putInPaise!), 'Yours can’t exceed ₹1,20,000.');
+      expect(
+        d.copyWith(who: d.who.copyWith(rawYours: '70000')).isCompleteFor(mf),
+        isTrue,
+      );
+    });
+
+    testWidgets('the sheet: Both › Set amounts, the rest, and the refusal',
+        (tester) async {
+      final f = V3SavingsFixtures.today();
+      await tester.binding.setSurfaceSize(const Size(393, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: f.providerOverrides(),
+          child: MaterialApp(
+            theme: CoveTheme.lightTheme,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: V3BringInSheet(
+                  initialStep: 2,
+                  initialPicks: const [mf],
+                  initialDrafts: {
+                    mf.kindKey: const [
+                      V3BringInEntryDraft(
+                        heldWith: 'Groww',
+                        rawPutIn: '1,20,000',
+                        rawWorth: '1,04,000',
+                        stillPuttingIn: false,
+                      ),
+                    ],
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('WHO PUT IT IN'), findsOneWidget);
+      expect(find.text('₹60,000'), findsNWidgets(2), reason: 'half each');
+      await tester.ensureVisible(find.byKey(V3WhoPutInKeys.setAmounts));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3WhoPutInKeys.setAmounts));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(V3WhoPutInKeys.yoursField), '70000');
+      await tester.pumpAndSettle();
+      expect(find.text('₹50,000'), findsOneWidget);
+      expect(
+        find.text('Type yours. Ancy’s is the rest. '
+            'Cove counts each of you separately from today.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(V3WhoPutInKeys.yoursField), '130000');
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3WhoPutInKeys.tooMuch), findsOneWidget);
+      final next = tester.widget<V3Button>(find.byKey(V3BringInSheet.nextKey));
+      expect(next.onPressed, isNull);
+      await tester.ensureVisible(
+        find.byKey(V3WhoPutInKeys.tile(SavingPutInBy.you)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3WhoPutInKeys.tile(SavingPutInBy.you)));
+      await tester.pumpAndSettle();
+      expect(find.text('All yours. Ancy sees it too.'), findsOneWidget);
+      expect(
+        tester.widget<V3Button>(find.byKey(V3BringInSheet.nextKey)).onPressed,
+        isNotNull,
+      );
     });
   });
 }

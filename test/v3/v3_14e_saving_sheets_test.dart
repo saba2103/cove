@@ -495,15 +495,18 @@ void main() {
         '250000',
       );
       await tester.pumpAndSettle();
+      // V3.15h: the holding has a real split, so it opens on Both with the
+      // two amounts; You moves it all to you.
+      expect(find.byKey(V3WhoPutInKeys.amounts), findsOneWidget);
       await _tap(
         tester,
-        find.byKey(V3EditHoldingForm.whoChipKey(SavingPutInBy.both)),
+        find.byKey(V3EditHoldingForm.whoChipKey(SavingPutInBy.you)),
       );
       expect(find.byKey(V3EditHoldingForm.halfEachLineKey), findsOneWidget);
       await _tap(tester, find.byKey(V3ItemSheet.saveKey));
       expect(repo.calls, contains('worth:mutual_funds:250000.0'));
       expect(
-        repo.calls.where((c) => c.startsWith('editSip:') && c.endsWith(':both')),
+        repo.calls.where((c) => c.startsWith('editSip:') && c.endsWith(':you')),
         isNotEmpty,
       );
       expect(find.text('Saved changes'), findsOneWidget);

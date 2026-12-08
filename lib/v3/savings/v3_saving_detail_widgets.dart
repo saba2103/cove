@@ -317,6 +317,9 @@ class V3SavingListRow extends StatelessWidget {
   final String subtitle;
   final double amount;
   final String? status;
+
+  /// The status line's colour: green by default, burnt for a fall.
+  final Color statusColor;
   final bool showSeparator;
 
   /// Opens the row's SIP or saving detail (`V3.10e`).
@@ -328,6 +331,7 @@ class V3SavingListRow extends StatelessWidget {
     required this.subtitle,
     required this.amount,
     this.status,
+    this.statusColor = V3Colors.goodTextOnBg,
     this.showSeparator = false,
     this.onTap,
   });
@@ -355,9 +359,14 @@ class V3SavingListRow extends StatelessWidget {
         Text(full, style: V3Text.monoAmount.copyWith(color: V3Colors.ink)),
         if (status != null) ...[
           const SizedBox(height: V3Space.xxs),
-          Text(
-            status!,
-            style: V3Text.small.copyWith(color: V3Colors.goodTextOnBg),
+          V3InlineMonoText(
+            text: status!,
+            textAlign: stacked ? TextAlign.left : TextAlign.right,
+            proseStyle: V3Text.small.copyWith(color: statusColor),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: statusColor,
+            ),
           ),
         ],
       ],

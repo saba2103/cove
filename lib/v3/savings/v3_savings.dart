@@ -21,4 +21,6 @@ export 'v3_saving_pickers.dart';
 export 'v3_saving_sheets.dart';
 export 'v3_savings_page.dart';
 export 'v3_savings_page_sections.dart';
+export 'saving_who_put_in.dart';
 export 'v3_update_values_sheet.dart';
+export 'v3_who_put_in_picker.dart';

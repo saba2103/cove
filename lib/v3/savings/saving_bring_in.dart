@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart' show immutable;
 
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/utils/uuid_generator.dart';
-import '../commitments/commitment_backfill.dart' show kCommitmentLastDayOfMonth;
+import '../commitments/commitment_backfill.dart'
+    show CommitmentWhoPays, kCommitmentLastDayOfMonth;
 import 'saving_data.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_sheet_helpers.dart';
+import 'saving_who_put_in.dart';
 
 /// "Bring in what you have" (`V3.6g`; Figma `486:25903`, `486:25949`,
 /// `486:26022`). Pure draft state, the step 3 summary and the single write.
@@ -85,6 +87,10 @@ class V3BringInEntryDraft {
   final String? accountRef;
   final String? goalId;
 
+  /// Who put it in, from the viewer's side (`V3.15h`). Both, half each, by
+  /// default.
+  final V3WhoPutInDraft who;
+
   const V3BringInEntryDraft({
     this.heldWith = '',
     this.rawPutIn = '',
@@ -98,6 +104,7 @@ class V3BringInEntryDraft {
     this.howItGoesIn = SavingHowItGoesIn.auto,
     this.accountRef,
     this.goalId,
+    this.who = const V3WhoPutInDraft(),
   });
 
   /// A blank entry; rate kinds start with the kind's rate.
@@ -124,6 +131,7 @@ class V3BringInEntryDraft {
     bool clearAccountRef = false,
     String? goalId,
     bool clearGoalId = false,
+    V3WhoPutInDraft? who,
   }) =>
       V3BringInEntryDraft(
         heldWith: heldWith ?? this.heldWith,
@@ -138,6 +146,7 @@ class V3BringInEntryDraft {
         howItGoesIn: howItGoesIn ?? this.howItGoesIn,
         accountRef: clearAccountRef ? null : (accountRef ?? this.accountRef),
         goalId: clearGoalId ? null : (goalId ?? this.goalId),
+        who: who ?? this.who,
       );
 
   int? get putInPaise => _paise(rawPutIn);
@@ -159,7 +168,8 @@ class V3BringInEntryDraft {
       rawWorth.trim().isNotEmpty ||
       rawRate.trim() != blank.rawRate.trim() ||
       maturesOn != null ||
-      stillPuttingIn != null;
+      stillPuttingIn != null ||
+      who != blank.who;
 
   /// Put in > 0; worth > 0 (typed kinds) or a rate (rate kinds); an amount
   /// when still putting in.
@@ -171,6 +181,8 @@ class V3BringInEntryDraft {
       return false;
     }
     if (wantsSip && sipPaise == null) return false;
+    // Set amounts: yours can't be more than what was put in (`V3.15h`).
+    if (who.isTooMuchFor(putInPaise!)) return false;
     return true;
   }
 
@@ -377,10 +389,14 @@ Future<V3BringInCommitResult> commitBringIn({
   required Map<String, List<V3BringInEntryDraft>> drafts,
   required DateTime now,
   required bool hasPartner,
+  CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
 }) async {
   final today = DateTime(now.year, now.month, now.day);
   final onDate = formatSavingDateKey(today);
-  final who = hasPartner ? SavingPutInBy.both : SavingPutInBy.you;
+  // The draft speaks from the phone's side; the data in household words
+  // (`V3.15a`).
+  SavingPutInBy stored(SavingPutInBy w) =>
+      savingPutInByForViewerRole(w, viewerRole);
 
   final undos = <Future<void> Function()>[];
   Future<void> undoAll() async {
@@ -410,19 +426,49 @@ Future<V3BringInCommitResult> commitBringIn({
         customKeys.add(pick.kindKey);
       }
       for (final d in entries) {
-        items.add(
-          BringInKindInput(
-            kindKey: pick.kindKey,
-            heldWith: d.heldWith.trim(),
-            putInAmount: paiseToSavingRupees(d.putInPaise!),
-            worthToday: pick.isRateBased
-                ? null
-                : paiseToSavingRupees(d.worthPaise!),
-            ratePct: pick.isRateBased ? d.ratePct : null,
-            maturesOn: pick.isRateBased ? d.maturesOn : null,
-            putInBy: who,
-          ),
-        );
+        final who = hasPartner ? d.who.who : SavingPutInBy.you;
+        BringInKindInput item(int putPaise, int? worthPaise, SavingPutInBy w) =>
+            BringInKindInput(
+              kindKey: pick.kindKey,
+              heldWith: d.heldWith.trim(),
+              putInAmount: paiseToSavingRupees(putPaise),
+              worthToday: worthPaise == null
+                  ? null
+                  : paiseToSavingRupees(worthPaise),
+              ratePct: pick.isRateBased ? d.ratePct : null,
+              maturesOn: pick.isRateBased ? d.maturesOn : null,
+              putInBy: stored(w),
+            );
+        final put = d.putInPaise!;
+        final worth = pick.isRateBased ? null : d.worthPaise!;
+        if (hasPartner && d.who.isSetAmounts) {
+          // Set amounts: one brought-in entry for each of you, the worth
+          // shared the same way, so each is counted separately from today.
+          final split = d.who.splitOf(put);
+          final yourWorth = worth == null
+              ? null
+              : split.partnerPaise == 0
+                  ? worth
+                  : split.viewerPaise == 0
+                      ? 0
+                      : (worth * split.viewerPaise / put)
+                          .round()
+                          .clamp(1, worth - 1);
+          if (split.viewerPaise > 0) {
+            items.add(item(split.viewerPaise, yourWorth, SavingPutInBy.you));
+          }
+          if (split.partnerPaise > 0) {
+            items.add(
+              item(
+                split.partnerPaise,
+                worth == null ? null : worth - yourWorth!,
+                SavingPutInBy.ancy,
+              ),
+            );
+          }
+        } else {
+          items.add(item(put, worth, who));
+        }
         if (d.wantsSip) sipEntries.add((pick, d));
       }
     }
@@ -444,7 +490,8 @@ Future<V3BringInCommitResult> commitBringIn({
         dueDay: dueDay,
         howItGoesIn: d.howItGoesIn,
         accountRef: d.accountRef,
-        whoPutsIn: who,
+        whoPutsIn:
+            hasPartner ? stored(d.who.who) : SavingPutInBy.you,
         startsOn: computeDefaultSipStartsOnDateKey(
           dueDay: d.dueDay,
           lastDay: d.lastDay,

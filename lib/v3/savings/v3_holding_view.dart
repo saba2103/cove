@@ -20,6 +20,11 @@ import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_update_values_sheet.dart';
 import 'v3_savings_page_sections.dart' show V3SectionMeta;
+import '../commitments/commitment_providers.dart'
+    show v3ViewerCommitmentRoleProvider;
+import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
+import '../view/v3_view_scope.dart' show v3ViewScopeProvider;
+import 'saving_who_put_in.dart';
 
 /// "7.1" / "7" for a rate line, one decimal at most.
 String formatSavingRatePct(double rate) {
@@ -68,6 +73,8 @@ abstract final class V3HoldingItem {
 /// 1. **Header** (view): the kind's name.
 /// 2. **Hero** (view): worth now, put in, the growth line.
 /// 3. **Values from** card with **Update** (action), or the rate line.
+/// 3b. **Who put it in** (view, `V3.15h`): with a real split, in Together,
+///    the two cards and each person's funds; otherwise a Details row.
 /// 4. **Coming up** and **History** (view); each row opens its SIP or
 ///    saving in place (action), All history (action).
 class V3HoldingView extends ConsumerStatefulWidget {
@@ -92,6 +99,13 @@ class V3HoldingView extends ConsumerStatefulWidget {
       ValueKey<String>('v3_kind_add_saving');
   static const ValueKey<String> stubSheetKey =
       ValueKey<String>('v3_kind_stub_sheet');
+  static const ValueKey<String> whoRowKey = ValueKey<String>('v3_kind_who_row');
+  static const ValueKey<String> whoCardsKey =
+      ValueKey<String>('v3_kind_who_cards');
+  static const ValueKey<String> youFundsKey =
+      ValueKey<String>('v3_kind_funds_you');
+  static const ValueKey<String> partnerFundsKey =
+      ValueKey<String>('v3_kind_funds_partner');
 
   static ValueKey<String> comingUpRowKey(String sipId, String dueOn) =>
       ValueKey<String>('v3_kind_coming_up_${sipId}_$dueOn');
@@ -238,6 +252,38 @@ class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
             onUpdate: () => _update(hostContext),
           ),
           gapBefore: V3Space.md,
+        );
+      }
+    }
+
+    // Who put it in (`V3.15h`, change log 24; Figma 692:31081, 692:30807).
+    final household = resolveSavingHouseholdContext(ref);
+    if (household.hasPartner && !isEmpty) {
+      final who = computeHoldingWho(
+        entries: holding.entries,
+        viewerRole: ref.watch(v3ViewerCommitmentRoleProvider),
+      );
+      final together = ref.watch(v3ViewScopeProvider).isTogether;
+      if (who.kind == V3HoldingWhoKind.split && together) {
+        add(
+          3.5,
+          _HoldingWhoPutIn(
+            holding: holding,
+            who: who,
+            partnerName: household.partnerName,
+          ),
+          gapBefore: V3Space.lg,
+        );
+      } else if (who.kind != V3HoldingWhoKind.none) {
+        add(
+          3.5,
+          V3SavingDetailRow(
+            key: V3HoldingView.whoRowKey,
+            label: 'Who put it in',
+            value: who.detailsValue(household.partnerName),
+            showSeparator: false,
+          ),
+          gapBefore: V3Space.sm,
         );
       }
     }
@@ -518,6 +564,95 @@ class _ValuesFromCard extends StatelessWidget {
                 ],
               ),
       ),
+    );
+  }
+}
+
+
+/// Who put it in for one holding (Figma 692:31081): the two cards of
+/// `V3.15g`, adding up to Put in, then each person's funds with what they are
+/// worth now ("You · 2", "₹1,39,750 now"; 692:30807).
+class _HoldingWhoPutIn extends ConsumerWidget {
+  final V3HoldingByKind holding;
+  final V3HoldingWho who;
+  final String partnerName;
+
+  const _HoldingWhoPutIn({
+    required this.holding,
+    required this.who,
+    required this.partnerName,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final header = ref.watch(v3HomeHeaderProvider);
+    final partner = header.partner ?? V3AvatarPerson(name: partnerName);
+    final funds = computeHoldingPersonFunds(
+      holding: holding,
+      sips: ref.watch(v3SavingSipsProvider),
+      viewerRole: ref.watch(v3ViewerCommitmentRoleProvider),
+      partnerName: partnerName,
+    );
+
+    Widget section(Key key, String name, V3HoldingPersonFunds f) {
+      final rows = f.rows;
+      return Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          V3Section(
+            label: '$name · ${rows.length}',
+            monoDigits: true,
+            trailing: V3SectionMeta(
+              '${formatSavingFullAmount(paiseToSavingRupees(f.worthPaise))} now',
+            ),
+          ),
+          for (var i = 0; i < rows.length; i++)
+            V3SavingListRow(
+              title: rows[i].title,
+              subtitle: rows[i].subtitle,
+              amount: paiseToSavingRupees(rows[i].worthPaise),
+              status: rows[i].putInPaise > 0
+                  ? formatHoldingGrowthLine(
+                      grownPaise: rows[i].grownPaise,
+                      putInPaise: rows[i].putInPaise,
+                    )
+                  : null,
+              statusColor: rows[i].grownPaise < 0
+                  ? V3Colors.burnt
+                  : V3Colors.goodTextOnBg,
+              showSeparator: i < rows.length - 1,
+            ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        V3WhoCardsSection(
+          key: V3HoldingView.whoCardsKey,
+          label: 'Who put it in',
+          you: V3WhoCardSide(
+            person: header.viewer,
+            name: 'You',
+            amount: who.breakdown.youAmount,
+          ),
+          partner: V3WhoCardSide(
+            person: partner,
+            name: partnerName,
+            amount: who.breakdown.ancyAmount,
+          ),
+        ),
+        if (funds.viewer.rows.isNotEmpty) ...[
+          const SizedBox(height: V3Space.lg),
+          section(V3HoldingView.youFundsKey, 'You', funds.viewer),
+        ],
+        if (funds.partner.rows.isNotEmpty) ...[
+          const SizedBox(height: V3Space.lg),
+          section(V3HoldingView.partnerFundsKey, partnerName, funds.partner),
+        ],
+      ],
     );
   }
 }

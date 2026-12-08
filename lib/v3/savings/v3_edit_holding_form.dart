@@ -16,16 +16,20 @@ import 'saving_data.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
+import 'saving_who_put_in.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
+import 'v3_who_put_in_picker.dart';
 import 'v3_saving_sheets.dart'
     show resolveSavingHouseholdContext, v3EmbeddedFormPadding;
 
 /// **Edit `<kind>`** inside a holding's item sheet (V3.14e, change 27; Figma
 /// `692:31175` "Edit Mutual funds"; prototype `wave6.js` `SHEETS.editHolding`).
 ///
-/// Held with, Put in so far, Worth today and Who put it in (You / Ancy /
-/// Both). Both is half each: decision n13 keeps 50-50 only, so the frame's
-/// "Set amounts" is not built. The frame's SIP rows (Still putting in?) are
+/// Held with, Put in so far, Worth today and Who put it in, the tiles of
+/// `V3.15c` (You / Ancy / Both, `V3.15h`). Both shows the holding's split as
+/// it stands (a Set amounts split from Bring in), or half each. Setting new
+/// amounts here is not built: it would split an existing brought-in entry in
+/// two, a write Cove does not have yet; Bring in sets them. The frame's SIP rows (Still putting in?) are
 /// each SIP's own Edit SIP, one tap away in the view.
 ///
 /// PROPOSED (no schema change, schema stays v22): a holding has no row of
@@ -47,10 +51,10 @@ class V3EditHoldingForm extends ConsumerStatefulWidget {
       ValueKey<String>('v3_edit_holding_put_in');
   static const ValueKey<String> worthInputKey =
       ValueKey<String>('v3_edit_holding_worth');
-  static const ValueKey<String> halfEachLineKey =
-      ValueKey<String>('v3_edit_holding_half_each');
+  /// The line under Who put it in, and its tiles (`V3.15h`).
+  static const ValueKey<String> halfEachLineKey = V3WhoPutInKeys.line;
   static ValueKey<String> whoChipKey(SavingPutInBy who) =>
-      ValueKey<String>('v3_edit_holding_who_${who.wireValue}');
+      V3WhoPutInKeys.tile(who);
 
   final String kindKey;
   final V3ItemForm form;
@@ -106,14 +110,19 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
     _initialPutIn = h.netPutInPaise > 0 ? formatSavingAmountForField(h.putIn) : '';
     _initialWorth =
         h.worthNowPaise > 0 ? formatSavingAmountForField(h.worthNow) : '';
-    // The form speaks from the phone's side (`V3.15a`).
-    _initialWho = savingPutInByForViewerRole(
+    // The form speaks from the phone's side (`V3.15a`). A holding with a
+    // real split reads as Both (`V3.15h`).
+    final role = ref.read(v3ViewerCommitmentRoleProvider);
+    _initialWho = computeHoldingWho(entries: h.entries, viewerRole: role).kind ==
+            V3HoldingWhoKind.split
+        ? SavingPutInBy.both
+        : savingPutInByForViewerRole(
       base != null
           ? SavingPutInBy.fromWire(base.putInBy)
           : (h.activeSips.isNotEmpty
               ? h.activeSips.first.whoPutsIn
               : SavingPutInBy.both),
-      ref.read(v3ViewerCommitmentRoleProvider),
+      role,
     );
     _who = _initialWho;
     _heldWith = TextEditingController(text: _initialHeldWith);
@@ -193,6 +202,23 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
           nowOverride: now,
         );
         undos.add(res.undo);
+        // The other brought-in entries (a Set amounts split, `V3.15h`) follow
+        // the new Who put it in.
+        if (_whoChanged) {
+          for (final e in h.entries) {
+            if (e.id == base.id ||
+                e.amount <= 0 ||
+                e.source != SavingEntrySource.bringIn.wireValue) {
+              continue;
+            }
+            final more = await repo.editOneTimeSaving(
+              id: e.id,
+              putInBy: _storedWho,
+              nowOverride: now,
+            );
+            undos.add(more.undo);
+          }
+        }
       } else if (base == null && _putInChanged) {
         final res = await repo.bringInHoldings(
           onDate: today,
@@ -252,6 +278,25 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
     }
   }
 
+  int? _typedPutInPaise(V3HoldingByKind h) {
+    final v = parsePositiveSavingFieldAmount(_putIn.text);
+    return v == null ? null : savingAmountInPaise(v);
+  }
+
+  /// Under Both: the holding's real split while it stands, else half each.
+  ({int viewerPaise, int partnerPaise})? _shownSplit(V3HoldingByKind h) {
+    if (_who != SavingPutInBy.both || _putInChanged) return null;
+    final who = computeHoldingWho(
+      entries: h.entries,
+      viewerRole: ref.read(v3ViewerCommitmentRoleProvider),
+    );
+    if (who.kind != V3HoldingWhoKind.split) return null;
+    return (
+      viewerPaise: who.breakdown.youPaise,
+      partnerPaise: who.breakdown.ancyPaise,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = ref.watch(v3HoldingForKindProvider(widget.kindKey));
@@ -259,14 +304,6 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
     final form = widget.form;
     form.isChanged = () => _changed;
     form.setSave(_busy || !_valid(h) ? null : () => unawaited(_save()));
-
-    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
-    Widget who(SavingPutInBy value, String label) => V3Chip(
-          key: V3EditHoldingForm.whoChipKey(value),
-          label: label,
-          selected: _who == value,
-          onSelected: (_) => setState(() => _who = value),
-        );
 
     return KeyedSubtree(
       key: V3EditHoldingForm.formKey,
@@ -312,26 +349,14 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
             ],
             if (household.hasPartner) ...[
               const SizedBox(height: V3Space.lg),
-              Text('WHO PUT IT IN', style: caps),
-              const SizedBox(height: V3Space.xs),
-              Wrap(
-                spacing: V3Space.sm,
-                runSpacing: V3Space.sm,
-                children: [
-                  who(SavingPutInBy.you, 'You'),
-                  who(SavingPutInBy.ancy, household.partnerName),
-                  who(SavingPutInBy.both, 'Both'),
-                ],
+              V3WhoPutInPicker(
+                draft: V3WhoPutInDraft(who: _who),
+                totalPaise: _typedPutInPaise(h),
+                partnerName: household.partnerName,
+                allowSetAmounts: false,
+                shownSplit: _shownSplit(h),
+                onChanged: (d) => setState(() => _who = d.who),
               ),
-              if (_who == SavingPutInBy.both) ...[
-                const SizedBox(height: V3Space.xs),
-                // Prototype wave6.js `SHEETS.editHolding` (Half each).
-                Text(
-                  'Half each of what you put in.',
-                  key: V3EditHoldingForm.halfEachLineKey,
-                  style: V3Text.small.copyWith(color: V3Colors.graphite),
-                ),
-              ],
             ],
             const SizedBox(height: V3Space.lg),
           ],

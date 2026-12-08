@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../add/v3_inline_mono_text.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 
@@ -19,6 +20,9 @@ class V3Section extends StatelessWidget {
   final bool uppercase;
   final bool showRule;
 
+  /// Draws [label] with its digits in mono ("You · 2", `V3.15h`).
+  final bool monoDigits;
+
   const V3Section({
     super.key,
     required this.label,
@@ -28,6 +32,7 @@ class V3Section extends StatelessWidget {
     this.strongRule = true,
     this.uppercase = false,
     this.showRule = true,
+    this.monoDigits = false,
   });
 
   @override
@@ -43,7 +48,13 @@ class V3Section extends StatelessWidget {
 
     final labelWidget = Semantics(
       header: true,
-      child: Text(displayText, style: labelStyle),
+      child: monoDigits
+          ? V3InlineMonoText(
+              text: displayText,
+              proseStyle: labelStyle,
+              monoStyle: V3Text.monoAmount.copyWith(color: labelStyle.color),
+            )
+          : Text(displayText, style: labelStyle),
     );
 
     Widget? rightWidget = trailing;

@@ -99,58 +99,20 @@ class V3WhoPaysSection extends ConsumerWidget {
         V3AvatarPerson(name: partnerName.isEmpty ? 'Partner' : partnerName);
     final note = V3Text.secondary.copyWith(color: V3Colors.graphite);
 
-    final tiles = [
-      (CommitmentWhoPays.you, 'You', [viewer]),
-      (CommitmentWhoPays.ancy, partnerName, [partner]),
-      (CommitmentWhoPays.both, 'Both', [viewer, partner]),
-    ];
-    final labelStyle = V3Text.pill.copyWith(color: V3Colors.ink);
-    final scaler = MediaQuery.textScalerOf(context);
-
     final children = <Widget>[
       Text(
         'WHO PAYS',
         style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
       ),
       const SizedBox(height: V3Space.sm),
-      Semantics(
-        label: 'Who pays',
-        container: true,
-        explicitChildNodes: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // When one name does not fit beside its photos (320 wide, or
-            // large text), every tile puts its name under its photos, so
-            // the three stay alike and the row grows.
-            final tileWidth =
-                (constraints.maxWidth - V3Space.sm * 2) / tiles.length;
-            final stacked = tiles.any(
-              (t) =>
-                  _inlineWidth(t.$2, t.$3.length, labelStyle, scaler) >
-                  tileWidth,
-            );
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < tiles.length; i++) ...[
-                    if (i > 0) const SizedBox(width: V3Space.sm),
-                    Expanded(
-                      child: _WhoPaysTile(
-                        key: V3WhoPaysKeys.tile(tiles[i].$1),
-                        label: tiles[i].$2,
-                        people: tiles[i].$3,
-                        selected: value == tiles[i].$1,
-                        stacked: stacked,
-                        onTap: () => onChanged(tiles[i].$1),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
+      V3WhoTiles(
+        value: value,
+        onChanged: onChanged,
+        viewer: viewer,
+        partner: partner,
+        partnerName: partnerName,
+        semanticLabel: 'Who pays',
+        tileKey: V3WhoPaysKeys.tile,
       ),
     ];
 
@@ -254,6 +216,80 @@ class V3WhoPaysSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: children,
+    );
+  }
+}
+
+/// The three photo tiles, You · Ancy · Both (`V3.15c`), on their own so Who
+/// pays and Who put it in (`V3.15h`) share them. [value] is from the viewer's
+/// side.
+class V3WhoTiles extends StatelessWidget {
+  final CommitmentWhoPays value;
+  final ValueChanged<CommitmentWhoPays> onChanged;
+  final V3AvatarPerson viewer;
+  final V3AvatarPerson partner;
+  final String partnerName;
+  final String semanticLabel;
+  final ValueKey<String> Function(CommitmentWhoPays who) tileKey;
+
+  const V3WhoTiles({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.viewer,
+    required this.partner,
+    required this.partnerName,
+    required this.semanticLabel,
+    required this.tileKey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      (CommitmentWhoPays.you, 'You', [viewer]),
+      (CommitmentWhoPays.ancy, partnerName, [partner]),
+      (CommitmentWhoPays.both, 'Both', [viewer, partner]),
+    ];
+    final labelStyle = V3Text.pill.copyWith(color: V3Colors.ink);
+    final scaler = MediaQuery.textScalerOf(context);
+    return Semantics(
+      label: semanticLabel,
+      container: true,
+      explicitChildNodes: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // When one name does not fit beside its photos (320 wide, or
+          // large text), every tile puts its name under its photos, so
+          // the three stay alike and the row grows.
+          final tileWidth =
+              (constraints.maxWidth - V3Space.sm * 2) / tiles.length;
+          final stacked = tiles.any(
+            (t) =>
+                _inlineWidth(t.$2, t.$3.length, labelStyle, scaler) >
+                tileWidth,
+          );
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: V3Space.sm),
+                  Expanded(
+                    child: _WhoPaysTile(
+                      key: tileKey(tiles[i].$1),
+                      label: tiles[i].$2,
+                      people: tiles[i].$3,
+                      selected: value == tiles[i].$1,
+                      stacked: stacked,
+                      onTap: () => onChanged(tiles[i].$1),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
