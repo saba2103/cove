@@ -1,3 +1,7 @@
+import '../accounts/pays_from_accounts.dart';
+import '../pickers/v3_choice_pickers.dart';
+import '../widgets/v3_pays_from_menu.dart';
+import 'saving_pickers_bridge.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -486,6 +490,13 @@ class V3SavingSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_saving_remind_me_row');
   static const ValueKey<String> howItGoesInLineKey =
       ValueKey<String>('v3_saving_how_it_goes_in_line');
+  /// Pays from under Due on (V3.14i, change 67).
+  static const ValueKey<String> paysFromRowKey =
+      ValueKey<String>('v3_saving_pays_from_row');
+
+  /// The Goal row that opens the Goal picker (V3.14i).
+  static const ValueKey<String> goalRowKey =
+      ValueKey<String>('v3_saving_goal_row');
   static const ValueKey<String> goalHeaderKey =
       ValueKey<String>('v3_saving_goal_header');
   static const ValueKey<String> noGoalChipKey =
@@ -1047,16 +1058,46 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     required double? parsedAmount,
   }) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3SavingWhoPutsInSheet.show(
-      context: context,
-      initialWhoPutsIn: _effectiveWhoPutsIn(hasPartner),
-      partnerName: partnerName,
+    final picked = await pickSavingWhoPutsIn(
+      context,
+      ref,
+      current: _effectiveWhoPutsIn(hasPartner),
       hasPartner: hasPartner,
+      partnerName: partnerName,
       amount: parsedAmount,
-      currencySymbol: currencySymbol,
+      monthly: _tab == V3SavingTab.sip,
     );
     if (!mounted || picked == null) return;
     setState(() => _explicitWhoPutsIn = picked);
+  }
+
+  String? _goalName(List<LocalSavingGoal> goals) {
+    for (final g in goals) {
+      if (g.id == _selectedGoalId) return g.name;
+    }
+    return null;
+  }
+
+  /// Goal (V3.14i): the goals with how far along each is, No goal, and
+  /// + New goal.
+  Future<void> _openGoalPicker(
+    List<LocalSavingGoal> goals,
+    DateTime now,
+  ) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await pickSavingGoal(
+      context,
+      ref,
+      goals: goals,
+      current: _selectedGoalId,
+      canCreate: true,
+    );
+    if (!mounted || picked == null) return;
+    if (picked.newGoal) {
+      await _handleAddGoalTap(now);
+      return;
+    }
+    setState(() => _selectedGoalId = picked.id);
   }
 
   Future<void> _openStartsPicker(DateTime today) async {
@@ -1155,6 +1196,20 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
 
   Future<void> _openFundNameSheet() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    // Which fund (V3.14i): the funds already in Cove; + New types one.
+    final funds = savingFundNames(ref, current: _fundName);
+    if (funds.isNotEmpty) {
+      final pick = await showV3FundPicker(
+        context,
+        funds: funds,
+        current: _fundName.trim().isEmpty ? null : _fundName.trim(),
+      );
+      if (!mounted || pick == null) return;
+      if (!pick.typeNew) {
+        setState(() => _fundName = pick.name!);
+        return;
+      }
+    }
     final res = await V3SavingTextInputSheet.show(
       context: context,
       title: 'Fund name',
@@ -1713,6 +1768,26 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               showTopBorder: false,
               onTap: () => _openDueOnPicker(today),
             ), today),
+            V3PaysFromRow(
+              rowKey: V3SavingSheet.paysFromRowKey,
+              accounts: widget.accountsOverride == null
+                  ? watchPaysFromAccounts(ref, keepId: _accountRef)
+                  : paysFromAccounts(
+                      accounts: widget.accountsOverride!,
+                      incomes: const [],
+                      header: ref.watch(v3HomeHeaderProvider),
+                      homeCreatorId: null,
+                      keepId: _accountRef,
+                    ),
+              selectedId: _accountRef,
+              onPicked: (id) => setState(() {
+                _accountRef = id;
+                _paidViaUpi = false;
+              }),
+              onAddAccount: (c) => widget.onAddAccountOverride != null
+                  ? widget.onAddAccountOverride!(c, AccountKind.bank)
+                  : paysFromAddAccount(c),
+            ),
             const SizedBox(height: V3Space.gridGap),
             Text(
               'HOW IT GOES IN',
@@ -1738,23 +1813,6 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
                       setState(() => _howItGoesIn = SavingHowItGoesIn.byYou),
                 ),
               ],
-            ),
-            const SizedBox(height: V3Space.gridGap),
-            _cachedChipRow(
-              'sip_accounts',
-              '$_accountRef',
-              () => V3AccountChips(
-                key: V3SavingSheet.accountChipsKey,
-                place: AccountChipPlace.saving,
-                selectedAccountId: _accountRef,
-                accountsOverride: widget.accountsOverride,
-                onAddAccountOverride: widget.onAddAccountOverride,
-                toastHost: widget.toastHost,
-                onSelected: (nextId) => setState(() {
-                  _accountRef = nextId;
-                  _paidViaUpi = false;
-                }),
-              ),
             ),
             const SizedBox(height: V3Space.gridGap),
             _stableRow(V3IncomeActionRow(
@@ -1879,47 +1937,13 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ),
             ), validation.parsedAmount),
           ],
-          const SizedBox(height: V3Space.lg),
-          Text(
-            'Goal · optional',
-            key: V3SavingSheet.goalHeaderKey,
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xs),
-          _cachedChipRow(
-            'goals',
-            '$_selectedGoalId|$chipRunSpacing|$now|'
-              '${visibleGoals.map((g) => '${g.id}\u0001${g.name}').join('\u0002')}',
-            () => Wrap(
-              spacing: V3Space.sm,
-              runSpacing: chipRunSpacing,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                V3Chip(
-                  key: V3SavingSheet.noGoalChipKey,
-                  label: 'No goal',
-                  selected: _selectedGoalId == null,
-                  onSelected: (_) => setState(() => _selectedGoalId = null),
-                ),
-                for (final goal in visibleGoals)
-                  V3Chip(
-                    key: V3SavingSheet.goalChipKey(goal.id),
-                    label: goal.name,
-                    selected: _selectedGoalId == goal.id,
-                    onSelected: (_) => setState(() {
-                      _selectedGoalId =
-                          _selectedGoalId == goal.id ? null : goal.id;
-                    }),
-                  ),
-                V3DashedSavingChip(
-                  key: V3SavingSheet.newGoalChipKey,
-                  label: '+ New goal',
-                  semanticLabel: 'Add new goal',
-                  onTap: () => _handleAddGoalTap(now),
-                ),
-              ],
-            ),
-          ),
+          _stableRow(V3IncomeActionRow(
+            rowKey: V3SavingSheet.goalRowKey,
+            label: 'Goal',
+            valueText: _goalName(visibleGoals) ?? 'No goal',
+            showTopBorder: true,
+            onTap: () => _openGoalPicker(visibleGoals, now),
+          ), '$now|${visibleGoals.length}'),
           if (!isSip) ...[
             const SizedBox(height: V3Space.sm),
             Text(
@@ -2424,13 +2448,14 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
     required double? monthlyAmount,
   }) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3SavingWhoPutsInSheet.show(
-      context: context,
-      initialWhoPutsIn: _effectiveWhoPutsIn(hasPartner),
-      partnerName: partnerName,
+    final picked = await pickSavingWhoPutsIn(
+      context,
+      ref,
+      current: _effectiveWhoPutsIn(hasPartner),
       hasPartner: hasPartner,
+      partnerName: partnerName,
       amount: monthlyAmount,
-      currencySymbol: currencySymbol,
+      monthly: true,
     );
     if (!mounted || picked == null) return;
     setState(() => _explicitWhoPutsIn = picked);

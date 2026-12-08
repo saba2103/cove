@@ -6,18 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../sync/db/app_database.dart';
-import '../accounts/account_label_format.dart';
-import '../accounts/account_maths.dart' show AccountChipPlace;
-import '../accounts/v3_account_chips.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../charts/v3_tick_bar.dart';
 import '../commitments/commitment_backfill.dart' show parseCommitmentDateKey;
 import '../home/home_headline.dart';
 import '../../sync/providers/active_home_provider.dart';
-import '../accounts/account_providers.dart' show v3FilteredAccountsProvider;
 import '../income/v3_income_pickers.dart'
     show V3IncomeActionRow, V3IncomeAmountField, V3IncomeUnderlineTextField;
+import '../accounts/pays_from_accounts.dart';
+import '../pickers/v3_choice_pickers.dart';
 import '../pickers/v3_day_picker.dart';
+import '../widgets/v3_pays_from_menu.dart';
+import 'saving_pickers_bridge.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -142,6 +142,8 @@ class V3BringInSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> paysFromKey =
       ValueKey<String>('v3_bring_in_pays_from');
   static const ValueKey<String> goalKey = ValueKey<String>('v3_bring_in_goal');
+  static const ValueKey<String> autoKey = ValueKey<String>('v3_bring_in_auto');
+  static const ValueKey<String> byYouKey = ValueKey<String>('v3_bring_in_by_you');
   static const ValueKey<String> heroKey = ValueKey<String>('v3_bring_in_hero');
   static const ValueKey<String> resultKey = ValueKey<String>('v3_bring_in_result');
   static const ValueKey<String> calmLineKey =
@@ -285,11 +287,19 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
       for (final h in portfolio.holdings)
         if (h.hasMoney) h.kindKey: h.worthNowPaise,
     };
+    final putInByKey = <String, int>{
+      for (final h in portfolio.holdings)
+        if (h.hasMoney) h.kindKey: h.netPutInPaise,
+    };
     final kinds = ref.watch(v3SavingKindsProvider);
     return <V3BringInPick>[
       for (final k in kinds)
         if (!k.isArchived)
-          V3BringInPick.fromKind(k, existingWorthPaise: worthByKey[k.key] ?? 0),
+          V3BringInPick.fromKind(
+            k,
+            existingWorthPaise: worthByKey[k.key] ?? 0,
+            existingPutInPaise: putInByKey[k.key] ?? 0,
+          ),
       ..._customPicks,
     ];
   }
@@ -301,8 +311,19 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
       return;
     }
     if (pick.hasMoney) {
-      final ok = await V3BringInAddToWhatsThereSheet.show(context, pick);
-      if (!ok || !mounted) return;
+      // Add to what's there? (V3.14i): Add to it, or Keep it separate as a
+      // second row of that kind with its own name.
+      final add = await showV3AddToWhatsTherePicker(
+        context,
+        kind: pick.name,
+        worth: paiseToSavingRupees(pick.existingWorthPaise),
+        putIn: paiseToSavingRupees(pick.existingPutInPaise),
+      );
+      if (add == null || !mounted) return;
+      if (!add) {
+        await _addCustomKind();
+        return;
+      }
     }
     setState(() => _picks.add(pick));
   }
@@ -420,33 +441,18 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
     _update((e) => e.copyWith(dueDay: picked.day, lastDay: picked.lastDay));
   }
 
-  Future<void> _pickPaysFrom() async {
-    final picked = await V3BringInPaysFromSheet.show(
-      context,
-      howItGoesIn: _entry.howItGoesIn,
-      accountRef: _entry.accountRef,
-    );
-    if (picked == null || !mounted) return;
-    _update(
-      (e) => e.copyWith(
-        howItGoesIn: picked.howItGoesIn,
-        accountRef: picked.accountRef,
-        clearAccountRef: picked.accountRef == null,
-      ),
-    );
-  }
-
   Future<void> _pickGoal(List<LocalSavingGoal> goals) async {
-    final picked = await V3BringInGoalSheet.show(
+    final picked = await pickSavingGoal(
       context,
+      ref,
       goals: goals,
-      selectedGoalId: _entry.goalId,
+      current: _entry.goalId,
     );
     if (picked == null || !mounted) return;
     _update(
       (e) => e.copyWith(
-        goalId: picked.isEmpty ? null : picked,
-        clearGoalId: picked.isEmpty,
+        goalId: picked.id,
+        clearGoalId: picked.id == null,
       ),
     );
   }
@@ -638,11 +644,6 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         .watch(v3FilteredSavingGoalRowsProvider)
         .where((g) => g.closedAt == null)
         .toList(growable: false);
-    final accounts = ref.watch(v3FilteredAccountsProvider);
-    LocalAccount? account;
-    for (final a in accounts) {
-      if (a.id == draft.accountRef) account = a;
-    }
     String? goalName;
     for (final g in goals) {
       if (g.id == draft.goalId) goalName = g.name;
@@ -759,19 +760,39 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
             showTopBorder: true,
             onTap: () => _pickDueOn(today),
           ),
-          V3IncomeActionRow(
+          V3PaysFromRow(
             rowKey: V3BringInSheet.paysFromKey,
-            label: 'Pays from',
-            valueText: account == null
-                ? 'Add'
-                : formatAccountDisplayLabel(
-                    nickname: account.nickname,
-                    last4: account.last4,
-                  ),
-            isPlaceholder: account == null,
-            showTopBorder: true,
-            onTap: _pickPaysFrom,
+            accounts: watchPaysFromAccounts(ref, keepId: draft.accountRef),
+            selectedId: draft.accountRef,
+            onPicked: (id) => _update((e) => e.copyWith(accountRef: id)),
+            onAddAccount: paysFromAddAccount,
           ),
+          const SizedBox(height: V3Space.xs),
+          _caps('HOW IT GOES IN'),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            runSpacing: _runSpacing,
+            children: [
+              V3Chip(
+                key: V3BringInSheet.autoKey,
+                label: 'Auto-debit',
+                selected: draft.howItGoesIn == SavingHowItGoesIn.auto,
+                onSelected: (_) => _update(
+                  (e) => e.copyWith(howItGoesIn: SavingHowItGoesIn.auto),
+                ),
+              ),
+              V3Chip(
+                key: V3BringInSheet.byYouKey,
+                label: 'By you',
+                selected: draft.howItGoesIn == SavingHowItGoesIn.byYou,
+                onSelected: (_) => _update(
+                  (e) => e.copyWith(howItGoesIn: SavingHowItGoesIn.byYou),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: V3Space.sm),
           V3IncomeActionRow(
             rowKey: V3BringInSheet.goalKey,
             label: 'Goal',
@@ -1130,256 +1151,6 @@ class _SummaryRow extends StatelessWidget {
                   right,
                 ],
               ),
-      ),
-    );
-  }
-}
-
-/// `"Add to what's there?"` (`V3.6g` item 4): a kind that already has money
-/// gets another entry, never a replacement. Wording is new (flagged).
-class V3BringInAddToWhatsThereSheet extends StatelessWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_bring_in_add_to_whats_there');
-  static const ValueKey<String> addKey =
-      ValueKey<String>('v3_bring_in_add_to_it');
-  static const ValueKey<String> notNowKey =
-      ValueKey<String>('v3_bring_in_not_now');
-
-  final V3BringInPick pick;
-  final VoidCallback onAdd;
-  final VoidCallback onCancel;
-
-  const V3BringInAddToWhatsThereSheet({
-    super.key,
-    required this.pick,
-    required this.onAdd,
-    required this.onCancel,
-  });
-
-  static Future<bool> show(BuildContext context, V3BringInPick pick) async {
-    final ok = await V3Sheet.show<bool>(
-      context: context,
-      barrierLabel: 'Not now',
-      builder: (dialogContext) => V3BringInAddToWhatsThereSheet(
-        pick: pick,
-        onAdd: () => Navigator.of(dialogContext).pop(true),
-        onCancel: () => Navigator.of(dialogContext).pop(false),
-      ),
-    );
-    return ok == true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final worth =
-        '₹${formatCoveAmount(paiseToSavingRupees(pick.existingWorthPaise))}';
-    return V3Sheet(
-      key: sheetKey,
-      title: 'Add to what’s there?',
-      onDismiss: onCancel,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          V3InlineMonoText(
-            text: '${pick.name} is worth $worth now. '
-                'What you bring in is added to it.',
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoSmall.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.lg),
-          V3Button.primary(
-            key: addKey,
-            label: 'Add to it',
-            expand: true,
-            onPressed: onAdd,
-          ),
-          const SizedBox(height: V3Space.sm),
-          V3Button.secondary(
-            key: notNowKey,
-            label: 'Not now',
-            expand: true,
-            onPressed: onCancel,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Pays from" for a brought-in SIP: how it goes in and the account (the
-/// `V3.6c` chips; no frame, flagged).
-class V3BringInPaysFromSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_bring_in_pays_from_sheet');
-  static const ValueKey<String> autoKey = ValueKey<String>('v3_bring_in_auto');
-  static const ValueKey<String> byYouKey = ValueKey<String>('v3_bring_in_by_you');
-  static const ValueKey<String> doneKey =
-      ValueKey<String>('v3_bring_in_pays_from_done');
-
-  final SavingHowItGoesIn howItGoesIn;
-  final String? accountRef;
-  final ValueChanged<({SavingHowItGoesIn howItGoesIn, String? accountRef})>
-      onDone;
-  final VoidCallback onCancel;
-
-  const V3BringInPaysFromSheet({
-    super.key,
-    required this.howItGoesIn,
-    required this.accountRef,
-    required this.onDone,
-    required this.onCancel,
-  });
-
-  static Future<({SavingHowItGoesIn howItGoesIn, String? accountRef})?> show(
-    BuildContext context, {
-    required SavingHowItGoesIn howItGoesIn,
-    required String? accountRef,
-  }) {
-    return V3Sheet.show<({SavingHowItGoesIn howItGoesIn, String? accountRef})>(
-      context: context,
-      barrierLabel: 'Close Pays from',
-      builder: (dialogContext) => V3BringInPaysFromSheet(
-        howItGoesIn: howItGoesIn,
-        accountRef: accountRef,
-        onDone: (v) => Navigator.of(dialogContext).pop(v),
-        onCancel: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
-  @override
-  State<V3BringInPaysFromSheet> createState() => _V3BringInPaysFromSheetState();
-}
-
-class _V3BringInPaysFromSheetState extends State<V3BringInPaysFromSheet> {
-  late SavingHowItGoesIn _how = widget.howItGoesIn;
-  late String? _account = widget.accountRef;
-
-  @override
-  Widget build(BuildContext context) {
-    return V3Sheet(
-      key: V3BringInPaysFromSheet.sheetKey,
-      title: 'Pays from',
-      onDismiss: widget.onCancel,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'HOW IT GOES IN',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            children: [
-              V3Chip(
-                key: V3BringInPaysFromSheet.autoKey,
-                label: 'Auto-debit',
-                selected: _how == SavingHowItGoesIn.auto,
-                onSelected: (_) => setState(() => _how = SavingHowItGoesIn.auto),
-              ),
-              V3Chip(
-                key: V3BringInPaysFromSheet.byYouKey,
-                label: 'By you',
-                selected: _how == SavingHowItGoesIn.byYou,
-                onSelected: (_) =>
-                    setState(() => _how = SavingHowItGoesIn.byYou),
-              ),
-            ],
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          V3AccountChips(
-            place: AccountChipPlace.saving,
-            selectedAccountId: _account,
-            onSelected: (id) => setState(() => _account = id),
-          ),
-          const SizedBox(height: V3Space.sm),
-          Text(
-            formatSavingHowItGoesInLine(_how),
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.lg),
-          V3Button.primary(
-            key: V3BringInPaysFromSheet.doneKey,
-            label: 'Done',
-            expand: true,
-            onPressed: () =>
-                widget.onDone((howItGoesIn: _how, accountRef: _account)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Goal" for a brought-in SIP: No goal or one of the open goals. Resolves
-/// to `''` for No goal.
-class V3BringInGoalSheet extends StatelessWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_bring_in_goal_sheet');
-  static const ValueKey<String> noGoalKey =
-      ValueKey<String>('v3_bring_in_no_goal');
-  static ValueKey<String> goalChipKey(String id) =>
-      ValueKey<String>('v3_bring_in_goal_$id');
-
-  final List<LocalSavingGoal> goals;
-  final String? selectedGoalId;
-  final ValueChanged<String> onPicked;
-  final VoidCallback onCancel;
-
-  const V3BringInGoalSheet({
-    super.key,
-    required this.goals,
-    required this.selectedGoalId,
-    required this.onPicked,
-    required this.onCancel,
-  });
-
-  static Future<String?> show(
-    BuildContext context, {
-    required List<LocalSavingGoal> goals,
-    required String? selectedGoalId,
-  }) {
-    return V3Sheet.show<String>(
-      context: context,
-      barrierLabel: 'Close Goal',
-      builder: (dialogContext) => V3BringInGoalSheet(
-        goals: goals,
-        selectedGoalId: selectedGoalId,
-        onPicked: (id) => Navigator.of(dialogContext).pop(id),
-        onCancel: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return V3Sheet(
-      key: sheetKey,
-      title: 'Goal',
-      onDismiss: onCancel,
-      child: Wrap(
-        spacing: V3Space.sm,
-        children: [
-          V3Chip(
-            key: noGoalKey,
-            label: 'No goal',
-            selected: selectedGoalId == null,
-            onSelected: (_) => onPicked(''),
-          ),
-          for (final g in goals)
-            V3Chip(
-              key: goalChipKey(g.id),
-              label: g.name,
-              selected: selectedGoalId == g.id,
-              onSelected: (_) => onPicked(g.id),
-            ),
-        ],
       ),
     );
   }

@@ -85,8 +85,10 @@ void main() {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                // s44 is the picker's lone face tile, never a stack.
                 for (final s in V3AvatarSize.values)
-                  V3AvatarStack(people: people, size: s, ringColor: ring),
+                  if (s != V3AvatarSize.s44)
+                    V3AvatarStack(people: people, size: s, ringColor: ring),
               ],
             ),
           ),

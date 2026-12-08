@@ -50,3 +50,32 @@ The maths lives in `lib/v3/pickers/picker_maths.dart`.
   - "1 day before" is gone from the minute reminders, but saved values still display.
   - The habit's "Any time" is gone from When.
   - The routine's Both reminder chip is gone.
+
+## Who, fund, goal, pause, move, bring in and Pays from (V3.14i)
+
+Changes 61, 63 and 67. Figma `692:45833` … `692:46103`.
+
+| Picker | Code | Used by |
+|---|---|---|
+| Who | `showV3WhoPicker` | Plans (Who in the plan sheet) |
+| Who puts in | `showV3WhoPutsInPicker`, `pickSavingWhoPutsIn` | SIP, one-time saving, goal |
+| Which fund | `showV3FundPicker` | SIP fund name |
+| Goal | `showV3GoalPicker`, `pickSavingGoal` | SIP, one-time saving, Bring in |
+| Pause | `showV3PausePicker` | Habit › Pause |
+| Move a plan | `showV3MovePicker`, `movePlanOptions` (`lib/v3/time/move_plan.dart`) | Plan › Move it |
+| Add to what's there? | `showV3AddToWhatsTherePicker` | Bring in |
+| Pays from | `V3PaysFromRow` (`lib/v3/widgets/v3_pays_from_menu.dart`), a drop-down, not a pop-up | SIP (under Due on), Bring in |
+
+Pickers live in `lib/v3/pickers/v3_choice_pickers.dart`.
+
+Decisions:
+
+- **Who / Who puts in**: 44 face tiles, the pick white with a 1.5 ink outline. Shares are 50-50 only. With no partner, Who puts in is you and no picker opens.
+- **Which fund**: only names already in Cove, then "+ New" to type one (NO-FRAME).
+- **Goal**: forms keep "+ New goal" as the last row (NO-FRAME). A goal not started reads "Starts …" in graphite, never green.
+- **Pause**: previews; only Done keeps it. At large text the four lengths wrap 2 x 2.
+- **Move a plan**: Later today is start + 90 min rounded up to the half hour and hidden past midnight. Weekend is the next Saturday (Sunday on a Saturday). Free/busy comes from `checkProposedPlan`. A solo plan reads "Free" (NO-FRAME). None of these leads to Pick a day.
+- **Pays from**:
+  - Banks only. The kind reads Salary when a salary income lands there, else Savings (PROPOSED: Cove stores no account type, and has no joint accounts yet).
+  - HOW IT GOES IN stays under it in the SIP form and Bring in. One-time saving keeps its Paid from chips.
+- **Two-word check** (change 67, PROPOSED 4): not built. Invite and join still ask for the two words.

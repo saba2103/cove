@@ -24,7 +24,10 @@ import 'time_sheet_data.dart';
 import '../../pickers/picker_maths.dart' show PickerRepeat;
 import '../../pickers/v3_row_pickers.dart';
 import '../time_picker_context.dart';
-import 'time_sheet_pickers.dart';
+import '../../pickers/v3_choice_pickers.dart';
+import '../add_plan/add_plan_data.dart' show AddPlanSlot, AddPlanWho;
+import '../add_plan/v3_pick_a_day_sheet.dart' show V3PickADaySheet;
+import '../move_plan.dart';
 import 'time_sheet_widgets.dart';
 import 'time_sheet_writer.dart';
 
@@ -221,15 +224,81 @@ class V3PlanSheet extends ConsumerStatefulWidget {
 class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
   V3TimeSheetWriter get _writer => ref.read(v3TimeSheetWriterProvider);
 
-  /// Move it: the time picker in its move mode, saved at once.
+  /// Move it (V3.14i, change 61): the Move picker with each way's real
+  /// time and who is free; Pick a day and time opens Pick a day. Nothing is
+  /// written, so Ancy hears nothing, until a way is picked.
   Future<void> _move(
     LocalCalendarEvent p,
     CoveTimeZone zone,
     String? note,
   ) async {
-    final picked = await pickPlanTime(context, ref, p, zone, note);
-    if (picked == null || !mounted) return;
-    await _writer.updatePlan(picked);
+    final sources = ref.read(v3TimeSourcesProvider).value;
+    final people = ref.read(v3TimePeopleProvider);
+    final now = timeSheetNow(ref);
+    final ws = zone.toWall(p.startTime);
+    final we = zone.toWall(p.endTime);
+    final day = DateTime.utc(ws.year, ws.month, ws.day);
+    final start = ws.hour * 60 + ws.minute;
+    final length = we.difference(ws).inMinutes;
+    final owner = p.owner ?? kOwnerBoth;
+    final options = movePlanOptions(
+      planId: p.id,
+      owner: owner,
+      day: day,
+      start: start,
+      length: length,
+      plans: sources == null ? const [] : CalendarParsed.of(sources).plans,
+      routines: sources == null
+          ? const []
+          : CalendarParsed.of(sources).routines,
+      people: people,
+      now: now.instant,
+      zone: zone,
+    );
+    final pick = await showV3MovePicker(
+      context,
+      name: p.title,
+      day: day,
+      start: start,
+      options: options,
+      tells: owner == kOwnerBoth && people.partnerId != null
+          ? (people.partnerName ?? 'Ancy')
+          : null,
+    );
+    if (pick == null || !mounted) return;
+    var toDay = day;
+    var toStart = start;
+    var toLength = length;
+    if (pick.option case final o?) {
+      toDay = o.day;
+      toStart = o.start;
+    } else {
+      final slot = await V3PickADaySheet.show(
+        context,
+        initial: AddPlanSlot(
+          day: day,
+          startMinute: start,
+          endMinute: start + length,
+        ),
+        who: owner == kOwnerBoth
+            ? AddPlanWho.both
+            : owner == people.viewerId
+            ? AddPlanWho.you
+            : AddPlanWho.partner,
+      );
+      if (slot == null || !mounted) return;
+      toDay = slot.day;
+      toStart = slot.startMinute;
+      toLength = slot.lengthMinutes;
+    }
+    final newStart = zone.toInstant(
+      DateTime.utc(toDay.year, toDay.month, toDay.day, toStart ~/ 60, toStart % 60),
+    );
+    final moved = p.copyWith(
+      startTime: newStart,
+      endTime: newStart.add(Duration(minutes: toLength)),
+    );
+    await _writer.updatePlan(moved);
     if (!mounted) return;
     showTimeSheetToast(
       V3ToastHost.maybeOf(context),
@@ -514,21 +583,30 @@ class _V3EditPlanFormState extends ConsumerState<V3EditPlanForm> {
 
   Future<void> _pickWho(V3TimePeople people, String? note) async {
     final p = _draft!;
+    final partnerId = people.partnerId;
+    if (partnerId == null) return;
     final current = p.owner ?? kOwnerBoth;
-    final picked = await showChoicePicker<String>(
+    final header = ref.read(v3HomeHeaderProvider);
+    final picked = await showV3WhoPicker(
       context,
-      title: 'Who',
-      choices: [
-        (people.viewerId, 'You'),
-        if (people.partnerId != null)
-          (people.partnerId!, people.partnerName ?? 'Ancy'),
-        if (people.partnerId != null) (kOwnerBoth, 'Both of you'),
-      ],
-      selected: current,
-      sharedNote: note,
+      current: current == kOwnerBoth
+          ? V3WhoPick.both
+          : current == people.viewerId
+          ? V3WhoPick.you
+          : V3WhoPick.partner,
+      you: header.viewer,
+      partner:
+          header.partner ??
+          V3AvatarPerson(name: people.partnerName ?? 'Ancy'),
+      foot: note,
     );
     if (picked == null || !mounted) return;
-    _set(p.copyWith(owner: Value(picked)));
+    final owner = switch (picked) {
+      V3WhoPick.you => people.viewerId,
+      V3WhoPick.partner => partnerId,
+      V3WhoPick.both => kOwnerBoth,
+    };
+    _set(p.copyWith(owner: Value(owner)));
   }
 
   Future<void> _pickReminder(CoveTimeZone zone, String? note) async {

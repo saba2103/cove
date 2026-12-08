@@ -1,11 +1,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:cove/v3/pickers/v3_time_picker.dart';
-import '../picker_test_helpers.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/time/handover/v3_hand_over_sheet.dart';
-import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
+import 'package:cove/v3/pickers/v3_choice_pickers.dart';
 import 'package:cove/v3/time/sheets/time_sheet_writer.dart';
 import 'package:cove/v3/time/sheets/v3_plan_sheet.dart';
 import 'package:cove/v3/time/routines/v3_routine_form.dart';
@@ -197,8 +196,8 @@ void main() {
       await _tap(tester, V3EditPlanForm.repeatsKey);
       await _tap(tester, V3PickerRows.rowKey('Weekdays'));
       await _tap(tester, V3EditPlanForm.whoKey);
-      await _tap(tester, V3TimePickerKeys.choice('You'));
-      await _tap(tester, V3TimePickerKeys.done);
+      // V3.14i: three face tiles; one tap picks and closes.
+      await _tap(tester, V3FaceTiles.tileKey(V3WhoPick.you));
       await _tap(tester, V3ItemSheet.saveKey);
       expect(writer.plans.single.recurrence, 'weekly');
       expect(writer.plans.single.daysJson, '[1,2,3,4,5]');
@@ -209,16 +208,17 @@ void main() {
       final writer = FakeTimeSheetWriter();
       await _openPlan(tester, writer: writer);
       await _tap(tester, V3PlanSheet.moveKey);
-      expect(find.byType(V3TimePicker), findsOneWidget);
-      await slideTimePicker(tester, 30);
-      await tapTimePickerDone(tester);
+      // V3.14i: the Move picker; nothing is written before a pick.
+      expect(find.text('MOVE IT TO'), findsOneWidget);
+      expect(writer.plans, isEmpty);
+      await _tap(tester, V3PickerRows.rowKey('Later today'));
       final saved = writer.plans.single;
       expect(
-        saved.startTime.isAtSameMomentAs(DateTime(2026, 10, 21, 19, 30)),
+        saved.startTime.isAtSameMomentAs(DateTime(2026, 10, 21, 20, 30)),
         isTrue,
       );
       expect(
-        saved.endTime.isAtSameMomentAs(DateTime(2026, 10, 21, 20)),
+        saved.endTime.isAtSameMomentAs(DateTime(2026, 10, 21, 21)),
         isTrue,
       );
     });
@@ -406,7 +406,7 @@ void main() {
         V3RoutineSheet.reminderRowKey,
       ]) {
         await _tap(tester, key);
-        expect(find.byKey(V3TimePickerKeys.done), findsNothing);
+        expect(find.byType(V3Popup), findsNothing);
       }
       await _tap(tester, V3RoutineSheet.showRowKey);
       expect(writer.routines.single.routine.showOnCalendar, isFalse);
@@ -454,7 +454,7 @@ void main() {
       expect(find.byKey(V3RoutineSheet.editKey), findsNothing);
       await tester.tap(find.byKey(V3RoutineSheet.timeRowKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3TimePickerKeys.done), findsNothing);
+      expect(find.byType(V3Popup), findsNothing);
     });
 
     testWidgets('text at 200% lays out without overflow', (tester) async {

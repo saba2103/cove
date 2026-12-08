@@ -8,8 +8,8 @@ import '../habit_maths.dart' show kRestDaysPerMonth;
 import '../time_occurrences.dart';
 import 'habits_data.dart';
 
-// The small Habits screens with no frame (`V3.7k`): Pause for a few days,
-// the Stop confirm, and the "One miss is fine" page. Plain, from the V3.2c
+// The small Habits screens with no frame (`V3.7k`): the Stop confirm (Pause
+// moved to the Pause picker in V3.14i), and the "One miss is fine" page. Plain, from the V3.2c
 // sheet pattern and rule 6.
 
 /// "Paused till Fri 23 Oct. The streak waits" (prototype `habPause`).
@@ -17,117 +17,6 @@ import 'habits_data.dart';
 /// before.
 String habitPausedLine(DateTime until) =>
     'Paused till ${formatDayMonth(addDays(until, -1))}';
-
-/// Pause for a few days: a number of days or a date. Returns the civil date
-/// the habit counts again.
-// NO-FRAME: "Pause for a few days" sheet (prototype has only a toast).
-class V3HabitPauseSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey = ValueKey<String>(
-    'v3_habit_pause_sheet',
-  );
-  static const ValueKey<String> pauseKey = ValueKey<String>(
-    'v3_habit_pause_confirm',
-  );
-  static const ValueKey<String> pickDateKey = ValueKey<String>(
-    'v3_habit_pause_pick_date',
-  );
-  static ValueKey<String> daysKey(int n) =>
-      ValueKey<String>('v3_habit_pause_days_$n');
-
-  /// The day choices.
-  static const List<int> choices = [1, 3, 7, 14];
-
-  final DateTime today;
-  const V3HabitPauseSheet({super.key, required this.today});
-
-  static Future<DateTime?> show(BuildContext context, DateTime today) =>
-      V3Sheet.show<DateTime>(
-        context: context,
-        barrierLabel: 'Close',
-        builder: (_) => V3HabitPauseSheet(today: today),
-      );
-
-  @override
-  State<V3HabitPauseSheet> createState() => _V3HabitPauseSheetState();
-}
-
-class _V3HabitPauseSheetState extends State<V3HabitPauseSheet> {
-  int? _days = 3;
-  DateTime? _picked;
-
-  DateTime get _until =>
-      _picked != null ? addDays(_picked!, 1) : addDays(widget.today, _days!);
-
-  String _label(int n) => switch (n) {
-    1 => '1 day',
-    7 => '1 week',
-    14 => '2 weeks',
-    _ => '$n days',
-  };
-
-  Future<void> _pickDate() async {
-    final first = widget.today;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _picked ?? addDays(first, 2),
-      firstDate: first,
-      lastDate: addDays(first, 90),
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _picked = civilDate(picked);
-      _days = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => V3Sheet(
-    key: V3HabitPauseSheet.sheetKey,
-    title: 'Pause for a few days',
-    onDismiss: () => Navigator.of(context).pop(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Wrap(
-          spacing: V3Space.sm,
-          children: [
-            for (final n in V3HabitPauseSheet.choices)
-              V3Chip(
-                key: V3HabitPauseSheet.daysKey(n),
-                label: _label(n),
-                monoFigures: true,
-                selected: _days == n,
-                onSelected: (_) => setState(() {
-                  _days = n;
-                  _picked = null;
-                }),
-              ),
-            V3Chip(
-              key: V3HabitPauseSheet.pickDateKey,
-              label: _picked == null ? 'Pick a date' : formatDayMonth(_picked!),
-              monoFigures: true,
-              selected: _picked != null,
-              onSelected: (_) => _pickDate(),
-            ),
-          ],
-        ),
-        const SizedBox(height: V3Space.md),
-        Text(
-          '${habitPausedLine(_until)}. The streak waits.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3HabitPauseSheet.pauseKey,
-          label: 'Pause',
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(_until),
-        ),
-      ],
-    ),
-  );
-}
 
 /// "Stop this habit" asks once (rule 6), as a centred pop-up (change 49,
 /// V3.14a): the habit's name, the streak that ends, and where it goes.

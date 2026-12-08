@@ -34,15 +34,25 @@ abstract final class V3MenuHost {
     String barrierLabel = 'Close menu',
   }) async {
     close();
+    // The anchor in the navigator's own box, so the card lines up when the
+    // navigator does not start at the screen's corner.
+    final nav = Navigator.of(context);
+    final box = nav.overlay?.context.findRenderObject();
+    final local = box is RenderBox && box.hasSize
+        ? Rect.fromPoints(
+            box.globalToLocal(anchor.topLeft),
+            box.globalToLocal(anchor.bottomRight),
+          )
+        : anchor;
     final route = V3DropdownRoute<T>(
-      anchor: anchor,
+      anchor: local,
       width: width,
       builder: builder,
       label: barrierLabel,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     );
     _open = route;
-    final result = await Navigator.of(context).push(route);
+    final result = await nav.push(route);
     if (identical(_open, route)) _open = null;
     return result;
   }
@@ -92,7 +102,12 @@ class V3DropdownRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final size = MediaQuery.sizeOf(context);
+    return LayoutBuilder(
+      builder: (context, box) => _page(context, box.biggest),
+    );
+  }
+
+  Widget _page(BuildContext context, Size size) {
     final padding = MediaQuery.paddingOf(context);
     final cardWidth = width.clamp(0.0, size.width - 2 * edge);
     final right = (size.width - anchor.right).clamp(

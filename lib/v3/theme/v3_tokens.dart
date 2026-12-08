@@ -147,6 +147,8 @@ abstract final class V3Colors {
 abstract final class V3Radius {
   /// Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809).
   static const double growthBar = 1.0;
+  /// A day square in the Pause a habit picker's two-week strip (change 61, 692:45967).
+  static const double pauseDay = 5.0;
   /// 12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843).
   static const double swatch = 3.0;
   /// Half-width stadium radius of 7dp V3Candles bars (486:11130).
@@ -300,6 +302,12 @@ abstract final class V3Size {
   static const double avatar = 28.0;
   /// 32dp avatar stack diameter.
   static const double avatarMedium = 32.0;
+  /// Face tiles of the Who and Who puts in pickers (change 61, 692:45833).
+  static const double avatarPicker = 44.0;
+  /// Goal picker progress strip height (change 61, 67; 692:45934).
+  static const double pickerStrip = 3.0;
+  /// Pays from menu under its row (change 67, 692:46103).
+  static const double paysFromMenuWidth = 280.0;
   /// Repeats day circle in the plan and routine sheets (486:28737).
   static const double dayCircle = 26.0;
   /// Height of the Show on calendar switch (486:28763).

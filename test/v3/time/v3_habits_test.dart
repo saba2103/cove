@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/pickers/v3_choice_pickers.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/db/local_state_store_impl.dart';
@@ -479,15 +480,14 @@ void main() {
       );
       await tester.tap(find.byKey(V3HabitView.pauseKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3HabitPauseSheet.sheetKey), findsOneWidget);
-      expect(
-        _text('Paused till Fri 23 Oct. The streak waits.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.byKey(V3HabitPauseSheet.daysKey(7)));
+      // V3.14i: the Pause picker previews; Done keeps it.
+      expect(find.byType(V3PausePicker), findsOneWidget);
+      expect(_text('Back on Sat 24 Oct'), findsOneWidget);
+      await tester.tap(find.byKey(V3PausePicker.lengthKey(7)));
       await tester.pumpAndSettle();
-      expect(_text('Paused till Tue 27 Oct.'), findsOneWidget);
-      await tester.tap(find.byKey(V3HabitPauseSheet.pauseKey));
+      expect(_text('Back on Wed 28 Oct'), findsOneWidget);
+      expect(writer.pauses, isEmpty, reason: 'nothing kept before Done');
+      await tester.tap(find.byKey(V3PausePicker.doneKey));
       await tester.pumpAndSettle();
       expect(writer.pauses.single.until, DateTime.utc(2026, 10, 28));
       expect(_text('Paused till Tue 27 Oct. The streak waits'), findsOneWidget);

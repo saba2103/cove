@@ -6,6 +6,7 @@ import '../../sync/db/app_database.dart';
 import '../accounts/v3_accounts.dart';
 import '../charts/v3_charts.dart';
 import '../income/v3_income_page.dart';
+import '../pickers/v3_choice_pickers.dart';
 import '../savings/v3_savings.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
@@ -1647,13 +1648,11 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
                 V3Button.secondary(
                   size: V3ButtonSize.compact,
                   label: 'Add to what’s there?',
-                  onPressed: () => V3BringInAddToWhatsThereSheet.show(
+                  onPressed: () => showV3AddToWhatsTherePicker(
                     context,
-                    const V3BringInPick(
-                      kindKey: 'mutual_funds',
-                      name: 'Mutual funds',
-                      existingWorthPaise: 24250000,
-                    ),
+                    kind: 'Mutual funds',
+                    worth: 242500,
+                    putIn: 220000,
                   ),
                 ),
               ],

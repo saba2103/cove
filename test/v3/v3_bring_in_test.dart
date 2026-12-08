@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cove/v3/widgets/v3_pays_from_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
@@ -451,12 +452,15 @@ void main() {
             find.byKey(V3SavingAmountInputSheet.inputFieldKey), '5000');
         await _tap(tester, find.byKey(V3SavingAmountInputSheet.doneButtonKey));
         expect(find.text('₹5,000'), findsOneWidget);
+        // V3.14i: Pays from is a menu under its row; How it goes in sits
+        // under it.
         await _tap(tester, find.byKey(V3BringInSheet.paysFromKey));
-        await _tap(tester, find.byKey(V3BringInPaysFromSheet.byYouKey));
-        await _tap(tester, find.text('Bank ··7781'));
-        await _tap(tester, find.byKey(V3BringInPaysFromSheet.doneKey));
+        expect(find.byKey(V3PaysFromRow.menuKey), findsOneWidget);
+        await _tap(tester, find.byKey(V3PaysFromRow.accountKey('bank_7781')));
+        expect(find.byKey(V3PaysFromRow.menuKey), findsNothing);
+        await _tap(tester, find.byKey(V3BringInSheet.byYouKey));
         expect(find.text('25th, by you'), findsOneWidget);
-        expect(find.text('Bank ··7781'), findsOneWidget);
+        expect(find.text('Bank ••7781'), findsOneWidget);
 
         await _tap(tester, find.byKey(V3BringInSheet.nextKey));
 
@@ -560,16 +564,18 @@ void main() {
             ));
         await _open(tester, env);
 
-        // "Not now" leaves it unpicked.
+        // V3.14i: Add to what's there? is a pop-up; closing it leaves the
+        // kind unpicked.
         await _pick(tester, 'mutual_funds');
         expect(find.text('Add to what’s there?'), findsOneWidget);
-        expect(find.text('Mutual funds is worth ₹60,000 now. What you bring in is added to it.'),
-            findsOneWidget);
-        await _tap(tester, find.byKey(V3BringInAddToWhatsThereSheet.notNowKey));
+        expect(find.text('YOU ALREADY HAVE MUTUAL FUNDS'), findsOneWidget);
+        expect(find.text('Keep it separate'), findsOneWidget);
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
         expect(_label(tester, V3BringInSheet.nextKey), 'Next · 0 to add');
 
         await _pick(tester, 'mutual_funds');
-        await _tap(tester, find.byKey(V3BringInAddToWhatsThereSheet.addKey));
+        await _tap(tester, find.byKey(V3PickerRows.rowKey('Add to it')));
         expect(_label(tester, V3BringInSheet.nextKey), 'Next · 1 to add');
         await _tap(tester, find.byKey(V3BringInSheet.nextKey));
         await _type(tester, V3BringInSheet.heldWithKey, 'Groww');

@@ -89,6 +89,7 @@
 
   "radius": {
     "growthBar":     {"$type":"dimension","$value":"1dp","$description":"Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809)."},
+    "pauseDay":      {"$type":"dimension","$value":"5dp","$description":"A day square in the Pause a habit picker's two-week strip (change 61, 692:45967)."},
     "swatch":        {"$type":"dimension","$value":"3dp","$description":"12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843)."},
     "candle":        {"$type":"dimension","$value":"3.5dp","$description":"Half-width stadium radius of 7dp V3Candles bars (486:11130)."},
     "timeBubble":    {"$type":"dimension","$value":"7dp","$description":"Corner radius of the dark ink time bubble in V3TimeStrip (486:11085)."},
@@ -170,6 +171,9 @@
     "fabIcon":             {"$type":"dimension","$value":"24dp","$description":"Plus glyph size inside the 64dp burnt Add circle (486:8014)."},
     "avatar":              {"$type":"dimension","$value":"28dp","$description":"Primary Avatar component, Row avatar, and Home header avatar diameter (486:7976, 486:7982, 486:11466)."},
     "avatarMedium":        {"$type":"dimension","$value":"32dp","$description":"32dp avatar stack diameter."},
+    "avatarPicker":        {"$type":"dimension","$value":"44dp","$description":"Face tiles of the Who and Who puts in pickers (change 61, 692:45833)."},
+    "pickerStrip":         {"$type":"dimension","$value":"3dp","$description":"Goal picker progress strip height (change 61, 67; 692:45934)."},
+    "paysFromMenuWidth":   {"$type":"dimension","$value":"280dp","$description":"Pays from menu under its row (change 67, 692:46103)."},
     "dayCircle":           {"$type":"dimension","$value":"26dp","$description":"Repeats day circle in the plan and routine sheets (486:28737)."},
     "switchHeight":        {"$type":"dimension","$value":"26dp","$description":"Height of the Show on calendar switch (486:28763)."},
     "freeStripHeight":     {"$type":"dimension","$value":"34dp","$description":"Height of the 6 AM to 11 PM tick strip in V3FreeStrip (486:26294)."},

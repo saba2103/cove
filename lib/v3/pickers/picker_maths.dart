@@ -393,3 +393,88 @@ List<(int, int)> pickerByWhenMonths(DateTime today, {String? current}) {
   if (m == null) return null;
   return (int.parse(m.group(1)!), int.parse(m.group(2)!));
 }
+
+// ------------------------------------------------- V3.14i: Which fund
+
+/// One line on what a fund is (change 61; Figma Which fund `692:45908`),
+/// read from the words in its name, or null when the name says nothing.
+String? pickerFundKindLine(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('small cap')) return 'Small cap, rides higher and lower';
+  if (n.contains('flexi')) return 'Flexi cap';
+  if (n.contains('liquid')) return 'Liquid, for the short term';
+  if (n.contains('index') || n.contains('nifty 50')) return 'Index, the top 50';
+  return null;
+}
+
+// --------------------------------------------------- V3.14i: Pause
+
+/// The four lengths of Pause a habit (change 61), in days.
+const List<int> kPickerPauseDays = [1, 3, 7, 14];
+
+/// The days the Pause strip shows: today and the two weeks after it.
+const int kPickerPauseStripDays = 15;
+
+/// `1 day`, `3 days`, `1 week`, `2 weeks`.
+String pickerPauseName(int days) => switch (days) {
+  1 => '1 day',
+  7 => '1 week',
+  14 => '2 weeks',
+  _ => '$days days',
+};
+
+/// `Back on Sat 24 Oct` (change 61).
+String pickerPauseHero(DateTime back) =>
+    'Back on ${pickerWeekdayDayMonth(back)}';
+
+// ---------------------------------------------------- V3.14i: Move
+
+/// The ways to move a plan (change 61; prototype `P3.move`).
+enum PickerMove { laterToday, tomorrow, weekend }
+
+/// `Later today`, `Tomorrow, same time`, `This weekend`.
+String pickerMoveName(PickerMove m) => switch (m) {
+  PickerMove.laterToday => 'Later today',
+  PickerMove.tomorrow => 'Tomorrow, same time',
+  PickerMove.weekend => 'This weekend',
+};
+
+/// Later today: an hour and a half after the plan, on the next half hour.
+const int kPickerMoveLaterMinutes = 90;
+
+/// Where [m] puts a plan that starts [start] minutes into [day]: the new
+/// day and start, or null when it does not fit (Later today past midnight).
+({DateTime day, int start})? pickerMoveSlot(
+  PickerMove m,
+  DateTime day,
+  int start,
+  int length,
+) {
+  final d = DateTime.utc(day.year, day.month, day.day);
+  switch (m) {
+    case PickerMove.laterToday:
+      final raw = start + kPickerMoveLaterMinutes;
+      final at = (raw + 29) ~/ 30 * 30;
+      if (at + length > 24 * 60) return null;
+      return (day: d, start: at);
+    case PickerMove.tomorrow:
+      return (day: d.add(const Duration(days: 1)), start: start);
+    case PickerMove.weekend:
+      // The next Saturday after the plan's day (a Saturday plan goes to
+      // Sunday).
+      final toSat = (DateTime.saturday - d.weekday) % 7;
+      final ahead = toSat == 0 ? 1 : toSat;
+      return (day: d.add(Duration(days: ahead)), start: start);
+  }
+}
+
+/// `Wed 21 · 9 PM` (prototype `P3.move`).
+String pickerMoveWhen(DateTime day, int start) =>
+    '${formatDayShort(day)} · ${formatClock(start)}';
+
+/// `Now Wed 21 Oct, 7:30 PM. Ancy gets told once you pick.` (change 61);
+/// without the second sentence when the plan is the viewer's own.
+String pickerMoveLine(DateTime day, int start, {String? tells}) {
+  final now = 'Now ${pickerWeekdayDayMonth(day)}, ${formatClock(start)}.';
+  return tells == null ? now : '$now $tells gets told once you pick.';
+}

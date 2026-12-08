@@ -7,6 +7,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14i`): pickers for Who, Who puts in, Which fund, Goal, Pause, Move a plan, Add to what's there? and Pays from (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - **Who** and **Who puts in** are face tiles (You, partner, Both). One tap picks. Who puts in shows each share, e.g. "₹7,500 each".
+    - **Which fund** lists the funds already in Cove, each with its kind, then + New.
+    - **Goal** shows "₹1.8L of ₹3L", a green strip, and "Done by …" in green or "Starts …" in graphite, then No goal.
+    - **Pause a habit** shows "Back on …", four lengths, the next 15 days and Pick a date. Nothing changes until Done.
+    - **Move a plan** shows each option's real time and who is free or busy. Ancy gets told once you pick.
+    - **Bring in** asks "Add to what's there?" as a pop-up.
+    - **Pays from** is a menu right under its row, with owner photo, bank, kind and last four, and + Add an account. It is in the SIP form under Due on and in Bring in.
+    - The two-word check stays (change 67's PROPOSED 4 not built).
+  - *Under the Hood*:
+    - New `lib/v3/pickers/v3_choice_pickers.dart`, `lib/v3/widgets/v3_pays_from_menu.dart`, `lib/v3/accounts/pays_from_accounts.dart`, `lib/v3/savings/saving_pickers_bridge.dart` and `lib/v3/time/move_plan.dart`.
+    - Tokens `size.avatarPicker`, `size.pickerStrip`, `size.paysFromMenuWidth` and `radius.pauseDay`. Avatar size `s44`.
+    - `V3MenuHost` places the menu in the navigator's own coordinates.
+    - Retired `time_sheet_pickers.dart`, `V3HabitPauseSheet`, `V3SavingWhoPutsInSheet`, and Bring in's old Add to, Pays from and Goal sheets.
+    - Decisions: [`PICKERS_V3.md`](./PICKERS_V3.md).
+    - Tests: `test/v3/v3_14i_pickers_test.dart` and goldens `v3_14i_*` at 393 and 320. Saving, Bring in and Edit SIP goldens are regenerated.
+
 - **Phase 14 (`V3.14h`): one picker anatomy, with Time, Day, How long, Remind, Repeats and By when (`Dec 8, 2026`)**:
   - *Outcome*:
     - Every picker reads the same way: a label, the pick in big type, a line saying what it means, then the choices. Each choice also says what it means. One tap picks and closes.

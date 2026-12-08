@@ -11,6 +11,8 @@
 // tap targets, text contrast) via `screens_a11y_test.dart` /
 // `sheets_a11y_test.dart`, and the 1.3x / 2.0x text-scale overflow, clipping,
 // and ellipsis guard via `test/golden/text_scale_52_golden_test.dart`.
+import 'package:cove/v3/pickers/v3_choice_pickers.dart';
+import 'package:cove/v3/widgets/v3_avatar_stack.dart';
 import 'package:cove/v3/pickers/picker_maths.dart';
 import 'package:cove/v3/pickers/v3_time_picker.dart';
 import 'package:cove/v3/widgets/v3_picker.dart';
@@ -477,33 +479,56 @@ List<A11ySurface> buildV3Phase6SheetA11ySurfaces() {
       ),
     ),
     sheet(
-      id: 'v3_bring_in_add_to_whats_there_sheet',
-      title: 'V3BringInAddToWhatsThereSheet',
-      build: () => V3BringInAddToWhatsThereSheet(
-        pick: V3BringInSamples.mutualFunds,
-        onAdd: noop,
-        onCancel: noop,
+      id: 'v3_picker_add_to_whats_there',
+      title: 'Add to what’s there? (V3.14i pop-up)',
+      build: () => Builder(
+        builder: (c) => v3AddToWhatsTherePicker(
+          c,
+          kind: 'Mutual funds',
+          worth: 242500,
+          putIn: 220000,
+        ),
       ),
     ),
     sheet(
-      id: 'v3_bring_in_pays_from_sheet',
-      title: 'V3BringInPaysFromSheet',
-      build: () => V3BringInPaysFromSheet(
-        howItGoesIn: SavingHowItGoesIn.auto,
-        accountRef: V3AccountFixture.bank7781Id,
-        onDone: (_) {},
-        onCancel: noop,
+      id: 'v3_picker_who_puts_in',
+      title: 'Who puts in (V3.14i · Both · ₹7,500 each)',
+      build: () => Builder(
+        builder: (c) => v3WhoPutsInPicker(
+          c,
+          current: V3WhoPick.both,
+          you: const V3AvatarPerson(name: 'Saba'),
+          partner: const V3AvatarPerson(name: 'Ancy'),
+          amount: 15000,
+          monthly: true,
+        ),
       ),
     ),
     sheet(
-      id: 'v3_saving_who_puts_in_sheet',
-      title: 'V3SavingWhoPutsInSheet (Both · ₹5,000 each)',
-      build: () => V3SavingWhoPutsInSheet(
-        initialWhoPutsIn: SavingPutInBy.both,
-        partnerName: 'Ancy',
-        amount: 10000,
-        onDone: (_) {},
-        onCancel: noop,
+      id: 'v3_picker_goal',
+      title: 'Goal (V3.14i)',
+      build: () => Builder(
+        builder: (c) => v3GoalPicker(
+          c,
+          goals: const [
+            V3GoalOption(
+              id: 'g1',
+              name: 'Emergency fund',
+              putIn: 180000,
+              target: 300000,
+              when: 'Done by May 2027',
+            ),
+            V3GoalOption(
+              id: 'g3',
+              name: 'Goa trip',
+              putIn: 0,
+              target: 50000,
+              when: 'Starts 25 Nov',
+              started: false,
+            ),
+          ],
+          current: 'g1',
+        ),
       ),
     ),
     sheet(

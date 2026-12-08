@@ -26,6 +26,10 @@ class V3BringInPick {
   /// in paise; `0` for a kind that is not yet in.
   final int existingWorthPaise;
 
+  /// Put in so far on that kind, in paise (the line of Add to what's
+  /// there?).
+  final int existingPutInPaise;
+
   const V3BringInPick({
     required this.kindKey,
     required this.name,
@@ -33,6 +37,7 @@ class V3BringInPick {
     this.ratePct,
     this.isCustom = false,
     this.existingWorthPaise = 0,
+    this.existingPutInPaise = 0,
   });
 
   bool get hasMoney => existingWorthPaise > 0;
@@ -40,6 +45,7 @@ class V3BringInPick {
   factory V3BringInPick.fromKind(
     ResolvedSavingKind kind, {
     int existingWorthPaise = 0,
+    int existingPutInPaise = 0,
   }) =>
       V3BringInPick(
         kindKey: kind.key,
@@ -47,6 +53,7 @@ class V3BringInPick {
         isRateBased: kind.isRateBased,
         ratePct: kind.ratePct,
         existingWorthPaise: existingWorthPaise,
+        existingPutInPaise: existingPutInPaise,
       );
 
   /// A `+ New` kind typed in the flow (a fresh id, written on Done).

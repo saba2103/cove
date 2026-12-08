@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
-import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
 import '../add/v3_inline_mono_text.dart';
@@ -20,7 +19,6 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_data.dart';
-import 'saving_models.dart';
 import 'saving_sheet_helpers.dart';
 
 const List<String> _kWeekdayInitials = <String>[
@@ -647,150 +645,6 @@ class V3SavingQuietLink extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// `"Who puts in?"` picker sheet (`Both`, `You`, `<Partner>`) with live even
-/// split readout (`"₹5,000 each"`).
-class V3SavingWhoPutsInSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_saving_who_puts_in_sheet');
-  static const ValueKey<String> helperLineKey =
-      ValueKey<String>('v3_saving_who_puts_in_helper');
-  static const ValueKey<String> doneButtonKey =
-      ValueKey<String>('v3_saving_who_puts_in_done');
-
-  static ValueKey<String> whoChipKey(SavingPutInBy who) =>
-      ValueKey<String>('v3_saving_who_chip_${who.wireValue}');
-
-  final SavingPutInBy initialWhoPutsIn;
-  final String partnerName;
-  final bool hasPartner;
-  final double? amount;
-  final String currencySymbol;
-  final ValueChanged<SavingPutInBy> onDone;
-  final VoidCallback onCancel;
-
-  const V3SavingWhoPutsInSheet({
-    super.key,
-    required this.initialWhoPutsIn,
-    required this.partnerName,
-    this.hasPartner = true,
-    this.amount,
-    this.currencySymbol = '₹',
-    required this.onDone,
-    required this.onCancel,
-  });
-
-  static Future<SavingPutInBy?> show({
-    required BuildContext context,
-    required SavingPutInBy initialWhoPutsIn,
-    required String partnerName,
-    bool hasPartner = true,
-    double? amount,
-    String currencySymbol = '₹',
-  }) {
-    return V3Sheet.show<SavingPutInBy>(
-      context: context,
-      barrierLabel: 'Dismiss who puts in picker',
-      builder: (dialogContext) => V3SavingWhoPutsInSheet(
-        initialWhoPutsIn: initialWhoPutsIn,
-        partnerName: partnerName,
-        hasPartner: hasPartner,
-        amount: amount,
-        currencySymbol: currencySymbol,
-        onDone: (picked) => Navigator.of(dialogContext).pop(picked),
-        onCancel: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
-  @override
-  State<V3SavingWhoPutsInSheet> createState() => _V3SavingWhoPutsInSheetState();
-}
-
-class _V3SavingWhoPutsInSheetState extends State<V3SavingWhoPutsInSheet> {
-  late SavingPutInBy _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.hasPartner ? widget.initialWhoPutsIn : SavingPutInBy.you;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cleanPartner = widget.partnerName.trim().isNotEmpty
-        ? widget.partnerName.trim()
-        : 'Partner';
-    final options = widget.hasPartner
-        ? const <SavingPutInBy>[
-            SavingPutInBy.both,
-            SavingPutInBy.you,
-            SavingPutInBy.ancy,
-          ]
-        : const <SavingPutInBy>[SavingPutInBy.you];
-
-    String? eachHelper;
-    if (_selected == SavingPutInBy.both &&
-        widget.hasPartner &&
-        widget.amount != null &&
-        widget.amount!.isFinite &&
-        widget.amount! > 0) {
-      final halfPaise = (savingAmountInPaise(widget.amount!) / 2.0).round();
-      eachHelper =
-          '${widget.currencySymbol}${formatCoveAmount(paiseToSavingRupees(halfPaise))} each';
-    }
-
-    return V3Sheet(
-      key: V3SavingWhoPutsInSheet.sheetKey,
-      title: 'Who puts in?',
-      onDismiss: widget.onCancel,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              for (final opt in options)
-                V3Chip(
-                  key: V3SavingWhoPutsInSheet.whoChipKey(opt),
-                  label: switch (opt) {
-                    SavingPutInBy.both => 'Both',
-                    SavingPutInBy.you => 'You',
-                    SavingPutInBy.ancy => cleanPartner,
-                  },
-                  selected: _selected == opt,
-                  onSelected: (_) => setState(() => _selected = opt),
-                ),
-            ],
-          ),
-          if (eachHelper != null) ...[
-            const SizedBox(height: V3Space.sm),
-            V3InlineMonoText(
-              key: V3SavingWhoPutsInSheet.helperLineKey,
-              text: eachHelper,
-              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.secondary.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: V3Colors.graphite,
-              ),
-            ),
-          ],
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: V3SavingWhoPutsInSheet.doneButtonKey,
-            label: 'Done',
-            expand: true,
-            onPressed: () => widget.onDone(_selected),
-          ),
-        ],
       ),
     );
   }

@@ -16,7 +16,10 @@ enum V3AvatarSize {
   s20(V3Size.avatarTiny),
   s24(V3Size.avatarSmall),
   s28(V3Size.avatar),
-  s32(V3Size.avatarMedium);
+  s32(V3Size.avatarMedium),
+
+  /// `44dp`, the face tiles of the Who pickers (change 61, `V3.14i`).
+  s44(V3Size.avatarPicker);
 
   final double diameter;
   const V3AvatarSize(this.diameter);

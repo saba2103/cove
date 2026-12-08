@@ -14,6 +14,8 @@ import '../time_page_providers.dart';
 import 'habit_marks.dart';
 import 'habit_writer.dart';
 import 'habits_data.dart';
+import '../../pickers/v3_choice_pickers.dart';
+import '../../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
 import 'v3_habit_sheets.dart';
 import 'v3_habit_form.dart';
 import 'v3_habits_page.dart' show habitHero;
@@ -135,7 +137,23 @@ class _V3HabitViewState extends ConsumerState<V3HabitView> {
 
   Future<void> _pause(BuildContext context, HabitDetailData d) async {
     final host = V3ToastHost.maybeOf(context);
-    final until = await V3HabitPauseSheet.show(context, d.today);
+    // Pause a habit (V3.14i, change 61): previews, Done keeps it; Pick a
+    // date opens the calendar.
+    final until = await showV3PausePicker(
+      context,
+      today: d.today,
+      pickDate: (c, back) async {
+        final r = await V3SavingDatePickerSheet.show(
+          context: c,
+          title: 'Pick a date',
+          initialDate: back,
+          today: d.today,
+          earliestAllowedDate: addDays(d.today, 1),
+          latestAllowedDate: addDays(d.today, 90),
+        );
+        return r?.date;
+      },
+    );
     if (until == null || !mounted) return;
     final writer = ref.read(v3HabitWriterProvider);
     final was = parseIsoDate(d.row.pausedUntil);

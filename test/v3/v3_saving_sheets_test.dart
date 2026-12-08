@@ -28,6 +28,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cove/v3/widgets/v3_pays_from_menu.dart';
+import 'package:cove/v3/pickers/v3_choice_pickers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
@@ -479,6 +481,17 @@ void main() {
             find.byKey(V3SavingSheet.whoPutsInRowKey),
           );
           expect(find.textContaining('Both, ₹5,000 each'), findsOneWidget);
+          // V3.14i: Who puts in is the face tiles; pick You, then Both again.
+          await tester.tap(find.byKey(V3SavingSheet.whoPutsInRowKey));
+          await tester.pumpAndSettle();
+          expect(find.text('Of ₹10,000 a month.'), findsOneWidget);
+          expect(
+            find.text('₹5,000 each', findRichText: true),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(V3FaceTiles.tileKey(V3WhoPick.you)));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('Both, ₹5,000 each'), findsNothing);
 
           // Check Auto-debit vs By you helper line.
           await _scrollSheetTo(
@@ -505,16 +518,21 @@ void main() {
           );
           await tester.tap(find.byKey(V3SavingSheet.autoDebitChipKey));
           await tester.pumpAndSettle();
-          await tester.tap(
-            find.byKey(V3AccountChips.accountChipKey('bank_7781')),
-          );
-          await tester.pumpAndSettle();
-
+          // V3.14i: Pays from is a menu under its row.
           await _scrollSheetTo(
             tester,
-            find.byKey(V3SavingSheet.goalChipKey('goal_goa')),
+            find.byKey(V3SavingSheet.paysFromRowKey),
           );
-          await tester.tap(find.byKey(V3SavingSheet.goalChipKey('goal_goa')));
+          await tester.tap(find.byKey(V3SavingSheet.paysFromRowKey));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(V3PaysFromRow.accountKey('bank_7781')));
+          await tester.pumpAndSettle();
+
+          // V3.14i: Goal is a row that opens the Goal picker.
+          await _scrollSheetTo(tester, find.byKey(V3SavingSheet.goalRowKey));
+          await tester.tap(find.byKey(V3SavingSheet.goalRowKey));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(V3PickerRows.rowKey('Goa trip')));
           await tester.pumpAndSettle();
 
           // Test Folio 4-digit sheet rejects >4 digits without truncating, accepts 4829.
@@ -555,6 +573,7 @@ void main() {
           expect(savedPlan.heldWith, 'Groww');
           expect(savedPlan.goalRef, 'goal_goa');
           expect(savedPlan.folio, '4829');
+          expect(savedPlan.whoPutsIn, 'you');
 
           // Open Edit SIP via `openEditSaving(id)` and update amount to ₹12,000.
           toastKey.currentState?.dismiss();
@@ -818,14 +837,14 @@ void main() {
           // And the SIP sheet is now open with `Europe trip` goal chip selected!
           expect(find.byType(V3SavingSheet), findsOneWidget);
           expect(find.text('New SIP'), findsOneWidget);
-          await _scrollSheetTo(
-            tester,
-            find.byKey(V3SavingSheet.goalChipKey(europe.id)),
+          await _scrollSheetTo(tester, find.byKey(V3SavingSheet.goalRowKey));
+          expect(
+            find.descendant(
+              of: find.byKey(V3SavingSheet.goalRowKey),
+              matching: find.text(europe.name),
+            ),
+            findsOneWidget,
           );
-          final goalChip = tester.widget<V3Chip>(
-            find.byKey(V3SavingSheet.goalChipKey(europe.id)),
-          );
-          expect(goalChip.selected, isTrue);
         });
       });
     });

@@ -927,6 +927,10 @@ class V3IncomeActionRow extends StatelessWidget {
   final bool monoOnlyValue;
   final bool showTopBorder;
   final bool expanded;
+
+  /// The chevron turns up while a menu hangs under the row (Pays from,
+  /// change 67).
+  final bool chevronUp;
   final VoidCallback onTap;
 
   const V3IncomeActionRow({
@@ -938,6 +942,7 @@ class V3IncomeActionRow extends StatelessWidget {
     this.monoOnlyValue = false,
     this.showTopBorder = false,
     this.expanded = false,
+    this.chevronUp = false,
     required this.onTap,
   });
 
@@ -1015,7 +1020,9 @@ class V3IncomeActionRow extends StatelessWidget {
                       Flexible(child: valueWidget),
                       const SizedBox(width: V3Space.xs),
                       V3Icons.of(
-                        expanded
+                        chevronUp
+                            ? V3IconKey.chevronUp
+                            : expanded
                             ? V3IconKey.chevronDown
                             : V3IconKey.chevronRight,
                         size: V3Size.addHeaderChevron,

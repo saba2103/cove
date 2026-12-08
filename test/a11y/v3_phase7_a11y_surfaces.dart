@@ -15,6 +15,7 @@
 // `sheets_a11y_test.dart`, and the 1.3x / 2.0x text-scale overflow, clipping,
 // and ellipsis guard via `test/golden/text_scale_52_golden_test.dart`.
 import 'package:clock/clock.dart';
+import 'package:cove/v3/pickers/v3_choice_pickers.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
@@ -852,9 +853,12 @@ List<A11ySurface> buildV3Phase7SheetA11ySurfaces() {
       overrides: habitsOverrides,
     ),
     sheet(
-      id: 'v3_habit_pause_sheet',
-      title: 'V3HabitPauseSheet (no frame)',
-      build: () => V3HabitPauseSheet(today: HabitsFixture.today),
+      id: 'v3_picker_pause',
+      title: 'Pause a habit (V3.14i pop-up)',
+      build: () => V3PausePicker(
+        today: HabitsFixture.today,
+        pickDate: (_, _) async => null,
+      ),
       overrides: habitsOverrides,
     ),
     sheet(
