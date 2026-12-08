@@ -1661,13 +1661,13 @@ void main() {
             'v3_bill_sheet_new_subscription_yearly': 'New subscription',
             'v3_bill_sheet_edit_subscription': 'Edit subscription',
             'v3_bill_sheet_edit_bill': 'Edit monthly bill',
-            'v3_how_often_sheet': 'How often?',
-            'v3_bill_due_on_picker_sheet': 'Which day of the month?',
+            'v3_how_often_picker': 'HOW OFTEN',
+            'v3_day_of_month_picker_bill': 'WHICH DAY OF THE MONTH?',
             'v3_stop_bill_confirm_sheet': 'STOP THIS BILL?',
             'v3_loan_sheet_new_bank_loan': 'New loan',
             'v3_loan_sheet_new_card_emi': 'New loan',
             'v3_loan_sheet_edit_loan': 'Edit loan',
-            'v3_loan_due_on_picker_sheet': 'Which day of the month?',
+            'v3_day_of_month_picker_loan': 'WHICH DAY OF THE MONTH?',
             'v3_delete_loan_confirm_sheet': 'DELETE THIS LOAN?',
             'v3_did_you_pay_sheet': 'Did you pay ₹25,201?',
             'v3_did_you_pay_sheet_different_amount': 'Did you pay ₹25,201?',
@@ -1679,8 +1679,11 @@ void main() {
             await _pumpSurface(tester, surface);
             final labels = _readerLabels(tester);
             // Change 49: the confirms are pop-ups (no grabber), named by
-            // their question.
-            final isPopup = surface.id.endsWith('_confirm_sheet');
+            // their question. V3.14h: so are the pickers, named by their
+            // label.
+            final isPopup =
+                surface.id.endsWith('_confirm_sheet') ||
+                surface.id.contains('_picker');
             if (!isPopup) {
               expect(labels.first, 'Close sheet', reason: surface.id);
             }

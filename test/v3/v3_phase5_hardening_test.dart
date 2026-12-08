@@ -2202,7 +2202,7 @@ void main() {
             <String>[
               'Close',
               'Add account',
-              'Statement day',
+              'Statement on, 12th',
               'Save account',
             ],
             'V3AccountSheet (Card)',

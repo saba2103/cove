@@ -1,3 +1,4 @@
+import '../../pickers/picker_maths.dart' show pickerEveningBefore;
 import 'dart:convert';
 
 import '../../../sync/db/app_database.dart';
@@ -30,13 +31,14 @@ const List<String> _weekdayPlural = [
   'Sundays',
 ];
 
-/// Reminder choices of a plan or routine, in minutes before (the Add plan
-/// frame: None, 10 min, 15 min, 30 min, 1 hour, 1 day before).
-const List<int?> kTimeReminderChoices = [null, 10, 15, 30, 60, 1440];
-
-/// `15 min before`, `1 hour before`, `1 day before`, `None`.
-String formatTimeReminder(int? minutes) {
+/// `15 min before`, `1 hour before`, `1 day before`, `None`; `The evening
+/// before` when [start] is given and the reminder lands on 8 PM the day
+/// before (V3.14h).
+String formatTimeReminder(int? minutes, {int? start}) {
   if (minutes == null) return 'None';
+  if (start != null && minutes == pickerEveningBefore(start)) {
+    return 'The evening before';
+  }
   // NO-FRAME: a reminder at the start time (v2 data) has no frame wording.
   if (minutes == 0) return 'At the time';
   if (minutes % 1440 == 0) {

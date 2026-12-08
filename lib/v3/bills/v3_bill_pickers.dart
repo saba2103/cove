@@ -12,6 +12,7 @@ import '../money/money_maths.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import '../spends/spend_maths.dart' show shortSpendMonthName;
 import 'bill_sheet_helpers.dart';
 
 /// Shows a `3.2 s` ([V3Motion.toast]) Undo/info toast on the nearest
@@ -607,491 +608,146 @@ class _V3BillCategoryChipsState extends State<V3BillCategoryChips> {
   }
 }
 
-/// Result returned by [V3HowOftenSheet].
+/// Result of [showV3HowOftenPicker].
 @immutable
 class V3HowOftenSelection {
   final V3BillCycle cycle;
   final int annualMonth;
-
-  const V3HowOftenSelection({
-    required this.cycle,
-    required this.annualMonth,
-  });
+  const V3HowOftenSelection({required this.cycle, required this.annualMonth});
 }
 
-/// `"How often?"` picker sheet (`V3.4d` item 2; Figma `486:16577`,
-/// `money.js:330-336`):
-/// - Cadence chips: `Every month`, `Every 3 months`, `Every 6 months`,
-///   `Every year`.
-/// - When `Every year` is selected: `WHICH MONTH` (`Jan..Dec`), live monthly
-///   set-aside line (`"Every year on 15 Mar. Put aside ₹125 a month and it’s ready."`),
-///   and primary burnt `"Done"` button.
-class V3HowOftenSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_how_often_sheet');
-  static const ValueKey<String> helperLineKey =
-      ValueKey<String>('v3_how_often_helper_line');
-  static const ValueKey<String> doneButtonKey =
-      ValueKey<String>('v3_how_often_done');
+/// How often (V3.14h): the Repeats anatomy for a bill or subscription. Each
+/// row says when the next one is due; one tap picks. Every year shows WHICH
+/// MONTH under the rows (Figma `692:19806`) and a month tap picks.
+// NO-FRAME: How often as a pop-up. Built from the Repeats pop-up of change
+// 63 and the WHICH MONTH chips of 692:19806.
+Future<V3HowOftenSelection?> showV3HowOftenPicker(
+  BuildContext context, {
+  required V3BillCycle cycle,
+  required int annualMonth,
+  required int dueDay,
+  required bool lastDay,
+  required double amount,
+  required DateTime today,
+  String currencySymbol = '₹',
+}) async {
+  final r = await V3Picker.show<V3HowOftenSelection>(
+    context,
+    builder: (_) => V3HowOftenPicker(
+      cycle: cycle,
+      annualMonth: annualMonth,
+      dueDay: dueDay,
+      lastDay: lastDay,
+      amount: amount,
+      today: today,
+      currencySymbol: currencySymbol,
+    ),
+  );
+  return r?.value;
+}
 
-  static ValueKey<String> cycleChipKey(V3BillCycle cycle) =>
-      ValueKey<String>('v3_how_often_cycle_${cycle.wireValue}');
+class V3HowOftenPicker extends StatefulWidget {
+  static ValueKey<String> monthKey(int m) =>
+      ValueKey<String>('v3_how_often_month_$m');
 
-  static ValueKey<String> monthChipKey(int month) =>
-      ValueKey<String>('v3_how_often_month_$month');
-
-  final V3BillCycle initialCycle;
-  final int initialAnnualMonth;
+  final V3BillCycle cycle;
+  final int annualMonth;
   final int dueDay;
   final bool lastDay;
   final double amount;
+  final DateTime today;
   final String currencySymbol;
-  final ValueChanged<V3HowOftenSelection> onDone;
-  final VoidCallback onCancel;
 
-  const V3HowOftenSheet({
+  const V3HowOftenPicker({
     super.key,
-    required this.initialCycle,
-    required this.initialAnnualMonth,
+    required this.cycle,
+    required this.annualMonth,
     required this.dueDay,
-    this.lastDay = false,
+    required this.lastDay,
     required this.amount,
+    required this.today,
     this.currencySymbol = '₹',
-    required this.onDone,
-    required this.onCancel,
   });
 
-  static Future<V3HowOftenSelection?> show({
-    required BuildContext context,
-    required V3BillCycle initialCycle,
-    required int initialAnnualMonth,
-    required int dueDay,
-    bool lastDay = false,
-    required double amount,
-    String currencySymbol = '₹',
-  }) {
-    return V3Sheet.show<V3HowOftenSelection>(
-      context: context,
-      barrierLabel: 'Dismiss cadence picker',
-      builder: (dialogContext) => V3HowOftenSheet(
-        initialCycle: initialCycle,
-        initialAnnualMonth: initialAnnualMonth.clamp(1, 12),
-        dueDay: dueDay,
-        lastDay: lastDay,
-        amount: amount,
-        currencySymbol: currencySymbol,
-        onDone: (picked) => Navigator.of(dialogContext).pop(picked),
-        onCancel: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
   @override
-  State<V3HowOftenSheet> createState() => _V3HowOftenSheetState();
+  State<V3HowOftenPicker> createState() => _V3HowOftenPickerState();
 }
 
-class _V3HowOftenSheetState extends State<V3HowOftenSheet> {
-  late V3BillCycle _selectedCycle;
-  late int _selectedMonth;
+class _V3HowOftenPickerState extends State<V3HowOftenPicker> {
+  late V3BillCycle _cycle = widget.cycle;
 
-  @override
-  void initState() {
-    super.initState();
-    _selectedCycle = widget.initialCycle;
-    _selectedMonth = widget.initialAnnualMonth.clamp(1, 12);
-  }
+  DateTime _next(V3BillCycle c) =>
+      CommitmentsController.computeInitialNextBillingDate(
+        anchorLocal: widget.today,
+        dueDay: widget.dueDay.clamp(1, 31),
+        billingCycle: c.wireValue,
+        annualMonth: c.isAnnual ? widget.annualMonth.clamp(1, 12) : null,
+        lastDay: widget.lastDay,
+      );
+
+  void _pick(V3BillCycle c, int month) => Navigator.of(context).pop(
+    V3Picked<V3HowOftenSelection>(
+      V3HowOftenSelection(cycle: c, annualMonth: month),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return V3Sheet(
-      key: V3HowOftenSheet.sheetKey,
-      title: 'How often?',
-      onDismiss: widget.onCancel,
-      child: Column(
+    final c = _cycle;
+    final line = c.isAnnual
+        ? formatHowOftenYearlyHelperLine(
+            dueDay: widget.dueDay,
+            lastDay: widget.lastDay,
+            annualMonth: widget.annualMonth,
+            amount: widget.amount,
+            currencySymbol: widget.currencySymbol,
+          )
+        : 'Next due ${formatBillShortWeekdayDate(_next(c))}.';
+    return V3Picker(
+      label: 'How often',
+      hero: V3PickerHero.word(c.label),
+      line: line,
+      chooser: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              for (final cycle in V3BillCycle.values)
-                V3Chip(
-                  key: V3HowOftenSheet.cycleChipKey(cycle),
-                  label: cycle.label,
-                  monoFigures: cycle == V3BillCycle.quarterly ||
-                      cycle == V3BillCycle.biannual,
-                  selected: _selectedCycle == cycle,
-                  onSelected: (_) => setState(() => _selectedCycle = cycle),
+          V3PickerRows<V3BillCycle>(
+            options: [
+              for (final x in V3BillCycle.values)
+                V3PickerOption(
+                  x,
+                  x.label,
+                  formatBillShortWeekdayDate(_next(x)),
                 ),
             ],
+            isPicked: (x) => x == c,
+            onPick: (x) => x.isAnnual
+                ? setState(() => _cycle = x)
+                : _pick(x, widget.annualMonth),
           ),
-          if (_selectedCycle.isAnnual) ...[
-            const SizedBox(height: V3Space.md),
-            Text(
-              'WHICH MONTH',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          if (c.isAnnual) ...[
+            const SizedBox(height: V3Space.sm),
+            Semantics(
+              header: true,
+              child: Text(
+                'WHICH MONTH',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
               spacing: V3Space.sm,
-              runSpacing: 0.0,
               children: [
                 for (var m = 1; m <= 12; m++)
                   V3Chip(
-                    key: V3HowOftenSheet.monthChipKey(m),
-                    label: kV3BillShortMonths[m - 1],
-                    selected: _selectedMonth == m,
-                    onSelected: (_) => setState(() => _selectedMonth = m),
+                    key: V3HowOftenPicker.monthKey(m),
+                    label: shortSpendMonthName(m),
+                    selected: widget.cycle.isAnnual && m == widget.annualMonth,
+                    onSelected: (_) => _pick(V3BillCycle.annual, m),
                   ),
               ],
             ),
-            const SizedBox(height: V3Space.cardPadding),
-            V3InlineMonoText(
-              key: V3HowOftenSheet.helperLineKey,
-              text: formatHowOftenYearlyHelperLine(
-                dueDay: widget.dueDay,
-                lastDay: widget.lastDay,
-                annualMonth: _selectedMonth,
-                amount: widget.amount,
-                currencySymbol: widget.currencySymbol,
-              ),
-              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.secondary.copyWith(
-                fontFamily: V3Text.monoFamily,
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: V3Colors.graphite,
-              ),
-            ),
           ],
-          const SizedBox(height: V3Space.md),
-          V3Button.primary(
-            key: V3HowOftenSheet.doneButtonKey,
-            label: 'Done',
-            expand: true,
-            onPressed: () => widget.onDone(
-              V3HowOftenSelection(
-                cycle: _selectedCycle,
-                annualMonth: _selectedMonth,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Result returned by [V3BillDueOnPickerSheet].
-@immutable
-class V3BillDueDaySelection {
-  final int dueDay;
-  final bool lastDay;
-
-  const V3BillDueDaySelection({
-    required this.dueDay,
-    required this.lastDay,
-  });
-}
-
-/// Day-of-month picker sheet (`"Which day of the month?"`, Figma `486:21617`):
-/// - `1..31` grid (clamped to `maxSelectableDaysInAnnualMonth` when annual)
-///   plus `"Last day"` option (`486:21744`).
-/// - Live schedule caption (`"Repeats on the 10th. Next one is Tue 10 Nov."`).
-/// - Primary burnt `"Done"` button (`486:21749`).
-class V3BillDueOnPickerSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_bill_due_on_picker_sheet');
-  static const ValueKey<String> lastDayButtonKey =
-      ValueKey<String>('v3_bill_due_on_last_day');
-  static const ValueKey<String> captionKey =
-      ValueKey<String>('v3_bill_due_on_caption');
-  static const ValueKey<String> doneButtonKey =
-      ValueKey<String>('v3_bill_due_on_done');
-
-  static ValueKey<String> dayKey(int day) =>
-      ValueKey<String>('v3_bill_due_on_day_$day');
-
-  final int initialDay;
-  final bool initialLastDay;
-  final V3BillCycle cycle;
-  final int annualMonth;
-  final DateTime today;
-  final ValueChanged<V3BillDueDaySelection> onDone;
-  final VoidCallback onCancel;
-
-  const V3BillDueOnPickerSheet({
-    super.key,
-    required this.initialDay,
-    this.initialLastDay = false,
-    this.cycle = V3BillCycle.monthly,
-    this.annualMonth = 3,
-    required this.today,
-    required this.onDone,
-    required this.onCancel,
-  });
-
-  static Future<V3BillDueDaySelection?> show({
-    required BuildContext context,
-    required int initialDay,
-    bool initialLastDay = false,
-    V3BillCycle cycle = V3BillCycle.monthly,
-    int annualMonth = 3,
-    required DateTime today,
-  }) {
-    return V3Sheet.show<V3BillDueDaySelection>(
-      context: context,
-      barrierLabel: 'Dismiss due day picker',
-      builder: (dialogContext) => V3BillDueOnPickerSheet(
-        initialDay: initialDay,
-        initialLastDay: initialLastDay,
-        cycle: cycle,
-        annualMonth: annualMonth,
-        today: today,
-        onDone: (picked) => Navigator.of(dialogContext).pop(picked),
-        onCancel: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
-  @override
-  State<V3BillDueOnPickerSheet> createState() => _V3BillDueOnPickerSheetState();
-}
-
-class _V3BillDueOnPickerSheetState extends State<V3BillDueOnPickerSheet> {
-  late int _selectedDay;
-  late bool _isLastDay;
-
-  int get _maxDay => widget.cycle.isAnnual
-      ? maxSelectableDaysInAnnualMonth(widget.annualMonth)
-      : 31;
-
-  @override
-  void initState() {
-    super.initState();
-    _isLastDay = widget.initialLastDay;
-    _selectedDay = widget.initialDay.clamp(1, _maxDay);
-  }
-
-  Widget _buildDayCell(BuildContext context, int day) {
-    final isSelected = !_isLastDay && _selectedDay == day;
-    final shape = CoveShape.border(
-      V3Radius.iconPlate,
-      smoothing: V3Radius.smoothing,
-    );
-
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: formatBillOrdinal(day),
-      onTap: () => setState(() {
-        _isLastDay = false;
-        _selectedDay = day;
-      }),
-      excludeSemantics: true,
-      child: Material(
-        color: isSelected ? V3Colors.ink : V3Colors.paper,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: V3BillDueOnPickerSheet.dayKey(day),
-          customBorder: shape,
-          onTap: () => setState(() {
-            _isLastDay = false;
-            _selectedDay = day;
-          }),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: V3Size.minTapTarget,
-              minHeight: V3Size.minTapTarget,
-            ),
-            child: Center(
-              child: Text(
-                '$day',
-                style: V3Text.monoAmount
-                    .copyWith(
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w400,
-                      color: isSelected ? V3Colors.paper : V3Colors.ink,
-                    )
-                    .resolveBold(context),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLastDayCell(BuildContext context) {
-    final isSelected = _isLastDay;
-    final shape = CoveShape.border(
-      V3Radius.iconPlate,
-      smoothing: V3Radius.smoothing,
-    );
-
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: 'Last day',
-      onTap: () => setState(() {
-        _isLastDay = true;
-        _selectedDay = _maxDay;
-      }),
-      excludeSemantics: true,
-      child: Material(
-        color: isSelected ? V3Colors.ink : V3Colors.paper,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: V3BillDueOnPickerSheet.lastDayButtonKey,
-          customBorder: shape,
-          onTap: () => setState(() {
-            _isLastDay = true;
-            _selectedDay = _maxDay;
-          }),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: V3Size.minTapTarget,
-              minHeight: V3Size.minTapTarget,
-            ),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: V3Space.sm),
-                child: Text(
-                  'Last day',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: V3Text.pill
-                      .copyWith(
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? V3Colors.paper : V3Colors.ink,
-                      )
-                      .resolveBold(context),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final maxDay = _maxDay;
-    final caption = formatBillDueDayPickerCaption(
-      cycle: widget.cycle,
-      dueDay: _isLastDay ? 31 : _selectedDay,
-      lastDay: _isLastDay,
-      annualMonth: widget.annualMonth,
-      today: widget.today,
-    );
-
-    return V3Sheet(
-      key: V3BillDueOnPickerSheet.sheetKey,
-      title: 'Which day of the month?',
-      onDismiss: widget.onCancel,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-              const minSevenColWidth =
-                  7 * V3Size.minTapTarget + 6 * V3Space.calendarGap;
-              final cols = (constraints.maxWidth >= minSevenColWidth &&
-                      textScale <= 1.35)
-                  ? 7
-                  : 5;
-              final rows = <Widget>[];
-              var placedLastDayInline = false;
-
-              for (var start = 1; start <= maxDay; start += cols) {
-                if (rows.isNotEmpty) {
-                  rows.add(const SizedBox(height: V3Space.calendarGap));
-                }
-                final countInRow = (maxDay - start + 1).clamp(1, cols);
-                final remCols = cols - countInRow;
-
-                if (start + cols > maxDay && remCols >= 3 && textScale <= 1.2) {
-                  placedLastDayInline = true;
-                  rows.add(
-                    Row(
-                      children: [
-                        for (var c = 0; c < countInRow; c++) ...[
-                          if (c > 0)
-                            const SizedBox(width: V3Space.calendarGap),
-                          Expanded(child: _buildDayCell(context, start + c)),
-                        ],
-                        const SizedBox(width: V3Space.calendarGap),
-                        Expanded(
-                          flex: remCols,
-                          child: _buildLastDayCell(context),
-                        ),
-                      ],
-                    ),
-                  );
-                } else {
-                  rows.add(
-                    Row(
-                      children: [
-                        for (var col = 0; col < cols; col++) ...[
-                          if (col > 0)
-                            const SizedBox(width: V3Space.calendarGap),
-                          Expanded(
-                            child: (start + col <= maxDay)
-                                ? _buildDayCell(context, start + col)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                }
-              }
-
-              if (!placedLastDayInline) {
-                rows.add(const SizedBox(height: V3Space.calendarGap));
-                rows.add(_buildLastDayCell(context));
-              }
-
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rows,
-              );
-            },
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-          V3InlineMonoText(
-            key: V3BillDueOnPickerSheet.captionKey,
-            text: caption,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.secondary.copyWith(
-              fontFamily: V3Text.monoFamily,
-              fontWeight: FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: V3BillDueOnPickerSheet.doneButtonKey,
-            label: 'Done',
-            expand: true,
-            onPressed: () => widget.onDone(
-              V3BillDueDaySelection(
-                dueDay: _isLastDay ? 31 : _selectedDay,
-                lastDay: _isLastDay,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1475,94 +1131,6 @@ class _V3BillWhoPaysSheetState extends State<V3BillWhoPaysSheet> {
     );
   }
 }
-
-/// `"Remind me"` picker sheet (`V3.4d` items 1 & 2: `0` to `7` days before,
-/// from `"On the day"` to `"1 week before"`).
-class V3BillRemindMeSheet extends StatefulWidget {
-  static const ValueKey<String> sheetKey =
-      ValueKey<String>('v3_bill_remind_me_sheet');
-  static const ValueKey<String> doneButtonKey =
-      ValueKey<String>('v3_bill_remind_me_done');
-
-  static ValueKey<String> dayChipKey(int days) =>
-      ValueKey<String>('v3_bill_remind_me_$days');
-
-  final int initialDaysBefore;
-  final ValueChanged<int> onDone;
-  final VoidCallback onCancel;
-
-  const V3BillRemindMeSheet({
-    super.key,
-    required this.initialDaysBefore,
-    required this.onDone,
-    required this.onCancel,
-  });
-
-  static Future<int?> show({
-    required BuildContext context,
-    required int initialDaysBefore,
-  }) {
-    return V3Sheet.show<int>(
-      context: context,
-      barrierLabel: 'Dismiss reminder picker',
-      builder: (dialogContext) => V3BillRemindMeSheet(
-        initialDaysBefore: initialDaysBefore.clamp(0, 7),
-        onDone: (picked) => Navigator.of(dialogContext).pop(picked),
-        onCancel: () => Navigator.of(dialogContext).pop(),
-      ),
-    );
-  }
-
-  @override
-  State<V3BillRemindMeSheet> createState() => _V3BillRemindMeSheetState();
-}
-
-class _V3BillRemindMeSheetState extends State<V3BillRemindMeSheet> {
-  late int _selectedDays;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedDays = widget.initialDaysBefore.clamp(0, 7);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return V3Sheet(
-      key: V3BillRemindMeSheet.sheetKey,
-      title: 'Remind me',
-      onDismiss: widget.onCancel,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: 0.0,
-            children: [
-              for (var d = 0; d <= 7; d++)
-                V3Chip(
-                  key: V3BillRemindMeSheet.dayChipKey(d),
-                  label: formatBillRemindMeLabel(d),
-                  monoFigures: d >= 1,
-                  selected: _selectedDays == d,
-                  onSelected: (_) => setState(() => _selectedDays = d),
-                ),
-            ],
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: V3BillRemindMeSheet.doneButtonKey,
-            label: 'Done',
-            expand: true,
-            onPressed: () => widget.onDone(_selectedDays),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Rule 6 confirm pop-up (change 49) for `"Stop this bill"` or `"Cancel this subscription"`
 /// (`V3.4d` item 4).
 class V3StopBillConfirmSheet extends StatelessWidget {

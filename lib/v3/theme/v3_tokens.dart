@@ -671,6 +671,15 @@ abstract final class V3TypeTokens {
     letterSpacing: 0.84,
     fontFeatures: [FontFeature.tabularFigures()],
   );
+  /// Day of the month picker dates (change 59, prototype .pk-cd: SpaceMonoCove 16, no boxes; off the handoff steps by the frame).
+  static const TextStyle monoDay = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 16.0,
+    fontWeight: FontWeight.w400,
+    height: 1.25,
+    letterSpacing: 0.0,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
   /// Section readout, share %, and compact pills (snapped from Figma 12-13 to 13, SpaceMonoCove Medium; 486:7989, 486:13489).
   static const TextStyle monoSmall = TextStyle(
     fontFamily: 'SpaceMonoCove',

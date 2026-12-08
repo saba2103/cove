@@ -11,7 +11,6 @@ import 'package:cove/v3/time/habits/v3_habit_form.dart';
 import 'package:cove/v3/time/habits/v3_habit_view.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routine_form.dart';
-import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/sheets/v3_plan_sheet.dart';
 import 'package:cove/v3/time/sheets/v3_routine_sheet.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
@@ -512,8 +511,7 @@ void main() {
       await _tap(tester, find.byKey(TimeSheetLauncher.openKey));
       await _tap(tester, find.byKey(V3PlanSheet.editKey));
       await _tap(tester, find.byKey(V3EditPlanForm.reminderKey));
-      await _tap(tester, find.byKey(V3TimePickerKeys.choice('1 hour before')));
-      await _tap(tester, find.byKey(V3TimePickerKeys.done));
+      await _tap(tester, find.byKey(V3PickerRows.rowKey('1 h before')));
       await _tap(tester, find.byKey(V3ItemSheet.cancelKey));
       expect(find.byKey(V3DiscardPopup.discardButtonKey), findsOneWidget);
       await _tap(tester, find.byKey(V3DiscardPopup.discardButtonKey));

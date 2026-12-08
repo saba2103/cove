@@ -12,8 +12,9 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../add_plan/v3_pick_a_day_sheet.dart'
-    show AddPlanRow, showAddPlanClockPicker;
-import '../sheets/time_sheet_pickers.dart' show V3TimePickerKeys;
+    show AddPlanRow;
+import '../../pickers/v3_row_pickers.dart';
+import '../time_picker_context.dart';
 import '../sheets/time_sheet_widgets.dart';
 import '../sheets/v3_plan_sheet.dart' show showTimeSheetToast, timeSheetNow;
 import '../time_occurrences.dart';
@@ -177,22 +178,36 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
   }
 
   Future<void> _pickWhen() async {
-    final picked = await V3Sheet.show<HabitFormDraft>(
-      context: context,
-      barrierLabel: 'Dismiss picker',
-      builder: (_) => _WhenPicker(draft: _draft),
+    final d = _draft;
+    final picked = await pickTimeFor(
+      context,
+      ref,
+      minutes: d.whenMinutes ?? habitDefaultMinutes(d.when),
+      day: timePickerToday(ref),
+      kind: TimePickerKind.habit,
     );
     if (picked != null && mounted) {
       _whenTouched = true;
-      _set(picked);
+      _set(
+        _draft.copyWith(
+          when: habitWhenAt(picked),
+          whenMinutes: (minutes: picked),
+        ),
+      );
     }
   }
 
   Future<void> _pickRemind() async {
-    final picked = await V3Sheet.show<({int? minutes})>(
-      context: context,
-      barrierLabel: 'Dismiss picker',
-      builder: (_) => _RemindPicker(draft: _draft),
+    final d = _draft;
+    final at = d.whenMinutes;
+    if (at == null) return;
+    final people = ref.read(v3TimePeopleProvider);
+    final picked = await showV3RemindPicker(
+      context,
+      label: 'Remind me',
+      minutes: d.reminderMinutes,
+      start: at,
+      bothPhones: people.partnerId != null && d.withBoth,
     );
     if (picked != null && mounted) {
       _whenTouched = true;
@@ -603,138 +618,4 @@ class _TimesStepper extends StatelessWidget {
       ],
     );
   }
-}
-
-/// When: Morning, Evening, Night or Anytime, with a time or any time.
-// NO-FRAME: the When picker of Add habit (the V3.7f chip picker).
-class _WhenPicker extends StatefulWidget {
-  final HabitFormDraft draft;
-  const _WhenPicker({required this.draft});
-
-  @override
-  State<_WhenPicker> createState() => _WhenPickerState();
-}
-
-class _WhenPickerState extends State<_WhenPicker> {
-  late HabitFormDraft _d = widget.draft;
-
-  Future<void> _pickTime() async {
-    final picked = await showAddPlanClockPicker(
-      context,
-      title: 'Time',
-      value: _d.whenMinutes ?? habitDefaultMinutes(_d.when),
-      min: 0,
-      max: kMinutesPerDay - 15,
-      label: habitClock,
-    );
-    if (picked != null && mounted) {
-      setState(() => _d = _d.copyWith(whenMinutes: (minutes: picked)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: 'When',
-    onDismiss: () => Navigator.of(context).pop(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Wrap(
-          spacing: V3Space.sm,
-          runSpacing: V3Space.sm,
-          children: [
-            for (final w in HabitWhen.values)
-              V3Chip(
-                key: V3TimePickerKeys.choice('when_${w.name}'),
-                label: habitWhenLabel(w),
-                selected: _d.when == w,
-                onSelected: (_) => setState(() => _d = _d.copyWith(when: w)),
-              ),
-          ],
-        ),
-        const SizedBox(height: V3Space.sm),
-        Wrap(
-          spacing: V3Space.sm,
-          runSpacing: V3Space.sm,
-          children: [
-            V3Chip(
-              key: V3TimePickerKeys.choice('when_any_time'),
-              label: 'Any time',
-              selected: _d.whenMinutes == null,
-              onSelected: (_) => setState(
-                () => _d = _d.copyWith(
-                  whenMinutes: (minutes: null),
-                  reminder: (minutes: null),
-                ),
-              ),
-            ),
-            V3Chip(
-              key: V3TimePickerKeys.choice('when_time'),
-              label: _d.whenMinutes == null
-                  ? habitClock(habitDefaultMinutes(_d.when))
-                  : habitClock(_d.whenMinutes!),
-              monoFigures: true,
-              selected: _d.whenMinutes != null,
-              onSelected: (_) => unawaited(_pickTime()),
-            ),
-          ],
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3TimePickerKeys.done,
-          label: 'Done',
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(_d),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Remind me: Off, at the time, or minutes before.
-// NO-FRAME: the Remind me picker of Add habit (the V3.7f chip picker).
-class _RemindPicker extends StatefulWidget {
-  final HabitFormDraft draft;
-  const _RemindPicker({required this.draft});
-
-  @override
-  State<_RemindPicker> createState() => _RemindPickerState();
-}
-
-class _RemindPickerState extends State<_RemindPicker> {
-  late int? _m = widget.draft.reminderMinutes;
-
-  @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: 'Remind me',
-    onDismiss: () => Navigator.of(context).pop(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Wrap(
-          spacing: V3Space.sm,
-          runSpacing: V3Space.sm,
-          children: [
-            for (final m in kHabitReminderChoices)
-              V3Chip(
-                key: V3TimePickerKeys.choice('remind_${m ?? 'off'}'),
-                label: habitRemindLine(m, widget.draft.whenMinutes),
-                monoFigures: true,
-                selected: _m == m,
-                onSelected: (_) => setState(() => _m = m),
-              ),
-          ],
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3TimePickerKeys.done,
-          label: 'Done',
-          expand: true,
-          onPressed: () => Navigator.of(context).pop((minutes: _m)),
-        ),
-      ],
-    ),
-  );
 }

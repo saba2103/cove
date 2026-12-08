@@ -17,7 +17,8 @@ import '../calendar/calendar_day_data.dart' show CalendarParsed;
 import '../clashes.dart';
 import '../free_together.dart';
 import '../sheets/time_sheet_data.dart' show formatTimeReminder;
-import '../sheets/time_sheet_pickers.dart';
+import '../../pickers/v3_row_pickers.dart';
+import '../time_picker_context.dart';
 import '../sheets/time_sheet_widgets.dart';
 import '../sheets/v3_plan_sheet.dart'
     show timeSheetNow, timeSheetPeople, showTimeSheetToast;
@@ -335,23 +336,30 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
 
   Future<void> _pickTime() async {
     final s = _slot!;
-    final picked = await showTimeRangePicker(
+    final picked = await pickTimeFor(
       context,
-      start: s.startMinute,
-      end: s.endMinute.clamp(s.startMinute + kAddPlanStep, kMinutesPerDay),
+      ref,
+      minutes: s.startMinute,
+      day: s.day,
+      kind: TimePickerKind.plan,
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _slot = s.copyWith(startMinute: picked.$1, endMinute: picked.$2);
+      _slot = s.copyWith(
+        startMinute: picked,
+        endMinute: picked + s.lengthMinutes.clamp(kAddPlanStep, kMinutesPerDay),
+      );
       _window = null;
     });
   }
 
   Future<void> _pickReminder() async {
-    final picked = await showReminderPicker(
+    final picked = await showV3RemindPicker(
       context,
-      title: 'Remind me',
-      selected: _reminder,
+      label: 'Remind me',
+      minutes: _reminder,
+      start: _slot!.startMinute,
+      bothPhones: _who == AddPlanWho.both,
     );
     if (picked == null || !mounted) return;
     setState(() => _reminder = picked.minutes);
@@ -708,7 +716,7 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
         AddPlanRow(
           key: V3AddPlanFlow.remindKey,
           label: 'Remind me',
-          value: formatTimeReminder(_reminder),
+          value: formatTimeReminder(_reminder, start: _slot!.startMinute),
           onTap: () => unawaited(_pickReminder()),
         ),
         if (note != null) ...[const SizedBox(height: V3Space.sm), note],
@@ -775,7 +783,7 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
         AddPlanRow(
           key: V3AddPlanFlow.remindKey,
           label: 'Remind me',
-          value: formatTimeReminder(_reminder),
+          value: formatTimeReminder(_reminder, start: _slot!.startMinute),
           onTap: () => unawaited(_pickReminder()),
         ),
         const SizedBox(height: V3Space.cardPadding),

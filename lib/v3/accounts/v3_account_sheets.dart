@@ -22,6 +22,7 @@ import 'account_data.dart';
 import 'account_maths.dart';
 import 'account_providers.dart';
 import 'account_sheet_helpers.dart';
+import '../pickers/v3_day_picker.dart';
 import 'v3_account_pickers.dart';
 import 'v3_accounts_and_cards_page.dart';
 
@@ -563,16 +564,18 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
 
   Future<void> _openStatementDayPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3AccountDayPickerSheet.show(
-      context: context,
-      title: 'Statement day',
-      initialDay: _statementDay,
-      allowLastDay: true,
-      captionBuilder: (day) =>
-          formatCardStatementDayPickerCaption(statementDay: day, today: today),
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _statementDay == kCardStatementLastDay ? 31 : _statementDay,
+      lastDay: _statementDay == kCardStatementLastDay,
+      today: today,
     );
-    if (!mounted || picked == null || picked.day == null) return;
-    setState(() => _statementDay = picked.day!.clamp(0, 31));
+    if (!mounted || picked == null || picked.cleared) return;
+    setState(
+      () => _statementDay = picked.lastDay
+          ? kCardStatementLastDay
+          : picked.day.clamp(1, 31),
+    );
   }
 
   Future<void> _openDueDayPicker(DateTime today) async {
@@ -582,36 +585,33 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
       today: today,
     );
     final initialDay = _dueDay ?? defaultPreviewSchedule.payByDate.day;
-    final picked = await V3AccountDayPickerSheet.show(
-      context: context,
-      title: 'Payment due day',
-      initialDay: initialDay,
-      allowLastDay: true,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: initialDay == kCardStatementLastDay ? 31 : initialDay,
+      lastDay: _dueDay == kCardStatementLastDay,
+      today: today,
       allowClear: _dueDay != null,
-      captionBuilder: (day) => formatCardDueDayPickerCaption(
-        statementDay: _statementDay,
-        dueDay: day,
-        today: today,
-      ),
     );
     if (!mounted || picked == null) return;
     setState(() {
-      _dueDay = picked.cleared ? null : picked.day?.clamp(0, 31);
+      _dueDay = picked.cleared
+          ? null
+          : picked.lastDay
+          ? kCardStatementLastDay
+          : picked.day.clamp(1, 31);
     });
   }
 
   Future<void> _openTopUpDayPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3AccountDayPickerSheet.show(
-      context: context,
-      title: 'Top up reminder',
-      initialDay: _topUpDay,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _topUpDay,
+      today: today,
       allowLastDay: false,
-      captionBuilder: (day) =>
-          formatBankTopUpDayPickerCaption(topUpDay: day, today: today),
     );
-    if (!mounted || picked == null || picked.day == null) return;
-    setState(() => _topUpDay = picked.day!.clamp(1, 31));
+    if (!mounted || picked == null || picked.cleared) return;
+    setState(() => _topUpDay = picked.day.clamp(1, 31));
   }
 
   Future<void> _handleSave({
@@ -1070,17 +1070,20 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         if (isCard) ...[
           V3IncomeActionRow(
             rowKey: V3AccountSheet.statementDayRowKey,
-            label: 'Statement day',
-            valueText: formatAccountEveryMonthDayValue(_statementDay),
+            label: 'Statement on',
+            valueText: formatCardStatementOnValue(_statementDay),
             showTopBorder: true,
             onTap: () => _openStatementDayPicker(today),
           ),
           V3IncomeActionRow(
             rowKey: V3AccountSheet.dueDayRowKey,
-            label: 'Payment due day',
+            label: 'Pay by',
             valueText: _dueDay == null
                 ? 'Optional'
-                : formatAccountEveryMonthDayValue(_dueDay!),
+                : formatCardPayByValue(
+                    statementDay: _statementDay,
+                    dueDay: _dueDay!,
+                  ),
             isPlaceholder: _dueDay == null,
             showTopBorder: true,
             onTap: () => _openDueDayPicker(today),

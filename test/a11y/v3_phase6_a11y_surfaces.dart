@@ -11,6 +11,9 @@
 // tap targets, text contrast) via `screens_a11y_test.dart` /
 // `sheets_a11y_test.dart`, and the 1.3x / 2.0x text-scale overflow, clipping,
 // and ellipsis guard via `test/golden/text_scale_52_golden_test.dart`.
+import 'package:cove/v3/pickers/picker_maths.dart';
+import 'package:cove/v3/pickers/v3_time_picker.dart';
+import 'package:cove/v3/widgets/v3_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/accounts/account_fixtures.dart';
@@ -504,24 +507,28 @@ List<A11ySurface> buildV3Phase6SheetA11ySurfaces() {
       ),
     ),
     sheet(
-      id: 'v3_saving_remind_me_sheet',
-      title: 'V3SavingRemindMeSheet (1 day before)',
-      build: () => V3SavingRemindMeSheet(
-        initialDaysBefore: 1,
-        onDone: (_) {},
-        onCancel: noop,
+      id: 'v3_picker_rows_by_when',
+      title: 'V3Picker rows (By when)',
+      build: () => V3Picker(
+        label: 'By when',
+        hero: const V3PickerHero.amount('₹15,000', unit: 'a month'),
+        line: 'Puts the last ₹1,20,000 in by Jun 2027.',
+        chooser: V3PickerRows<String?>(
+          options: const [
+            V3PickerOption('2027-03', 'Mar 2027', '₹24,000 a month'),
+            V3PickerOption('2027-06', 'Jun 2027', '₹15,000 a month'),
+            V3PickerOption(null, 'No date', 'Any amount'),
+          ],
+          isPicked: (k) => k == '2027-06',
+        ),
       ),
     ),
     sheet(
-      id: 'v3_goal_by_when_sheet',
-      title: 'V3GoalByWhenPickerSheet (Dec 2027)',
-      build: () => V3GoalByWhenPickerSheet(
-        initialMonthKey: '2027-12',
-        targetAmount: 300000,
-        putInBy: SavingPutInBy.both,
-        today: today.now,
-        onDone: (_) {},
-        onCancel: noop,
+      id: 'v3_time_picker',
+      title: 'V3TimePicker (with a clash)',
+      build: () => const V3TimePicker(
+        minutes: 19 * 60 + 15,
+        busy: [V3BusyBand(19 * 60, 19 * 60 + 30, 'Call with Amma')],
       ),
     ),
     sheet(

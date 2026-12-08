@@ -39,9 +39,6 @@ enum HabitOften {
 const int kHabitTimesMin = 1;
 const int kHabitTimesMax = 7;
 
-/// The reminder choices, in minutes before (null is Off, 0 is at the time).
-const List<int?> kHabitReminderChoices = [null, 0, 10, 15, 30, 60];
-
 /// A time a When group starts at when a time is first set.
 int habitDefaultMinutes(HabitWhen w) => switch (w) {
   HabitWhen.morning => 7 * 60,

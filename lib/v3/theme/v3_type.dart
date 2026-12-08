@@ -92,6 +92,9 @@ abstract final class V3Text {
   /// Section readout, share %, and compact pills — SpaceMonoCove Medium `13`.
   static const TextStyle monoSmall = V3TypeTokens.monoSmall;
 
+  /// Day of the month picker dates (mono 16, change 59).
+  static const TextStyle monoDay = V3TypeTokens.monoDay;
+
   /// Welcome "Welcome to": Urbanist SemiBold `20` (change 02).
   static const TextStyle welcomeHello = V3TypeTokens.welcomeHello;
 

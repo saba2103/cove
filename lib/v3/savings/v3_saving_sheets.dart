@@ -25,8 +25,10 @@ import '../income/v3_income_pickers.dart'
         V3IncomeAmountField,
         V3IncomeNoteSheet,
         V3IncomeUnderlineTextField;
-import '../loans/v3_loan_pickers.dart' show V3LoanDueOnPickerSheet;
 import '../reports/report_data.dart' show activeHomePayAllocationsProvider;
+import '../pickers/picker_maths.dart' show pickerNextMonthly;
+import '../pickers/v3_day_picker.dart';
+import '../pickers/v3_row_pickers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -1022,15 +1024,15 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
 
   Future<void> _openDueOnPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3LoanDueOnPickerSheet.show(
-      context: context,
-      initialDay: _dueDay,
-      initialLastDay: _lastDay,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _dueDay,
+      lastDay: _lastDay,
       today: today,
     );
-    if (!mounted || picked == null) return;
+    if (!mounted || picked == null || picked.cleared) return;
     setState(() {
-      _dueDay = picked.dueDay;
+      _dueDay = picked.day;
       _lastDay = picked.lastDay;
       if (_startsOnOverride == null && !widget.isEdit) {
         // Recomputes automatically from `_dueDay` via `_effectiveStartsOn`.
@@ -1084,14 +1086,16 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     setState(() => _startsOnOverride = formatSavingDateKey(res.date!));
   }
 
-  Future<void> _openRemindMePicker() async {
+  Future<void> _openRemindMePicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final res = await V3SavingRemindMeSheet.show(
-      context: context,
-      initialDaysBefore: _remindDaysBefore,
+    final res = await showV3RemindDaysPicker(
+      context,
+      days: _remindDaysBefore,
+      options: const [0, 1, 2, 3, 7, null],
+      nextDue: pickerNextMonthly(today, _dueDay, lastDay: _lastDay).first,
     );
     if (!mounted || res == null) return;
-    setState(() => _remindDaysBefore = res.daysBefore);
+    setState(() => _remindDaysBefore = res.days);
   }
 
   Future<void> _openOnDatePicker(DateTime today) async {
@@ -1796,7 +1800,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               label: 'Remind me',
               valueText: formatSavingRemindMeLabel(_remindDaysBefore),
               showTopBorder: true,
-              onTap: _openRemindMePicker,
+              onTap: () => _openRemindMePicker(today),
             )),
             const SizedBox(height: V3Space.xxs),
             Text(
@@ -2403,19 +2407,14 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
     required SavingPutInBy who,
   }) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final res = await V3GoalByWhenPickerSheet.show(
-      context: context,
-      initialMonthKey: _targetMonth,
-      targetAmount: targetAmount,
-      alreadySavedAmount: alreadySavedAmount,
-      putInBy: who,
+    final res = await showV3ByWhenPicker(
+      context,
+      monthKey: _targetMonth,
+      left: (targetAmount - alreadySavedAmount).clamp(0, double.infinity),
       today: today,
-      existingTargetMonth: widget.existingGoal?.targetMonth,
     );
     if (!mounted || res == null) return;
-    setState(() {
-      _targetMonth = res.cleared ? null : res.monthKey;
-    });
+    setState(() => _targetMonth = res.monthKey);
   }
 
   Future<void> _openWhoPutsInPicker({

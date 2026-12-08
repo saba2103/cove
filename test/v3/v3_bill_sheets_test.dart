@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/auth/auth_controller.dart';
@@ -537,10 +538,8 @@ void main() {
         // Pick day 10 in Due on picker:
         await tester.tap(find.byKey(V3BillSheet.dueOnRowKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3BillDueOnPickerSheet.sheetKey), findsOneWidget);
-        await tester.tap(find.byKey(V3BillDueOnPickerSheet.dayKey(10)));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3BillDueOnPickerSheet.doneButtonKey));
+        expect(find.byType(V3DayOfMonthPicker), findsOneWidget);
+        await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(10)));
         await tester.pumpAndSettle();
         expect(find.text('10th', findRichText: true), findsOneWidget);
 
@@ -552,10 +551,8 @@ void main() {
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.remindMeRowKey));
         await tester.tap(find.byKey(V3BillSheet.remindMeRowKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3BillRemindMeSheet.sheetKey), findsOneWidget);
-        await tester.tap(find.byKey(V3BillRemindMeSheet.dayChipKey(3)));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3BillRemindMeSheet.doneButtonKey));
+        expect(find.byType(V3PickerRows<int?>), findsOneWidget);
+        await tester.tap(find.byKey(V3PickerRows.rowKey('3 days before')));
         await tester.pumpAndSettle();
         expect(find.text('3 days before', findRichText: true), findsOneWidget);
 
@@ -654,30 +651,17 @@ void main() {
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.dueOnRowKey));
         await tester.tap(find.byKey(V3BillSheet.dueOnRowKey));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3BillDueOnPickerSheet.dayKey(15)));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3BillDueOnPickerSheet.doneButtonKey));
+        await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(15)));
         await tester.pumpAndSettle();
 
         // Open Repeats -> How often? (`486:16577`) -> Every year -> Mar:
         await tester.tap(find.byKey(V3BillSheet.repeatsRowKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3HowOftenSheet.sheetKey), findsOneWidget);
-        await tester.tap(
-          find.byKey(V3HowOftenSheet.cycleChipKey(V3BillCycle.annual)),
-        );
+        expect(find.byType(V3HowOftenPicker), findsOneWidget);
+        await tester.tap(find.byKey(V3PickerRows.rowKey('Every year')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3HowOftenSheet.monthChipKey(3)));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text(
-            'Every year on 15 Mar. Put aside ₹125 a month and it’s ready.',
-            findRichText: true,
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(V3HowOftenSheet.doneButtonKey));
+        expect(find.text('WHICH MONTH'), findsOneWidget);
+        await tester.tap(find.byKey(V3HowOftenPicker.monthKey(3)));
         await tester.pumpAndSettle();
 
         // Due on now shows `15 Mar` and helper shows yearly set-aside (`486:16630`):

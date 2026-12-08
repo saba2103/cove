@@ -40,6 +40,8 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'bill_sheet_helpers.dart';
 import 'v3_all_bills_paid_celebration.dart';
+import '../pickers/v3_day_picker.dart';
+import '../pickers/v3_row_pickers.dart';
 import 'v3_bill_pickers.dart';
 
 /// Optional pre-populated draft for [V3BillSheet] in Add mode (used by golden
@@ -799,15 +801,16 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     }
   }
 
-  Future<void> _openRepeatsSheet(String currencySymbol) async {
+  Future<void> _openRepeatsSheet(String currencySymbol, DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3HowOftenSheet.show(
-      context: context,
-      initialCycle: _effectiveCycle,
-      initialAnnualMonth: _annualMonth,
+    final picked = await showV3HowOftenPicker(
+      context,
+      cycle: _effectiveCycle,
+      annualMonth: _annualMonth,
       dueDay: _dueDay,
       lastDay: _lastDay,
       amount: _parsedAmount ?? 0.0,
+      today: today,
       currencySymbol: currencySymbol,
     );
     if (!mounted || picked == null) return;
@@ -825,17 +828,21 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
 
   Future<void> _openDueOnSheet(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3BillDueOnPickerSheet.show(
-      context: context,
-      initialDay: _dueDay,
-      initialLastDay: _lastDay,
-      cycle: _effectiveCycle,
-      annualMonth: _annualMonth,
+    final cycle = _effectiveCycle;
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _dueDay,
+      lastDay: _lastDay,
       today: today,
+      yearlyMonth: cycle.isAnnual ? _annualMonth : null,
     );
-    if (!mounted || picked == null) return;
+    if (!mounted || picked == null || picked.cleared) return;
     setState(() {
-      _dueDay = picked.dueDay;
+      _dueDay = picked.lastDay
+          ? (cycle.isAnnual
+                ? maxSelectableDaysInAnnualMonth(_annualMonth)
+                : 31)
+          : picked.day;
       _lastDay = picked.lastDay;
     });
   }
@@ -862,14 +869,23 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     });
   }
 
-  Future<void> _openRemindMeSheet() async {
+  Future<void> _openRemindMeSheet(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3BillRemindMeSheet.show(
-      context: context,
-      initialDaysBefore: _remindDaysBefore,
+    final cycle = _effectiveCycle;
+    final picked = await showV3RemindDaysPicker(
+      context,
+      days: _remindDaysBefore,
+      options: const [0, 1, 2, 3, 4, 5, 6, 7],
+      nextDue: CommitmentsController.computeInitialNextBillingDate(
+        anchorLocal: today,
+        dueDay: _dueDay.clamp(1, 31),
+        billingCycle: cycle.wireValue,
+        annualMonth: cycle.isAnnual ? _annualMonth.clamp(1, 12) : null,
+        lastDay: _lastDay,
+      ),
     );
-    if (!mounted || picked == null) return;
-    setState(() => _remindDaysBefore = picked);
+    if (!mounted || picked == null || picked.days == null) return;
+    setState(() => _remindDaysBefore = picked.days!);
   }
 
   void _closeAdd([String? createdId]) {
@@ -1410,7 +1426,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
             label: 'Repeats',
             valueText: effCycle.label,
             showTopBorder: false,
-            onTap: () => _openRepeatsSheet(household.currencySymbol),
+            onTap: () => _openRepeatsSheet(household.currencySymbol, today),
           ),
         V3IncomeActionRow(
           rowKey: V3BillSheet.dueOnRowKey,
@@ -1527,7 +1543,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           label: 'Remind me',
           valueText: formatBillRemindMeLabel(_remindDaysBefore),
           showTopBorder: true,
-          onTap: _openRemindMeSheet,
+          onTap: () => _openRemindMeSheet(today),
         ),
         if (priceChange != null)
           _buildPriceChangeRow(context, priceChange, household.currencySymbol),

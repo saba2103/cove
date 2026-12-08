@@ -7,6 +7,7 @@
 // labelled tap targets, text contrast) here, and the text-at-200% overflow,
 // clipping and ellipsis guard in `test/golden/text_scale_52_golden_test.dart`.
 // All v3 surfaces are light only and use `buildV3GoldenTheme()`.
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
@@ -377,26 +378,21 @@ List<A11ySurface> buildV3Phase4SheetA11ySurfaces() {
       build: () => V3BillSheet(existingSubscription: carInsurance),
     ),
     sheet(
-      id: 'v3_how_often_sheet',
-      title: 'V3HowOftenSheet (every year)',
-      build: () => V3HowOftenSheet(
-        initialCycle: V3BillCycle.annual,
-        initialAnnualMonth: 3,
+      id: 'v3_how_often_picker',
+      title: 'V3HowOftenPicker (every year)',
+      build: () => V3HowOftenPicker(
+        cycle: V3BillCycle.annual,
+        annualMonth: 3,
         dueDay: 15,
+        lastDay: false,
         amount: 1499,
-        onDone: (_) {},
-        onCancel: () {},
+        today: today.now,
       ),
     ),
     sheet(
-      id: 'v3_bill_due_on_picker_sheet',
-      title: 'V3BillDueOnPickerSheet',
-      build: () => V3BillDueOnPickerSheet(
-        initialDay: 10,
-        today: today.now,
-        onDone: (_) {},
-        onCancel: () {},
-      ),
+      id: 'v3_day_of_month_picker_bill',
+      title: 'V3DayOfMonthPicker (Due on)',
+      build: () => V3DayOfMonthPicker(day: 10, today: today.now),
     ),
     sheet(
       id: 'v3_stop_bill_confirm_sheet',
@@ -454,14 +450,9 @@ List<A11ySurface> buildV3Phase4SheetA11ySurfaces() {
       build: () => V3LoanSheet(existingSubscription: carLoan),
     ),
     sheet(
-      id: 'v3_loan_due_on_picker_sheet',
-      title: 'V3LoanDueOnPickerSheet',
-      build: () => V3LoanDueOnPickerSheet(
-        initialDay: 10,
-        today: today.now,
-        onDone: (_) {},
-        onCancel: () {},
-      ),
+      id: 'v3_day_of_month_picker_loan',
+      title: 'V3DayOfMonthPicker (Last day)',
+      build: () => V3DayOfMonthPicker(day: 31, lastDay: true, today: today.now),
     ),
     sheet(
       id: 'v3_delete_loan_confirm_sheet',

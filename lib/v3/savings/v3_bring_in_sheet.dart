@@ -17,7 +17,7 @@ import '../../sync/providers/active_home_provider.dart';
 import '../accounts/account_providers.dart' show v3FilteredAccountsProvider;
 import '../income/v3_income_pickers.dart'
     show V3IncomeActionRow, V3IncomeAmountField, V3IncomeUnderlineTextField;
-import '../loans/v3_loan_pickers.dart' show V3LoanDueOnPickerSheet;
+import '../pickers/v3_day_picker.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -410,14 +410,14 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
   }
 
   Future<void> _pickDueOn(DateTime today) async {
-    final picked = await V3LoanDueOnPickerSheet.show(
-      context: context,
-      initialDay: _entry.dueDay,
-      initialLastDay: _entry.lastDay,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _entry.dueDay,
+      lastDay: _entry.lastDay,
       today: today,
     );
-    if (picked == null || !mounted) return;
-    _update((e) => e.copyWith(dueDay: picked.dueDay, lastDay: picked.lastDay));
+    if (picked == null || picked.cleared || !mounted) return;
+    _update((e) => e.copyWith(dueDay: picked.day, lastDay: picked.lastDay));
   }
 
   Future<void> _pickPaysFrom() async {

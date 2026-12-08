@@ -466,24 +466,6 @@ String formatEditSalaryPastMonthsLine({
   return '$refMonthName stays $compactPrev. Past months keep their income.';
 }
 
-/// Builds the helper caption inside `V3IncomeDayOfMonthPickerSheet`
-/// (`money.js:326`: `"Repeats on the 1st. Next one is 1 Nov."`).
-String formatDayOfMonthPickerCaption({
-  required int dayOfMonth,
-  required DateTime today,
-}) {
-  final clamped = dayOfMonth.clamp(1, 31);
-  final nextPayday = computeNextPaydayOnOrAfterToday(
-    today: today,
-    dayOfMonth: clamped,
-  );
-  final nextLabel = formatIncomeDayMon(
-    nextPayday,
-    referenceYear: today.year,
-  );
-  return 'Repeats on the ${formatIncomeOrdinal(clamped)}. Next one is $nextLabel.';
-}
-
 /// Helper line under the `"Paid for"` row (`V3.10c`, NO-FRAME wording for
 /// Ancy): `"Pay day 28 Nov, paid for December."` for the [payday] credit.
 /// A December credit paid for the month after names January.

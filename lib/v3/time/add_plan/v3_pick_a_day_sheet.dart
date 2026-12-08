@@ -7,6 +7,7 @@ import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../calendar/calendar_day_data.dart' show CalendarParsed;
 import '../sheets/time_sheet_widgets.dart';
+import '../time_picker_context.dart';
 import '../sheets/v3_plan_sheet.dart' show timeSheetNow;
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
@@ -70,13 +71,13 @@ class _V3PickADaySheetState extends ConsumerState<V3PickADaySheet> {
   void _pickDay(DateTime d) => setState(() => _slot = _slot.copyWith(day: d));
 
   Future<void> _pickStart() async {
-    final v = await showAddPlanClockPicker(
+    final v = await pickTimeFor(
       context,
-      title: 'Starts',
-      value: _slot.startMinute,
-      min: 0,
-      max: kMinutesPerDay - kAddPlanStep,
-      label: (m) => addPlanStartsLabel(_slot.day, m),
+      ref,
+      minutes: _slot.startMinute,
+      day: _slot.day,
+      kind: TimePickerKind.plan,
+      label: 'Starts',
     );
     if (v == null || !mounted) return;
     // Moving the start keeps the length.
@@ -89,16 +90,18 @@ class _V3PickADaySheetState extends ConsumerState<V3PickADaySheet> {
   }
 
   Future<void> _pickEnd() async {
-    final v = await showAddPlanClockPicker(
+    final v = await pickTimeFor(
       context,
-      title: 'Ends',
-      value: _slot.endMinute,
-      min: 0,
-      max: _slot.startMinute + kMinutesPerDay,
-      label: (m) => addPlanEndsLabel(_slot.day, m),
+      ref,
+      minutes: _slot.endMinute % kMinutesPerDay,
+      day: _slot.day,
+      kind: TimePickerKind.plan,
+      label: 'Ends',
     );
     if (v == null || !mounted) return;
-    setState(() => _slot = _slot.copyWith(endMinute: v));
+    // An end at or before the start is the next morning.
+    final end = v > _slot.startMinute ? v : v + kMinutesPerDay;
+    setState(() => _slot = _slot.copyWith(endMinute: end));
   }
 
   @override
@@ -466,113 +469,6 @@ class AddPlanRow extends StatelessWidget {
       trailing: trailing,
       firstRule: firstRule,
       onTap: onTap,
-    ),
-  );
-}
-
-/// One time, in 15-minute steps, with Done.
-// NO-FRAME: the Starts and Ends pickers of Pick a day (the V3.7f stepper).
-Future<int?> showAddPlanClockPicker(
-  BuildContext context, {
-  required String title,
-  required int value,
-  required int min,
-  required int max,
-  required String Function(int) label,
-}) => V3Sheet.show<int>(
-  context: context,
-  barrierLabel: 'Dismiss picker',
-  builder: (_) => _ClockPicker(
-    title: title,
-    value: value,
-    min: min,
-    max: max,
-    label: label,
-  ),
-);
-
-/// Keys of the clock picker.
-abstract final class V3AddPlanClockKeys {
-  static const ValueKey<String> earlier = ValueKey<String>(
-    'v3_add_plan_clock_earlier',
-  );
-  static const ValueKey<String> later = ValueKey<String>(
-    'v3_add_plan_clock_later',
-  );
-  static const ValueKey<String> done = ValueKey<String>(
-    'v3_add_plan_clock_done',
-  );
-}
-
-class _ClockPicker extends StatefulWidget {
-  final String title;
-  final int value;
-  final int min;
-  final int max;
-  final String Function(int) label;
-  const _ClockPicker({
-    required this.title,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.label,
-  });
-
-  @override
-  State<_ClockPicker> createState() => _ClockPickerState();
-}
-
-class _ClockPickerState extends State<_ClockPicker> {
-  late int _v = widget.value;
-
-  void _by(int d) =>
-      setState(() => _v = (_v + d).clamp(widget.min, widget.max));
-
-  @override
-  Widget build(BuildContext context) => V3Sheet(
-    title: widget.title,
-    onDismiss: () => Navigator.of(context).pop(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            V3Button.secondary(
-              key: V3AddPlanClockKeys.earlier,
-              label: '−',
-              size: V3ButtonSize.small,
-              semanticLabel: '${widget.title} earlier',
-              onPressed: () => _by(-kAddPlanStep),
-            ),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: V3InlineMonoText(
-                  text: widget.label(_v),
-                  textAlign: TextAlign.center,
-                  proseStyle: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-                  monoStyle: V3Text.monoAmount.copyWith(color: V3Colors.ink),
-                ),
-              ),
-            ),
-            V3Button.secondary(
-              key: V3AddPlanClockKeys.later,
-              label: '+',
-              size: V3ButtonSize.small,
-              semanticLabel: '${widget.title} later',
-              onPressed: () => _by(kAddPlanStep),
-            ),
-          ],
-        ),
-        const SizedBox(height: V3Space.pageMargin),
-        V3Button.primary(
-          key: V3AddPlanClockKeys.done,
-          label: 'Done',
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(_v),
-        ),
-      ],
     ),
   );
 }

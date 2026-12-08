@@ -209,6 +209,20 @@ String formatAccountEveryMonthDayValue(int day) {
   return '${formatAccountDayOrdinal(day)} of every month';
 }
 
+/// The card's Statement on row (change 52, Figma `692:32715`): `12th`, or
+/// `Last day`.
+String formatCardStatementOnValue(int day) =>
+    day == kCardStatementLastDay ? 'Last day' : formatAccountDayOrdinal(day);
+
+/// The card's Pay by row (change 52): `2nd of next month` when the pay-by
+/// day comes round after the statement closes in the next month, else `20th`.
+String formatCardPayByValue({required int statementDay, required int dueDay}) {
+  if (dueDay == kCardStatementLastDay) return 'Last day';
+  final closes = statementDay == kCardStatementLastDay ? 31 : statementDay;
+  final day = formatAccountDayOrdinal(dueDay);
+  return dueDay <= closes ? '$day of next month' : day;
+}
+
 const List<String> _kAccountShortWeekdays = <String>[
   'Mon',
   'Tue',
@@ -223,73 +237,6 @@ const List<String> _kAccountShortWeekdays = <String>[
 String formatAccountShortWeekdayDate(DateTime date) {
   final wd = _kAccountShortWeekdays[(date.weekday - 1).clamp(0, 6)];
   return '$wd ${date.day} ${shortAccountMonthName(date.month)}';
-}
-
-/// Live caption inside the card `"Statement day"` picker (`V3.5b` item 2).
-String formatCardStatementDayPickerCaption({
-  required int statementDay,
-  required DateTime today,
-}) {
-  final schedule = computeCardNextStatement(
-    statementDay: statementDay,
-    today: today,
-  );
-  final nextStr = formatAccountShortWeekdayDate(schedule.nextStatementDate);
-  if (statementDay == kCardStatementLastDay) {
-    return 'Statement closes on the last day. Next one is $nextStr.';
-  }
-  return 'Statement closes on the ${formatAccountDayOrdinal(statementDay)}. '
-      'Next one is $nextStr.';
-}
-
-/// Live caption inside the card optional `"Payment due day"` picker (`V3.5b`
-/// item 2).
-String formatCardDueDayPickerCaption({
-  required int statementDay,
-  required int dueDay,
-  required DateTime today,
-}) {
-  final schedule = computeCardNextStatement(
-    statementDay: statementDay,
-    dueDay: dueDay,
-    today: today,
-  );
-  final nextStr = formatAccountShortWeekdayDate(schedule.payByDate);
-  if (dueDay == kCardStatementLastDay) {
-    return 'Bill due on the last day. Next pay-by date is $nextStr.';
-  }
-  return 'Bill due on the ${formatAccountDayOrdinal(dueDay)}. '
-      'Next pay-by date is $nextStr.';
-}
-
-/// Live caption inside the bank `"Top up reminder on"` picker (`V3.5b` item 2).
-String formatBankTopUpDayPickerCaption({
-  required int topUpDay,
-  required DateTime today,
-}) {
-  final clamped = topUpDay.clamp(1, 31);
-  final todayDate = DateTime(today.year, today.month, today.day);
-  final thisMonthDay = resolveCardStatementDayInMonth(
-    year: todayDate.year,
-    month: todayDate.month,
-    statementDay: clamped,
-  );
-  final thisMonthDate = DateTime(todayDate.year, todayDate.month, thisMonthDay);
-  final DateTime nextReminder;
-  if (!thisMonthDate.isBefore(todayDate)) {
-    nextReminder = thisMonthDate;
-  } else {
-    final nextAnchor = DateTime.utc(todayDate.year, todayDate.month + 1, 1);
-    final nextMonthDay = resolveCardStatementDayInMonth(
-      year: nextAnchor.year,
-      month: nextAnchor.month,
-      statementDay: clamped,
-    );
-    nextReminder = DateTime(nextAnchor.year, nextAnchor.month, nextMonthDay);
-  }
-  final nextStr = formatAccountShortWeekdayDate(nextReminder);
-  return 'Reminds you on the ${formatAccountDayOrdinal(clamped)}. '
-      'Next reminder is $nextStr.';
 }
 
 /// Helper line rendered beneath the schedule rows on `V3AccountSheet` (`V3.5b`

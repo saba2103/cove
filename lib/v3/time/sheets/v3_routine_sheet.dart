@@ -400,7 +400,7 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
           V3TimeDetailRow(
             key: V3RoutineSheet.reminderRowKey,
             label: 'Reminder',
-            value: formatTimeReminder(e.reminderMinutes),
+            value: formatTimeReminder(e.reminderMinutes, start: r.startMinute),
           ),
           Semantics(
             toggled: e.showOnCalendar ?? true,
@@ -523,7 +523,7 @@ class _V3RoutineSheetState extends ConsumerState<V3RoutineSheet> {
           ),
           V3TimeDetailRow(
             label: 'Remind me',
-            value: formatTimeReminder(e.reminderMinutes),
+            value: formatTimeReminder(e.reminderMinutes, start: r.startMinute),
             lastRule: true,
           ),
           const SizedBox(height: V3Space.pageMargin),

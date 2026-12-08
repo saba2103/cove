@@ -17,7 +17,6 @@ import '../accounts/account_providers.dart';
 import '../accounts/v3_account_chips.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../bills/bill_sheet_helpers.dart';
-import '../bills/v3_bill_pickers.dart' show V3BillRemindMeSheet;
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
@@ -31,6 +30,9 @@ import '../income/v3_income_pickers.dart'
         V3IncomeAmountField,
         V3IncomeUnderlineTextField;
 import '../money/money_providers.dart';
+import '../pickers/picker_maths.dart' show pickerNextMonthly;
+import '../pickers/v3_day_picker.dart';
+import '../pickers/v3_row_pickers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -841,28 +843,30 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
 
   Future<void> _openDueOnPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3LoanDueOnPickerSheet.show(
-      context: context,
-      initialDay: _dueDay,
-      initialLastDay: _lastDay,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _dueDay,
+      lastDay: _lastDay,
       today: today,
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || picked.cleared || !mounted) return;
     setState(() {
-      _dueDay = picked.dueDay;
+      _dueDay = picked.day;
       _lastDay = picked.lastDay;
       _reconcileSchedule(today);
     });
   }
 
-  Future<void> _openRemindMePicker() async {
+  Future<void> _openRemindMePicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3BillRemindMeSheet.show(
-      context: context,
-      initialDaysBefore: _remindDaysBefore,
+    final picked = await showV3RemindDaysPicker(
+      context,
+      days: _remindDaysBefore,
+      options: const [0, 1, 2, 3, 4, 5, 6, 7],
+      nextDue: pickerNextMonthly(today, _dueDay, lastDay: _lastDay).first,
     );
-    if (picked == null || !mounted) return;
-    setState(() => _remindDaysBefore = picked);
+    if (picked == null || picked.days == null || !mounted) return;
+    setState(() => _remindDaysBefore = picked.days!);
   }
 
   Future<void> _openFirstEmiPicker(DateTime today) async {
@@ -1920,7 +1924,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           label: 'Remind me',
           valueText: formatBillRemindMeLabel(_remindDaysBefore),
           showTopBorder: true,
-          onTap: _openRemindMePicker,
+          onTap: () => _openRemindMePicker(today),
         ),
         Container(height: V3Size.hairline, color: V3Colors.line),
         const SizedBox(height: V3Space.cardPadding),

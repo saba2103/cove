@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/auth/auth_controller.dart';
@@ -1011,9 +1012,7 @@ void main() {
             );
             await tester.tap(find.byKey(V3LoanSheet.dueOnRowKey));
             await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3LoanDueOnPickerSheet.dayKey(10)));
-            await tester.pump();
-            await tester.tap(find.byKey(V3LoanDueOnPickerSheet.doneButtonKey));
+            await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(10)));
             await tester.pumpAndSettle();
 
             await tester.scrollUntilVisible(

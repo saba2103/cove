@@ -5,6 +5,7 @@
 //
 // All v3 surfaces run in light mode (`modes: [Brightness.light]`) using
 // `buildV3GoldenTheme()` and zero baseline skips.
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/features/expenses/expense_controller.dart';
 import 'package:cove/features/habits/habit_streak_calculator.dart';
@@ -564,18 +565,13 @@ List<A11ySurface> buildV3Phase3SheetA11ySurfaces() {
       ),
     ),
     _v3MoneySurface(
-      id: 'v3_income_day_of_month_picker_sheet',
-      title: 'V3IncomeDayOfMonthPickerSheet (1..31)',
+      id: 'v3_day_of_month_picker_income',
+      title: 'V3DayOfMonthPicker (no Last day)',
       category: 'Sheets & Dialogs',
       now: today.now,
       overrides: today.providerOverrides,
       build: () => _wrapV3Phase3SheetSurface(
-        V3IncomeDayOfMonthPickerSheet(
-          initialDay: 1,
-          today: today.now,
-          onDone: (_) {},
-          onCancel: () {},
-        ),
+        V3DayOfMonthPicker(day: 1, today: today.now, allowLastDay: false),
       ),
     ),
     _v3MoneySurface(

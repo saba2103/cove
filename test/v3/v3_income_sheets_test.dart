@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/expenses/expense_controller.dart';
@@ -425,10 +426,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3AddIncomeSheet.comesInOnRowKey));
         await tester.pumpAndSettle();
-        expect(find.text('Which day of the month?'), findsOneWidget);
-        await tester.tap(find.byKey(V3IncomeDayOfMonthPickerSheet.dayKey(25)));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3IncomeDayOfMonthPickerSheet.doneButtonKey));
+        expect(find.text('WHICH DAY OF THE MONTH?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(25)));
         await tester.pumpAndSettle();
         expect(find.text('25th of every month'), findsOneWidget);
 
@@ -1190,11 +1189,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3EditSalarySheet.comesInOnRowKey));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3IncomeDayOfMonthPickerSheet.dayKey(day)));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(V3IncomeDayOfMonthPickerSheet.doneButtonKey),
-        );
+        await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(day)));
         await tester.pumpAndSettle();
       }
 

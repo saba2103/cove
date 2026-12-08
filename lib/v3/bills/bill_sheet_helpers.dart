@@ -222,39 +222,6 @@ String formatHowOftenYearlyHelperLine({
   return 'Every year $datePart.';
 }
 
-/// Live helper line inside `Which day of the month?` (`486:21617`):
-/// `"Repeats on the 10th. Next one is Tue 10 Nov."`
-String formatBillDueDayPickerCaption({
-  required V3BillCycle cycle,
-  required int dueDay,
-  required bool lastDay,
-  required int annualMonth,
-  required DateTime today,
-}) {
-  final nextDue = CommitmentsController.computeInitialNextBillingDate(
-    anchorLocal: today,
-    dueDay: dueDay.clamp(1, 31),
-    billingCycle: cycle.wireValue,
-    annualMonth: cycle.isAnnual ? annualMonth.clamp(1, 12) : null,
-    lastDay: lastDay,
-  );
-
-  if (cycle.isAnnual) {
-    final m = annualMonth.clamp(1, 12);
-    final mon = shortSpendMonthName(m);
-    final dayPhrase = lastDay
-        ? 'the last day of $mon'
-        : '${dueDay.clamp(1, maxSelectableDaysInAnnualMonth(m))} $mon';
-    final nextStr = formatBillShortWeekdayDate(nextDue, includeYear: true);
-    return 'Every year on $dayPhrase. Next one is $nextStr.';
-  }
-
-  final ordPhrase =
-      lastDay ? 'the last day' : 'the ${formatBillOrdinal(dueDay)}';
-  final nextStr = formatBillShortWeekdayDate(nextDue);
-  return 'Repeats on $ordPhrase. Next one is $nextStr.';
-}
-
 /// Formats `remindDaysBefore` (`0..7`) for the `Remind me` row and picker
 /// (`486:16466` `"2 days before"`, `486:16714` `"1 week before"`).
 String formatBillRemindMeLabel(int daysBefore) {

@@ -21,6 +21,9 @@ import '../time_occurrences.dart';
 import '../time_page_data.dart';
 import '../time_page_providers.dart';
 import 'time_sheet_data.dart';
+import '../../pickers/picker_maths.dart' show PickerRepeat;
+import '../../pickers/v3_row_pickers.dart';
+import '../time_picker_context.dart';
 import 'time_sheet_pickers.dart';
 import 'time_sheet_widgets.dart';
 import 'time_sheet_writer.dart';
@@ -224,7 +227,7 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     CoveTimeZone zone,
     String? note,
   ) async {
-    final picked = await pickPlanTime(context, p, zone, note, move: true);
+    final picked = await pickPlanTime(context, ref, p, zone, note);
     if (picked == null || !mounted) return;
     await _writer.updatePlan(picked);
     if (!mounted) return;
@@ -326,7 +329,10 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
           V3TimeDetailRow(
             key: V3PlanSheet.reminderRowKey,
             label: 'Reminder',
-            value: formatTimeReminder(p.reminderMinutes),
+            value: formatTimeReminder(
+              p.reminderMinutes,
+              start: planStartMinute(p, now.zone),
+            ),
           ),
           // "Waiting for Ancy" as a white card (Plan · waiting for Ancy,
           // 692:42161; change 78: banners are white).
@@ -384,33 +390,42 @@ String planTimeValue(LocalCalendarEvent p, CoveTimeZone zone) {
   return formatClockRangeFull(start, start + we.difference(ws).inMinutes);
 }
 
-/// The time picker over [p]; the plan moved to the picked time, or null.
+/// The plan's start in wall minutes.
+int planStartMinute(LocalCalendarEvent p, CoveTimeZone zone) {
+  final ws = zone.toWall(p.startTime);
+  return ws.hour * 60 + ws.minute;
+}
+
+/// The Time picker (V3.14h) over [p]: the plan moved to the picked start,
+/// keeping its length, or null.
 Future<LocalCalendarEvent?> pickPlanTime(
   BuildContext context,
+  WidgetRef ref,
   LocalCalendarEvent p,
-  CoveTimeZone zone,
-  String? note, {
-  bool move = false,
-}) async {
+  CoveTimeZone zone, [
+  String? note,
+]) async {
   final ws = zone.toWall(p.startTime);
   final we = zone.toWall(p.endTime);
   final start = ws.hour * 60 + ws.minute;
-  final end = start + we.difference(ws).inMinutes;
-  final picked = await showTimeRangePicker(
+  final length = we.difference(ws).inMinutes;
+  final picked = await pickTimeFor(
     context,
-    start: start,
-    end: end,
-    move: move,
-    sharedNote: note,
+    ref,
+    minutes: start,
+    day: DateTime.utc(ws.year, ws.month, ws.day),
+    kind: TimePickerKind.plan,
+    exceptId: p.id,
+    zone: zone,
+    foot: note,
   );
-  if (picked == null) return null;
-  if (picked.$1 == start && picked.$2 == end) return null;
+  if (picked == null || picked == start) return null;
   final newStart = zone.toInstant(
-    DateTime.utc(ws.year, ws.month, ws.day, picked.$1 ~/ 60, picked.$1 % 60),
+    DateTime.utc(ws.year, ws.month, ws.day, picked ~/ 60, picked % 60),
   );
   return p.copyWith(
     startTime: newStart,
-    endTime: newStart.add(Duration(minutes: picked.$2 - picked.$1)),
+    endTime: newStart.add(Duration(minutes: length)),
   );
 }
 
@@ -476,25 +491,24 @@ class _V3EditPlanFormState extends ConsumerState<V3EditPlanForm> {
   void _set(LocalCalendarEvent next) => setState(() => _draft = next);
 
   Future<void> _pickTime(CoveTimeZone zone, String? note) async {
-    final next = await pickPlanTime(context, _draft!, zone, note);
+    final next = await pickPlanTime(context, ref, _draft!, zone, note);
     if (next != null && mounted) _set(next);
   }
 
-  Future<void> _pickRepeat(String? note) async {
+  Future<void> _pickRepeat(CoveTimeZone zone, String? note) async {
     final p = _draft!;
-    final picked = await showChoicePicker<PlanRepeatChoice?>(
+    final now = PlanRepeatChoice.of(p);
+    final ws = zone.toWall(p.startTime);
+    final picked = await showV3RepeatsPicker(
       context,
-      title: 'Repeats',
-      choices: [for (final c in PlanRepeatChoice.values) (c, c.label)],
-      selected: PlanRepeatChoice.of(p),
-      sharedNote: note,
+      current: now == null ? null : PickerRepeat.values[now.index],
+      day: DateTime.utc(ws.year, ws.month, ws.day),
+      foot: note,
     );
     if (picked == null || !mounted) return;
+    final c = PlanRepeatChoice.values[picked.index];
     _set(
-      p.copyWith(
-        recurrence: Value(picked.recurrence),
-        daysJson: Value(picked.daysJson),
-      ),
+      p.copyWith(recurrence: Value(c.recurrence), daysJson: Value(c.daysJson)),
     );
   }
 
@@ -517,13 +531,16 @@ class _V3EditPlanFormState extends ConsumerState<V3EditPlanForm> {
     _set(p.copyWith(owner: Value(picked)));
   }
 
-  Future<void> _pickReminder(String? note) async {
+  Future<void> _pickReminder(CoveTimeZone zone, String? note) async {
     final p = _draft!;
-    final picked = await showReminderPicker(
+    final ws = zone.toWall(p.startTime);
+    final picked = await showV3RemindPicker(
       context,
-      title: 'Reminder',
-      selected: p.reminderMinutes,
-      sharedNote: note,
+      label: 'Reminder',
+      minutes: p.reminderMinutes,
+      start: ws.hour * 60 + ws.minute,
+      bothPhones: (p.owner ?? kOwnerBoth) == kOwnerBoth,
+      foot: note,
     );
     if (picked == null || !mounted) return;
     _set(p.copyWith(reminderMinutes: Value(picked.minutes)));
@@ -621,7 +638,7 @@ class _V3EditPlanFormState extends ConsumerState<V3EditPlanForm> {
             key: V3EditPlanForm.repeatsKey,
             label: 'Repeats',
             value: planRepeatLabel(input.repeat, input.days),
-            onTap: () => unawaited(_pickRepeat(note)),
+            onTap: () => unawaited(_pickRepeat(now.zone, note)),
           ),
           V3TimeDetailRow(
             key: V3EditPlanForm.whoKey,
@@ -637,9 +654,12 @@ class _V3EditPlanFormState extends ConsumerState<V3EditPlanForm> {
           V3TimeDetailRow(
             key: V3EditPlanForm.reminderKey,
             label: 'Reminder',
-            value: formatTimeReminder(p.reminderMinutes),
+            value: formatTimeReminder(
+              p.reminderMinutes,
+              start: planStartMinute(p, now.zone),
+            ),
             lastRule: true,
-            onTap: () => unawaited(_pickReminder(note)),
+            onTap: () => unawaited(_pickReminder(now.zone, note)),
           ),
           const SizedBox(height: V3Space.sm),
           V3DeleteLink(

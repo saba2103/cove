@@ -182,26 +182,6 @@ void main() {
   });
 
   testWidgets(
-      '4. Due on picker sheet (486:21617) at 320/411/840 (1x + 2x light)',
-      (tester) async {
-    final fixture = V3CommitmentFixtures.today();
-    await v3ScreenGoldenMatrix(
-      tester,
-      'v3_loans_due_on_picker',
-      _sheetBackdropHost(
-        V3LoanDueOnPickerSheet(
-          initialDay: 10,
-          today: fixture.now,
-          onDone: (_) {},
-          onCancel: () {},
-        ),
-      ),
-      overrides: fixture.providerOverrides(),
-      clock: Clock.fixed(fixture.now),
-    );
-  });
-
-  testWidgets(
       '5a. Edit loan sheet top at 320/411/840 (1x + 2x light)',
       (tester) async {
     final fixture = V3CommitmentFixtures.carLoanAutoDebit();

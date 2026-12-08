@@ -6,7 +6,6 @@ import 'package:cove/v3/time/add_plan/add_plan_data.dart';
 import 'package:cove/v3/time/add_plan/v3_add_plan_flow.dart';
 import 'package:cove/v3/time/add_plan/v3_own_clash_popup.dart';
 import 'package:cove/v3/time/add_plan/v3_pick_a_day_sheet.dart';
-import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/sheets/time_sheet_widgets.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
@@ -16,6 +15,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../picker_test_helpers.dart';
 import 'add_plan_harness.dart';
 import 'time_page_harness.dart';
 
@@ -221,19 +221,20 @@ void main() {
       await openAddPlan(tester, writer: writer);
       await nameAndNext(tester);
       await tapKey(tester, V3AddPlanFlow.remindKey);
-      expect(find.text('Remind me'), findsWidgets);
+      expect(find.text('REMIND ME'), findsOneWidget);
       for (final l in [
-        'None',
+        'At the time',
+        '5 min before',
         '10 min before',
         '15 min before',
         '30 min before',
-        '1 hour before',
-        '1 day before',
+        '1 h before',
+        'The evening before',
+        'No reminder',
       ]) {
-        expect(find.byKey(V3TimePickerKeys.choice(l)), findsOneWidget);
+        expect(find.byKey(V3PickerRows.rowKey(l)), findsOneWidget);
       }
-      await tapKey(tester, V3TimePickerKeys.choice('None'));
-      await tapKey(tester, V3TimePickerKeys.done);
+      await tapKey(tester, V3PickerRows.rowKey('No reminder'));
       expect(_text('None'), findsOneWidget);
       await tapKey(tester, V3AddPlanFlow.windowKey(1));
       await tapKey(tester, V3AddPlanFlow.saveKey);
@@ -248,9 +249,9 @@ void main() {
       await nameAndNext(tester);
       await tapKey(tester, V3AddPlanFlow.windowKey(1));
       await tapKey(tester, V3AddPlanFlow.timeKey);
-      await tapKey(tester, V3TimePickerKeys.later('start'));
-      await tapKey(tester, V3TimePickerKeys.done);
-      expect(_text('Thu 22 · 10:30 AM to 12:15 PM'), findsOneWidget);
+      await slideTimePicker(tester, 15);
+      await tapTimePickerDone(tester);
+      expect(_text('Thu 22 · 10:30 AM to 12:30 PM'), findsOneWidget);
       await tapKey(tester, V3AddPlanFlow.saveKey);
       expect(
         writer.rows.single.startTime.toLocal(),
@@ -315,21 +316,6 @@ void main() {
       expect(find.text('Pick a day'), findsNothing);
     });
 
-    testWidgets('an end before the start is refused plainly', (tester) async {
-      await openAddPlan(tester);
-      await nameAndNext(tester);
-      await tapKey(tester, V3AddPlanFlow.anyDayKey);
-      await tapKey(tester, V3PickADaySheet.endsKey);
-      for (var i = 0; i < 5; i++) {
-        await tapKey(tester, V3AddPlanClockKeys.earlier);
-      }
-      await tapKey(tester, V3AddPlanClockKeys.done);
-      expect(find.text('Ends before it starts.'), findsOneWidget);
-      await tapKey(tester, V3PickADaySheet.doneKey);
-      // Done does nothing: the sheet stays.
-      expect(find.text('Pick a day'), findsOneWidget);
-    });
-
     testWidgets('a plan over midnight ends on the next day', (tester) async {
       final writer = FakeAddPlanWriter();
       await openAddPlan(tester, writer: writer);
@@ -337,10 +323,11 @@ void main() {
       await tapKey(tester, V3AddPlanFlow.anyDayKey);
       await tapKey(tester, V3PickADaySheet.dayKey(DateTime.utc(2026, 10, 27)));
       await tapKey(tester, V3PickADaySheet.endsKey);
-      for (var i = 0; i < 16; i++) {
-        await tapKey(tester, V3AddPlanClockKeys.later);
-      }
-      await tapKey(tester, V3AddPlanClockKeys.done);
+      // An end at or before the start is the next morning (V3.14h): 9 PM
+      // back to 1 AM on the ruler.
+      await slideTimePicker(tester, -20 * 60);
+      expect(timePickerShows(tester), '1:00 AM');
+      await tapTimePickerDone(tester);
       expect(_text('Wed 28 Oct, 1:00 AM'), findsOneWidget);
       await tapKey(tester, V3PickADaySheet.doneKey);
       await tapKey(tester, V3AddPlanFlow.saveKey);

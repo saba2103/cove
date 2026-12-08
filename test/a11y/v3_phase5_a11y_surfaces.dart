@@ -9,6 +9,7 @@
 // tap targets, text contrast) via `screens_a11y_test.dart` /
 // `sheets_a11y_test.dart`, and the 1.3x / 2.0x text-scale overflow, clipping,
 // and ellipsis guard via `test/golden/text_scale_52_golden_test.dart`.
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/v3/accounts/v3_accounts.dart';
@@ -313,18 +314,12 @@ List<A11ySurface> buildV3Phase5SheetA11ySurfaces() {
       build: () => V3AccountSheet(existingAccount: regalia),
     ),
     sheet(
-      id: 'v3_account_statement_day_picker_sheet',
-      title: 'V3AccountDayPickerSheet (Statement day + Last day)',
-      build: () => V3AccountDayPickerSheet(
-        title: 'Statement day',
-        initialDay: 12,
-        allowLastDay: true,
-        allowClear: false,
-        captionBuilder: (day) => day == kCardStatementLastDay
-            ? 'Closes on the last day of every month.'
-            : 'Closes on the ${formatAccountDayOrdinal(day)} of every month.',
-        onDone: (_) {},
-        onCancel: () {},
+      id: 'v3_day_of_month_picker_card',
+      title: 'V3DayOfMonthPicker (Pay by, with Clear)',
+      build: () => V3DayOfMonthPicker(
+        day: 12,
+        today: DateTime(2026, 12, 8),
+        allowClear: true,
       ),
     ),
     sheet(

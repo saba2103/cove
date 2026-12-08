@@ -172,28 +172,6 @@ void main() {
   });
 
   testWidgets(
-      '3. How often? sheet (486:16577) at 320/411/840 (1x + 2x light)',
-      (tester) async {
-    final fixture = V3CommitmentFixtures.today();
-    await v3ScreenGoldenMatrix(
-      tester,
-      'v3_bills_how_often',
-      _sheetBackdropHost(
-        V3HowOftenSheet(
-          initialCycle: V3BillCycle.annual,
-          initialAnnualMonth: 3,
-          dueDay: 15,
-          amount: 1499,
-          onDone: (_) {},
-          onCancel: () {},
-        ),
-      ),
-      overrides: fixture.providerOverrides(),
-      clock: Clock.fixed(fixture.now),
-    );
-  });
-
-  testWidgets(
       '4a. Edit subscription sheet top with price change at 320/411/840 (1x + 2x light)',
       (tester) async {
     final fixture = V3CommitmentFixtures.today();

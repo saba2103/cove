@@ -1,4 +1,6 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:cove/v3/pickers/v3_time_picker.dart';
+import '../picker_test_helpers.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
@@ -145,7 +147,7 @@ void main() {
     ) async {
       await _openPlan(tester);
       await _tap(tester, V3PlanSheet.timeRowKey);
-      expect(find.byKey(V3TimePickerKeys.done), findsNothing);
+      expect(find.byType(V3Picker), findsNothing);
     });
 
     testWidgets('Edit plan: every row opens its own picker with the '
@@ -160,14 +162,15 @@ void main() {
       ]) {
         await _tap(tester, key);
         expect(
-          find.byKey(V3TimePickerKeys.done),
-          findsOneWidget,
+          find.byType(title == 'Who' ? V3Sheet : V3Picker),
+          findsWidgets,
           reason: title,
         );
         expect(find.text('Ancy will see this change'), findsOneWidget);
         await tester.tapAt(const Offset(200, 20));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3TimePickerKeys.done), findsNothing);
+        expect(find.byType(V3Picker), findsNothing);
+        expect(find.text('Ancy will see this change'), findsNothing);
       }
     });
 
@@ -177,8 +180,7 @@ void main() {
       await _openPlan(tester, writer: writer);
       await _tap(tester, V3PlanSheet.editKey);
       await _tap(tester, V3EditPlanForm.reminderKey);
-      await _tap(tester, V3TimePickerKeys.choice('1 hour before'));
-      await _tap(tester, V3TimePickerKeys.done);
+      await _tap(tester, V3PickerRows.rowKey('1 h before'));
       expect(writer.plans, isEmpty, reason: 'nothing written before Save');
       await _tap(tester, V3ItemSheet.saveKey);
       expect(writer.plans.single.reminderMinutes, 60);
@@ -193,8 +195,7 @@ void main() {
       await _openPlan(tester, writer: writer);
       await _tap(tester, V3PlanSheet.editKey);
       await _tap(tester, V3EditPlanForm.repeatsKey);
-      await _tap(tester, V3TimePickerKeys.choice('Weekdays'));
-      await _tap(tester, V3TimePickerKeys.done);
+      await _tap(tester, V3PickerRows.rowKey('Weekdays'));
       await _tap(tester, V3EditPlanForm.whoKey);
       await _tap(tester, V3TimePickerKeys.choice('You'));
       await _tap(tester, V3TimePickerKeys.done);
@@ -208,11 +209,9 @@ void main() {
       final writer = FakeTimeSheetWriter();
       await _openPlan(tester, writer: writer);
       await _tap(tester, V3PlanSheet.moveKey);
-      expect(find.text('Move it'), findsWidgets);
-      expect(find.byKey(V3TimePickerKeys.later('end')), findsNothing);
-      await _tap(tester, V3TimePickerKeys.later('start'));
-      await _tap(tester, V3TimePickerKeys.later('start'));
-      await _tap(tester, V3TimePickerKeys.done);
+      expect(find.byType(V3TimePicker), findsOneWidget);
+      await slideTimePicker(tester, 30);
+      await tapTimePickerDone(tester);
       final saved = writer.plans.single;
       expect(
         saved.startTime.isAtSameMomentAs(DateTime(2026, 10, 21, 19, 30)),
@@ -316,8 +315,8 @@ void main() {
       await _openPlan(tester, sources: _with([_plan('p1', owner: _you)]));
       await _tap(tester, V3PlanSheet.editKey);
       await _tap(tester, V3EditPlanForm.timeKey);
-      expect(find.byKey(V3TimePickerKeys.done), findsOneWidget);
-      expect(find.byKey(V3TimePickerKeys.sharedNote), findsNothing);
+      expect(find.byKey(V3TimePicker.doneKey), findsOneWidget);
+      expect(find.byKey(V3Picker.footKey), findsNothing);
     });
 
     testWidgets("Ancy's own plan is read only for you", (tester) async {
@@ -329,7 +328,7 @@ void main() {
       expect(find.byKey(V3PlanSheet.editKey), findsNothing);
       await tester.tap(find.byKey(V3PlanSheet.timeRowKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3TimePickerKeys.done), findsNothing);
+      expect(find.byType(V3Picker), findsNothing);
     });
 
     testWidgets('a big day shows its label', (tester) async {

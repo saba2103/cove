@@ -28,6 +28,7 @@ import '../savings/v3_saving_celebration_page.dart';
 import '../savings/v3_saving_pickers.dart' show V3DashedSavingChip;
 import '../savings/v3_saving_sheets.dart';
 import '../spends/spend_maths.dart';
+import '../pickers/v3_day_picker.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -547,14 +548,15 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
 
   Future<void> _openDayOfMonthPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3IncomeDayOfMonthPickerSheet.show(
-      context: context,
-      initialDay: _dayOfMonth,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _dayOfMonth,
       today: today,
+      allowLastDay: false,
     );
-    if (!mounted || picked == null) return;
+    if (!mounted || picked == null || picked.cleared) return;
     setState(() {
-      _dayOfMonth = picked;
+      _dayOfMonth = picked.day;
     });
   }
 
@@ -1564,13 +1566,14 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
 
   Future<void> _openDayOfMonthPicker(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3IncomeDayOfMonthPickerSheet.show(
-      context: context,
-      initialDay: _dayOfMonth,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: _dayOfMonth,
       today: today,
+      allowLastDay: false,
     );
-    if (!mounted || picked == null) return;
-    setState(() => _dayOfMonth = picked);
+    if (!mounted || picked == null || picked.cleared) return;
+    setState(() => _dayOfMonth = picked.day);
   }
 
   /// `V3.11c`: the same `"Starts on"` picker and shortcuts as the Add sheet.

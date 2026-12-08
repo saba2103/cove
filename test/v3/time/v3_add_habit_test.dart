@@ -1,4 +1,6 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/pickers/v3_time_picker.dart';
+import '../picker_test_helpers.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_add_sheet_frame.dart';
@@ -10,7 +12,6 @@ import 'package:cove/v3/time/habits/habits_data.dart';
 import 'package:cove/v3/time/habits/v3_habit_form.dart';
 import 'package:cove/v3/time/habits/v3_habit_sticks_page.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
-import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/time_data.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
@@ -360,21 +361,21 @@ void main() {
   });
 
   group('When and Remind me', () {
-    testWidgets('Evening, any time turns the reminder off', (tester) async {
+    testWidgets('When opens the Time picker; a PM time is the evening', (
+      tester,
+    ) async {
       await _openForm(tester);
       await _tap(tester, V3HabitForm.whenKey);
-      await _tap(tester, V3TimePickerKeys.choice('when_evening'));
-      await _tap(tester, V3TimePickerKeys.choice('when_any_time'));
-      await _tap(tester, V3TimePickerKeys.done);
-      expect(_text('Evening, any time'), findsOneWidget);
-      expect(_text('Off'), findsOneWidget);
+      expect(find.byType(V3TimePicker), findsOneWidget);
+      await _tap(tester, V3TimePicker.pmKey);
+      await tapTimePickerDone(tester);
+      expect(_text('Evening, 7:00 PM'), findsOneWidget);
     });
 
     testWidgets('minutes before', (tester) async {
       await _openForm(tester);
       await _tap(tester, V3HabitForm.remindKey);
-      await _tap(tester, V3TimePickerKeys.choice('remind_10'));
-      await _tap(tester, V3TimePickerKeys.done);
+      await _tap(tester, V3PickerRows.rowKey('10 min before'));
       expect(_text('10 min before'), findsOneWidget);
     });
   });

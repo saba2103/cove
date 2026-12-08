@@ -7,6 +7,27 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14h`): one picker anatomy, with Time, Day, How long, Remind, Repeats and By when (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - Every picker reads the same way: a label, the pick in big type, a line saying what it means, then the choices. Each choice also says what it means. One tap picks and closes.
+    - **Time**: the big time, AM | PM, the times you use OFTEN, and a ruler to slide. Plans already on that day show as grey bands, and a clash shows in burnt.
+    - **Day of the month**: shows this month's calendar, Last day of the month, and the next three dates.
+    - **How long**: chips.
+    - **Remind**: each row says when it rings, including The evening before.
+    - **Repeats**: each row says its pattern.
+    - **By when**: each month says what it takes a month.
+    - Wired into plans, routines, habits, Pick a day, cards, bills, loans, income, SIPs, savings and goals. Cards now read "Statement on" and "Pay by".
+  - *Under the Hood*:
+    - New `V3Picker` (`lib/v3/widgets/v3_picker.dart`), `lib/v3/pickers/` (maths, Time, Day, row pickers) and `lib/v3/time/time_picker_context.dart`.
+    - Token `type.monoDay`.
+    - Retired the old pickers: the clock picker, How often, Due on, Remind me, By when, the account and income day sheets, and the old reminder choice lists.
+    - "The evening before" is stored as minutes before (start + 240). No schema change.
+    - Decisions: [`PICKERS_V3.md`](./PICKERS_V3.md).
+    - Tests:
+      - `test/v3/v3_14h_pickers_test.dart`: maths, anatomy, semantics, short months, and 200% on 320 x 568.
+      - Goldens `v3_14h_picker_*` at 393 and 320.
+      - Form tests now drive the new pickers. The how-often and loan due-on goldens are retired.
+
 - **Phase 14 (`V3.14g`): categories swipe with round icons, Edit, Delete and move spends (`Dec 8, 2026`)**:
   - *Outcome*:
     - On Profile › Categories and the Spends Categories tab, swipe a category left. The row narrows, and a round pencil and a round bin appear on the grey. The name stays on screen and the amount moves in. Past half it stays open, a tap anywhere else closes it, and only one row is open at a time.

@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
@@ -9,7 +10,6 @@ import 'package:cove/v3/time/routines/routine_writer.dart';
 import 'package:cove/v3/time/routines/routines_data.dart';
 import 'package:cove/v3/time/routines/v3_routine_form.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
-import 'package:cove/v3/time/sheets/time_sheet_pickers.dart';
 import 'package:cove/v3/time/sheets/v3_routine_sheet.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
@@ -797,10 +797,17 @@ void main() {
       expect(_text('On the 1st'), findsOneWidget);
       await tester.tap(find.byKey(V3RoutineForm.dayOfMonthKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3TimePickerKeys.choice('31')));
-      await tester.tap(find.byKey(V3TimePickerKeys.done));
+      expect(find.byType(V3DayOfMonthPicker), findsOneWidget);
+      await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(12)));
       await tester.pumpAndSettle();
-      expect(_text('On the 31st'), findsOneWidget);
+      expect(_text('On the 12th'), findsOneWidget);
+      // Last day of the month is the 31st, which short months clamp.
+      await tester.tap(find.byKey(V3RoutineForm.dayOfMonthKey));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(V3DayOfMonthPicker.lastDayKey));
+      await tester.tap(find.byKey(V3DayOfMonthPicker.lastDayKey));
+      await tester.pumpAndSettle();
+      expect(_text('Last day of the month'), findsOneWidget);
       await tester.tap(find.byKey(V3RoutineForm.saveKey));
       await tester.pumpAndSettle();
       final d = writer.created.single;
@@ -809,7 +816,7 @@ void main() {
       expect(d.storedDays, isEmpty);
     });
 
-    testWidgets('Remind: Both, and the time before', (tester) async {
+    testWidgets('Remind: the time before, one tap', (tester) async {
       final writer = FakeRoutineWriter();
       await _openForm(
         tester,
@@ -818,14 +825,13 @@ void main() {
       );
       await tester.tap(find.byKey(V3RoutineForm.remindKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3TimePickerKeys.choice('remind_both')));
-      await tester.tap(find.byKey(V3TimePickerKeys.choice('30 min before')));
-      await tester.tap(find.byKey(V3TimePickerKeys.done));
+      expect(find.text('REMIND'), findsOneWidget);
+      await tester.tap(find.byKey(V3PickerRows.rowKey('30 min before')));
       await tester.pumpAndSettle();
-      expect(_text('Both of you, 30 min before'), findsOneWidget);
+      expect(find.byType(V3Picker), findsNothing);
+      expect(_text('Just you, 30 min before'), findsOneWidget);
       await tester.tap(find.byKey(V3RoutineForm.saveKey));
       await tester.pumpAndSettle();
-      expect(writer.created.single.reminderBoth, isTrue);
       expect(writer.created.single.reminderMinutes, 30);
     });
 

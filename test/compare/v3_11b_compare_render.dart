@@ -3,6 +3,7 @@
 // suffix). Run by hand:
 //   flutter test --update-goldens test/compare/v3_11b_compare_render.dart
 // Writes PNGs to build/compare/V3.11b/.
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/income/v3_income.dart';
@@ -99,10 +100,7 @@ void main() {
     await withClock(Clock.fixed(f.now), () async {
       await tester.tap(find.byKey(V3EditSalarySheet.comesInOnRowKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3IncomeDayOfMonthPickerSheet.dayKey(1)));
-      await tester.pumpAndSettle();
-      await tester
-          .tap(find.byKey(V3IncomeDayOfMonthPickerSheet.doneButtonKey));
+      await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(1)));
       await tester.pumpAndSettle();
     });
     await expectLater(find.byType(MaterialApp),

@@ -1,3 +1,4 @@
+import '../../pickers/picker_maths.dart' show pickerEveningBefore;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -81,6 +82,14 @@ String habitWhenLabel(HabitWhen w) => switch (w) {
   HabitWhen.anytime => 'Anytime',
 };
 
+/// The part of the day a time falls in: before noon morning, before 9 PM
+/// evening, later night (the rule [habitWhenOf] reads a v2 time by).
+HabitWhen habitWhenAt(int minutes) => minutes < 12 * 60
+    ? HabitWhen.morning
+    : minutes < 21 * 60
+    ? HabitWhen.evening
+    : HabitWhen.night;
+
 /// The stored `whenKind`, or one read from a v2 time (before noon morning,
 /// before 9 PM evening, later night), or Anytime.
 HabitWhen habitWhenOf(LocalHabit h) {
@@ -133,6 +142,9 @@ String habitWhenLine(HabitWhen when, int? minutes) {
 String habitRemindLine(int? reminderMinutes, int? whenMinutes) {
   if (reminderMinutes == null || whenMinutes == null) return 'Off';
   if (reminderMinutes == 0) return 'At ${formatClockFull(whenMinutes)}';
+  if (reminderMinutes == pickerEveningBefore(whenMinutes)) {
+    return 'The evening before';
+  }
   if (reminderMinutes % 60 == 0) {
     final h = reminderMinutes ~/ 60;
     return '$h ${h == 1 ? 'hour' : 'hours'} before';

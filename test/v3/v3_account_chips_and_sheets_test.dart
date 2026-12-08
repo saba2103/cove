@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/auth/auth_controller.dart';
@@ -608,17 +609,12 @@ void main() {
             // Change top-up day to 25th via picker:
             await tester.tap(find.byKey(V3AccountSheet.topUpDayRowKey));
             await tester.pumpAndSettle();
+            expect(find.byType(V3DayOfMonthPicker), findsOneWidget);
             expect(
-              find.byKey(V3AccountDayPickerSheet.sheetKey),
-              findsOneWidget,
-            );
-            expect(
-              find.byKey(V3AccountDayPickerSheet.lastDayButtonKey),
+              find.byKey(V3DayOfMonthPicker.lastDayKey),
               findsNothing,
             );
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.dayKey(25)));
-            await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.doneButtonKey));
+            await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(25)));
             await tester.pumpAndSettle();
             expect(find.text('25th of every month'), findsOneWidget);
 
@@ -690,51 +686,40 @@ void main() {
             await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
             await tester.pumpAndSettle();
 
-            expect(find.text('Statement day'), findsOneWidget);
-            expect(find.text('12th of every month'), findsOneWidget);
-            expect(find.text('Payment due day'), findsOneWidget);
+            expect(find.text('Statement on'), findsOneWidget);
+            expect(find.text('12th'), findsOneWidget);
+            expect(find.text('Pay by'), findsOneWidget);
             expect(find.text('Optional'), findsOneWidget);
 
             // Pick Statement day -> "Last day":
             await tester.tap(find.byKey(V3AccountSheet.statementDayRowKey));
             await tester.pumpAndSettle();
             expect(
-              find.byKey(V3AccountDayPickerSheet.lastDayButtonKey),
+              find.byKey(V3DayOfMonthPicker.lastDayKey),
               findsOneWidget,
             );
-            await tester
-                .tap(find.byKey(V3AccountDayPickerSheet.lastDayButtonKey));
+            await tester.tap(find.byKey(V3DayOfMonthPicker.lastDayKey));
             await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.doneButtonKey));
-            await tester.pumpAndSettle();
-            expect(find.text('Last day of every month'), findsOneWidget);
+            expect(find.text('Last day'), findsOneWidget);
 
             // Pick optional Payment due day -> 18th, then reopen and Clear back to Optional:
             await tester.tap(find.byKey(V3AccountSheet.dueDayRowKey));
             await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.dayKey(18)));
+            await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(18)));
             await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.doneButtonKey));
-            await tester.pumpAndSettle();
-            expect(find.text('18th of every month'), findsOneWidget);
+            expect(find.text('18th of next month'), findsOneWidget);
 
             await tester.tap(find.byKey(V3AccountSheet.dueDayRowKey));
             await tester.pumpAndSettle();
-            expect(
-              find.byKey(V3AccountDayPickerSheet.clearButtonKey),
-              findsOneWidget,
-            );
-            await tester
-                .tap(find.byKey(V3AccountDayPickerSheet.clearButtonKey));
+            expect(find.byKey(V3DayOfMonthPicker.clearKey), findsOneWidget);
+            await tester.tap(find.byKey(V3DayOfMonthPicker.clearKey));
             await tester.pumpAndSettle();
             expect(find.text('Optional'), findsOneWidget);
 
             // Now set explicit Payment due day = 20th:
             await tester.tap(find.byKey(V3AccountSheet.dueDayRowKey));
             await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.dayKey(20)));
-            await tester.pumpAndSettle();
-            await tester.tap(find.byKey(V3AccountDayPickerSheet.doneButtonKey));
+            await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(20)));
             await tester.pumpAndSettle();
 
             await tester.enterText(

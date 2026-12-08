@@ -217,9 +217,6 @@ enum RoutineHowOften {
   const RoutineHowOften(this.label);
 }
 
-/// Choices of the Takes picker, in minutes.
-const List<int> kRoutineTakesChoices = [5, 10, 15, 20, 30, 45, 60, 90, 120];
-
 /// What the form holds.
 @immutable
 class RoutineDraft {
@@ -387,7 +384,8 @@ String routineRemindWho(RoutineDraft d, V3TimePeople people) {
 String routineRemindLine(RoutineDraft d, V3TimePeople people) =>
     d.reminderMinutes == null
     ? formatTimeReminder(null)
-    : '${routineRemindWho(d, people)}, ${formatTimeReminder(d.reminderMinutes)}';
+    : '${routineRemindWho(d, people)}, '
+          '${formatTimeReminder(d.reminderMinutes, start: d.startMinute)}';
 
 /// The line under WHO OWNS IT (prototype `addRoutine`).
 String routineWhoLine(RoutineWho who) => who == RoutineWho.together

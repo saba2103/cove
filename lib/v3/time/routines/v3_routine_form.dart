@@ -11,9 +11,11 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../add_plan/v3_pick_a_day_sheet.dart'
-    show AddPlanRow, showAddPlanClockPicker;
+    show AddPlanRow;
 import '../sheets/time_sheet_data.dart';
-import '../sheets/time_sheet_pickers.dart';
+import '../../pickers/v3_day_picker.dart';
+import '../../pickers/v3_row_pickers.dart';
+import '../time_picker_context.dart';
 import '../sheets/time_sheet_widgets.dart';
 import '../sheets/v3_plan_sheet.dart' show showTimeSheetToast;
 import '../time_format.dart';
@@ -167,45 +169,53 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
   void _set(RoutineDraft d) => setState(() => _draft = d);
 
   Future<void> _pickTime() async {
-    final picked = await showAddPlanClockPicker(
+    final picked = await pickTimeFor(
       context,
-      title: 'Time',
-      value: _draft.startMinute,
-      min: 0,
-      max: kMinutesPerDay - kTimePickerStep,
-      label: formatClockFull,
+      ref,
+      minutes: _draft.startMinute,
+      day: timePickerToday(ref),
+      kind: TimePickerKind.routine,
+      exceptId: _was?.id,
     );
     if (picked != null && mounted) _set(_draft.copyWith(startMinute: picked));
   }
 
   Future<void> _pickTakes() async {
-    final choices = {...kRoutineTakesChoices, _draft.takes}.toList()..sort();
-    final picked = await showChoicePicker<int>(
+    final picked = await showV3TakesPicker(
       context,
-      title: 'Takes',
-      choices: [for (final m in choices) (m, formatDuration(m))],
-      selected: _draft.takes,
+      minutes: _draft.takes,
+      start: _draft.startMinute,
     );
     if (picked != null && mounted) _set(_draft.copyWith(takes: picked));
   }
 
   Future<void> _pickDayOfMonth() async {
-    final picked = await showChoicePicker<int>(
+    // A routine on the 31st already falls on the last day of short months,
+    // so Last day of the month is stored as 31.
+    final picked = await showV3DayOfMonthPicker(
       context,
-      title: 'Day',
-      choices: [for (var d = 1; d <= 31; d++) (d, '$d')],
-      selected: _draft.dayOfMonth,
+      day: _draft.dayOfMonth,
+      lastDay: _draft.dayOfMonth == 31,
+      today: timePickerToday(ref),
     );
-    if (picked != null && mounted) _set(_draft.copyWith(dayOfMonth: picked));
+    if (picked != null && mounted) {
+      _set(_draft.copyWith(dayOfMonth: picked.lastDay ? 31 : picked.day));
+    }
   }
 
   Future<void> _pickRemind(V3TimePeople people) async {
-    final picked = await V3Sheet.show<RoutineDraft>(
-      context: context,
-      barrierLabel: 'Dismiss picker',
-      builder: (_) => _RemindPicker(draft: _draft, people: people),
+    final d = _draft;
+    final picked = await showV3RemindPicker(
+      context,
+      minutes: d.reminderMinutes,
+      start: d.startMinute,
+      bothPhones:
+          people.partnerId != null &&
+          (d.who == RoutineWho.together || d.reminderBoth),
     );
-    if (picked != null && mounted) _set(picked);
+    if (picked != null && mounted) {
+      _set(_draft.copyWith(reminder: (minutes: picked.minutes)));
+    }
   }
 
   void _toggleDay(int d) {
@@ -442,7 +452,9 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
           AddPlanRow(
             key: V3RoutineForm.dayOfMonthKey,
             label: 'Day',
-            value: 'On the ${ordinalOf(d.dayOfMonth)}',
+            value: d.dayOfMonth == 31
+                ? 'Last day of the month'
+                : 'On the ${ordinalOf(d.dayOfMonth)}',
             onTap: () => unawaited(_pickDayOfMonth()),
           ),
         AddPlanRow(
@@ -596,81 +608,6 @@ class _DayButtons extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [for (var d = 1; d <= 7; d++) day(d)],
-    );
-  }
-}
-
-/// Remind: who gets it (Just you or Both) and how long before.
-// NO-FRAME: the Remind picker of the routine form (the V3.7f chip picker).
-class _RemindPicker extends StatefulWidget {
-  final RoutineDraft draft;
-  final V3TimePeople people;
-  const _RemindPicker({required this.draft, required this.people});
-
-  @override
-  State<_RemindPicker> createState() => _RemindPickerState();
-}
-
-class _RemindPickerState extends State<_RemindPicker> {
-  late RoutineDraft _d = widget.draft;
-
-  @override
-  Widget build(BuildContext context) {
-    final people = widget.people;
-    final canChooseWho =
-        people.partnerId != null && _d.who != RoutineWho.together;
-    final just = _d.copyWith(reminderBoth: false);
-    return V3Sheet(
-      title: 'Remind',
-      onDismiss: () => Navigator.of(context).pop(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (canChooseWho) ...[
-            Wrap(
-              spacing: V3Space.sm,
-              children: [
-                V3Chip(
-                  key: V3TimePickerKeys.choice('remind_just'),
-                  label: routineRemindWho(just, people),
-                  selected: !_d.reminderBoth,
-                  onSelected: (_) => setState(() => _d = just),
-                ),
-                V3Chip(
-                  key: V3TimePickerKeys.choice('remind_both'),
-                  label: 'Both of you',
-                  selected: _d.reminderBoth,
-                  onSelected: (_) =>
-                      setState(() => _d = _d.copyWith(reminderBoth: true)),
-                ),
-              ],
-            ),
-            const SizedBox(height: V3Space.sm),
-          ],
-          Wrap(
-            spacing: V3Space.sm,
-            children: [
-              for (final m in kTimeReminderChoices)
-                V3Chip(
-                  key: V3TimePickerKeys.choice(formatTimeReminder(m)),
-                  label: formatTimeReminder(m),
-                  monoFigures: true,
-                  selected: _d.reminderMinutes == m,
-                  onSelected: (_) =>
-                      setState(() => _d = _d.copyWith(reminder: (minutes: m))),
-                ),
-            ],
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: V3TimePickerKeys.done,
-            label: 'Done',
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(_d),
-          ),
-        ],
-      ),
     );
   }
 }

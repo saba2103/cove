@@ -10,7 +10,7 @@ import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../income/income_sheet_helpers.dart' show V3IndianAmountInputFormatter;
 import '../income/v3_income_pickers.dart' show V3IncomeActionRow;
-import '../loans/v3_loan_pickers.dart' show V3LoanDueOnPickerSheet;
+import '../pickers/v3_day_picker.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -141,16 +141,16 @@ class _V3UpdateValuesSheetState extends ConsumerState<V3UpdateValuesSheet> {
 
   Future<void> _pickRemindDay() async {
     final prefs = ref.read(savingReminderPreferencesProvider);
-    final picked = await V3LoanDueOnPickerSheet.show(
-      context: context,
-      initialDay: prefs.valuesDay.clamp(1, 31),
-      initialLastDay: prefs.valuesDay >= 31,
+    final picked = await showV3DayOfMonthPicker(
+      context,
+      day: prefs.valuesDay.clamp(1, 31),
+      lastDay: prefs.valuesDay >= 31,
       today: ref.homeNow(),
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || picked.cleared || !mounted) return;
     await ref
         .read(savingReminderPreferencesProvider.notifier)
-        .setValuesDay(picked.lastDay ? 31 : picked.dueDay);
+        .setValuesDay(picked.lastDay ? 31 : picked.day);
     if (mounted) await syncActiveHomeSavingReminders(ref);
   }
 

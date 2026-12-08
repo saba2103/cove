@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:clock/clock.dart';
 import 'package:cove/features/add/add_flow.dart';
 import 'package:cove/features/auth/auth_controller.dart';
@@ -397,18 +398,9 @@ void main() {
         await _scrollSheetTo(tester, find.byKey(V3LoanSheet.dueOnRowKey));
         await tester.tap(find.byKey(V3LoanSheet.dueOnRowKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3LoanDueOnPickerSheet.sheetKey), findsOneWidget);
-        expect(find.text('Which day of the month?'), findsOneWidget);
-        await tester.tap(find.byKey(V3LoanDueOnPickerSheet.dayKey(10)));
-        await tester.pump();
-        expect(
-          find.text(
-            'Repeats on the 10th. Next one is Tue 10 Nov.',
-            findRichText: true,
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(V3LoanDueOnPickerSheet.doneButtonKey));
+        expect(find.byType(V3DayOfMonthPicker), findsOneWidget);
+        expect(find.text('WHICH DAY OF THE MONTH?'), findsOneWidget);
+        await tester.tap(find.byKey(V3DayOfMonthPicker.dayKey(10)));
         await tester.pumpAndSettle();
         expect(
           find.text('10th of every month', findRichText: true),
@@ -924,9 +916,7 @@ void main() {
       await _scrollSheetTo(tester, find.byKey(V3LoanSheet.dueOnRowKey));
       await tester.tap(find.byKey(V3LoanSheet.dueOnRowKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3LoanDueOnPickerSheet.lastDayButtonKey));
-      await tester.pump();
-      await tester.tap(find.byKey(V3LoanDueOnPickerSheet.doneButtonKey));
+      await tester.tap(find.byKey(V3DayOfMonthPicker.lastDayKey));
       await tester.pumpAndSettle();
       expect(find.text('Last day of every month'), findsOneWidget);
 
@@ -1314,7 +1304,7 @@ void main() {
           expect(sz.height, greaterThanOrEqualTo(44.0));
         }
 
-        // Also check V3LoanDueOnPickerSheet at 2.0x text scale:
+        // Also check the Day of the month picker at 2.0x text scale:
         final dueContainer = await _pumpLiveApp(
           tester,
           harness: harness,
@@ -1324,21 +1314,18 @@ void main() {
           home: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
-              child: V3LoanDueOnPickerSheet(
-                initialDay: 10,
-                today: harness.seed.now,
-                onDone: (_) {},
-                onCancel: () {},
-              ),
+              child: V3DayOfMonthPicker(day: 10, today: harness.seed.now),
             ),
           ),
         );
         expect(tester.takeException(), isNull);
         _expectNoClippedParagraphs(tester);
         final day10Size = tester.getSize(
-          find.byKey(V3LoanDueOnPickerSheet.dayKey(10)),
+          find.byKey(V3DayOfMonthPicker.dayKey(10)),
         );
-        expect(day10Size.width, greaterThanOrEqualTo(44.0));
+        // The month fills the pop-up's width, the days side by side with
+        // no gaps (seven across 240 at 320 wide), each 44 tall.
+        expect(day10Size.width, greaterThanOrEqualTo(32.0));
         expect(day10Size.height, greaterThanOrEqualTo(44.0));
 
         container.dispose();
