@@ -13,10 +13,8 @@ import 'v3_sheet.dart';
 import 'v3_toast.dart';
 
 /// Builds the form an item's pencil turns its sheet into.
-typedef V3ItemFormBuilder = Widget Function(
-  BuildContext context,
-  V3ItemForm form,
-);
+typedef V3ItemFormBuilder =
+    Widget Function(BuildContext context, V3ItemForm form);
 
 /// One item shown in a [V3ItemSheet] (change 44): its read-only view and,
 /// when it can change, the form the pencil opens.
@@ -97,8 +95,11 @@ class V3ItemForm {
   /// Closes the whole sheet without asking (after a confirmed delete).
   void closeSheet() => _sheet._closeNow();
 
-  /// The toast host above the sheet (Saved changes shows over the view).
-  V3ToastHostState? get toastHost => _sheet.toastHost;
+  /// The toast host above the sheet (Saved changes shows over the view),
+  /// or the page's when the sheet opened straight into the form and closes
+  /// on Save.
+  V3ToastHostState? get toastHost =>
+      _sheet.widget.editFirst ? _sheet.widget.pageToastHost : _sheet.toastHost;
 
   /// The toast host of the page under the sheet (a delete's Undo).
   V3ToastHostState? get pageToastHost => _sheet.widget.pageToastHost;
@@ -119,15 +120,24 @@ class V3ItemForm {
 ///   from a form does the same as Cancel.
 class V3ItemSheet extends StatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_item_sheet');
-  static const ValueKey<String> closeKey =
-      ValueKey<String>('v3_item_sheet_close');
-  static const ValueKey<String> editKey = ValueKey<String>('v3_item_sheet_edit');
-  static const ValueKey<String> backKey = ValueKey<String>('v3_item_sheet_back');
-  static const ValueKey<String> cancelKey =
-      ValueKey<String>('v3_item_sheet_cancel');
-  static const ValueKey<String> saveKey = ValueKey<String>('v3_item_sheet_save');
-  static const ValueKey<String> barTitleKey =
-      ValueKey<String>('v3_item_sheet_bar_title');
+  static const ValueKey<String> closeKey = ValueKey<String>(
+    'v3_item_sheet_close',
+  );
+  static const ValueKey<String> editKey = ValueKey<String>(
+    'v3_item_sheet_edit',
+  );
+  static const ValueKey<String> backKey = ValueKey<String>(
+    'v3_item_sheet_back',
+  );
+  static const ValueKey<String> cancelKey = ValueKey<String>(
+    'v3_item_sheet_cancel',
+  );
+  static const ValueKey<String> saveKey = ValueKey<String>(
+    'v3_item_sheet_save',
+  );
+  static const ValueKey<String> barTitleKey = ValueKey<String>(
+    'v3_item_sheet_bar_title',
+  );
   static const ValueKey<String> dimKey = ValueKey<String>('v3_item_sheet_dim');
 
   final V3ItemPage initial;
@@ -138,11 +148,16 @@ class V3ItemSheet extends StatefulWidget {
   /// The page's toast host, captured when the sheet opened.
   final V3ToastHostState? pageToastHost;
 
+  /// Opens straight into the form (V3.14g: a category's swipe pencil);
+  /// Cancel and Save then close the sheet instead of showing the view.
+  final bool editFirst;
+
   const V3ItemSheet({
     super.key,
     required this.initial,
     this.onClose,
     this.pageToastHost,
+    this.editFirst = false,
   });
 
   /// Opens [page] as a sheet over the page [context] belongs to
@@ -151,13 +166,18 @@ class V3ItemSheet extends StatefulWidget {
     BuildContext context,
     V3ItemPage page, {
     V3ToastHostState? pageToastHost,
+    bool editFirst = false,
   }) {
     final pageToasts = pageToastHost ?? V3ToastHost.maybeOf(context);
     return V3Sheet.show<void>(
       context: context,
       barrierDismissible: false,
       barrierLabel: 'Close',
-      builder: (_) => V3ItemSheet(initial: page, pageToastHost: pageToasts),
+      builder: (_) => V3ItemSheet(
+        initial: page,
+        pageToastHost: pageToasts,
+        editFirst: editFirst,
+      ),
     );
   }
 
@@ -201,6 +221,12 @@ class V3ItemSheetState extends State<V3ItemSheet> {
   bool get editing => _form != null;
 
   V3ToastHostState? get toastHost => _toastKey.currentState;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editFirst && current.canEdit) _form = V3ItemForm._(this);
+  }
 
   @override
   void didUpdateWidget(covariant V3ItemSheet oldWidget) {
@@ -258,6 +284,10 @@ class V3ItemSheetState extends State<V3ItemSheet> {
 
   void _endEdit(V3ItemPage? replaceWith) {
     if (!mounted) return;
+    if (widget.editFirst && _stack.length == 1) {
+      _closeNow();
+      return;
+    }
     setState(() {
       _form = null;
       if (replaceWith != null) _stack.last = replaceWith;
@@ -431,10 +461,7 @@ class V3ItemSheetState extends State<V3ItemSheet> {
               minHeight: V3Size.minTapTarget,
               minWidth: V3Size.minTapTarget,
             ),
-            child: Center(
-              widthFactor: 1,
-              child: Text(label, style: style),
-            ),
+            child: Center(widthFactor: 1, child: Text(label, style: style)),
           ),
         ),
       );

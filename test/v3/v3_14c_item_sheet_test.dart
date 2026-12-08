@@ -86,8 +86,11 @@ void main() {
         findsWidgets,
       );
       expect(tester.getSemantics(find.byKey(V3ItemSheet.closeKey)).label, 'Close');
-      // No pencil until Edit category lands (V3.14g).
-      expect(find.byKey(V3ItemSheet.editKey), findsNothing);
+      // V3.14g: the pencil opens Edit category.
+      expect(
+        tester.getSemantics(find.byKey(V3ItemSheet.editKey)).label,
+        'Edit Eating out',
+      );
     });
 
     testWidgets('a spend inside a category swaps in place with ‹ Eating out; back goes back one',

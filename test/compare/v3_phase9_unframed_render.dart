@@ -53,9 +53,9 @@ class _FixedAuth extends AuthNotifier {
 class _Settings extends V3CategorySettingsNotifier {
   @override
   V3CategorySettings build() {
-    setV3CustomCategorySwatches({'books': V3SpendCategory.fuel});
+    setV3CustomCategorySwatches({'books': V3CategorySwatch.fuel});
     return const V3CategorySettings(
-      custom: [V3CustomCategory(name: 'Books', swatch: V3SpendCategory.fuel)],
+      custom: [V3CustomCategory(name: 'Books', swatch: V3CategorySwatch.fuel)],
       hidden: {'pets'},
     );
   }

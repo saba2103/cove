@@ -20,6 +20,7 @@ import 'package:cove/v3/commitments/commitment_backfill.dart';
 import 'package:cove/v3/commitments/commitment_data.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
+import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -271,11 +272,13 @@ void main() {
         checkV3CategoryName(' Pet  Food ', existing: existing),
         V3CategoryNameProblem.taken,
       );
-      // One of the eight, in any case.
+      // One of the eight while it is listed, in any case; free again once
+      // deleted on this phone (V3.14g).
       expect(
-        checkV3CategoryName('eating out', existing: const []),
+        checkV3CategoryName('eating out', existing: const ['Eating out']),
         V3CategoryNameProblem.taken,
       );
+      expect(checkV3CategoryName('eating out', existing: const []), isNull);
       // Its own name in another case is a rename, not a clash.
       expect(
         checkV3CategoryName('BOOKS', existing: existing, renaming: 'Books'),
@@ -411,7 +414,7 @@ void main() {
         final (a, b) = await phones();
         await a.c
             .read(v3CategorySettingsProvider.notifier)
-            .addCustom('Books', V3SpendCategory.fuel);
+            .addCustom('Books', V3CategorySwatch.fuel);
         await a.c
             .read(v3CategorySettingsProvider.notifier)
             .setHidden('Books', true);
@@ -442,7 +445,7 @@ void main() {
         // Colour and hidden travel with the name on this phone.
         final settings = a.c.read(v3CategorySettingsProvider);
         expect(settings.custom.single.name, 'Novels');
-        expect(settings.custom.single.swatch, V3SpendCategory.fuel);
+        expect(settings.custom.single.swatch, V3CategorySwatch.fuel);
         expect(settings.hidden, {'novels'});
         expect(a.c.read(customSubscriptionCategoriesProvider), ['Novels']);
 
@@ -509,6 +512,155 @@ void main() {
               .firstWhere((o) => o.label == 'Novels')
               .spendCount,
           3,
+        );
+      });
+    });
+  });
+
+  group('V3.14g', () {
+    Future<List<String>> labels(ProviderContainer c) async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      return [for (final o in c.read(v3CategoriesProvider)) o.label];
+    }
+
+    test('one of the eight is deleted: its spends move (and sync), its '
+        'budget goes, the list drops it; Undo puts all of it back', () async {
+      await withClock(Clock.fixed(_now), () async {
+        final (a, b) = await phones();
+        final sub = a.c.listen(v3CategoriesProvider, (_, _) {});
+        addTearDown(sub.close);
+        final before = await a.shared();
+        final facts = await a.spendFacts();
+        expect(await labels(a.c), contains('Groceries'));
+
+        final undo = await a.editor.remove('Groceries', moveTo: 'Books');
+        expect((await a.spends())['g1'], 'Books');
+        expect((await a.budgets())['2026-12'], {'Books': 2000.0});
+        expect(a.c.read(v3CategorySettingsProvider).removed, {'groceries'});
+        expect(await labels(a.c), isNot(contains('Groceries')));
+        expect(await a.spendFacts(), facts, reason: 'only the category moves');
+
+        // The move syncs; the list itself stays on this phone.
+        await a.relayTo(b);
+        expect((await b.spends())['g1'], 'Books');
+        // (The list is on-phone prefs; both test phones share one process
+        // cache, so "stays on this phone" is covered by the settings tests.)
+
+        await undo.undo();
+        expect(await a.shared(), before);
+        expect(a.c.read(v3CategorySettingsProvider).removed, isEmpty);
+        expect(await labels(a.c), contains('Groceries'));
+        await a.relayTo(b);
+        expect(await b.shared(), before);
+      });
+    });
+
+    test('a deleted one of the eight comes back by name from +', () async {
+      await withClock(Clock.fixed(_now), () async {
+        final (a, _) = await phones();
+        final sub = a.c.listen(v3CategoriesProvider, (_, _) {});
+        addTearDown(sub.close);
+        await a.editor.remove('Groceries', moveTo: 'Books');
+        final ok = await a.c
+            .read(v3CategorySettingsProvider.notifier)
+            .addCustom(
+              'Groceries',
+              V3CategorySwatch.slate,
+              existing: await labels(a.c),
+            );
+        expect(ok, isTrue);
+        expect(await labels(a.c), contains('Groceries'));
+        expect(
+          resolveV3SpendCategoryColor('Groceries'),
+          V3Colors.categorySlate,
+        );
+      });
+    });
+
+    test('Edit: name, colour and budget change everywhere; Undo puts them '
+        'back', () async {
+      await withClock(Clock.fixed(_now), () async {
+        final (a, b) = await phones();
+        final c = a.c;
+        final sub = c.listen(v3CategoriesProvider, (_, _) {});
+        final rows = c.listen(
+          v3CategorySpendRowsForMonthProvider('2026-12'),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        addTearDown(rows.close);
+        final before = await a.shared();
+
+        final undo = await a.editor.edit(
+          'Books',
+          name: 'Novels',
+          swatch: V3CategorySwatch.slate,
+          budget: 2500,
+        );
+        final spends = await a.spends();
+        expect(spends['b1'], 'Novels • Novel');
+        expect(spends['b2'], 'Novels');
+        final budgets = await a.budgets();
+        expect(budgets['2026-12'], {'Groceries': 8000.0, 'Novels': 2500.0});
+        expect(
+          budgets['2026-11'],
+          {'Novels': 1500.0},
+          reason:
+              'past months '
+              'keep their amount',
+        );
+        expect(
+          (await a.db.getBudgetMonth(_home, '2026-12'))!.total,
+          50000,
+          reason: 'the month total stays',
+        );
+        // The one list (Budget setup, pickers), the month's rows, the colour.
+        expect(await labels(c), contains('Novels'));
+        expect(await labels(c), isNot(contains('Books')));
+        final row = c
+            .read(v3CategorySpendRowsForMonthProvider('2026-12'))
+            .firstWhere((r) => r.label == 'Novels');
+        expect(row.budget, 2500);
+        expect(
+          resolveV3SpendCategoryMarkColor('Novels'),
+          V3Colors.categorySlate,
+        );
+
+        await a.relayTo(b);
+        expect(await b.shared(), await a.shared());
+
+        await undo.undo();
+        expect(await a.shared(), before);
+        expect(await labels(c), contains('Books'));
+        expect(resolveV3SpendCategoryMarkColor('Books'), V3Colors.midMark);
+      });
+    });
+
+    test('Edit one of the eight: colour and a new budget, no rename', () async {
+      await withClock(Clock.fixed(_now), () async {
+        final (a, _) = await phones();
+        final undo = await a.editor.edit(
+          'Groceries',
+          name: 'Groceries',
+          swatch: V3CategorySwatch.brown,
+          budget: null,
+        );
+        expect((await a.budgets())['2026-12'], {'Books': 2000.0});
+        expect((await a.spends())['g1'], 'Groceries');
+        expect(
+          resolveV3SpendCategoryColor('Groceries'),
+          V3Colors.categoryBrown,
+        );
+        await undo.undo();
+        expect((await a.budgets())['2026-12'], {
+          'Books': 2000.0,
+          'Groceries': 8000.0,
+        });
+        expect(
+          resolveV3SpendCategoryColor('Groceries'),
+          V3Colors.categoryGroceries,
         );
       });
     });

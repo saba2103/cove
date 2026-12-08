@@ -258,16 +258,56 @@ Color? _resolveLegacyV2CategoryColor(String? rawCategory) {
   }
 }
 
-/// Colours Saba picked for custom categories (`V3.9g`), keyed by
-/// [v3CategoryKey]. Each value is a palette entry: one of the eight
-/// [V3SpendCategory] colours, or `null` for the neutral `mid` token. Set only
-/// by `V3CategorySettingsNotifier`, so every pure colour lookup below (the
-/// stacked bar, rows, dots) sees the same colour without threading it through.
-final Map<String, V3SpendCategory?> _customCategorySwatches =
-    <String, V3SpendCategory?>{};
+/// The ten colours a category can wear (change 34, Edit category; prototype
+/// `wave7.js` `CAT_PAL`): the eight v3 category colours, then brown and slate.
+/// [color] is the fill, [markColor] the 3:1 mark on the grey.
+enum V3CategorySwatch {
+  groceries(
+    'groceries',
+    V3Colors.categoryGroceries,
+    V3Colors.categoryGroceriesMark,
+  ),
+  eatingOut(
+    'eatingOut',
+    V3Colors.categoryEatingOut,
+    V3Colors.categoryEatingOutMark,
+  ),
+  home('home', V3Colors.categoryHome, V3Colors.categoryHome),
+  fuel('fuel', V3Colors.categoryFuel, V3Colors.categoryFuelMark),
+  pets('pets', V3Colors.categoryPets, V3Colors.categoryPetsMark),
+  travel('travel', V3Colors.categoryTravel, V3Colors.categoryTravel),
+  health('health', V3Colors.categoryHealth, V3Colors.categoryHealthMark),
+  gifts('gifts', V3Colors.categoryGifts, V3Colors.categoryGifts),
+  brown('brown', V3Colors.categoryBrown, V3Colors.categoryBrown),
+  slate('slate', V3Colors.categorySlate, V3Colors.categorySlate);
 
-/// Replaces the custom category colours (see [_customCategorySwatches]).
-void setV3CustomCategorySwatches(Map<String, V3SpendCategory?> swatches) {
+  /// Stored id (the eight keep their [V3SpendCategory.id]).
+  final String id;
+  final Color color;
+  final Color markColor;
+  const V3CategorySwatch(this.id, this.color, this.markColor);
+
+  static V3CategorySwatch? byId(String? id) {
+    for (final s in values) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  /// The swatch one of the eight wears by default.
+  static V3CategorySwatch of(V3SpendCategory c) => byId(c.id)!;
+}
+
+/// Colours picked for categories (`V3.9g` custom ones, `V3.14g` any one),
+/// keyed by [v3CategoryKey]. `null` is the neutral `mid` token (custom ones
+/// from before V3.14g). Set only by `V3CategorySettingsNotifier`, so every
+/// pure colour lookup below (the stacked bar, rows, dots) sees the same
+/// colour without threading it through.
+final Map<String, V3CategorySwatch?> _customCategorySwatches =
+    <String, V3CategorySwatch?>{};
+
+/// Replaces the category colours (see [_customCategorySwatches]).
+void setV3CustomCategorySwatches(Map<String, V3CategorySwatch?> swatches) {
   _customCategorySwatches
     ..clear()
     ..addAll(swatches);
@@ -285,12 +325,12 @@ String v3CategoryKey(String? rawCategory) {
 /// category outside the eight uses the colour it has in v2, or [V3Colors.mid]
 /// when it has none — never an invented hue).
 Color resolveV3SpendCategoryColor(String? rawCategory) {
-  final canonical = resolveV3SpendCategory(rawCategory);
-  if (canonical != null) return canonical.color;
   final key = v3CategoryKey(rawCategory);
   if (_customCategorySwatches.containsKey(key)) {
     return _customCategorySwatches[key]?.color ?? V3Colors.mid;
   }
+  final canonical = resolveV3SpendCategory(rawCategory);
+  if (canonical != null) return canonical.color;
   return _resolveLegacyV2CategoryColor(rawCategory) ?? V3Colors.mid;
 }
 
@@ -298,12 +338,12 @@ Color resolveV3SpendCategoryColor(String? rawCategory) {
 /// ([V3SpendCategory.markColor] for the eight v3 categories, the passing v2
 /// light category colour when defined, or [V3Colors.midMark] otherwise).
 Color resolveV3SpendCategoryMarkColor(String? rawCategory) {
-  final canonical = resolveV3SpendCategory(rawCategory);
-  if (canonical != null) return canonical.markColor;
   final key = v3CategoryKey(rawCategory);
   if (_customCategorySwatches.containsKey(key)) {
     return _customCategorySwatches[key]?.markColor ?? V3Colors.midMark;
   }
+  final canonical = resolveV3SpendCategory(rawCategory);
+  if (canonical != null) return canonical.markColor;
   return _resolveLegacyV2CategoryColor(rawCategory) ?? V3Colors.midMark;
 }
 
@@ -457,6 +497,7 @@ List<String> computeOrderedUnmappedSpendCategories({
 /// [hidden] and [order] hold [v3CategoryKey]s (`V3.9g`): a hidden category
 /// stays in the list with `hidden: true`; [order] places the categories after
 /// the eight (listed ones first, in that order, the rest by spend count).
+/// [removed] holds the keys of the eight deleted on this phone (`V3.14g`).
 List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
   required Iterable<LocalExpense> expenses,
   Iterable<String> customCategories = const <String>[],
@@ -464,6 +505,7 @@ List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
   Set<String> deletedIds = const <String>{},
   Set<String> hidden = const <String>{},
   List<String> order = const <String>[],
+  Set<String> removed = const <String>{},
 }) {
   final canonicalCounts = <V3SpendCategory, int>{
     for (final c in V3SpendCategory.values) c: 0,
@@ -499,14 +541,18 @@ List<V3SpendCategoryOption> buildV3SpendCategoryOptions({
 
   return List<V3SpendCategoryOption>.unmodifiable(<V3SpendCategoryOption>[
     for (final c in V3SpendCategory.chipOrder)
-      V3SpendCategoryOption(
-        label: c.label,
-        canonical: c,
-        color: c.color,
-        markColor: c.markColor,
-        spendCount: canonicalCounts[c] ?? 0,
-        hidden: hidden.contains(c.label.toLowerCase()),
-      ),
+      // V3.14g (n07): one of the eight deleted on this phone stays out until
+      // a spend names it again (one from the other phone).
+      if (!removed.contains(c.label.toLowerCase()) ||
+          (canonicalCounts[c] ?? 0) > 0)
+        V3SpendCategoryOption(
+          label: c.label,
+          canonical: c,
+          color: resolveV3SpendCategoryColor(c.label),
+          markColor: resolveV3SpendCategoryMarkColor(c.label),
+          spendCount: canonicalCounts[c] ?? 0,
+          hidden: hidden.contains(c.label.toLowerCase()),
+        ),
     for (final other in orderedOthers)
       V3SpendCategoryOption(
         label: other,

@@ -11,7 +11,7 @@ class V3FortyCategories extends V3CategorySettingsNotifier {
       for (var i = 1; i <= 32; i++)
         V3CustomCategory(
           name: 'Category $i',
-          swatch: V3SpendCategory.values[i % 8],
+          swatch: V3CategorySwatch.values[i % 8],
         ),
     ],
   );

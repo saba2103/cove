@@ -7,6 +7,25 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14g`): categories swipe with round icons, Edit, Delete and move spends (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - On Profile › Categories and the Spends Categories tab, swipe a category left. The row narrows, and a round pencil and a round bin appear on the grey. The name stays on screen and the amount moves in. Past half it stays open, a tap anywhere else closes it, and only one row is open at a time.
+    - Profile › Categories matches the frame. It has one "Yours" list with each category's spends and budget this month and its total, "Swipe a category left to edit or delete it." under it, and a + for a new category. A tap opens the category's sheet, as on the Spends tab.
+    - The pencil (in the sheet or on the swipe) opens Edit category: name, ten colours, monthly budget ("Leave it empty for no budget."), and Delete this category at the end. A change shows on Spends, the month and Budget setup.
+    - Deleting a category that has spends asks where they go ("9 spends in October are in Eating out. Move them to:"), moves them and says "Eating out deleted. 9 moved to Groceries", with Undo putting everything back. With no spends it is the plain confirm. Any category can be deleted, the original eight too, but not the last one.
+  - *Under the Hood*:
+    - New `V3SwipeRow` (`lib/v3/widgets/v3_swipe_row.dart`) and `V3CategoryForm`, `V3CategoryEdit`, `V3DeleteCategoryPopup` (`lib/v3/spends/v3_category_form.dart`). `V3SpendCategorySheet.page` now has the Edit category form.
+    - `V3ItemSheet(editFirst:)` opens straight into the form, and Cancel and Save close it.
+    - `V3CategoryEditor.edit` renames, recolours and sets this month's budget with one Undo.
+    - `V3CategorySettings` gains `colours` and `removed` (still on this phone). `V3CategorySwatch` has ten colours, and a picked colour now applies to the eight too.
+    - Tokens: `category.brown`, `category.slate` (both 3.9:1 on bg), `size.categorySwatch` and `shadow.roundButton`.
+    - `v3_category_edit_sheets.dart` (Rename, Remove, Where should these go?) is removed, along with the hide switch and the reorder arrows. Spends, bills and budgets still move through their own sync events. No schema change (v22).
+    - Decisions: [`ITEM_SHEETS_V3.md`](./ITEM_SHEETS_V3.md) "Categories: swipe, Edit, Delete and move spends".
+    - Tests:
+      - `test/v3/v3_category_edit_page_test.dart` is rewritten for the swipe, Edit, Delete, both pages and 200% on 320 x 568.
+      - New V3.14g group in `v3_category_edit_test.dart`, on real databases and two phones: deleting one of the eight with a move, sync and Undo; adding it back; Edit changing name, colour and budget everywhere, with Undo.
+      - Goldens `v3_14g_*` at 393 and 320. The old `v3_categories`, rename and move goldens are retired.
+
 - **Phase 14 (`V3.14f`): habits, routines, plans and papers as item sheets (`Dec 8, 2026`)**:
   - *Outcome*:
     - A habit opens as a tall read-only sheet over the page you were on (Habits, the calendar, a reminder). Its streak, the strip, Till it sticks, This week and Details stay, and Details have no chevrons. Pause for a few days and Stop this habit stay in the view. The pencil opens Edit habit in the same sheet ("The 23-day streak stays."), with Delete this habit at its end. Ancy's habit and a stopped one have no pencil.

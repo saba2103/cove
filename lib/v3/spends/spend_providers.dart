@@ -150,6 +150,7 @@ final v3CategoriesProvider = Provider<List<V3SpendCategoryOption>>((ref) {
     predefinedV2Categories: const <String>[],
     hidden: settings.hidden,
     order: settings.order,
+    removed: settings.removed,
   );
 });
 

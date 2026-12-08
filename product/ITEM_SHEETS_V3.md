@@ -77,3 +77,32 @@ An item opened from elsewhere opens its sheet over that page: Search, and the ca
   - **PROPOSED:** a file picked in Edit paper is saved as a new version; the old pages move to History.
   - Covers and Remind me are in Edit paper though frame `692:46366` doesn't show them, so they can still be changed.
 - **Delete with Undo:** Delete this habit and Delete this routine use the pending-delete service (`PendingDeleteKind.habit`, `routineEvent`). The item hides at once, Undo brings it back, and the real delete (`habit_deleted`, `routine_event_deleted`) goes when the toast does. Habits, plans and now routine jobs are filtered while pending.
+
+## Categories: swipe, Edit, Delete and move spends (V3.14g)
+*8 Dec 2026. Frames: Categories (a row swiped open) `692:13295` (row `692:13314`), Edit category `692:13363` (Sheet `692:13366`), Delete this category? `692:13408`, Delete link `692:13405`, Spends tab `692:15938`, Category · Eating out sheet `692:16264`, Budget setup `692:16983`. Changes 34 and 47; tracker n07.*
+
+- **The swipe** (`V3SwipeRow`, `lib/v3/widgets/v3_swipe_row.dart`) is on Profile › Categories and the Spends Categories tab.
+  - The drag narrows the row by up to 104, and the hairline stays full width.
+  - Two 40 paper circles sit at the right, 12 apart, each in a 48 tap area, with shadow token `roundButton`: an ink pencil and a burnt bin.
+  - Past half it stays open. Any tap outside closes it (`TapRegion`), a tap on the open row only closes it, and one row is open at a time.
+  - Reduce Motion snaps. A screen reader gets "Edit X" and "Delete X" as custom actions on the row.
+- **Profile › Categories** (`V3CategoriesPage`) lists every category in the app's one order (`v3CategoriesProvider`).
+  - Each row shows this month's count, its budget and its total.
+  - A tap opens the category sheet (V3.14c). The + opens New category.
+  - The V3.9g hide switch and the V3.10g reorder arrows and Rename / Remove sheets are gone. A category hidden before still says "Hidden" and stays out of the pickers, and saving its Edit form shows it again.
+- **Edit category** (`V3CategoryForm`) is the `edit:` of the category's `V3ItemPage`. The view's pencil opens it there.
+  - The swipe's pencil opens the same sheet straight into the form (`V3ItemSheet(editFirst: true)`), so Cancel and Save close it.
+  - Save goes through `V3CategoryEditor.edit`:
+    - It renames on every spend, bill and budget row.
+    - It puts on one of ten colours (`V3CategorySwatch`; the eight plus `categoryBrown` and `categorySlate`). Any category can be recoloured, the eight included.
+    - It writes this month's amount for the category, keeping the month's total. Empty clears it.
+- **Delete** (`V3CategoryEdit.delete`, `V3DeleteCategoryPopup`):
+  - With records, it lists every other category as chips (the first one picked) and moves its spends and bills there.
+  - The line is "N spends in <Month> are in X. Move them to:". When the spends are only in other months, or it has bills only, it reads "X has 3 spends and 1 bill. Move them to:" (NO-FRAME).
+  - With none, it is the plain confirm "Nothing in <Month> uses it." (PROPOSED 2).
+  - Its budget amounts go and are not added to the target.
+  - The toast reads "X deleted. N moved to Y" with Undo, and Undo puts back every spend, bill, budget and the list.
+- **The original eight can be deleted** (n07). Deleting one adds its key to `V3CategorySettings.removed`, so it leaves the list. It comes back if a spend names it again (one from the other phone), or if + adds that name.
+- **The last category:** the bin and Delete this category don't show when only one category is left, because there would be nowhere for its spends to go. PROPOSED, flagged.
+- **What syncs:** moving or renaming rewrites each record's category text through the events v21 phones already read (`expense_updated`, `subscription_updated`, `budget_month_updated`). Amount, day, note, who paid and split never change.
+- **What stays on this phone:** the category list itself (custom names, colours, hidden, removed), as decided in Phase 9. On the other phone a deleted one of the eight still shows with no spends in it until it is deleted there too. That needs no rule change; a shared category list would need a new record type.

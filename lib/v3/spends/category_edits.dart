@@ -13,6 +13,7 @@ import '../commitments/commitment_backfill.dart'
         kCanonicalBillCategories,
         kCanonicalSubscriptionCategories;
 import '../commitments/commitment_data.dart';
+import '../home/home_headline.dart';
 import '../shell/v3_shell_flag.dart';
 import 'budget_months.dart';
 import 'category_settings.dart';
@@ -41,6 +42,8 @@ enum V3CategoryNameProblem { empty, taken }
 
 /// Why [name] can't be used, or `null` when it can. [renaming] is the
 /// category being renamed (its own name, in any case, is not a clash).
+/// [existing] is every category shown; one of the eight deleted on this
+/// phone (`V3.14g`) is free to use again.
 V3CategoryNameProblem? checkV3CategoryName(
   String name, {
   required Iterable<String> existing,
@@ -50,9 +53,6 @@ V3CategoryNameProblem? checkV3CategoryName(
   if (clean.isEmpty) return V3CategoryNameProblem.empty;
   final key = v3CategoryNameKey(clean);
   final self = renaming == null ? null : v3CategoryNameKey(renaming);
-  if (key != self && resolveV3SpendCategory(clean) != null) {
-    return V3CategoryNameProblem.taken;
-  }
   for (final l in existing) {
     final k = v3CategoryNameKey(l);
     if (k == key && k != self) return V3CategoryNameProblem.taken;
@@ -182,6 +182,89 @@ class V3CategoryEditor {
     return _apply(label, recordsTo: clean, rename: clean);
   }
 
+  /// Edit category's Save (`V3.14g`): renames [label] to [name] on every
+  /// record (when it changed), puts on [swatch] and sets this month's budget
+  /// for it to [budget] (`null` clears it; the month's total stays). Also
+  /// shows it again if it was hidden. One Undo puts all of it back.
+  Future<V3CategoryUndo> edit(
+    String label, {
+    required String name,
+    required V3CategorySwatch swatch,
+    required double? budget,
+  }) async {
+    final clean = cleanV3CategoryName(name);
+    if (clean.isEmpty) throw ArgumentError.value(name, 'name', 'Empty name.');
+    final settingsBefore = ref.read(v3CategorySettingsProvider);
+    final month = formatBudgetMonthKey(ref.homeNow());
+    final explicitBefore = (await _db.getBudgetMonths(
+      _homeId,
+    )).where((r) => r.month == month).firstOrNull;
+    final legacyBefore =
+        ref.read(activeHomeProvider).value?.monthlyBudget ??
+        ref.read(monthlyBudgetProvider);
+
+    final renameUndo = clean == label ? null : await rename(label, clean);
+
+    final settings = ref.read(v3CategorySettingsProvider);
+    await ref
+        .read(v3CategorySettingsProvider.notifier)
+        .replace(
+          settings
+              .recoloured(clean, swatch)
+              .copyWith(
+                hidden: {...settings.hidden}..remove(v3CategoryKey(clean)),
+              ),
+        );
+
+    // From the rows, not a provider: the rename just rewrote them.
+    final current = resolveBudgetForMonth(
+      month: month,
+      rows: await _db.getBudgetMonths(_homeId),
+      legacyMonthlyBudget: legacyBefore,
+    );
+    final key = v3CategoryKey(clean);
+    final cats = <String, double>{
+      for (final e in current.categories.entries)
+        if (v3CategoryKey(e.key) != key) e.key: e.value,
+      if (budget != null && budget > 0) clean: budget,
+    };
+    final oldAmount = lookupCategoryBudget(current, rawLabel: clean);
+    final changed = (oldAmount ?? 0) != (budget ?? 0);
+    if (changed) {
+      _warmUp();
+      await ref
+          .read(budgetMonthsControllerProvider)
+          .setMonthBudget(month: month, total: current.total, categories: cats);
+    }
+
+    return V3CategoryUndo(() async {
+      await renameUndo?.undo();
+      if (changed) {
+        _warmUp();
+        final ctrl = ref.read(budgetMonthsControllerProvider);
+        if (explicitBefore != null) {
+          final now = (await _db.getBudgetMonths(
+            _homeId,
+          )).where((r) => r.month == month).firstOrNull;
+          await _setBudget(
+            now ?? explicitBefore,
+            decodeBudgetCategoryMap(explicitBefore.categoryJson),
+            total: explicitBefore.total,
+          );
+        } else {
+          await ctrl.deleteMonthBudget(
+            month: month,
+            previousLegacyMonthlyBudget: legacyBefore,
+            hasPreviousLegacyMonthlyBudget: true,
+          );
+        }
+      }
+      await ref
+          .read(v3CategorySettingsProvider.notifier)
+          .replace(settingsBefore);
+    });
+  }
+
   Future<V3CategoryUndo> _apply(
     String label, {
     required String? recordsTo,
@@ -301,15 +384,16 @@ class V3CategoryEditor {
   /// second after the row so the other phone's last-write-wins keeps it.
   Future<void> _setBudget(
     LocalBudgetMonth row,
-    Map<String, double> categories,
-  ) {
+    Map<String, double> categories, {
+    double? total,
+  }) {
     final floor = row.updatedAt.toUtc().add(const Duration(seconds: 1));
     final now = clock.now().toUtc();
     return ref
         .read(budgetMonthsControllerProvider)
         .setMonthBudget(
           month: row.month,
-          total: row.total,
+          total: total ?? row.total,
           categories: categories,
           nowOverride: now.isAfter(floor) ? now : floor,
         );

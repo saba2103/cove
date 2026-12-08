@@ -10,7 +10,6 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/income/v3_income.dart';
 import 'package:cove/v3/money/v3_money.dart';
-import 'package:cove/v3/more/profile/v3_category_edit_sheets.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
@@ -26,7 +25,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../a11y/a11y_harness.dart';
 import '../a11y/v3_phase10_a11y_surfaces.dart';
-import '../a11y/v3_phase7_a11y_surfaces.dart' show wrapV3Phase7Sheet;
 import '../golden/golden_harness.dart';
 import '../golden/v3_profile_golden_test.dart' show profileOverrides;
 
@@ -95,17 +93,6 @@ void main() {
   for (final s in buildV3Phase10SheetA11ySurfaces()) {
     _surface(s);
   }
-
-  testWidgets('v3_category_actions_sheet', (tester) async {
-    await withClock(Clock.fixed(V3SpendFixtures.today().now), () async {
-      await _pump(
-        tester,
-        wrapV3Phase7Sheet(const V3CategoryActionsSheet(label: 'Books')),
-        v3Phase10CategoryOverrides(),
-      );
-      await _shot('v3_category_actions_sheet');
-    });
-  });
 
   testWidgets('v3_income_add_paid_for', (tester) async {
     final f = V3MoneyFixtures.today();

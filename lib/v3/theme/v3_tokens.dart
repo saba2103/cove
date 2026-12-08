@@ -89,6 +89,10 @@ abstract final class V3Colors {
   static const Color categoryPets = Color(0xFFA1B866);
   /// WCAG 3.0:1 substitute for category.pets on bg (3.05:1), mist (3.40:1), and paper (3.74:1).
   static const Color categoryPetsMark = Color(0xFF778C41);
+  /// Ninth Edit category colour (change 34, prototype CAT_PAL; 3.9:1 on bg).
+  static const Color categoryBrown = Color(0xFF8A6E4B);
+  /// Tenth Edit category colour (change 34, prototype CAT_PAL; 3.9:1 on bg).
+  static const Color categorySlate = Color(0xFF4F7A6B);
   /// Savings ramp step 1 — deepest green (6.25:1 on bg).
   static const Color savingsRamp1 = Color(0xFF2F5E1E);
   /// Savings ramp step 2 (4.25:1 on bg, 4.73:1 on mist, 5.21:1 on paper).
@@ -270,6 +274,8 @@ abstract final class V3Size {
   static const double linkArrow = 14.0;
   /// Row and menu trailing chevron size (486:8120, 486:11969).
   static const double chevron = 16.0;
+  /// Edit category colour circle (change 34, 692:13363; prototype .ec-col).
+  static const double categorySwatch = 44.0;
   /// Bin before every Delete this … link (change 46, 692:20196).
   static const double deleteLinkIcon = 18.0;
   /// Gap between the bin and the words of a Delete link (change 46, 692:20196).
@@ -392,6 +398,10 @@ abstract final class V3Size {
 
 /// Box shadows authored in design/tokens.v3.json.
 abstract final class V3Shadow {
+  /// The swiped category row's round pencil and bin (change 47): 0 1 2 rgba(17, 17, 17, 0.06).
+  static const List<BoxShadow> roundButton = [
+    BoxShadow(offset: Offset(0.0, 1.0), blurRadius: 2.0, spreadRadius: 0.0, color: Color(0x0F111111)),
+  ];
   /// Floating nav bar shadow: 0 6 18 rgba(0, 0, 0, 0.06).
   static const List<BoxShadow> bar = [
     BoxShadow(offset: Offset(0.0, 6.0), blurRadius: 18.0, spreadRadius: 0.0, color: Color(0x0F000000)),

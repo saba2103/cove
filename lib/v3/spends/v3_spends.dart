@@ -3,6 +3,7 @@ export '../../core/utils/cove_currency_formatter.dart'
 export '../widgets/cove_amount.dart' show CoveAmount;
 export 'budget_months.dart';
 export 'category_edits.dart';
+export 'v3_category_form.dart';
 export 'spend_fixtures.dart';
 export 'spend_maths.dart';
 export 'spend_providers.dart';

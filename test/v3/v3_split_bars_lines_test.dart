@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 
 import 'package:cove/v3/charts/v3_split_bars.dart';
 import 'package:cove/v3/money/money_maths.dart';
-import 'package:cove/v3/more/profile/v3_categories_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -257,10 +256,6 @@ void main() {
           .label,
       'Spends',
     );
-  });
-
-  test('the category "Others" a user can pick is unchanged', () {
-    expect(V3CategoriesCopy.others, 'Others');
   });
 
   test('grep: no screen string says "Others" or "Other" for the split', () {

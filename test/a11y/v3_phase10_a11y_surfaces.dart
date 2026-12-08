@@ -18,7 +18,6 @@ import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/profile/v3_categories_page.dart';
-import 'package:cove/v3/more/profile/v3_category_edit_sheets.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -59,10 +58,10 @@ class V3Phase10CategorySettings extends V3CategorySettingsNotifier {
   @override
   V3CategorySettings build() {
     const s = V3CategorySettings(
-      custom: [V3CustomCategory(name: 'Books', swatch: V3SpendCategory.fuel)],
+      custom: [V3CustomCategory(name: 'Books', swatch: V3CategorySwatch.fuel)],
       hidden: {'pets'},
     );
-    setV3CustomCategorySwatches({'books': V3SpendCategory.fuel});
+    setV3CustomCategorySwatches({'books': V3CategorySwatch.fuel});
     return s;
   }
 }
@@ -73,12 +72,12 @@ List<Override> v3Phase10CategoryOverrides() => [
 ];
 
 Widget v3Phase10MoveSheet() => Consumer(
-  builder: (context, ref, _) => V3MoveCategorySheet(
+  builder: (context, ref, _) => V3DeleteCategoryPopup(
     label: 'Shopping',
-    usage: const V3CategoryUsage(spends: 3, bills: 1, budgetMonths: 2),
+    line: V3CategoryCopy.moveLineOlder('Shopping', 3, 1),
     options: [
       for (final o in ref.watch(v3PickerCategoriesProvider))
-        if (o.label != 'Shopping') o,
+        if (o.label != 'Shopping') o.label,
     ],
   ),
 );
@@ -185,7 +184,7 @@ List<A11ySurface> buildV3Phase10ScreenA11ySurfaces() {
     ),
     screen(
       'v3_categories_page',
-      'V3CategoriesPage with rename and remove (no frame)',
+      'V3CategoriesPage, swipe for Edit and Delete (692:13295)',
       () => const V3CategoriesPage(),
       v3Phase10CategoryOverrides,
       spendsClock,
@@ -271,18 +270,15 @@ List<A11ySurface> buildV3Phase10SheetA11ySurfaces() {
       savingsClock,
     ),
     sheet(
-      'v3_category_rename_sheet',
-      'V3RenameCategorySheet (no frame)',
-      () => const V3RenameCategorySheet(
-        label: 'Books',
-        existing: ['Groceries', 'Books', 'Shopping'],
-      ),
+      'v3_category_new_form',
+      'V3CategoryForm, New category (no frame)',
+      () => const V3CategoryForm(),
       v3Phase10CategoryOverrides,
       spendsClock,
     ),
     sheet(
-      'v3_category_move_sheet',
-      'V3MoveCategorySheet, Where should these go (no frame)',
+      'v3_category_delete_popup',
+      'V3DeleteCategoryPopup, Delete this category (692:13408)',
       v3Phase10MoveSheet,
       v3Phase10CategoryOverrides,
       spendsClock,

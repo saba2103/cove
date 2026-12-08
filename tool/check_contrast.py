@@ -369,6 +369,8 @@ V3_MARKS = [
     ('category', 'fuelMark'),
     ('category', 'gifts'),
     ('category', 'petsMark'),
+    ('category', 'brown'),
+    ('category', 'slate'),
     ('savings', 'ramp1'),
     ('savings', 'ramp2'),
     ('savings', 'ramp3'),

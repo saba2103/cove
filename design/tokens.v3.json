@@ -62,7 +62,9 @@
     "fuelMark":      {"$type":"color","$value":"#308bc3","$description":"WCAG 3.0:1 substitute for category.fuel on bg (3.06:1), mist (3.40:1), and paper (3.75:1)."},
     "gifts":         {"$type":"color","$value":"#7b3a6a","$description":"Gifts category (6.45:1 on bg)."},
     "pets":          {"$type":"color","$value":"#a1b866","$description":"Raw Figma pets olive (1.79:1 on bg, 1.99:1 on mist, 2.20:1 on paper). Decorative only — use petsMark for meaningful marks."},
-    "petsMark":      {"$type":"color","$value":"#778c41","$description":"WCAG 3.0:1 substitute for category.pets on bg (3.05:1), mist (3.40:1), and paper (3.74:1)."}
+    "petsMark":      {"$type":"color","$value":"#778c41","$description":"WCAG 3.0:1 substitute for category.pets on bg (3.05:1), mist (3.40:1), and paper (3.74:1)."},
+    "brown":         {"$type":"color","$value":"#8a6e4b","$description":"Ninth Edit category colour (change 34, prototype CAT_PAL; 3.9:1 on bg)."},
+    "slate":         {"$type":"color","$value":"#4f7a6b","$description":"Tenth Edit category colour (change 34, prototype CAT_PAL; 3.9:1 on bg)."}
   },
 
   "savings": {
@@ -155,6 +157,7 @@
     "legendDot":           {"$type":"dimension","$value":"10dp","$description":"Legend outline square size beneath the Daily spend calendar (486:13749)."},
     "linkArrow":           {"$type":"dimension","$value":"14dp","$description":"CTA link arrow, month-pill chevron, and small-add cross size (486:8137, 486:13474, 486:8140)."},
     "chevron":             {"$type":"dimension","$value":"16dp","$description":"Row and menu trailing chevron size (486:8120, 486:11969)."},
+    "categorySwatch":      {"$type":"dimension","$value":"44dp","$description":"Edit category colour circle (change 34, 692:13363; prototype .ec-col)."},
     "deleteLinkIcon":      {"$type":"dimension","$value":"18dp","$description":"Bin before every Delete this … link (change 46, 692:20196)."},
     "deleteLinkGap":       {"$type":"dimension","$value":"6dp","$description":"Gap between the bin and the words of a Delete link (change 46, 692:20196)."},
     "addHeaderChevron":    {"$type":"dimension","$value":"18dp","$description":"Back chevron and repeat-row glyph size in v3 Add sheets (486:11926, 486:15472, 486:15862)."},
@@ -217,6 +220,7 @@
   },
 
   "shadow": {
+    "roundButton": {"$type":"shadow","$value":[{"x":0,"y":1,"blur":2,"spread":0,"color":"#1111110F"}],"$description":"The swiped category row's round pencil and bin (change 47): 0 1 2 rgba(17, 17, 17, 0.06)."},
     "bar": {
       "$type": "shadow",
       "$value": [{"x": 0, "y": 6, "blur": 18, "spread": 0, "color": "#0000000F"}],

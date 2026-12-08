@@ -55,6 +55,8 @@ const Map<String, String> _allow = {
       'Undo in the "spend added" toast: takes back what was just added.',
   'lib/v3/add/v3_add_spend_step2_sheet.dart::_attemptSave::deleteExpense':
       'Undo in the "spend added" toast: takes back what was just added.',
+  'lib/v3/spends/category_edits.dart::edit::deleteMonthBudget':
+      'Undo of Edit category: puts this month\'s budget back as it was.',
   'lib/v3/spends/v3_budget_setup_sheet.dart::_handleSave::deleteMonthBudget':
       'Undo in the "budget saved" toast: puts the month back as it was.',
   'lib/v3/savings/saving_celebrations.dart::recordSavingGoalCrossingFor::closeGoal':
@@ -68,9 +70,6 @@ const Map<String, String> _allow = {
   'lib/v3/more/profile/v3_profile_sheets.dart::_delete::wipe':
       'Runs from the Delete everything pop-up\'s own Yes, after DELETE is '
           'typed.',
-  'lib/v3/more/profile/v3_categories_page.dart::_remove::removeCategory':
-      'A category with spends asks where they go (Move sheet); one with '
-          'none gets its Delete confirm in V3.14g. Toast with Undo.',
   'lib/v3/more/v3_todo_page.dart::_openItem::scheduleDelete':
       'Delete this to-do: toast with Undo; not in change 49 or PROPOSED 2 '
           '(flagged in V3.14b\'s report).',

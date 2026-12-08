@@ -16,6 +16,7 @@ export 'v3_min_tap_area.dart';
 export 'v3_mono_floor_box.dart';
 export 'v3_page_header.dart';
 export 'v3_popup.dart';
+export 'v3_swipe_row.dart';
 export 'v3_primary_icons.dart';
 export 'v3_row.dart';
 export 'v3_scaffold.dart';

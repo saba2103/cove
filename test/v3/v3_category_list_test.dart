@@ -86,7 +86,7 @@ V3SpendFixture _todayWithOthers() {
 }
 
 const _booksFuel = V3CategorySettings(
-  custom: [V3CustomCategory(name: 'Books', swatch: V3SpendCategory.fuel)],
+  custom: [V3CustomCategory(name: 'Books', swatch: V3CategorySwatch.fuel)],
 );
 
 void main() {
@@ -257,7 +257,7 @@ void main() {
       expect(await n.addCustom('groceries', null, existing: labels), isFalse);
       expect(await n.addCustom('Shopping', null, existing: labels), isFalse);
       expect(
-        await n.addCustom('Plants', V3SpendCategory.pets, existing: labels),
+        await n.addCustom('Plants', V3CategorySwatch.pets, existing: labels),
         isTrue,
       );
       expect(
@@ -283,7 +283,7 @@ void main() {
       addTearDown(c.dispose);
       await c
           .read(v3CategorySettingsProvider.notifier)
-          .addCustom('Plants', V3SpendCategory.pets);
+          .addCustom('Plants', V3CategorySwatch.pets);
       V3CategorySettingsNotifier.resetTestState();
       final again = ProviderContainer(
         overrides: _todayWithOthers().providerOverrides(),
@@ -498,41 +498,27 @@ void main() {
       }
     }
 
-    testWidgets('hide with Undo, reorder, add through the sheet', (
+    testWidgets('a hidden one says so; + adds through the form (V3.14g)', (
       tester,
     ) async {
       final f = _todayWithOthers();
       await withClock(Clock.fixed(f.now), () async {
-        await pump(tester, f, size: const Size(393, 2400));
-        await tester.tap(find.byKey(V3CategoriesPage.rowKey('Pets')));
-        await tester.pumpAndSettle();
-        expect(find.text('Pets hidden'), findsOneWidget);
+        await pump(
+          tester,
+          f,
+          size: const Size(393, 2400),
+          settings: const V3CategorySettings(hidden: {'pets'}),
+        );
         expect(find.textContaining('· Hidden'), findsOneWidget);
-        await tester.tap(find.text('Undo'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('· Hidden'), findsNothing);
-
-        await tester.tap(find.byKey(V3CategoriesPage.upKey('General')));
-        await tester.pumpAndSettle();
-        final general = tester.getTopLeft(
-          find.byKey(V3CategoriesPage.rowKey('General')),
-        );
-        final shopping = tester.getTopLeft(
-          find.byKey(V3CategoriesPage.rowKey('Shopping')),
-        );
-        expect(general.dy, lessThan(shopping.dy));
 
         await tester.tap(find.byKey(V3CategoriesPage.addKey));
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(V3NewCategorySheet.nameKey),
-          'Plants',
-        );
+        await tester.enterText(find.byKey(V3CategoryForm.nameKey), 'Plants');
         await tester.tap(
-          find.byKey(V3NewCategorySheet.swatchKey(V3SpendCategory.pets)),
+          find.byKey(V3CategoryForm.swatchKey(V3CategorySwatch.pets)),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(V3NewCategorySheet.addKey));
+        await tester.tap(find.byKey(V3CategoryForm.addKey));
         await tester.pumpAndSettle();
         expect(find.text('Plants added'), findsOneWidget);
         expect(find.byKey(V3CategoriesPage.rowKey('Plants')), findsOneWidget);
@@ -550,24 +536,24 @@ void main() {
         await tester.tapAt(const Offset(4, 4));
         await tester.pumpAndSettle();
         expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
-        expect(find.byKey(V3NewCategorySheet.sheetKey), findsNothing);
+        expect(find.byKey(V3CategoryForm.formKey), findsNothing);
 
         await tester.tap(find.byKey(V3CategoriesPage.addKey));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byKey(V3NewCategorySheet.nameKey), 'Pl');
+        await tester.enterText(find.byKey(V3CategoryForm.nameKey), 'Pl');
         await tester.pumpAndSettle();
         await tester.tapAt(const Offset(4, 4));
         await tester.pumpAndSettle();
         expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
         await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3NewCategorySheet.sheetKey), findsOneWidget);
+        expect(find.byKey(V3CategoryForm.formKey), findsOneWidget);
         expect(find.text('Pl'), findsOneWidget);
         await tester.tapAt(const Offset(4, 4));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3NewCategorySheet.sheetKey), findsNothing);
+        expect(find.byKey(V3CategoryForm.formKey), findsNothing);
         expect(find.byKey(V3CategoriesPage.rowKey('Pl')), findsNothing);
       });
     });

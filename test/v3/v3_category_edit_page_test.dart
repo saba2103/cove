@@ -1,12 +1,11 @@
-// V3.10g (findings 12 and 14): the Categories page's Rename and Remove, the
-// Rename sheet and the "Where should these go?" sheet. The records side runs
-// on real databases in v3_category_edit_test.dart; here a fake editor records
-// what the page asks for.
-import 'package:clock/clock.dart';
+// V3.14g (changes 34 and 47): the categories swipe with two round icons,
+// Edit category, Delete with where the spends move, on Profile › Categories
+// and the Spends Categories tab. The records side runs on real databases in
+// v3_category_edit_test.dart; here a fake editor records what is asked for.
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/v3/add/v3_inline_mono_text.dart';
 import 'package:cove/v3/more/profile/v3_categories_page.dart';
-import 'package:cove/v3/more/profile/v3_category_edit_sheets.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
@@ -20,10 +19,9 @@ import '../golden/golden_harness.dart';
 class _Settings extends V3CategorySettingsNotifier {
   @override
   V3CategorySettings build() {
-    setV3CustomCategorySwatches({'books': V3SpendCategory.fuel});
+    setV3CustomCategorySwatches({'books': V3CategorySwatch.fuel});
     return const V3CategorySettings(
-      custom: [V3CustomCategory(name: 'Books', swatch: V3SpendCategory.fuel)],
-      hidden: {'general'},
+      custom: [V3CustomCategory(name: 'Books', swatch: V3CategorySwatch.fuel)],
     );
   }
 }
@@ -34,9 +32,10 @@ class _FakeEditor extends V3CategoryEditor {
   int undos = 0;
 
   static const Map<String, V3CategoryUsage> usages = {
-    'Shopping': V3CategoryUsage(spends: 3, bills: 1, budgetMonths: 2),
+    'Shopping': V3CategoryUsage(spends: 3, bills: 1),
     'Books': V3CategoryUsage(),
-    'General': V3CategoryUsage(spends: 1),
+    'Groceries': V3CategoryUsage(spends: 17),
+    'Eating out': V3CategoryUsage(spends: 15),
   };
 
   @override
@@ -50,8 +49,13 @@ class _FakeEditor extends V3CategoryEditor {
   }
 
   @override
-  Future<V3CategoryUndo?> rename(String label, String to) async {
-    calls.add('rename $label -> $to');
+  Future<V3CategoryUndo> edit(
+    String label, {
+    required String name,
+    required V3CategorySwatch swatch,
+    required double? budget,
+  }) async {
+    calls.add('edit $label -> $name ${swatch.id} $budget');
     return V3CategoryUndo(() async => undos++);
   }
 }
@@ -64,10 +68,10 @@ LocalExpense _spend(String id, String category) => LocalExpense(
   currency: 'INR',
   paidBy: V3SpendFixture.viewerUserId,
   splitRatio: 0.5,
-  expenseDate: DateTime(2026, 10, 10, 12),
+  expenseDate: DateTime(2026, 9, 10, 12),
   category: category,
   isTransfer: false,
-  createdAt: DateTime(2026, 10, 10, 12),
+  createdAt: DateTime(2026, 9, 10, 12),
 );
 
 V3SpendFixture _fixture() {
@@ -83,10 +87,10 @@ V3SpendFixture _fixture() {
     viewerAvatar: base.viewerAvatar,
     partnerAvatar: base.partnerAvatar,
     budgetRows: base.budgetRows,
+    // Shopping: three spends, all in an earlier month.
     expenses: [
       ...base.expenses,
       for (var i = 0; i < 3; i++) _spend('shop$i', 'Shopping'),
-      _spend('gen0', 'General'),
     ],
     subscriptions: base.subscriptions,
   );
@@ -98,6 +102,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     V3CategorySettingsNotifier.resetTestState();
+    V3SwipeRow.closeAll();
   });
 
   final overrides = [
@@ -108,6 +113,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
+    Widget page = const V3CategoriesPage(),
     Size size = const Size(393, 2400),
     double scale = 1.0,
   }) async {
@@ -125,252 +131,335 @@ void main() {
           ),
           child: MaterialApp(
             theme: CoveTheme.lightTheme,
-            home: const V3ToastHost(
-              autoDismiss: false,
-              child: V3CategoriesPage(),
-            ),
+            home: V3ToastHost(autoDismiss: false, child: page),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    // The editor is built lazily; read it once so `editor` is set.
     ProviderScope.containerOf(
-      tester.element(find.byType(V3CategoriesPage)),
+      tester.element(find.byType(V3ToastHost).first),
     ).read(v3CategoryEditorProvider);
   }
 
-  Future<void> openActions(WidgetTester tester, String label) async {
-    final edit = find.byKey(V3CategoriesPage.editKey(label));
-    await tester.ensureVisible(edit);
-    await tester.tap(edit);
+  Future<void> swipe(WidgetTester tester, String name) async {
+    await tester.drag(
+      find.byKey(V3SwipeRow.frontKey(name)),
+      const Offset(-150, 0),
+    );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the eight show no actions; the others (hidden too) do', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await withClock(Clock.fixed(_fixture().now), () => pump(tester));
-    for (final c in V3SpendCategory.chipOrder) {
-      expect(find.byKey(V3CategoriesPage.editKey(c.label)), findsNothing);
+  Finder edit(String n) => find.byKey(V3SwipeRow.editKey(n));
+  Finder bin(String n) => find.byKey(V3SwipeRow.deleteKey(n));
+
+  group('the swipe', () {
+    testWidgets('opens, narrows by 104, shows the two labelled buttons', (
+      tester,
+    ) async {
+      await pump(tester);
+      final front = find.byKey(V3SwipeRow.frontKey('Eating out'));
+      final before = tester.getSize(front).width;
+      final row = tester.getSize(
+        find.byKey(V3CategoriesPage.rowKey('Eating out')),
+      );
+      expect(edit('Eating out'), findsNothing);
+
+      await swipe(tester, 'Eating out');
+      expect(tester.getSize(front).width, before - V3SwipeRow.actionsWidth);
+      // The row (and its hairline) stays full width.
       expect(
-        find.bySemanticsLabel(RegExp('Rename ${c.label}|Remove ${c.label}')),
+        tester.getSize(find.byKey(V3CategoriesPage.rowKey('Eating out'))).width,
+        row.width,
+      );
+      expect(edit('Eating out'), findsOneWidget);
+      expect(bin('Eating out'), findsOneWidget);
+      expect(find.bySemanticsLabel('Edit Eating out'), findsWidgets);
+      expect(find.bySemanticsLabel('Delete Eating out'), findsWidgets);
+      // Round 40 circles, 12 apart, centred on the row.
+      final e = tester.getRect(
+        find
+            .descendant(
+              of: edit('Eating out'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final d = tester.getRect(
+        find
+            .descendant(of: bin('Eating out'), matching: find.byType(Container))
+            .first,
+      );
+      expect(e.size, const Size(40, 40));
+      expect(d.left - e.right, 12);
+      final r = tester.getRect(
+        find.byKey(V3CategoriesPage.rowKey('Eating out')),
+      );
+      expect(d.right, r.right);
+      // The name stays where it was.
+      expect(find.text('Eating out'), findsOneWidget);
+    });
+
+    testWidgets('a short drag springs back; a tap elsewhere closes it', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.drag(
+        find.byKey(V3SwipeRow.frontKey('Home')),
+        const Offset(-40, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(edit('Home'), findsNothing);
+
+      await swipe(tester, 'Home');
+      expect(edit('Home'), findsOneWidget);
+      await tester.tap(find.text('Categories').first);
+      await tester.pumpAndSettle();
+      expect(edit('Home'), findsNothing);
+
+      // A tap on the open row only closes it (no sheet).
+      await swipe(tester, 'Home');
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(edit('Home'), findsNothing);
+      expect(find.byType(V3ItemSheet), findsNothing);
+    });
+
+    testWidgets('one row open at a time', (tester) async {
+      await pump(tester);
+      await swipe(tester, 'Groceries');
+      expect(edit('Groceries'), findsOneWidget);
+      await swipe(tester, 'Home');
+      expect(edit('Home'), findsOneWidget);
+      expect(edit('Groceries'), findsNothing);
+    });
+
+    testWidgets('a screen reader gets Edit and Delete as row actions', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      final node = tester.getSemantics(
+        find.descendant(
+          of: find.byKey(V3CategoriesPage.rowKey('Pets')),
+          matching: find.byType(V3CategoryListRow),
+        ),
+      );
+      final labels = [
+        for (final id
+            in node.getSemanticsData().customSemanticsActionIds ?? <int>[])
+          CustomSemanticsAction.getAction(id)!.label,
+      ];
+      expect(labels, containsAll(['Edit Pets', 'Delete Pets']));
+      handle.dispose();
+    });
+
+    testWidgets('the same swipe on the Spends Categories tab', (tester) async {
+      await pump(
+        tester,
+        page: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: V3SpendsCategoriesTab(onTapCategory: (_) {}),
+          ),
+        ),
+      );
+      expect(find.byKey(V3SpendsCategoriesTab.swipeHintKey), findsOneWidget);
+      await swipe(tester, 'Groceries');
+      expect(edit('Groceries'), findsOneWidget);
+      expect(bin('Groceries'), findsOneWidget);
+      await tester.tap(edit('Groceries'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3CategoryForm.formKey), findsOneWidget);
+    });
+
+    testWidgets('at 200% on 320 x 568 the name stays and both buttons '
+        'are on screen', (tester) async {
+      await pump(tester, size: const Size(320, 568), scale: 2.0);
+      await tester.scrollUntilVisible(
+        find.byKey(V3SwipeRow.frontKey('Eating out')),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await swipe(tester, 'Eating out');
+      final name = tester.getRect(find.text('Eating out'));
+      expect(name.left, greaterThanOrEqualTo(0));
+      expect(name.right, lessThanOrEqualTo(320 - 20 - V3SwipeRow.actionsWidth));
+      for (final b in [edit('Eating out'), bin('Eating out')]) {
+        final r = tester.getRect(b);
+        expect(r.right, lessThanOrEqualTo(320));
+        expect(r.left, greaterThanOrEqualTo(0));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Edit category', () {
+    testWidgets('a tap opens the category view from Profile; its pencil '
+        'opens the form', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3SpendCategorySheet.pageKey), findsOneWidget);
+      await tester.tap(find.byKey(V3ItemSheet.editKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3CategoryForm.formKey), findsOneWidget);
+      expect(find.text('Edit category'), findsOneWidget);
+    });
+
+    testWidgets('the swipe pencil opens the form filled in; Save sends '
+        'the name, colour and budget', (tester) async {
+      await pump(tester);
+      await swipe(tester, 'Eating out');
+      await tester.tap(edit('Eating out'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3CategoryForm.formKey), findsOneWidget);
+      expect(find.text(V3CategoryCopy.editLine), findsOneWidget);
+      final name = tester.widget<TextField>(find.byKey(V3CategoryForm.nameKey));
+      expect(name.controller!.text, 'Eating out');
+      final budget = tester.widget<TextField>(
+        find.byKey(V3CategoryForm.budgetKey),
+      );
+      expect(budget.controller!.text, isNotEmpty);
+      expect(find.text(V3CategoryCopy.delete), findsOneWidget);
+      expect(
+        find.byKey(V3CategoryForm.swatchKey(V3CategorySwatch.slate)),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byKey(V3CategoryForm.nameKey), 'Dining');
+      await tester.tap(
+        find.byKey(V3CategoryForm.swatchKey(V3CategorySwatch.slate)),
+      );
+      await tester.enterText(find.byKey(V3CategoryForm.budgetKey), '4500');
+      await tester.pump();
+      await tester.tap(find.byKey(V3ItemSheet.saveKey));
+      await tester.pumpAndSettle();
+      expect(editor.calls, ['edit Eating out -> Dining slate 4500.0']);
+      // Opened from the swipe: Save closes the sheet.
+      expect(find.byType(V3ItemSheet), findsNothing);
+      expect(find.text(V3CategoryCopy.saved), findsOneWidget);
+    });
+
+    testWidgets('a name another category has is refused', (tester) async {
+      await pump(tester);
+      await swipe(tester, 'Books');
+      await tester.tap(edit('Books'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(V3CategoryForm.nameKey), 'groceries');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3ItemSheet.saveKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3CategoryForm.takenKey), findsOneWidget);
+      expect(editor.calls, isEmpty);
+    });
+
+    testWidgets('+ adds a category with the same form', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(V3CategoriesPage.addKey));
+      await tester.pumpAndSettle();
+      expect(find.text(V3CategoryCopy.newTitle), findsOneWidget);
+      expect(find.text(V3CategoryCopy.delete), findsNothing);
+      await tester.enterText(find.byKey(V3CategoryForm.nameKey), 'Plants');
+      await tester.pump();
+      await tester.tap(find.byKey(V3CategoryForm.addKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3CategoriesPage.rowKey('Plants')), findsOneWidget);
+      expect(find.text('Plants added'), findsOneWidget);
+    });
+  });
+
+  group('Delete', () {
+    testWidgets('with spends: asks where they move, moves them, Undo puts '
+        'both back', (tester) async {
+      await pump(tester);
+      await swipe(tester, 'Eating out');
+      await tester.tap(bin('Eating out'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DeleteCategoryPopup.popupKey), findsOneWidget);
+      expect(find.text('DELETE THIS CATEGORY?'), findsOneWidget);
+      final line = tester.widget<V3InlineMonoText>(
+        find.byKey(V3DeleteCategoryPopup.lineKey),
+      );
+      expect(
+        line.text,
+        matches(
+          RegExp(r'^\d+ spends in \w+ are in Eating out\. Move them to:$'),
+        ),
+      );
+      // Every other category is a choice; the first is picked.
+      expect(
+        find.byKey(V3DeleteCategoryPopup.toKey('Eating out')),
         findsNothing,
       );
-    }
-    for (final l in ['Shopping', 'Books', 'General']) {
-      expect(find.byKey(V3CategoriesPage.editKey(l)), findsOneWidget);
-      expect(find.bySemanticsLabel('Rename or remove $l'), findsOneWidget);
-    }
-    // Named screen-reader actions on the row.
-    final node = tester.getSemantics(
-      find.byKey(V3CategoriesPage.rowKey('Books')),
-    );
-    final actions = [
-      for (final id in node.getSemanticsData().customSemanticsActionIds ?? [])
-        CustomSemanticsAction.getAction(id)!.label,
-    ];
-    expect(actions, ['Rename Books', 'Remove Books']);
-    final eight = tester.getSemantics(
-      find.byKey(V3CategoriesPage.rowKey('Groceries')),
-    );
-    expect(eight.getSemanticsData().customSemanticsActionIds ?? [], isEmpty);
-    handle.dispose();
-  });
-
-  testWidgets('rename: empty refused, a clash refused (case and spaces), '
-      'then saved with a toast and Undo', (tester) async {
-    await withClock(Clock.fixed(_fixture().now), () async {
-      await pump(tester);
-      await openActions(tester, 'Books');
-      expect(find.byKey(V3CategoryActionsSheet.sheetKey), findsOneWidget);
-      await tester.tap(find.byKey(V3CategoryActionsSheet.renameKey));
+      await tester.tap(find.byKey(V3DeleteCategoryPopup.toKey('Home')));
+      await tester.pump();
+      await tester.tap(find.byKey(V3DeleteCategoryPopup.yesKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsOneWidget);
-      expect(find.text('Books'), findsWidgets);
-
-      final field = find.byKey(V3RenameCategorySheet.nameKey);
-      await tester.enterText(field, '   ');
-      await tester.pumpAndSettle();
-      final save = tester.widget<V3Button>(
-        find.byKey(V3RenameCategorySheet.saveKey),
-      );
-      expect(save.onPressed, isNull);
-
-      await tester.enterText(field, ' eating  OUT ');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3RenameCategorySheet.saveKey));
-      await tester.pumpAndSettle();
-      expect(find.text('That category already exists'), findsOneWidget);
-
-      await tester.enterText(field, 'shop ping');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3RenameCategorySheet.saveKey));
-      await tester.pumpAndSettle();
-      expect(find.text('That category already exists'), findsOneWidget);
-      expect(editor.calls, isEmpty);
-
-      await tester.enterText(field, '  Novels ');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3RenameCategorySheet.saveKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsNothing);
-      expect(editor.calls, ['rename Books -> Novels']);
-      expect(find.text('Renamed to Novels'), findsOneWidget);
+      expect(editor.calls, ['remove Eating out -> Home']);
+      expect(find.text('Eating out deleted. 15 moved to Home'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(editor.undos, 1);
     });
-  });
 
-  testWidgets('rename asks "Discard this?" once touched (V3.14a)', (
-    tester,
-  ) async {
-    await withClock(Clock.fixed(_fixture().now), () async {
+    testWidgets('spends only in other months: the older line, still a move', (
+      tester,
+    ) async {
       await pump(tester);
-      // Untouched: the dim closes it silently.
-      await openActions(tester, 'Books');
-      await tester.tap(find.byKey(V3CategoryActionsSheet.renameKey));
+      await swipe(tester, 'Shopping');
+      await tester.tap(bin('Shopping'));
       await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(4, 4));
+      expect(
+        find.text('Shopping has 3 spends and 1 bill. Move them to:'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(V3DeleteCategoryPopup.yesKey));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
-      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsNothing);
-
-      // A tap in the field, then the dim: asks.
-      await openActions(tester, 'Books');
-      await tester.tap(find.byKey(V3CategoryActionsSheet.renameKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3RenameCategorySheet.nameKey));
-      await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(4, 4));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
-      await tester.tap(find.byKey(V3DiscardPopup.keepButtonKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsOneWidget);
-      await tester.tapAt(const Offset(4, 4));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3RenameCategorySheet.sheetKey), findsNothing);
-      expect(editor.calls, isEmpty);
+      expect(editor.calls.single, startsWith('remove Shopping -> '));
+      expect(editor.calls.single, isNot(endsWith('null')));
     });
-  });
 
-  testWidgets('remove with no records: at once, toast with Undo', (
-    tester,
-  ) async {
-    await withClock(Clock.fixed(_fixture().now), () async {
+    testWidgets('with none: the plain confirm', (tester) async {
       await pump(tester);
-      await openActions(tester, 'Books');
-      await tester.tap(find.byKey(V3CategoryActionsSheet.removeKey));
+      await swipe(tester, 'Books');
+      await tester.tap(bin('Books'));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3MoveCategorySheet.sheetKey), findsNothing);
+      expect(find.textContaining('uses it.'), findsOneWidget);
+      expect(find.byType(V3Chip), findsNothing);
+      await tester.tap(find.byKey(V3DeleteCategoryPopup.yesKey));
+      await tester.pumpAndSettle();
       expect(editor.calls, ['remove Books -> null']);
-      expect(find.text('Books removed'), findsOneWidget);
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(editor.undos, 1);
+      expect(find.text('Books deleted'), findsOneWidget);
     });
-  });
 
-  testWidgets('remove with records: Where should these go?, Cancel keeps '
-      'it, a choice moves and removes with one Undo', (tester) async {
-    await withClock(Clock.fixed(_fixture().now), () async {
+    testWidgets('Keep it changes nothing', (tester) async {
       await pump(tester);
-      await openActions(tester, 'Shopping');
-      await tester.tap(find.byKey(V3CategoryActionsSheet.removeKey));
+      await swipe(tester, 'Books');
+      await tester.tap(bin('Books'));
       await tester.pumpAndSettle();
-      expect(find.text('Where should these go?'), findsOneWidget);
-      // V3.14a: a centred pop-up, not a bottom sheet.
-      expect(find.byType(V3Popup), findsOneWidget);
-      expect(find.byType(V3Sheet), findsNothing);
-      expect(find.text('Shopping has 3 spends and 1 bill.'), findsOneWidget);
-      expect(find.text('Its budget goes with it.'), findsOneWidget);
-      // Never the one being removed; the other categories are offered.
-      expect(find.byKey(V3MoveCategorySheet.chipKey('Shopping')), findsNothing);
-      expect(find.byKey(V3MoveCategorySheet.chipKey('Gifts')), findsOneWidget);
-      expect(find.byKey(V3MoveCategorySheet.chipKey('Books')), findsOneWidget);
-      final move = find.byKey(V3MoveCategorySheet.moveKey);
-      expect(tester.widget<V3Button>(move).onPressed, isNull);
-
-      await tester.tap(find.byKey(V3MoveCategorySheet.cancelKey));
+      await tester.tap(find.byKey(V3DeleteCategoryPopup.noKey));
       await tester.pumpAndSettle();
       expect(editor.calls, isEmpty);
-      expect(find.text('Shopping removed'), findsNothing);
-
-      await openActions(tester, 'Shopping');
-      await tester.tap(find.byKey(V3CategoryActionsSheet.removeKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3MoveCategorySheet.chipKey('Gifts')));
-      await tester.pumpAndSettle();
-      await tester.tap(move);
-      await tester.pumpAndSettle();
-      expect(editor.calls, ['remove Shopping -> Gifts']);
-      expect(find.text('Shopping removed'), findsOneWidget);
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(editor.undos, 1);
     });
-  });
 
-  testWidgets('the screen reader actions run Rename and Remove', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await withClock(Clock.fixed(_fixture().now), () async {
+    testWidgets('the original eight can be deleted, from the swipe and from '
+        'Edit', (tester) async {
       await pump(tester);
-      final row = find.byKey(V3CategoriesPage.rowKey('General'));
-      final node = tester.getSemantics(row);
-      final ids = node.getSemanticsData().customSemanticsActionIds!;
-      final remove = ids.firstWhere(
-        (id) => CustomSemanticsAction.getAction(id)!.label == 'Remove General',
-      );
-      node.owner!.performAction(node.id, SemanticsAction.customAction, remove);
+      for (final c in V3SpendCategory.chipOrder) {
+        expect(find.byKey(V3SwipeRow.frontKey(c.label)), findsOneWidget);
+      }
+      await swipe(tester, 'Groceries');
+      expect(bin('Groceries'), findsOneWidget);
+      await tester.tap(edit('Groceries'));
       await tester.pumpAndSettle();
-      expect(find.byKey(V3MoveCategorySheet.sheetKey), findsOneWidget);
-      expect(find.text('General has 1 spend.'), findsOneWidget);
-      await tester.tap(find.byKey(V3MoveCategorySheet.cancelKey));
+      await tester.ensureVisible(find.byKey(V3CategoryForm.deleteKey));
+      await tester.tap(find.byKey(V3CategoryForm.deleteKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3DeleteCategoryPopup.yesKey));
+      await tester.pumpAndSettle();
+      expect(editor.calls.single, startsWith('remove Groceries -> '));
+      expect(find.byType(V3ItemSheet), findsNothing);
     });
-    handle.dispose();
   });
-
-  for (final (size, scale) in [
-    (const Size(393, 852), 1.0),
-    (const Size(320, 568), 2.0),
-  ]) {
-    testWidgets('sheets at ${size.width.toInt()} wide, ${scale}x: nothing '
-        'clipped, buttons reachable, 44 by 44', (tester) async {
-      await withClock(Clock.fixed(_fixture().now), () async {
-        await pump(tester, size: size, scale: scale);
-        await openActions(tester, 'Shopping');
-        expect(tester.takeException(), isNull);
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await tester.tap(find.byKey(V3CategoryActionsSheet.removeKey));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        await tester.ensureVisible(find.byKey(V3MoveCategorySheet.moveKey));
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(V3MoveCategorySheet.moveKey).hitTestable(),
-          findsOneWidget,
-        );
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await tester.tap(find.byKey(V3MoveCategorySheet.cancelKey));
-        await tester.pumpAndSettle();
-        await openActions(tester, 'Books');
-        await tester.tap(find.byKey(V3CategoryActionsSheet.renameKey));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        await tester.ensureVisible(find.byKey(V3RenameCategorySheet.saveKey));
-        expect(
-          find.byKey(V3RenameCategorySheet.saveKey).hitTestable(),
-          findsOneWidget,
-        );
-      });
-    });
-  }
 }

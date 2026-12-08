@@ -46,13 +46,9 @@ const Map<String, List<String>> _order = {
   'v3_photo_viewer': ['Close', 'Car insurance', 'Page 1 of 3', V3PhotoViewerPage.photoLabel],
   'v3_paper_photo_pages': ['Edit Car insurance', 'Close', 'Car insurance', 'Photos · 3 pages, page 1 of 3. Tap to open', 'Renews'],
   'v3_paper_pdf_preview': ['Edit Car insurance', 'Close', 'Car insurance', 'Policy PDF, 3 pages', 'Renews'],
-  'v3_categories_page': [
-    'Back', 'Categories', 'Built in', 'Groceries, 13 spends, shown', 'Pets, 6 spends · Hidden, hidden', 'Others',
-    'Shopping, No spends, shown', 'Move Shopping up', 'Move Shopping down', 'Rename or remove Shopping',
-    'Books, No spends, shown', 'Add a category',
-  ],
-  'v3_category_rename_sheet': ['Close sheet', 'Rename category', 'Category name', 'Save'],
-  'v3_category_move_sheet': ['Where should these go?', 'Shopping has 3 spends and 1 bill.', 'MOVE TO', 'Groceries', 'Move and remove', 'Cancel'],
+  'v3_categories_page': ['Back', 'Categories', 'New category', 'Yours', 'Groceries', 'Swipe a category left to edit or delete it.'],
+  'v3_category_new_form': ['New category', 'Category name', 'Add category'],
+  'v3_category_delete_popup': ['DELETE THIS CATEGORY?', 'Shopping', 'Shopping has 3 spends and 1 bill. Move them to:', 'Groceries', 'Delete', 'Keep it'],
   'v3h_invite_link': [
     'Back', 'HOME', 'Bring Ancy in', 'Cove works best', 'QR code to join', 'Invite link ready',
     'Ancy scans this', 'Share the link', 'Copy link', 'The link works for 7 days, and only once.',
@@ -277,11 +273,11 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('a hidden category says hidden, a shown one says shown', (tester) async {
+    testWidgets('a hidden category says hidden in words (V3.14g: no switch)', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, _surface('v3_categories_page'));
-      expect(find.bySemanticsLabel(RegExp(r'^Pets, .*hidden$')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'^Groceries, .*shown$')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Pets, .*Hidden$')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Groceries, .*Hidden$')), findsNothing);
       // The page under the dots is written out, the dots stay silent.
       handle.dispose();
     });

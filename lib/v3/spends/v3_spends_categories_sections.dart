@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -16,6 +18,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import 'v3_category_form.dart';
 import 'v3_spends_all_tab.dart';
 
 /// Body of the `Categories` sub-tab on the v3 Spends page (`V3.2g` item 1;
@@ -38,6 +41,8 @@ class V3SpendsCategoriesTab extends ConsumerWidget {
 
   static ValueKey<String> rowKey(String label) =>
       ValueKey<String>('v3_spends_category_row_$label');
+  static const ValueKey<String> swipeHintKey =
+      ValueKey<String>('v3_spends_categories_swipe_hint');
 
   final ValueChanged<CategorySpendRow>? onTapCategory;
 
@@ -60,6 +65,7 @@ class V3SpendsCategoriesTab extends ConsumerWidget {
       );
     }
 
+    final canDelete = V3CategoryEdit.canDelete(ref);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -68,15 +74,33 @@ class V3SpendsCategoriesTab extends ConsumerWidget {
           rows: rows,
         ),
         const SizedBox(height: V3Space.sm),
+        // V3.14g (changes 34, 47): the same swipe as Profile › Categories.
         for (var i = 0; i < rows.length; i++)
-          V3CategorySpendRowTile(
-            key: rowKey(rows[i].label),
-            row: rows[i],
+          V3SwipeRow(
+            name: rows[i].label,
             showSeparator: i < rows.length - 1,
-            onTap: onTapCategory == null
-                ? null
-                : () => onTapCategory!(rows[i]),
+            onEdit: () =>
+                unawaited(V3CategoryEdit.openEdit(context, rows[i].label)),
+            onDelete: canDelete
+                ? () =>
+                      unawaited(V3CategoryEdit.delete(context, rows[i].label))
+                : null,
+            builder: (context, actions) => V3CategorySpendRowTile(
+              key: rowKey(rows[i].label),
+              semanticActions: actions,
+              row: rows[i],
+              showSeparator: false,
+              onTap: onTapCategory == null
+                  ? null
+                  : () => onTapCategory!(rows[i]),
+            ),
           ),
+        const SizedBox(height: V3Space.md),
+        Text(
+          V3CategoryCopy.swipeHint,
+          key: swipeHintKey,
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
       ],
     );
   }
@@ -160,9 +184,13 @@ class V3CategorySpendRowTile extends StatelessWidget {
   final bool showSeparator;
   final VoidCallback? onTap;
 
+  /// The swipe's Edit and Delete, for a screen reader (V3.14g).
+  final Map<CustomSemanticsAction, VoidCallback>? semanticActions;
+
   const V3CategorySpendRowTile({
     super.key,
     required this.row,
+    this.semanticActions,
     this.showSeparator = true,
     this.onTap,
   });
@@ -344,6 +372,7 @@ class V3CategorySpendRowTile extends StatelessWidget {
     if (onTap == null) {
       return Semantics(
         container: true,
+        customSemanticsActions: semanticActions,
         label: _composeSemanticLabel(),
         child: content,
       );
@@ -354,6 +383,7 @@ class V3CategorySpendRowTile extends StatelessWidget {
       button: true,
       enabled: true,
       onTap: onTap,
+      customSemanticsActions: semanticActions,
       label: _composeSemanticLabel(),
       excludeSemantics: true,
       child: Material(

@@ -31,6 +31,13 @@ class V3SettingsPageShell extends ConsumerStatefulWidget {
   final Key pageKey;
   final String title;
   final String? line;
+
+  /// A sub-line with mono numbers, used instead of [line] ([lineChild]'s
+  /// words go in [line] for the long sub-line rule).
+  final Widget? lineChild;
+
+  /// The header's right-hand button (Categories' +).
+  final Widget? trailing;
   final List<Widget> children;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
@@ -39,12 +46,15 @@ class V3SettingsPageShell extends ConsumerStatefulWidget {
     required this.pageKey,
     required this.title,
     this.line,
+    this.lineChild,
+    this.trailing,
     required this.children,
     this.onSelectNavPlace,
   });
 
   @override
-  ConsumerState<V3SettingsPageShell> createState() => _V3SettingsPageShellState();
+  ConsumerState<V3SettingsPageShell> createState() =>
+      _V3SettingsPageShellState();
 }
 
 class _V3SettingsPageShellState extends ConsumerState<V3SettingsPageShell> {
@@ -72,8 +82,11 @@ class _V3SettingsPageShellState extends ConsumerState<V3SettingsPageShell> {
       child: V3PageHeader(
         title: widget.title,
         onBack: () => Navigator.of(context).maybePop(),
-        subtitle: widget.line,
+        subtitle: widget.lineChild == null ? widget.line : null,
+        subtitleChild: widget.lineChild,
+        subtitlePlain: widget.lineChild == null ? null : widget.line,
         subtitleStyle: V3Text.secondary,
+        trailing: widget.trailing,
       ),
     );
     return V3Scaffold(
@@ -415,7 +428,9 @@ class V3NotificationsPage extends ConsumerWidget {
 class V3BackupPage extends ConsumerWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_backup_page');
   static const ValueKey<String> driveKey = ValueKey('v3_backup_drive');
-  static const ValueKey<String> passphraseKey = ValueKey('v3_backup_passphrase');
+  static const ValueKey<String> passphraseKey = ValueKey(
+    'v3_backup_passphrase',
+  );
   static const ValueKey<String> lastKey = ValueKey('v3_backup_last');
   static const ValueKey<String> windowKey = ValueKey('v3_backup_window');
   static const ValueKey<String> restoreKey = ValueKey('v3_backup_restore');
@@ -482,7 +497,9 @@ class V3BackupPage extends ConsumerWidget {
           onTap: busy
               ? null
               : () => unawaited(
-                  state.isConnected ? notifier.disconnect() : notifier.connect(),
+                  state.isConnected
+                      ? notifier.disconnect()
+                      : notifier.connect(),
                 ),
         ),
         V3Row(

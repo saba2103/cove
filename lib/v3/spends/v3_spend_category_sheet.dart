@@ -16,6 +16,7 @@ import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_budget_setup_sheet.dart';
+import 'v3_category_form.dart';
 import 'v3_spend_sheet.dart';
 
 /// A spend category as a tall item sheet (V3.14c; Figma `692:16264` "Cove ·
@@ -27,7 +28,7 @@ import 'v3_spend_sheet.dart';
 /// - Title, `<n> spends`, the `SPENT IN <MONTH>` card with its budget bar and
 ///   caption, the vs-last-month card, then the spends by person.
 /// - A spend opens in place, with `‹ <Category>` to come back.
-/// - No pencil yet: Edit category arrives with V3.14g.
+/// - The pencil turns it into Edit category (V3.14g, [V3CategoryForm]).
 abstract final class V3SpendCategorySheet {
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_spend_category_detail_page');
@@ -57,6 +58,12 @@ abstract final class V3SpendCategorySheet {
         id: 'category:$categoryLabel:${monthOverride ?? ''}',
         name: categoryLabel,
         tall: true,
+        editTitle: V3CategoryCopy.editTitle,
+        edit: (_, form) => V3CategoryForm(
+          key: ValueKey<String>('v3_category_edit_$categoryLabel'),
+          label: categoryLabel,
+          form: form,
+        ),
         view: (_) => V3SpendCategoryView(
           categoryLabel: categoryLabel,
           monthOverride: monthOverride,
