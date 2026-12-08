@@ -883,7 +883,7 @@ class _FreeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final free = data.free;
-    final together = data.who == V3CalendarWho.both;
+    final together = data.who == V3CalendarWho.together;
     final secondary = V3Text.secondary.copyWith(color: V3Colors.graphite);
     final label = data.isToday
         ? 'Rest of today'

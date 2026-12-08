@@ -26,7 +26,7 @@ final DateTime _today = DateTime.utc(2026, 10, 21);
 Finder _text(String s) => find.textContaining(s, findRichText: true);
 
 V3CalendarWeekData _week({
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
   DateTime? day,
   V3CalendarInputs? inputs,
   DateTime? now,
@@ -39,7 +39,7 @@ V3CalendarWeekData _week({
 );
 
 V3CalendarMonthData _month({
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
   int year = 2026,
   int month = 10,
   V3CalendarInputs? inputs,
@@ -84,13 +84,13 @@ V3TimeSources _busy(int n, {int days = 31, int from = 1}) => timeSourcesWith(
 Future<void> _pump(
   WidgetTester tester,
   Widget page, {
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
   AsyncValue<V3TimeSources>? sources,
   List<V3CalendarBill>? bills,
   double textScale = 1,
   Size size = const Size(411, 2600),
 }) async {
-  SharedPreferences.setMockInitialValues(calendarPrefs(who: who));
+  SharedPreferences.setMockInitialValues(calendarPrefs());
   tester.view
     ..physicalSize = size * 2
     ..devicePixelRatio = 2;
@@ -98,7 +98,11 @@ Future<void> _pump(
   await withClock(Clock.fixed(_now), () async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: calendarDayOverrides(sources: sources, bills: bills),
+        overrides: calendarDayOverrides(
+          sources: sources,
+          bills: bills,
+          who: who,
+        ),
         child: MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(
@@ -639,7 +643,7 @@ void main() {
         year: 2026,
         month: 10,
         today: _today,
-        who: V3CalendarWho.both,
+        who: V3CalendarWho.together,
       );
       expect(m.planCount, greaterThanOrEqualTo(150));
       await _pump(

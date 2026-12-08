@@ -9,7 +9,6 @@ import 'package:cove/v3/home/v3_home_time.dart';
 import 'package:cove/v3/home/widgets/big_days_widget.dart';
 import 'package:cove/v3/home/widgets/habit_widget.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
-import 'package:cove/v3/time/calendar/calendar_day_data.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_week_page.dart';
 import 'package:cove/v3/time/habits/v3_habit_sheets.dart';
 import 'package:cove/v3/time/sheets/v3_plan_sheet.dart';
@@ -163,7 +162,7 @@ void main() {
     for (final (name, offset) in [('last', -7), ('next', 7)]) {
       testWidgets('Week · $name week golden at 393', (tester) async {
         SharedPreferences.setMockInitialValues(
-          calendarPrefs(who: V3CalendarWho.both),
+          calendarPrefs(),
         );
         await v3ScreenGoldenMatrix(
           tester,
@@ -182,7 +181,7 @@ void main() {
 
     testWidgets('Week at 320 golden', (tester) async {
       SharedPreferences.setMockInitialValues(
-        calendarPrefs(who: V3CalendarWho.both),
+        calendarPrefs(),
       );
       await v3ScreenGoldenMatrix(
         tester,

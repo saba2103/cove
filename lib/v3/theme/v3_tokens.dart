@@ -236,6 +236,18 @@ abstract final class V3Size {
   static const double monthMenuRowHeight = 56.0;
   /// Rows the month drop-down shows before its list scrolls (V3.13d PROPOSED 1).
   static const double monthMenuMaxRows = 6.0;
+  /// The view switch pill: photo(s) and an arrow (change 16, 692:13562; prototype .vw-pill).
+  static const double viewPillHeight = 40.0;
+  /// A row of the view switch menu (change 25, 692:13784; prototype .vw-row).
+  static const double viewMenuRowHeight = 48.0;
+  /// The check on the picked row of the view switch menu (change 25; prototype i2('check', 18)).
+  static const double viewMenuCheck = 18.0;
+  /// The down arrow on the view switch pill (change 16; prototype i2('down', 14)).
+  static const double viewPillArrow = 14.0;
+  /// A person's photo on a Habits Together row (change 36, 692:41137; prototype .hb-chk).
+  static const double avatarHabitCheck = 22.0;
+  /// The green check on a Habits Together photo (change 36; prototype .hb-chk i).
+  static const double habitCheckBadge = 14.0;
   /// Calendar Who menu card width (486:28780).
   static const double whoMenuWidth = 220.0;
   /// Leading swatch in the Calendar Schedule chips (486:26559).
@@ -448,6 +460,8 @@ abstract final class V3Motion {
   static const Duration quick = Duration(milliseconds: 150);
   /// Active black pill indicator glide between V3Nav places (200ms ease).
   static const Duration navIndicator = Duration(milliseconds: 200);
+  /// The view switch menu drops in (change 25, prototype vwIn .18s).
+  static const Duration menu = Duration(milliseconds: 180);
   /// Chart and progress bar eased fill duration (150-250ms window).
   static const Duration chart = Duration(milliseconds: 220);
   /// Pop-up scale-in from 96% and fade-in duration (260ms, change 59, prototype .sw-wrap.pop).

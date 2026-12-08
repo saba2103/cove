@@ -147,7 +147,10 @@ void main() {
         for (final s in _literalsOnLine(line))
           for (final w in _banned)
             if (RegExp('\\b${RegExp.escape(w)}\\b').hasMatch(s.toLowerCase()) &&
-                s != r'$levelWords Every habit kept.')
+                s != r'$levelWords Every habit kept.' &&
+                // V3.15b: the Habits Together cards (692:41137).
+                !(file == 'lib/v3/time/habits/v3_habits_page.dart' &&
+                    s == 'every habit kept'))
               '$file "$w" in "$s"',
     ];
     expect(hits, isEmpty, reason: hits.join('\n'));
@@ -230,6 +233,14 @@ void main() {
 /// Every new Phase 14 string piece, as listed (with its source) in
 /// build/reports/V3.14j_wording.md.
 const _wording = <String>{
+  // V3.15b (Phase 15): the view switch on Routines and Habits, from the
+  // prototype (wave7.js §4) and frames 692:38905, 692:40878, 692:41137.
+  ', with the shared ones',
+  'Both of you ·',
+  'above for the month and',
+  'each streak.',
+  'you do together.',
+  '· read only',
   // From the change log (entries 27, 34, 44, 47, 49, 52, 57, 59, 61, 63, 67)
   // or the prototype (docs/cove-v2-handoff/03-prototype/src).
   ', as it falls',

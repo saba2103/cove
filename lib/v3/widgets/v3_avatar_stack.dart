@@ -14,6 +14,9 @@ enum V3AvatarSize {
   /// `18dp`, the photo on a Home Mood widget face (692:12910, `V3.12i`).
   s18(18),
   s20(V3Size.avatarTiny),
+
+  /// `22dp`, a person's photo on a Habits Together row (change 36).
+  s22(V3Size.avatarHabitCheck),
   s24(V3Size.avatarSmall),
   s28(V3Size.avatar),
   s32(V3Size.avatarMedium),

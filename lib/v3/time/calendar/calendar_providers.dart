@@ -17,6 +17,7 @@ import '../../more/todo_providers.dart' show v3TodoListsProvider;
 import '../fill_the_gaps.dart' show GapTodo;
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
+import '../../view/v3_view.dart';
 import 'calendar_day_data.dart';
 import 'calendar_range_data.dart';
 
@@ -65,27 +66,16 @@ abstract class _PhoneChoice<T> extends Notifier<T> {
   }
 }
 
-/// Who the calendar shows (Both of you, You, Ancy), remembered per person on
-/// this phone. Day, Week and Month read it.
-class V3CalendarWhoNotifier extends _PhoneChoice<V3CalendarWho> {
-  static const String prefsPrefix = 'v3_calendar_who_';
-  @override
-  String get prefix => prefsPrefix;
-  @override
-  V3CalendarWho get fallback => V3CalendarWho.both;
-  @override
-  V3CalendarWho decode(String? raw) => V3CalendarWho.values.firstWhere(
-    (w) => w.name == raw,
-    orElse: () => V3CalendarWho.both,
-  );
-  @override
-  String encode(V3CalendarWho value) => value.name;
-}
+/// The phone key the calendar used to save its Both / You / Ancy choice
+/// under. `V3.15b` (Phase 15 PROPOSED 3): the value is left on disk and no
+/// longer read; every tab opens on Together.
+const String kV3CalendarWhoLegacyPrefsPrefix = 'v3_calendar_who_';
 
-final v3CalendarWhoProvider =
-    NotifierProvider<V3CalendarWhoNotifier, V3CalendarWho>(
-      V3CalendarWhoNotifier.new,
-    );
+/// Who the calendar shows: the Time tab's view ([v3ViewProvider]). Day,
+/// Week and Month read it.
+final v3CalendarWhoProvider = Provider<V3CalendarWho>(
+  (ref) => ref.watch(v3ViewProvider),
+);
 
 /// The Schedule chips, kept on this phone.
 class V3CalendarShowNotifier extends _PhoneChoice<V3CalendarShow> {

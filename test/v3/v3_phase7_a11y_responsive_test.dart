@@ -272,7 +272,7 @@ void main() {
       final labels = _traversal(tester);
       _expectInOrder(labels, [
         _is('Wednesday'),
-        _starts('Showing Both.'),
+        _is('View, Together'),
         _is('Monday 19 Oct. plans that are over'),
         _is('Wednesday 21 Oct, today. plans, selected'),
         _is('Friday 23 Oct. plans and a big day'),
@@ -327,13 +327,12 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('Who menu: the title, then the three choices', (tester) async {
+    testWidgets('View menu: Together, Saba, Ancy (V3.15b)', (tester) async {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_calendar_who_menu'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('SHOW'),
-        _is('Both of you'),
-        _is('You'),
+        _is('Together'),
+        _is('Saba'),
         _is('Ancy'),
       ]);
       h.dispose();
@@ -442,15 +441,14 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('Routines: chips with counts, groups in order, Time bought', (
+    testWidgets('Routines: the view switch, groups in order, Time bought', (
       tester,
     ) async {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_routines_page'), size: tall);
       _expectInOrder(_traversal(tester), [
         _is('Routines'),
-        _is('All, 11'),
-        _is('Yours, 4'),
+        _is('View, Together'),
         _is('Every day'),
         _is('Coffee together. 6:00 AM. Every day · 30 min'),
         _has('Skipped tonight'),

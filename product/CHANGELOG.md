@@ -6,6 +6,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ## [3.1.0-alpha.6] — in progress
 
+### Added
+- **Phase 15 (`V3.15b`): the view switch, Together by default, on Time, Calendar, Routines and Habits (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - One photo pill in the header (left of the +): Together shows both photos, Saba or Ancy one. Tap it and a small menu drops down under it, with no dim: Together, Saba, Ancy by real name, a check and `mist` on the one showing. Tap a row or anywhere else and it closes.
+    - Every tab opens on Together. A pick holds while you move around inside the tab and goes back to Together when you switch tabs. Nothing is saved on the phone or synced.
+    - Calendar Day, Week and Month use it in place of the old Both / You / Ancy pill and its sheet. The old per-phone choice is no longer read.
+    - Routines: the pill replaces the All / Yours / Ancy's / Together chips. A person's view shows their jobs plus the shared ones ("Saba's 7, with the shared ones"). Time bought shows in Together only.
+    - Habits opens on your own view from anywhere, and leaving it puts back the view you had. Ancy's view is hers, read only, with no Add ("Ancy · 4 habits · read only"). Together shows both streak cards, a line on what you do together, and today's habits for both, with a photo per person and a green check when done.
+  - *Under the Hood*:
+    - `lib/v3/view/v3_view.dart`: `V3View { together, viewer, partner }`, `v3ViewProvider` (`V3ViewController.pick` / `tabChanged`), `viewLabel`, `viewSub` ("Saba's share · …"). `AppShell` resets the view when the selected tab changes (deferred past a build).
+    - `lib/v3/view/v3_view_pill.dart`: `V3ViewPill` (takes an optional `view` / `onChanged`, otherwise the tab's view) and `V3ViewMenu`, built on `V3MenuHost` / `V3DropdownRoute` / `V3DropdownCard` (new `duration` parameter, 180 ms `V3Motion.menu`). Keys `V3ViewKeys`.
+    - `lib/v3/commitments/view_share.dart`: the share rule (`viewShare`, `viewTotal`, `V3ShareItem` with `legacySplit` and a `realSplit` hook for V3.15h). The extra paisa of an odd half goes to the home creator, so Saba + Ancy = Together on both phones.
+    - `V3CalendarWho` is now a typedef of `V3View` (`both` renamed `together`), and `v3CalendarWhoProvider` reads `v3ViewProvider`. `V3CalendarWhoNotifier`, `_WhoMenu` and `showV3WhoMenu` are removed; `kV3CalendarWhoLegacyPrefsPrefix` names the old key that is left on disk. `V3CalendarKeys.whoPill` / `whoMenu` / `whoOption` alias the view keys.
+    - `routineInView`, `routinesViewSub`, `computeRoutinesPage(view:)`; `RoutineFilter` chips and `V3RoutinesPage.initialFilter` / `chipKey` / `chipsKey` are removed. `computeHabitsTogether` and the Habits Together body; `V3HabitsPage.initialWho` is a `V3View`.
+    - Tokens: `viewPillHeight` 40, `viewMenuRowHeight` 48, `viewMenuCheck` 18, `viewPillArrow` 14, `avatarHabitCheck` 22 (`V3AvatarSize.s22`), `habitCheckBadge` 14, motion `menu` 180 ms.
+    - Tests: `test/v3/view/v3_view_switch_test.dart`; goldens `test/golden/v3_15b_view_switch_golden_test.dart` (the pill in each view, the open menu, Calendar Day in Ancy's view, Routines in Together, Habits in Together and in Ancy's view, at 393 and 320).
+    - Decision: [`V3_DECISIONS.md`](./V3_DECISIONS.md) (V3.15b).
+
 ### Fixed
 - **Phase 15 (`V3.15a`): who pays reads the same on both phones (`Dec 8, 2026`)**:
   - *Outcome*:

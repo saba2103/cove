@@ -497,7 +497,7 @@ void main() {
           year: 2026,
           month: 10,
           today: today,
-          who: V3CalendarWho.both,
+          who: V3CalendarWho.together,
         );
         s3.stop();
         expect(o, isNotEmpty);

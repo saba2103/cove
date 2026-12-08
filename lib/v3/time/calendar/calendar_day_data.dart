@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../../charts/v3_free_strip.dart' show V3TimeSlotKind, V3FreeStripMark;
+import '../../view/v3_view.dart';
 import '../fill_the_gaps.dart';
 import '../free_together.dart';
 import '../habit_maths.dart';
@@ -58,8 +59,9 @@ String weekdayLong(DateTime day) => _weekdayLong[day.weekday - 1];
 /// `Oct`.
 String monthShort(int month) => _monthShort[month - 1];
 
-/// Who the calendar shows (the Who menu, 486:28780).
-enum V3CalendarWho { both, viewer, partner }
+/// Who the calendar shows: the tab's view (`V3.15b`; was its own Both / You /
+/// Ancy enum, saved on the phone).
+typedef V3CalendarWho = V3View;
 
 /// The Schedule chips (486:26557). Each filter stays on this phone.
 @immutable
@@ -183,7 +185,7 @@ class V3CalendarInputs {
 
   /// The members a who choice covers (null: both of you).
   Set<String>? membersFor(V3CalendarWho who) => switch (who) {
-    V3CalendarWho.both => null,
+    V3CalendarWho.together => null,
     V3CalendarWho.viewer => {people.viewerId},
     V3CalendarWho.partner =>
       people.partnerId == null ? {people.viewerId} : {people.partnerId!},
@@ -682,7 +684,7 @@ V3CalendarDayData computeCalendarDay({
         return people.viewerId;
       case V3CalendarWho.partner:
         return people.partnerId ?? people.viewerId;
-      case V3CalendarWho.both:
+      case V3CalendarWho.together:
         return h.isFor(people.viewerId)
             ? people.viewerId
             : (people.partnerId ?? people.viewerId);
@@ -690,7 +692,7 @@ V3CalendarDayData computeCalendarDay({
   }
 
   bool shownHabit(HabitInput h) => switch (who) {
-    V3CalendarWho.both =>
+    V3CalendarWho.together =>
       h.isFor(people.viewerId) ||
           (people.partnerId != null && h.isFor(people.partnerId!)),
     _ => h.isFor(memberFor(h)),
@@ -764,7 +766,7 @@ V3CalendarDayData computeCalendarDay({
           (s) =>
               civilDate(s.day) == d &&
               switch (who) {
-                V3CalendarWho.both => true,
+                V3CalendarWho.together => true,
                 V3CalendarWho.viewer => s.byViewer,
                 V3CalendarWho.partner => !s.byViewer,
               },
@@ -868,7 +870,7 @@ V3CalendarDayData computeCalendarDay({
     }
 
     String? otherLine;
-    if (who != V3CalendarWho.both && people.partnerId != null) {
+    if (who != V3CalendarWho.together && people.partnerId != null) {
       final otherId = who == V3CalendarWho.viewer
           ? people.partnerId!
           : people.viewerId;

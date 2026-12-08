@@ -112,7 +112,7 @@ class V3AgendaBody extends StatelessWidget {
   /// only when both of you are shown (frame 9 drops it).
   List<V3AvatarPerson>? _people(V3TimeOwner o) => switch (o) {
     V3TimeOwner.both => [viewer, ?partner],
-    _ when who != V3CalendarWho.both => null,
+    _ when who != V3CalendarWho.together => null,
     V3TimeOwner.viewer => [viewer],
     V3TimeOwner.partner => partner == null ? null : [partner!],
     V3TimeOwner.other => null,

@@ -1,4 +1,6 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/view/v3_view.dart';
+import 'package:cove/v3/view/v3_view_pill.dart';
 import 'package:cove/v3/pickers/v3_day_picker.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/db/local_state_store_impl.dart';
@@ -601,10 +603,9 @@ void main() {
         find.text('Jobs at home. One owner each, from noticing to done.'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('All, 11'), findsOneWidget);
-      expect(find.bySemanticsLabel('Yours, 4'), findsOneWidget);
-      expect(find.bySemanticsLabel("Ancy's, 4"), findsOneWidget);
-      expect(find.bySemanticsLabel('Together, 3'), findsOneWidget);
+      // V3.15b: the view switch replaces the chips.
+      expect(find.byKey(V3ViewKeys.pill), findsOneWidget);
+      expect(find.bySemanticsLabel('All, 11'), findsNothing);
       expect(find.text('Every day'), findsOneWidget);
       expect(find.text('Every week'), findsOneWidget);
       expect(find.text('Every month'), findsOneWidget);
@@ -614,32 +615,21 @@ void main() {
       expect(_text("Ancy's tonight"), findsOneWidget);
     });
 
-    testWidgets('a chip filters the rows and hides empty groups', (
+    testWidgets("the view switch shows a person's jobs and the shared ones", (
       tester,
     ) async {
       await _pump(tester, height: 2000);
-      await tester.ensureVisible(
-        find.byKey(V3RoutinesPage.chipKey(RoutineFilter.together)),
-      );
+      await tester.tap(find.byKey(V3ViewKeys.pill));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(V3RoutinesPage.chipKey(RoutineFilter.together)),
-      );
+      await tester.tap(find.byKey(V3ViewKeys.row(V3View.partner)));
       await tester.pumpAndSettle();
+      expect(find.byKey(V3RoutinesPage.rowKey('re_coffee')), findsOneWidget);
       expect(
-        find.byKey(V3RoutinesPage.groupKey(RoutineGroup.day)),
+        find.byKey(V3RoutinesPage.rowKey('re_breakfast')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(V3RoutinesPage.groupKey(RoutineGroup.week)),
-        findsNothing,
-      );
-      expect(
-        find.byKey(V3RoutinesPage.groupKey(RoutineGroup.month)),
-        findsNothing,
-      );
-      expect(find.byKey(V3RoutinesPage.rowKey('re_coffee')), findsOneWidget);
       expect(find.byKey(V3RoutinesPage.rowKey('re_walk')), findsNothing);
+      expect(_text(", with the shared ones"), findsOneWidget);
     });
 
     testWidgets('the + opens New routine', (tester) async {
@@ -656,7 +646,7 @@ void main() {
       await _pump(tester, sources: timeSourcesWith(noRoutines: true));
       expect(find.byKey(V3RoutinesPage.emptyKey), findsOneWidget);
       expect(find.text('Dinner, laundry, the plants.'), findsOneWidget);
-      expect(find.byKey(V3RoutinesPage.chipsKey), findsNothing);
+      expect(find.byKey(V3ViewKeys.pill), findsNothing);
       await tester.tap(find.byKey(V3RoutinesPage.emptyAddKey));
       await tester.pumpAndSettle();
       expect(find.text('What needs doing?'), findsOneWidget);
@@ -668,16 +658,17 @@ void main() {
       expect(find.text('Book the gas cylinder'), findsOneWidget);
     });
 
-    testWidgets('screen reader order: header, chips, groups, rows', (
+    testWidgets('screen reader order: header, view switch, groups, rows', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, height: 2000);
       final labels = [
         'Back',
-        'Add a routine',
+        // The test font is wide: the controls drop under the title.
         'Routines',
-        'All, 11',
+        'View, Together',
+        'Add a routine',
         'Every day',
         'Coffee together. 6:00 AM. Every day · 30 min',
         'Every week',

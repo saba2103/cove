@@ -42,7 +42,7 @@ const Map<String, List<String>> _headers = {
   'v3_income_page': ['Back', 'Income', 'Add income'],
   'v3_spends_page': ['Back', 'Spends', 'Month, October, menu', 'Search spends'],
   'v3_routines_page': ['Back', 'Routines', 'Jobs at home.', 'Add a routine'],
-  'v3_habits_page': ['Back', 'Habits', '4 habits', 'Showing You.', 'Add a habit'],
+  'v3_habits_page': ['Back', 'Habits', '4 habits', 'View, Saba', 'Add a habit'],
   'v3_todo_general': ['Back', 'To-do', '4 open', 'Add a to-do'],
   'v3_mood_page': ['Back', 'Mood', 'Wed 21 Oct', 'Saba and Ancy'],
   'v3_documents_page': ['Back', 'Documents', '17 papers', 'Add a paper'],
@@ -84,8 +84,8 @@ const Map<String, List<String>> _order = {
   'v3_big_days_long_171': ["Big days: Amma and Appa's wedding anniversary dinner, Sun 8 Nov, in 18 days."],
   'v3_delete_link_p13': ['Delete this loan'],
   'v3_waiting_card_p13': ['Waiting for Ancy. It goes on both calendars once Ancy says yes.'],
-  'v3_calendar_week_last': ['12 to 18 Oct', 'Last week', 'Showing Both.', 'Day', 'Week', 'Month', 'Day by day'],
-  'v3_calendar_week_next': ['26 Oct to 1 Nov', 'Next week', 'Showing Both.', 'Day', 'Week', 'Month', 'Day by day'],
+  'v3_calendar_week_last': ['12 to 18 Oct', 'Last week', 'View, Together', 'Day', 'Week', 'Month', 'Day by day'],
+  'v3_calendar_week_next': ['26 Oct to 1 Nov', 'Next week', 'View, Together', 'Day', 'Week', 'Month', 'Day by day'],
 };
 
 Map<String, A11ySurface>? _cache;

@@ -20,7 +20,7 @@ final DateTime _now = V3TimeFixture.now;
 
 Future<void> _pump(
   WidgetTester tester, {
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
   V3CalendarShow show = V3CalendarShow.all,
   DateTime? now,
   DateTime? day,
@@ -33,7 +33,7 @@ Future<void> _pump(
   ValueChanged<DateTime>? onOpenSpends,
   ValueChanged<String>? onOpenHabit,
 }) async {
-  SharedPreferences.setMockInitialValues(calendarPrefs(who: who, show: show));
+  SharedPreferences.setMockInitialValues(calendarPrefs(show: show));
   tester.view
     ..physicalSize = const Size(411, 2600) * 2
     ..devicePixelRatio = 2;
@@ -46,6 +46,7 @@ Future<void> _pump(
           sources: sources,
           writer: writer,
           todos: todos,
+          who: who,
         ),
         child: MaterialApp(
           home: MediaQuery(
@@ -99,7 +100,7 @@ void main() {
         inputs: calendarInputs(),
         day: DateTime.utc(2026, 10, 21),
         now: _now,
-        who: V3CalendarWho.both,
+        who: V3CalendarWho.together,
       );
       expect(d.subtitle, '21 Oct · today');
       expect(d.bigDay!.sentence, "Riya's birthday is on Friday");
@@ -141,7 +142,7 @@ void main() {
         inputs: calendarInputs(),
         day: DateTime.utc(2026, 10, 20),
         now: _now,
-        who: V3CalendarWho.both,
+        who: V3CalendarWho.together,
       );
       expect(d.subtitle, '20 Oct · yesterday');
       expect(d.free.isPast, isTrue);
@@ -155,7 +156,7 @@ void main() {
         inputs: calendarInputs(),
         monday: DateTime.utc(2026, 10, 19),
         today: DateTime.utc(2026, 10, 21),
-        who: V3CalendarWho.both,
+        who: V3CalendarWho.together,
       );
       expect(week[0].isPast, isTrue);
       expect(week[2].isToday, isTrue);
@@ -223,7 +224,7 @@ void main() {
       await _pump(tester);
       expect(find.text('Wednesday'), findsOneWidget);
       expect(find.text('21 Oct · today'), findsOneWidget);
-      expect(find.text('Both'), findsOneWidget);
+      expect(find.bySemanticsLabel('View, Together'), findsOneWidget);
       expect(_text("Riya's birthday is on Friday"), findsOneWidget);
       expect(_text('Cook at home, 0 of 5 this week'), findsOneWidget);
       expect(_text('₹5,631 spent today'), findsOneWidget);
@@ -235,15 +236,15 @@ void main() {
       expect(_text('2 quick things'), findsOneWidget);
     });
 
-    testWidgets('You: the who menu switches the page and is remembered', (
+    testWidgets('Saba: the view menu switches the page, not saved (V3.15b)', (
       tester,
     ) async {
       await _pump(tester);
       await tester.tap(find.byKey(V3CalendarDayPage.whoPillKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3CalendarDayPage.whoMenuKey), findsOneWidget);
-      expect(find.text('SHOW'), findsOneWidget);
-      expect(find.text('Both of you'), findsOneWidget);
+      expect(find.text('SHOW'), findsNothing);
+      expect(find.text('Together'), findsOneWidget);
       await tester.tap(
         find.byKey(V3CalendarDayPage.whoOptionKey(V3CalendarWho.viewer)),
       );
@@ -253,10 +254,7 @@ void main() {
       expect(_text('free, in '), findsOneWidget);
       expect(find.byKey(V3CalendarDayPage.otherFreeKey), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getString('v3_calendar_who_${V3TimeFixture.youId}'),
-        'viewer',
-      );
+      expect(prefs.getString('v3_calendar_who_${V3TimeFixture.youId}'), isNull);
     });
 
     testWidgets('each chip filters the schedule and stays on this phone', (
@@ -470,7 +468,7 @@ void main() {
           inputs: calendarInputs(todos: todos),
           day: DateTime.utc(2026, 10, 21),
           now: _now,
-          who: V3CalendarWho.both,
+          who: V3CalendarWho.together,
         ).gaps)
           g.job.id,
       ];

@@ -10,6 +10,9 @@ import '../../bills/v3_bill_item_sheet.dart' show V3BillItem;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_day_one.dart';
+import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
+import '../../view/v3_view.dart';
+import '../../view/v3_view_pill.dart';
 import '../../widgets/v3_widgets.dart';
 import '../asks/ask_providers.dart' show v3AsksNowProvider;
 import '../calendar/calendar_header.dart' show calendarBottomNav;
@@ -25,18 +28,15 @@ import 'routines_data.dart';
 import 'v3_routine_form.dart';
 
 /// The Routines page (`V3.7i`, Figma 486:31291): jobs at home, one owner
-/// each, grouped by how often they run, with the All / Yours / Ancy's /
-/// Together chips. A row opens the routine sheet's list variant (486:31426);
+/// each, grouped by how often they run. The view switch (`V3.15b`) shows a
+/// person's jobs plus the shared ones, in place of the old chips. A row opens the routine sheet's list variant (486:31426);
 /// the round + opens New routine (486:31760). At the foot, the Time bought
-/// block (V3.7j) when a bill buys time.
+/// block (V3.7j) when a bill buys time, in Together only (PROPOSED 4).
 class V3RoutinesPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/time/routines';
   static const ValueKey<String> pageKey = ValueKey<String>('v3_routines_page');
   static const ValueKey<String> backKey = ValueKey<String>('v3_routines_back');
   static const ValueKey<String> addKey = ValueKey<String>('v3_routines_add');
-  static const ValueKey<String> chipsKey = ValueKey<String>(
-    'v3_routines_chips',
-  );
   static const ValueKey<String> emptyKey = ValueKey<String>(
     'v3_routines_empty',
   );
@@ -52,8 +52,6 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
   static const ValueKey<String> errorKey = ValueKey<String>(
     'v3_routines_error',
   );
-  static ValueKey<String> chipKey(RoutineFilter f) =>
-      ValueKey<String>('v3_routines_chip_${f.name}');
   static ValueKey<String> groupKey(RoutineGroup g) =>
       ValueKey<String>('v3_routines_group_${g.name}');
   static ValueKey<String> rowKey(String id) =>
@@ -63,13 +61,8 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
   );
 
   final bool hasBottomNav;
-  final RoutineFilter initialFilter;
 
-  const V3RoutinesPage({
-    super.key,
-    this.hasBottomNav = true,
-    this.initialFilter = RoutineFilter.all,
-  });
+  const V3RoutinesPage({super.key, this.hasBottomNav = true});
 
   static Future<void> push(BuildContext context) =>
       Navigator.of(context).push<void>(
@@ -86,7 +79,6 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
 class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
-  late RoutineFilter _filter = widget.initialFilter;
 
   V3ToastHostState? _toastHost(BuildContext context) =>
       V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
@@ -139,18 +131,32 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
     final asks = ref.watch(v3AsksNowProvider);
     final now = timeSheetNow(ref);
     final today = civilDate(now.zone.toWall(now.instant));
+    final view = ref.watch(v3ViewProvider);
+    final names = ref.watch(v3HomeHeaderProvider);
+    final hasPartner = people.partnerId != null;
     final RoutinesPageData? data = sources.hasValue && !sources.hasError
         ? computeRoutinesPage(
             sources: sources.value!,
             people: people,
             today: today,
             now: now.instant,
-            filter: _filter,
+            view: hasPartner ? view : V3View.together,
             asks: asks,
           )
         : null;
     // Day one (486:35973) only while there are no routines at all.
     final dayOne = data != null && data.isEmpty;
+    final together = !hasPartner || view == V3View.together;
+    final shown = data == null
+        ? 0
+        : data.groups.fold<int>(0, (n, g) => n + g.$2.length);
+    final personSub = routinesViewSub(
+      hasPartner ? view : V3View.together,
+      shown,
+      name: view == V3View.viewer
+          ? names.viewer.name
+          : (names.partner?.name ?? people.partnerName ?? 'Partner'),
+    );
 
     final header = _sorted(
       1,
@@ -160,13 +166,20 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
         backButtonKey: V3RoutinesPage.backKey,
         subtitle: dayOne
             ? null
-            : 'Jobs at home. One owner each, from noticing to done.',
+            : (personSub ??
+                  'Jobs at home. One owner each, from noticing to done.'),
         trailing: dayOne
             ? null
-            : V3HeaderIconButton.add(
-                key: V3RoutinesPage.addKey,
-                semanticLabel: 'Add a routine',
-                onTap: () => _add(context),
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasPartner) const V3ViewPill(),
+                  V3HeaderIconButton.add(
+                    key: V3RoutinesPage.addKey,
+                    semanticLabel: 'Add a routine',
+                    onTap: () => _add(context),
+                  ),
+                ],
               ),
       ),
     );
@@ -201,7 +214,7 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           content,
-          if (!bought.isEmpty)
+          if (!bought.isEmpty && together)
             _sorted(
               20,
               Padding(
@@ -249,38 +262,10 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
     RoutinesPageData data,
     V3TimePeople people,
   ) {
-    final filters = [
-      RoutineFilter.all,
-      RoutineFilter.yours,
-      if (people.partnerId != null) RoutineFilter.partner,
-      RoutineFilter.together,
-    ];
-    final chips = SingleChildScrollView(
-      key: V3RoutinesPage.chipsKey,
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(
-        children: [
-          for (final f in filters) ...[
-            V3Chip(
-              key: V3RoutinesPage.chipKey(f),
-              label: routineFilterLabel(f, people),
-              count: data.counts[f],
-              variant: V3ChipVariant.filter,
-              selected: _filter == f,
-              onSelected: (_) => setState(() => _filter = f),
-            ),
-            const SizedBox(width: V3Space.sm),
-          ],
-        ],
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _sorted(2, chips),
-        const SizedBox(height: V3Space.md),
         for (var g = 0; g < data.groups.length; g++)
           _sorted(
             3.0 + g,

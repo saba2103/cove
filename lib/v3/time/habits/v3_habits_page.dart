@@ -14,9 +14,11 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../home/v3_home_actions.dart' show openV3PairingInvite;
 import '../../widgets/v3_day_one.dart';
+import '../../view/v3_view.dart';
+import '../../view/v3_view_pill.dart';
 import '../../widgets/v3_widgets.dart';
 import '../calendar/calendar_day_data.dart';
-import '../calendar/calendar_header.dart' show calendarBottomNav, showV3WhoMenu;
+import '../calendar/calendar_header.dart' show calendarBottomNav;
 import '../calendar/calendar_timeline.dart' show V3HabitMarkCircle;
 import '../sheets/v3_plan_sheet.dart' show timeSheetNow;
 import '../time_occurrences.dart';
@@ -76,6 +78,15 @@ class V3HabitsPage extends ConsumerStatefulWidget {
     'v3_habits_stopped',
   );
   static const ValueKey<String> errorKey = ValueKey<String>('v3_habits_error');
+  static const ValueKey<String> togetherKey = ValueKey<String>(
+    'v3_habits_together',
+  );
+  static ValueKey<String> togetherCardKey(V3View who) =>
+      ValueKey<String>('v3_habits_together_card_${who.name}');
+  static ValueKey<String> togetherRowKey(String id) =>
+      ValueKey<String>('v3_habits_together_row_$id');
+  static ValueKey<String> togetherMarkKey(String id, V3View who) =>
+      ValueKey<String>('v3_habits_together_mark_${id}_${who.name}');
   static ValueKey<String> groupKey(HabitWhen w) =>
       ValueKey<String>('v3_habits_group_${w.name}');
   static ValueKey<String> rowKey(String id) =>
@@ -84,12 +95,15 @@ class V3HabitsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_habits_circle_$id');
 
   final bool hasBottomNav;
-  final V3CalendarWho initialWho;
+
+  /// Habits opens on your own view from anywhere (`V3.15b`, change 74). The
+  /// page keeps its own pick, so leaving it puts back the tab's view.
+  final V3View initialWho;
 
   const V3HabitsPage({
     super.key,
     this.hasBottomNav = true,
-    this.initialWho = V3CalendarWho.viewer,
+    this.initialWho = V3View.viewer,
   });
 
   static Future<void> push(BuildContext context) =>
@@ -107,8 +121,7 @@ class V3HabitsPage extends ConsumerStatefulWidget {
 class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
-  final GlobalKey _pillKey = GlobalKey();
-  late V3CalendarWho _who = widget.initialWho;
+  late V3View _who = widget.initialWho;
 
   /// The grid's month (null: today's). The arrows change only the grid, so
   /// they rebuild only the grid, not the whole page (V3.7n item 6).
@@ -132,25 +145,6 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     explicitChildNodes: true,
     child: child,
   );
-
-  Future<void> _pickPerson(BuildContext context) async {
-    final box = _pillKey.currentContext?.findRenderObject() as RenderBox?;
-    final rect = box == null
-        ? Rect.zero
-        : box.localToGlobal(Offset.zero) & box.size;
-    final header = ref.read(v3HomeHeaderProvider);
-    final people = ref.read(v3TimePeopleProvider);
-    final picked = await showV3WhoMenu(
-      context,
-      anchor: rect,
-      current: _who,
-      viewer: header.viewer,
-      partner: header.partner,
-      partnerName: people.partnerName ?? 'Your partner',
-      includeBoth: false,
-    );
-    if (picked != null && mounted) setState(() => _who = picked);
-  }
 
   Future<void> _keep(LocalHabit row, DateTime today, bool kept) async {
     final sources = ref.read(v3TimeSourcesProvider).value;
@@ -194,7 +188,11 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     final now = timeSheetNow(ref);
     final today = civilDate(now.zone.toWall(now.instant));
     final partner = people.partnerId;
-    final viewingPartner = _who == V3CalendarWho.partner && partner != null;
+    final viewingPartner = _who == V3View.partner && partner != null;
+    final together = _who == V3View.together && partner != null;
+    final header3 = ref.watch(v3HomeHeaderProvider);
+    final viewerName = header3.viewer.name;
+    final partnerName = header3.partner?.name ?? people.partnerName ?? 'Your partner';
     final member = viewingPartner ? partner : people.viewerId;
 
     final src = sources.value;
@@ -220,7 +218,18 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     // Day one (486:36024) only while the home has no habits at all.
     final dayOne = !sources.hasError && src != null && src.habits.isEmpty;
 
-    final count = data?.habitCount ?? 0;
+    final HabitsTogetherData? both = together && src != null && !dayOne
+        ? computeHabitsTogether(
+            sources: src,
+            people: people,
+            partnerId: partner,
+            viewerName: viewerName,
+            partnerName: partnerName,
+            today: today,
+          )
+        : null;
+    final count = both?.habitCount ?? data?.habitCount ?? 0;
+    final countWords = '$count ${count == 1 ? 'habit' : 'habits'}';
     final digits = V3Text.small.copyWith(color: V3Colors.graphite);
     final header = _sorted(
       1,
@@ -233,7 +242,11 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         subtitleChild: dayOne
             ? null
             : V3HabitMonoText(
-                '$count ${count == 1 ? 'habit' : 'habits'}',
+                together
+                    ? 'Both of you · $countWords'
+                    : viewingPartner
+                    ? '$partnerName · $countWords · read only'
+                    : countWords,
                 key: V3HabitsPage.countKey,
                 style: digits,
               ),
@@ -243,20 +256,20 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (partner != null)
-                    _PersonPill(
+                    KeyedSubtree(
                       key: V3HabitsPage.personKey,
-                      anchorKey: _pillKey,
-                      who: viewingPartner
-                          ? V3CalendarWho.partner
-                          : V3CalendarWho.viewer,
-                      partnerName: people.partnerName ?? 'Your partner',
-                      onTap: () => _pickPerson(context),
+                      child: V3ViewPill(
+                        view: _who,
+                        onChanged: (v) => setState(() => _who = v),
+                      ),
                     ),
-                  V3HeaderIconButton.add(
-                    key: V3HabitsPage.addKey,
-                    semanticLabel: 'Add a habit',
-                    onTap: () => unawaited(openAddHabit(context)),
-                  ),
+                  // Ancy's view is read only: no Add (change 36).
+                  if (!viewingPartner)
+                    V3HeaderIconButton.add(
+                      key: V3HabitsPage.addKey,
+                      semanticLabel: 'Add a habit',
+                      onTap: () => unawaited(openAddHabit(context)),
+                    ),
                 ],
               ),
       ),
@@ -284,6 +297,22 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         onWith: partner != null
             ? () => unawaited(openAddHabit(context))
             : () => unawaited(openV3PairingInvite(context, ref)),
+      );
+    } else if (both != null) {
+      content = _TogetherBody(
+        data: both,
+        viewer: header3.viewer,
+        partner: header3.partner ?? header3.viewer,
+        onOpen: (row) => unawaited(
+          V3HabitItem.open(
+            context,
+            habitId: row.id,
+            member: row.openAs,
+            toastHost:
+                V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState,
+          ),
+        ),
+        onEndOfDay: () => unawaited(V3MoodPage.push(context)),
       );
     } else if (data.isEmpty) {
       content = _Empty(onAdd: () => unawaited(openAddHabit(context)));
@@ -944,76 +973,6 @@ class _HabitRowView extends StatelessWidget {
   }
 }
 
-/// The person pill ("You", "Ancy"): one person at a time.
-class _PersonPill extends ConsumerWidget {
-  final GlobalKey anchorKey;
-  final V3CalendarWho who;
-  final String partnerName;
-  final VoidCallback onTap;
-
-  const _PersonPill({
-    super.key,
-    required this.anchorKey,
-    required this.who,
-    required this.partnerName,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final header = ref.watch(v3HomeHeaderProvider);
-    final label = who == V3CalendarWho.partner ? partnerName : 'You';
-    final person = who == V3CalendarWho.partner
-        ? (header.partner ?? header.viewer)
-        : header.viewer;
-    return Semantics(
-      button: true,
-      label: 'Showing $label. Change whose habits are shown',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-          child: Center(
-            child: Container(
-              key: anchorKey,
-              margin: const EdgeInsets.only(left: V3Space.xs),
-              padding: const EdgeInsets.fromLTRB(
-                V3Space.xs,
-                V3Space.xs,
-                V3Space.gridGap,
-                V3Space.xs,
-              ),
-              decoration: CoveShape.decoration(
-                V3Radius.pill,
-                color: V3Colors.paper,
-                smoothing: V3Radius.smoothing,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  V3AvatarStack(people: [person], size: V3AvatarSize.s28),
-                  const SizedBox(width: V3Space.navPadding),
-                  Text(label, style: V3Text.pill.copyWith(color: V3Colors.ink)),
-                  const SizedBox(width: V3Space.navPadding),
-                  V3Icons.of(
-                    V3IconKey.chevronDown,
-                    size: V3Space.gridGap,
-                    color: V3Colors.ink,
-                    excludeFromSemantics: true,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Day one (486:36024): no habits in the home yet.
 class _DayOne extends StatelessWidget {
   final String withTitle;
@@ -1084,4 +1043,323 @@ String _stripWords(List<HabitTick> ticks) {
   final rest = ticks.where((t) => t == HabitTick.rest).length;
   return 'Last ${ticks.length} days: $kept kept'
       '${rest > 0 ? ', $rest rest ${rest == 1 ? 'day' : 'days'}' : ''}.';
+}
+
+/// Habits in Together (`V3.15b`, change 36, 692:41137): both streak cards,
+/// one line on what you do together, and today's habits for both, each with
+/// a photo per person and a green check when done. Marking is done in your
+/// own view; a row opens the habit.
+class _TogetherBody extends StatelessWidget {
+  final HabitsTogetherData data;
+  final V3AvatarPerson viewer;
+  final V3AvatarPerson partner;
+  final ValueChanged<HabitTogetherRow> onOpen;
+  final VoidCallback onEndOfDay;
+
+  const _TogetherBody({
+    required this.data,
+    required this.viewer,
+    required this.partner,
+    required this.onOpen,
+    required this.onEndOfDay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = V3Text.secondary.copyWith(color: V3Colors.graphite);
+    final mono = meta.copyWith(
+      fontFamily: V3Text.monoFamily,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget card(V3View who, HabitsTogetherCard c, V3AvatarPerson p) =>
+        Expanded(
+          child: _TogetherCard(
+            key: V3HabitsPage.togetherCardKey(who),
+            card: c,
+            person: p,
+          ),
+        );
+    return Column(
+      key: V3HabitsPage.togetherKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              card(V3View.viewer, data.viewer, viewer),
+              const SizedBox(width: V3Space.sheetTopPadding),
+              card(V3View.partner, data.partner, partner),
+            ],
+          ),
+        ),
+        if (data.sharedLine != null) ...[
+          const SizedBox(height: V3Space.gridGap),
+          Text.rich(
+            TextSpan(
+              children: V3InlineMonoText.buildSpans(
+                input: data.sharedLine!,
+                prose: meta,
+                mono: mono,
+              ),
+            ),
+            style: meta,
+          ),
+        ],
+        const SizedBox(height: V3Space.pickerSectionTop + V3Space.gridGap),
+        V3Section(
+          label: 'Today',
+          trailing: V3HabitMonoText(
+            formatDayMonth(data.today),
+            style: V3Text.small.copyWith(color: V3Colors.graphite),
+          ),
+        ),
+        for (var g = 0; g < data.groups.length; g++) ...[
+          Padding(
+            padding: EdgeInsets.only(
+              top: g == 0 ? V3Space.cardPadding : V3Space.pageMargin,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                habitWhenLabel(data.groups[g].$1).toUpperCase(),
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
+            ),
+          ),
+          for (var i = 0; i < data.groups[g].$2.length; i++)
+            _TogetherRow(
+              key: V3HabitsPage.togetherRowKey(data.groups[g].$2[i].id),
+              row: data.groups[g].$2[i],
+              viewer: viewer,
+              partner: partner,
+              topRule: i > 0,
+              onTap: () => onOpen(data.groups[g].$2[i]),
+            ),
+        ],
+        if (kHabitsShowEndOfDay) ...[
+          const SizedBox(height: V3Space.lg),
+          _EndOfDayRow(key: V3HabitsPage.endOfDayKey, onTap: onEndOfDay),
+        ],
+        const SizedBox(height: V3Space.gridGap),
+        Text(
+          'Pick ${viewer.name} or ${partner.name} above for the month and '
+          'each streak.',
+          style: meta,
+        ),
+      ],
+    );
+  }
+}
+
+/// The streak words of the Together cards (692:41137, prototype `.hb-tc`):
+/// the design's own wording for a habit streak, not money (V3.15b, flagged).
+const String _kEveryHabitKept = 'every habit kept';
+
+class _TogetherCard extends StatelessWidget {
+  final HabitsTogetherCard card;
+  final V3AvatarPerson person;
+  const _TogetherCard({super.key, required this.card, required this.person});
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = V3Text.secondary.copyWith(color: V3Colors.graphite);
+    final unit = card.streak == 1 ? 'day' : 'days';
+    final left = card.left > 0;
+    return Semantics(
+      container: true,
+      label:
+          '${card.name}: ${card.streak} $unit, $_kEveryHabitKept. '
+          '${left ? '${card.left} left today' : 'All done today'}.',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(V3Space.md),
+        decoration: CoveShape.decoration(
+          V3Radius.card,
+          color: V3Colors.paper,
+          smoothing: V3Radius.smoothing,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            V3AvatarStack(
+              people: [person],
+              size: V3AvatarSize.s28,
+              ringColor: V3Colors.paper,
+            ),
+            const SizedBox(height: V3Space.sheetTopPadding),
+            Text(
+              card.name.toUpperCase(),
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+            ),
+            Text(
+              '${card.streak}',
+              style: V3Text.monoHero.copyWith(color: V3Colors.ink),
+            ),
+            Text('$unit, $_kEveryHabitKept', style: meta),
+            const SizedBox(height: V3Space.navPadding),
+            if (left)
+              V3HabitMonoText('${card.left} left today', style: meta)
+            else
+              Text(
+                'All done today',
+                style: meta.copyWith(
+                  color: V3Colors.goodTextOnBg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TogetherRow extends StatelessWidget {
+  final HabitTogetherRow row;
+  final V3AvatarPerson viewer;
+  final V3AvatarPerson partner;
+  final bool topRule;
+  final VoidCallback onTap;
+
+  const _TogetherRow({
+    super.key,
+    required this.row,
+    required this.viewer,
+    required this.partner,
+    required this.topRule,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = V3Text.secondary.copyWith(color: V3Colors.graphite);
+    String state(String name, bool done) =>
+        '$name ${done ? 'done today' : 'not done yet'}';
+    final label = [
+      row.name,
+      row.line,
+      if (row.viewerDone != null) state(viewer.name, row.viewerDone!),
+      if (row.partnerDone != null) state(partner.name, row.partnerDone!),
+    ].join('. ');
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (topRule)
+              Container(height: V3Size.hairline, color: V3Colors.line),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: V3Size.rowHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: V3Space.cardPadding,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            row.name,
+                            style: V3Text.rowTitle.copyWith(
+                              color: V3Colors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: V3Space.xxs),
+                          V3HabitMonoText(row.line, style: sub),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: V3Space.gridGap),
+                    if (row.viewerDone != null)
+                      _PersonMark(
+                        key: V3HabitsPage.togetherMarkKey(
+                          row.id,
+                          V3View.viewer,
+                        ),
+                        person: viewer,
+                        done: row.viewerDone!,
+                      ),
+                    if (row.viewerDone != null && row.partnerDone != null)
+                      const SizedBox(width: V3Space.navPadding),
+                    if (row.partnerDone != null)
+                      _PersonMark(
+                        key: V3HabitsPage.togetherMarkKey(
+                          row.id,
+                          V3View.partner,
+                        ),
+                        person: partner,
+                        done: row.partnerDone!,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Not done yet: the photo at 40 percent (`.hb-chk`).
+const double _kNotDoneOpacity = 0.4;
+
+/// A person's photo on a Together row: faded until done, then full with a
+/// green check (`.hb-chk`).
+class _PersonMark extends StatelessWidget {
+  final V3AvatarPerson person;
+  final bool done;
+  const _PersonMark({super.key, required this.person, required this.done});
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = V3AvatarStack(
+      people: [person],
+      size: V3AvatarSize.s22,
+      ringColor: null,
+    );
+    if (!done) return Opacity(opacity: _kNotDoneOpacity, child: photo);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        photo,
+        Positioned(
+          right: -V3Space.xs,
+          bottom: -V3Space.xs,
+          child: Container(
+            width: V3Size.habitCheckBadge,
+            height: V3Size.habitCheckBadge,
+            alignment: Alignment.center,
+            decoration: CoveShape.decoration(
+              V3Radius.pill,
+              color: V3Colors.good,
+              side: const BorderSide(
+                color: V3Colors.bg,
+                width: V3Size.avatarRing,
+              ),
+              smoothing: V3Radius.smoothing,
+            ),
+            child: V3Icons.of(
+              V3IconKey.check,
+              size: V3Size.habitCheckBadge - V3Space.xs,
+              color: V3Colors.paper,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

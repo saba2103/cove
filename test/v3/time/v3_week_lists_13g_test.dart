@@ -2,7 +2,6 @@
 // its text, sits centred in its row, and never crosses the row's hairline,
 // on this, last and next week, at 393 and 320, at 100 and 200 percent text.
 import 'package:clock/clock.dart';
-import 'package:cove/v3/time/calendar/calendar_day_data.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_week_page.dart';
 import 'package:cove/v3/time/habits/v3_habit_sheets.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
@@ -22,7 +21,7 @@ Future<void> _pump(
   double textScale = 1,
 }) async {
   SharedPreferences.setMockInitialValues(
-    calendarPrefs(who: V3CalendarWho.both),
+    calendarPrefs(),
   );
   tester.view
     ..physicalSize = size * 2

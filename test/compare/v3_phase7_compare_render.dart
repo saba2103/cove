@@ -4,6 +4,7 @@
 // It writes 393-wide light renders to build/compare/V3.7n/built/ (frames) and
 // build/compare/V3.7n/unframed/ (screens built without a design).
 import 'package:clock/clock.dart';
+import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/core/widgets/cove_max_width.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
@@ -227,7 +228,7 @@ void main() {
       WidgetTester t,
       String name,
       double h, {
-      V3CalendarWho who = V3CalendarWho.both,
+      V3CalendarWho who = V3CalendarWho.together,
       V3CalendarShow show = V3CalendarShow.all,
       bool earlier = false,
       bool asks = false,
@@ -243,8 +244,11 @@ void main() {
         initialEarlierOpen: earlier ? true : null,
       ),
       height: h,
-      overrides: dayOverrides(asks: asks, sources: sources),
-      prefs: calendarPrefs(who: who, show: show),
+      overrides: [
+        ...dayOverrides(asks: asks, sources: sources),
+        calendarViewOverride(who),
+      ],
+      prefs: calendarPrefs(show: show),
       onCapture: onCapture,
     );
 
@@ -295,14 +299,14 @@ void main() {
       String name,
       Widget page,
       double h, {
-      V3CalendarWho who = V3CalendarWho.both,
+      V3CalendarWho who = V3CalendarWho.together,
     }) => shot(
       t,
       name,
       page,
       height: h,
-      overrides: dayOverrides(),
-      prefs: calendarPrefs(who: who),
+      overrides: [...dayOverrides(), calendarViewOverride(who)],
+      prefs: calendarPrefs(),
     );
 
     testWidgets(
@@ -744,7 +748,7 @@ void main() {
       DateTime? on,
       V3TimeSources? sources,
       AsyncValue<V3TimeSources>? async,
-      V3CalendarWho who = V3CalendarWho.both,
+      V3CalendarWho who = V3CalendarWho.together,
       double h = 1400,
     }) => shot(
       t,
@@ -752,9 +756,10 @@ void main() {
       V3CalendarDayPage(hasBottomNav: false, initialDay: on),
       height: h,
       dir: u,
-      prefs: calendarPrefs(who: who),
+      prefs: calendarPrefs(),
       overrides: [
         ...calendarDayOverrides(
+          who: who,
           sources: async ?? (sources == null ? null : AsyncValue.data(sources)),
         ),
         v3TimeAsksProvider.overrideWith((ref) => Stream.value(const [])),
@@ -1195,7 +1200,7 @@ void main() {
         'habits_ancys_view',
         const V3HabitsPage(
           hasBottomNav: false,
-          initialWho: V3CalendarWho.partner,
+          initialWho: V3View.partner,
         ),
         h: 1474,
       ),

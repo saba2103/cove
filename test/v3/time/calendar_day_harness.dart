@@ -6,6 +6,7 @@ import 'package:cove/v3/time/fill_the_gaps.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_page_data.dart';
 import 'package:cove/v3/time/time_page_providers.dart';
+import 'package:cove/v3/view/v3_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -67,14 +68,24 @@ class FakeGapPlanWriter implements V3GapPlanWriter {
   Future<void> remove(String id) async => removed.add(id);
 }
 
-/// The phone's own store for a who choice and the chips.
+/// The phone's own store for the chips. [savedWho] writes the old per-phone
+/// who choice (`V3.15b`: left on disk and no longer read); the view comes
+/// from [calendarViewOverride].
 Map<String, Object> calendarPrefs({
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho? savedWho,
   V3CalendarShow show = V3CalendarShow.all,
 }) => {
-  '${V3CalendarWhoNotifier.prefsPrefix}${V3TimeFixture.youId}': who.name,
+  if (savedWho != null)
+    '$kV3CalendarWhoLegacyPrefsPrefix${V3TimeFixture.youId}': switch (savedWho) {
+      V3CalendarWho.together => 'both',
+      _ => savedWho.name,
+    },
   '${V3CalendarShowNotifier.prefsPrefix}${V3TimeFixture.youId}': show.encode(),
 };
+
+/// The Time tab's view for a test (the app starts on Together).
+Override calendarViewOverride(V3CalendarWho who) =>
+    v3ViewProvider.overrideWith(() => V3ViewController(who));
 
 /// Overrides for the Day page.
 List<Override> calendarDayOverrides({
@@ -84,7 +95,9 @@ List<Override> calendarDayOverrides({
   List<V3CalendarSpend>? spends,
   V3GapPlanWriter? writer,
   List<GapTodo> todos = const [],
+  V3CalendarWho who = V3CalendarWho.together,
 }) => [
+  calendarViewOverride(who),
   v3TimeSourcesProvider.overrideWithValue(
     sources ?? AsyncValue.data(V3TimeFixture.today().toSources()),
   ),

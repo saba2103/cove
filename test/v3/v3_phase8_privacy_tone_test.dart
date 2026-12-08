@@ -50,7 +50,15 @@ const _bannedPhrases = <String>[
 /// Habits, not money; the Phase 6 ratchet allows it too. Saba decides
 /// (build/reports/V3.8l_privacy.md). A new hit anywhere else fails.
 const _allowedLiterals = <String>{
+  // V3.15b: the Habits Together cards (692:41137), Saba decides.
+  'lib/v3/time/habits/v3_habits_page.dart|every habit kept',
   'lib/v3/more/mood/mood_insights.dart|\$levelWords Every habit kept.',
+};
+
+/// Allowed after Phase 8, outside its folders (so not seen by the folder
+/// scan).
+const _laterAllowed = <String>{
+  'lib/v3/time/habits/v3_habits_page.dart|every habit kept',
 };
 
 List<File> _dartFiles(String dir) => Directory(dir)
@@ -526,7 +534,7 @@ void main() {
       }
       expect(hits, isEmpty, reason: hits.join('\n'));
       // The allowance goes when the string goes.
-      expect(allowedSeen, _allowedLiterals);
+      expect(allowedSeen, _allowedLiterals.difference(_laterAllowed));
     });
 
     test('"The Nest" appears in lib/v3 only in comments', () {

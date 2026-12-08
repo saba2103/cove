@@ -807,3 +807,193 @@ HabitDetailData? computeHabitDetail({
     stopped: _isStopped(habit, t),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Together (`V3.15b`, change 36): both streak cards and today's habits for
+// both of you.
+// ---------------------------------------------------------------------------
+
+/// One person's streak card in Together.
+@immutable
+class HabitsTogetherCard {
+  final String member;
+  final String name;
+  final int streak;
+
+  /// Day habits still open today.
+  final int left;
+
+  const HabitsTogetherCard({
+    required this.member,
+    required this.name,
+    required this.streak,
+    required this.left,
+  });
+}
+
+/// One habit in Together: whose it is, and each person's mark today (null
+/// when the habit is not theirs).
+@immutable
+class HabitTogetherRow {
+  final String id;
+  final String name;
+  final HabitWhen when;
+
+  /// "Every day · together", "3 a week · Saba".
+  final String line;
+
+  /// The person to open it as: the viewer when it is theirs.
+  final String openAs;
+  final bool? viewerDone;
+  final bool? partnerDone;
+
+  const HabitTogetherRow({
+    required this.id,
+    required this.name,
+    required this.when,
+    required this.line,
+    required this.openAs,
+    required this.viewerDone,
+    required this.partnerDone,
+  });
+}
+
+@immutable
+class HabitsTogetherData {
+  final DateTime today;
+  final HabitsTogetherCard viewer;
+  final HabitsTogetherCard partner;
+
+  /// Habits either of you has today (not stopped).
+  final int habitCount;
+
+  /// "3 you do together. Morning walk is at 23 days for both."; null when
+  /// you share none.
+  final String? sharedLine;
+  final List<(HabitWhen, List<HabitTogetherRow>)> groups;
+
+  const HabitsTogetherData({
+    required this.today,
+    required this.viewer,
+    required this.partner,
+    required this.habitCount,
+    required this.sharedLine,
+    required this.groups,
+  });
+}
+
+/// The Together view of Habits for the viewer and [partnerId].
+HabitsTogetherData computeHabitsTogether({
+  required V3TimeSources sources,
+  required V3TimePeople people,
+  required String partnerId,
+  required String viewerName,
+  required String partnerName,
+  required DateTime today,
+}) {
+  final t = civilDate(today);
+  final mine = computeHabitsPage(
+    sources: sources,
+    people: people,
+    member: people.viewerId,
+    today: t,
+  );
+  final hers = computeHabitsPage(
+    sources: sources,
+    people: people,
+    member: partnerId,
+    today: t,
+  );
+  HabitRow? find(HabitsPageData d, String id) {
+    for (final (_, rows) in d.groups) {
+      for (final r in rows) {
+        if (r.id == id) return r;
+      }
+    }
+    return null;
+  }
+
+  final rows = <HabitTogetherRow>[];
+  final shared = <(String, int)>[];
+  final seen = <String>{};
+  for (final (_, list) in [...mine.groups, ...hers.groups]) {
+    for (final r in list) {
+      if (!seen.add(r.id)) continue;
+      final a = find(mine, r.id);
+      final b = find(hers, r.id);
+      final input = [
+        for (final h in sources.habits)
+          if (h.id == r.id) HabitInput.fromRow(h),
+      ].firstOrNull;
+      final often = input == null ? r.line : habitHowOften(input);
+      final whose = a != null && b != null
+          ? 'together'
+          : (a != null ? viewerName : partnerName);
+      if (a != null && b != null && !a.isWeek) {
+        shared.add((r.name, a.streak < b.streak ? a.streak : b.streak));
+      } else if (a != null && b != null) {
+        shared.add((r.name, -1));
+      }
+      rows.add(
+        HabitTogetherRow(
+          id: r.id,
+          name: r.name,
+          when: r.when,
+          line: '$often · $whose',
+          openAs: a != null ? people.viewerId : partnerId,
+          viewerDone: a == null ? null : a.circle == HabitCircle.kept,
+          partnerDone: b == null ? null : b.circle == HabitCircle.kept,
+        ),
+      );
+    }
+  }
+  int order(HabitTogetherRow x) {
+    final r = find(mine, x.id) ?? find(hers, x.id);
+    return r?.whenMinutes ?? 1 << 20;
+  }
+
+  final groups = <(HabitWhen, List<HabitTogetherRow>)>[
+    for (final w in HabitWhen.values)
+      if (rows.where((r) => r.when == w).toList()
+          case final List<HabitTogetherRow> l when l.isNotEmpty)
+        (
+          w,
+          l..sort((a, b) {
+            final c = order(a).compareTo(order(b));
+            return c != 0 ? c : a.name.compareTo(b.name);
+          }),
+        ),
+  ];
+
+  String? sharedLine;
+  if (shared.isNotEmpty) {
+    final lead = [
+      for (final s in shared)
+        if (s.$2 >= 0) s,
+    ].firstOrNull;
+    final head = '${shared.length} you do together.';
+    sharedLine = lead == null
+        ? head
+        : '$head ${lead.$1} is at ${lead.$2} '
+              '${lead.$2 == 1 ? 'day' : 'days'} for both.';
+  }
+
+  return HabitsTogetherData(
+    today: t,
+    viewer: HabitsTogetherCard(
+      member: people.viewerId,
+      name: viewerName,
+      streak: mine.streak.current,
+      left: mine.left.length,
+    ),
+    partner: HabitsTogetherCard(
+      member: partnerId,
+      name: partnerName,
+      streak: hers.streak.current,
+      left: hers.left.length,
+    ),
+    habitCount: rows.length,
+    sharedLine: sharedLine,
+    groups: groups,
+  );
+}

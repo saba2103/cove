@@ -7,6 +7,7 @@ import '../sheets/time_sheet_data.dart';
 import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
+import '../../view/v3_view.dart';
 
 // Words and maths of the Routines page and the routine form (`V3.7i`).
 
@@ -49,6 +50,19 @@ bool routineMatches(RoutineFilter f, V3TimeOwner owner) => switch (f) {
     owner == V3TimeOwner.partner || owner == V3TimeOwner.other,
   RoutineFilter.together => owner == V3TimeOwner.both,
 };
+
+/// Whether a job with [owner] shows in [view] (`V3.15b`, change 36): a
+/// person's own jobs plus the shared ones; Together shows every job.
+bool routineInView(V3View view, V3TimeOwner owner) => switch (view) {
+  V3View.together => true,
+  V3View.viewer => owner == V3TimeOwner.viewer || owner == V3TimeOwner.both,
+  V3View.partner => owner != V3TimeOwner.viewer,
+};
+
+/// The sub-line in a person's view: "Saba's 7, with the shared ones"; null in
+/// Together (the page keeps "Jobs at home. …").
+String? routinesViewSub(V3View view, int count, {required String name}) =>
+    view == V3View.together ? null : "$name's $count, with the shared ones";
 
 /// One row of the list.
 @immutable
@@ -114,6 +128,7 @@ RoutinesPageData computeRoutinesPage({
   required DateTime today,
   required DateTime now,
   RoutineFilter filter = RoutineFilter.all,
+  V3View view = V3View.together,
   List<LocalTimeAsk> asks = const <LocalTimeAsk>[],
 }) {
   final parents = {for (final r in sources.routines) r.id: r};
@@ -190,7 +205,8 @@ RoutinesPageData computeRoutinesPage({
             .where(
               (row) =>
                   RoutineGroup.of(row.input.frequency) == g &&
-                  routineMatches(filter, row.owner),
+                  routineMatches(filter, row.owner) &&
+                  routineInView(view, row.owner),
             )
             .toList()
           ..sort(byTime);

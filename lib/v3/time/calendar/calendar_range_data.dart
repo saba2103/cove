@@ -291,7 +291,7 @@ List<V3AgendaDay> computeAgendaDays({
   final today = civilDate(wallNow);
   final nowMinute = wallNow.hour * 60 + wallNow.minute;
   final start = civilDate(from);
-  final together = who == V3CalendarWho.both;
+  final together = who == V3CalendarWho.together;
 
   final occurrences = occurrencesBetween(
     from: start,
@@ -306,13 +306,13 @@ List<V3AgendaDay> computeAgendaDays({
   String memberFor(HabitInput h) => switch (who) {
     V3CalendarWho.viewer => people.viewerId,
     V3CalendarWho.partner => people.partnerId ?? people.viewerId,
-    V3CalendarWho.both =>
+    V3CalendarWho.together =>
       h.isFor(people.viewerId)
           ? people.viewerId
           : (people.partnerId ?? people.viewerId),
   };
   bool shownHabit(HabitInput h) => switch (who) {
-    V3CalendarWho.both =>
+    V3CalendarWho.together =>
       h.isFor(people.viewerId) ||
           (people.partnerId != null && h.isFor(people.partnerId!)),
     _ => h.isFor(memberFor(h)),
@@ -325,7 +325,7 @@ List<V3AgendaDay> computeAgendaDays({
   final spentByDay = <DateTime, double>{};
   for (final s in inputs.spends) {
     final ok = switch (who) {
-      V3CalendarWho.both => true,
+      V3CalendarWho.together => true,
       V3CalendarWho.viewer => s.byViewer,
       V3CalendarWho.partner => !s.byViewer,
     };

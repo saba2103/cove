@@ -12,11 +12,11 @@ import 'golden_harness.dart';
 Future<void> _matrix(
   WidgetTester tester,
   String name, {
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
   V3CalendarShow show = V3CalendarShow.all,
   bool openEarlier = false,
 }) async {
-  SharedPreferences.setMockInitialValues(calendarPrefs(who: who, show: show));
+  SharedPreferences.setMockInitialValues(calendarPrefs(show: show));
   await v3ScreenGoldenMatrix(
     tester,
     name,
@@ -27,7 +27,7 @@ Future<void> _matrix(
     // Tall views so the whole page is in the image (rule 10 compare).
     widths: const [Size(320, 2600), Size(411, 2600), Size(840, 2600)],
     textScales: const [1.0],
-    overrides: calendarDayOverrides(),
+    overrides: calendarDayOverrides(who: who),
     clock: Clock.fixed(V3TimeFixture.now),
   );
 }

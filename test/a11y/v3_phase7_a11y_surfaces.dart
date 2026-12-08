@@ -144,12 +144,15 @@ Widget wrapV3Phase7Card(Widget card) {
 /// Sets the calendar's who and chips on this phone, then builds [page].
 Widget Function() v3A11yCalendar(
   Widget Function() page, {
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
   V3CalendarShow show = V3CalendarShow.all,
 }) {
   return () {
-    SharedPreferences.setMockInitialValues(calendarPrefs(who: who, show: show));
-    return page();
+    SharedPreferences.setMockInitialValues(calendarPrefs(show: show));
+    return ProviderScope(
+      overrides: [calendarViewOverride(who)],
+      child: page(),
+    );
   };
 }
 

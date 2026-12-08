@@ -35,6 +35,8 @@ const _banned = <String>[
 
 /// The one allowed string with a banned word (V3.8l, Saba decides).
 const _allowed = <String>{
+  // V3.15b: the Habits Together cards (692:41137), Saba decides.
+  'lib/v3/time/habits/v3_habits_page.dart|every habit kept',
   'lib/v3/more/mood/mood_insights.dart|\$levelWords Every habit kept.',
 };
 

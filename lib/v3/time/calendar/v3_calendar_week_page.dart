@@ -231,7 +231,7 @@ class _WeekFree extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final together = data.who == V3CalendarWho.both;
+    final together = data.who == V3CalendarWho.together;
     final says = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

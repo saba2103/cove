@@ -15,9 +15,9 @@ Future<void> _matrix(
   String name,
   Widget page,
   double height, {
-  V3CalendarWho who = V3CalendarWho.both,
+  V3CalendarWho who = V3CalendarWho.together,
 }) async {
-  SharedPreferences.setMockInitialValues(calendarPrefs(who: who));
+  SharedPreferences.setMockInitialValues(calendarPrefs());
   await v3ScreenGoldenMatrix(
     tester,
     name,
@@ -25,7 +25,7 @@ Future<void> _matrix(
     // Tall views so the whole page is in the image (rule 10 compare).
     widths: [Size(320, height), Size(411, height), Size(840, height)],
     textScales: const [1.0],
-    overrides: calendarDayOverrides(),
+    overrides: calendarDayOverrides(who: who),
     clock: Clock.fixed(V3TimeFixture.now),
   );
 }

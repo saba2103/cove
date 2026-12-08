@@ -32,6 +32,7 @@ abstract final class V3MenuHost {
     required double width,
     required WidgetBuilder builder,
     String barrierLabel = 'Close menu',
+    Duration duration = V3Motion.chart,
   }) async {
     close();
     // The anchor in the navigator's own box, so the card lines up when the
@@ -50,6 +51,7 @@ abstract final class V3MenuHost {
       builder: builder,
       label: barrierLabel,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
+      duration: duration,
     );
     _open = route;
     final result = await nav.push(route);
@@ -69,12 +71,17 @@ class V3DropdownRoute<T> extends PopupRoute<T> {
   final String label;
   final bool reduceMotion;
 
+  /// How long the card takes to drop in (the month menu 220 ms, the view
+  /// switch 180 ms).
+  final Duration duration;
+
   V3DropdownRoute({
     required this.anchor,
     required this.width,
     required this.builder,
     required this.label,
     required this.reduceMotion,
+    this.duration = V3Motion.chart,
   });
 
   /// Gap between the pill's bottom and the card (`.mo-menu` top: 100% + 8).
@@ -94,7 +101,7 @@ class V3DropdownRoute<T> extends PopupRoute<T> {
 
   @override
   Duration get transitionDuration =>
-      reduceMotion ? V3Motion.quick : V3Motion.chart;
+      reduceMotion ? V3Motion.quick : duration;
 
   @override
   Widget buildPage(

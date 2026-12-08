@@ -1,4 +1,6 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/view/v3_view_pill.dart';
+import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/v3/pickers/v3_choice_pickers.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
@@ -6,8 +8,6 @@ import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
-import 'package:cove/v3/time/calendar/calendar_day_data.dart'
-    show V3CalendarWho;
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/time/habit_maths.dart';
@@ -180,7 +180,7 @@ void main() {
       await _pump(tester, writer: writer);
       await tester.tap(find.byKey(V3HabitsPage.personKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ancy').last);
+      await tester.tap(find.byKey(V3ViewKeys.row(V3View.partner)));
       await tester.pumpAndSettle();
       expect(find.text("ANCY'S STREAK"), findsOneWidget);
       expect(find.text('Yoga'), findsOneWidget);
@@ -192,12 +192,17 @@ void main() {
       expect(writer.keeps, isEmpty);
     });
 
-    testWidgets('the menu offers one person at a time', (tester) async {
+    testWidgets('the menu offers Together, Saba and Ancy (V3.15b)', (
+      tester,
+    ) async {
       await _pump(tester);
       await tester.tap(find.byKey(V3HabitsPage.personKey));
       await tester.pumpAndSettle();
-      expect(find.text('Both of you'), findsNothing);
-      expect(find.text('SHOW'), findsOneWidget);
+      for (final v in V3View.values) {
+        expect(find.byKey(V3ViewKeys.row(v)), findsOneWidget);
+      }
+      expect(find.text('Together'), findsOneWidget);
+      expect(find.text('SHOW'), findsNothing);
     });
   });
 
@@ -668,7 +673,7 @@ void main() {
       tester,
       home: const V3HabitsPage(
         hasBottomNav: false,
-        initialWho: V3CalendarWho.partner,
+        initialWho: V3View.partner,
       ),
     );
     expect(find.byKey(V3HabitsPage.endOfDayKey), findsNothing);

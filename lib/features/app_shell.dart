@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/cove_theme.dart';
@@ -22,6 +23,7 @@ import '../v3/theme/v3_tokens.dart';
 import '../v3/time/habits/v3_habits_page.dart';
 import '../v3/time/routines/v3_routines_page.dart';
 import '../v3/theme/v3_type.dart';
+import '../v3/view/v3_view.dart';
 import 'activity/activity_screen.dart';
 import 'add/add_flow.dart';
 import 'backup/drive_backup_controller.dart';
@@ -74,7 +76,27 @@ class _AppShellState extends ConsumerState<AppShell>
   String _moneySeatId = 'expenses';
   CoveFloatingBarState _barState =
       const CoveFloatingBarState.rest(selectedId: 'home');
-  V3NavPlace _v3Place = V3NavPlace.home;
+  V3NavPlace _v3PlaceValue = V3NavPlace.home;
+
+  V3NavPlace get _v3Place => _v3PlaceValue;
+
+  /// Moving to another tab puts the view switch back on Together (`V3.15b`,
+  /// change 66); a pick holds only inside the tab.
+  set _v3Place(V3NavPlace place) {
+    if (place == _v3PlaceValue) return;
+    _v3PlaceValue = place;
+    void reset() {
+      if (mounted) ref.read(v3ViewProvider.notifier).tabChanged();
+    }
+
+    // Providers may not change while the tree builds; wait for the frame.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => reset());
+    } else {
+      reset();
+    }
+  }
   String? _v3DeepLinkDestination;
   DateTime? _selectedCalendarDate;
   DateTime? _lastBackPressed;
