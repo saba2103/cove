@@ -371,4 +371,6 @@ const _wording = <String>{
   'pays all of it',
   'small cap',
   '’s phone. Sign back in with Google.',
+  // V3.14k (the release: version label, no new words).
+  '3.1.0-alpha.5', 'Cove v3.1-alpha.5 (19) · Designed for Two',
 };

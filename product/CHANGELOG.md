@@ -4,7 +4,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.5] — in progress (Phase 14)
+## [3.1.0-alpha.5] — 2026-12-08
+
+### Release Summary — Cove 3.1.0-alpha.5 (`3.1.0-alpha.5+19`, display `v3.1-alpha.5`)
+- **Outcome**:
+  - **Items open as sheets over their page.** A spend, category, bill, subscription, loan, income, goal, saving, holding, card, account, habit, routine, plan, paper, mood day and to-do each open as a bottom sheet over the page you tapped them on. Pages stay pages.
+  - **View first; the pencil turns it into the form.** The sheet opens read only. The pencil at the top right turns the same sheet into the Edit form; Save and Cancel land back on the view.
+  - **Delete at the end of Edit.** Every Edit form ends with a burnt Delete link. It asks once, and the toast offers Undo (a paper has none). Views carry no Delete.
+  - **Confirms and pickers are pop-ups.** Every confirm and every quick choice is a centred card with one shape: caps question, the thing's name, one line, a burnt answer and a white Keep it. "Discard this?" asks when you close a form with something typed.
+  - **New confirms and Stop links.** Stop this bill, Cancel this subscription, Stop the monthly put-in and Close this goal are links in their Edit forms, each with its own confirm. Sign out, Leave this Cove and Delete everything are the new pop-ups.
+  - **Categories swipe.** Swipe a category left for two round icons, Edit and Delete. Deleting a category that has spends asks where they go, and Undo puts them back.
+  - **One picker anatomy.** Time, Day of the month, How long, Remind, Repeats, By when, Who, Who puts in, Which fund, Goal, Pause, Move and Bring in share one shape and pick with one tap (Time and Pause have Done). The Time picker has AM | PM and a sliding ruler with the day's plans and routines as grey bands.
+  - **Pays from is a dropdown** under its row in a SIP and Bring in.
+  - **Still to come in 3.1:** the view switch and Together / Saba / Ancy, who pays, money, time, file sync, documents, joining and the release.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.5+19`, `kCoveCurrentAppVersion = '3.1.0-alpha.5'`; About reads `Cove v3.1-alpha.5 (19) · Designed for Two`, Profile `v3.1-alpha.5`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**: no migration, no Supabase migration and no change to `notify-partner`.
+  - The changes are V3.14a to V3.14j (below). V3.14k adds `test/v3/v3_alpha5_release_data_test.dart` (the lived-in v22 phone: nothing lost; a spend, bill, loan, goal, card, habit, paper and category open as sheets with their real names and write nothing; a category with spends deleted and undone with every spend back; the Who, Day and Time pickers with real people, days and the day's real plans as grey bands) and `test/compare/v3_14k_unframed_render.dart` (not a test). Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA5.md`](./ROLLOUT_V3_1_ALPHA5.md).
 
 ### Added
 - **Phase 14 (`V3.14j`): hardening (`Dec 8, 2026`)**:
