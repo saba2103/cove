@@ -144,6 +144,22 @@ enum SavingPutInBy {
       tryFromWire(raw) ?? fallback;
 }
 
+/// Savings' stored words (`whoPutsIn`, `putInBy`) are the household's: `you`
+/// is the home creator, `ancy` the other person. This turns one into what the
+/// phone of a viewer with [viewerRole] says (`you` = the viewer), and back
+/// (`V3.15a`).
+SavingPutInBy savingPutInByForViewerRole(
+  SavingPutInBy who,
+  CommitmentWhoPays viewerRole,
+) {
+  if (viewerRole != CommitmentWhoPays.ancy) return who;
+  return switch (who) {
+    SavingPutInBy.you => SavingPutInBy.ancy,
+    SavingPutInBy.ancy => SavingPutInBy.you,
+    SavingPutInBy.both => SavingPutInBy.both,
+  };
+}
+
 /// How a SIP instalment goes in (`'auto' | 'by_you'`, `LocalSavingPlans.howItGoesIn`).
 enum SavingHowItGoesIn {
   auto('auto'),
@@ -1269,6 +1285,21 @@ class V3WhoPutInBreakdown {
         youSharePct,
         ancySharePct,
       );
+}
+
+/// The household's breakdown from the viewer's side: `you` is the viewer
+/// (`V3.15a`).
+extension V3WhoPutInBreakdownForViewer on V3WhoPutInBreakdown {
+  V3WhoPutInBreakdown forViewerRole(CommitmentWhoPays viewerRole) =>
+      viewerRole != CommitmentWhoPays.ancy
+          ? this
+          : V3WhoPutInBreakdown(
+              youPaise: ancyPaise,
+              ancyPaise: youPaise,
+              totalPaise: totalPaise,
+              youSharePct: ancySharePct,
+              ancySharePct: youSharePct,
+            );
 }
 
 /// Computes [V3WhoPutInBreakdown] across [entries] (filtering to [goalId] when

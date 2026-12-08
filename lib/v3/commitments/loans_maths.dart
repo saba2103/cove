@@ -917,10 +917,15 @@ class LoanPersonGroup {
 /// Groups [runningLoans] by payer (`You` first, then `<partnerLabel>`, plus
 /// optional `Shared` if any loan has `whoPays == 'both'`). Empty groups are
 /// omitted so `"Ancy's loans only"` renders solely Ancy's group (`V3.4f` item 6).
+///
+/// A loan's `whoPays` is the household's (`you` = the home creator); the group
+/// labelled [viewerLabel] is the one of [viewerRole], so it is "You" only on
+/// the viewer's phone (`V3.15a`).
 List<LoanPersonGroup> groupLoansByWho(
   Iterable<LoanSummaryItem> runningLoans, {
   String viewerLabel = 'You',
   String partnerLabel = 'Ancy',
+  CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
 }) {
   final sorted = sortLoanItems(runningLoans, LoanSortMode.byWho);
   final cleanPartner =
@@ -952,8 +957,16 @@ List<LoanPersonGroup> groupLoansByWho(
   }
 
   return List<LoanPersonGroup>.unmodifiable(<LoanPersonGroup>[
-    ?buildFor(CommitmentWhoPays.you, label: viewerLabel, isViewer: true),
-    ?buildFor(CommitmentWhoPays.ancy, label: cleanPartner, isViewer: false),
+    ?buildFor(
+      whoPaysForViewerRole(CommitmentWhoPays.you, viewerRole),
+      label: viewerLabel,
+      isViewer: true,
+    ),
+    ?buildFor(
+      whoPaysForViewerRole(CommitmentWhoPays.ancy, viewerRole),
+      label: cleanPartner,
+      isViewer: false,
+    ),
     ?buildFor(CommitmentWhoPays.both, label: 'Both', isViewer: true),
   ]);
 }
@@ -1945,6 +1958,7 @@ LoansOverviewSummary computeLoansOverview({
   double rolledClosedEmi = 0.0,
   String viewerLabel = 'You',
   String partnerLabel = 'Ancy',
+  CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
   Duration? timeZoneOffset,
   String? homeCreatorId,
 }) {
@@ -2022,6 +2036,7 @@ LoansOverviewSummary computeLoansOverview({
     running,
     viewerLabel: viewerLabel,
     partnerLabel: partnerLabel,
+    viewerRole: viewerRole,
   );
   final sorted = sortLoanItems(running, sortMode);
   final plan = computeLoanPlanComparison(

@@ -253,18 +253,163 @@ CommitmentMarkedHow resolveEffectiveMarkedHow(LocalSubscription subscription) {
 int? cleanTimeBoughtMinutes(int? minutes) =>
     (minutes == null || minutes <= 0) ? null : minutes;
 
+///
+/// The answer is the household's reading, where `you` is the home creator and
+/// `ancy` the other person (the stored `who_pays` word means the same). Use
+/// [resolveWhoPaysForViewer] for what one phone says.
 CommitmentWhoPays resolveEffectiveWhoPays(
   LocalSubscription subscription, {
   String? homeCreatorId,
-}) {
-  final explicit = CommitmentWhoPays.tryFromWire(subscription.whoPays);
-  if (explicit != null) return explicit;
-  return inferWhoPaysFromLegacyFields(
-    paidBy: subscription.paidBy,
-    createdBy: subscription.createdBy,
-    homeCreatorId: homeCreatorId,
-  );
+}) =>
+    resolveWhoPaysForViewer(
+      whoPays: subscription.whoPays,
+      paidBy: subscription.paidBy,
+      createdBy: subscription.createdBy,
+      viewerId: homeCreatorId,
+      homeCreatorId: homeCreatorId,
+    );
+
+const Set<String> _kWhoPaysBothTokens = <String>{
+  'both',
+  'split',
+  '50/50',
+  'split_50_50',
+  'split (50/50)',
+};
+
+/// Legacy `paidBy` values that name the row's creator.
+const Set<String> _kWhoPaysCreatorTokens = <String>{
+  'me',
+  'you',
+  'local_user',
+  'user_alex',
+};
+
+/// Legacy `paidBy` values that name the creator's partner.
+const Set<String> _kWhoPaysPartnerTokens = <String>{
+  'partner',
+  'partner_user',
+  'partner-user-sarah',
+  'ancy',
+  'taylor',
+};
+
+/// `true` when [raw] is a real user id, not empty and not a legacy word.
+bool isRealCommitmentUserId(String? raw) {
+  final clean = raw?.trim().toLowerCase() ?? '';
+  return clean.isNotEmpty &&
+      !_kWhoPaysBothTokens.contains(clean) &&
+      !_kWhoPaysCreatorTokens.contains(clean) &&
+      !_kWhoPaysPartnerTokens.contains(clean);
 }
+
+/// The other person: `you` <-> `ancy`, `both` stays.
+CommitmentWhoPays swapWhoPays(CommitmentWhoPays who) => switch (who) {
+      CommitmentWhoPays.you => CommitmentWhoPays.ancy,
+      CommitmentWhoPays.ancy => CommitmentWhoPays.you,
+      CommitmentWhoPays.both => CommitmentWhoPays.both,
+    };
+
+/// Turns a household reading (`you` = the home creator) into what the phone
+/// of a viewer with [viewerRole] says (`you` = the viewer). The same call
+/// turns a phone's reading back into the household's.
+CommitmentWhoPays whoPaysForViewerRole(
+  CommitmentWhoPays household,
+  CommitmentWhoPays viewerRole,
+) =>
+    viewerRole == CommitmentWhoPays.ancy ? swapWhoPays(household) : household;
+
+/// Turns a stored split (`you` = the home creator's amount) into the viewer's
+/// (`you` = the viewer's amount), and back.
+CommitmentCustomSplit? customSplitForViewerRole(
+  CommitmentCustomSplit? split,
+  CommitmentWhoPays viewerRole,
+) =>
+    (split == null || viewerRole != CommitmentWhoPays.ancy)
+        ? split
+        : CommitmentCustomSplit(
+            youAmount: split.ancyAmount,
+            ancyAmount: split.youAmount,
+          );
+
+/// The one rule (`V3.15a`): who pays a bill, subscription, loan or saving,
+/// from the point of view of [viewerId]: `you` (the viewer), `ancy` (the other
+/// person) or `both`.
+///
+/// 1. `both` / `'split'` / `'50/50'` -> both.
+/// 2. A real user id in [paidBy] -> you when it is the viewer's id, else ancy.
+/// 3. `'partner'`, `'partner_user'` -> you when the viewer did not create the
+///    row ([createdBy]), else ancy.
+/// 4. `'me'`, `'local_user'`, `'user_alex'` -> you when the viewer created the
+///    row, else ancy.
+/// 5. Only when none of those apply: the stored [whoPays] word, read as
+///    "you = the home creator" (then the v2 inference).
+///
+/// The stored word is never trusted over a real id. Without a [viewerId] the
+/// viewer is taken to be the home creator.
+CommitmentWhoPays resolveWhoPaysForViewer({
+  String? whoPays,
+  String? paidBy,
+  String? createdBy,
+  String? viewerId,
+  String? homeCreatorId,
+}) {
+  final pb = paidBy?.trim() ?? '';
+  final lowerPb = pb.toLowerCase();
+  final word = CommitmentWhoPays.tryFromWire(whoPays);
+  if (word == CommitmentWhoPays.both || _kWhoPaysBothTokens.contains(lowerPb)) {
+    return CommitmentWhoPays.both;
+  }
+
+  String? clean(String? id) {
+    final c = id?.trim();
+    return (c == null || c.isEmpty) ? null : c;
+  }
+
+  final creator = clean(homeCreatorId);
+  final viewer = clean(viewerId) ?? creator;
+  if (viewer != null) {
+    if (isRealCommitmentUserId(pb)) {
+      return pb == viewer ? CommitmentWhoPays.you : CommitmentWhoPays.ancy;
+    }
+    final rowCreator = clean(createdBy);
+    if (isRealCommitmentUserId(rowCreator)) {
+      final viewerMadeIt = rowCreator == viewer;
+      if (_kWhoPaysPartnerTokens.contains(lowerPb)) {
+        return viewerMadeIt ? CommitmentWhoPays.ancy : CommitmentWhoPays.you;
+      }
+      if (_kWhoPaysCreatorTokens.contains(lowerPb)) {
+        return viewerMadeIt ? CommitmentWhoPays.you : CommitmentWhoPays.ancy;
+      }
+    }
+  }
+
+  final household = word ??
+      inferWhoPaysFromLegacyFields(
+        paidBy: paidBy,
+        createdBy: createdBy,
+        homeCreatorId: homeCreatorId,
+      );
+  final viewerIsCreator = viewer == null || creator == null || viewer == creator;
+  return viewerIsCreator ? household : swapWhoPays(household);
+}
+
+/// The household word (`you` = the home creator) stored next to [paidBy] so
+/// an older build reads it right. It is derived from the id, never the other
+/// way round.
+CommitmentWhoPays householdWhoPaysForPaidBy({
+  required String paidBy,
+  required String? createdBy,
+  required String? homeCreatorId,
+  required CommitmentWhoPays fallback,
+}) =>
+    resolveWhoPaysForViewer(
+      whoPays: fallback.wireValue,
+      paidBy: paidBy,
+      createdBy: createdBy,
+      viewerId: homeCreatorId,
+      homeCreatorId: homeCreatorId,
+    );
 
 /// Returns `true` when [subscription] is payable by a viewer whose household
 /// role is [viewerRole] (`'you'` or `'ancy'`). Shared (`'both'`) commitments
@@ -1288,9 +1433,27 @@ class CommitmentsController {
 
   String _resolveActorId() => _currentUser?.id ?? 'local_user';
 
+  /// `LocalHomes.createdBy` for [homeId], or `null` when unknown (fake test
+  /// databases).
+  Future<String?> _homeCreatorIdFor(String homeId) async {
+    try {
+      final home = await (_db.select(_db.localHomes)
+            ..where((t) => t.id.equals(homeId)))
+          .getSingleOrNull();
+      final id = home?.createdBy.trim();
+      return (id == null || id.isEmpty) ? null : id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The id of the person [whoPays] names on the phone of [actorId] (`you` =
+  /// the person holding the phone), or `'split'` for both (`V3.15a`).
   String _resolveLegacyPaidBy({
     required CommitmentWhoPays whoPays,
     required String actorId,
+    String? homeCreatorId,
+    String? rowCreatorId,
     String? explicitPaidBy,
   }) {
     if (explicitPaidBy != null && explicitPaidBy.trim().isNotEmpty) {
@@ -1303,14 +1466,60 @@ class CommitmentsController {
         return actorId;
       case CommitmentWhoPays.ancy:
         try {
-          final partnerId = ref.read(partnerProfileProvider).userId;
-          if (partnerId != null && partnerId.trim().isNotEmpty) {
-            return partnerId.trim();
+          final partnerId = ref.read(partnerProfileProvider).userId?.trim();
+          if (partnerId != null &&
+              partnerId.isNotEmpty &&
+              partnerId != actorId) {
+            return partnerId;
           }
         } catch (_) {}
+        // The other person of a non-creator is the home creator; on a row
+        // the other person made, it is them.
+        for (final other in <String?>[homeCreatorId, rowCreatorId]) {
+          if (isRealCommitmentUserId(other) && other!.trim() != actorId) {
+            return other.trim();
+          }
+        }
         return 'partner';
     }
   }
+
+  /// The household word (`you` = the home creator) for a row whose payer is
+  /// [paidBy], so an older build reads it right (`V3.15a`).
+  CommitmentWhoPays _householdWord({
+    required String paidBy,
+    required String? createdBy,
+    required String actorId,
+    required String? homeCreatorId,
+    required CommitmentWhoPays actorChoice,
+  }) =>
+      householdWhoPaysForPaidBy(
+        paidBy: paidBy,
+        createdBy: createdBy,
+        homeCreatorId: homeCreatorId,
+        fallback: _actorToHousehold(actorChoice, actorId, homeCreatorId),
+      );
+
+  CommitmentWhoPays _actorToHousehold(
+    CommitmentWhoPays who,
+    String actorId,
+    String? homeCreatorId,
+  ) =>
+      (homeCreatorId == null || homeCreatorId == actorId)
+          ? who
+          : swapWhoPays(who);
+
+  /// A split typed on the phone (`you` = the person holding it) stored as the
+  /// household's (`you` = the home creator's amount). PROPOSED (V3.15a).
+  CommitmentCustomSplit? _actorSplitToHousehold(
+    CommitmentCustomSplit? split,
+    String actorId,
+    String? homeCreatorId,
+  ) =>
+      customSplitForViewerRole(
+        split,
+        _actorToHousehold(CommitmentWhoPays.you, actorId, homeCreatorId),
+      );
 
   DateTime _monotonicTimestampAfter(
     DateTime? floorUtc, {
@@ -1796,10 +2005,19 @@ class CommitmentsController {
           );
     }
 
+    final homeCreatorId = await _homeCreatorIdFor(homeId);
     final resolvedPaidBy = _resolveLegacyPaidBy(
       whoPays: whoPays,
       actorId: actorId,
+      homeCreatorId: homeCreatorId,
       explicitPaidBy: paidBy,
+    );
+    final storedWho = _householdWord(
+      paidBy: resolvedPaidBy,
+      createdBy: actorId,
+      actorId: actorId,
+      homeCreatorId: homeCreatorId,
+      actorChoice: whoPays,
     );
     final isLoanAlreadyPaidOff = kind == CommitmentKind.loan &&
         resolvedTotal != null &&
@@ -1809,8 +2027,9 @@ class CommitmentsController {
     final cleanOrder = (orderNumber != null && orderNumber.trim().isNotEmpty)
         ? orderNumber.trim()
         : null;
-    final cleanSplitJson =
-        whoPays == CommitmentWhoPays.both ? customSplit?.encode() : null;
+    final cleanSplitJson = storedWho == CommitmentWhoPays.both
+        ? _actorSplitToHousehold(customSplit, actorId, homeCreatorId)?.encode()
+        : null;
     final cleanAccountRef =
         (accountRef != null && accountRef.trim().isNotEmpty)
             ? accountRef.trim()
@@ -1839,7 +2058,7 @@ class CommitmentsController {
       lender: cleanLender,
       dueDay: normalizedDueDay,
       markedHow: effectiveMarkedHow.wireValue,
-      whoPays: whoPays.wireValue,
+      whoPays: storedWho.wireValue,
       splitJson: cleanSplitJson,
       remindDaysBefore: remindDaysBefore,
       firstEmiMonth: resolvedFirstEmiMonth,
@@ -2240,14 +2459,34 @@ class CommitmentsController {
       nextMarked = CommitmentMarkedHow.manual;
     }
 
-    final nextWho = whoPays ?? resolveEffectiveWhoPays(existing);
-    final nextSplitJson = nextWho != CommitmentWhoPays.both || clearCustomSplit
-        ? null
-        : (customSplit != null ? customSplit.encode() : existing.splitJson);
+    // Who pays (`V3.15a`): [whoPays] is the phone's choice (`you` = the
+    // person holding it); the id is stored, the word is derived from it.
+    final homeCreatorId = await _homeCreatorIdFor(homeId);
+    final existingWho =
+        resolveEffectiveWhoPays(existing, homeCreatorId: homeCreatorId);
     final nextPaidBy = paidBy ??
         (whoPays != null
-            ? _resolveLegacyPaidBy(whoPays: nextWho, actorId: actorId)
+            ? _resolveLegacyPaidBy(
+                whoPays: whoPays,
+                actorId: actorId,
+                homeCreatorId: homeCreatorId,
+                rowCreatorId: existing.createdBy,
+              )
             : (existing.paidBy ?? actorId));
+    final nextWho = _householdWord(
+      paidBy: nextPaidBy,
+      createdBy: existing.createdBy,
+      actorId: actorId,
+      homeCreatorId: homeCreatorId,
+      actorChoice: whoPays ??
+          _actorToHousehold(existingWho, actorId, homeCreatorId),
+    );
+    final nextSplitJson = nextWho != CommitmentWhoPays.both || clearCustomSplit
+        ? null
+        : (customSplit != null
+            ? _actorSplitToHousehold(customSplit, actorId, homeCreatorId)
+                ?.encode()
+            : existing.splitJson);
 
     final nextTotal = totalInstallments ?? existing.totalInstallments;
     final nextPaid = paidInstallments ?? existing.paidInstallments;

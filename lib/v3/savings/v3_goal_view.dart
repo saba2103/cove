@@ -14,7 +14,9 @@ import '../accounts/account_providers.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../charts/v3_tick_bar.dart';
 import '../commitments/commitment_backfill.dart'
-    show parseCommitmentDateKey, parseCommitmentMonthKey;
+    show CommitmentWhoPays, parseCommitmentDateKey, parseCommitmentMonthKey;
+import '../commitments/commitment_providers.dart'
+    show v3ViewerCommitmentRoleProvider;
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../loans/loan_page_helpers.dart' show formatNextEmiCountdown;
@@ -374,6 +376,9 @@ class _V3GoalViewState extends ConsumerState<V3GoalView> {
     final partnerRaw = ref.watch(v3HomeHeaderProvider).partner?.name.trim();
     final partnerName =
         (partnerRaw != null && partnerRaw.isNotEmpty) ? partnerRaw : 'Ancy';
+    // Stored words are the household's; the page says them from the viewer's
+    // side (`V3.15a`).
+    final viewerRole = ref.watch(v3ViewerCommitmentRoleProvider);
 
     final isClosed = goal.isClosed;
     final sip = goal.linkedSips.where((s) => s.isActive).firstOrNull ??
@@ -450,6 +455,7 @@ class _V3GoalViewState extends ConsumerState<V3GoalView> {
       _GoalHero(
         goal: goal,
         sip: activeSip,
+        viewerRole: viewerRole,
         partnerName: partnerName,
         hasPartner: hasPartner,
         sizedForYou: goal.isEmergencyFund
@@ -518,7 +524,7 @@ class _V3GoalViewState extends ConsumerState<V3GoalView> {
                 key: V3GoalView.entryRowKey(shown[i].id),
                 title: formatSavingDayShortMonth(shown[i].onDate),
                 subtitle: '${formatSavingEntrySourceLabel(shown[i].source)} · '
-                    '${formatSavingWhoShortLabel(SavingPutInBy.fromWire(shown[i].putInBy), partnerName: partnerName)}',
+                    '${formatSavingWhoShortLabel(savingPutInByForViewerRole(SavingPutInBy.fromWire(shown[i].putInBy), viewerRole), partnerName: partnerName)}',
                 amount: shown[i].amount,
                 status: 'Put in',
                 showSeparator: i < shown.length - 1,
@@ -603,6 +609,7 @@ class _V3GoalViewState extends ConsumerState<V3GoalView> {
 class _GoalHero extends StatelessWidget {
   final V3GoalMaths goal;
   final ResolvedSavingSip? sip;
+  final CommitmentWhoPays viewerRole;
   final String partnerName;
   final bool hasPartner;
   final V3EmergencyFundSummary? sizedForYou;
@@ -610,6 +617,7 @@ class _GoalHero extends StatelessWidget {
   const _GoalHero({
     required this.goal,
     required this.sip,
+    required this.viewerRole,
     required this.partnerName,
     required this.hasPartner,
     required this.sizedForYou,
@@ -708,7 +716,7 @@ class _GoalHero extends StatelessWidget {
 
     final Widget stats;
     if (reached || closed) {
-      final w = goal.whoPutIn;
+      final w = goal.whoPutIn.forViewerRole(viewerRole);
       stats = V3SavingStatPair(
         left: V3SavingStatTile(
           label: 'YOU PUT IN',
@@ -978,7 +986,10 @@ class _GoalDetails extends ConsumerWidget {
           : (s.isAutoDebit ? 'Auto-debit' : 'By you');
       row('Paid from', paidFrom, mono: true);
     }
-    final who = SavingPutInBy.fromWire(goal.goal.putInBy);
+    final who = savingPutInByForViewerRole(
+      SavingPutInBy.fromWire(goal.goal.putInBy),
+      ref.watch(v3ViewerCommitmentRoleProvider),
+    );
     row(
       'Who puts in',
       !hasPartner

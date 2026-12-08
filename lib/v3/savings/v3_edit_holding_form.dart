@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sync/db/app_database.dart';
+import '../commitments/commitment_providers.dart'
+    show v3ViewerCommitmentRoleProvider;
 import '../home/home_headline.dart';
 import '../income/v3_income_pickers.dart'
     show V3IncomeAmountField, V3IncomeUnderlineTextField;
@@ -104,11 +106,15 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
     _initialPutIn = h.netPutInPaise > 0 ? formatSavingAmountForField(h.putIn) : '';
     _initialWorth =
         h.worthNowPaise > 0 ? formatSavingAmountForField(h.worthNow) : '';
-    _initialWho = base != null
-        ? SavingPutInBy.fromWire(base.putInBy)
-        : (h.activeSips.isNotEmpty
-            ? h.activeSips.first.whoPutsIn
-            : SavingPutInBy.both);
+    // The form speaks from the phone's side (`V3.15a`).
+    _initialWho = savingPutInByForViewerRole(
+      base != null
+          ? SavingPutInBy.fromWire(base.putInBy)
+          : (h.activeSips.isNotEmpty
+              ? h.activeSips.first.whoPutsIn
+              : SavingPutInBy.both),
+      ref.read(v3ViewerCommitmentRoleProvider),
+    );
     _who = _initialWho;
     _heldWith = TextEditingController(text: _initialHeldWith);
     _putIn = TextEditingController(text: _initialPutIn);
@@ -130,6 +136,12 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
   bool get _putInChanged => _putIn.text.trim() != _initialPutIn;
   bool get _worthChanged => _worth.text.trim() != _initialWorth;
   bool get _whoChanged => _who != _initialWho;
+
+  /// [_who] as the household's word, for saving (`V3.15a`).
+  SavingPutInBy get _storedWho => savingPutInByForViewerRole(
+        _who,
+        ref.read(v3ViewerCommitmentRoleProvider),
+      );
   bool get _changed =>
       _heldWithChanged || _putInChanged || _worthChanged || _whoChanged;
 
@@ -177,7 +189,7 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
           id: base.id,
           heldWith: _heldWithChanged ? heldWith : null,
           amount: _putInChanged ? base.amount + (putIn! - h.putIn) : null,
-          putInBy: _whoChanged ? _who : null,
+          putInBy: _whoChanged ? _storedWho : null,
           nowOverride: now,
         );
         undos.add(res.undo);
@@ -191,7 +203,7 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
               putInAmount: putIn! - h.putIn,
               worthToday: h.kind.isRateBased ? null : (worth ?? h.worthNow),
               ratePct: h.kind.isRateBased ? h.kind.ratePct : null,
-              putInBy: _who,
+              putInBy: _storedWho,
             ),
           ],
           nowOverride: now,
@@ -205,7 +217,7 @@ class _V3EditHoldingFormState extends ConsumerState<V3EditHoldingForm> {
           final res = await repo.editSip(
             subscriptionId: sip.subscriptionId,
             heldWith: _heldWithChanged ? heldWith : null,
-            whoPutsIn: _whoChanged ? _who : null,
+            whoPutsIn: _whoChanged ? _storedWho : null,
             nowOverride: now,
           );
           undos.add(res.undo);

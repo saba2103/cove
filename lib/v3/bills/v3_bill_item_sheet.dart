@@ -304,10 +304,18 @@ class V3BillView extends ConsumerWidget {
     final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
 
     final markedHow = resolveEffectiveMarkedHow(sub);
+    // From the viewer's side (`V3.15a`): "You" only on the payer's phone.
+    final viewerRole = ref.watch(v3ViewerCommitmentRoleProvider);
     final whoPays = hasPartner
-        ? resolveEffectiveWhoPays(sub, homeCreatorId: homeCreatorId)
+        ? whoPaysForViewerRole(
+            resolveEffectiveWhoPays(sub, homeCreatorId: homeCreatorId),
+            viewerRole,
+          )
         : CommitmentWhoPays.you;
-    final split = CommitmentCustomSplit.tryDecode(sub.splitJson);
+    final split = customSplitForViewerRole(
+      CommitmentCustomSplit.tryDecode(sub.splitJson),
+      viewerRole,
+    );
     final month = sub.isActive
         ? computeBillMonthLine(
             subscription: sub,

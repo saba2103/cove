@@ -380,12 +380,16 @@ String formatV3SavingRepeatMeta(
   LocalSavingEntry entry, {
   required V3HomeHeaderData header,
   required Map<String, LocalAccount> accountsById,
+  CommitmentWhoPays viewerRole = CommitmentWhoPays.you,
 }) {
   final hasPartner = header.partner != null;
   final partnerName = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
       : 'Partner';
-  final putInBy = SavingPutInBy.fromWire(entry.putInBy);
+  final putInBy = savingPutInByForViewerRole(
+    SavingPutInBy.fromWire(entry.putInBy),
+    viewerRole,
+  );
   final whoPart = !hasPartner
       ? 'you'
       : switch (putInBy) {

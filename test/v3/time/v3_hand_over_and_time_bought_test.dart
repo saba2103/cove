@@ -606,7 +606,10 @@ void main() {
         'With the house help, ₹16,500 buys you 40 hours.',
       );
 
-      final mine = _bill('u9').copyWith(whoPays: const Value('you'));
+      final mine = _bill('u9').copyWith(
+          whoPays: const Value('you'),
+          paidBy: Value(_bill('u9').createdBy), // V3.15a: the id decides
+        );
       expect(
         timeBoughtCardWords(bill: mine, all: _two())!.headline,
         'About 22 hours a month, back to you.',
@@ -878,7 +881,10 @@ void main() {
       await pumpCard(
         tester,
         timeBoughtCardWords(
-          bill: _bill('u9').copyWith(whoPays: const Value('you')),
+          bill: _bill('u9').copyWith(
+          whoPays: const Value('you'),
+          paidBy: Value(_bill('u9').createdBy), // V3.15a: the id decides
+        ),
           all: _one(),
         )!,
         scale: 2,

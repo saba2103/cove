@@ -911,8 +911,10 @@ void main() {
       // 2. Partner-only (`ancy`) or `auto` missed loan -> zero missed cards for `You`
       final partnerAndAutoSubs = missedBase.subscriptions.map((s) {
         if (s.id == 'e1') {
+          // V3.15a: the payer's id decides, the word follows it.
           return s.copyWith(
             whoPays: Value<String?>(CommitmentWhoPays.ancy.wireValue),
+            paidBy: const Value<String?>(V3CommitmentFixture.partnerUserId),
           );
         }
         if (s.id == 'e2') {

@@ -467,6 +467,7 @@ final v3LoansBaseOverviewProvider = Provider<LoansOverviewSummary>((ref) {
     regularPay: regularPay,
     viewerLabel: 'You',
     partnerLabel: partnerLabel,
+    viewerRole: ref.watch(v3ViewerCommitmentRoleProvider),
     timeZoneOffset: tzOffset,
     homeCreatorId: homeCreatorId,
   );

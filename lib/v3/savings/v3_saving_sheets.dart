@@ -767,7 +767,10 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
       _howItGoesIn = sip.howItGoesIn;
       _accountRef = sip.accountRef;
       _paidViaUpi = false;
-      _explicitWhoPutsIn = sip.whoPutsIn;
+      _explicitWhoPutsIn = savingPutInByForViewerRole(
+        sip.whoPutsIn,
+        ref.read(v3ViewerCommitmentRoleProvider),
+      );
       _startsOnOverride = sip.startsOn;
       _remindDaysBefore = sip.subscription.remindDaysBefore;
       _onDateOverride = null;
@@ -789,7 +792,10 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
       _howItGoesIn = SavingHowItGoesIn.auto;
       _accountRef = entry.accountRef;
       _paidViaUpi = false;
-      _explicitWhoPutsIn = SavingPutInBy.fromWire(entry.putInBy);
+      _explicitWhoPutsIn = savingPutInByForViewerRole(
+        SavingPutInBy.fromWire(entry.putInBy),
+        ref.read(v3ViewerCommitmentRoleProvider),
+      );
       _startsOnOverride = null;
       _remindDaysBefore = kDefaultSipRemindDaysBefore;
       _onDateOverride = entry.onDate;
@@ -1299,7 +1305,11 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
       final cleanKindKey = validation.cleanKindKey!;
       final cleanAmount = validation.parsedAmount!;
       final cleanHeldWith = _heldWithController.text.trim();
-      final who = _effectiveWhoPutsIn(hasPartner);
+      // Stored as the household's word (`V3.15a`).
+      final who = savingPutInByForViewerRole(
+        _effectiveWhoPutsIn(hasPartner),
+        ref.read(v3ViewerCommitmentRoleProvider),
+      );
       final effectiveAccountRef = _paidViaUpi ? null : _accountRef;
 
       if (widget.existingSip != null) {
@@ -2308,7 +2318,10 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
       _targetMonth = existing.targetMonth;
       _initialTargetMonth = existing.targetMonth;
       _targetMonthInitialized = true;
-      _explicitWhoPutsIn = SavingPutInBy.fromWire(existing.putInBy);
+      _explicitWhoPutsIn = savingPutInByForViewerRole(
+        SavingPutInBy.fromWire(existing.putInBy),
+        ref.read(v3ViewerCommitmentRoleProvider),
+      );
       _rawAlreadySaved = '';
       _note = existing.note ?? '';
     } else {
@@ -2499,7 +2512,11 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
 
     setState(() => _busy = true);
     try {
-      final who = _effectiveWhoPutsIn(hasPartner);
+      // Stored as the household's word (`V3.15a`).
+      final who = savingPutInByForViewerRole(
+        _effectiveWhoPutsIn(hasPartner),
+        ref.read(v3ViewerCommitmentRoleProvider),
+      );
       final host = widget.toastHost ?? V3ToastHost.maybeOf(context);
       final rootNavContext = Navigator.of(context, rootNavigator: true).context;
 

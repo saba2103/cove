@@ -4,6 +4,22 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.6] — in progress
+
+### Fixed
+- **Phase 15 (`V3.15a`): who pays reads the same on both phones (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - A bill, subscription or loan now reads as yours on your phone and as theirs on the other phone, whoever saved or last edited it. Before, a bill Ancy saved as "You" read as Saba's on Saba's phone (and the missed card and reminder went to Saba), and every bill read "You" in its Who pays row on both phones.
+    - Labels that change on screen: the Bills row's "· by you", the item sheet's Who pays row ("You" / the other person's name) and its split line ("You ₹X · Ancy ₹Y"), the loan's Who pays row, the All loans groups ("You" is the viewer's group, the other group carries the partner's name), Close early's groups, the Edit forms' Who pays chip, savings' Who puts in rows, "You put in" / "<Name> put in" and the Who put it in cards, and the Add again saving line. On the home creator's phone nothing changes for rows saved there.
+    - Old rows read right without a migration; nothing stored is rewritten.
+  - *Under the Hood*:
+    - `resolveWhoPaysForViewer`, `whoPaysForViewerRole`, `customSplitForViewerRole`, `isRealCommitmentUserId`, `householdWhoPaysForPaidBy` in `commitment_data.dart`; `resolveEffectiveWhoPays` now uses the rule (id first). `groupLoansByWho` and `computeLoansOverview` take `viewerRole`.
+    - Writers: `CommitmentsController.addCommitment` / `editCommitment` store the chosen person's id in `paidBy` (the other person falls back to the partner id, then the home creator, then the row's creator) and derive `who_pays` from it; a split typed on the non-creator's phone is stored swapped. `SavingsRepository.addSip` / `editSip` store the payer's id (`resolvePartnerId` hook). The sync payload carries both unchanged.
+    - Savings: `savingPutInByForViewerRole` and `V3WhoPutInBreakdown.forViewerRole`; SIP, one-time, goal and holding forms convert on load and save.
+    - Export's `who_pays` column prints the payer's name when the row has a real id.
+    - Tests: `test/v3/v3_15a_mine_hers_test.dart` (the table, both phones), `test/v3/v3_15a_who_pays_round_trip_test.dart` (writer and reader round trips, sync payload, loans groups, missed stack and reminder, SIP, fixtures), goldens `test/golden/v3_15a_who_pays_both_phones_golden_test.dart` (Bills rows and Loans groups on each phone at 393 and 320).
+    - Schema stays v22. Decision: [`V3_DECISIONS.md`](./V3_DECISIONS.md) (V3.15a).
+
 ## [3.1.0-alpha.5] — 2026-12-08
 
 ### Release Summary — Cove 3.1.0-alpha.5 (`3.1.0-alpha.5+19`, display `v3.1-alpha.5`)

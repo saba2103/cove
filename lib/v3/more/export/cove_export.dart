@@ -9,6 +9,7 @@ import '../../../features/subscriptions/subscription_controller.dart'
 import '../../../features/subscriptions/commitment_models.dart'
     show LocalSubscriptionCommitmentX;
 import '../../../sync/db/app_database.dart';
+import '../../commitments/commitment_data.dart' show isRealCommitmentUserId;
 import '../../documents/paper_file_store.dart';
 import '../../documents/papers_repository.dart' show paperVisibleTo;
 import '../../income/income_data.dart'
@@ -285,7 +286,10 @@ class CoveExportBuilder {
           exportDate(s.nextBillingDate),
           s.dueDay,
           s.lender ?? s.financedThrough,
-          s.whoPays ?? _who(s.paidBy),
+          // The payer's name when the row has a real id (`V3.15a`).
+          isRealCommitmentUserId(s.paidBy)
+              ? _who(s.paidBy)
+              : (s.whoPays ?? _who(s.paidBy)),
           s.paidInstallments,
           s.totalInstallments,
           s.closedAt != null ? 'closed' : (s.isActive ? 'active' : 'paused'),

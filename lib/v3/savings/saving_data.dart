@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/utils/uuid_generator.dart';
 import '../../features/auth/auth_controller.dart';
+import '../../features/profile/partner_profile_controller.dart';
 import '../../features/subscriptions/subscription_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/db/local_state_store_impl.dart';
@@ -539,6 +540,7 @@ final savingsRepositoryProvider = Provider<SavingsRepository>((ref) {
     localStateStore: ref.watch(localStateStoreProvider),
     resolveHomeId: () => ref.read(activeHomeIdProvider),
     resolveActorId: () => ref.read(authProvider).value?.id ?? 'local_user',
+    resolvePartnerId: () => ref.read(partnerProfileProvider).userId,
     emitSyncEvent: ({
       required String eventType,
       required Map<String, dynamic> payload,
@@ -562,6 +564,7 @@ class SavingsRepository {
   final LocalStateStore localStateStore;
   final String? Function()? _resolveHomeId;
   final String Function()? _resolveActorId;
+  final String? Function()? _resolvePartnerId;
   final SavingEmitSyncEventFn? _emitSyncEvent;
   final Map<String, DateTime> _lastEmittedUtcByKey = <String, DateTime>{};
 
@@ -570,12 +573,15 @@ class SavingsRepository {
     LocalStateStore? localStateStore,
     String? Function()? resolveHomeId,
     String Function()? resolveActorId,
+    String? Function()? resolvePartnerId,
     SavingEmitSyncEventFn? emitSyncEvent,
   })  : localStateStore = localStateStore ?? LocalStateStoreImpl(db),
         // ignore: prefer_initializing_formals
         _resolveHomeId = resolveHomeId,
         // ignore: prefer_initializing_formals
         _resolveActorId = resolveActorId,
+        // ignore: prefer_initializing_formals
+        _resolvePartnerId = resolvePartnerId,
         // ignore: prefer_initializing_formals
         _emitSyncEvent = emitSyncEvent;
 
@@ -587,6 +593,36 @@ class SavingsRepository {
       throw StateError('No active home selected for Savings write.');
     }
     return h;
+  }
+
+  /// The id of the person who puts in a SIP (`V3.15a`): [who] is the
+  /// household's word (`you` = the home creator), the id is what is stored.
+  Future<String> _sipPaidBy(
+    SavingPutInBy who, {
+    required String homeId,
+    required String actorId,
+  }) async {
+    if (who == SavingPutInBy.both) return 'split';
+    String? creator;
+    try {
+      final home = await (db.select(db.localHomes)
+            ..where((t) => t.id.equals(homeId)))
+          .getSingleOrNull();
+      final c = home?.createdBy.trim();
+      creator = (c == null || c.isEmpty) ? null : c;
+    } catch (_) {}
+    if (creator == null) {
+      return who == SavingPutInBy.you ? actorId : 'partner';
+    }
+    if (who == SavingPutInBy.you) return creator;
+    if (actorId != creator) return actorId;
+    String? partner;
+    try {
+      partner = _resolvePartnerId?.call()?.trim();
+    } catch (_) {}
+    return (partner != null && partner.isNotEmpty && partner != creator)
+        ? partner
+        : 'partner';
   }
 
   String _actor([String? explicitActorId]) {
@@ -2134,7 +2170,11 @@ class SavingsRepository {
       createdBy: resolvedActor,
       createdAt: nowUtc,
       endDate: null,
-      paidBy: whoPutsIn == SavingPutInBy.both ? 'split' : resolvedActor,
+      paidBy: await _sipPaidBy(
+        whoPutsIn,
+        homeId: resolvedHomeId,
+        actorId: resolvedActor,
+      ),
       financedThrough: _cleanOptionalText(heldWith),
       totalInstallments: null,
       paidInstallments: null,
@@ -2388,6 +2428,15 @@ class SavingsRepository {
       dueDay: Value<int?>(nextDueDay),
       markedHow: Value<String?>(nextHow.toCommitmentMarkedHow.wireValue),
       whoPays: Value<String?>(nextWho.wireValue),
+      paidBy: whoPutsIn == null
+          ? Value<String?>(existingSub.paidBy)
+          : Value<String?>(
+              await _sipPaidBy(
+                nextWho,
+                homeId: existingSub.homeId,
+                actorId: resolvedActor,
+              ),
+            ),
       lender: Value<String?>(_cleanOptionalText(nextHeldWith)),
       financedThrough: Value<String?>(_cleanOptionalText(nextHeldWith)),
       remindDaysBefore: Value<int?>(nextRemind),

@@ -600,11 +600,17 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       _markedHow = resolveEffectiveMarkedHow(existing);
       final rawAcc = existing.accountRef?.trim();
       _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
-      _whoPays = resolveEffectiveWhoPays(
-        existing,
-        homeCreatorId: homeCreatorId,
+      // The form speaks from the phone's side: "You" is the person holding
+      // it (`V3.15a`).
+      final viewerRole = ref.read(v3ViewerCommitmentRoleProvider);
+      _whoPays = whoPaysForViewerRole(
+        resolveEffectiveWhoPays(existing, homeCreatorId: homeCreatorId),
+        viewerRole,
       );
-      _customSplit = CommitmentCustomSplit.tryDecode(existing.splitJson);
+      _customSplit = customSplitForViewerRole(
+        CommitmentCustomSplit.tryDecode(existing.splitJson),
+        viewerRole,
+      );
       _remindDaysBefore = (existing.remindDaysBefore ?? 2).clamp(0, 7);
       _isPrivate = existing.isPrivate;
 

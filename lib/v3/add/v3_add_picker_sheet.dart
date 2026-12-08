@@ -8,6 +8,8 @@ import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../home/v3_home_data.dart';
+import '../commitments/commitment_providers.dart'
+    show v3ViewerCommitmentRoleProvider;
 import '../savings/saving_models.dart';
 import '../savings/saving_providers.dart';
 import '../savings/saving_sheet_helpers.dart';
@@ -456,6 +458,8 @@ class _V3AddAgainSavingPickerRow extends StatelessWidget {
       entry,
       header: header,
       accountsById: accountsById,
+      viewerRole: ProviderScope.containerOf(context, listen: false)
+          .read(v3ViewerCommitmentRoleProvider),
     );
     final lastFormatted = formatCoveAmount(entry.amount.abs());
     final lastText = 'Last ₹$lastFormatted';
@@ -703,7 +707,11 @@ class _V3AddFlowState extends State<V3AddFlow> {
         kindKey: entry.kindKey,
         heldWith: entry.heldWith,
         accountRef: entry.accountRef,
-        whoPutsIn: SavingPutInBy.fromWire(entry.putInBy),
+        whoPutsIn: savingPutInByForViewerRole(
+          SavingPutInBy.fromWire(entry.putInBy),
+          ProviderScope.containerOf(context, listen: false)
+              .read(v3ViewerCommitmentRoleProvider),
+        ),
         goalId: entry.goalRef,
       );
       _page = _V3AddRoutePage.saving;

@@ -793,9 +793,15 @@ V3LoanPageViewData? computeLoanPageViewData({
 
   // Build `Details` rows (`V3.4g` item 4 & item 6):
   final isReadOnly = loan.isClosed;
-  final customSplit = CommitmentCustomSplit.tryDecode(subscription.splitJson);
+  // `loan.whoPays` is the household's; the row says it from the viewer's side
+  // (`V3.15a`).
+  final viewerWho = whoPaysForViewerRole(loan.whoPays, viewerRole);
+  final customSplit = customSplitForViewerRole(
+    CommitmentCustomSplit.tryDecode(subscription.splitJson),
+    viewerRole,
+  );
   final whoPaysLabel = formatBillWhoPaysValue(
-    whoPays: loan.whoPays,
+    whoPays: viewerWho,
     partnerName: partnerName,
     amount: loan.installmentAmount,
     customSplit: customSplit,

@@ -381,14 +381,17 @@ final v3HoldingForKindProvider =
 final v3SavingWhoPutInProvider = Provider<V3WhoPutInBreakdown>((ref) {
   final entries = ref.watch(v3FilteredSavingEntriesProvider);
   final now = ref.watch(homeClockNowProvider);
-  return computeWhoPutInBreakdown(entries: entries, now: now);
+  // From the viewer's side: `you` is the person holding the phone (`V3.15a`).
+  return computeWhoPutInBreakdown(entries: entries, now: now)
+      .forViewerRole(ref.watch(v3ViewerCommitmentRoleProvider));
 });
 
-/// Per-goal `Who put it in` split (`You` vs `Ancy`).
+/// Per-goal `Who put it in` split (`You` vs `Ancy`), from the viewer's side.
 final v3GoalWhoPutInProvider =
     Provider.family<V3WhoPutInBreakdown, String>((ref, goalId) {
   final goalModel = ref.watch(v3SavingGoalByIdProvider(goalId));
-  return goalModel?.whoPutIn ?? V3WhoPutInBreakdown.zero;
+  return (goalModel?.whoPutIn ?? V3WhoPutInBreakdown.zero)
+      .forViewerRole(ref.watch(v3ViewerCommitmentRoleProvider));
 });
 
 // =============================================================================

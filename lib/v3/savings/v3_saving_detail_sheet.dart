@@ -9,6 +9,8 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_maths.dart';
+import '../commitments/commitment_providers.dart'
+    show v3ViewerCommitmentRoleProvider;
 import 'saving_models.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
@@ -186,6 +188,7 @@ class V3SavingDetailSheet extends ConsumerWidget {
     final sip = _watchSip(ref, id, fallbackSip);
     final entry = sip == null ? _watchEntry(ref, id, fallbackEntry) : null;
     final household = resolveSavingHouseholdContext(ref);
+    final viewerRole = ref.watch(v3ViewerCommitmentRoleProvider);
     final rows = <({String label, String value})>[];
     void row(String label, String value) =>
         rows.add((label: label, value: value));
@@ -210,7 +213,7 @@ class V3SavingDetailSheet extends ConsumerWidget {
       row(
         'Who puts in',
         formatSavingWhoPutsInValue(
-          whoPutsIn: sip.whoPutsIn,
+          whoPutsIn: savingPutInByForViewerRole(sip.whoPutsIn, viewerRole),
           partnerName: household.partnerName,
           amount: sip.amount,
           hasPartner: household.hasPartner,
@@ -242,7 +245,10 @@ class V3SavingDetailSheet extends ConsumerWidget {
       row(
         'Who puts in',
         formatSavingWhoPutsInValue(
-          whoPutsIn: SavingPutInBy.fromWire(entry.putInBy),
+          whoPutsIn: savingPutInByForViewerRole(
+            SavingPutInBy.fromWire(entry.putInBy),
+            viewerRole,
+          ),
           partnerName: household.partnerName,
           amount: entry.amount,
           hasPartner: household.hasPartner,

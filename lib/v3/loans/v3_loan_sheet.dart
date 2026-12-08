@@ -561,9 +561,21 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           : resolveEffectiveMarkedHow(existing);
       final rawAcc = existing.accountRef?.trim();
       _accountRef = (rawAcc != null && rawAcc.isNotEmpty) ? rawAcc : null;
-      _whoPays = resolveEffectiveWhoPays(existing);
+      // The form speaks from the phone's side: "You" is the person holding
+      // it (`V3.15a`).
+      final viewerRole = ref.read(v3ViewerCommitmentRoleProvider);
+      _whoPays = whoPaysForViewerRole(
+        resolveEffectiveWhoPays(
+          existing,
+          homeCreatorId: ref.read(v3SafeActiveHomeCreatorIdProvider),
+        ),
+        viewerRole,
+      );
       _whoPaysAutoInitialized = true;
-      _customSplit = CommitmentCustomSplit.tryDecode(existing.splitJson);
+      _customSplit = customSplitForViewerRole(
+        CommitmentCustomSplit.tryDecode(existing.splitJson),
+        viewerRole,
+      );
       _remindDaysBefore = (existing.remindDaysBefore ?? 2).clamp(0, 7);
 
       final schedule = resolveSubscriptionLoanSchedule(
