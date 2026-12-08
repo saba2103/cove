@@ -179,7 +179,7 @@ void main() {
       'To-do': () => const V3TodoPage(hasBottomNav: false),
       'Mood': () => const V3MoodPage(hasBottomNav: false),
       'Documents': () => const V3DocumentsPage(hasBottomNav: false),
-      'Accounts and cards': () => const V3AccountsAndCardsPage(hasBottomNav: false),
+      'Accounts': () => const V3AccountsAndCardsPage(hasBottomNav: false),
     };
     await withClock(Clock.fixed(_nov28), () async {
       for (final e in pages.entries) {

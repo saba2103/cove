@@ -106,15 +106,35 @@ List<V3TodoListView> buildTodoListViews(
   ];
 }
 
+/// Whether [item] shows in a person's view of To-do (`V3.15f`, change 36):
+/// the to-dos that person added or was given, the shared ones (`both`,
+/// `either`) and the ones nobody owns. [personId] is that person's member
+/// id; [isViewer] is `true` when the person holds the phone (so the old
+/// `me` / `local_user` / `partner` owner words resolve).
+bool todoInView(
+  LocalListItem item, {
+  required String personId,
+  required bool isViewer,
+}) {
+  if (item.createdBy == personId) return true;
+  final o = item.owner?.trim();
+  if (o == null || o.isEmpty || o == 'both' || o == 'either') return true;
+  if (o == personId) return true;
+  return isViewer ? (o == 'me' || o == 'local_user') : o == 'partner';
+}
+
 /// The line under "To-do": "2 open · added by both of you".
 ///
 /// Counts open to-dos in every shown list. "added by" names who added them:
 /// you, the partner, or both of you; it is left out when the home has no
-/// partner. "All done" when nothing is open (the More card's word).
+/// partner. "All done" when nothing is open (the More card's word). In a
+/// person's view (`V3.15f`) [viewerWord] is the viewer's name, so the line
+/// reads "added by Saba" as in the prototype.
 String todoCountLine({
   required Iterable<LocalListItem> openItems,
   required String viewerId,
   String? partnerName,
+  String viewerWord = 'you',
 }) {
   final open = openItems.toList();
   if (open.isEmpty) return 'All done';
@@ -124,7 +144,7 @@ String todoCountLine({
   final byPartner = open.any((i) => i.createdBy != viewerId);
   final who = byYou && byPartner
       ? 'both of you'
-      : (byYou ? 'you' : partnerName.trim());
+      : (byYou ? viewerWord : partnerName.trim());
   return '$count · added by $who';
 }
 

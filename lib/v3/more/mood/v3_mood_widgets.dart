@@ -421,6 +421,9 @@ class V3MoodWeekView extends StatelessWidget {
   /// The height of a row of dots.
   final double rowHeight;
 
+  /// `false` in the partner's view (`V3.15f`): only their row shows.
+  final bool showViewer;
+
   const V3MoodWeekView({
     super.key,
     required this.week,
@@ -429,6 +432,7 @@ class V3MoodWeekView extends StatelessWidget {
     this.onOpenDay,
     this.dotSize = V3MoodDotView.size,
     this.rowHeight = V3MoodDotView.rowHeight,
+    this.showViewer = true,
   });
 
   static const double nameColumn = 76;
@@ -525,8 +529,8 @@ class V3MoodWeekView extends StatelessWidget {
             ],
           ),
         ),
-        person('you', viewer, 'You', week.you, mine: true),
-        if (partner != null)
+        if (showViewer) person('you', viewer, 'You', week.you, mine: true),
+        if (partner != null && week.partner.isNotEmpty)
           person('partner', partner!, partner!.name, week.partner, mine: false),
       ],
     );

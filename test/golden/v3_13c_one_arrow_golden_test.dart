@@ -131,7 +131,7 @@ void main() {
     ),
     (
       name: 'accounts',
-      title: 'Accounts and cards',
+      title: 'Accounts',
       page: const V3AccountsAndCardsPage(),
       overrides: () => V3AccountFixtures.today().providerOverrides(),
       now: V3AccountFixtures.today().now,

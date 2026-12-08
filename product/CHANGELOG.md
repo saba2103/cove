@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15f`): To-do, Mood and Accounts read the view (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - To-do, Mood and Accounts carry the view pill (To-do and Accounts left of the +, Mood where the two photos were). Together is the default; the pick holds inside the More tab (To-do to Mood to insights) and goes back to Together on another tab.
+    - **To-do:** a person's view shows the to-dos that person added or was given, the shared ones and the ones nobody owns. The line reads "2 open · added by Ancy". List chips count what shows.
+    - **Mood:** your own view is the check-in with only your row. The other person's view is read only with no check-in: "Ancy's week", today's line ("Ancy felt … today." or "Ancy hasn't checked in yet."), their row, Mood insights. "Just me" days never show in the other person's view. Mood insights follow the view.
+    - **Accounts (change 79):** the title is "Accounts" beside the pill and +, with no sub-line. The hero is KEEP FOR AUTO-DEBITS, every bank's auto-debits added up, with "Yours ₹1,14,459 · Ancy's ₹16,511" in Together and "From Bank ··7781. Salary lands on 1 Nov." in a person's view. A person's view shows that person's accounts and cards; the totals follow and add up to Together.
+  - *Under the Hood*:
+    - `todo_data.dart`: `todoInView`; `todoCountLine(viewerWord:)`.
+    - `mood_data.dart`: `moodViewSub`. `mood_insights.dart`: `bestDayOf`. `v3MoodInsightsProvider` reads `v3ViewProvider`. `V3MoodWeekView(showViewer:)`.
+    - `account_providers.dart`: `accountsInView`. `account_page_helpers.dart`: `keepForAutoDebitsPaise`, `autoDebitBanks`, `formatAccountsHeroNote`.
+    - Tests: `test/v3/v3_15f_view_todo_mood_accounts_test.dart` (harness `v3_15f_harness.dart`). Goldens: `test/golden/v3_15f_view_golden_test.dart` (each page in Together and Ancy's view, at 393 and 320). Accounts, To-do and Mood goldens with a partner are re-recorded for the pill and the new Accounts header.
 - **Phase 15 (`V3.15e`): Loans and Savings read the view (`Dec 8, 2026`)**:
   - *Outcome*:
     - Loans and Savings carry the view pill left of the +, and the two Savings tabs share one view. Together is the default. The pick holds from Loans to All loans to a loan.

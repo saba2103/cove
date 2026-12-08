@@ -39,6 +39,67 @@ abstract final class V3AccountPageHelpers {
     return best;
   }
 
+  /// What to keep for auto-debits across [banks] this month, in paise
+  /// (change 79's "KEEP FOR AUTO-DEBITS"; `V3.15f`: the banks in the view).
+  static int keepForAutoDebitsPaise(Iterable<V3AccountListEntry> banks) =>
+      banks.fold<int>(
+        0,
+        (sum, e) =>
+            sum + (e.isStopped ? 0 : e.bankAutoDebits?.keepInHerePaise ?? 0),
+      );
+
+  /// The banks with auto-debits this month, in list order.
+  static List<V3AccountListEntry> autoDebitBanks(
+    Iterable<V3AccountListEntry> banks,
+  ) => [
+    for (final e in banks)
+      if (e.isBank &&
+          !e.isStopped &&
+          (e.bankAutoDebits?.hasAutoDebits ?? false))
+        e,
+  ];
+
+  /// The one line under the hero (change 79):
+  /// - Together: "Yours ₹1,14,459 · Ancy's ₹16,511";
+  /// - a person's view (or a home with no partner): "From HDFC ··7781. Salary
+  ///   lands on 1 Nov." (the income line only when one bank holds every
+  ///   auto-debit and an income covers it).
+  static String formatAccountsHeroNote({
+    required List<V3AccountListEntry> banks,
+    required bool together,
+    required String partnerName,
+  }) {
+    if (together) {
+      final mine = keepForAutoDebitsPaise(
+        banks.where((e) => !e.isPartnerOwned),
+      );
+      final theirs = keepForAutoDebitsPaise(
+        banks.where((e) => e.isPartnerOwned),
+      );
+      return 'Yours ${formatAccountRupees(mine / 100)} · '
+          "$partnerName's ${formatAccountRupees(theirs / 100)}";
+    }
+    final from = autoDebitBanks(banks);
+    if (from.isEmpty) return '';
+    // PROPOSED (V3.15f): more than one bank joins the names with "and".
+    final names = from.map((e) => e.displayLabel).toList();
+    final joined = names.length == 1
+        ? names.single
+        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    final covering = from.length == 1
+        ? from.single.bankAutoDebits!.firstCoveringIncome
+        : null;
+    if (covering == null) return 'From $joined.';
+    final name = covering.income.name.trim();
+    final isSalary =
+        name.toLowerCase() == 'salary' ||
+        covering.income.category.trim().toLowerCase() == 'salary';
+    final subject = isSalary ? 'Salary' : (name.isEmpty ? 'Income' : name);
+    final land =
+        '${covering.landingDate.day} ${shortAccountMonthName(covering.landingDate.month)}';
+    return 'From $joined. $subject lands on $land.';
+  }
+
   /// Resolves whether [income] belongs to the partner (`Ancy`) rather than the
   /// viewer (`You`).
   static bool isPartnerOwnedIncome({
@@ -90,7 +151,8 @@ abstract final class V3AccountPageHelpers {
         homeCreatorId: homeCreatorId,
       );
       final cleanName = covering.income.name.trim();
-      final isSalary = cleanName.toLowerCase() == 'salary' ||
+      final isSalary =
+          cleanName.toLowerCase() == 'salary' ||
           covering.income.category.trim().toLowerCase() == 'salary';
       final subject = isSalary
           ? (partnerInc ? '$partnerName’s salary' : 'Your salary')
@@ -239,9 +301,12 @@ abstract final class V3AccountPageHelpers {
       final first = landing.first;
       final inc = first.income;
       final cleanName = inc.name.trim();
-      final isSalary = cleanName.toLowerCase() == 'salary' ||
+      final isSalary =
+          cleanName.toLowerCase() == 'salary' ||
           inc.category.trim().toLowerCase() == 'salary';
-      final label = isSalary ? 'salary' : (cleanName.isEmpty ? 'income' : cleanName);
+      final label = isSalary
+          ? 'salary'
+          : (cleanName.isEmpty ? 'income' : cleanName);
       if (inc.kind == IncomeKind.monthly.wireValue) {
         final day = (inc.dayOfMonth ?? first.landingDate.day).clamp(1, 31);
         return '$ownerWord · $label lands here on the ${formatAccountDayOrdinal(day)}';
@@ -257,9 +322,12 @@ abstract final class V3AccountPageHelpers {
       if (inc.stoppedOn != null || inc.accountRef != entry.id) continue;
       if (inc.kind == IncomeKind.monthly.wireValue) {
         final cleanName = inc.name.trim();
-        final isSalary = cleanName.toLowerCase() == 'salary' ||
+        final isSalary =
+            cleanName.toLowerCase() == 'salary' ||
             inc.category.trim().toLowerCase() == 'salary';
-        final label = isSalary ? 'salary' : (cleanName.isEmpty ? 'income' : cleanName);
+        final label = isSalary
+            ? 'salary'
+            : (cleanName.isEmpty ? 'income' : cleanName);
         final day = (inc.dayOfMonth ?? 1).clamp(1, 31);
         return '$ownerWord · $label lands here on the ${formatAccountDayOrdinal(day)}';
       }
@@ -327,10 +395,7 @@ abstract final class V3AccountPageHelpers {
     final nick = card.nickname.trim();
     final name = nick.isNotEmpty
         ? nick
-        : formatAccountDisplayLabel(
-            nickname: card.nickname,
-            last4: card.last4,
-          );
+        : formatAccountDisplayLabel(nickname: card.nickname, last4: card.last4);
     return '$name, ${cycle.statementDateLabel}';
   }
 

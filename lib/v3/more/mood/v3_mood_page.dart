@@ -21,6 +21,8 @@ import '../../shell/v3_nav.dart';
 import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../view/v3_view.dart';
+import '../../view/v3_view_pill.dart';
 import '../../time/habits/habits_data.dart' show formatDayMonth;
 import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
@@ -70,6 +72,12 @@ class V3MoodPage extends ConsumerStatefulWidget {
     'v3_mood_insights',
   );
   static const ValueKey<String> footKey = ValueKey<String>('v3_mood_foot');
+  static const ValueKey<String> viewSubKey = ValueKey<String>(
+    'v3_mood_view_sub',
+  );
+  static const ValueKey<String> partnerViewKey = ValueKey<String>(
+    'v3_mood_partner_view',
+  );
   static const ValueKey<String> photoAttachmentKey = ValueKey<String>(
     'v3_mood_photo_attachment',
   );
@@ -565,21 +573,40 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       );
     }
 
+    // V3.15f: whose week shows. Without a partner it is always yours.
+    final view = people.hasPartner
+        ? ref.watch(v3ViewProvider)
+        : V3View.together;
+    if (view == V3View.partner) {
+      return _partnerView(
+        context,
+        people: people,
+        entries: entries,
+        day: day,
+        today: readOnly ? day : today,
+        bottomBar: bottomBar,
+      );
+    }
+
     final hasAny = entries.any((e) => e.memberId == people.viewerId);
     if (!readOnly && !_started && !hasAny && draft.isBlank) {
       return _dayOne(context, bottomBar);
     }
+    final together = view == V3View.together;
 
     final partnerToday = people.hasPartner
         ? entries
               .where((e) => e.memberId == people.partnerId && e.date == key)
               .firstOrNull
         : null;
-    final partnerLine = moodPartnerLine(people.partnerName, partnerToday);
+    // Your own view leaves Ancy's line and row out.
+    final partnerLine = together
+        ? moodPartnerLine(people.partnerName, partnerToday)
+        : null;
     final week = buildMoodWeek(
       entries: entries,
       viewerId: people.viewerId,
-      partnerId: people.partnerId,
+      partnerId: together ? people.partnerId : null,
       today: readOnly ? day : today,
     );
     // A tie is never settled silently: "Mostly okay and good" (V3.8f).
@@ -595,22 +622,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       child: child,
     );
 
-    final header = sorted(
-      1,
-      V3PageHeader(
-        title: 'Mood',
-        onBack: back,
-        backButtonKey: V3MoodPage.backKey,
-        subtitleChild: V3InlineMonoText(
-          text: formatDayMonth(day),
-          proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-        ),
-        trailing: V3AvatarStack(
-          people: [people.viewer, ?people.partner],
-          size: V3AvatarSize.s32,
-        ),
-      ),
-    );
+    final header = sorted(1, _header(people, view: view, day: day));
 
     final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
     final large = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
@@ -815,7 +827,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
           V3MoodWeekView(
             week: week,
             viewer: people.viewer,
-            partner: people.partner,
+            partner: together ? people.partner : null,
             // V3.14c: a day opens as a sheet over Mood, not as a page.
             onOpenDay: readOnly ? null : (d) => unawaited(_openDay(d, today)),
           ),
@@ -860,6 +872,180 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       headerGap: V3Space.lg,
       bottomBar: bottomBar,
       header: header,
+      body: body,
+    );
+  }
+
+  /// "Mood", the date (Together) or "Saba's week" (a person's view), and
+  /// the view pill where the two photos were (`V3.15f`, prototype `mdHome`).
+  Widget _header(
+    V3MoodPeople people, {
+    required V3View view,
+    required DateTime day,
+  }) {
+    final graphite = V3Text.small.copyWith(color: V3Colors.graphite);
+    final sub = moodViewSub(
+      view,
+      viewerName: people.viewer.name,
+      partnerName: people.partnerName,
+    );
+    return V3PageHeader(
+      title: 'Mood',
+      onBack: () => Navigator.of(context).maybePop(),
+      backButtonKey: V3MoodPage.backKey,
+      subtitleChild: sub == null
+          ? V3InlineMonoText(text: formatDayMonth(day), proseStyle: graphite)
+          : Text(sub, key: V3MoodPage.viewSubKey, style: graphite),
+      trailing: people.hasPartner
+          ? const V3ViewPill()
+          : V3AvatarStack(people: [people.viewer], size: V3AvatarSize.s32),
+    );
+  }
+
+  /// The partner's week, read only with no Add (`V3.15f`, change 36): their
+  /// shared check-ins only, so a "Just me" day never shows here.
+  // NO-FRAME: Mood in the partner's view. Built from the prototype's
+  // `mdHome` (Ancy only: "Ancy hasn’t checked in yet." / "It shows here once
+  // Ancy saves it.") on the check-in page's This week, Mood insights and foot.
+  Widget _partnerView(
+    BuildContext context, {
+    required V3MoodPeople people,
+    required List<LocalMoodEntry> entries,
+    required DateTime day,
+    required DateTime today,
+    required Widget? bottomBar,
+  }) {
+    final name = people.partnerName;
+    final graphite = V3Text.small.copyWith(color: V3Colors.graphite);
+    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
+    final shared = [
+      for (final e in entries)
+        if (e.memberId == people.partnerId && e.isShared) e,
+    ];
+    final todayEntry = shared
+        .where((e) => e.date == moodDateKey(today))
+        .firstOrNull;
+    final line = moodPartnerLine(name, todayEntry);
+    final week = buildMoodWeek(
+      entries: shared,
+      viewerId: people.viewerId,
+      partnerId: people.partnerId,
+      today: today,
+    );
+    final mostly = moodMostlyLevels([
+      for (final d in week.partner)
+        if (d.level != null) d.level!,
+    ]);
+    Widget sorted(double order, Widget child) => Semantics(
+      sortKey: OrdinalSortKey(order),
+      container: true,
+      explicitChildNodes: true,
+      child: child,
+    );
+
+    final body = Column(
+      key: V3MoodPage.partnerViewKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        sorted(
+          2,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(header: true, child: Text('TODAY', style: caps)),
+              const SizedBox(height: V3Space.sm),
+              if (line != null)
+                Row(
+                  key: V3MoodPage.partnerLineKey,
+                  children: [
+                    V3AvatarStack(
+                      people: [people.partner!],
+                      size: V3AvatarSize.s20,
+                    ),
+                    const SizedBox(width: V3Space.sm),
+                    Expanded(child: Text(line, style: graphite)),
+                  ],
+                )
+              else ...[
+                Text(
+                  '$name hasn’t checked in yet.',
+                  style: V3Text.secondary.copyWith(
+                    color: V3Colors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: V3Space.xxs),
+                Text('It shows here once $name saves it.', style: graphite),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: V3Space.pickerSectionTop),
+        sorted(
+          3,
+          V3Section(
+            label: 'This week',
+            trailing: mostly.isEmpty
+                ? null
+                : Text(
+                    'Mostly ${moodMostlyWords(mostly).toLowerCase()}',
+                    key: V3MoodPage.mostlyKey,
+                    style: graphite,
+                  ),
+          ),
+        ),
+        sorted(
+          4,
+          V3MoodWeekView(
+            week: week,
+            viewer: people.viewer,
+            partner: people.partner,
+            showViewer: false,
+          ),
+        ),
+        const SizedBox(height: V3Space.xs),
+        sorted(
+          5,
+          Align(
+            alignment: Alignment.centerRight,
+            child: _link(
+              key: V3MoodPage.insightsKey,
+              label: 'Mood insights',
+              onTap: () => unawaited(
+                V3MoodInsightsPage.push(
+                  context,
+                  hasBottomNav: widget.hasBottomNav,
+                  onSelectNavPlace: widget.onSelectNavPlace,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: V3Space.sm),
+        sorted(
+          6,
+          Text(
+            moodFootLine(todayShared: true),
+            key: V3MoodPage.footKey,
+            style: graphite,
+          ),
+        ),
+      ],
+    );
+
+    return V3Scaffold(
+      key: V3MoodPage.pageKey,
+      controller: _scroll,
+      hasBottomNav: widget.hasBottomNav,
+      topPadding: _topPadding(context),
+      headerGap: V3Space.lg,
+      bottomBar: bottomBar,
+      header: sorted(
+        1,
+        _header(people, view: V3View.partner, day: day),
+      ),
       body: body,
     );
   }

@@ -548,13 +548,20 @@ void main() {
           find.byKey(V3AccountsAndCardsPage.headerAddButtonKey),
           findsOneWidget,
         );
-        expect(find.text('Accounts and cards'), findsOneWidget);
+        // Change 79 (V3.15f): "Accounts", no sub-line.
         expect(
-          find.text('Only what Cove needs. Never your bank login.'),
+          find.descendant(
+            of: find.byKey(V3AccountsAndCardsPage.titleKey),
+            matching: find.text('Accounts'),
+          ),
           findsOneWidget,
         );
+        expect(
+          find.text('Only what Cove needs. Never your bank login.'),
+          findsNothing,
+        );
 
-        // Hero block equals V3.5a's `computeBankAutoDebitsForMonth`:
+        // Hero block: every bank's `computeBankAutoDebitsForMonth` added up:
         final expectedBankSummary = computeBankAutoDebitsForMonth(
           account: fixture.accountById(V3AccountFixture.bank7781Id)!,
           month: '2026-11',
@@ -566,29 +573,26 @@ void main() {
           today: fixture.now,
         );
         expect(
-          find.text('KEEP IN BANK ··7781', findRichText: true),
+          find.text('KEEP FOR AUTO-DEBITS', findRichText: true),
           findsOneWidget,
         );
         expect(find.text('FOR NOVEMBER'), findsOneWidget);
         final heroAmt = tester.widget<CoveAmount>(
           find.byKey(V3AccountsAndCardsPage.heroAmountKey),
         );
-        expect(heroAmt.amount, expectedBankSummary.keepInHere);
-        expect(heroAmt.amount, 114459.0);
+        expect(expectedBankSummary.keepInHere, 114459.0);
+        expect(heroAmt.amount, 114459.0 + 16511.0);
         expect(
-          find.text(
-            '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
-            findRichText: true,
-          ),
+          find.text('Yours ₹1,14,459 · Ancy\'s ₹16,511', findRichText: true),
           findsOneWidget,
         );
 
-        // Accounts section (count = 2):
-        expect(find.text('Accounts'), findsOneWidget);
+        // Accounts section (count = 2), under the title of the same word:
+        expect(find.text('Accounts'), findsNWidgets(2));
         expect(find.text('2'), findsOneWidget);
         expect(find.text('Bank ··7781', findRichText: true), findsOneWidget);
         expect(
-          find.text('Yours · 19 auto-debits', findRichText: true),
+          find.text('Yours · 19 auto-debits · ₹1,14,459', findRichText: true),
           findsOneWidget,
         );
         expect(find.text('Bank ··2290', findRichText: true), findsOneWidget);
@@ -1035,8 +1039,9 @@ void main() {
           fixture: noInc,
           home: const V3AccountsAndCardsPage(),
         );
+        // Change 79: the hero names whose share is whose.
         expect(
-          find.text('19 auto-debits. First one on 1 Nov.', findRichText: true),
+          find.byKey(V3AccountsAndCardsPage.heroSublineKey),
           findsOneWidget,
         );
 
@@ -1685,10 +1690,10 @@ void main() {
           }
           final listLabels = _collectSemanticsLabelsInTraversalOrder(rootNode);
           final titleIdx =
-              listLabels.indexWhere((s) => s.contains('Accounts and cards'));
+              listLabels.indexWhere((s) => s == 'Accounts');
           final heroIdx =
-              listLabels.indexWhere((s) => s.contains('KEEP IN BANK'));
-          final accountsIdx = listLabels.indexWhere((s) => s == 'Accounts');
+              listLabels.indexWhere((s) => s.contains('KEEP FOR AUTO-DEBITS'));
+          final accountsIdx = listLabels.lastIndexWhere((s) => s == 'Accounts');
           final cardsIdx = listLabels.indexWhere((s) => s == 'Cards');
           final navIdx = listLabels.indexWhere((s) => s.contains('More'));
           expect(titleIdx, greaterThanOrEqualTo(0));

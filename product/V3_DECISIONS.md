@@ -84,3 +84,8 @@
     The home creator takes the odd paisa. Where a worth is accrued (PPF, deposits), the other person's holding is the household's less the home creator's, so the totals add up exactly.
   - **History** keeps each shown put-in at the amount put in (the prototype's history filter).
   - **Household only.** Emergency fund, Who put it in and the missed cards stay household or viewer-based in a person's view. Any action that writes (Raise, Keep, Did you put it in) uses the household figures: a tick on a halved SIP row opens the whole instalment.
+
+- **To-do, Mood and Accounts read the view (`V3.15f`, 9 Dec 2026, change log 36 and 79)**:
+  - **To-do.** A person's view keeps an item when that person added it, owns it, it is shared (`both` / `either`) or nobody owns it (`todoInView`). Owning was added to "added" so a to-do given to you is never hidden from you (Saba to confirm). Day one stays the household's.
+  - **Mood.** The viewer's own view is the check-in with only their row. The partner's view is read only with no check-in (on either phone), built from the partner's shared entries only, so a "Just me" day never crosses. Insights follow the view; the partner's view says "Saturday was Ancy's best day." (PROPOSED).
+  - **Accounts.** Change 79's header and hero: "Accounts", no sub-line, KEEP FOR AUTO-DEBITS as the sum of every bank in the view. Accounts have one owner each (no joint accounts in the data), so a person's view is their own accounts and cards; Saba's + Ancy's = Together. More, Day one and the bank and card sheets keep their names until Phase 19.

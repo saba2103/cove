@@ -20,6 +20,8 @@ import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../view/v3_view.dart';
+import '../view/v3_view_pill.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'todo_data.dart';
@@ -400,7 +402,23 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
 
     final loading = !listsAsync.hasValue || !itemsAsync.hasValue;
     var lists = listsAsync.value ?? const <LocalList>[];
-    final items = itemsAsync.value ?? const <LocalListItem>[];
+    final allItems = itemsAsync.value ?? const <LocalListItem>[];
+    // V3.15f: a person's view shows what that person added or was given,
+    // and the shared and nobody's ones. Without a partner it is Together.
+    final view = partner == null ? V3View.together : ref.watch(v3ViewProvider);
+    final items = view == V3View.together
+        ? allItems
+        : [
+            for (final i in allItems)
+              if (todoInView(
+                i,
+                personId: view == V3View.viewer
+                    ? viewerId
+                    : (partnerId ?? 'partner'),
+                isViewer: view == V3View.viewer,
+              ))
+                i,
+          ];
 
     // Apply a just-dragged list order until the records agree.
     final ordered = orderTodoLists(lists);
@@ -425,7 +443,11 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
 
     final shownIds = {for (final l in lists) l.id};
     final shownItems = items.where((i) => shownIds.contains(i.listId));
-    final dayOne = !loading && shownItems.isEmpty && !_started;
+    // Day one is the household's, whatever the view.
+    final dayOne =
+        !loading &&
+        !allItems.any((i) => shownIds.contains(i.listId)) &&
+        !_started;
     final selected =
         views.where((v) => v.list.id == _selectedId).firstOrNull ??
         views.firstOrNull;
@@ -453,6 +475,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
             openItems: shownItems.where((i) => !i.isCompleted),
             viewerId: viewerId,
             partnerName: partnerName,
+            viewerWord: view == V3View.together ? 'you' : header.viewer.name,
           );
 
     final headerWidget = Semantics(
@@ -461,6 +484,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
       explicitChildNodes: true,
       child: _V3TodoHeader(
         countLine: countLine,
+        showPill: partner != null && !loading && !dayOne,
         onPlus: loading || dayOne
             ? null
             : () => V3AddTodoSheet.show(
@@ -707,7 +731,14 @@ class _V3TodoHeader extends StatelessWidget {
   final String? countLine;
   final VoidCallback? onPlus;
 
-  const _V3TodoHeader({required this.countLine, required this.onPlus});
+  /// V3.15f: the view pill, left of the + (prototype-todo_ancy.png).
+  final bool showPill;
+
+  const _V3TodoHeader({
+    required this.countLine,
+    required this.onPlus,
+    this.showPill = false,
+  });
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
@@ -729,17 +760,23 @@ class _V3TodoHeader extends StatelessWidget {
           ),
     trailing: onPlus == null
         ? null
-        : V3HeaderIconButton(
-            key: V3TodoPage.plusKey,
-            semanticLabel: 'Add a to-do',
-            foregroundColor: V3Colors.ink,
-            icon: V3Icons.of(
-              V3IconKey.plus,
-              size: V3Size.fabIcon,
-              color: V3Colors.ink,
-              excludeFromSemantics: true,
-            ),
-            onTap: onPlus,
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showPill) const V3ViewPill(),
+              V3HeaderIconButton(
+                key: V3TodoPage.plusKey,
+                semanticLabel: 'Add a to-do',
+                foregroundColor: V3Colors.ink,
+                icon: V3Icons.of(
+                  V3IconKey.plus,
+                  size: V3Size.fabIcon,
+                  color: V3Colors.ink,
+                  excludeFromSemantics: true,
+                ),
+                onTap: onPlus,
+              ),
+            ],
           ),
   );
 }

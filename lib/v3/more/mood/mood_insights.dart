@@ -198,6 +198,8 @@ MoodHabitsKept moodHabitsKeptFrom({
 
 /// Builds Mood insights for the seven days ending [today]. A partner's entry
 /// counts only while it is shared; an entry with no face never counts.
+/// [bestDayOf] names the person whose best day "Stands out" is (the
+/// partner's view, `V3.15f`); null says "your".
 MoodInsights buildMoodInsights({
   required List<LocalMoodEntry> entries,
   required List<LocalGoodThing> goodThings,
@@ -206,6 +208,7 @@ MoodInsights buildMoodInsights({
   required String partnerName,
   required DateTime today,
   MoodHabitsKept? habitsKept,
+  String? bestDayOf,
 }) {
   final week = buildMoodWeek(
     entries: entries,
@@ -253,6 +256,7 @@ MoodInsights buildMoodInsights({
       partnerId: partnerId,
       partnerName: partnerName,
       habitsKept: habitsKept,
+      bestDayOf: bestDayOf,
     ),
     goodThings: _goodRows(counted, goodThings, viewerId, keys),
     allMineShared: counted
@@ -270,6 +274,7 @@ MoodStandsOut? moodStandsOut({
   required String? partnerId,
   required String partnerName,
   MoodHabitsKept? habitsKept,
+  String? bestDayOf,
 }) {
   final scores = <int, double>{};
   for (var i = 0; i < week.days.length; i++) {
@@ -307,8 +312,10 @@ MoodStandsOut? moodStandsOut({
 
   final members = [if (mine != null) viewerId, if (theirs != null) ?partnerId];
   final kept = habitsKept != null && members.every((m) => habitsKept(m, day));
+  // PROPOSED (V3.15f): the partner's view names whose best day it was.
+  final whose = bestDayOf == null ? 'your' : "$bestDayOf's";
   return MoodStandsOut(
-    '${_weekdayLong[day.weekday - 1]} was your best day.',
+    '${_weekdayLong[day.weekday - 1]} was $whose best day.',
     kept ? '$levelWords Every habit kept.' : levelWords,
   );
 }

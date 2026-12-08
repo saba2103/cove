@@ -751,12 +751,12 @@ void main() {
       _expectWords(
         words,
         <String>[
-          'Accounts and cards',
-          'Only what Cove needs. Never your bank login.',
-          'KEEP IN BANK ··7781',
+          'Accounts',
+          'KEEP FOR AUTO-DEBITS',
           'FOR NOVEMBER',
           '₹1,14,459',
-          '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+          "Yours ₹1,14,459 · Ancy's ₹16,511",
+          '₹1,30,970',
           'Accounts',
           '2',
           'Bank ··7781',
@@ -884,11 +884,11 @@ void main() {
       _expectWords(
         words,
         <String>[
-          'Accounts and cards',
-          'KEEP IN BANK ··7781',
+          'Accounts',
+          'KEEP FOR AUTO-DEBITS',
           'FOR NOVEMBER',
           '₹1,14,459',
-          '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+          "Yours ₹1,14,459 · Ancy's ₹16,511",
           'Accounts',
           '2',
           'Cards',
@@ -927,8 +927,8 @@ void main() {
       _expectWords(
         words,
         <String>[
-          'Accounts and cards',
-          'KEEP IN BANK ··7781',
+          'Accounts',
+          'KEEP FOR AUTO-DEBITS',
           'FOR NOVEMBER',
           '₹1,14,459',
           'Bank ··2290',
@@ -957,11 +957,11 @@ void main() {
       _expectWords(
         words,
         <String>[
-          'Accounts and cards',
-          'KEEP IN BANK ··7781',
+          'Accounts',
+          'KEEP FOR AUTO-DEBITS',
           'FOR NOVEMBER',
           '₹1,14,459',
-          '19 auto-debits. Your salary lands on 1 Nov, so you’re covered.',
+          "Yours ₹1,14,459 · Ancy's ₹16,511",
           'HDFC Regalia',
           'Statement 12 Nov',
           'HDFC Millennia',
@@ -2062,9 +2062,9 @@ void main() {
             _readerLabels(tester),
             <String>[
               'Back',
-              'Accounts and cards',
+              'Accounts',
               'Add account',
-              'KEEP IN BANK',
+              'KEEP FOR AUTO-DEBITS',
               'Accounts',
               'Bank ··7781',
               'Cards',

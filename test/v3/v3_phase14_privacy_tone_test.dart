@@ -233,6 +233,12 @@ void main() {
 /// Every new Phase 14 string piece, as listed (with its source) in
 /// build/reports/V3.14j_wording.md.
 const _wording = <String>{
+  // V3.15f (Phase 15): Accounts' hero from the change log (entry 79); Mood
+  // in the partner's view from the prototype (wave7.js, `mdHome`, NO-FRAME).
+  'KEEP FOR AUTO-DEBITS',
+  'hasn’t checked in yet.',
+  'It shows here once',
+  'saves it.',
   // V3.15d (Phase 15): Money's spends line in a person's view, from the
   // change log (entry 16) and the prototype (wave6.js, the Money override).
   ', the ₹',

@@ -533,6 +533,28 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
   );
 });
 
+/// The overview as a person's view shows it (`V3.15f`, change 36): that
+/// person's accounts and cards. The data has no joint accounts yet (every
+/// account has one owner), so there are no shared ones to add. [viewer] is
+/// `true` for the phone owner's view. Card totals follow.
+V3AccountsOverview accountsInView(
+  V3AccountsOverview overview, {
+  required bool viewer,
+}) {
+  bool keep(V3AccountListEntry e) => e.isPartnerOwned != viewer;
+  final cards = overview.activeCardEntries.where(keep).toList();
+  return V3AccountsOverview(
+    allEntries: overview.allEntries.where(keep).toList(),
+    activeBankEntries: overview.activeBankEntries.where(keep).toList(),
+    activeCardEntries: cards,
+    stoppedEntries: overview.stoppedEntries.where(keep).toList(),
+    totalCardsSoFarPaise: cards.fold<int>(
+      0,
+      (sum, e) => sum + (e.currentCycleSummary?.totalPaise ?? 0),
+    ),
+  );
+}
+
 /// Ordered list of all [V3AccountListEntry] items in the active home (`V3.5a`
 /// item 6: *"accounts list"*).
 final v3AccountsListProvider = Provider<List<V3AccountListEntry>>((ref) {

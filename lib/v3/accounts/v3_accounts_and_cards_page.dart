@@ -8,18 +8,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../features/app_shell.dart';
-import '../../features/auth/auth_controller.dart';
 import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../add/v3_add.dart';
-import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../view/v3_view.dart';
+import '../view/v3_view_pill.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'account_maths.dart';
@@ -405,8 +405,6 @@ class _V3AccountsAndCardsPageState
     final overview = ref.watch(v3AccountsOverviewProvider);
     final header = ref.watch(v3HomeHeaderProvider);
     final partnerProfile = ref.watch(partnerProfileProvider);
-    final currentUserId = ref.watch(authProvider.select((a) => a.value?.id));
-    final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
 
     final headerPartner = header.partner?.name.trim() ?? '';
     final profilePartner = partnerProfile.displayName.trim();
@@ -484,11 +482,21 @@ class _V3AccountsAndCardsPageState
     // -------------------------------------------------------------------------
     // POPULATED (`!overview.isEmpty`, Figma `486:33983` & `V3.5e` items 1, 6, 7)
     // -------------------------------------------------------------------------
-    final activeBanks = overview.activeBankEntries;
-    final activeCards = overview.activeCardEntries;
-    final stoppedEntries = overview.stoppedEntries;
-    final topBank = V3AccountPageHelpers.pickTopAutoDebitBankEntry(activeBanks);
-    final topSummary = topBank?.bankAutoDebits;
+    // V3.15f: a person's view shows that person's accounts and cards, and
+    // the hero adds up only theirs. Without a partner it is Together.
+    final hasPartner = header.partner != null;
+    final view = hasPartner ? ref.watch(v3ViewProvider) : V3View.together;
+    final together = view == V3View.together;
+    final shown = together
+        ? overview
+        : accountsInView(overview, viewer: view == V3View.viewer);
+    final activeBanks = shown.activeBankEntries;
+    final activeCards = shown.activeCardEntries;
+    final stoppedEntries = shown.stoppedEntries;
+    final debitBanks = V3AccountPageHelpers.autoDebitBanks(activeBanks);
+    // Change 79: one hero for every bank's auto-debits. A bank's row leaves
+    // its amount out only when it is the hero (say each fact once).
+    final heroBankId = debitBanks.length == 1 ? debitBanks.single.id : null;
 
     final hasPrecedingAboveCards = activeBanks.isNotEmpty;
     final hasPrecedingAboveStopped =
@@ -506,27 +514,28 @@ class _V3AccountsAndCardsPageState
         container: true,
         explicitChildNodes: true,
         child: _V3AccountsPopulatedHeader(
+          showPill: hasPartner,
           onBack: () => Navigator.of(hostContext).maybePop(),
           onAdd: () => _handleOpenAddAccount(hostContext),
         ),
       ),
       bodySlivers: [
         // 1. Optional "KEEP IN <BANK>" hero block (`486:33993`..`486:33997`)
-        if (topBank != null && topSummary != null) ...[
+        if (debitBanks.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Semantics(
               sortKey: const OrdinalSortKey(2.0),
               container: true,
               explicitChildNodes: true,
               child: _V3AccountsKeepInHeroBlock(
-                bankEntry: topBank,
-                summary: topSummary,
-                subline: V3AccountPageHelpers.formatAccountsHeroSubline(
-                  summary: topSummary,
+                amount:
+                    V3AccountPageHelpers.keepForAutoDebitsPaise(activeBanks) /
+                    100,
+                monthName: debitBanks.first.bankAutoDebits!.monthName,
+                subline: V3AccountPageHelpers.formatAccountsHeroNote(
+                  banks: activeBanks,
+                  together: together && hasPartner,
                   partnerName: partnerName,
-                  currentUserId: header.currentUserId ?? currentUserId,
-                  partnerUserId: header.partnerUserId ?? partnerProfile.userId,
-                  homeCreatorId: homeCreatorId,
                 ),
               ),
             ),
@@ -557,7 +566,7 @@ class _V3AccountsAndCardsPageState
               final entry = activeBanks[index];
               final subtitle = V3AccountPageHelpers.formatBankListRowSubtitle(
                 entry: entry,
-                isTopHeroBank: entry.id == topBank?.id,
+                isTopHeroBank: entry.id == heroBankId,
               );
               return V3Row(
                 key: V3AccountsAndCardsPage.bankRowKey(entry.id),
@@ -802,22 +811,32 @@ class _V3AccountsAndCardsPageState
   }
 }
 
+/// Change 79: "Accounts" on one line beside the view switch and +, with no
+/// sub-line (the foot already says Cove never connects to your bank).
 class _V3AccountsPopulatedHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onAdd;
+  final bool showPill;
 
-  const _V3AccountsPopulatedHeader({required this.onBack, required this.onAdd});
+  const _V3AccountsPopulatedHeader({
+    required this.onBack,
+    required this.onAdd,
+    this.showPill = false,
+  });
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
-    title: 'Accounts and cards',
+    title: 'Accounts',
     titleKey: V3AccountsAndCardsPage.titleKey,
     onBack: onBack,
     backButtonKey: V3AccountsAndCardsPage.backButtonKey,
-    trailing: _V3AccountsHeaderAddButton(onTap: onAdd),
-    subtitle: 'Only what Cove needs. Never your bank login.',
-    subtitleKey: V3AccountsAndCardsPage.subtitleKey,
-    subtitleStyle: V3Text.secondary,
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showPill) const V3ViewPill(),
+        _V3AccountsHeaderAddButton(onTap: onAdd),
+      ],
+    ),
   );
 }
 
@@ -896,22 +915,23 @@ class _V3AccountsHeaderAddButton extends StatelessWidget {
   }
 }
 
+/// "KEEP FOR AUTO-DEBITS", the month, the total and one line (change 79).
 class _V3AccountsKeepInHeroBlock extends StatelessWidget {
-  final V3AccountListEntry bankEntry;
-  final BankMonthAutoDebitsSummary summary;
+  final double amount;
+  final String monthName;
   final String subline;
 
   const _V3AccountsKeepInHeroBlock({
-    required this.bankEntry,
-    required this.summary,
+    required this.amount,
+    required this.monthName,
     required this.subline,
   });
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final keepInText = 'KEEP IN ${bankEntry.displayLabel.toUpperCase()}';
-    final forMonthText = 'FOR ${summary.monthName.toUpperCase()}';
+    const keepInText = 'KEEP FOR AUTO-DEBITS';
+    final forMonthText = 'FOR ${monthName.toUpperCase()}';
 
     final leftCaps = V3InlineMonoText(
       key: V3AccountsAndCardsPage.heroKeepInCapsKey,
@@ -953,7 +973,7 @@ class _V3AccountsKeepInHeroBlock extends StatelessWidget {
         const SizedBox(height: V3Space.xs),
         CoveAmount(
           key: V3AccountsAndCardsPage.heroAmountKey,
-          amount: summary.keepInHere,
+          amount: amount,
           compact: false,
           style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
           color: V3Colors.ink,

@@ -13,6 +13,7 @@ import '../../../sync/db/app_database.dart';
 import '../../../sync/providers/cove_sync_providers.dart';
 import '../../home/home_headline.dart' show homeClockNowProvider;
 import '../../home/v3_home_data.dart';
+import '../../view/v3_view.dart';
 import '../../widgets/v3_avatar_stack.dart' show V3AvatarPerson;
 import '../more_files.dart';
 import '../more_page_providers.dart';
@@ -120,13 +121,27 @@ final v3MoodInsightsProvider = Provider<AsyncValue<MoodInsights>>((ref) {
   if (!goods.hasValue) return const AsyncValue.loading();
   final habits = ref.watch(activeHomeHabitsProvider).value;
   final checkins = ref.watch(activeHomeAllHabitCheckinsProvider).value;
+  // V3.15f: your view counts only yours; the partner's view only their
+  // shared check-ins (a "Just me" day never crosses).
+  final view = people.hasPartner
+      ? ref.watch(v3ViewProvider)
+      : V3View.together;
+  final partnerView = view == V3View.partner;
   return AsyncValue.data(
     buildMoodInsights(
-      entries: entries,
+      entries: partnerView
+          ? [
+              for (final e in entries)
+                if (e.memberId == people.partnerId && e.isShared) e,
+            ]
+          : entries,
       goodThings: goods.value!,
       viewerId: people.viewerId,
-      partnerId: people.hasPartner ? people.partnerId : null,
+      partnerId: people.hasPartner && view != V3View.viewer
+          ? people.partnerId
+          : null,
       partnerName: people.partnerName,
+      bestDayOf: partnerView ? people.partnerName : null,
       today: today,
       habitsKept: habits == null || checkins == null
           ? null

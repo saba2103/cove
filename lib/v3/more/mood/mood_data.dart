@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
 import '../../../sync/db/app_database.dart';
+import '../../view/v3_view.dart';
 
 // Pure maths of the Mood check-in (`V3.8e`, Figma 486:33228). No widgets, no
 // database: the page and the tests read the same functions.
@@ -106,6 +107,18 @@ String? moodPartnerLine(String partnerName, LocalMoodEntry? entry) {
   if (words.isEmpty) return null;
   return '$partnerName felt $words today.';
 }
+
+/// The sub-line under "Mood" in a person's view (`V3.15f`, prototype
+/// `mdHome`): "Saba's week"; null in Together (the page keeps the date).
+String? moodViewSub(
+  V3View view, {
+  required String viewerName,
+  required String partnerName,
+}) => switch (view) {
+  V3View.together => null,
+  V3View.viewer => "$viewerName's week",
+  V3View.partner => "$partnerName's week",
+};
 
 /// The words after the "Saved" tick.
 String moodShareWords({required bool shared, required String partnerName}) =>

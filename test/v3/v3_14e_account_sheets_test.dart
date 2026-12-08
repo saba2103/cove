@@ -202,7 +202,8 @@ void main() {
             )
             .amount;
         final before = hero();
-        expect(before, 114459.0);
+        // V3.15f (change 79): every bank's auto-debits, Saba's and Ancy's.
+        expect(before, 114459.0 + 16511.0);
 
         await tester.tap(
           find.byKey(
@@ -236,7 +237,7 @@ void main() {
           tester
               .widget<CoveAmount>(find.byKey(V3BankAccountView.heroAmountKey))
               .amount,
-          before,
+          114459.0,
         );
         await tester.tap(find.byKey(V3ItemSheet.closeKey));
         await tester.pumpAndSettle();

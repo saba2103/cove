@@ -11,6 +11,7 @@ import '../../shell/v3_nav.dart';
 import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../view/v3_view.dart';
 import '../../widgets/v3_widgets.dart';
 import 'mood_data.dart';
 import 'mood_insights.dart';
@@ -137,9 +138,21 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
   Widget build(BuildContext context) {
     final people = ref.watch(v3MoodPeopleProvider);
     final insights = ref.watch(v3MoodInsightsProvider).value;
-    final partnerLine = people.hasPartner
-        ? 'Last 7 days · with ${people.partnerName}'
-        : 'Last 7 days';
+    // V3.15f: the view holds from Mood into insights.
+    final view = people.hasPartner
+        ? ref.watch(v3ViewProvider)
+        : V3View.together;
+    // NO-FRAME: insights in a person's view say "Saba's week" (the Mood
+    // page's words) and show that person's photo only.
+    final partnerLine =
+        moodViewSub(
+          view,
+          viewerName: people.viewer.name,
+          partnerName: people.partnerName,
+        ) ??
+        (people.hasPartner
+            ? 'Last 7 days · with ${people.partnerName}'
+            : 'Last 7 days');
     final header = V3PageHeader(
       title: 'Mood insights',
       onBack: () => Navigator.of(context).maybePop(),
@@ -150,7 +163,11 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
         proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
       ),
       trailing: V3AvatarStack(
-        people: [people.viewer, ?people.partner],
+        people: switch (view) {
+          V3View.together => [people.viewer, ?people.partner],
+          V3View.viewer => [people.viewer],
+          V3View.partner => [?people.partner],
+        },
         size: V3AvatarSize.s32,
       ),
     );
@@ -164,11 +181,16 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
       header: header,
       body: insights == null
           ? const SizedBox.shrink()
-          : _body(context, insights, people),
+          : _body(context, insights, people, view: view),
     );
   }
 
-  Widget _body(BuildContext context, MoodInsights m, V3MoodPeople people) {
+  Widget _body(
+    BuildContext context,
+    MoodInsights m,
+    V3MoodPeople people, {
+    V3View view = V3View.together,
+  }) {
     final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
     final graphite = V3Text.secondary.copyWith(color: V3Colors.graphite);
     return Column(
@@ -208,6 +230,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
           week: m.week,
           viewer: people.viewer,
           partner: people.hasPartner ? people.partner : null,
+          showViewer: view != V3View.partner,
           dotSize: V3Size.dayCircle,
           rowHeight: V3MoodInsightsPage.rowHeight,
         ),
