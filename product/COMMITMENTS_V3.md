@@ -227,3 +227,11 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
 - **The list.** At the foot of Bills, after Paid and before Yearly, for the month shown, the selected chip and the view (a person's view lists their part, "Half of ₹9,000"). Hidden when empty.
 - **PROPOSED, Saba to confirm:** the per-row Undo and its toast "<Bill> is back in <Month>" (no frame; the prototype has Undo only in the skip toast).
 - Loans follow in V3.16b.
+
+## Skip this month on a loan (V3.16b, 9 Dec 2026; PROPOSED, tracker p16a)
+
+- **The rule.** A skipped EMI is a `'skipped'` row, the same as a bill's. It is not paid (the paid count, the balance and Left to pay stay) and not missed. It is out of this month's Coming up, the missed card and the missed count.
+- **The schedule.** A skipped month is not an installment: the schedule walk steps over it. The last EMI and the loan-free month move out one cycle per skip (`LoanEmiScheduleSummary.skippedMonths`, `loanInstallmentMonthAt`). A month past the old end is a real due month when skips moved the end there. So skipping the last EMI makes it due again next month.
+- **Which month.** The sheet acts on this month's EMI while it is due and no missed card shows. The missed cards act on the missed due date. An auto-debit EMI that the app has already marked shows no Skip.
+- **Same as bills:** the toast, the Undo, "Skipped in <Month>" (at the foot of Loans) and its per-row Undo.
+- **Not moved yet:** "Roll each closed EMI into the next loan" and the plan cards simulate from the EMIs left, so their date does not include a skip. V3.16c replaces them.

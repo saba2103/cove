@@ -17,6 +17,7 @@ import '../commitments/commitment_data.dart';
 import '../commitments/commitment_due_maths.dart';
 import '../commitments/commitment_providers.dart';
 import '../commitments/loans_maths.dart';
+import '../bills/v3_bill_sheets.dart' show skipBillMonthWithToast;
 import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
@@ -132,6 +133,18 @@ class V3LoansPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loans_extra_chips_row');
   static const ValueKey<String> comingUpSectionKey =
       ValueKey<String>('v3_loans_coming_up_section');
+
+  /// The missed card's Skip this month (`V3.16b`).
+  static const ValueKey<String> missedSkipButtonKey =
+      ValueKey<String>('v3_loans_missed_skip_button');
+
+  /// `Skipped in <Month>` (`V3.16b`).
+  static const ValueKey<String> skippedSectionKey =
+      ValueKey<String>('v3_loans_skipped_section');
+  static ValueKey<String> skippedRowKey(String subscriptionId) =>
+      ValueKey<String>('v3_loans_skipped_row_$subscriptionId');
+  static ValueKey<String> skippedUndoKey(String subscriptionId) =>
+      ValueKey<String>('v3_loans_skipped_undo_$subscriptionId');
   static const ValueKey<String> dayOneBodyKey =
       ValueKey<String>('v3_loans_day_one_body');
   static const ValueKey<String> addLoanDebugStubSheetKey =
@@ -331,6 +344,48 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
     );
   }
 
+  /// Skip this month on the missed card (`V3.16b`): the bill's skip, toast
+  /// and Undo.
+  Future<void> _handleSkipMissedLoan(
+    BuildContext context,
+    CommitmentEvaluatedItem missedItem,
+  ) async {
+    await skipBillMonthWithToast(
+      context,
+      ref,
+      subscription: missedItem.subscription,
+      now: ref.homeNow(),
+      dueOn: missedItem.dueOn,
+      toastHost:
+          V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState,
+    );
+  }
+
+  // NO-FRAME: the Skipped list's Undo and its toast (V3.16b, as V3.16a's
+  // bills list). Words PROPOSED.
+  Future<void> _handleUndoSkip(
+    BuildContext context,
+    LoanSkippedItem item,
+  ) async {
+    await ref
+        .read(commitmentsControllerProvider)
+        .undoSkipCommitmentMonth(
+          id: item.loan.subscription.id,
+          dueOn: item.dueOn,
+          nowOverride: ref.homeNow(),
+        );
+    if (!context.mounted) return;
+    final host =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    final message =
+        '${item.loan.subscription.name} is back in ${fullSpendMonthName(item.dueDate.month)}';
+    if (host != null) {
+      host.show(CoveToastEntry(message: message));
+    } else {
+      showV3OrLegacyUndoToast(context, message: message);
+    }
+  }
+
   Future<void> _handleRemindMissedLoanTonight(
     BuildContext context,
     CommitmentEvaluatedItem missedItem, {
@@ -480,6 +535,8 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
                     oldestMissedLoan,
                     additionalCount: additionalMissedCount,
                   ),
+                  onSkip: () =>
+                      _handleSkipMissedLoan(hostContext, oldestMissedLoan),
                   onRemindTonight: () => _handleRemindMissedLoanTonight(
                     hostContext,
                     oldestMissedLoan,
@@ -575,6 +632,22 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
               onTapLoan: (loan) => _handleOpenLoanDetail(hostContext, loan),
             ),
           ),
+          if (overview.skippedItems.isNotEmpty) ...[
+            const SizedBox(height: V3Space.xl),
+            Semantics(
+              sortKey: const OrdinalSortKey(8.0),
+              container: true,
+              explicitChildNodes: true,
+              child: _V3LoansSkippedSection(
+                key: V3LoansPage.skippedSectionKey,
+                monthName: currentMonthFullName,
+                items: overview.skippedItems,
+                total: overview.skippedTotal,
+                onTapLoan: (loan) => _handleOpenLoanDetail(hostContext, loan),
+                onUndo: (item) => _handleUndoSkip(hostContext, item),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -693,6 +766,7 @@ class _V3MissedLoanEmiCard extends StatelessWidget {
   final CommitmentEvaluatedItem item;
   final int additionalCount;
   final VoidCallback onMarkPaid;
+  final VoidCallback onSkip;
   final VoidCallback onRemindTonight;
 
   const _V3MissedLoanEmiCard({
@@ -700,6 +774,7 @@ class _V3MissedLoanEmiCard extends StatelessWidget {
     required this.item,
     required this.additionalCount,
     required this.onMarkPaid,
+    required this.onSkip,
     required this.onRemindTonight,
   });
 
@@ -793,6 +868,14 @@ class _V3MissedLoanEmiCard extends StatelessWidget {
                   semanticLabel: 'Mark ${item.subscription.name} paid',
                   onTap: onMarkPaid,
                 ),
+                // V3.16b: Skip this month beside Mark it paid.
+                _V3MissedRemindTonightButton(
+                  key: V3LoansPage.missedSkipButtonKey,
+                  label: 'Skip this month',
+                  semanticLabel:
+                      'Skip ${item.subscription.name} for ${fullSpendMonthName(item.dueDate.month)}',
+                  onTap: onSkip,
+                ),
                 _V3MissedRemindTonightButton(
                   key: V3LoansPage.missedRemindTonightButtonKey,
                   semanticLabel:
@@ -880,11 +963,13 @@ class _V3MissedMarkPaidButton extends StatelessWidget {
 /// Quiet ink action (`486:21392` `"Remind me tonight"`) with a `48×48dp`
 /// ([V3Size.minTapTarget]) accessible hit area.
 class _V3MissedRemindTonightButton extends StatelessWidget {
+  final String label;
   final String semanticLabel;
   final VoidCallback onTap;
 
   const _V3MissedRemindTonightButton({
     super.key,
+    this.label = 'Remind me tonight',
     required this.semanticLabel,
     required this.onTap,
   });
@@ -917,7 +1002,7 @@ class _V3MissedRemindTonightButton extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: V3Space.xs),
                 child: Text(
-                  'Remind me tonight',
+                  label,
                   style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
                 ),
               ),
@@ -1740,6 +1825,9 @@ class _V3LoanComingUpRow extends ConsumerWidget {
   final bool showSeparator;
   final VoidCallback onTap;
 
+  /// Read as "skipped" instead of `due <date>` (`V3.16b`).
+  final bool isSkipped;
+
   const _V3LoanComingUpRow({
     super.key,
     required this.loan,
@@ -1747,6 +1835,7 @@ class _V3LoanComingUpRow extends ConsumerWidget {
     this.isJustAdded = false,
     required this.showSeparator,
     required this.onTap,
+    this.isSkipped = false,
   });
 
   @override
@@ -1759,7 +1848,7 @@ class _V3LoanComingUpRow extends ConsumerWidget {
         '${dueDate.day} ${shortSpendMonthName(dueDate.month)}';
     final justAddedSpoken = isJustAdded ? 'just added, ' : '';
     final semanticSummary =
-        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loanRowSubText(loan, loan.typeThenLenderSubtitle)}$whoSpeech, due $dateSpoken.';
+        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loanRowSubText(loan, loan.typeThenLenderSubtitle)}$whoSpeech, ${isSkipped ? 'skipped' : 'due $dateSpoken'}.';
 
     final Widget? customTitle = isJustAdded
         ? Wrap(
@@ -1800,6 +1889,73 @@ class _V3LoanComingUpRow extends ConsumerWidget {
       semanticLabel: semanticSummary,
       excludeSemanticsWhenLabeled: true,
       onTap: onTap,
+    );
+  }
+}
+
+// =============================================================================
+// 8b. "SKIPPED IN <MONTH>" (`V3.16b`, the same as Bills' list, V3.16a)
+// =============================================================================
+
+/// EMIs skipped this month: the total on the right, each loan as its Coming
+/// up row, and an Undo under each (NO-FRAME: no loan frame has the list).
+class _V3LoansSkippedSection extends StatelessWidget {
+  final String monthName;
+  final List<LoanSkippedItem> items;
+  final double total;
+  final ValueChanged<LoanSummaryItem> onTapLoan;
+  final ValueChanged<LoanSkippedItem> onUndo;
+
+  const _V3LoansSkippedSection({
+    super.key,
+    required this.monthName,
+    required this.items,
+    required this.total,
+    required this.onTapLoan,
+    required this.onUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        V3Section(
+          label: 'Skipped in $monthName',
+          trailing: CoveAmount(
+            amount: total,
+            compact: false,
+            style: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400),
+            color: V3Colors.graphite,
+          ),
+        ),
+        for (var i = 0; i < items.length; i++) ...[
+          _V3LoanComingUpRow(
+            key: V3LoansPage.skippedRowKey(items[i].loan.subscription.id),
+            loan: items[i].loan,
+            dueDate: items[i].dueDate,
+            isSkipped: true,
+            showSeparator: false,
+            onTap: () => onTapLoan(items[i].loan),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: V3Button.quiet(
+              key: V3LoansPage.skippedUndoKey(items[i].loan.subscription.id),
+              label: 'Undo',
+              size: V3ButtonSize.small,
+              semanticLabel:
+                  'Undo skip, ${items[i].loan.subscription.name} for $monthName',
+              onPressed: () => onUndo(items[i]),
+            ),
+          ),
+          if (i < items.length - 1)
+            const ColoredBox(
+              color: V3Colors.line,
+              child: SizedBox(height: V3Size.hairline),
+            ),
+        ],
+      ],
     );
   }
 }

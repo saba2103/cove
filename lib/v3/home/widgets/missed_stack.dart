@@ -68,6 +68,12 @@ class V3MissedStack extends ConsumerStatefulWidget {
     'v3_missed_stack_secondary',
   );
 
+  /// A missed EMI's Skip this month (`V3.16b`), between Mark it paid and
+  /// Remind me tonight.
+  static const ValueKey<String> skipEmiButtonKey = ValueKey<String>(
+    'v3_missed_stack_skip_emi',
+  );
+
   /// A moving layer `k` slots behind the top (`-1` is the previous card
   /// dropping in on a down swipe).
   static ValueKey<String> layerKey(int k) =>
@@ -482,6 +488,19 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     );
   }
 
+  /// V3.16b: a missed EMI's Skip this month (the bill's skip and toast).
+  void _skipEmi(V3MissedStackItem item) {
+    unawaited(
+      skipBillMonthWithToast(
+        context,
+        ref,
+        subscription: item.subscription!,
+        now: ref.homeNow(),
+        dueOn: item.dueOn,
+      ),
+    );
+  }
+
   void _secondary(V3MissedStackItem item) {
     if (widget.onSecondary != null) {
       widget.onSecondary!(item);
@@ -575,6 +594,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
       onPrevious: n > 1 ? _showPrevious : null,
       onPrimary: () => _primary(item),
       onSecondary: () => _secondary(item),
+      onSkipEmi: () => _skipEmi(item),
     );
     final Widget top = RepaintBoundary(
       child: reduce
@@ -608,6 +628,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
                 onPrevious: null,
                 onPrimary: _noop,
                 onSecondary: _noop,
+                onSkipEmi: _noop,
               ),
             ),
           ),
@@ -961,6 +982,9 @@ class _MissedStackCard extends StatelessWidget {
   final VoidCallback onPrimary;
   final VoidCallback? onSecondary;
 
+  /// A missed EMI's Skip this month (`V3.16b`); unused for bills and savings.
+  final VoidCallback? onSkipEmi;
+
   /// A card behind the top while the stack moves: it takes the top card's
   /// height and clips its words to it.
   final bool fillHeight;
@@ -975,6 +999,7 @@ class _MissedStackCard extends StatelessWidget {
     required this.onPrevious,
     required this.onPrimary,
     required this.onSecondary,
+    this.onSkipEmi,
     this.fillHeight = false,
     this.shadows,
   });
@@ -1114,7 +1139,8 @@ class _MissedStackCard extends StatelessWidget {
                   ),
                   const SizedBox(height: V3Space.cardPadding - _overhang),
                   // A bill: Mark as paid and Skip this month (change 21,
-                  // V3.16a) on the same line.
+                  // V3.16a) on the same line; an EMI: Mark it paid, Skip
+                  // this month (V3.16b) and Remind me tonight.
                   Padding(
                     padding: EdgeInsets.only(left: indent),
                     child: Wrap(
@@ -1130,6 +1156,20 @@ class _MissedStackCard extends StatelessWidget {
                           semanticLabel: '$_primaryLabel, ${item.name}',
                           onPressed: onPrimary,
                         ),
+                        if (item.kind == V3MissedStackKind.emi &&
+                            onSkipEmi != null)
+                          V3Button.secondary(
+                            key: fillHeight
+                                ? null
+                                : V3MissedStack.skipEmiButtonKey,
+                            label: 'Skip this month',
+                            size: V3ButtonSize.small,
+                            outlined: true,
+                            semanticLabel:
+                                'Skip ${item.name} for '
+                                '${fullSpendMonthName(item.dueDate.month)}',
+                            onPressed: onSkipEmi,
+                          ),
                         if (onSecondary != null)
                           V3Button.secondary(
                             key: fillHeight

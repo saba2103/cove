@@ -15,6 +15,7 @@ import '../accounts/account_providers.dart';
 import '../accounts/v3_accounts_and_cards_page.dart';
 import '../add/v3_add.dart';
 import '../bills/v3_bill_item_sheet.dart' show resolveCommitmentForSheet;
+import '../bills/v3_bill_sheets.dart' show skipBillMonthWithToast;
 import '../charts/v3_chart_motion.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_data.dart';
@@ -25,6 +26,7 @@ import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_actions.dart';
 import '../home/v3_home_data.dart';
+import '../spends/spend_maths.dart' show fullSpendMonthName;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
@@ -255,6 +257,23 @@ class V3LoanView extends ConsumerStatefulWidget {
     'v3_loan_reopen_button',
   );
 
+  /// Mark as paid and Skip this month at the foot (`V3.16b`, NO-FRAME: built
+  /// from the bill sheet, V3.16a).
+  static const ValueKey<String> markPaidKey = ValueKey<String>(
+    'v3_loan_mark_paid',
+  );
+  static const ValueKey<String> skipKey = ValueKey<String>('v3_loan_skip');
+
+  /// The missed card's Skip this month (`V3.16b`).
+  static const ValueKey<String> missedSkipButtonKey = ValueKey<String>(
+    'v3_loan_missed_skip',
+  );
+
+  /// `Skipped for <Month>. The last EMI moves out a month.` (`V3.16b`).
+  static const ValueKey<String> skippedLineKey = ValueKey<String>(
+    'v3_loan_skipped_line',
+  );
+
   static ValueKey<String> historyRowKey(String dueOn) =>
       ValueKey<String>('v3_loan_history_row_$dueOn');
 
@@ -329,6 +348,26 @@ class _V3LoanViewState extends ConsumerState<V3LoanView> {
       subscription: loan.subscription,
       dueOn: dueOn,
       toastHost: _toastHost(context),
+    );
+  }
+
+  /// Skip this month (`V3.16b`): the same skip, toast and Undo as a bill,
+  /// and the sheet closes as the bill's does.
+  Future<void> _handleSkip(
+    BuildContext context, {
+    required LoanSummaryItem loan,
+    required String dueOn,
+  }) async {
+    final sheet = V3ItemSheet.maybeOf(context);
+    await skipBillMonthWithToast(
+      context,
+      ref,
+      subscription: loan.subscription,
+      now: ref.homeNow(),
+      dueOn: dueOn,
+      // The page's host: the toast outlives the sheet it closes.
+      toastHost: sheet?.widget.pageToastHost ?? V3ToastHost.maybeOf(context),
+      close: sheet == null ? null : () => unawaited(sheet.close()),
     );
   }
 
@@ -651,6 +690,14 @@ class _V3LoanViewState extends ConsumerState<V3LoanView> {
                   loan: data.loan,
                   dueOn: data.missedItem!.dueOn,
                 ),
+                onSkip: () => _handleSkip(
+                  hostContext,
+                  loan: data.loan,
+                  dueOn: data.missedItem!.dueOn,
+                ),
+                skipMonthName: fullSpendMonthName(
+                  data.missedItem!.dueDate.month,
+                ),
                 onRemindTonight: () => _handleRemindMissedTonight(
                   hostContext,
                   missedItem: data.missedItem!,
@@ -761,7 +808,72 @@ class _V3LoanViewState extends ConsumerState<V3LoanView> {
             ],
           ),
         ),
+        if (data.actionDueOn != null) ...[
+          const SizedBox(height: V3Space.pageMargin),
+          // NO-FRAME: Mark as paid and Skip this month on a loan (V3.16b),
+          // built from the bill sheet (V3.16a); side by side, stacked at
+          // large text.
+          Semantics(
+            sortKey: const OrdinalSortKey(7.0),
+            container: true,
+            explicitChildNodes: true,
+            child: _LoanActionPair(
+              markPaid: V3Button.primary(
+                key: V3LoanView.markPaidKey,
+                label: 'Mark as paid',
+                semanticLabel: 'Mark ${data.loan.subscription.name} as paid',
+                expand: true,
+                onPressed: () => unawaited(
+                  _handleMarkPaid(
+                    hostContext,
+                    loan: data.loan,
+                    dueOn: data.actionDueOn!,
+                  ),
+                ),
+              ),
+              skip: V3Button.secondary(
+                key: V3LoanView.skipKey,
+                label: 'Skip this month',
+                semanticLabel:
+                    'Skip ${data.loan.subscription.name} for '
+                    '${fullSpendMonthName(parseCommitmentDateKey(data.actionDueOn!).month)}',
+                expand: true,
+                onPressed: () => unawaited(
+                  _handleSkip(
+                    hostContext,
+                    loan: data.loan,
+                    dueOn: data.actionDueOn!,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: V3Space.pageMargin),
+      ],
+    );
+  }
+}
+
+class _LoanActionPair extends StatelessWidget {
+  final Widget markPaid;
+  final Widget skip;
+
+  const _LoanActionPair({required this.markPaid, required this.skip});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [markPaid, const SizedBox(height: V3Space.sm), skip],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: markPaid),
+        const SizedBox(width: V3Space.sm),
+        Expanded(child: skip),
       ],
     );
   }
@@ -780,6 +892,8 @@ class _V3LoanMissedCard extends StatelessWidget {
   final int additionalCount;
   final String loanName;
   final VoidCallback onMarkPaid;
+  final VoidCallback onSkip;
+  final String skipMonthName;
   final VoidCallback onRemindTonight;
 
   const _V3LoanMissedCard({
@@ -789,6 +903,8 @@ class _V3LoanMissedCard extends StatelessWidget {
     required this.additionalCount,
     required this.loanName,
     required this.onMarkPaid,
+    required this.onSkip,
+    required this.skipMonthName,
     required this.onRemindTonight,
   });
 
@@ -884,6 +1000,15 @@ class _V3LoanMissedCard extends StatelessWidget {
                     semanticLabel: 'Mark $loanName paid',
                     size: V3ButtonSize.small,
                     onPressed: onMarkPaid,
+                  ),
+                  // V3.16b: Skip this month beside Mark it paid.
+                  V3Button.secondary(
+                    key: V3LoanView.missedSkipButtonKey,
+                    label: 'Skip this month',
+                    semanticLabel: 'Skip $loanName for $skipMonthName',
+                    size: V3ButtonSize.small,
+                    outlined: true,
+                    onPressed: onSkip,
                   ),
                   V3Button.secondary(
                     key: V3LoanView.missedRemindTonightButtonKey,
@@ -1011,7 +1136,8 @@ class _V3LoanHeroBlock extends StatelessWidget {
     );
     final heroSummaryLabel =
         'Every month $emiSpoken, ${data.loan.paidInstallments} of '
-        '${data.loan.totalInstallments} paid. ${data.heroSubline}';
+        '${data.loan.totalInstallments} paid. ${data.heroSubline}'
+        '${data.skippedLine == null ? '' : ' ${data.skippedLine}'}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1047,6 +1173,15 @@ class _V3LoanHeroBlock extends StatelessWidget {
               ),
               const SizedBox(height: V3Space.navPadding),
               sublineWidget,
+              // NO-FRAME: the skipped line (V3.16b, words PROPOSED).
+              if (data.skippedLine != null) ...[
+                const SizedBox(height: V3Space.xxs),
+                Text(
+                  data.skippedLine!,
+                  key: V3LoanView.skippedLineKey,
+                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                ),
+              ],
             ],
           ),
         ),

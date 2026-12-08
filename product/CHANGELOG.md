@@ -21,6 +21,22 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - No schema change (v22). The skip row syncs like any payment row.
     - Tests: `test/v3/v3_16a_bill_skip_test.dart` (Left, missed, reminders, next due date, Undo, missed bill, subscription, November, Saba's view vs Together, the legacy bill, the list Undo both ways, both phones); a `V3.16a` group in `v3_bill_sheets_test.dart` (the sheet, toast and Undo, missed, paid and skipped, subscription, the list Undo, Saba's view, 200% on 320 x 568, the missed stack); `v3_home_missed_stack_test.dart` updated. Goldens: `v3_16a_bill_sheet_{due,missed,paid}`, `v3_16a_bills_skipped` at 393 and 320. The missed-stack mid-drag golden was re-recorded (the bill card now has Skip this month).
 
+- **Phase 16 (`V3.16b`): loans Skip this month (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **The loan sheet** shows **Mark as paid** (burnt) and **Skip this month** (white) at its foot while this month's EMI is still to pay, the same pair as the bill sheet (NO-FRAME). A card EMI has them too. An auto-debit loan shows them before the app marks the EMI and not after. At large text the two stack.
+    - **A skipped EMI is not paid and not missed** (PROPOSED). The balance, the paid count and Left to pay stay the same. The EMI is out of this month's Coming up, the missed card and the missed count. The loan-free date and the loan's last EMI move out a month. The EMI comes back at the next due date. The toast reads "Skipped for October" with Undo.
+    - While this month is skipped, the sheet says "Skipped for October. The last EMI moves out a month." under the amount (PROPOSED, NO-FRAME).
+    - **"Skipped in October"** sits at the foot of Loans with the total and one row per loan, each with Undo (NO-FRAME, as Bills).
+    - **Missed EMIs:** the missed card on Loans, on the loan sheet and in Home's missed stack has Skip this month after Mark it paid. Remind me tonight stays.
+    - Loans' Left to pay chart, the "Loan-free in" readout, Money's loan-free date and Home's loan-free widget read the moved date. A person's view moves only their loans.
+  - *Under the Hood*:
+    - `computeLoanEmiSchedule` steps over skipped months, so `endMonth` and `loanFreeMonth` move out one cycle per skip and paid and left do not change. `LoanEmiScheduleSummary.skippedMonths` and `LoanSummaryItem.skippedMonths` record the skips, and `loanInstallmentMonthAt` gives the moved months (`commitment_data.dart`, `loans_maths.dart`). Before this, the schedule end was fixed at the first EMI plus the total, so a skip moved nothing.
+    - `resolveSubscriptionDueDateKeyForMonth` takes optional payments, so a month past the old end counts once skips push the end there. `evaluateSingleCommitmentDue` walks to the moved end, so a skipped last EMI is due again next month. The payoff curve, the auto-debit history and the next-due fallback read the moved months.
+    - `skipCommitmentMonth` is unchanged (it never bumped `paidInstallments`). The sheet, the Loans missed card and the stack reuse `skipBillMonthWithToast`; the list's Undo uses `undoSkipCommitmentMonth`. `V3LoanPageViewData.actionDueOn` / `skippedLine` and `LoansOverviewSummary.skippedItems` / `skippedTotal` (`LoanSkippedItem`) were added.
+    - No schema change (v22).
+    - Tests: `test/v3/v3_16b_loan_skip_test.dart` covers a bank loan (with Money and Home), a card EMI, a missed EMI, the last EMI, two loans, Saba's view, auto-debit, the list Undo and both phones. A `V3.16b` group in `v3_bill_sheets_test.dart` covers the sheet and the list, the toast Undo, missed cards, 200% on 320 x 568 and the Home stack.
+    - Goldens: `v3_16b_loan_sheet_{due,skipped}` and `v3_16b_loans_skipped` at 393 and 320. The `v3_home_missed_stack_*` goldens were re-recorded: the EMI card now has three buttons.
+
 ## [3.1.0-alpha.6] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)

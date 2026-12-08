@@ -477,6 +477,10 @@ class LoanEmiScheduleSummary {
   final int paidInstallments;
   final int leftInstallments;
 
+  /// Scheduled months marked `'skipped'` (`V3.16b`, PROPOSED): not paid, not
+  /// an installment, so each one moves [endMonth] out by one cycle. Sorted.
+  final List<String> skippedMonths;
+
   const LoanEmiScheduleSummary({
     required this.firstEmiMonth,
     required this.endMonth,
@@ -484,6 +488,7 @@ class LoanEmiScheduleSummary {
     required this.totalInstallments,
     required this.paidInstallments,
     required this.leftInstallments,
+    this.skippedMonths = const <String>[],
   });
 
   bool get isFinished => leftInstallments <= 0;
@@ -497,7 +502,8 @@ class LoanEmiScheduleSummary {
           loanFreeMonth == other.loanFreeMonth &&
           totalInstallments == other.totalInstallments &&
           paidInstallments == other.paidInstallments &&
-          leftInstallments == other.leftInstallments;
+          leftInstallments == other.leftInstallments &&
+          listEquals(skippedMonths, other.skippedMonths);
 
   @override
   int get hashCode => Object.hash(
@@ -507,6 +513,7 @@ class LoanEmiScheduleSummary {
         totalInstallments,
         paidInstallments,
         leftInstallments,
+        Object.hashAll(skippedMonths),
       );
 
   @override
@@ -627,12 +634,26 @@ LoanEmiScheduleSummary computeLoanEmiSchedule({
   }
 
   final scheduledMonths = <String>{};
+  final skippedMonths = <String>[];
   var paidCount = 0;
 
-  for (var i = 0; i < totalInstallments; i++) {
-    final m = addCommitmentMonths(firstEmiMonth, i * stepMonths);
-    scheduledMonths.add(m);
+  // A skipped month (`V3.16b`) is not an installment: the walk steps over it,
+  // so the remaining installments, the end and loan-free move out a cycle.
+  var m = firstEmiMonth;
+  var lastInstallmentMonth = firstEmiMonth;
+  for (var i = 0; i < totalInstallments;) {
     final rec = byMonth[m];
+    if (rec != null && rec.state == CommitmentPaymentState.skipped.wireValue) {
+      scheduledMonths.add(m);
+      skippedMonths.add(m);
+      m = addCommitmentMonths(m, stepMonths);
+      continue;
+    }
+    scheduledMonths.add(m);
+    lastInstallmentMonth = m;
+    final current = m;
+    i++;
+    m = addCommitmentMonths(m, stepMonths);
     if (rec != null) {
       if (rec.state == CommitmentPaymentState.paid.wireValue) {
         paidCount++;
@@ -641,7 +662,7 @@ LoanEmiScheduleSummary computeLoanEmiSchedule({
     }
     if (markedHow == CommitmentMarkedHow.auto) {
       final dueOn = resolveCommitmentDueDateKey(
-        month: m,
+        month: current,
         dueDay: dueDay,
         lastDay: lastDay,
       );
@@ -650,6 +671,7 @@ LoanEmiScheduleSummary computeLoanEmiSchedule({
       }
     }
   }
+  final walkedEnd = skippedMonths.isEmpty ? endMonth : lastInstallmentMonth;
 
   // Count any explicit `'paid'` rows recorded outside the nominal month keys
   // (e.g. off-cycle early payments).
@@ -663,12 +685,38 @@ LoanEmiScheduleSummary computeLoanEmiSchedule({
   final clampedPaid = paidCount.clamp(0, totalInstallments);
   return LoanEmiScheduleSummary(
     firstEmiMonth: firstEmiMonth,
-    endMonth: endMonth,
-    loanFreeMonth: loanFreeMonth,
+    endMonth: walkedEnd,
+    loanFreeMonth: addCommitmentMonths(walkedEnd, 1),
     totalInstallments: totalInstallments,
     paidInstallments: clampedPaid,
     leftInstallments: totalInstallments - clampedPaid,
+    skippedMonths: List<String>.unmodifiable(skippedMonths),
   );
+}
+
+/// The `'YYYY-MM'` month of installment [index] (0-based) when the months in
+/// [skippedMonths] are stepped over (`V3.16b`): each skip before it moves it
+/// out by one cycle.
+String loanInstallmentMonthAt({
+  required String firstEmiMonth,
+  required int index,
+  int cycleMonths = 1,
+  List<String> skippedMonths = const <String>[],
+}) {
+  final step = math.max(1, cycleMonths);
+  if (skippedMonths.isEmpty) {
+    return addCommitmentMonths(firstEmiMonth, index * step);
+  }
+  final skipped = skippedMonths.toSet();
+  var m = firstEmiMonth;
+  var i = 0;
+  while (true) {
+    if (!skipped.contains(m)) {
+      if (i == index) return m;
+      i++;
+    }
+    m = addCommitmentMonths(m, step);
+  }
 }
 
 /// Resolves [LoanEmiScheduleSummary] for a loan [subscription], deriving
@@ -733,10 +781,14 @@ LoanEmiScheduleSummary? resolveSubscriptionLoanSchedule(
 /// [month], or `null` when [subscription] is a savings commitment or is not
 /// scheduled in [month] (e.g. a yearly bill in another month, or a loan outside
 /// `[firstEmiMonth .. endMonth]`).
+///
+/// [payments] lets a loan month past the scheduled end count when skipped
+/// months (`V3.16b`) moved the end out.
 String? resolveSubscriptionDueDateKeyForMonth({
   required LocalSubscription subscription,
   required String month,
   bool lastDay = false,
+  Iterable<LocalCommitmentPayment>? payments,
 }) {
   parseCommitmentMonthKey(month);
   final kind = resolveEffectiveCommitmentKind(subscription);
@@ -753,9 +805,23 @@ String? resolveSubscriptionDueDateKeyForMonth({
       lastDay: lastDay,
     );
     if (sched == null) return null;
-    if (month.compareTo(sched.firstEmiMonth) < 0 ||
-        month.compareTo(sched.endMonth) > 0) {
-      return null;
+    if (month.compareTo(sched.firstEmiMonth) < 0) return null;
+    if (month.compareTo(sched.endMonth) > 0) {
+      final skippedRows = payments
+          ?.where(
+            (p) =>
+                p.subscriptionId == subscription.id &&
+                p.state == CommitmentPaymentState.skipped.wireValue,
+          )
+          .toList(growable: false);
+      if (skippedRows == null || skippedRows.isEmpty) return null;
+      final moved = resolveSubscriptionLoanSchedule(
+        subscription,
+        today: billingLocal,
+        lastDay: lastDay,
+        payments: skippedRows,
+      );
+      if (moved == null || month.compareTo(moved.endMonth) > 0) return null;
     }
     if (cycleMonths > 1) {
       final diff = commitmentMonthDifference(sched.firstEmiMonth, month);
@@ -929,6 +995,7 @@ CommitmentMonthResolution resolveCommitmentPaymentForMonth({
     subscription: subscription,
     month: month,
     lastDay: lastDay,
+    payments: payments,
   );
 
   // Pick any explicit `LocalCommitmentPayment` row for `(subscription.id, month)`.

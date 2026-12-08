@@ -18,7 +18,7 @@ import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:flutter_test/flutter_test.dart' show WidgetTester;
+import 'package:flutter_test/flutter_test.dart' show WidgetTester, find;
 
 import 'a11y_harness.dart';
 import '../v3/item_sheet_harness.dart';
@@ -86,6 +86,7 @@ List<A11ySurface> buildV3Phase4ScreenA11ySurfaces() {
     required V3CommitmentFixture fixture,
     required Widget Function() build,
     List<Override> Function()? overrides,
+    Future<void> Function(WidgetTester tester)? afterPump,
   }) => _v3CommitmentSurface(
     id: id,
     title: title,
@@ -94,6 +95,7 @@ List<A11ySurface> buildV3Phase4ScreenA11ySurfaces() {
     build: build,
     overrides: overrides,
     wrap: wrapInAppShellConstraint,
+    afterPump: afterPump,
   );
 
   return <A11ySurface>[
@@ -132,6 +134,14 @@ List<A11ySurface> buildV3Phase4ScreenA11ySurfaces() {
       title: 'V3LoansPage (Missed a payment · 26 Oct)',
       fixture: missed,
       build: () => const V3LoansPage(isDebugBuildOverride: false),
+      // V3.16b: the missed card's third action (Skip this month) wraps it
+      // to two lines, which left "LOAN-FREE IN" half under the floating nav
+      // bar at 914 high, where the contrast check samples the bar. A short
+      // scroll keeps every label clear of it.
+      afterPump: (tester) async {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+        await tester.pumpAndSettle();
+      },
     ),
     screen(
       id: 'v3_all_loans_page',

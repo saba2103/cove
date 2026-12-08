@@ -28,6 +28,7 @@ import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
 import 'package:cove/v3/home/v3_home_missed_stack_data.dart';
 import 'package:cove/v3/home/widgets/missed_stack.dart';
+import 'package:cove/v3/loans/v3_loans.dart';
 import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/time/time_bought/v3_time_bought_card.dart';
@@ -2019,6 +2020,279 @@ void main() {
         expect(find.text('Skipped for October'), findsOneWidget);
         expect(
           (await harness.db.getCommitmentPaymentByDueOn(laundry, '2026-10-20'))!
+              .state,
+          'skipped',
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+  });
+  group('V3.16b — loans Skip this month', () {
+    Future<String> addLoan(
+      _LiveBillsHarness harness,
+      String id,
+      String name, {
+      int day = 25,
+      double amount = 25201,
+      CommitmentLoanType type = CommitmentLoanType.bank,
+    }) async {
+      final c = ProviderContainer(overrides: harness.overrides());
+      final r = await c.read(commitmentsControllerProvider).addLoan(
+            id: id,
+            name: name,
+            loanType: type,
+            lender: 'Cred',
+            amount: amount,
+            dueDay: day,
+            nextBillingDate: DateTime(2026, 10, day),
+            totalInstallments: 48,
+            paidInstallments: 14,
+            firstEmiMonth: '2025-08',
+            nowOverride: DateTime(2026, 10, 1),
+          );
+      c.dispose();
+      return r.subscriptionId;
+    }
+
+    Widget opener(String id) => Scaffold(
+          body: Center(
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => V3LoanItem.open(context, id),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+
+    testWidgets(
+        'a loan EMI still to pay: Mark as paid and Skip this month; Skip '
+        'shows "Skipped for October", lists it under Skipped in October with '
+        'the quiet line on the sheet, and the list\'s Undo puts it back',
+        (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final id = await addLoan(harness, 'wedding', 'Wedding loan');
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1800),
+          home: const V3LoansPage(hasBottomNav: false),
+        );
+        expect(find.byKey(V3LoansPage.skippedSectionKey), findsNothing);
+        final row = find.byKey(V3LoansPage.loanRowKey(id));
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+
+        final skip = find.byKey(V3LoanView.skipKey);
+        await tester.ensureVisible(skip);
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3LoanView.markPaidKey), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Skip Wedding loan for October'),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(find.byKey(V3LoanView.markPaidKey)).dx,
+          lessThan(tester.getTopLeft(skip).dx),
+        );
+        await tester.tap(skip);
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3LoanView.pageKey), findsNothing);
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(id, '2026-10-25'))!
+              .state,
+          'skipped',
+        );
+        expect(find.byKey(V3LoansPage.skippedSectionKey), findsOneWidget);
+        expect(find.text('Skipped in October'), findsOneWidget);
+        expect(find.byKey(V3LoansPage.loanRowKey(id)), findsNothing);
+
+        // The sheet again: the quiet line, no pair.
+        final skippedRow = find.byKey(V3LoansPage.skippedRowKey(id));
+        await tester.ensureVisible(skippedRow);
+        await tester.tap(skippedRow);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Skipped for October. The last EMI moves out a month.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(V3LoanView.skipKey), findsNothing);
+        expect(find.byKey(V3LoanView.markPaidKey), findsNothing);
+        expect(find.text('AUG 2029'), findsOneWidget);
+        await tester.tap(find.byKey(V3ItemSheet.closeKey));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+
+        final undo = find.byKey(V3LoansPage.skippedUndoKey(id));
+        await tester.ensureVisible(undo);
+        await tester.tap(undo);
+        await tester.pumpAndSettle();
+        expect(find.text('Wedding loan is back in October'), findsOneWidget);
+        expect(
+          await harness.db.getCommitmentPaymentByDueOn(id, '2026-10-25'),
+          isNull,
+        );
+        expect(find.byKey(V3LoansPage.skippedSectionKey), findsNothing);
+        expect(find.byKey(V3LoansPage.loanRowKey(id)), findsOneWidget);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('the toast\'s Undo after a skip from the sheet', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final id = await addLoan(
+          harness,
+          'iphone',
+          'iPhone EMI',
+          amount: 6658,
+          type: CommitmentLoanType.cardEmi,
+        );
+        await _pumpLiveApp(tester, harness: harness, home: opener(id));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final skip = find.byKey(V3LoanView.skipKey);
+        await tester.ensureVisible(skip);
+        await tester.tap(skip);
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(
+          await harness.db.getCommitmentPaymentByDueOn(id, '2026-10-25'),
+          isNull,
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('a missed EMI: Skip this month on the Loans card and on the '
+        "loan's missed card", (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final car = await addLoan(harness, 'car', 'Car loan', day: 18);
+        final wedding =
+            await addLoan(harness, 'wedding', 'Wedding loan', day: 20);
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1400),
+          home: const V3LoansPage(hasBottomNav: false),
+        );
+        expect(find.byKey(V3LoansPage.missedSkipButtonKey), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Skip Car loan for October'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(V3LoansPage.missedSkipButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(car, '2026-10-18'))!
+              .state,
+          'skipped',
+        );
+        // The wedding loan is the missed one now.
+        expect(
+          find.bySemanticsLabel('Skip Wedding loan for October'),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+
+        await _pumpLiveApp(tester, harness: harness, home: opener(wedding));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3LoanView.missedCardKey), findsOneWidget);
+        expect(find.byKey(V3LoanView.skipKey), findsNothing);
+        await tester.tap(find.byKey(V3LoanView.missedSkipButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(wedding, '2026-10-20'))!
+              .state,
+          'skipped',
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('200% text on 320 x 568: the pair stacks, nothing overflows, '
+        'Skip is at least 44 high', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final id = await addLoan(harness, 'wedding', 'Wedding loan');
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(320, 568),
+          textScale: 2.0,
+          home: opener(id),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final skip = find.byKey(V3LoanView.skipKey);
+        await tester.ensureVisible(skip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getTopLeft(skip).dy,
+          greaterThan(tester.getTopLeft(find.byKey(V3LoanView.markPaidKey)).dy),
+        );
+        expect(tester.getSize(skip).height, greaterThanOrEqualTo(44.0));
+        await tester.tap(skip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Skipped for October'), findsOneWidget);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets("Home's missed stack: a missed EMI's Skip this month sits "
+        'between Mark it paid and Remind me tonight and skips it',
+        (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final id = await addLoan(harness, 'wedding', 'Wedding loan', day: 20);
+        final sub = (await harness.db.getSubscriptionById(id))!;
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(20),
+              child: V3MissedStack(
+                items: <V3MissedStackItem>[
+                  V3MissedStackItem(
+                    kind: V3MissedStackKind.emi,
+                    id: '$id|2026-10-20',
+                    name: 'Wedding loan',
+                    amount: 25201,
+                    dueDate: DateTime(2026, 10, 20),
+                    dueOn: '2026-10-20',
+                    subscription: sub,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        final skip = find.byKey(V3MissedStack.skipEmiButtonKey);
+        expect(skip, findsOneWidget);
+        expect(find.text('Remind me tonight'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Skip Wedding loan for October'),
+          findsOneWidget,
+        );
+        await tester.tap(skip);
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(id, '2026-10-20'))!
               .state,
           'skipped',
         );

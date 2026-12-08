@@ -453,7 +453,18 @@ class V3LoanPageViewData {
   /// Rows inside `"Details"` (`7` rows when active; populated rows read-only when closed).
   final List<V3LoanDetailRowSpec> detailRows;
 
+  /// This month's EMI while it is still to pay and no missed card shows
+  /// (`V3.16b`): Mark as paid and Skip this month act on it. Null when it is
+  /// paid, marked by the app, skipped, or not due this month.
+  final String? actionDueOn;
+
+  /// `"Skipped for December. The last EMI moves out a month."` while this
+  /// month's EMI is skipped (`V3.16b`, PROPOSED, NO-FRAME).
+  final String? skippedLine;
+
   V3LoanPageViewData({
+    this.actionDueOn,
+    this.skippedLine,
     required this.loan,
     this.linkedAccount,
     required this.paymentStyle,
@@ -504,6 +515,8 @@ class V3LoanPageViewData {
           nextEmi == other.nextEmi &&
           listEquals(historyRows, other.historyRows) &&
           allEmisLinkLabel == other.allEmisLinkLabel &&
+          actionDueOn == other.actionDueOn &&
+          skippedLine == other.skippedLine &&
           listEquals(detailRows, other.detailRows);
 
   @override
@@ -526,8 +539,16 @@ class V3LoanPageViewData {
         Object.hashAll(historyRows),
         allEmisLinkLabel,
         Object.hashAll(detailRows),
+        actionDueOn,
+        skippedLine,
       );
 }
+
+/// `"Skipped for December. The last EMI moves out a month."` (`V3.16b`,
+/// PROPOSED, NO-FRAME).
+String formatLoanSkippedLine(String monthKey) =>
+    'Skipped for ${fullSpendMonthName(parseCommitmentMonthKey(monthKey).month)}. '
+    'The last EMI moves out a month.';
 
 /// Computes the complete [V3LoanPageViewData] for [subscription] (`V3.4g` &
 /// `V3.5d` items 2–3), returning `null` if [subscription] is not a loan.
@@ -753,7 +774,7 @@ V3LoanPageViewData? computeLoanPageViewData({
   if (loan.closedHow == CommitmentClosedHow.paidOff ||
       loan.markedHow == CommitmentMarkedHow.auto) {
     for (var i = 0; i < loan.totalInstallments; i++) {
-      final m = addCommitmentMonths(loan.firstEmiMonth, i * loan.cycleMonths);
+      final m = loan.installmentMonthAt(i);
       if (byMonth.containsKey(m)) continue;
       final skippedInMonth =
           paymentByMonth[m]?.state == CommitmentPaymentState.skipped.wireValue;
@@ -979,7 +1000,31 @@ V3LoanPageViewData? computeLoanPageViewData({
           .clamp(0, math.max(0, totalTicks - paidTicks))
           .toInt();
 
+  // This month's EMI (`V3.16b`): still to pay (the sheet's Mark as paid and
+  // Skip this month), or skipped (the quiet line under the amount).
+  String? actionDueOn;
+  String? skippedLine;
+  if (!loan.isClosed) {
+    final todayMonth = formatCommitmentMonthKey(today);
+    final thisMonth = resolveCommitmentPaymentForMonth(
+      subscription: subscription,
+      month: todayMonth,
+      today: today,
+      payments: effPayments,
+      homeCreatorId: homeCreatorId,
+    );
+    if (thisMonth.isSkipped) {
+      skippedLine = formatLoanSkippedLine(todayMonth);
+    } else if (thisMonth.isDue &&
+        missedCardItem == null &&
+        thisMonth.dueOn != null) {
+      actionDueOn = thisMonth.dueOn;
+    }
+  }
+
   return V3LoanPageViewData(
+    actionDueOn: actionDueOn,
+    skippedLine: skippedLine,
     loan: loan,
     linkedAccount: linkedAccount,
     paymentStyle: style,

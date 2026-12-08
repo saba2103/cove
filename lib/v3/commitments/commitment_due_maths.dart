@@ -560,7 +560,12 @@ List<CommitmentEvaluatedItem> evaluateSingleCommitmentDue({
     }
 
     var foundFuture = false;
-    for (var i = 0; i < sched.totalInstallments; i++) {
+    // Through the end as skipped months (`V3.16b`) moved it.
+    final monthCount =
+        commitmentMonthDifference(sched.firstEmiMonth, sched.endMonth) ~/
+                math.max(1, cycleMonths) +
+            1;
+    for (var i = 0; i < monthCount; i++) {
       final m = addCommitmentMonths(sched.firstEmiMonth, i * cycleMonths);
       if (settledMonths.contains(m) && !unsettledMonths.contains(m)) continue;
       final res = resolveCommitmentPaymentForMonth(

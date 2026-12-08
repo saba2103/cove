@@ -303,6 +303,10 @@ class LoanSummaryItem {
   /// joint loan (`V3.15e`: "Home loan · Half of ₹9,000"); null otherwise.
   final double? fullInstallmentAmount;
 
+  /// Months skipped on this loan (`V3.16b`): stepped over, so [endMonth] and
+  /// [loanFreeMonth] sit one cycle later for each.
+  final List<String> skippedMonths;
+
   const LoanSummaryItem({
     required this.subscription,
     required this.loanType,
@@ -328,7 +332,16 @@ class LoanSummaryItem {
     required this.closedHow,
     required this.nextDueDate,
     this.fullInstallmentAmount,
+    this.skippedMonths = const <String>[],
   });
+
+  /// The month of installment [index] (0-based), skipped months stepped over.
+  String installmentMonthAt(int index) => loanInstallmentMonthAt(
+        firstEmiMonth: firstEmiMonth,
+        index: index,
+        cycleMonths: cycleMonths,
+        skippedMonths: skippedMonths,
+      );
 
   /// This loan as one view counts it (`V3.15e`): [part] gives that view's
   /// share of an amount, so the money figures are its part; null when the
@@ -364,6 +377,7 @@ class LoanSummaryItem {
       closedHow: closedHow,
       nextDueDate: nextDueDate,
       fullInstallmentAmount: installmentAmount,
+      skippedMonths: skippedMonths,
     );
   }
 
@@ -425,6 +439,7 @@ class LoanSummaryItem {
           firstEmiMonth == other.firstEmiMonth &&
           endMonth == other.endMonth &&
           loanFreeMonth == other.loanFreeMonth &&
+          listEquals(skippedMonths, other.skippedMonths) &&
           totalInstallments == other.totalInstallments &&
           paidInstallments == other.paidInstallments &&
           leftInstallments == other.leftInstallments &&
@@ -603,9 +618,11 @@ LoanSummaryItem? computeLoanSummaryItem({
         0,
         schedule.totalInstallments - 1,
       );
-      final targetM = addCommitmentMonths(
-        schedule.firstEmiMonth,
-        firstUnpaidIdx * cycleMonths,
+      final targetM = loanInstallmentMonthAt(
+        firstEmiMonth: schedule.firstEmiMonth,
+        index: firstUnpaidIdx,
+        cycleMonths: cycleMonths,
+        skippedMonths: schedule.skippedMonths,
       );
       nextDueDate = resolveCommitmentDueDate(month: targetM, dueDay: dueDay);
     }
@@ -635,6 +652,7 @@ LoanSummaryItem? computeLoanSummaryItem({
     isClosed: isClosed || effectiveLeft <= 0,
     closedHow: closedHow,
     nextDueDate: nextDueDate,
+    skippedMonths: schedule.skippedMonths,
   );
 }
 
@@ -802,6 +820,30 @@ LoanPayoffCurveData computeLoanPayoffCurve({
   final points = <LoanPayoffCurvePoint>[];
   var maxBalPaise = 0;
 
+  // Each loan's unpaid installment months, skipped months stepped over
+  // (`V3.16b`), worked out once for the future months below.
+  final unpaidMonthsByLoan = <LoanSummaryItem, List<String>>{
+    for (final loan in active)
+      loan: () {
+        final firstUnpaidIdx = (loan.totalInstallments - loan.leftInstallments)
+            .clamp(0, loan.totalInstallments);
+        if (loan.skippedMonths.isEmpty) {
+          return <String>[
+            for (var k = firstUnpaidIdx; k < loan.totalInstallments; k++)
+              addCommitmentMonths(loan.firstEmiMonth, k * loan.cycleMonths),
+          ];
+        }
+        final all = <String>[];
+        final skipped = loan.skippedMonths.toSet();
+        var m = loan.firstEmiMonth;
+        while (all.length < loan.totalInstallments) {
+          if (!skipped.contains(m)) all.add(m);
+          m = addCommitmentMonths(m, math.max(1, loan.cycleMonths));
+        }
+        return all.sublist(firstUnpaidIdx);
+      }(),
+  };
+
   for (var i = 0; i <= totalMonths; i++) {
     final m = addCommitmentMonths(startMonth, i);
     var sumPaise = 0;
@@ -827,13 +869,7 @@ LoanPayoffCurveData computeLoanPayoffCurve({
       for (final loan in active) {
         if (m.compareTo(loan.loanFreeMonth) >= 0) continue;
         var unpaidInOrAfterM = 0;
-        final firstUnpaidIdx = (loan.totalInstallments - loan.leftInstallments)
-            .clamp(0, loan.totalInstallments);
-        for (var k = firstUnpaidIdx; k < loan.totalInstallments; k++) {
-          final schedM = addCommitmentMonths(
-            loan.firstEmiMonth,
-            k * loan.cycleMonths,
-          );
+        for (final schedM in unpaidMonthsByLoan[loan]!) {
           if (schedM.compareTo(m) >= 0) {
             unpaidInOrAfterM += 1;
           }
@@ -1867,6 +1903,13 @@ class LoansOverviewSummary {
   final CommitmentEvaluatedItem? oldestMissedLoan;
   final int missedLoanCount;
 
+  /// EMIs skipped in [todayMonth] (`V3.16b`): `"Skipped in December"` at the
+  /// foot of Loans. Not counted as due or missed. Earliest due first.
+  final List<LoanSkippedItem> skippedItems;
+
+  /// Sum of [skippedItems] (the view's part of a joint loan).
+  final double skippedTotal;
+
   LoansOverviewSummary({
     required this.todayMonth,
     required List<LoanSummaryItem> runningLoans,
@@ -1891,7 +1934,10 @@ class LoansOverviewSummary {
     required List<LoanComingUpGroup> comingUpGroups,
     required this.oldestMissedLoan,
     required this.missedLoanCount,
-  })  : runningLoans = List<LoanSummaryItem>.unmodifiable(runningLoans),
+    List<LoanSkippedItem> skippedItems = const <LoanSkippedItem>[],
+    this.skippedTotal = 0.0,
+  })  : skippedItems = List<LoanSkippedItem>.unmodifiable(skippedItems),
+        runningLoans = List<LoanSummaryItem>.unmodifiable(runningLoans),
         closedLoans = List<LoanSummaryItem>.unmodifiable(closedLoans),
         byWhoGroups = List<LoanPersonGroup>.unmodifiable(byWhoGroups),
         sortedLoans = List<LoanSummaryItem>.unmodifiable(sortedLoans),
@@ -1940,6 +1986,8 @@ class LoansOverviewSummary {
       comingUpGroups: comingUpGroups,
       oldestMissedLoan: oldestMissedLoan,
       missedLoanCount: missedLoanCount,
+      skippedItems: skippedItems,
+      skippedTotal: skippedTotal,
     );
   }
 
@@ -1983,7 +2031,8 @@ class LoansOverviewSummary {
           plan == other.plan &&
           listEquals(comingUpGroups, other.comingUpGroups) &&
           oldestMissedLoan == other.oldestMissedLoan &&
-          missedLoanCount == other.missedLoanCount;
+          missedLoanCount == other.missedLoanCount &&
+          listEquals(skippedItems, other.skippedItems);
 
   @override
   int get hashCode => Object.hash(
@@ -2002,6 +2051,25 @@ class LoansOverviewSummary {
         oldestMissedLoan,
         missedLoanCount,
       );
+}
+
+/// One EMI skipped in the month shown (`V3.16b`).
+@immutable
+class LoanSkippedItem {
+  final LoanSummaryItem loan;
+  final String dueOn;
+
+  const LoanSkippedItem({required this.loan, required this.dueOn});
+
+  DateTime get dueDate => parseCommitmentDateKey(dueOn);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LoanSkippedItem && loan == other.loan && dueOn == other.dueOn;
+
+  @override
+  int get hashCode => Object.hash(loan, dueOn);
 }
 
 /// Pure calculation of [LoansOverviewSummary] (`V3.4b` items 4, 5 & 7).
@@ -2160,7 +2228,29 @@ LoansOverviewSummary computeLoansOverview({
       }(),
   ];
 
+  // Skipped this month (`V3.16b`).
+  final skippedItems = <LoanSkippedItem>[];
+  var skippedPaise = 0;
+  for (final loan in running) {
+    final res = resolveCommitmentPaymentForMonth(
+      subscription: loan.subscription,
+      month: todayMonth,
+      today: today,
+      payments: payList,
+      homeCreatorId: homeCreatorId,
+    );
+    if (!res.isSkipped || res.dueOn == null) continue;
+    skippedItems.add(LoanSkippedItem(loan: loan, dueOn: res.dueOn!));
+    skippedPaise += moneyAmountInPaise(loan.installmentAmount);
+  }
+  skippedItems.sort((a, b) {
+    final c = a.dueOn.compareTo(b.dueOn);
+    return c != 0 ? c : a.loan.subscription.id.compareTo(b.loan.subscription.id);
+  });
+
   return LoansOverviewSummary(
+    skippedItems: skippedItems,
+    skippedTotal: paiseToRupees(skippedPaise),
     todayMonth: todayMonth,
     runningLoans: running,
     closedLoans: closed,
