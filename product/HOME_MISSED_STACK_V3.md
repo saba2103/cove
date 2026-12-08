@@ -13,7 +13,7 @@
 - **Motion at rest and on clearing.** A card that clears (Mark as paid) rises from 8 down, .96 scale and .4 opacity in 260 ms (`flowOut`). Reduce Motion: no follow and no spring; a swipe past 30% swaps with a 150 ms cross-fade.
 - **Cheap.** While moving, the cards behind are real cards scaled (not re-laid out) in `RepaintBoundary`s at the top card's height; only slot transforms and opacity layers change per frame. At rest they are plain peeks and no layer is added.
 - **Opening.** Pushed on Home's navigator, so Back returns to Home with the same card on top: Bills (`focusSubscriptionId`), the loan (`V3LoanPage`), the goal (`V3GoalPage`), or Savings when the SIP has no goal.
-- **Bill actions.** Mark as paid only. Skip this month (change 21, Phase 16) goes beside it in the same `Wrap`, so adding it does not move the card at 393.
+- **Bill actions.** Mark as paid and Skip this month (change 21, V3.16a) in the same `Wrap`. Skip calls `skipBillMonthWithToast` for the card's due date: "Skipped for <Month>" with Undo, and the card leaves the stack. Spoken as "Skip <bill> for <Month>". EMIs keep Remind me tonight until V3.16b.
 - **Remind me tonight** keeps today's behaviour: it schedules and toasts, and the card stays.
 
 ## PROPOSED (Saba to confirm)

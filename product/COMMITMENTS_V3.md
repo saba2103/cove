@@ -218,3 +218,12 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
 - **No v2 reads on Home or Money**: bills and loans always come from `computeBillsOverview` and `computeLoansOverview` (V3.4b) over the v17 records and payments. There is no flag branch. The v2 Subscriptions and EMI tracker screens are reachable only from the v2 shell. A test scans `lib/v3` for any import of the v2 subscription screens and sheets.
 - **Home Bills widget variants**: to pay, all paid, upcoming (the last four days of a month with everything paid: next month's total, first due date and bill, as in `charts.js:528` and Figma `486:11243`), none (no bills, `"Add your bills"`), and paid (the tap moment, drawn from direct data only: ticking opens the Did you pay sheet, so the moment never arises from the records).
 
+
+## Skip this month on a bill (V3.16a, 9 Dec 2026; change 21; tracker p16a)
+
+- **What a skip is.** A `'skipped'` row in `LocalCommitmentPayments` for that due date, and `nextBillingDate` moves on one cycle (`skipCommitmentMonth`). Skipped is neither paid nor missed. It is left out of Left, the paid and to-go counts, the calendar, the missed stack and reminders (`isSkipped` everywhere). That month's scheduled reminders are cancelled when the skip is made.
+- **Which month.** The bill sheet skips the oldest missed month, else the month due next: the same pick as Mark as paid (`resolveBillActionDueOn`). The missed stack skips the card's own due date.
+- **Undo.** The toast's Undo is the mutation's own undo (it restores the row and the next date exactly). The "Skipped in <Month>" list has its own Undo (`undoSkipCommitmentMonth`). It puts the next date back when that is still one cycle after the skipped date. If a later month was marked since, the month is written `missed`, because removing the row alone would make the legacy rule ("before nextBillingDate = paid") read it as paid.
+- **The list.** At the foot of Bills, after Paid and before Yearly, for the month shown, the selected chip and the view (a person's view lists their part, "Half of ₹9,000"). Hidden when empty.
+- **PROPOSED, Saba to confirm:** the per-row Undo and its toast "<Bill> is back in <Month>" (no frame; the prototype has Undo only in the skip toast).
+- Loans follow in V3.16b.

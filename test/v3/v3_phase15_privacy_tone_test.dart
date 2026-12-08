@@ -15,12 +15,14 @@
 //     partner branches of the Mood view read shared entries only (the pages
 //     are proved in v3_15f_view_todo_mood_accounts_test.dart).
 //
-// The diff runs to the working tree; the next phase pins an end commit.
+// The diff runs from the base to 219079e9 (release 3.1.0-alpha.6, the end of
+// Phase 15), pinned by V3.16a; Phase 16 has its own test (V3.16j).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = '526a3721'; // release 3.1.0-alpha.5
+const _end = '219079e9'; // release 3.1.0-alpha.6
 
 const _banned = <String>[
   'overdue',
@@ -54,6 +56,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -128,6 +131,7 @@ List<String> _newFiles() {
     '--name-only',
     '--diff-filter=A',
     _base,
+    _end,
     '--',
     'lib',
   ]);

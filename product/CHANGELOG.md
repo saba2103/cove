@@ -4,6 +4,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.7] — in progress
+
+### Added
+- **Phase 16 (`V3.16a`): bills Mark as paid and Skip this month (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **A bill or subscription still to pay** shows **Mark as paid** (burnt) and **Skip this month** (white) side by side, where Close was. A bill that is paid or skipped shows Close only. At large text the two buttons stack.
+    - **Skip this month** skips that month, or the missed month when one is missed, with no confirm. The toast reads "Skipped for October" with Undo, and Undo puts the month and the next due date back. The bill comes back next month.
+    - **A skipped month is not counted.** It is not in Left (Bills, Money, Home's Bills card), not in the missed stack, not in the paid or to-go counts, and it gets no reminder.
+    - **"Skipped in October"** sits at the foot of Bills, after Paid, when something is skipped. It shows the total and one row per bill (name, category, who pays, amount), each with Undo (NO-FRAME). It follows the chips and the view switch.
+    - **Home's missed stack:** a missed bill's second button is now Skip this month (it had none). EMIs keep Remind me tonight.
+  - *Under the Hood*:
+    - `BillsOverviewSummary.skippedItems` / `skippedTotal` and `BillMonthItem.isSkipped` (`bills_maths.dart`). Left, paid, to go, the calendar, the missed list and reminders already left skipped months out through `isSkipped`; tests now pin this.
+    - `skipBillMonthWithToast`, `resolveBillActionDueOn` and `formatBillSkipToast` (`v3_bill_sheets.dart`) call `skipCommitmentMonth`, cancel that cycle's reminders and show the toast. The bill sheet and the missed stack both use them.
+    - `CommitmentsController.undoSkipCommitmentMonth` backs the list's Undo once the toast is gone. It puts the next due date back when that is still one cycle on. If a later month was marked since, it writes the month as `missed`, so it never reads as paid.
+    - No schema change (v22). The skip row syncs like any payment row.
+    - Tests: `test/v3/v3_16a_bill_skip_test.dart` (Left, missed, reminders, next due date, Undo, missed bill, subscription, November, Saba's view vs Together, the legacy bill, the list Undo both ways, both phones); a `V3.16a` group in `v3_bill_sheets_test.dart` (the sheet, toast and Undo, missed, paid and skipped, subscription, the list Undo, Saba's view, 200% on 320 x 568, the missed stack); `v3_home_missed_stack_test.dart` updated. Goldens: `v3_16a_bill_sheet_{due,missed,paid}`, `v3_16a_bills_skipped` at 393 and 320. The missed-stack mid-drag golden was re-recorded (the bill card now has Skip this month).
+
 ## [3.1.0-alpha.6] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)

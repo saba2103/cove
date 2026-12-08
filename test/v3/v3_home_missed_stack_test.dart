@@ -408,8 +408,8 @@ void main() {
       expect(find.byKey(V3MissedStack.topCardKey), findsNothing);
     });
 
-    testWidgets('actions per kind: bill Mark as paid only, EMI and saving '
-        'keep theirs', (tester) async {
+    testWidgets('actions per kind: bill Mark as paid and Skip this month '
+        '(V3.16a), EMI and saving keep theirs', (tester) async {
       await _pumpStack(tester, _five.take(3).toList());
       expect(find.text('Mark it paid'), findsOneWidget);
       expect(find.text('Remind me tonight'), findsOneWidget);
@@ -420,7 +420,14 @@ void main() {
       await tester.tap(find.byKey(V3MissedStack.peekHitKey));
       await tester.pumpAndSettle();
       expect(find.text('Mark as paid'), findsOneWidget);
-      expect(find.byKey(V3MissedStack.secondaryButtonKey), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(V3MissedStack.secondaryButtonKey),
+          matching: find.text('Skip this month'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Skip Laundry for October'), findsOneWidget);
       expect(
         find.text(
           'Due Tue 20 Oct. Pay it, then mark it paid.',

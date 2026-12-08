@@ -122,6 +122,12 @@ class V3BillsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_bills_expand_all_paid_button');
   static const ValueKey<String> yearlySectionKey =
       ValueKey<String>('v3_bills_yearly_section');
+
+  /// `Skipped in <Month>` (`V3.16a`, change 21).
+  static const ValueKey<String> skippedSectionKey =
+      ValueKey<String>('v3_bills_skipped_section');
+  static ValueKey<String> skippedUndoKey(String subscriptionId) =>
+      ValueKey<String>('v3_bills_skipped_undo_$subscriptionId');
   static const ValueKey<String> dayOneBodyKey =
       ValueKey<String>('v3_bills_day_one_body');
   static const ValueKey<String> addBillDebugStubSheetKey =
@@ -418,6 +424,26 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
       dueOn: missedItem.dueOn,
       additionalMissedCount: additionalCount,
       toastHost: toastHost,
+    );
+  }
+
+  // NO-FRAME: the Skipped list's Undo and its toast (V3.16a); the frames
+  // show Undo only in the skip toast. Words PROPOSED.
+  Future<void> _handleUndoSkip(BuildContext context, BillMonthItem item) async {
+    final dueOn = item.resolution.dueOn;
+    if (dueOn == null) return;
+    await ref
+        .read(commitmentsControllerProvider)
+        .undoSkipCommitmentMonth(
+          id: item.subscription.id,
+          dueOn: dueOn,
+          nowOverride: ref.homeNow(),
+        );
+    if (!context.mounted) return;
+    _showToast(
+      context,
+      message:
+          '${item.subscription.name} is back in ${fullSpendMonthName(item.dueDate.month)}',
     );
   }
 
@@ -753,6 +779,23 @@ class _V3BillsPageState extends ConsumerState<V3BillsPage>
                   onTapBill: (sub) => _handleOpenBillDetail(bodyContext, sub),
                 ),
               ),
+              if (overview.skippedItems.isNotEmpty) ...[
+                const SizedBox(height: V3Space.lg + V3Space.xxs),
+                Semantics(
+                  sortKey: const OrdinalSortKey(7.5),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3BillsSkippedSection(
+                    key: V3BillsPage.skippedSectionKey,
+                    monthName: overview.monthName,
+                    items: overview.skippedItems,
+                    total: overview.skippedTotal,
+                    partnerRole: partnerRole,
+                    onTapBill: (sub) => _handleOpenBillDetail(bodyContext, sub),
+                    onUndo: (item) => _handleUndoSkip(bodyContext, item),
+                  ),
+                ),
+              ],
               if (overview.yearlySetAside.hasItems) ...[
                 const SizedBox(height: V3Space.lg + V3Space.xxs),
                 Semantics(
@@ -2010,7 +2053,11 @@ class _V3BillListRow extends ConsumerWidget {
     }
 
     final amountStr = '₹${formatCoveAmount(item.amount)}';
-    final statusWord = item.isPaid ? 'paid' : 'due ${item.dueDayOfMonth}';
+    final statusWord = item.isPaid
+        ? 'paid'
+        : item.isSkipped
+        ? 'skipped'
+        : 'due ${item.dueDayOfMonth}';
     final priceSpeech = priceChangeText == null ? '' : ', $priceChangeText';
     final whoSpeech = rowWho == null ? '' : ', ${rowWho.spoken}';
     final semanticSummary =
@@ -2033,6 +2080,75 @@ class _V3BillListRow extends ConsumerWidget {
       semanticLabel: semanticSummary,
       excludeSemanticsWhenLabeled: true,
       onTap: onTap,
+    );
+  }
+}
+
+// =============================================================================
+// 5b. "SKIPPED IN <MONTH>" (`V3.16a`, change 21; prototype `wave1.js`)
+// =============================================================================
+
+/// The months skipped in the month shown: the section total on the right,
+/// each bill as its row, and an Undo under each (NO-FRAME: the prototype
+/// has Undo only in the toast).
+class _V3BillsSkippedSection extends StatelessWidget {
+  final String monthName;
+  final List<BillMonthItem> items;
+  final double total;
+  final CommitmentWhoPays partnerRole;
+  final ValueChanged<LocalSubscription> onTapBill;
+  final ValueChanged<BillMonthItem> onUndo;
+
+  const _V3BillsSkippedSection({
+    super.key,
+    required this.monthName,
+    required this.items,
+    required this.total,
+    required this.partnerRole,
+    required this.onTapBill,
+    required this.onUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        V3Section(
+          label: 'Skipped in $monthName',
+          trailing: CoveAmount(
+            amount: total,
+            compact: false,
+            style: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400),
+            color: V3Colors.graphite,
+          ),
+        ),
+        for (var i = 0; i < items.length; i++) ...[
+          _V3BillListRow(
+            key: V3BillsPage.billRowKey(items[i].subscription.id),
+            item: items[i],
+            partnerRole: partnerRole,
+            showSeparator: false,
+            onTap: () => onTapBill(items[i].subscription),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: V3Button.quiet(
+              key: V3BillsPage.skippedUndoKey(items[i].subscription.id),
+              label: 'Undo',
+              size: V3ButtonSize.small,
+              semanticLabel:
+                  'Undo skip, ${items[i].subscription.name} for $monthName',
+              onPressed: () => onUndo(items[i]),
+            ),
+          ),
+          if (i < items.length - 1)
+            const ColoredBox(
+              color: V3Colors.line,
+              child: SizedBox(height: V3Size.hairline),
+            ),
+        ],
+      ],
     );
   }
 }

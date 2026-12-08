@@ -26,6 +26,9 @@ import 'package:cove/v3/commitments/v3_who_pays_tiles.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
+import 'package:cove/v3/home/v3_home_missed_stack_data.dart';
+import 'package:cove/v3/home/widgets/missed_stack.dart';
+import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/time/time_bought/v3_time_bought_card.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
@@ -1673,6 +1676,352 @@ void main() {
         expect(after!.splitJson, isNull);
         expect(after.whoPays, 'both');
         expect(after.amount, 7500);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+  });
+
+  // ===========================================================================
+  // V3.16a: Mark as paid and Skip this month, the Skipped list
+  // ===========================================================================
+  group('V3.16a — Skip this month', () {
+    Future<String> addBill(
+      _LiveBillsHarness harness,
+      String id,
+      String name,
+      double amount,
+      int day, {
+      CommitmentKind kind = CommitmentKind.bill,
+      bool paid = false,
+    }) async {
+      final c = ProviderContainer(overrides: harness.overrides());
+      final ctrl = c.read(commitmentsControllerProvider);
+      final r = await ctrl.addCommitment(
+        id: id,
+        kind: kind,
+        name: name,
+        amount: amount,
+        dueDay: day,
+        nextBillingDate: DateTime(2026, 10, day),
+        category: 'Home',
+        nowOverride: DateTime(2026, 10, 1),
+      );
+      if (paid) {
+        await ctrl.markCommitmentPaid(
+          id: r.subscriptionId,
+          dueOn: '2026-10-${day.toString().padLeft(2, '0')}',
+          nowOverride: DateTime(2026, 10, day),
+        );
+      }
+      c.dispose();
+      return r.subscriptionId;
+    }
+
+    Future<void> openBill(WidgetTester tester, String id) async {
+      await tester.ensureVisible(find.byKey(V3BillsPage.billRowKey(id)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3BillsPage.billRowKey(id)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'a bill still to pay: Mark as paid and Skip this month; Skip writes '
+        'the month, shows "Skipped for October", lists it under Skipped in '
+        'October, and Undo puts it all back', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      expect(harness.seed.now.month, 10);
+      expect(harness.seed.now.day, 21);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final cook = await addBill(harness, 'cook', 'Cook', 7500, 25);
+        await addBill(harness, 'wifi', 'Wi-Fi', 1178, 28);
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1400),
+          home: const V3BillsPage(),
+        );
+        expect(find.byKey(V3BillsPage.skippedSectionKey), findsNothing);
+        await openBill(tester, cook);
+
+        expect(find.byKey(V3BillItem.markPaidKey), findsOneWidget);
+        expect(find.byKey(V3BillItem.skipKey), findsOneWidget);
+        expect(find.byKey(V3BillItem.closeButtonKey), findsNothing);
+        expect(find.bySemanticsLabel('Skip Cook for October'), findsOneWidget);
+        // Burnt first, white second, side by side.
+        expect(
+          tester.getTopLeft(find.byKey(V3BillItem.markPaidKey)).dx,
+          lessThan(tester.getTopLeft(find.byKey(V3BillItem.skipKey)).dx),
+        );
+
+        await tester.tap(find.byKey(V3BillItem.skipKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3BillItem.viewKey), findsNothing);
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(cook, '2026-10-25'))!
+              .state,
+          'skipped',
+        );
+        expect(
+          (await harness.db.getSubscriptionById(cook))!.nextBillingDate,
+          DateTime(2026, 11, 25),
+        );
+        expect(find.byKey(V3BillsPage.skippedSectionKey), findsOneWidget);
+        expect(find.text('Skipped in October'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(V3BillsPage.skippedSectionKey),
+            matching: find.text('Cook'),
+          ),
+          findsOneWidget,
+        );
+
+        // The toast's Undo (the list has its own).
+        await tester.tap(find.text('Undo').last);
+        await tester.pumpAndSettle();
+        expect(
+          await harness.db.getCommitmentPaymentByDueOn(cook, '2026-10-25'),
+          isNull,
+        );
+        expect(
+          (await harness.db.getSubscriptionById(cook))!.nextBillingDate,
+          DateTime(2026, 10, 25),
+        );
+        expect(find.byKey(V3BillsPage.skippedSectionKey), findsNothing);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('a missed bill shows Missed and Skip this month; a paid or '
+        'skipped bill shows only Close', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final laundry = await addBill(harness, 'laundry', 'Laundry', 1500, 20);
+        final paid =
+            await addBill(harness, 'milk', 'Milk', 2700, 6, paid: true);
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1400),
+          home: const V3BillsPage(),
+        );
+        await openBill(tester, laundry);
+        expect(
+          find.text('Missed · due Tue 20 Oct', findRichText: true),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(V3BillItem.skipKey));
+        await tester.pumpAndSettle();
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(laundry, '2026-10-20'))!
+              .state,
+          'skipped',
+        );
+
+        // Skipped: Close only.
+        await openBill(tester, laundry);
+        expect(find.text('Skipped', findRichText: true), findsWidgets);
+        expect(find.byKey(V3BillItem.skipKey), findsNothing);
+        expect(find.byKey(V3BillItem.closeButtonKey), findsOneWidget);
+        await tester.tap(find.byKey(V3BillItem.closeButtonKey));
+        await tester.pumpAndSettle();
+
+        // Paid: Close only.
+        await openBill(tester, paid);
+        expect(find.byKey(V3BillItem.markPaidKey), findsNothing);
+        expect(find.byKey(V3BillItem.skipKey), findsNothing);
+        expect(find.byKey(V3BillItem.closeButtonKey), findsOneWidget);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('a subscription gets the same pair and skips the same way',
+        (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final netflix = await addBill(
+          harness,
+          'netflix',
+          'Netflix',
+          649,
+          26,
+          kind: CommitmentKind.subscription,
+        );
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1400),
+          home: const V3BillsPage(),
+        );
+        await openBill(tester, netflix);
+        expect(find.byKey(V3BillItem.markPaidKey), findsOneWidget);
+        await tester.tap(find.byKey(V3BillItem.skipKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(netflix, '2026-10-26'))!
+              .state,
+          'skipped',
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('the Skipped list Undo brings the bill back after the toast '
+        'is gone', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final cook = await addBill(harness, 'cook', 'Cook', 7500, 25);
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1400),
+          home: const V3BillsPage(),
+        );
+        await openBill(tester, cook);
+        await tester.tap(find.byKey(V3BillItem.skipKey));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsNothing);
+
+        final undo = find.byKey(V3BillsPage.skippedUndoKey(cook));
+        await tester.ensureVisible(undo);
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsLabel('Undo skip, Cook for October'),
+          findsOneWidget,
+        );
+        await tester.tap(undo);
+        await tester.pumpAndSettle();
+        expect(find.text('Cook is back in October'), findsOneWidget);
+        expect(find.byKey(V3BillsPage.skippedSectionKey), findsNothing);
+        expect(
+          (await harness.db.getSubscriptionById(cook))!.nextBillingDate,
+          DateTime(2026, 10, 25),
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets("Saba's view: the joint bill lists at her half", (
+      tester,
+    ) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final c = ProviderContainer(overrides: harness.overrides());
+        await c.read(commitmentsControllerProvider).addCommitment(
+              id: 'rent',
+              kind: CommitmentKind.bill,
+              name: 'Rent',
+              amount: 9000,
+              dueDay: 27,
+              nextBillingDate: DateTime(2026, 10, 27),
+              category: 'Home',
+              whoPays: CommitmentWhoPays.both,
+              nowOverride: DateTime(2026, 10, 1),
+            );
+        await c
+            .read(commitmentsControllerProvider)
+            .skipCommitmentMonth(id: 'rent', nowOverride: harness.seed.now);
+        c.dispose();
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(393, 1400),
+          home: const V3BillsPage(),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(V3BillsPage)),
+        );
+        expect(
+          container.read(v3CurrentBillsPageOverviewProvider).skippedTotal,
+          9000.0,
+        );
+        container.read(v3ViewProvider.notifier).pick(V3View.viewer);
+        await tester.pumpAndSettle();
+        final mine = container.read(v3CurrentBillsPageOverviewProvider);
+        expect(mine.skippedTotal, 4500.0);
+        expect(find.text('Skipped in October'), findsOneWidget);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('200% text on 320 x 568: the pair stacks, no overflow, Skip '
+        'is reachable', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final cook = await addBill(harness, 'cook', 'Cook', 7500, 25);
+        final sub = (await harness.db.getSubscriptionById(cook))!;
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          size: const Size(320, 568),
+          textScale: 2.0,
+          home: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => V3BillItem.open(context, cook, fallback: sub),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final skip = find.byKey(V3BillItem.skipKey);
+        await tester.ensureVisible(skip);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(skip).dy,
+          greaterThan(tester.getTopLeft(find.byKey(V3BillItem.markPaidKey)).dy),
+        );
+        expect(tester.getSize(skip).height, greaterThanOrEqualTo(44.0));
+        await tester.tap(skip);
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets("Home's missed stack: a missed bill's Skip this month skips "
+        'it with the same toast', (tester) async {
+      final harness = await _LiveBillsHarness.create(seedCommitments: false);
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final laundry = await addBill(harness, 'laundry', 'Laundry', 1500, 20);
+        final sub = (await harness.db.getSubscriptionById(laundry))!;
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(20),
+              child: V3MissedStack(
+                items: <V3MissedStackItem>[
+                  V3MissedStackItem(
+                    kind: V3MissedStackKind.bill,
+                    id: '$laundry|2026-10-20',
+                    name: 'Laundry',
+                    amount: 1500,
+                    dueDate: DateTime(2026, 10, 20),
+                    dueOn: '2026-10-20',
+                    subscription: sub,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        expect(find.bySemanticsLabel('Skip Laundry for October'), findsOneWidget);
+        await tester.tap(find.byKey(V3MissedStack.secondaryButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Skipped for October'), findsOneWidget);
+        expect(
+          (await harness.db.getCommitmentPaymentByDueOn(laundry, '2026-10-20'))!
+              .state,
+          'skipped',
+        );
       });
       await _teardownLiveApp(tester, harness);
     });

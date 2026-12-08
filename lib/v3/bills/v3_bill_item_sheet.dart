@@ -39,8 +39,8 @@ import 'v3_bill_sheets.dart';
 ///   the name, "Category · every month on the 7th. Paid by hand, then
 ///   ticked.", the amount and its split, the month's row, Paid from, Who
 ///   pays, Remind me, "Either of you can change it with Edit.", the TIME
-///   BOUGHT card, then **Mark as paid** while the month is unpaid (with
-///   Close) or **Close**.
+///   BOUGHT card, then **Mark as paid** and **Skip this month** while the
+///   month is unpaid (`V3.16a`), or **Close** once it is paid or skipped.
 /// - **Pencil:** the same sheet becomes Edit bill / Edit subscription
 ///   ([V3BillSheet] with `form:`), Stop this bill / Cancel this subscription
 ///   and Delete this bill at its end.
@@ -65,6 +65,9 @@ abstract final class V3BillItem {
   static const ValueKey<String> closeButtonKey = ValueKey<String>(
     'v3_bill_view_close',
   );
+
+  /// Skip this month (`V3.16a`, change 21).
+  static const ValueKey<String> skipKey = ValueKey<String>('v3_bill_view_skip');
 
   /// The pencil.
   static const ValueKey<String> editKey = ValueKey<String>('v3_bill_view_edit');
@@ -406,6 +409,12 @@ class V3BillView extends ConsumerWidget {
     }
 
     final unpaid = month?.unpaid ?? false;
+    final actionDueOn = unpaid
+        ? resolveBillActionDueOn(ref, subscription: sub, now: now)
+        : null;
+    final skipMonth = actionDueOn == null
+        ? month?.label
+        : fullSpendMonthName(parseCommitmentDateKey(actionDueOn).month);
 
     return Column(
       key: V3BillItem.viewKey,
@@ -506,42 +515,48 @@ class V3BillView extends ConsumerWidget {
         ],
         const SizedBox(height: V3Space.pageMargin),
         if (unpaid)
-          Row(
-            children: [
-              Expanded(
-                child: V3Button.primary(
-                  key: V3BillItem.markPaidKey,
-                  label: 'Mark as paid',
-                  semanticLabel: 'Mark ${sub.name} as paid',
-                  expand: true,
-                  onPressed: () => unawaited(
-                    markBillPaidWithToast(
-                      context,
-                      ref,
-                      subscription: sub,
-                      now: now,
-                      timeZoneOffset: tzOffset,
-                      currencySymbol: currencySymbol,
-                      toastHost:
-                          sheet?.widget.pageToastHost ??
-                          V3ToastHost.maybeOf(context),
-                      close: close,
-                    ),
-                  ),
+          // Side by side, or one under the other at large text so "Skip
+          // this month" never breaks mid-word (as Did you put it in, V3.6j).
+          _BillActionPair(
+            markPaid: V3Button.primary(
+              key: V3BillItem.markPaidKey,
+              label: 'Mark as paid',
+              semanticLabel: 'Mark ${sub.name} as paid',
+              expand: true,
+              onPressed: () => unawaited(
+                markBillPaidWithToast(
+                  context,
+                  ref,
+                  subscription: sub,
+                  now: now,
+                  timeZoneOffset: tzOffset,
+                  currencySymbol: currencySymbol,
+                  toastHost:
+                      sheet?.widget.pageToastHost ??
+                      V3ToastHost.maybeOf(context),
+                  close: close,
                 ),
               ),
-              const SizedBox(width: V3Space.sm),
-              // Skip this month (change 21) is not in Phase 14: Close takes
-              // its place, as before change 21.
-              Expanded(
-                child: V3Button.secondary(
-                  key: V3BillItem.closeButtonKey,
-                  label: 'Close',
-                  expand: true,
-                  onPressed: close,
+            ),
+            skip: V3Button.secondary(
+              key: V3BillItem.skipKey,
+              label: 'Skip this month',
+              semanticLabel: 'Skip ${sub.name} for $skipMonth',
+              expand: true,
+              onPressed: () => unawaited(
+                skipBillMonthWithToast(
+                  context,
+                  ref,
+                  subscription: sub,
+                  now: now,
+                  dueOn: actionDueOn,
+                  toastHost:
+                      sheet?.widget.pageToastHost ??
+                      V3ToastHost.maybeOf(context),
+                  close: close,
                 ),
               ),
-            ],
+            ),
           )
         else
           V3Button.secondary(
@@ -551,6 +566,30 @@ class V3BillView extends ConsumerWidget {
             onPressed: close,
           ),
         const SizedBox(height: V3Space.pageMargin),
+      ],
+    );
+  }
+}
+
+class _BillActionPair extends StatelessWidget {
+  final Widget markPaid;
+  final Widget skip;
+
+  const _BillActionPair({required this.markPaid, required this.skip});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [markPaid, const SizedBox(height: V3Space.sm), skip],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: markPaid),
+        const SizedBox(width: V3Space.sm),
+        Expanded(child: skip),
       ],
     );
   }

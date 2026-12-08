@@ -25,6 +25,7 @@ import '../commitments/commitment_providers.dart';
 import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
+import '../spends/spend_maths.dart';
 import '../income/v3_income_pickers.dart'
     show
         V3IncomeActionRow,
@@ -342,6 +343,72 @@ Future<void> markBillPaidWithToast(
   }
 }
 
+
+/// "Skipped for October" (prototype `wave6.js` `ACT.skipBill`).
+String formatBillSkipToast(String dueOn) =>
+    'Skipped for ${fullSpendMonthName(parseCommitmentDateKey(dueOn).month)}';
+
+/// The month Skip this month acts on: [dueOn] when given, else the oldest
+/// missed one, else the one due next (the same pick as Mark as paid).
+String? resolveBillActionDueOn(
+  WidgetRef ref, {
+  required LocalSubscription subscription,
+  required DateTime now,
+  String? dueOn,
+}) {
+  if (dueOn != null) return dueOn;
+  final evaluated = evaluateSingleCommitmentDue(
+    subscription: subscription,
+    now: now,
+    payments: ref.read(v3FilteredCommitmentPaymentsProvider),
+    timeZoneOffset: ref.read(homeTimeZoneOffsetProvider),
+    homeCreatorId: ref.read(v3SafeActiveHomeCreatorIdProvider),
+  );
+  return evaluated.where((i) => i.isMissed).firstOrNull?.dueOn ??
+      evaluated.firstOrNull?.dueOn;
+}
+
+/// Skip this month for a bill or subscription (`V3.16a`, change 21): writes
+/// the skipped month (the next due date moves on), cancels that month's
+/// reminders, shows `Skipped for <Month>` with Undo, then runs [close]. No
+/// confirm: it is undoable.
+Future<void> skipBillMonthWithToast(
+  BuildContext context,
+  WidgetRef ref, {
+  required LocalSubscription subscription,
+  required DateTime now,
+  String? dueOn,
+  VoidCallback? close,
+  V3ToastHostState? toastHost,
+}) async {
+  final target = resolveBillActionDueOn(
+    ref,
+    subscription: subscription,
+    now: now,
+    dueOn: dueOn,
+  );
+  final notifications = ref.read(notificationServiceProvider);
+  final host = toastHost ?? V3ToastHost.maybeOf(context);
+  final result = await ref
+      .read(commitmentsControllerProvider)
+      .skipCommitmentMonth(id: subscription.id, dueOn: target, nowOverride: now);
+  final skippedOn = result.dueOn ?? target;
+  if (skippedOn != null) {
+    try {
+      await notifications.cancelCommitmentRemindersForCycle(
+        subscriptionId: subscription.id,
+        dueOn: skippedOn,
+      );
+    } catch (_) {}
+    showV3BillToast(
+      context: context.mounted ? context : null,
+      toastHost: host,
+      message: formatBillSkipToast(skippedOn),
+      onUndo: () => unawaited(result.undo()),
+    );
+  }
+  if (context.mounted) close?.call();
+}
 
 // =============================================================================
 // ADD & EDIT BILL / SUBSCRIPTION SHEET (`V3.4d` items 1–5)

@@ -3319,6 +3319,56 @@ class CommitmentsController {
     );
   }
 
+  /// Takes back a skipped month later, from the `Skipped in <Month>` list
+  /// (`V3.16a`), when the toast's own undo is gone.
+  ///
+  /// Moves `nextBillingDate` back to [dueOn] when it still sits one cycle
+  /// after it (nothing was marked since), and removes the skipped row. If
+  /// a later month was marked since, the next date stays and the month is
+  /// written `'missed'`, so it never reads as paid.
+  Future<void> undoSkipCommitmentMonth({
+    required String id,
+    required String dueOn,
+    DateTime? nowOverride,
+  }) async {
+    final existing = await _db.getSubscriptionById(id);
+    if (existing == null) {
+      throw StateError('Commitment $id not found.');
+    }
+    final row = await _db.getCommitmentPaymentByDueOn(id, dueOn);
+    if (row == null ||
+        CommitmentPaymentState.tryFromWire(row.state) !=
+            CommitmentPaymentState.skipped) {
+      return;
+    }
+    final dueDate = parseCommitmentDateKey(dueOn);
+    final oneOn = advanceNextBillingDate(
+      currentNextBillingDate: dueDate,
+      billingCycle: existing.billingCycle,
+      dueDay: existing.dueDay,
+    );
+    final nextKey = formatCommitmentDateKey(existing.nextBillingDate.toLocal());
+    final nowUtc = (nowOverride ?? clock.now()).toUtc();
+    if (nextKey == formatCommitmentDateKey(oneOn)) {
+      await undoMarkCommitmentPaid(
+        subscriptionBeforeMark: existing.copyWith(nextBillingDate: dueDate),
+        dueOn: dueOn,
+        floorUtc: row.markedAt,
+        nowOverride: nowUtc,
+      );
+      return;
+    }
+    await undoMarkCommitmentPaid(
+      subscriptionBeforeMark: existing,
+      dueOn: dueOn,
+      previousPayment: dueOn.compareTo(nextKey) < 0
+          ? row.copyWith(state: CommitmentPaymentState.missed.wireValue)
+          : null,
+      floorUtc: row.markedAt,
+      nowOverride: nowUtc,
+    );
+  }
+
   /// Closes a loan (`'paid_off'` or `'early'`) or stops an active commitment
   /// (`V3.4a` item 4).
   ///

@@ -11,6 +11,8 @@ import '../../../core/shape/cove_shape.dart';
 import '../../../core/utils/cove_currency_formatter.dart';
 import '../../add/v3_inline_mono_text.dart';
 import '../../bills/v3_bill_item_sheet.dart';
+import '../../bills/v3_bill_sheets.dart' show skipBillMonthWithToast;
+import '../../spends/spend_maths.dart' show fullSpendMonthName;
 import '../../loans/v3_loan_view.dart';
 import '../../savings/v3_did_you_put_it_in_sheet.dart';
 import '../../savings/v3_goal_view.dart';
@@ -19,6 +21,7 @@ import '../../savings/v3_savings_page_sections.dart' show V3SavingTickCircle;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
+import '../home_headline.dart' show HomeNowWidgetRef;
 import '../v3_home_actions.dart';
 import '../v3_home_missed_stack_data.dart';
 import 'missed_payment_card.dart' show V3DashedBurntCirclePainter;
@@ -484,6 +487,19 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
       widget.onSecondary!(item);
       return;
     }
+    if (item.kind == V3MissedStackKind.bill) {
+      // V3.16a (change 21): a missed bill's Skip this month.
+      unawaited(
+        skipBillMonthWithToast(
+          context,
+          ref,
+          subscription: item.subscription!,
+          now: ref.homeNow(),
+          dueOn: item.dueOn,
+        ),
+      );
+      return;
+    }
     if (item.kind == V3MissedStackKind.saving) {
       unawaited(
         skipSavingInstalment(
@@ -558,9 +574,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
       onNext: n > 1 ? _showNext : null,
       onPrevious: n > 1 ? _showPrevious : null,
       onPrimary: () => _primary(item),
-      onSecondary: item.kind == V3MissedStackKind.bill
-          ? null
-          : () => _secondary(item),
+      onSecondary: () => _secondary(item),
     );
     final Widget top = RepaintBoundary(
       child: reduce
@@ -593,7 +607,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
                 onNext: null,
                 onPrevious: null,
                 onPrimary: _noop,
-                onSecondary: it.kind == V3MissedStackKind.bill ? null : _noop,
+                onSecondary: _noop,
               ),
             ),
           ),
@@ -983,9 +997,15 @@ class _MissedStackCard extends StatelessWidget {
     V3MissedStackKind.saving => 'Put it in',
   };
 
-  String get _secondaryLabel => item.kind == V3MissedStackKind.saving
-      ? 'Skip this month'
-      : 'Remind me tonight';
+  String get _secondaryLabel => item.kind == V3MissedStackKind.emi
+      ? 'Remind me tonight'
+      : 'Skip this month';
+
+  /// A bill's Skip names the bill and the month (V3.16a).
+  String get _secondarySemantic => item.kind == V3MissedStackKind.bill
+      ? 'Skip ${item.name} for '
+          '${fullSpendMonthName(item.dueDate.month)}'
+      : '$_secondaryLabel, ${item.name}';
 
   @override
   Widget build(BuildContext context) {
@@ -1093,8 +1113,8 @@ class _MissedStackCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: V3Space.cardPadding - _overhang),
-                  // A bill shows Mark as paid only for now; Skip this month
-                  // (change 21, Phase 16) slots in beside it on the same line.
+                  // A bill: Mark as paid and Skip this month (change 21,
+                  // V3.16a) on the same line.
                   Padding(
                     padding: EdgeInsets.only(left: indent),
                     child: Wrap(
@@ -1118,7 +1138,7 @@ class _MissedStackCard extends StatelessWidget {
                             label: _secondaryLabel,
                             size: V3ButtonSize.small,
                             outlined: true,
-                            semanticLabel: '$_secondaryLabel, ${item.name}',
+                            semanticLabel: _secondarySemantic,
                             onPressed: onSecondary,
                           ),
                       ],

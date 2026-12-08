@@ -613,6 +613,7 @@ class BillMonthItem {
   bool get isPaid => resolution.isPaid || resolution.isAutoDue;
 
   bool get isMissed => resolution.isMissed;
+  bool get isSkipped => resolution.isSkipped;
   bool get isUnpaid => !isPaid && !resolution.isSkipped;
 
   /// A joint row in a person's view says its part (`V3.15d`, change log 16):
@@ -1038,6 +1039,13 @@ class BillsOverviewSummary {
   final List<BillDateGroup> paidGroups;
   final YearlyBillsSetAsideSummary yearlySetAside;
 
+  /// The months skipped in [month] (`V3.16a`, change 21): "Skipped in
+  /// October". Not in Left, paid or to go; earliest due first.
+  final List<BillMonthItem> skippedItems;
+
+  /// Sum of [skippedItems] (the section's right-hand figure).
+  final double skippedTotal;
+
   BillsOverviewSummary({
     required this.month,
     required this.monthName,
@@ -1061,7 +1069,10 @@ class BillsOverviewSummary {
     required List<BillDateGroup> stillToGoGroups,
     required List<BillDateGroup> paidGroups,
     required this.yearlySetAside,
-  })  : priceChanges =
+    List<BillMonthItem> skippedItems = const <BillMonthItem>[],
+    this.skippedTotal = 0.0,
+  })  : skippedItems = List<BillMonthItem>.unmodifiable(skippedItems),
+        priceChanges =
             Map<String, SubscriptionPriceChange>.unmodifiable(priceChanges),
         stillToGoGroups =
             List<BillDateGroup>.unmodifiable(stillToGoGroups),
@@ -1106,6 +1117,7 @@ class BillsOverviewSummary {
           mapEquals(priceChanges, other.priceChanges) &&
           listEquals(stillToGoGroups, other.stillToGoGroups) &&
           listEquals(paidGroups, other.paidGroups) &&
+          listEquals(skippedItems, other.skippedItems) &&
           yearlySetAside == other.yearlySetAside;
 
   @override
@@ -1166,6 +1178,7 @@ BillsOverviewSummary computeBillsOverview({
 
   final priceChanges = <String, SubscriptionPriceChange>{};
   final filteredScheduledItems = <BillMonthItem>[];
+  final skippedItems = <BillMonthItem>[];
   DateTime? earliestFutureDueDate;
 
   for (final sub in subList) {
@@ -1232,6 +1245,29 @@ BillsOverviewSummary computeBillsOverview({
       payments: payList,
       homeCreatorId: homeCreatorId,
     );
+
+    if (res.isActive && res.isSkipped && res.dueOn != null) {
+      final dueDate = parseCommitmentDateKey(res.dueOn!);
+      final scheduled = res.scheduledAmount ?? sub.amount;
+      final viewPart = share?.call(sub, scheduled);
+      skippedItems.add(
+        BillMonthItem(
+          subscription: sub,
+          kind: kind,
+          markedHow: resolveEffectiveMarkedHow(sub),
+          whoPays: resolveEffectiveWhoPays(sub, homeCreatorId: homeCreatorId),
+          resolution: res,
+          dueDate: dueDate,
+          dueDayOfMonth: dueDate.day,
+          amount: paiseToRupees(
+            moneyAmountInPaise(viewPart?.amount ?? scheduled),
+          ),
+          fullAmount: viewPart != null && viewPart.isPart
+              ? paiseToRupees(moneyAmountInPaise(scheduled))
+              : null,
+        ),
+      );
+    }
 
     if (res.isActive && !res.isSkipped && res.dueOn != null) {
       final dueDate = parseCommitmentDateKey(res.dueOn!);
@@ -1307,6 +1343,16 @@ BillsOverviewSummary computeBillsOverview({
       if (amtCmp != 0) return amtCmp;
       return a.subscription.id.compareTo(b.subscription.id);
     });
+
+  skippedItems.sort((a, b) {
+    final dayCmp = a.dueDate.compareTo(b.dueDate);
+    if (dayCmp != 0) return dayCmp;
+    return a.subscription.id.compareTo(b.subscription.id);
+  });
+  var skippedPaise = 0;
+  for (final item in skippedItems) {
+    skippedPaise += moneyAmountInPaise(item.amount);
+  }
 
   var leftPaise = 0;
   for (final item in toGoItems) {
@@ -1445,5 +1491,7 @@ BillsOverviewSummary computeBillsOverview({
     stillToGoGroups: groupByDay(toGoItems, paidGroup: false),
     paidGroups: groupByDay(paidItems, paidGroup: true),
     yearlySetAside: yearlySetAside,
+    skippedItems: skippedItems,
+    skippedTotal: paiseToRupees(skippedPaise),
   );
 }
