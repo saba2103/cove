@@ -261,8 +261,9 @@ void main() {
         _is('Skip this month for Amma & Appa’s gift'),
         _is('SAVED TOGETHER'),
         _has('% grew'),
-        _starts('You put in ₹'),
-        _starts('Ancy put in ₹'),
+        // V3.15g: "You, ₹3,39,500, 55 percent".
+        _starts('You, ₹'),
+        _starts('Ancy, ₹'),
         _is('Goals'),
         _starts('Amma & Appa’s gift. ₹27.5K of ₹40K. 69%. 1 behind'),
       ]);

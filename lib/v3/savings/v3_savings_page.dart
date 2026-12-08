@@ -592,13 +592,10 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
         ),
         gapAfter: V3Space.lg,
       );
-      if (hasPartner) {
+      if (hasPartner && scope.isTogether) {
         addBox(
           4.0,
-          V3WhoPutItInSection(
-            key: V3SavingsPage.whoPutItInKey,
-            breakdown: ref.watch(v3SavingWhoPutInProvider),
-          ),
+          const V3WhoPutItInSection(key: V3SavingsPage.whoPutItInKey),
         );
       }
     } else {
@@ -631,6 +628,16 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
             onOpenValues: () => _openUpdateValues(hostContext),
           ),
         );
+        // V3.15g: Who put it in under Worth now, Together only.
+        if (hasPartner && scope.isTogether) {
+          addBox(
+            3.5,
+            const Padding(
+              padding: EdgeInsets.only(top: V3Space.lg),
+              child: V3WhoPutItInSection(key: V3SavingsPage.whoPutItInKey),
+            ),
+          );
+        }
       }
       // The emergency fund stays the household's: its goal is shared and its
       // actions change it (V3.15e).

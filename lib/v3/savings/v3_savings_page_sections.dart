@@ -17,6 +17,7 @@ import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
+import 'saving_view.dart' show v3SavingWhoPutInSidesProvider;
 import 'v3_savings_page.dart';
 
 // =============================================================================
@@ -920,117 +921,28 @@ class V3SavedTogetherSection extends StatelessWidget {
   }
 }
 
+/// Who put it in (692:28678, 692:27903; `V3.15g`, change log 22): what each
+/// of you has put in, adding up to Put in. Together only; the page decides.
 class V3WhoPutItInSection extends ConsumerWidget {
-  final V3WhoPutInBreakdown breakdown;
-
-  const V3WhoPutItInSection({super.key, required this.breakdown});
+  const V3WhoPutItInSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final sides = ref.watch(v3SavingWhoPutInSidesProvider);
+    if (sides == null) return const SizedBox.shrink();
     final header = ref.watch(v3HomeHeaderProvider);
-    final partner = header.partner;
-    final scale = MediaQuery.textScalerOf(context).scale(1.0);
-    final you = _V3PersonCard(
-      person: V3AvatarPerson(
+    final partner = header.partner ?? const V3AvatarPerson(name: 'Ancy');
+    return V3WhoCardsSection(
+      label: 'Who put it in',
+      you: V3WhoCardSide(
+        person: header.viewer,
         name: 'You',
-        avatarUrl: header.viewer.avatarUrl,
-        imageProvider: header.viewer.imageProvider,
+        amount: sides.viewer,
       ),
-      amount: breakdown.youAmount,
-      pct: breakdown.youSharePct,
-    );
-    final them = _V3PersonCard(
-      person: partner ?? const V3AvatarPerson(name: 'Ancy'),
-      amount: breakdown.ancyAmount,
-      pct: breakdown.ancySharePct,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text('WHO PUT IT IN', style: _capsStyle),
-        ),
-        const SizedBox(height: V3Space.sheetTopPadding),
-        if (scale > 1.35) ...[
-          you,
-          const SizedBox(height: V3Space.sheetTopPadding),
-          them,
-        ] else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: you),
-                const SizedBox(width: V3Space.sheetTopPadding),
-                Expanded(child: them),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _V3PersonCard extends StatelessWidget {
-  final V3AvatarPerson person;
-  final double amount;
-  final int pct;
-
-  const _V3PersonCard({
-    required this.person,
-    required this.amount,
-    required this.pct,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '${person.name} put in ${_full(amount)}, $pct%',
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: CoveShape.decoration(
-          V3Radius.card,
-          color: V3Colors.paper,
-          smoothing: V3Radius.smoothing,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(V3Space.cardPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  V3AvatarStack(
-                    people: [person],
-                    size: V3AvatarSize.s28,
-                    ringColor: V3Colors.paper,
-                  ),
-                  const SizedBox(width: V3Space.sm),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: V3Space.xs),
-                      child: Text(
-                        person.name,
-                        style: V3Text.secondary.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: V3Colors.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Text('$pct%', style: _monoTick),
-                ],
-              ),
-              const SizedBox(height: V3Space.sheetTopPadding),
-              CoveAmount(
-                amount: amount,
-                style: V3Text.monoAmount.copyWith(color: V3Colors.ink),
-              ),
-            ],
-          ),
-        ),
+      partner: V3WhoCardSide(
+        person: partner,
+        name: partner.name,
+        amount: sides.partner,
       ),
     );
   }

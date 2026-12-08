@@ -8,7 +8,7 @@ import 'package:cove/v3/home/widgets/mood_widget.dart';
 import 'package:cove/v3/home/widgets/next_plan_widget.dart';
 import 'package:cove/v3/home/widgets/routines_widget.dart';
 import 'package:cove/v3/home/widgets/todo_widget.dart';
-import 'package:cove/v3/savings/saving_models.dart';
+import 'package:cove/v3/savings/saving_view.dart';
 import 'package:cove/v3/savings/v3_savings_page_sections.dart';
 import 'package:cove/v3/time/calendar/calendar_header.dart';
 import 'package:cove/v3/time/time_page_data.dart';
@@ -183,15 +183,7 @@ void main() {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          V3WhoPutItInSection(
-            breakdown: V3WhoPutInBreakdown(
-              youPaise: 4200000,
-              ancyPaise: 2800000,
-              totalPaise: 7000000,
-              youSharePct: 60,
-              ancySharePct: 40,
-            ),
-          ),
+          V3WhoPutItInSection(),
           SizedBox(height: V3Space.lg),
           V3CalendarWhoPill(),
         ],
@@ -200,6 +192,8 @@ void main() {
         v3HomeHeaderProvider.overrideWithValue(
           V3HomeHeaderData(viewer: saba, partner: ancy),
         ),
+        v3SavingWhoPutInSidesProvider
+            .overrideWithValue((viewer: 42000.0, partner: 28000.0)),
         v3TimePeopleProvider.overrideWithValue(
           const V3TimePeople(viewerId: 'saba', partnerId: 'ancy', partnerName: 'Ancy'),
         ),

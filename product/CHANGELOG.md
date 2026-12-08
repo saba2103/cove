@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15g`): Who pays the EMIs and Who put it in (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Loans (change 29):** under the Left to pay card, WHO PAYS THE EMIS, A MONTH, with two white cards side by side. Each card has a photo, the name, the share, the EMIs a month in full, and what is left on that person's loans, for example "You ₹1,14,100 · 82%, ₹19.5L left" and "Ancy ₹25,210 · 18%, ₹3.81L left". The two cards add up to the month's EMIs and to Left to pay. A joint loan counts half each. The cards show in the Together view only. Share of your pay is gone from the page; the Add a loan sheet still shows what a new EMI does to your pay.
+    - **Savings (change 22):** WHO PUT IT IN now sits under the Worth now card, above both tabs, with the same cards: what each of you has put in and the share. The two add up to Put in on the card above, and a joint put-in counts half each. The cards show in the Together view only. Before this change the cards showed only on the missed-saving page, in any view, and summed the put-ins on their own. The missed-saving page keeps them, now Together only and on the same maths.
+    - On each phone the holder is "You" and the other person is named, so Ancy sees herself as You. The screen reader reads each card as one line, for example "You, ₹1,14,100, 82 percent, ₹19.5L left". At large text the cards stack, and on a narrow card the full amount shrinks to stay on one line.
+  - *Under the Hood*:
+    - `lib/v3/widgets/v3_who_card.dart`: `V3WhoCard`, `V3WhoCardSide` and `V3WhoCardsSection`, shared by both pages. Shares use largest-remainder rounding.
+    - `v3PersonViewScopesProvider` (`v3_view_scope.dart`); `v3LoansWhoPaysProvider` (`commitment_providers.dart`) and `v3SavingWhoPutInSidesProvider` (`saving_view.dart`). Both run V3.15e's view maths for each person, so the two figures add up to Together to the paisa.
+    - `v3_loans_page.dart`: `_V3ShareOfPaySection` and its gauge are removed; `whoPaysEmisSectionKey` replaces the three share-of-pay keys. `V3WhoPutItInSection` reads the new provider (`v3SavingWhoPutInProvider` stays for goals).
+    - Tests: `test/v3/v3_15g_who_cards_test.dart` covers joint, one-sided and legacy rows on both phones, Together only, no partner, 200% at 320 × 568, Share of your pay gone, and the Add a loan sheet line. Goldens: `test/golden/v3_15g_who_cards_golden_test.dart` (Loans, and Savings Goals and Portfolio, in Together at 393 and 320). The Loans and Savings goldens, and the sheets drawn over Loans, are re-recorded.
 - **Phase 15 (`V3.15f`): To-do, Mood and Accounts read the view (`Dec 9, 2026`)**:
   - *Outcome*:
     - To-do, Mood and Accounts carry the view pill (To-do and Accounts left of the +, Mood where the two photos were). Together is the default; the pick holds inside the More tab (To-do to Mood to insights) and goes back to Together on another tab.

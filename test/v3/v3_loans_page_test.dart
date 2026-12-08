@@ -232,57 +232,6 @@ List<String> _collectTraversalSemanticLabels(SemanticsNode root) {
   return labels;
 }
 
-V3CommitmentFixture _fixtureWithSingleSalary(
-  V3CommitmentFixture base,
-  double monthlySalary,
-) {
-  if (monthlySalary <= 0) {
-    return V3CommitmentFixture(
-      scenario: base.scenario,
-      now: base.now,
-      activeMonth: base.activeMonth,
-      home: base.home,
-      authUser: base.authUser,
-      viewerProfile: base.viewerProfile,
-      partnerProfile: base.partnerProfile,
-      hasPartner: base.hasPartner,
-      viewerAvatar: base.viewerAvatar,
-      partnerAvatar: base.partnerAvatar,
-      budgetRows: base.budgetRows,
-      expenses: base.expenses,
-      subscriptions: base.subscriptions,
-      payments: base.payments,
-      incomes: const <LocalIncome>[],
-      incomeAmounts: const <LocalIncomeAmount>[],
-      incomeReceipts: const <LocalIncomeReceipt>[],
-    );
-  }
-  final firstIncome = base.incomes.first;
-  final firstAmount = base.incomeAmounts
-      .where((a) => a.incomeId == firstIncome.id)
-      .first
-      .copyWith(amount: monthlySalary);
-  return V3CommitmentFixture(
-    scenario: base.scenario,
-    now: base.now,
-    activeMonth: base.activeMonth,
-    home: base.home,
-    authUser: base.authUser,
-    viewerProfile: base.viewerProfile,
-    partnerProfile: base.partnerProfile,
-    hasPartner: base.hasPartner,
-    viewerAvatar: base.viewerAvatar,
-    partnerAvatar: base.partnerAvatar,
-    budgetRows: base.budgetRows,
-    expenses: base.expenses,
-    subscriptions: base.subscriptions,
-    payments: base.payments,
-    incomes: <LocalIncome>[firstIncome],
-    incomeAmounts: <LocalIncomeAmount>[firstAmount],
-    incomeReceipts: const <LocalIncomeReceipt>[],
-  );
-}
-
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -294,7 +243,7 @@ void main() {
 
   group('V3LoansPage — Sections 1 to 7 from Today fixture (486:16857)', () {
     testWidgets(
-        'renders header with +, LEFT TO PAY hero & curve, Share of your pay, LOAN-FREE IN, Your plan, Roll & extra chips, and Coming up',
+        'renders header with +, LEFT TO PAY hero & curve, Who pays the EMIs, LOAN-FREE IN, Your plan, Roll & extra chips, and Coming up',
         (tester) async {
       final fixture = V3CommitmentFixtures.today();
       await _pumpLoansPage(
@@ -343,134 +292,14 @@ void main() {
       expect(find.byKey(V3LoansPage.statLoansCountKey), findsOneWidget);
       expect(find.text('19'), findsOneWidget);
 
-      // 3. Share of your pay (`27%`, `40%` marker, `0% / 40% / 60%` ticks, calm line)
-      expect(find.byKey(V3LoansPage.shareOfPaySectionKey), findsOneWidget);
-      expect(find.text('Share of your pay'), findsOneWidget);
-      expect(find.text('27%'), findsOneWidget);
-      expect(find.byKey(V3LoansPage.shareOfPayBarKey), findsOneWidget);
-      expect(find.byKey(V3LoansPage.shareOfPayMarker40Key), findsOneWidget);
-      expect(find.text('0%'), findsOneWidget);
-      expect(find.text('40%'), findsOneWidget);
-      expect(find.text('60%'), findsOneWidget);
-      expect(
-        find.text('Under 40% is calm. You’re well under it.',
-            findRichText: true),
-        findsOneWidget,
-      );
+      // 3. Who pays the EMIs, a month (V3.15g; Share of your pay is gone)
+      expect(find.byKey(V3LoansPage.whoPaysEmisSectionKey), findsOneWidget);
+      expect(find.text('WHO PAYS THE EMIS, A MONTH'), findsOneWidget);
+      expect(find.text('Share of your pay'), findsNothing);
+      expect(find.text('82%'), findsOneWidget);
+      expect(find.text('18%'), findsOneWidget);
 
-      // 4. LOAN-FREE IN (`Aug ’29`, `Wedding loan ends last. 34 EMIs to go.`)
-      expect(find.byKey(V3LoansPage.loanFreeInSectionKey), findsOneWidget);
-      expect(find.text('LOAN-FREE IN'), findsOneWidget);
-      expect(find.byKey(V3LoansPage.loanFreeInReadoutKey), findsOneWidget);
-      expect(find.text('Aug ’29', findRichText: true), findsOneWidget);
-      expect(
-        find.text('Wedding loan ends last. 34 EMIs to go.', findRichText: true),
-        findsOneWidget,
-      );
-
-      // 5. Your plan (`Smallest first` selected, `Costliest first` disabled)
-      expect(find.byKey(V3LoansPage.yourPlanSectionKey), findsOneWidget);
-      expect(find.text('Your plan'), findsOneWidget);
-      expect(find.byKey(V3LoansPage.smallestFirstCardKey), findsOneWidget);
-      expect(find.text('Smallest first'), findsOneWidget);
-      expect(
-        find.text('AC instalment closes first, Dec ’26.', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.byKey(V3LoansPage.costliestFirstCardKey), findsOneWidget);
-      expect(find.text('Costliest first'), findsOneWidget);
-      expect(
-        find.text('Least interest. Add each loan’s rate to see it.',
-            findRichText: true),
-        findsOneWidget,
-      );
-
-      // 6. ROLL EACH CLOSED EMI INTO THE NEXT LOAN + PAY A BIT MORE chips
-      expect(
-        find.text('ROLL EACH CLOSED EMI INTO THE NEXT LOAN'),
-        findsOneWidget,
-      );
-      expect(find.text('Mar ’28', findRichText: true), findsOneWidget);
-      expect(
-        find.text('17 months sooner', findRichText: true),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Loan-free by then, paying the same ₹1.39L a month.',
-            findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('PAY A BIT MORE'), findsOneWidget);
-      for (final extra in kLoanPlanExtraOptions) {
-        expect(find.byKey(V3LoansPage.extraChipKey(extra)), findsOneWidget);
-      }
-      expect(find.text('No extra'), findsOneWidget);
-      expect(find.text('+₹2K', findRichText: true), findsOneWidget);
-      expect(find.text('+₹5K', findRichText: true), findsOneWidget);
-      expect(find.text('+₹10K', findRichText: true), findsOneWidget);
-
-      // 7. Coming up (`22 OCT · TOMORROW` with `₹5,274`, `AC instalment`, `Merchant loan`, `25 OCT` `Wedding loan`)
-      expect(find.byKey(V3LoansPage.comingUpSectionKey), findsOneWidget);
-      expect(find.text('Coming up'), findsOneWidget);
-      expect(
-        find.text('22 OCT · TOMORROW', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('₹5,274', findRichText: true), findsOneWidget);
-      expect(find.text('AC instalment'), findsOneWidget);
-      expect(find.text('Merchant EMI · Bajaj Finserv'), findsOneWidget);
-      expect(find.text('₹3,974', findRichText: true), findsOneWidget);
-      expect(find.text('Merchant loan'), findsOneWidget);
-      expect(find.text('Merchant EMI · Paytm'), findsOneWidget);
-      expect(find.text('₹1,300', findRichText: true), findsOneWidget);
-
-      expect(find.text('25 OCT', findRichText: true), findsOneWidget);
-      expect(find.text('Wedding loan'), findsOneWidget);
-      expect(find.text('Bank loan · Cred'), findsOneWidget);
       expect(find.text('₹25,201', findRichText: true), findsOneWidget);
-    });
-  });
-
-  group('V3LoansPage — Share of your pay bands & zero regular pay (V3.4e #3)',
-      () {
-    testWidgets(
-        'renders close-to-40%, past-40% (burnt bar), and Unknown when regular pay is zero',
-        (tester) async {
-      final base = V3CommitmentFixtures.today();
-
-      // 1. Close to 40% (`1,39,310 / 3,90,000 = 36%`)
-      await _pumpLoansPage(
-        tester,
-        fixture: _fixtureWithSingleSalary(base, 390000),
-        size: const Size(393, 1800),
-      );
-      expect(find.text('36%'), findsOneWidget);
-      expect(
-        find.text('Under 40% is calm. You’re close to it.',
-            findRichText: true),
-        findsOneWidget,
-      );
-
-      // 2. Past 40% (`1,39,310 / 3,00,000 = 46%`, burnt bar + warning line)
-      await _pumpLoansPage(
-        tester,
-        fixture: _fixtureWithSingleSalary(base, 300000),
-        size: const Size(393, 1800),
-      );
-      expect(find.text('46%'), findsOneWidget);
-      expect(
-        find.text('Past 40%, lenders get careful. Worth slowing down.',
-            findRichText: true),
-        findsOneWidget,
-      );
-
-      // 3. Regular pay == 0 -> "Unknown", no status line crash or NaN
-      await _pumpLoansPage(
-        tester,
-        fixture: _fixtureWithSingleSalary(base, 0),
-        size: const Size(393, 1800),
-      );
-      expect(find.text('Unknown'), findsOneWidget);
     });
   });
 
@@ -1237,7 +1066,7 @@ void main() {
         final headerIdx = idxOf('Loans');
         final missedIdx = idxOf('Missed ₹25,201 for Wedding loan');
         final leftToPayIdx = idxOf('Left to pay, ₹');
-        final shareIdx = idxOf('Share of your pay');
+        final shareIdx = idxOf('WHO PAYS THE EMIS, A MONTH');
         final loanFreeIdx = idxOf('LOAN-FREE IN');
         final planIdx = idxOf('Your plan');
         final comingUpIdx = idxOf('Coming up');

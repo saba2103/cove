@@ -254,6 +254,8 @@ const _wording = <String>{
   'Who pays,',
   'Who pays, Both',
   'Who pays, You',
+  // V3.15g (Phase 15): Who pays the EMIs, change log entry 29.
+  'Who pays the EMIs, a month',
   'sees it too.',
   // V3.15b (Phase 15): the view switch on Routines and Habits, from the
   // prototype (wave7.js §4) and frames 692:38905, 692:40878, 692:41137.

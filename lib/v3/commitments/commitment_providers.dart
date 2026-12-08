@@ -1105,3 +1105,35 @@ abstract final class V3AutoPaymentOpenGate {
     }
   }
 }
+
+/// One person's EMIs a month and what is left on their part of the loans.
+typedef V3LoansWhoPaysSide = ({double monthlyEmis, double leftToPay});
+
+/// Who pays the EMIs, a month (`V3.15g`, change log 29): the phone owner's and
+/// the partner's part of the household's loans, a joint loan half each (the
+/// share rule of `V3.15e`), so the two add up to Together. Null without a
+/// partner; the Loans page shows it in Together only.
+final v3LoansWhoPaysProvider =
+    Provider<({V3LoansWhoPaysSide viewer, V3LoansWhoPaysSide partner})?>(
+        (ref) {
+  final scopes = ref.watch(v3PersonViewScopesProvider);
+  if (scopes == null) return null;
+  final subs = ref.watch(v3FilteredSubscriptionsProvider);
+  final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  final offset = ref.watch(homeTimeZoneOffsetProvider);
+  final creatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+  V3LoansWhoPaysSide side(V3ViewScope scope) {
+    final o = computeLoansOverview(
+      subscriptions: subs,
+      payments: payments,
+      now: now,
+      timeZoneOffset: offset,
+      homeCreatorId: creatorId,
+      share: scope.commitment,
+    );
+    return (monthlyEmis: o.monthlyEmis, leftToPay: o.leftToPay);
+  }
+
+  return (viewer: side(scopes.viewer), partner: side(scopes.partner));
+});

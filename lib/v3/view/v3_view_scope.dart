@@ -174,3 +174,20 @@ final v3ViewScopeProvider = Provider<V3ViewScope>((ref) {
     partnerName: header.partner?.name ?? 'Partner',
   );
 });
+
+/// The phone owner's view and the partner's view, for the Together-only Who
+/// cards (`V3.15g`); null without a partner.
+final v3PersonViewScopesProvider =
+    Provider<({V3ViewScope viewer, V3ViewScope partner})?>((ref) {
+  if (!ref.watch(activeHomeHasPartnerProvider)) return null;
+  final header = ref.watch(v3HomeHeaderProvider);
+  final viewer = V3ViewScope(
+    view: V3View.viewer,
+    viewerIsHomeCreator:
+        ref.watch(v3ViewerCommitmentRoleProvider) == CommitmentWhoPays.you,
+    homeCreatorId: ref.watch(v3SafeActiveHomeCreatorIdProvider),
+    viewerName: header.viewer.name,
+    partnerName: header.partner?.name ?? 'Partner',
+  );
+  return (viewer: viewer, partner: viewer.otherPerson);
+});

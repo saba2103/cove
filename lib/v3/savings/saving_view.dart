@@ -347,3 +347,25 @@ final v3ViewCurrentMonthSavedFromPayProvider =
     extraAllocatedPerMonth: ref.watch(v3ExtraAllocatedForMonthProvider(month)),
   );
 });
+
+/// Who put it in (`V3.15g`, change log 22): what the phone owner and the
+/// partner have put in, a joint put-in half each (the real split where
+/// `V3.15h` knows it), from the same view maths as Put in, so the two add up to
+/// Put in on the Worth now card. Null without a partner; Savings shows it in
+/// Together only.
+final v3SavingWhoPutInSidesProvider =
+    Provider<({double viewer, double partner})?>((ref) {
+  final scopes = ref.watch(v3PersonViewScopesProvider);
+  if (scopes == null) return null;
+  double putIn(V3ViewScope scope) => computeSavingViewPortfolio(
+        scope: scope,
+        kindRows: ref.watch(v3FilteredSavingKindRowsProvider),
+        goals: ref.watch(v3FilteredSavingGoalRowsProvider),
+        entries: ref.watch(v3FilteredSavingEntriesProvider),
+        values: ref.watch(v3FilteredSavingValuesProvider),
+        sips: ref.watch(v3SavingSipsProvider),
+        now: ref.watch(homeClockNowProvider),
+      ).putInPaise /
+      100;
+  return (viewer: putIn(scopes.viewer), partner: putIn(scopes.partner));
+});

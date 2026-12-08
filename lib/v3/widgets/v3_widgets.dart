@@ -27,3 +27,4 @@ export 'v3_toast.dart';
 export 'v3_view_row.dart';
 export 'v3_widget_caps_label.dart';
 export 'v3_widget_card.dart';
+export 'v3_who_card.dart';

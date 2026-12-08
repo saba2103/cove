@@ -19,6 +19,7 @@ import '../commitments/commitment_providers.dart';
 import '../commitments/loans_maths.dart';
 import '../commitments/v3_did_you_pay_sheet.dart';
 import '../home/home_headline.dart';
+import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../home/v3_home_actions.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_maths.dart';
@@ -56,10 +57,9 @@ import 'v3_loan_sheet.dart';
 ///   debug stub until it exists), full Indian-grouped hero [CoveAmount],
 ///   [V3LoansPayoffCurve], and three stats (`"Every month"` short [CoveAmount],
 ///   `"Paid back"` percent, `"Loans"` count).
-/// - **`"Share of your pay"` (`486:16870`)**: percent readout on the right
-///   (`"Unknown"` when regular pay is `0`), `6dp` bar across `0%..60%` (`ink`
-///   up to `40%`, `burnt` past `40%`) with the `2×14dp` `burnt` `40%` marker,
-///   `0% / 40% / 60%` mono ticks, and calm/warning line by band.
+/// - **`"WHO PAYS THE EMIS, A MONTH"` (692:20507, `V3.15g`)**: Together
+///   only, the two [V3WhoCard]s (EMIs a month, share, what is left). It
+///   replaces Share of your pay (change log 29).
 /// - **`"LOAN-FREE IN"` (`486:16933`)**: `1dp` `ink` top rule, `"LOAN-FREE IN"`,
 ///   big mono month & year (`"Aug ’29"`), and `"<Name> ends last. <N> EMIs to go."`.
 /// - **`"Your plan"` (`486:16881`)**: two squircle radio cards, `"Smallest first"`
@@ -108,12 +108,8 @@ class V3LoansPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loans_stat_paid_back');
   static const ValueKey<String> statLoansCountKey =
       ValueKey<String>('v3_loans_stat_loans_count');
-  static const ValueKey<String> shareOfPaySectionKey =
-      ValueKey<String>('v3_loans_share_of_pay_section');
-  static const ValueKey<String> shareOfPayBarKey =
-      ValueKey<String>('v3_loans_share_of_pay_bar');
-  static const ValueKey<String> shareOfPayMarker40Key =
-      ValueKey<String>('v3_loans_share_of_pay_marker_40');
+  static const ValueKey<String> whoPaysEmisSectionKey =
+      ValueKey<String>('v3_loans_who_pays_emis_section');
   static const ValueKey<String> loanFreeInSectionKey =
       ValueKey<String>('v3_loans_loan_free_in_section');
   static const ValueKey<String> loanFreeInReadoutKey =
@@ -506,18 +502,21 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
               ),
             ),
           ),
-          const SizedBox(height: V3Space.xl),
-          Semantics(
-            sortKey: const OrdinalSortKey(4.0),
-            container: true,
-            explicitChildNodes: true,
-            child: RepaintBoundary(
-              child: _V3ShareOfPaySection(
-                key: V3LoansPage.shareOfPaySectionKey,
-                shareOfPay: overview.shareOfPay,
+          // V3.15g: Who pays the EMIs, Together only (Share of your pay is
+          // gone from the page; the Add a loan sheet keeps its line).
+          if (scope.isTogether && hasPartner) ...[
+            const SizedBox(height: V3Space.lg),
+            Semantics(
+              sortKey: const OrdinalSortKey(4.0),
+              container: true,
+              explicitChildNodes: true,
+              child: const RepaintBoundary(
+                child: _V3WhoPaysEmisSection(
+                  key: V3LoansPage.whoPaysEmisSectionKey,
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: V3Space.xl),
           Semantics(
             sortKey: const OrdinalSortKey(5.0),
@@ -1184,180 +1183,32 @@ class _V3LoanHeroStat extends StatelessWidget {
 }
 
 // =============================================================================
-// 4. `"SHARE OF YOUR PAY"` SECTION (`486:16870`, `V3.4e` item 3)
+// 4. `"WHO PAYS THE EMIS, A MONTH"` (692:20507, `V3.15g`; replaces Share of
+//    your pay, change log 29). Together only.
 // =============================================================================
 
-class _V3ShareOfPaySection extends StatelessWidget {
-  final LoanShareOfPay shareOfPay;
-
-  const _V3ShareOfPaySection({
-    super.key,
-    required this.shareOfPay,
-  });
+class _V3WhoPaysEmisSection extends ConsumerWidget {
+  const _V3WhoPaysEmisSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final statusLine = shareOfPay.statusLine;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        V3Section(
-          label: 'Share of your pay',
-          readout: shareOfPay.percentOrUnknownLabel,
-        ),
-        const SizedBox(height: V3Space.xs),
-        _V3ShareOfPayGauge(shareOfPay: shareOfPay),
-        if (statusLine != null) ...[
-          const SizedBox(height: V3Space.sm),
-          V3InlineMonoText(
-            text: statusLine,
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoRow.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _V3ShareOfPayGauge extends StatelessWidget {
-  static const double _kMarkerFraction = 40.0 / 60.0;
-
-  final LoanShareOfPay shareOfPay;
-
-  const _V3ShareOfPayGauge({required this.shareOfPay});
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = V3Motion.resolve(context, V3Motion.chart);
-    final fillColor =
-        shareOfPay.isPastThreshold ? V3Colors.burnt : V3Colors.ink;
-    final clampedFill = shareOfPay.barFillFractionOf60.clamp(0.0, 1.0);
-    final tickStyle = V3Text.monoCaps.copyWith(
-      fontWeight: FontWeight.w400,
-      letterSpacing: -0.24,
-      color: V3Colors.graphite,
-    );
-
-    final gaugeSpoken = shareOfPay.isKnown && shareOfPay.percent != null
-        ? '${shareOfPay.percent} percent of pay against 40 percent calm mark, 0 to 60 percent scale.'
-        : 'Share of pay unknown, 40 percent calm mark on 0 to 60 percent scale.';
-
-    return Semantics(
-      container: true,
-      label: gaugeSpoken,
-      excludeSemantics: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final totalW = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : V3Size.contentDesignWidth;
-          final fillW = totalW * clampedFill;
-          final markerCenterX = totalW * _kMarkerFraction;
-          final markerLeft =
-              (markerCenterX - V3Size.caretWidth / 2.0).clamp(0.0, totalW);
-
-          final textScaler = MediaQuery.textScalerOf(context);
-          final textDirection = Directionality.of(context);
-          final resolvedTickStyle = tickStyle.resolveBold(context);
-
-          double measureTick(String s) {
-            final tp = TextPainter(
-              text: TextSpan(text: s, style: resolvedTickStyle),
-              textDirection: textDirection,
-              textScaler: textScaler,
-              maxLines: 1,
-            )..layout();
-            return tp.width;
-          }
-
-          final w0 = measureTick('0%');
-          final w40 = measureTick('40%');
-          final w60 = measureTick('60%');
-          final minTick40Left = w0 + V3Space.xs;
-          final maxTick40Left =
-              math.max(minTick40Left, totalW - w60 - V3Space.xs - w40);
-          final tick40Left = (markerCenterX - w40 / 2.0)
-              .clamp(minTick40Left, maxTick40Left)
-              .toDouble();
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                key: V3LoansPage.shareOfPayBarKey,
-                height: V3Size.linkArrow,
-                width: double.infinity,
-                child: Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    SizedBox(
-                      height: V3Space.navPadding,
-                      width: double.infinity,
-                      child: DecoratedBox(
-                        decoration: CoveShape.decoration(
-                          V3Radius.swatch,
-                          color: V3Colors.line,
-                          smoothing: V3Radius.smoothing,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: AnimatedContainer(
-                            duration: duration,
-                            curve: V3Motion.easing,
-                            width: fillW,
-                            height: V3Space.navPadding,
-                            decoration: CoveShape.decoration(
-                              V3Radius.swatch,
-                              color: fillColor,
-                              smoothing: V3Radius.smoothing,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: markerLeft,
-                      top: 0,
-                      bottom: 0,
-                      child: Container(
-                        key: V3LoansPage.shareOfPayMarker40Key,
-                        width: V3Size.caretWidth,
-                        height: V3Size.linkArrow,
-                        decoration: CoveShape.decoration(
-                          V3Radius.growthBar,
-                          color: V3Colors.burnt,
-                          smoothing: V3Radius.smoothing,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: V3Space.xxs),
-              Stack(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('0%', style: tickStyle),
-                      Text('60%', style: tickStyle),
-                    ],
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(left: tick40Left),
-                    child: Text('40%', style: tickStyle),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sides = ref.watch(v3LoansWhoPaysProvider);
+    if (sides == null) return const SizedBox.shrink();
+    final header = ref.watch(v3HomeHeaderProvider);
+    final partner = header.partner ?? const V3AvatarPerson(name: 'Ancy');
+    return V3WhoCardsSection(
+      label: 'Who pays the EMIs, a month',
+      you: V3WhoCardSide(
+        person: header.viewer,
+        name: 'You',
+        amount: sides.viewer.monthlyEmis,
+        left: sides.viewer.leftToPay,
+      ),
+      partner: V3WhoCardSide(
+        person: partner,
+        name: partner.name,
+        amount: sides.partner.monthlyEmis,
+        left: sides.partner.leftToPay,
       ),
     );
   }
