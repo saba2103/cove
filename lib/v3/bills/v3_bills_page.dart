@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../commitments/v3_who_pays_tiles.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
@@ -1904,7 +1905,7 @@ class _V3BillDayGroupHeader extends StatelessWidget {
   }
 }
 
-class _V3BillListRow extends StatelessWidget {
+class _V3BillListRow extends ConsumerWidget {
   final BillMonthItem item;
   final CommitmentWhoPays partnerRole;
   final bool showSeparator;
@@ -1923,7 +1924,9 @@ class _V3BillListRow extends StatelessWidget {
       item.whoPays != partnerRole;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // V3.15c: who pays as photos, in the Together view only.
+    final rowWho = watchRowWho(ref, item.whoPays);
     final boldText = MediaQuery.boldTextOf(context);
     final baseSubText = _showsByYou
         ? '${item.categoryLabel} · by you'
@@ -1968,17 +1971,22 @@ class _V3BillListRow extends StatelessWidget {
     final amountStr = '₹${formatCoveAmount(item.amount)}';
     final statusWord = item.isPaid ? 'paid' : 'due ${item.dueDayOfMonth}';
     final priceSpeech = priceChangeText == null ? '' : ', $priceChangeText';
+    final whoSpeech = rowWho == null ? '' : ', ${rowWho.spoken}';
     final semanticSummary =
-        '${item.subscription.name}, $amountStr, $baseSubText$priceSpeech, $statusWord.';
+        '${item.subscription.name}, $amountStr, $baseSubText$priceSpeech$whoSpeech, $statusWord.';
 
     return V3Row(
       title: item.subscription.name,
       subLineWidget: subLineWidget,
-      trailing: CoveAmount(
-        amount: item.amount,
-        compact: false,
-        style: V3Text.monoAmount,
-        color: V3Colors.ink,
+      trailing: V3RowWhoAmount(
+        who: rowWho,
+        photosKey: V3WhoPaysKeys.rowPhotos(item.subscription.id),
+        amount: CoveAmount(
+          amount: item.amount,
+          compact: false,
+          style: V3Text.monoAmount,
+          color: V3Colors.ink,
+        ),
       ),
       showSeparator: showSeparator,
       semanticLabel: semanticSummary,

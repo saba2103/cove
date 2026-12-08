@@ -7,6 +7,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15c`): who pays as three photo tiles, half each, photos on the rows (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - Adding or editing a bill, subscription, yearly bill or loan shows WHO PAYS as three tiles: You, Ancy (the real name) and Both, each with its photo(s). The picked tile is white with an ink edge.
+    - You or Ancy: one line, "It’s on you. Ancy sees it too." / "It’s on Ancy. You see it too.", from the phone's side. Both: a strip, "You ₹750 · ₹750 Ancy" with photos, and "Half each, the same for both of you."
+    - Custom split and its typed amounts are gone. A bill or loan saved with one keeps its amounts until it is saved again; its Edit form says "Saved with ₹X and ₹Y. Saving makes it half each."
+    - In the Together view, each Bills and Loans row shows who pays as photos left of the amount (not on the yearly set-aside rows, not in a person's view).
+    - Without a partner the section is not shown and the item is yours, as before.
+  - *Under the Hood*:
+    - `lib/v3/commitments/v3_who_pays_tiles.dart`: `V3WhoPaysSection` (a "Who pays" radio group; the names move under the photos in every tile when one does not fit, at 320 or large text), `splitHalfEachPaise` / `splitHalfEach`, `whoPaysOneLine`, `whoPaysLegacySplitLine`, `rowWhoFor` / `watchRowWho`, `V3RowWhoAmount`, keys `V3WhoPaysKeys`.
+    - `V3BillSheet` and `V3LoanSheet` mount the section; Save always passes `clearCustomSplit: true` and never a split. `V3BillWhoPaysSheet` and `V3BillWhoPaysSelection` are removed (and dropped from the Phase 14 sheet allow list). `V3BillSheet.whoPaysRowKey` and `V3LoanSheet.whoPaysChipKey` alias the new keys.
+    - Bills (`_V3BillListRow`), Loans Coming up and All loans rows read the tab's view (`v3ViewProvider`, Together by default) and add who pays to their spoken label ("Who pays, Ancy").
+    - Token `whoPaysStrip` 6.
+    - Tests: `test/v3/v3_15c_who_pays_test.dart` (halves add up with odd paise, the lines from each phone, the tiles on every form and state, radio semantics, no partner, a legacy split on both phones, 200 percent on 320 x 568, photos in Together only, a guard that no "By pay" or "Custom split" string is left in lib/v3); `test/v3/v3_bill_sheets_test.dart` group "V3.15c" (saved through V3.15a's writer: Ancy saves You and Saba's phone reads Ancy; a legacy split is untouched on open and half each after Save); goldens `test/golden/v3_15c_who_pays_golden_test.dart` (Add bill You / Ancy / Both, Edit bill, Add loan, Bills rows, Loans rows, All loans rows, at 393 and 320). Bill and loan form goldens and Bills / Loans page goldens are re-recorded.
+    - Decision: [`V3_DECISIONS.md`](./V3_DECISIONS.md) (V3.15c).
 - **Phase 15 (`V3.15b`): the view switch, Together by default, on Time, Calendar, Routines and Habits (`Dec 8, 2026`)**:
   - *Outcome*:
     - One photo pill in the header (left of the +): Together shows both photos, Saba or Ancy one. Tap it and a small menu drops down under it, with no dim: Together, Saba, Ancy by real name, a check and `mist` on the one showing. Tap a row or anywhere else and it closes.

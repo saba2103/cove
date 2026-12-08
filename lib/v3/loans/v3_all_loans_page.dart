@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../commitments/v3_who_pays_tiles.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
@@ -1163,7 +1164,7 @@ class _V3AllLoansPersonGroupHeader extends StatelessWidget {
 // 6. LOAN ROW WITH PROGRESS TICK BAR (`486:17082`)
 // =============================================================================
 
-class _V3AllLoansRow extends StatelessWidget {
+class _V3AllLoansRow extends ConsumerWidget {
   /// Number of `1dp` vertical progress ticks drawn across the `353dp` column in
   /// Figma `486:17090` (`17091..17161` = `71`) and `money.js:221`.
   static const int _kLoanProgressTickCount = 71;
@@ -1180,7 +1181,10 @@ class _V3AllLoansRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // V3.15c: who pays as photos, in the Together view only.
+    final rowWho = watchRowWho(ref, loan.whoPays);
+    final whoSpeech = rowWho == null ? '' : ', ${rowWho.spoken}';
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final subtitle = loan.lenderThenTypeSubtitle;
     final leftLabel = '${loan.leftInstallments} left';
@@ -1196,7 +1200,7 @@ class _V3AllLoansRow extends StatelessWidget {
     final justAddedSpoken = isJustAdded ? 'just added, ' : '';
     final spokenLabel =
         '${loan.subscription.name}, $justAddedSpoken$subtitle, $formattedEmi a month, '
-        '$leftLabel, ${loan.paidInstallments} of ${loan.totalInstallments} paid';
+        '$leftLabel, ${loan.paidInstallments} of ${loan.totalInstallments} paid$whoSpeech';
 
     final Widget titleLine = isJustAdded
         ? Wrap(
@@ -1243,11 +1247,15 @@ class _V3AllLoansRow extends StatelessWidget {
           stackTopRow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        CoveAmount(
-          amount: loan.monthlyEmi,
-          compact: false,
-          style: V3Text.monoAmount,
-          color: V3Colors.ink,
+        V3RowWhoAmount(
+          who: rowWho,
+          photosKey: V3WhoPaysKeys.rowPhotos(loan.subscription.id),
+          amount: CoveAmount(
+            amount: loan.monthlyEmi,
+            compact: false,
+            style: V3Text.monoAmount,
+            color: V3Colors.ink,
+          ),
         ),
         const SizedBox(height: V3Space.xxs),
         V3InlineMonoText(

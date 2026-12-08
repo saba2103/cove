@@ -22,6 +22,7 @@ import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/sync/providers/first_run_provider.dart';
 import 'package:cove/v3/add/v3_add.dart';
 import 'package:cove/v3/bills/v3_bills.dart';
+import 'package:cove/v3/commitments/v3_who_pays_tiles.dart';
 import 'package:cove/v3/commitments/v3_commitments.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home.dart';
@@ -29,7 +30,7 @@ import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/time/time_bought/v3_time_bought_card.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:flutter/material.dart';
@@ -196,8 +197,29 @@ class _LiveBillsHarness {
     DateTime? nowOverride,
     bool v3Enabled = true,
     bool hasPartner = true,
+    bool onAncysPhone = false,
   }) {
     final effectiveNow = nowOverride ?? seed.now;
+    // V3.15c: the same home seen from Ancy's phone (Saba created it).
+    final authUser = onAncysPhone
+        ? CoveUser(
+            id: V3CommitmentFixture.partnerUserId,
+            email: 'ancy@cove.app',
+            displayName: seed.partnerProfile.displayName,
+          )
+        : seed.authUser;
+    final viewerProfile = onAncysPhone
+        ? UserProfileState(
+            displayName: seed.partnerProfile.displayName,
+            email: 'ancy@cove.app',
+          )
+        : seed.viewerProfile;
+    final partnerProfile = onAncysPhone
+        ? PartnerProfileState(
+            displayName: seed.viewerProfile.displayName,
+            userId: V3CommitmentFixture.viewerUserId,
+          )
+        : seed.partnerProfile;
     return <Override>[
       appDatabaseProvider.overrideWithValue(db),
       homeKeyStoreProvider.overrideWithValue(keyStore),
@@ -209,12 +231,12 @@ class _LiveBillsHarness {
       activeHomeHasPartnerProvider.overrideWith(
         () => _FixedHasPartner(hasPartner),
       ),
-      authProvider.overrideWith(() => _FixedAuth(seed.authUser)),
+      authProvider.overrideWith(() => _FixedAuth(authUser)),
       userProfileProvider.overrideWith(
-        () => _FixedUserProfile(seed.viewerProfile),
+        () => _FixedUserProfile(viewerProfile),
       ),
       partnerProfileProvider.overrideWith(
-        () => _FixedPartnerProfile(seed.partnerProfile),
+        () => _FixedPartnerProfile(partnerProfile),
       ),
       monthlyBudgetProvider.overrideWith(
         () => _FixedMonthlyBudget(seed.home.monthlyBudget),
@@ -237,6 +259,7 @@ Future<void> _pumpLiveApp(
   bool boldText = false,
   bool v3Enabled = true,
   bool hasPartner = true,
+  bool onAncysPhone = false,
 }) async {
   await loadV3GoldenAssets(tester);
   tester.view
@@ -250,6 +273,7 @@ Future<void> _pumpLiveApp(
       overrides: harness.overrides(
         v3Enabled: v3Enabled,
         hasPartner: hasPartner,
+        onAncysPhone: onAncysPhone,
       ),
       child: MediaQuery(
         data: MediaQueryData(
@@ -613,9 +637,9 @@ void main() {
   // ===========================================================================
   // 3. YEARLY SUBSCRIPTION & CUSTOM SPLIT (`486:16577`, `486:16630`)
   // ===========================================================================
-  group('3. Yearly subscription & custom split (V3.4d items 1, 2, 7)', () {
+  group('3. Yearly subscription, half each (V3.4d items 1, 2, 7; V3.15c)', () {
     testWidgets(
-        'saves yearly subscription via How often? sheet with monthly set-aside and custom split',
+        'saves yearly subscription via How often? sheet with monthly set-aside, half each',
         (tester) async {
       final harness = await _LiveBillsHarness.create(seedCommitments: false);
 
@@ -668,26 +692,13 @@ void main() {
         expect(find.text('15 Mar', findRichText: true), findsOneWidget);
         await _scrollSheetTo(tester, find.byKey(V3BillSheet.whoPaysRowKey));
 
-        // Open Who pays -> Custom split (`You: ₹999`, `Ancy: ₹500`):
-        await tester.tap(find.byKey(V3BillSheet.whoPaysRowKey));
-        await tester.pumpAndSettle();
-        expect(find.byKey(V3BillWhoPaysSheet.sheetKey), findsOneWidget);
-        await tester.tap(find.byKey(V3BillWhoPaysSheet.splitCustomChipKey));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(V3BillWhoPaysSheet.youAmountInputKey),
-          '999',
-        );
-        await tester.pumpAndSettle();
-        // Auto-balanced partner field to `500`:
-        final partnerField = tester.widget<TextField>(
-          find.byKey(V3BillWhoPaysSheet.partnerAmountInputKey),
-        );
-        expect(partnerField.controller!.text, '500');
-        await tester.tap(find.byKey(V3BillWhoPaysSheet.doneButtonKey));
-        await tester.pumpAndSettle();
+        // V3.15c: WHO PAYS tiles, Both picked, half each (no custom split):
         expect(
-          find.text('You ₹999 · Ancy ₹500', findRichText: true),
+          find.byKey(V3WhoPaysKeys.tile(CommitmentWhoPays.both)),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Half each, the same for both of you.'),
           findsOneWidget,
         );
 
@@ -713,10 +724,7 @@ void main() {
         expect(prime.dueDay, 15);
         expect(prime.nextBillingDate, DateTime(2027, 3, 15));
         expect(prime.whoPays, 'both');
-        expect(
-          CommitmentCustomSplit.tryDecode(prime.splitJson),
-          const CommitmentCustomSplit(youAmount: 999, ancyAmount: 500),
-        );
+        expect(prime.splitJson, isNull);
         expect(find.text('Saved. Renews 15 Mar'), findsOneWidget);
 
         // Yearly subscription surfaces under "Yearly, set aside monthly" on V3BillsPage:
@@ -814,6 +822,8 @@ void main() {
           find.text('Up ₹150 from ₹499', findRichText: true),
           findsOneWidget,
         );
+        await tester.ensureVisible(find.byKey(V3ItemSheet.cancelKey));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3ItemSheet.cancelKey));
         await tester.pumpAndSettle();
         expect(find.byKey(V3BillItem.viewKey), findsOneWidget);
@@ -1517,6 +1527,152 @@ void main() {
           home: const V3BillSheet(initialKind: CommitmentKind.subscription),
         );
         expect(find.byKey(V3BuysTimeField.switchKey), findsNothing);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+  });
+
+  // ===========================================================================
+  // V3.15c: WHO PAYS tiles, saved through V3.15a's writer
+  // ===========================================================================
+  group('V3.15c who pays tiles save', () {
+    Future<LocalSubscription> addGardener(
+      WidgetTester tester,
+      _LiveBillsHarness harness, {
+      required CommitmentWhoPays pick,
+      bool onAncysPhone = false,
+    }) async {
+      await _pumpLiveApp(
+        tester,
+        harness: harness,
+        home: const V3BillSheet(
+          initialDraft: V3AddBillDraft(
+            name: 'Gardener',
+            rawAmount: '1500.01',
+            category: 'Home',
+            dueDay: 5,
+            markedHow: CommitmentMarkedHow.manual,
+            remindDaysBefore: 2,
+          ),
+        ),
+        onAncysPhone: onAncysPhone,
+      );
+      await _scrollSheetTo(tester, find.byKey(V3WhoPaysKeys.tile(pick)));
+      await tester.tap(find.byKey(V3WhoPaysKeys.tile(pick)));
+      await tester.pumpAndSettle();
+      await _scrollSheetTo(tester, find.byKey(V3BillSheet.saveButtonKey));
+      await tester.tap(find.byKey(V3BillSheet.saveButtonKey));
+      await tester.pumpAndSettle();
+      final subs = await harness.db.select(harness.db.localSubscriptions).get();
+      return subs.single;
+    }
+
+    CommitmentWhoPays reads(LocalSubscription sub, String viewerId) =>
+        resolveWhoPaysForViewer(
+          whoPays: sub.whoPays,
+          paidBy: sub.paidBy,
+          createdBy: sub.createdBy,
+          viewerId: viewerId,
+          homeCreatorId: V3CommitmentFixture.viewerUserId,
+        );
+
+    testWidgets('Saba picks Ancy: the id is Ancy’s, no split', (tester) async {
+      final harness = await _LiveBillsHarness.create();
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final sub = await addGardener(
+          tester,
+          harness,
+          pick: CommitmentWhoPays.ancy,
+        );
+        expect(sub.paidBy, V3CommitmentFixture.partnerUserId);
+        expect(sub.whoPays, 'ancy');
+        expect(sub.splitJson, isNull);
+        expect(
+          reads(sub, V3CommitmentFixture.partnerUserId),
+          CommitmentWhoPays.you,
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('Ancy saves You: Saba’s phone reads Ancy', (tester) async {
+      final harness = await _LiveBillsHarness.create();
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final sub = await addGardener(
+          tester,
+          harness,
+          pick: CommitmentWhoPays.you,
+          onAncysPhone: true,
+        );
+        expect(sub.paidBy, V3CommitmentFixture.partnerUserId);
+        expect(sub.whoPays, 'ancy');
+        expect(
+          reads(sub, V3CommitmentFixture.viewerUserId),
+          CommitmentWhoPays.ancy,
+        );
+        expect(
+          reads(sub, V3CommitmentFixture.partnerUserId),
+          CommitmentWhoPays.you,
+        );
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets('Both: half each, no split saved', (tester) async {
+      final harness = await _LiveBillsHarness.create();
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final sub = await addGardener(
+          tester,
+          harness,
+          pick: CommitmentWhoPays.both,
+        );
+        expect(sub.paidBy, 'split');
+        expect(sub.whoPays, 'both');
+        expect(sub.splitJson, isNull);
+      });
+      await _teardownLiveApp(tester, harness);
+    });
+
+    testWidgets(
+        'a legacy split: opening changes nothing; Save makes it half each',
+        (tester) async {
+      final harness = await _LiveBillsHarness.create();
+      await withClock(Clock.fixed(harness.seed.now), () async {
+        final cook = harness.seed.subscriptions
+            .firstWhere((s) => s.id == 'u9')
+            .copyWith(
+              splitJson: const Value<String?>('{"you":4500,"ancy":3000}'),
+            );
+        await harness.db.into(harness.db.localSubscriptions).insert(cook);
+        var closed = false;
+        await _pumpLiveApp(
+          tester,
+          harness: harness,
+          home: V3BillSheet(
+            existingSubscription: cook,
+            onEditCompleted: (_) => closed = true,
+          ),
+        );
+        await _scrollSheetTo(tester, find.byKey(V3WhoPaysKeys.legacyLine));
+        expect(
+          find.text(
+            'Saved with ₹4,500 and ₹3,000. Saving makes it half each.',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        // Opening it wrote nothing.
+        final before = await harness.db.getSubscriptionById('u9');
+        expect(before!.splitJson, '{"you":4500,"ancy":3000}');
+
+        await _scrollSheetTo(tester, find.byKey(V3BillSheet.saveButtonKey));
+        await tester.tap(find.byKey(V3BillSheet.saveButtonKey));
+        await tester.pumpAndSettle();
+        expect(closed, isTrue);
+        final after = await harness.db.getSubscriptionById('u9');
+        expect(after!.splitJson, isNull);
+        expect(after.whoPays, 'both');
+        expect(after.amount, 7500);
       });
       await _teardownLiveApp(tester, harness);
     });

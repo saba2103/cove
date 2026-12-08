@@ -30,7 +30,6 @@ import '../income/v3_income_pickers.dart'
         V3IncomeActionRow,
         V3IncomeAmountField,
         V3IncomeUnderlineTextField;
-import '../money/money_maths.dart';
 import '../time/time_bought/time_bought_providers.dart';
 import '../time/time_bought/time_bought_words.dart';
 import '../time/routines/v3_routines_page.dart';
@@ -38,6 +37,7 @@ import '../time/time_bought/v3_time_bought_card.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import '../commitments/v3_who_pays_tiles.dart';
 import 'bill_sheet_helpers.dart';
 import 'v3_all_bills_paid_celebration.dart';
 import '../pickers/v3_day_picker.dart';
@@ -396,8 +396,8 @@ class V3BillSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_bill_account_chips');
   static const ValueKey<String> openLinkedAccountRowKey =
       ValueKey<String>('v3_bill_open_linked_account_row');
-  static const ValueKey<String> whoPaysRowKey =
-      ValueKey<String>('v3_bill_who_pays_row');
+  /// The WHO PAYS section (`V3.15c`).
+  static const ValueKey<String> whoPaysRowKey = V3WhoPaysKeys.section;
   static const ValueKey<String> remindMeRowKey =
       ValueKey<String>('v3_bill_remind_me_row');
   static const ValueKey<String> priceChangeRowKey =
@@ -639,7 +639,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       final draftAcc = draft?.accountRef?.trim();
       _accountRef = (draftAcc != null && draftAcc.isNotEmpty) ? draftAcc : null;
       _whoPays = draft?.whoPays;
-      _customSplit = draft?.customSplit;
+      _customSplit = null;
       _remindDaysBefore = (draft?.remindDaysBefore ?? 2).clamp(0, 7);
       _isPrivate = draft?.isPrivate ?? widget.isPrivate;
 
@@ -853,28 +853,6 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     });
   }
 
-  Future<void> _openWhoPaysSheet({
-    required bool hasPartner,
-    required String partnerName,
-    required String currencySymbol,
-  }) async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await V3BillWhoPaysSheet.show(
-      context: context,
-      initialWhoPays: _effectiveWhoPays(hasPartner),
-      initialCustomSplit: _customSplit,
-      partnerName: partnerName,
-      hasPartner: hasPartner,
-      billAmount: _parsedAmount,
-      currencySymbol: currencySymbol,
-    );
-    if (!mounted || picked == null) return;
-    setState(() {
-      _whoPays = picked.whoPays;
-      _customSplit = picked.customSplit;
-    });
-  }
-
   Future<void> _openRemindMeSheet(DateTime today) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final cycle = _effectiveCycle;
@@ -927,7 +905,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
   }) async {
     if (_busy) return;
     final whoPays = _effectiveWhoPays(hasPartner);
-    final customSplit = _customSplit;
+    // V3.15c: Both is half each. Save clears a split saved before.
     final validation = validateV3BillForm(
       rawAmount: _amountController.text,
       rawName: _nameController.text,
@@ -935,9 +913,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       dueDay: _dueDay,
       remindDaysBefore: _remindDaysBefore,
       whoPays: whoPays,
-      isCustomSplit: customSplit != null,
-      rawYouSplit: customSplit != null ? '${customSplit.youAmount}' : '',
-      rawPartnerSplit: customSplit != null ? '${customSplit.ancyAmount}' : '',
+      isCustomSplit: false,
     );
     if (!validation.isValid) return;
 
@@ -994,9 +970,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           clearAccountRef:
               effectiveAccountRef == null && existing.accountRef != null,
           whoPays: whoPays,
-          customSplit: validation.validCustomSplit,
-          clearCustomSplit:
-              whoPays != CommitmentWhoPays.both || validation.validCustomSplit == null,
+          clearCustomSplit: true,
           remindDaysBefore: validation.clampedRemindDays,
           isPrivate: _isPrivate,
           timeBoughtMinutesPerMonth: _timeBoughtMinutes,
@@ -1040,7 +1014,6 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           markedHow: _markedHow,
           accountRef: effectiveAccountRef,
           whoPays: whoPays,
-          customSplit: validation.validCustomSplit,
           remindDaysBefore: validation.clampedRemindDays,
           isPrivate: _isPrivate,
           timeBoughtMinutesPerMonth: _timeBoughtMinutes,
@@ -1251,11 +1224,6 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
 
     final effCycle = _effectiveCycle;
     final whoPays = _effectiveWhoPays(household.hasPartner);
-    final activeSplit =
-        (whoPays == CommitmentWhoPays.both) ? _customSplit : null;
-
-    // Auto-rebalance custom split if the user edits the total bill amount so a
-    // previously chosen 50/50 or custom split stays consistent unless edited:
     final validation = validateV3BillForm(
       rawAmount: _amountController.text,
       rawName: _nameController.text,
@@ -1263,9 +1231,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       dueDay: _dueDay,
       remindDaysBefore: _remindDaysBefore,
       whoPays: whoPays,
-      isCustomSplit: activeSplit != null,
-      rawYouSplit: activeSplit != null ? '${activeSplit.youAmount}' : '',
-      rawPartnerSplit: activeSplit != null ? '${activeSplit.ancyAmount}' : '',
+      isCustomSplit: false,
     );
 
     final isSub = _kind == CommitmentKind.subscription;
@@ -1289,15 +1255,6 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
       dueDay: _dueDay,
       lastDay: _lastDay,
       annualMonth: _annualMonth,
-    );
-
-    final whoPaysDisplay = formatBillWhoPaysValue(
-      whoPays: whoPays,
-      partnerName: household.partnerName,
-      amount: validation.parsedAmount,
-      customSplit: activeSplit,
-      hasPartner: household.hasPartner,
-      currencySymbol: household.currencySymbol,
     );
 
     final helperLine = formatBillScheduleHelperLine(
@@ -1396,22 +1353,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
           controller: _amountController,
           focusNode: _amountFocusNode,
           largeFigure: !widget.isEdit && !effCycle.isAnnual,
-          onChanged: (_) {
-            // If a custom split was set and the user changes the total
-            // amount, reset custom split to even split so the form stays
-            // immediately savable unless re-customized.
-            if (_customSplit != null) {
-              final newAmt = _parsedAmount;
-              final splitSumPaise =
-                  moneyAmountInPaise(_customSplit!.youAmount) +
-                  moneyAmountInPaise(_customSplit!.ancyAmount);
-              if (newAmt == null ||
-                  moneyAmountInPaise(newAmt) != splitSumPaise) {
-                _customSplit = null;
-              }
-            }
-            setState(() {});
-          },
+          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: V3Space.pickerGap),
         V3BillCategoryChips(
@@ -1533,17 +1475,20 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
             },
           ),
         const SizedBox(height: V3Space.gridGap),
-        V3IncomeActionRow(
-          rowKey: V3BillSheet.whoPaysRowKey,
-          label: 'Who pays',
-          valueText: whoPaysDisplay,
-          showTopBorder: true,
-          onTap: () => _openWhoPaysSheet(
-            hasPartner: household.hasPartner,
+        // V3.15c: WHO PAYS, three photo tiles (692:19633, 692:20156).
+        // Without a partner it is not shown and the bill is yours.
+        if (household.hasPartner) ...[
+          const SizedBox(height: V3Space.sm),
+          V3WhoPaysSection(
+            value: whoPays,
+            onChanged: (who) => setState(() => _whoPays = who),
             partnerName: household.partnerName,
+            amount: validation.parsedAmount,
             currencySymbol: household.currencySymbol,
+            legacySplit: _customSplit,
           ),
-        ),
+          const SizedBox(height: V3Space.md),
+        ],
         V3IncomeActionRow(
           rowKey: V3BillSheet.remindMeRowKey,
           label: 'Remind me',

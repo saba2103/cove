@@ -246,6 +246,8 @@ abstract final class V3Size {
   static const double viewPillArrow = 14.0;
   /// A person's photo on a Habits Together row (change 36, 692:41137; prototype .hb-chk).
   static const double avatarHabitCheck = 22.0;
+  /// The two-part strip under Who pays, Both (change 15, 692:19633; prototype .wp-bar).
+  static const double whoPaysStrip = 6.0;
   /// The green check on a Habits Together photo (change 36; prototype .hb-chk i).
   static const double habitCheckBadge = 14.0;
   /// Calendar Who menu card width (486:28780).

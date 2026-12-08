@@ -337,9 +337,6 @@ const Map<String, String> _sheetAllow = {
       'a voice note player',
   // Filters.
   'lib/v3/spends/v3_spends_filter_sheet.dart::V3SpendsFilterSheet': 'filter',
-  // Not this phase.
-  'lib/v3/bills/v3_bill_pickers.dart::V3BillWhoPaysSheet':
-      'who pays waits for Phase 15 (not in this phase)',
   // Debug-only placeholders (never in a release build) and the gallery.
   'lib/v3/savings/v3_savings_page.dart::_V3SavingsPageState':
       'debug-only placeholder',

@@ -36,6 +36,7 @@ import '../pickers/v3_row_pickers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import '../commitments/v3_who_pays_tiles.dart';
 import 'loan_page_helpers.dart';
 import 'loan_sheet_helpers.dart';
 import 'v3_close_early_page.dart';
@@ -376,8 +377,9 @@ class V3LoanSheet extends ConsumerStatefulWidget {
   static ValueKey<String> typeChipKey(CommitmentLoanType type) =>
       ValueKey<String>('v3_loan_type_${type.wireValue}');
 
+  /// A WHO PAYS tile (`V3.15c`).
   static ValueKey<String> whoPaysChipKey(CommitmentWhoPays who) =>
-      ValueKey<String>('v3_loan_who_${who.wireValue}');
+      V3WhoPaysKeys.tile(who);
 
   static ValueKey<String> tenureChipKey(int months) =>
       ValueKey<String>('v3_loan_tenure_$months');
@@ -646,7 +648,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
       _accountRef = (draftAcc != null && draftAcc.isNotEmpty) ? draftAcc : null;
       _whoPays = draft?.whoPays ?? CommitmentWhoPays.both;
       _whoPaysAutoInitialized = draft?.whoPays != null;
-      _customSplit = draft?.customSplit;
+      _customSplit = null;
       _remindDaysBefore = (draft?.remindDaysBefore ?? 2).clamp(0, 7);
 
       final draftTenure = (draft?.tenure ?? 24).clamp(1, 360);
@@ -997,7 +999,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
 
       if (widget.isEdit) {
         final existing = widget.existingSubscription!;
-        final clearCustomSplit = effectiveWho != CommitmentWhoPays.both;
+        // V3.15c: Both is half each; Save clears a split saved before.
         final result = await controller.editCommitment(
           id: existing.id,
           kind: CommitmentKind.loan,
@@ -1015,8 +1017,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           clearAccountRef:
               effectiveAccountRef == null && existing.accountRef != null,
           whoPays: effectiveWho,
-          customSplit: clearCustomSplit ? null : _customSplit,
-          clearCustomSplit: clearCustomSplit,
+          clearCustomSplit: true,
           remindDaysBefore: validation.clampedRemindDays,
           totalInstallments: validation.parsedTenure!,
           paidInstallments: validation.parsedPaid!,
@@ -1077,9 +1078,6 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
           markedHow: effectiveMarked,
           accountRef: effectiveAccountRef,
           whoPays: effectiveWho,
-          customSplit: effectiveWho == CommitmentWhoPays.both
-              ? _customSplit
-              : null,
           remindDaysBefore: validation.clampedRemindDays,
           totalInstallments: validation.parsedTenure!,
           paidInstallments: validation.parsedPaid!,
@@ -1895,40 +1893,19 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
         ),
         const SizedBox(height: V3Space.cardPadding),
 
-        // 7. WHO PAYS (`You` / `Ancy` / `Both`; `You` when solo)
-        _buildCapsLabel('WHO PAYS'),
-        const SizedBox(height: V3Space.xs),
-        Wrap(
-          spacing: V3Space.sm,
-          runSpacing: 0.0,
-          children: [
-            V3Chip(
-              key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.you),
-              label: 'You',
-              selected:
-                  !household.hasPartner || _whoPays == CommitmentWhoPays.you,
-              onSelected: (_) =>
-                  setState(() => _whoPays = CommitmentWhoPays.you),
-            ),
-            if (household.hasPartner) ...[
-              V3Chip(
-                key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.ancy),
-                label: household.partnerName,
-                selected: _whoPays == CommitmentWhoPays.ancy,
-                onSelected: (_) =>
-                    setState(() => _whoPays = CommitmentWhoPays.ancy),
-              ),
-              V3Chip(
-                key: V3LoanSheet.whoPaysChipKey(CommitmentWhoPays.both),
-                label: 'Both',
-                selected: _whoPays == CommitmentWhoPays.both,
-                onSelected: (_) =>
-                    setState(() => _whoPays = CommitmentWhoPays.both),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: V3Space.xs),
+        // 7. WHO PAYS (`V3.15c`, 692:25717, 692:23420): three photo tiles.
+        // Without a partner it is not shown and the loan is yours.
+        if (household.hasPartner) ...[
+          V3WhoPaysSection(
+            value: _whoPays,
+            onChanged: (who) => setState(() => _whoPays = who),
+            partnerName: household.partnerName,
+            amount: validation.parsedAmount,
+            currencySymbol: household.currencySymbol,
+            legacySplit: _customSplit,
+          ),
+          const SizedBox(height: V3Space.md),
+        ],
 
         // 8. Remind me (`2 days before`, `0..7` days)
         V3IncomeActionRow(

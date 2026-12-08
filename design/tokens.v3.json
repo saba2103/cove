@@ -143,6 +143,7 @@
     "viewMenuCheck":       {"$type":"dimension","$value":"18dp","$description":"The check on the picked row of the view switch menu (change 25; prototype i2('check', 18))."},
     "viewPillArrow":       {"$type":"dimension","$value":"14dp","$description":"The down arrow on the view switch pill (change 16; prototype i2('down', 14))."},
     "avatarHabitCheck":    {"$type":"dimension","$value":"22dp","$description":"A person's photo on a Habits Together row (change 36, 692:41137; prototype .hb-chk)."},
+    "whoPaysStrip":        {"$type":"dimension","$value":"6dp","$description":"The two-part strip under Who pays, Both (change 15, 692:19633; prototype .wp-bar)."},
     "habitCheckBadge":     {"$type":"dimension","$value":"14dp","$description":"The green check on a Habits Together photo (change 36; prototype .hb-chk i)."},
     "whoMenuWidth":        {"$type":"dimension","$value":"220dp","$description":"Calendar Who menu card width (486:28780)."},
     "chipSwatchWidth":     {"$type":"dimension","$value":"14dp","$description":"Leading swatch in the Calendar Schedule chips (486:26559)."},

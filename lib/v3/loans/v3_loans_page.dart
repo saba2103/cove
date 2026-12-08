@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../commitments/v3_who_pays_tiles.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
@@ -1862,7 +1863,7 @@ class _V3LoanComingUpDayHeader extends StatelessWidget {
   }
 }
 
-class _V3LoanComingUpRow extends StatelessWidget {
+class _V3LoanComingUpRow extends ConsumerWidget {
   final LoanSummaryItem loan;
   final DateTime dueDate;
   final bool isJustAdded;
@@ -1879,13 +1880,16 @@ class _V3LoanComingUpRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // V3.15c: who pays as photos, in the Together view only.
+    final rowWho = watchRowWho(ref, loan.whoPays);
+    final whoSpeech = rowWho == null ? '' : ', ${rowWho.spoken}';
     final amountStr = '₹${formatCoveAmount(loan.installmentAmount)}';
     final dateSpoken =
         '${dueDate.day} ${shortSpendMonthName(dueDate.month)}';
     final justAddedSpoken = isJustAdded ? 'just added, ' : '';
     final semanticSummary =
-        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loan.typeThenLenderSubtitle}, due $dateSpoken.';
+        '${loan.subscription.name}, $justAddedSpoken$amountStr, ${loan.typeThenLenderSubtitle}$whoSpeech, due $dateSpoken.';
 
     final Widget? customTitle = isJustAdded
         ? Wrap(
@@ -1909,11 +1913,15 @@ class _V3LoanComingUpRow extends StatelessWidget {
       title: loan.subscription.name,
       titleWidget: customTitle,
       subLine: loan.typeThenLenderSubtitle,
-      trailing: CoveAmount(
-        amount: loan.installmentAmount,
-        compact: false,
-        style: V3Text.monoAmount,
-        color: V3Colors.ink,
+      trailing: V3RowWhoAmount(
+        who: rowWho,
+        photosKey: V3WhoPaysKeys.rowPhotos(loan.subscription.id),
+        amount: CoveAmount(
+          amount: loan.installmentAmount,
+          compact: false,
+          style: V3Text.monoAmount,
+          color: V3Colors.ink,
+        ),
       ),
       showSeparator: showSeparator,
       semanticLabel: semanticSummary,
