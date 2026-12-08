@@ -10,7 +10,8 @@ import '../../home/home_headline.dart'
 import '../../spends/spend_maths.dart'
     show isDayToDaySpend, isSpendPaidByViewer;
 import '../../spends/spend_providers.dart' show v3AllDayToDaySpendsProvider;
-import '../../../sync/db/app_database.dart' show LocalList, LocalListItem;
+import '../../../sync/db/app_database.dart'
+    show LocalList, LocalListItem, LocalSubscription;
 import '../../../sync/providers/cove_sync_providers.dart'
     show activeHomeAllListItemsProvider;
 import '../../more/todo_providers.dart' show v3TodoListsProvider;
@@ -18,6 +19,8 @@ import '../fill_the_gaps.dart' show GapTodo;
 import '../time_occurrences.dart';
 import '../time_page_providers.dart';
 import '../../view/v3_view.dart';
+import '../../view/v3_view_scope.dart'
+    show V3ViewScope, v3PersonViewScopesProvider;
 import 'calendar_day_data.dart';
 import 'calendar_range_data.dart';
 
@@ -120,7 +123,15 @@ final v3CalendarBillsProvider = Provider<List<V3CalendarBill>>((ref) {
     ...due.dueTomorrowItems,
     ...due.dueUpcomingItems,
   ];
+  // Each person's part, by the share rule (`V3.15j`).
+  final scopes = ref.watch(v3PersonViewScopesProvider);
   final seen = <String>{};
+  double? part(V3ViewScope? scope, LocalSubscription sub, double amount) {
+    if (scope == null) return null;
+    final share = scope.commitment(sub, amount);
+    return share.shows ? share.amount : 0;
+  }
+
   return [
     for (final i in items)
       if (seen.add('${i.subscription.id}|${i.dueOn}'))
@@ -129,6 +140,8 @@ final v3CalendarBillsProvider = Provider<List<V3CalendarBill>>((ref) {
           name: i.subscription.name,
           dueDay: civilDate(i.dueDate),
           amount: i.amount,
+          viewerAmount: part(scopes?.viewer, i.subscription, i.amount),
+          partnerAmount: part(scopes?.partner, i.subscription, i.amount),
         ),
   ];
 });

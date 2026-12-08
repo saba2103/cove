@@ -26,6 +26,8 @@ abstract final class V3WhoPutInKeys {
   static const ValueKey<String> strip = ValueKey<String>('v3_who_put_in_strip');
   static const ValueKey<String> yoursField =
       ValueKey<String>('v3_who_put_in_yours');
+  static const ValueKey<String> yoursTapArea =
+      ValueKey<String>('v3_who_put_in_yours_tap');
   static const ValueKey<String> amounts =
       ValueKey<String>('v3_who_put_in_amounts');
   static const ValueKey<String> line = ValueKey<String>('v3_who_put_in_line');
@@ -280,44 +282,51 @@ class _V3WhoPutInPickerState extends ConsumerState<V3WhoPutInPicker> {
   }
 
   Widget _yoursField(TextStyle mono) {
-    return IntrinsicWidth(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
-        child: Center(
-          child: Semantics(
-            label: 'What you put in',
-            textField: true,
-            child: TextField(
-              key: V3WhoPutInKeys.yoursField,
-              controller: _yours,
-              focusNode: _yoursFocus,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
-              style: mono,
-              cursorColor: V3Colors.burnt,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                prefixText: '₹',
-                prefixStyle: mono,
-                contentPadding: const EdgeInsets.only(bottom: V3Space.xxs),
-                border: const UnderlineInputBorder(
-                  borderSide:
-                      BorderSide(color: V3Colors.ink, width: V3Size.hairline),
+    // The whole 44 high area focuses the field, not only its 22 high
+    // line (V3.15j: tap targets 44 x 44).
+    return GestureDetector(
+      key: V3WhoPutInKeys.yoursTapArea,
+      behavior: HitTestBehavior.opaque,
+      onTap: _yoursFocus.requestFocus,
+      child: IntrinsicWidth(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: Center(
+            child: Semantics(
+              label: 'What you put in',
+              textField: true,
+              child: TextField(
+                key: V3WhoPutInKeys.yoursField,
+                controller: _yours,
+                focusNode: _yoursFocus,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+                style: mono,
+                cursorColor: V3Colors.burnt,
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  prefixText: '₹',
+                  prefixStyle: mono,
+                  contentPadding: const EdgeInsets.only(bottom: V3Space.xxs),
+                  border: const UnderlineInputBorder(
+                    borderSide:
+                        BorderSide(color: V3Colors.ink, width: V3Size.hairline),
+                  ),
+                  enabledBorder: const UnderlineInputBorder(
+                    borderSide:
+                        BorderSide(color: V3Colors.ink, width: V3Size.hairline),
+                  ),
+                  focusedBorder: const UnderlineInputBorder(
+                    borderSide:
+                        BorderSide(color: V3Colors.ink, width: V3Size.hairline),
+                  ),
                 ),
-                enabledBorder: const UnderlineInputBorder(
-                  borderSide:
-                      BorderSide(color: V3Colors.ink, width: V3Size.hairline),
-                ),
-                focusedBorder: const UnderlineInputBorder(
-                  borderSide:
-                      BorderSide(color: V3Colors.ink, width: V3Size.hairline),
-                ),
+                onChanged: (v) =>
+                    widget.onChanged(widget.draft.copyWith(rawYours: v)),
               ),
-              onChanged: (v) =>
-                  widget.onChanged(widget.draft.copyWith(rawYours: v)),
             ),
           ),
         ),

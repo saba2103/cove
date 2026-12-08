@@ -7,6 +7,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.6] — in progress
 
 ### Added
+- **Phase 15 (`V3.15j`): hardening (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Calendar:** in Saba's or Ancy's view, "₹X due" and the due dots now count that person's part. A joint bill is half, and the other person's bill is left out. Before, every view showed the household amount.
+    - **Spends:** picking a Who spent card no longer rebuilds the hero, Bills, the month pill or the nav bar.
+    - **Bring in › Both › Set amounts:** the "What you put in" field can be tapped anywhere in its 44-high area.
+    - No other change on screen. Every figure in Together is identical to 3.1.0-alpha.5 for the same data. The schema stays 22, with no migration.
+  - *Under the Hood*:
+    - `V3CalendarBill.viewerAmount` / `partnerAmount` and `amountFor(who)`. `v3CalendarBillsProvider` fills them from `v3PersonViewScopesProvider` (the V3.15d share rule). The week readout and strip dots read `amountFor`, and Fill the gaps keeps every bill.
+    - `v3_spends_page.dart`: only the Who spent cards and the All count watch the pick. `v3_who_put_in_picker.dart`: a 44-high tap area (`V3WhoPutInKeys.yoursTapArea`).
+    - Tests:
+      - `test/v3/v3_phase15_view_sweep_test.dart`: Saba + Ancy = Together on every page with the switch; Together by default; a pick holds in the tab and resets on a tab change; Habits opens on yours; one pill per page; a guard against per-page or per-phone view state, with an allow list.
+      - `v3_phase15_mine_hers_sweep_test.dart`: a 34-row matrix on both phones.
+      - `v3_phase15_privacy_tone_test.dart`, against base 526a3721. The Phase 14 tone test is now pinned to 526a3721.
+      - `v3_phase15_release_data_test.dart`, with `test/helpers/phase15_figures.dart` and the alpha.5 fixture.
+      - `test/a11y/v3_phase15_a11y_surfaces.dart`: 22 surfaces in the contrast, tap-target and text-scale checks.
+      - `test/a11y/v3_phase15_a11y_test.dart`.
+      - `test/performance/v3_phase15_perf_test.dart`.
 - **Phase 15 (`V3.15i`): The Who spent cards pick whose spends show (`Dec 9, 2026`)**:
   - *Outcome*:
     - **Spends (change 43):** tap Ancy's card under WHO SPENT and it gets an ink outline, your card fades, and a line says "Showing Ancy’s spends below. Tap the card again for both." Categories, Daily, All and Biggest spends then show only Ancy's spends; category rows drop the budget left (budgets are shared) and Biggest spends reads "42% of Ancy’s spends". Your own card works the same way ("Showing your spends below. …"). Tap the picked card again for both. The month's hero and Bills stay for both. The pick clears when you leave Spends or change month.

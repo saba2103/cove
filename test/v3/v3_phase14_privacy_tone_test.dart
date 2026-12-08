@@ -11,12 +11,14 @@
 //     analytics event or crash report from anything new: Phase 14 adds no
 //     log call, and its new files log nothing.
 //
-// The diff runs to the working tree; the next phase pins an end commit.
+// The diff runs from the base to 526a3721 (release 3.1.0-alpha.5, the end of
+// Phase 14), pinned by V3.15j; Phase 15 has its own test.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = '810705e7';
+const _end = '526a3721'; // release 3.1.0-alpha.5
 
 const _banned = <String>[
   'overdue',
@@ -50,6 +52,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -124,6 +127,7 @@ List<String> _newFiles() {
     '--name-only',
     '--diff-filter=A',
     _base,
+    _end,
     '--',
     'lib',
   ]);
@@ -233,59 +237,6 @@ void main() {
 /// Every new Phase 14 string piece, as listed (with its source) in
 /// build/reports/V3.14j_wording.md.
 const _wording = <String>{
-  // V3.15f (Phase 15): Accounts' hero from the change log (entry 79); Mood
-  // in the partner's view from the prototype (wave7.js, `mdHome`, NO-FRAME).
-  'KEEP FOR AUTO-DEBITS',
-  'hasn’t checked in yet.',
-  'It shows here once',
-  'saves it.',
-  // V3.15d (Phase 15): Money's spends line in a person's view, from the
-  // change log (entry 16) and the prototype (wave6.js, the Money override).
-  ', the ₹',
-  'budget is shared',
-  // V3.15c (Phase 15): who pays as tiles, from the change log (entry 15),
-  // the prototype (wave6.js) and the V3.15c report (the NO-FRAME line).
-  '. You see it too.',
-  'Half each, the same for both of you.',
-  'It’s on',
-  'It’s on you.',
-  'Saved with',
-  'Saving makes it half each.',
-  'Who pays,',
-  'Who pays, Both',
-  'Who pays, You',
-  // V3.15g (Phase 15): Who pays the EMIs, change log entry 29.
-  'Who pays the EMIs, a month',
-  // V3.15h (Phase 15): who put in what, change log entry 24 (missed by the
-  // V3.15h commit; added in V3.15i).
-  'All yours.',
-  'Cove counts each of you separately from today.',
-  'Half each',
-  'Set amounts',
-  'Type yours.',
-  'What you put in',
-  'Yours can’t exceed ₹',
-  '’s half',
-  '’s is the rest.',
-  '’s. You see it too.',
-  r'\u0000', // a map key in saving_who_put_in.dart, not copy
-  // V3.15i (Phase 15): the Who spent pick, change log entry 43 (692:16118).
-  '% of your spends',
-  '’s spends',
-  '’s spends below.',
-  'Showing both.',
-  'Showing your spends below. Tap the card again for both.',
-  'Tap the card again for both.',
-  'below. Tap the card again for both.',
-  'sees it too.',
-  // V3.15b (Phase 15): the view switch on Routines and Habits, from the
-  // prototype (wave7.js §4) and frames 692:38905, 692:40878, 692:41137.
-  ', with the shared ones',
-  'Both of you ·',
-  'above for the month and',
-  'each streak.',
-  'you do together.',
-  '· read only',
   // From the change log (entries 27, 34, 44, 47, 49, 52, 57, 59, 61, 63, 67)
   // or the prototype (docs/cove-v2-handoff/03-prototype/src).
   ', as it falls',

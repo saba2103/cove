@@ -335,8 +335,10 @@ List<V3AgendaDay> computeAgendaDays({
   }
   final dueByDay = <DateTime, double>{};
   for (final b in inputs.bills) {
+    final part = b.amountFor(who);
+    if (part <= 0) continue;
     final d = civilDate(b.dueDay);
-    dueByDay[d] = (dueByDay[d] ?? 0) + b.amount;
+    dueByDay[d] = (dueByDay[d] ?? 0) + part;
   }
 
   final out = <V3AgendaDay>[];

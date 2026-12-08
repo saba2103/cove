@@ -156,12 +156,27 @@ class V3CalendarBill {
   /// What falls due, in rupees.
   final double amount;
 
+  /// The phone owner's and the other person's part of [amount] (`V3.15j`,
+  /// change log 16: a person's view of a joint bill is their half). Null
+  /// counts the whole bill in every view.
+  final double? viewerAmount;
+  final double? partnerAmount;
+
   const V3CalendarBill({
     required this.id,
     required this.name,
     required this.dueDay,
     this.amount = 0,
+    this.viewerAmount,
+    this.partnerAmount,
   });
+
+  /// What [who]'s view counts of this bill; 0 when it is not theirs.
+  double amountFor(V3CalendarWho who) => switch (who) {
+    V3CalendarWho.together => amount,
+    V3CalendarWho.viewer => viewerAmount ?? amount,
+    V3CalendarWho.partner => partnerAmount ?? amount,
+  };
 }
 
 /// Everything the Day page reads.
@@ -321,7 +336,10 @@ List<V3WeekStripDay> computeStripDays({
   for (final o in occurrences) {
     (byDay[o.day] ??= <TimeOccurrence>[]).add(o);
   }
-  final dueDays = {for (final b in inputs.bills) civilDate(b.dueDay)};
+  final dueDays = {
+    for (final b in inputs.bills)
+      if (b.amountFor(who) > 0) civilDate(b.dueDay),
+  };
   return [
     for (var i = 0; i < days; i++)
       () {

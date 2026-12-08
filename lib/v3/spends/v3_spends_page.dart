@@ -553,15 +553,10 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       }
 
       final whoSpent = ref.watch(v3ActiveWhoSpentProvider);
-      final whoPick = ref.watch(v3SpendsWhoPickProvider);
-      final categoryRows = ref.watch(v3ActiveCategorySpendRowsProvider);
       final headerData = ref.watch(v3HomeHeaderProvider);
-      final filter = ref.watch(v3SpendsFilterProvider);
-      final hasActiveAllFilters =
-          filter.hasActiveAllTabFilters(viewedMonth: totals.month);
-      final filteredSpendCount = hasActiveAllFilters || whoPick != null
-          ? ref.watch(v3FilteredAllTabSpendsProvider).length
-          : totals.spendCount;
+      // The Who spent pick (V3.15i) is read only by the parts that show it
+      // (the cards and the tabs' readout), so a pick does not rebuild the
+      // page, the hero, the tabs or Bills (V3.15j item 7).
 
       final now = ref.watch(homeClockNowProvider);
       final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
@@ -641,40 +636,56 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
                 ),
                 const SizedBox(height: V3Space.lg),
                 RepaintBoundary(
-                  child: _V3WhoSpentSection(
-                    whoSpent: whoSpent,
-                    viewerAvatar: headerData.viewer,
-                    partnerAvatar: headerData.partner ??
-                        V3AvatarPerson(name: whoSpent.partner.label),
-                    pick: whoPick,
-                    onToggle: (who) => ref
-                        .read(v3SpendsWhoPickProvider.notifier)
-                        .toggle(who),
+                  child: Consumer(
+                    builder: (_, ref, _) => _V3WhoSpentSection(
+                      whoSpent: whoSpent,
+                      viewerAvatar: headerData.viewer,
+                      partnerAvatar: headerData.partner ??
+                          V3AvatarPerson(name: whoSpent.partner.label),
+                      pick: ref.watch(v3SpendsWhoPickProvider),
+                      onToggle: (who) => ref
+                          .read(v3SpendsWhoPickProvider.notifier)
+                          .toggle(who),
+                    ),
                   ),
                 ),
                 const SizedBox(height: V3Space.lg),
                 ValueListenableBuilder<V3SpendsTab>(
                   valueListenable: _selectedTabNotifier,
-                  builder: (_, activeTab, _) => _V3SpendsTabsHeader(
-                    key: _tabsHeaderAnchorKey,
-                    selectedTab: activeTab,
-                    rightReadout: _rightReadoutForTab(
-                      tab: activeTab,
-                      totals: totals,
-                      categoryCount: categoryRows.length,
-                      allTabSpendCount:
-                          activeTab == V3SpendsTab.all || whoPick != null
-                              ? filteredSpendCount
-                              : totals.spendCount,
-                    ),
-                    onSelectTab: (tab) {
-                      if (tab == V3SpendsTab.all) {
-                        ref
-                            .read(v3SpendsAllSortProvider.notifier)
-                            .resetToDefault();
-                      }
-                      if (_selectedTabNotifier.value == tab) return;
-                      _selectedTabNotifier.value = tab;
+                  builder: (_, activeTab, _) => Consumer(
+                    builder: (_, ref, _) {
+                      final whoPick = ref.watch(v3SpendsWhoPickProvider);
+                      final hasActiveAllFilters = ref
+                          .watch(v3SpendsFilterProvider)
+                          .hasActiveAllTabFilters(viewedMonth: totals.month);
+                      final filteredSpendCount =
+                          hasActiveAllFilters || whoPick != null
+                              ? ref.watch(v3FilteredAllTabSpendsProvider).length
+                              : totals.spendCount;
+                      return _V3SpendsTabsHeader(
+                        key: _tabsHeaderAnchorKey,
+                        selectedTab: activeTab,
+                        rightReadout: _rightReadoutForTab(
+                          tab: activeTab,
+                          totals: totals,
+                          categoryCount: ref
+                              .watch(v3ActiveCategorySpendRowsProvider)
+                              .length,
+                          allTabSpendCount:
+                              activeTab == V3SpendsTab.all || whoPick != null
+                                  ? filteredSpendCount
+                                  : totals.spendCount,
+                        ),
+                        onSelectTab: (tab) {
+                          if (tab == V3SpendsTab.all) {
+                            ref
+                                .read(v3SpendsAllSortProvider.notifier)
+                                .resetToDefault();
+                          }
+                          if (_selectedTabNotifier.value == tab) return;
+                          _selectedTabNotifier.value = tab;
+                        },
+                      );
                     },
                   ),
                 ),
