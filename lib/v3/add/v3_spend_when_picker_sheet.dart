@@ -6,7 +6,7 @@ import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_button.dart';
-import '../widgets/v3_sheet.dart';
+import '../widgets/v3_popup.dart';
 
 /// Strips the time-of-day from [value], preserving its calendar `year`, `month`,
 /// and `day`.
@@ -156,7 +156,7 @@ class V3SpendWhenPickerSheet extends StatefulWidget {
     required DateTime initialDateTime,
     required DateTime now,
   }) {
-    return V3Sheet.show<DateTime>(
+    return V3Popup.show<DateTime>(
       context: context,
       barrierLabel: 'Dismiss when picker',
       builder: (dialogContext) => V3SpendWhenPickerSheet(
@@ -357,9 +357,10 @@ class _V3SpendWhenPickerSheetState extends State<V3SpendWhenPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: V3SpendWhenPickerSheet.sheetKey,
-      onDismiss: widget.onCancel,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

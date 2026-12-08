@@ -719,7 +719,7 @@ class V3SavingDatePickerSheet extends StatefulWidget {
     bool allowClear = false,
     List<V3SavingDateShortcut> shortcuts = const <V3SavingDateShortcut>[],
   }) {
-    return V3Sheet.show<({bool cleared, DateTime? date})>(
+    return V3Popup.show<({bool cleared, DateTime? date})>(
       context: context,
       barrierLabel: 'Dismiss date picker',
       builder: (dialogContext) => V3SavingDatePickerSheet(
@@ -915,10 +915,11 @@ class _V3SavingDatePickerSheetState extends State<V3SavingDatePickerSheet> {
     final monthHeader =
         '${fullSpendMonthName(_visibleMonth.month)} ${_visibleMonth.year}';
 
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: V3SavingDatePickerSheet.sheetKey,
       title: widget.title,
-      onDismiss: widget.onCancel,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

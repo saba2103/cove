@@ -412,23 +412,46 @@ void main() {
       addTearDown(h.db.close);
       await _pump(tester, h);
 
+      // V3.14j: a to-do opens as an item sheet: the view first (read only,
+      // no Delete), the pencil turns the same sheet into the form.
       await tester.tap(find.text('Gas cylinder'));
       await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoItem.viewKey), findsOneWidget);
       expect(find.text('TO-DO · ADDED BY YOU'), findsOneWidget);
+      expect(find.byKey(V3TodoItemSheet.deleteKey), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(V3ItemSheet.sheetKey),
+          matching: find.byType(EditableText),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(V3TodoItem.editKey));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(V3ItemSheet.barTitleKey)).data,
+        'Edit to-do',
+      );
       await tester.tap(find.byKey(V3TodoItemSheet.takesKey(15)));
       await tester.tap(find.byKey(V3TodoItemSheet.whoKey(V3TodoWho.nobody)));
       await tester.pump();
-      await tester.ensureVisible(find.byKey(V3TodoItemSheet.saveKey));
-      await tester.tap(find.byKey(V3TodoItemSheet.saveKey));
+      await tester.tap(find.byKey(V3ItemSheet.saveKey));
       await tester.pumpAndSettle();
+      // Save lands on the view, with the new values.
+      expect(find.byKey(V3TodoItem.viewKey), findsOneWidget);
+      expect(find.text('Saved changes'), findsOneWidget);
       final saved = await h.item('todo_gas');
       expect(saved!.estimateMinutes, 15);
       expect(saved.owner, isNull);
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
+      await tester.pumpAndSettle();
       expect(_rowText('todo_gas', '15 min'), findsOneWidget);
       expect(find.byKey(V3TodoPage.ownerKey('todo_gas')), findsNothing);
 
       // Other: any number of minutes.
       await tester.tap(find.text('Gas cylinder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3TodoItem.editKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3TodoItemSheet.otherKey));
       await tester.pump();
@@ -436,22 +459,29 @@ void main() {
       await tester.ensureVisible(find.byKey(V3TodoItemSheet.listKey('list_goa')));
       await tester.tap(find.byKey(V3TodoItemSheet.listKey('list_goa')));
       await tester.pump();
-      await tester.ensureVisible(find.byKey(V3TodoItemSheet.saveKey));
-      await tester.tap(find.byKey(V3TodoItemSheet.saveKey));
+      await tester.tap(find.byKey(V3ItemSheet.saveKey));
       await tester.pumpAndSettle();
       final moved = await h.item('todo_gas');
       expect(moved!.estimateMinutes, 90);
       expect(moved.listId, 'list_goa');
       expect(moved.sortOrder, 4);
       expect(find.text('Moved to Goa packing'), findsOneWidget);
+      await tester.tap(find.byKey(V3ItemSheet.closeKey));
+      await tester.pumpAndSettle();
 
-      // Delete (rule 6): hidden at once, Undo brings it back.
+      // Delete (rule 6, change 34): at the end of Edit, asks once, then
+      // hidden at once and Undo brings it back.
       await tester.tap(find.byKey(V3TodoPage.chipKey('list_goa')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Gas cylinder'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3TodoItem.editKey));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(V3TodoItemSheet.deleteKey));
       await tester.tap(find.byKey(V3TodoItemSheet.deleteKey));
+      await tester.pumpAndSettle();
+      expect(find.text('DELETE THIS TO-DO?'), findsOneWidget);
+      await tester.tap(find.byKey(V3DeleteKind.todo.yesKey));
       await tester.pumpAndSettle();
       expect(find.text('Gas cylinder deleted'), findsOneWidget);
       expect(find.byKey(V3TodoPage.rowKey('todo_gas')), findsNothing);

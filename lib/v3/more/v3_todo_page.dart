@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
@@ -26,7 +27,6 @@ import 'todo_providers.dart';
 import 'v3_add_todo_sheet.dart';
 import 'v3_todo_archived_page.dart';
 import 'v3_todo_sheets.dart';
-
 
 /// Cove v3 **To-do** page (`V3.8c`; Figma `486:33064` General, `486:33108`
 /// Goa packing, `486:36075` day one). It replaces the v2 Lists screen when
@@ -144,8 +144,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
   String get _viewerId => ref.read(v3TodoViewerIdProvider);
 
   void _toast(String message, {FutureOr<void> Function()? onUndo}) {
-    final host =
-        V3ToastHost.maybeOf(context) ?? _localToastHost.currentState;
+    final host = V3ToastHost.maybeOf(context) ?? _localToastHost.currentState;
     host?.show(
       CoveToastEntry(
         message: message,
@@ -178,7 +177,10 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
     if (action == null || !mounted) return;
     switch (action) {
       case V3TodoListAction.rename:
-        final name = await V3TodoListNameSheet.show(context, initial: list.name);
+        final name = await V3TodoListNameSheet.show(
+          context,
+          initial: list.name,
+        );
         if (name == null || !mounted) return;
         await _lists.renameList(listId: list.id, newName: name);
         _toast('Saved');
@@ -186,7 +188,8 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
         await _lists.setListArchived(listId: list.id, archived: true);
         _toast(
           '${list.name} archived',
-          onUndo: () => _lists.setListArchived(listId: list.id, archived: false),
+          onUndo: () =>
+              _lists.setListArchived(listId: list.id, archived: false),
         );
       case V3TodoListAction.delete:
         final ok = await V3TodoDeleteListSheet.show(
@@ -249,10 +252,14 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
     setState(() => _pendingItemOrder[view.list.id] = ids);
     // Open items take 0..n-1; done ones keep theirs (they sort by when).
     await _lists.setItemSortOrders(
-      changedSortOrders(ids, {for (final i in view.open) i.id: i.sortOrder ?? 0}),
+      changedSortOrders(ids, {
+        for (final i in view.open) i.id: i.sortOrder ?? 0,
+      }),
     );
   }
 
+  /// V3.14j: a to-do opens as an item sheet over this page: the view first,
+  /// the pencil makes the form, Delete at its end asks once with Undo.
   Future<void> _openItem(
     LocalListItem item,
     List<V3TodoListView> views,
@@ -260,45 +267,56 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
     String? partnerName,
   ) async {
     final mine = item.createdBy == _viewerId;
-    final edit = await V3TodoItemSheet.show(
+    await V3ItemSheet.show(
       context,
-      item: item,
-      lists: [for (final v in views) v.list],
-      viewerId: _viewerId,
-      partnerId: partnerId,
-      partnerName: partnerName,
-      addedBy: mine || partnerName == null ? 'you' : partnerName,
-      today: ref.homeNow(),
+      V3TodoItem.page(
+        item: item,
+        lists: [for (final v in views) v.list],
+        viewerId: _viewerId,
+        partnerId: partnerId,
+        partnerName: partnerName,
+        addedBy: mine || partnerName == null ? 'you' : partnerName,
+        today: ref.homeNow(),
+        onSave: (edit) => _saveItem(item, edit, views),
+        onDelete: () => _deleteItem(item),
+      ),
+      pageToastHost:
+          V3ToastHost.maybeOf(context) ?? _localToastHost.currentState,
     );
-    if (edit == null || !mounted) return;
+  }
 
-    if (edit.delete) {
-      final service = ref.read(pendingDeleteServiceProvider);
-      await service.scheduleDelete(
-        kind: PendingDeleteKind.listItem,
-        id: item.id,
-      );
-      if (!mounted) return;
-      _toast(
-        '${item.title} deleted',
-        onUndo: () =>
-            service.undoDelete(kind: PendingDeleteKind.listItem, id: item.id),
-      );
-      return;
-    }
+  Future<void> _deleteItem(LocalListItem item) async {
+    final service = ref.read(pendingDeleteServiceProvider);
+    await service.scheduleDelete(kind: PendingDeleteKind.listItem, id: item.id);
+    if (!mounted) return;
+    _toast(
+      '${item.title} deleted',
+      onUndo: () =>
+          service.undoDelete(kind: PendingDeleteKind.listItem, id: item.id),
+    );
+  }
 
+  /// Writes [edit]; returns the item as the view should now show it and the
+  /// toast's words.
+  Future<({LocalListItem item, String message})?> _saveItem(
+    LocalListItem item,
+    V3TodoItemEdit edit,
+    List<V3TodoListView> views,
+  ) async {
     final moved = edit.listId != item.listId;
     final oldDue = item.dueDate?.toLocal();
+    final owner = edit.ownerChanged ? edit.owner : item.owner;
     final changed =
         moved ||
         edit.title != item.title ||
         edit.notes != (item.notes ?? '') ||
-        edit.dueDate != (oldDue == null
-            ? null
-            : DateTime(oldDue.year, oldDue.month, oldDue.day)) ||
+        edit.dueDate !=
+            (oldDue == null
+                ? null
+                : DateTime(oldDue.year, oldDue.month, oldDue.day)) ||
         (edit.ownerChanged && edit.owner != item.owner) ||
         edit.estimateMinutes != item.estimateMinutes;
-    if (!changed) return;
+    if (!changed) return null;
 
     final target = views.where((v) => v.list.id == edit.listId).firstOrNull;
     await _lists.updateItem(
@@ -306,15 +324,29 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
       title: edit.title,
       notes: edit.notes,
       dueDate: edit.dueDate,
-      owner: edit.ownerChanged ? edit.owner : item.owner,
+      owner: owner,
       estimateMinutes: edit.estimateMinutes,
       listId: moved ? edit.listId : null,
       sortOrder: moved && target != null
-          ? nextSortOrder([...target.open, ...target.done].map((i) => i.sortOrder))
+          ? nextSortOrder(
+              [...target.open, ...target.done].map((i) => i.sortOrder),
+            )
           : null,
     );
-    if (!mounted) return;
-    _toast(moved && target != null ? 'Moved to ${target.list.name}' : 'Saved');
+    final updated = item.copyWith(
+      title: edit.title,
+      notes: Value(edit.notes.isEmpty ? null : edit.notes),
+      dueDate: Value(edit.dueDate),
+      owner: Value(owner),
+      estimateMinutes: Value(edit.estimateMinutes),
+      listId: edit.listId,
+    );
+    return (
+      item: updated,
+      message: moved && target != null
+          ? 'Moved to ${target.list.name}'
+          : 'Saved changes',
+    );
   }
 
   // ---- Navigation ----------------------------------------------------------
@@ -409,10 +441,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
               builder: (navContext) => V3Nav(
                 selected: V3NavPlace.more,
                 onSelect: (p) => _handleNavSelect(navContext, p),
-                onAdd: () => V3AddFlow.show(
-                  navContext,
-                  anchor: ref.homeNow(),
-                ),
+                onAdd: () => V3AddFlow.show(navContext, anchor: ref.homeNow()),
               ),
             ),
           )
@@ -682,37 +711,37 @@ class _V3TodoHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
-        title: 'To-do',
-        // To-do always opens from a tab (More), so it has the arrow (72).
-        onBack: () => Navigator.of(context).maybePop(),
-        backButtonKey: V3TodoPage.backKey,
-        subtitlePlain: countLine,
-        subtitleChild: countLine == null
-            ? null
-            : V3InlineMonoText(
-                key: V3TodoPage.countLineKey,
-                text: countLine!,
-                proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-                monoStyle: V3Text.monoSmall.copyWith(
-                  fontWeight: FontWeight.w400,
-                  color: V3Colors.graphite,
-                ),
-              ),
-        trailing: onPlus == null
-            ? null
-            : V3HeaderIconButton(
-                key: V3TodoPage.plusKey,
-                semanticLabel: 'Add a to-do',
-                foregroundColor: V3Colors.ink,
-                icon: V3Icons.of(
-                  V3IconKey.plus,
-                  size: V3Size.fabIcon,
-                  color: V3Colors.ink,
-                  excludeFromSemantics: true,
-                ),
-                onTap: onPlus,
-              ),
-      );
+    title: 'To-do',
+    // To-do always opens from a tab (More), so it has the arrow (72).
+    onBack: () => Navigator.of(context).maybePop(),
+    backButtonKey: V3TodoPage.backKey,
+    subtitlePlain: countLine,
+    subtitleChild: countLine == null
+        ? null
+        : V3InlineMonoText(
+            key: V3TodoPage.countLineKey,
+            text: countLine!,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.graphite,
+            ),
+          ),
+    trailing: onPlus == null
+        ? null
+        : V3HeaderIconButton(
+            key: V3TodoPage.plusKey,
+            semanticLabel: 'Add a to-do',
+            foregroundColor: V3Colors.ink,
+            icon: V3Icons.of(
+              V3IconKey.plus,
+              size: V3Size.fabIcon,
+              color: V3Colors.ink,
+              excludeFromSemantics: true,
+            ),
+            onTap: onPlus,
+          ),
+  );
 }
 
 /// List chips with open counts, then the dashed "+ New list" (`486:33116`).
@@ -823,9 +852,7 @@ class _V3TodoProgressBar extends StatelessWidget {
             children: [
               for (var i = 0; i < total; i++) ...[
                 if (i > 0) const SizedBox(width: V3Space.xs),
-                Expanded(
-                  child: _bit(i < done ? V3Colors.good : V3Colors.line),
-                ),
+                Expanded(child: _bit(i < done ? V3Colors.good : V3Colors.line)),
               ],
             ],
           );
@@ -895,11 +922,7 @@ class _V3TodoRowState extends State<_V3TodoRow> {
     final item = widget.item;
     final shownOn = widget.done != _leaving;
     final motion = V3Motion.resolve(context, V3Motion.chart);
-    final detail = [
-      item.title,
-      ?widget.subLine,
-      ?widget.ownerName,
-    ].join(', ');
+    final detail = [item.title, ?widget.subLine, ?widget.ownerName].join(', ');
 
     final visual = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -953,7 +976,10 @@ class _V3TodoRowState extends State<_V3TodoRow> {
       decoration: BoxDecoration(
         border: widget.showSeparator
             ? const Border(
-                bottom: BorderSide(color: V3Colors.line, width: V3Size.hairline),
+                bottom: BorderSide(
+                  color: V3Colors.line,
+                  width: V3Size.hairline,
+                ),
               )
             : null,
       ),
@@ -1100,7 +1126,8 @@ class _V3TodoDayOne extends StatelessWidget {
     topGap: V3Space.md,
     picture: V3Art.todo,
     headline: 'Nothing to do. Nice.',
-    line: 'Lists for groceries, packing or the house. Tick things off together.',
+    line:
+        'Lists for groceries, packing or the house. Tick things off together.',
     steps: [
       V3DayOneStep(
         key: V3TodoPage.dayOneStepKey(1),

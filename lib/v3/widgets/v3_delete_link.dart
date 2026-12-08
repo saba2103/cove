@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import 'v3_discard_guard.dart';
 import 'v3_icons.dart';
 
 /// The one "Delete this …" link on every Edit form (change 46, Figma
@@ -43,6 +44,14 @@ class V3DeleteLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
+    // V3.14j: Delete, Stop, Cancel and Close ask first; that tap is not an
+    // edit, so backing out of the confirm leaves the form untouched.
+    final VoidCallback? tap = onPressed == null
+        ? null
+        : () {
+            V3DiscardGuard.maybeOf(context)?.ignoreTap();
+            onPressed!();
+          };
     final shape = CoveShape.border(
       V3Radius.button,
       smoothing: V3Radius.smoothing,
@@ -79,7 +88,7 @@ class V3DeleteLink extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
-      onTap: onPressed,
+      onTap: tap,
       excludeSemantics: true,
       child: _dimWhenOff(
         enabled,
@@ -90,7 +99,7 @@ class V3DeleteLink extends StatelessWidget {
           child: InkWell(
             key: buttonKey,
             customBorder: shape,
-            onTap: onPressed,
+            onTap: tap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: double.infinity,

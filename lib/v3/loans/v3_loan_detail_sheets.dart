@@ -912,7 +912,7 @@ class V3LoanHowPaidSheet extends ConsumerStatefulWidget {
     required int dueDay,
     required String? lender,
   }) {
-    return V3Sheet.show<CommitmentMarkedHow>(
+    return V3Popup.show<CommitmentMarkedHow>(
       context: context,
       barrierLabel: 'Dismiss how paid picker',
       builder: (dialogContext) => V3LoanHowPaidSheet(
@@ -937,7 +937,7 @@ class V3LoanHowPaidSheet extends ConsumerStatefulWidget {
     V3ToastHostState? toastHost,
   }) {
     final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
-    return V3Sheet.show<({CommitmentMarkedHow markedHow, String? accountRef})>(
+    return V3Popup.show<({CommitmentMarkedHow markedHow, String? accountRef})>(
       context: context,
       barrierLabel: 'Dismiss how paid picker',
       builder: (dialogContext) => V3LoanHowPaidSheet(
@@ -990,10 +990,11 @@ class _V3LoanHowPaidSheetState extends ConsumerState<V3LoanHowPaidSheet> {
       linkedCard: linkedCard,
     );
 
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: V3LoanHowPaidSheet.sheetKey,
       title: 'How it’s paid',
-      onDismiss: widget.onCancel,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

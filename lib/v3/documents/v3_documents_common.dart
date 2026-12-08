@@ -297,7 +297,8 @@ class _V3DocumentsLockGateState extends ConsumerState<V3DocumentsLockGate> {
   }
 }
 
-/// A plain list of choices in a sheet (V3.2c pattern). Returns the index.
+/// A plain list of choices in a pop-up (V3.2c pattern; a pop-up since
+/// V3.14j). Returns the index.
 // NO-FRAME: the pickers behind the paper's Details rows and the folder chips.
 class V3PaperChoiceSheet extends StatelessWidget {
   static ValueKey<String> optionKey(int i) => ValueKey('v3_paper_choice_$i');
@@ -318,16 +319,16 @@ class V3PaperChoiceSheet extends StatelessWidget {
     required List<String> options,
     int? selected,
   }) =>
-      V3Sheet.show<int>(
+      V3Popup.show<int>(
         context: context,
         barrierLabel: 'Close',
         builder: (_) => V3PaperChoiceSheet(title: title, options: options, selected: selected),
       );
 
   @override
-  Widget build(BuildContext context) => V3Sheet(
+  // NO-FRAME (V3.14j): moved from a sheet to a pop-up (change 59).
+  Widget build(BuildContext context) => V3Popup(
         title: title,
-        onDismiss: () => Navigator.of(context).pop(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,

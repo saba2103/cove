@@ -81,6 +81,10 @@ class V3DiscardGuardState extends State<V3DiscardGuard> {
   /// Marks the form changed (a value picked in a pop-up over the form).
   void markChanged() => _tapped = true;
 
+  /// The tap being handled is not an edit (a Delete or Stop link that asks
+  /// first): it does not mark the form changed.
+  void ignoreTap() => _pendingTap = false;
+
   void _onDown(PointerDownEvent e) => _downs[e.pointer] = e.position;
 
   void _onUp(PointerUpEvent e) {

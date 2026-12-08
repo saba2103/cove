@@ -8,7 +8,7 @@ import '../spends/spend_maths.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_button.dart';
-import '../widgets/v3_sheet.dart';
+import '../widgets/v3_popup.dart';
 import 'v3_inline_mono_text.dart';
 
 /// Choice returned by [V3SameSpendSheet.show].
@@ -54,7 +54,7 @@ class V3SameSpendSheet extends StatelessWidget {
     required V3HomeHeaderData header,
     Duration? timeZoneOffset,
   }) {
-    return V3Sheet.show<V3SameSpendDecision>(
+    return V3Popup.show<V3SameSpendDecision>(
       context: context,
       barrierLabel: 'Don’t add',
       builder: (dialogContext) => V3SameSpendSheet(
@@ -109,10 +109,11 @@ class V3SameSpendSheet extends StatelessWidget {
       onPressed: onDontAdd,
     );
 
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: sheetKey,
       capsLabel: 'ADDED ALREADY?',
-      onDismiss: onDontAdd,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

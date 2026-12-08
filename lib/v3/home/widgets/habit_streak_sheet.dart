@@ -36,11 +36,11 @@ class V3HabitStreakSheet extends StatelessWidget {
     required String? selectedHabitId,
     required ValueChanged<String> onSelectHabit,
   }) {
-    return V3Sheet.show<String>(
+    // V3.14j (change 59): a small choice is a pop-up, not a sheet.
+    return V3Popup.show<String>(
       context: context,
-      builder: (sheetContext) => V3Sheet(
+      builder: (sheetContext) => V3Popup(
         capsLabel: 'SHOW THE STREAK FOR',
-        onDismiss: () => Navigator.of(sheetContext).pop(),
         child: V3HabitStreakSheet(
           key: sheetKey,
           habits: habits,

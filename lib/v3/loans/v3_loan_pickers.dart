@@ -184,7 +184,7 @@ class V3LoanFirstEmiPickerSheet extends StatefulWidget {
     bool lastDay = false,
     required DateTime today,
   }) {
-    return V3Sheet.show<String>(
+    return V3Popup.show<String>(
       context: context,
       barrierLabel: 'Dismiss First EMI picker',
       builder: (dialogContext) => V3LoanFirstEmiPickerSheet(
@@ -248,10 +248,11 @@ class _V3LoanFirstEmiPickerSheetState extends State<V3LoanFirstEmiPickerSheet> {
       smoothing: V3Radius.smoothing,
     );
 
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: V3LoanFirstEmiPickerSheet.sheetKey,
       title: 'First EMI',
-      onDismiss: widget.onCancel,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -39,7 +39,18 @@ class V3Popup extends StatelessWidget {
   /// The dialog's name for a screen reader (the question).
   final String? semanticLabel;
 
-  const V3Popup({super.key, required this.child, this.semanticLabel});
+  /// V3.14j: the caps line and the title a small choice carried as a
+  /// sheet, drawn the same way at the top of the card.
+  final String? capsLabel;
+  final String? title;
+
+  const V3Popup({
+    super.key,
+    required this.child,
+    this.semanticLabel,
+    this.capsLabel,
+    this.title,
+  });
 
   /// Shows [builder]'s widget (usually a [V3Popup]) as a centred pop-up over
   /// [V3Colors.scrim]. A tap on the dim and Android back both pop with `null`,
@@ -58,6 +69,34 @@ class V3Popup extends StatelessWidget {
         label: barrierLabel,
         reduceMotion: MediaQuery.disableAnimationsOf(context),
       ),
+    );
+  }
+
+  Widget _content() {
+    if (capsLabel == null && title == null) return child;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (capsLabel != null) ...[
+          Text(
+            capsLabel!.toUpperCase(),
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.sm),
+        ],
+        if (title != null) ...[
+          Semantics(
+            header: true,
+            child: Text(
+              title!,
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.md),
+        ],
+        child,
+      ],
     );
   }
 
@@ -81,7 +120,7 @@ class V3Popup extends StatelessWidget {
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
           padding: padding,
-          child: SizedBox(width: double.infinity, child: child),
+          child: SizedBox(width: double.infinity, child: _content()),
         ),
       ),
     );
@@ -92,7 +131,7 @@ class V3Popup extends StatelessWidget {
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
-      label: semanticLabel,
+      label: semanticLabel ?? title ?? capsLabel,
       child: card,
     );
   }

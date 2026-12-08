@@ -70,9 +70,9 @@ const Map<String, String> _allow = {
   'lib/v3/more/profile/v3_profile_sheets.dart::_delete::wipe':
       'Runs from the Delete everything pop-up\'s own Yes, after DELETE is '
           'typed.',
-  'lib/v3/more/v3_todo_page.dart::_openItem::scheduleDelete':
-      'Delete this to-do: toast with Undo; not in change 49 or PROPOSED 2 '
-          '(flagged in V3.14b\'s report).',
+  'lib/v3/more/v3_todo_page.dart::_deleteItem::scheduleDelete':
+      'Runs after the item sheet\'s "Delete this to-do?" (V3DeleteConfirm in '
+          'v3_todo_sheets.dart, V3.14j), then a toast with Undo.',
   'lib/v3/more/mood/v3_mood_page.dart::_addPhoto::dbDelete':
       'A new photo replaces the old one while editing a mood day.',
   'lib/v3/more/mood/v3_mood_page.dart::_addVoice::dbDelete':

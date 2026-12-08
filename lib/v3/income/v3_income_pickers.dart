@@ -1293,7 +1293,7 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
     DateTime? earliestAllowedDate,
     List<V3IncomeDateShortcut> shortcuts = const <V3IncomeDateShortcut>[],
   }) {
-    return V3Sheet.show<DateTime>(
+    return V3Popup.show<DateTime>(
       context: context,
       barrierLabel: 'Dismiss date picker',
       builder: (dialogContext) => V3IncomeDatePickerSheet(
@@ -1477,10 +1477,11 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
       smoothing: V3Radius.smoothing,
     );
 
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: V3IncomeDatePickerSheet.sheetKey,
       title: widget.title,
-      onDismiss: widget.onCancel,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -51,7 +51,7 @@ class V3PickADaySheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required AddPlanSlot initial,
     required AddPlanWho who,
-  }) => V3Sheet.show<AddPlanSlot>(
+  }) => V3Popup.show<AddPlanSlot>(
     context: context,
     barrierLabel: 'Close Pick a day',
     builder: (_) => V3PickADaySheet(initial: initial, who: who),
@@ -138,9 +138,10 @@ class _V3PickADaySheetState extends ConsumerState<V3PickADaySheet> {
     final canGoBack = _month.isAfter(DateTime.utc(today.year, today.month));
 
     final meta = V3Text.secondary.copyWith(color: V3Colors.burnt);
-    return V3Sheet(
+    // NO-FRAME (V3.14j): a picker moved from a sheet to a pop-up (change
+    // 59); no frame draws this one as a pop-up.
+    return V3Popup(
       key: V3PickADaySheet.sheetKey,
-      onDismiss: () => Navigator.of(context).pop(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

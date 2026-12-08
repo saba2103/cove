@@ -7,6 +7,22 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.5] — in progress (Phase 14)
 
 ### Added
+- **Phase 14 (`V3.14j`): hardening (`Dec 8, 2026`)**:
+  - *Outcome*:
+    - A to-do opens as an item sheet like every other item. The view is read only; the pencil turns it into Edit to-do, with Delete at the end. Delete asks once ("Delete this to-do?") and offers Undo.
+    - The last small choices that still slid up from the bottom are now centred pop-ups: How it's paid, the saving, income and spend date pickers, First EMI, Pick a day, the paper choice, Added already?, Show the streak for, and the Edit Home widget menu.
+    - Fixed: tapping Delete or Stop and then Keep it no longer makes Cancel ask "Discard this?".
+    - No schema change: a v22 phone keeps every row. Every figure on Home, Money, Spends, Bills, Loans, Savings, Accounts, Time and Documents is the same as alpha.4. Deleting and undoing a category, a bill, a plan or a goal puts everything back on both phones.
+  - *Under the Hood*:
+    - `V3TodoItem` and `V3TodoView` in `v3_todo_sheets.dart`. `V3DeleteKind.todo`. `V3Popup` gains `capsLabel` and `title`. `V3DiscardGuard.ignoreTap()` is called by `V3DeleteLink`.
+    - Tests:
+      - `test/v3/v3_phase14_hardening_test.dart`: the item-sheet sweep over 13 kinds, plus a guard that no confirm, picker or small choice is a bottom sheet (allow list with reasons).
+      - `test/v3/v3_phase14_release_data_test.dart`: schema 22, figures against `test/v3/fixtures/phase14_figures_alpha4.json`, and delete and Undo on two phones.
+      - `test/v3/v3_phase14_privacy_tone_test.dart`: banned words, the wording list and no new logging.
+      - `test/performance/v3_phase14_perf_test.dart`: desktop frame times.
+      - New a11y and text-scale surfaces in `test/a11y/v3_phase14_a11y_surfaces.dart`.
+    - Decisions: [`V3_DECISIONS.md`](./V3_DECISIONS.md) (V3.14j).
+
 - **Phase 14 (`V3.14i`): pickers for Who, Who puts in, Which fund, Goal, Pause, Move a plan, Add to what's there? and Pays from (`Dec 8, 2026`)**:
   - *Outcome*:
     - **Who** and **Who puts in** are face tiles (You, partner, Both). One tap picks. Who puts in shows each share, e.g. "₹7,500 each".

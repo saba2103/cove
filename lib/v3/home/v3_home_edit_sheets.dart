@@ -50,12 +50,13 @@ class V3EditWidgetActionsSheet extends StatelessWidget {
     required VoidCallback onMoveLater,
     required VoidCallback onRemove,
   }) {
-    return V3Sheet.show<void>(
+    // V3.14j (change 59): a small choice is a pop-up.
+    // NO-FRAME (V3.14j): no frame draws Edit Home's widget menu as a pop-up.
+    return V3Popup.show<void>(
       context: context,
-      builder: (sheetContext) => V3Sheet(
+      builder: (sheetContext) => V3Popup(
         capsLabel: 'EDIT HOME',
         title: widgetTitle,
-        onDismiss: () => Navigator.of(sheetContext).pop(),
         child: V3EditWidgetActionsSheet(
           key: sheetKey,
           widgetTitle: widgetTitle,

@@ -14,7 +14,10 @@ enum V3DeleteKind {
   habit('habit', 'Habits'),
   card('card', 'Cove'),
   account('account', 'Cove'),
-  routine('routine', 'Routines');
+  routine('routine', 'Routines'),
+
+  /// V3.14j: a to-do (its Delete had no confirm).
+  todo('to-do', 'To-do');
 
   /// The noun in "Delete this loan?".
   final String noun;
@@ -44,7 +47,7 @@ enum V3DeleteKind {
 /// question, the thing's name, one line, a burnt **Delete** and a white
 /// **Keep it**).
 // NO-FRAME: Delete this … (loan, goal, saving, income, bill, subscription,
-// habit, card, account, routine), PROPOSED 2 of Phase 14. Line from today's
+// habit, card, account, routine, to-do), PROPOSED 2 of Phase 14. Line from today's
 // "Removes X from Y." wording.
 class V3DeleteConfirm extends StatelessWidget {
   final V3DeleteKind kind;
