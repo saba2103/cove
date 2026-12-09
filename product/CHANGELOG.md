@@ -26,6 +26,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - New tokens in `design/tokens.v3.json`: `calEvent` (Urbanist 600 14/18), `calHabit` (Urbanist 500 14/18), `monoMonthDate` (mono 16/20), `monoWeekDate` (mono 17/22) and space `weekStripInset` (7). `V3Text` exposes them; `cardTitle` and `monoDate` are unchanged for the rest of the app.
     - `calendar_timeline.dart` (plan card, habit row and their fit heights), `calendar_agenda.dart` (plan and birthday rows), `v3_calendar_month_page.dart` (cell date), `v3_calendar_day_page.dart` (strip date, inset and strip height).
     - Tests: `test/v3/time/v3_calendar_type_sizes_test.dart` reads each size from the rendered paragraph (plan, habit, routine, birthday, month date, week-strip date and letter, and 200 percent). Goldens: `v3_calendar_sizes_{day,week,month}` at 393 and 320, Day and Month at 200 percent; changed calendar goldens re-recorded.
+- **Phase 17 (`V3.17c`): the Day view on a later and a past day (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **A later day has no now.** No Now line and no strip; a **FREE TOGETHER** card (FREE in one person's view) under the week strip with the day's longest free window ("7 to 10 PM · 3 h") and, with nothing planned for both of you, "Nothing planned for both of you yet. Add a plan to keep it."
+    - **A past day says how it went.** A **HOW IT WENT** card: the big figure done of what was due (plans, habits, routines for the people in the view), the counts by kind and the one that slipped by name. Never red, never a percentage. Past plans are grey.
+    - Today is unchanged. Each card reads as one sentence to a screen reader.
+  - *Under the Hood*:
+    - `calendar_day_data.dart`: `V3DayWent` (counts, `line`, `sentence`), `V3CalendarDayData.went` and `isLater`, `V3CalendarFree.longest`, `laterLine` and `sharedPlanOnDay`, `formatHoursSpaced`. `V3CalendarTimeline.greyPlans`.
+    - `v3_calendar_day_page.dart`: `_LaterDayCard`, `_HowItWentCard` on a shared `_DayCard`; `_FreeSection` now shows on today only.
+    - Tests: `test/v3/time/v3_day_later_past_test.dart` (all done, one, two and three slipped, nothing due, the three views, a later day with and without a shared plan, no Now line off today, today unchanged, moving days, 200 percent on 320 x 568) with `day_went_harness.dart`. Goldens: `v3_day_later_together`, `v3_day_past_together`, `v3_day_past_ancy` at 393 and 320.
 
 ## [3.1.0-alpha.7] — 2026-12-09
 

@@ -495,6 +495,10 @@ class V3CalendarFree {
   final int? nowIndex;
   final List<V3FreeStripMark> marks;
 
+  /// A plan for both of you on the day (a later day's FREE TOGETHER card
+  /// says "Nothing planned for both of you yet" without one).
+  final bool sharedPlanOnDay;
+
   const V3CalendarFree({
     required this.isPast,
     this.pastLine,
@@ -504,7 +508,23 @@ class V3CalendarFree {
     this.slots = const [],
     this.nowIndex,
     this.marks = const [],
+    this.sharedPlanOnDay = false,
   });
+
+  /// The longest free window, the one a later day's card names.
+  FreeWindow? get longest {
+    final ws = day?.windows ?? const <FreeWindow>[];
+    if (ws.isEmpty) return null;
+    return ws.reduce((a, b) => b.lengthMinutes > a.lengthMinutes ? b : a);
+  }
+
+  /// `7 to 10 PM · 3 h` (entry 54, a later day); null with no free window.
+  String? get laterLine {
+    final w = longest;
+    if (w == null) return null;
+    return '${formatClockRange(w.displayStartMinutes, w.rawEndMinutes)}'
+        ' · ${formatHoursSpaced(w.rawEndMinutes - w.displayStartMinutes)}';
+  }
 
   int get totalMinutes => day?.totalMinutes ?? 0;
   int get gaps => day?.windows.length ?? 0;
@@ -535,6 +555,109 @@ class V3CalendarFree {
   }
 }
 
+/// `3 h`, `2 h 30 min`, `45 min` (entry 54's "7 to 10 PM · 3 h").
+String formatHoursSpaced(int minutes) {
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (h == 0) return '$m min';
+  return m == 0 ? '$h h' : '$h h $m min';
+}
+
+const List<String> _countWords = <String>[
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+];
+
+/// HOW IT WENT on a past day (entry 54): what was due and what got done,
+/// for the people in the view. Never a score or a percentage.
+@immutable
+class V3DayWent {
+  final int plans;
+  final int plansDone;
+  final int habits;
+  final int habitsDone;
+  final int routines;
+  final int routinesDone;
+
+  /// Names of what did not get done, in the order the day had them.
+  final List<String> slipped;
+
+  const V3DayWent({
+    this.plans = 0,
+    this.plansDone = 0,
+    this.habits = 0,
+    this.habitsDone = 0,
+    this.routines = 0,
+    this.routinesDone = 0,
+    this.slipped = const <String>[],
+  });
+
+  int get done => plansDone + habitsDone + routinesDone;
+  int get total => plans + habits + routines;
+  bool get isEmpty => total == 0;
+
+  /// `of 7 done`.
+  String get ofLine => 'of $total done';
+
+  /// `Habits 3 of 4 · routines 3 of 3. Gym was the one that slipped.`
+  String get line {
+    final parts = <String>[
+      if (plans > 0) 'plans $plansDone of $plans',
+      if (habits > 0) 'habits $habitsDone of $habits',
+      if (routines > 0) 'routines $routinesDone of $routines',
+    ];
+    final counts = parts.join(' · ');
+    final head = counts.isEmpty
+        ? ''
+        : '${counts[0].toUpperCase()}${counts.substring(1)}. ';
+    final String tail;
+    if (slipped.isEmpty) {
+      // NO-FRAME (PROPOSED): nothing slipped.
+      tail = 'All of it done.';
+    } else if (slipped.length == 1) {
+      tail = '${slipped.single} was the one that slipped.';
+    } else {
+      // NO-FRAME (PROPOSED): two or more slipped.
+      final n = slipped.length;
+      tail =
+          '${n - 2 < _countWords.length ? _countWords[n - 2] : '$n'} slipped.';
+    }
+    return '$head$tail';
+  }
+
+  /// The card as one sentence for a screen reader.
+  String get sentence => 'How it went: $done $ofLine. $line';
+
+  @override
+  bool operator ==(Object other) =>
+      other is V3DayWent &&
+      other.plans == plans &&
+      other.plansDone == plansDone &&
+      other.habits == habits &&
+      other.habitsDone == habitsDone &&
+      other.routines == routines &&
+      other.routinesDone == routinesDone &&
+      other.slipped.join('\u0000') == slipped.join('\u0000');
+
+  @override
+  int get hashCode => Object.hash(
+    plans,
+    plansDone,
+    habits,
+    habitsDone,
+    routines,
+    routinesDone,
+    Object.hashAll(slipped),
+  );
+}
+
 /// Everything the Day page shows for one day.
 @immutable
 class V3CalendarDayData {
@@ -562,6 +685,9 @@ class V3CalendarDayData {
   final bool dayHasAnything;
   final List<GapMatch> gaps;
 
+  /// HOW IT WENT on a past day; null on today and later days.
+  final V3DayWent? went;
+
   const V3CalendarDayData({
     required this.day,
     required this.today,
@@ -577,9 +703,13 @@ class V3CalendarDayData {
     required this.items,
     required this.dayHasAnything,
     required this.gaps,
+    this.went,
   });
 
   bool get isToday => day == today;
+
+  /// A day after today: no Now line, a FREE TOGETHER card (entry 54).
+  bool get isLater => day.isAfter(today);
 
   /// Day habits not yet kept (the prototype's count: a week habit is never
   /// "left" on one day).
@@ -933,6 +1063,56 @@ V3CalendarDayData computeCalendarDay({
       slots: slots,
       nowIndex: d == today && slots.isNotEmpty ? 0 : null,
       marks: marks,
+      sharedPlanOnDay: onDay.any(
+        (o) =>
+            o.isPlan &&
+            !o.isBigDay &&
+            timeOwnerOf(o.owner, people) == V3TimeOwner.both,
+      ),
+    );
+  }
+
+  // --- How it went (a past day, entry 54) -----------------------------------
+  V3DayWent? went;
+  if (d.isBefore(today)) {
+    final planIds = {
+      for (final o in onDay)
+        if (o.isPlan && !o.isBigDay) o.sourceId,
+    };
+    final dayKey = isoDate(d);
+    final ticked = {
+      for (final t in inputs.sources.ticks)
+        if (t.date == dayKey) t.routineEventId,
+    };
+    final routineOcc = onDay.where((o) => o.isRoutine && o.day == d).toList()
+      ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
+    // A week habit is never due on one day (the habitsLeftToday rule).
+    final dayHabits = habitsToday.where((h) => h.target == null).toList();
+    final slipped = <({int minute, String name})>[
+      for (final h in dayHabits)
+        if (!h.keptOnDay)
+          (
+            minute:
+                habitItems
+                    .where((i) => i.id == h.habitId)
+                    .firstOrNull
+                    ?.startMinute ??
+                kMinutesPerDay,
+            name: h.name,
+          ),
+      for (final o in routineOcc)
+        if (!ticked.contains(o.sourceId))
+          (minute: o.startMinute, name: o.title),
+    ]..sort((a, b) => a.minute.compareTo(b.minute));
+    went = V3DayWent(
+      // A plan on a day gone by happened: plans have no done mark.
+      plans: planIds.length,
+      plansDone: planIds.length,
+      habits: dayHabits.length,
+      habitsDone: dayHabits.where((h) => h.keptOnDay).length,
+      routines: routineOcc.length,
+      routinesDone: routineOcc.where((o) => ticked.contains(o.sourceId)).length,
+      slipped: [for (final x in slipped) x.name],
     );
   }
 
@@ -990,6 +1170,7 @@ V3CalendarDayData computeCalendarDay({
     items: visible,
     dayHasAnything: timed.isNotEmpty,
     gaps: gaps,
+    went: went,
   );
 }
 

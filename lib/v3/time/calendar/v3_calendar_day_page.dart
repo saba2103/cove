@@ -66,6 +66,12 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
     'v3_calendar_spent',
   );
   static const ValueKey<String> freeKey = ValueKey<String>('v3_calendar_free');
+  static const ValueKey<String> laterCardKey = ValueKey<String>(
+    'v3_calendar_later_card',
+  );
+  static const ValueKey<String> wentCardKey = ValueKey<String>(
+    'v3_calendar_went_card',
+  );
   static const ValueKey<String> freeStripKey = ValueKey<String>(
     'v3_calendar_free_strip',
   );
@@ -522,18 +528,22 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // A later or past day's card sits under the week strip (692:41536,
+        // 692:41599); today keeps All day above Rest of today.
+        if (!data.isToday) ?_dayCard(data),
         if (allDay.hasRows) _sorted(3, allDay),
-        _sorted(
-          4,
-          _FreeSection(
-            key: V3CalendarDayPage.freeKey,
-            data: data,
-            partner: data.who == V3CalendarWho.viewer
-                ? header.partner
-                : header.viewer,
-            onFill: data.gaps.isEmpty ? null : _scrollToGaps,
+        if (data.isToday)
+          _sorted(
+            4,
+            _FreeSection(
+              key: V3CalendarDayPage.freeKey,
+              data: data,
+              partner: data.who == V3CalendarWho.viewer
+                  ? header.partner
+                  : header.viewer,
+              onFill: data.gaps.isEmpty ? null : _scrollToGaps,
+            ),
           ),
-        ),
         _sorted(
           5,
           _Schedule(
@@ -571,6 +581,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
               startHour: startHour,
               endHour: _endHour(items),
               nowMinute: data.isToday ? data.nowMinute : null,
+              greyPlans: data.isPast,
               viewer: header.viewer,
               partner: header.partner,
               partnerName: people.partnerName,
@@ -605,6 +616,23 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
             ),
           ),
       ],
+    );
+  }
+
+  /// FREE TOGETHER on a later day, HOW IT WENT on a past day (entry 54);
+  /// null when a past day had nothing due.
+  Widget? _dayCard(V3CalendarDayData data) {
+    if (data.isLater) {
+      return _sorted(
+        2.8,
+        _LaterDayCard(key: V3CalendarDayPage.laterCardKey, data: data),
+      );
+    }
+    final went = data.went;
+    if (went == null || went.isEmpty) return null;
+    return _sorted(
+      2.8,
+      _HowItWentCard(key: V3CalendarDayPage.wentCardKey, went: went),
     );
   }
 
@@ -1205,6 +1233,150 @@ class _FreeSection extends StatelessWidget {
           ...children,
         ],
       ),
+    );
+  }
+}
+
+// =============================================================================
+// A later day, a past day (entry 54, 692:41579, 692:41642)
+// =============================================================================
+
+/// The white card under the week strip on a day that is not today.
+class _DayCard extends StatelessWidget {
+  final String label;
+  final Color labelColor;
+  final String sentence;
+  final List<Widget> children;
+
+  const _DayCard({
+    required this.label,
+    required this.labelColor,
+    required this.sentence,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: V3Space.md),
+    child: Semantics(
+      container: true,
+      label: sentence,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(V3Space.md),
+        decoration: CoveShape.decoration(
+          V3Radius.card,
+          color: V3Colors.paper,
+          smoothing: V3Radius.smoothing,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: V3Text.widgetCaps.copyWith(color: labelColor),
+            ),
+            const SizedBox(height: V3Space.xs),
+            ...children,
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// FREE TOGETHER on a later day: the longest free window (692:41579).
+class _LaterDayCard extends StatelessWidget {
+  final V3CalendarDayData data;
+
+  const _LaterDayCard({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final free = data.free;
+    final together = data.who == V3CalendarWho.together;
+    final secondary = V3Text.secondary.copyWith(color: V3Colors.graphite);
+    final window = free.laterLine;
+    // NO-FRAME (PROPOSED): a later day with no free window.
+    final title =
+        window ?? (together ? 'No free time together.' : 'No free time.');
+    final meta = together && !free.sharedPlanOnDay
+        ? 'Nothing planned for both of you yet. Add a plan to keep it.'
+        : null;
+    final label = together ? 'Free together' : 'Free';
+    final w = free.longest;
+    final spoken = w == null
+        ? title
+        : '${formatClockRange(w.displayStartMinutes, w.rawEndMinutes)}, '
+              '${formatDuration(w.rawEndMinutes - w.displayStartMinutes)}.';
+    return _DayCard(
+      label: label,
+      labelColor: V3Colors.goodText,
+      sentence: ['$label: $spoken', ?meta, ?free.otherLine].join(' '),
+      children: [
+        V3InlineMonoText(
+          text: title,
+          proseStyle: V3Text.planTitle.copyWith(
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
+            color: V3Colors.ink,
+          ),
+        ),
+        if (meta != null) ...[
+          const SizedBox(height: V3Space.xs),
+          Text(meta, style: secondary),
+        ],
+        if (free.otherLine != null) ...[
+          const SizedBox(height: V3Space.xs),
+          V3InlineMonoText(
+            key: V3CalendarDayPage.otherFreeKey,
+            text: free.otherLine!,
+            proseStyle: secondary,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// HOW IT WENT on a past day (692:41642). Never red, never a percentage.
+class _HowItWentCard extends StatelessWidget {
+  final V3DayWent went;
+
+  const _HowItWentCard({super.key, required this.went});
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = V3Text.secondary.copyWith(color: V3Colors.graphite);
+    return _DayCard(
+      label: 'How it went',
+      labelColor: V3Colors.graphite,
+      sentence: went.sentence,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: V3Space.sm,
+          children: [
+            Text(
+              '${went.done}',
+              style: V3Text.monoStand.copyWith(
+                fontWeight: FontWeight.w500,
+                color: V3Colors.ink,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: V3Space.xs),
+              child: V3InlineMonoText(
+                text: went.ofLine,
+                proseStyle: V3Text.secondary.copyWith(color: V3Colors.ink),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: V3Space.xs),
+        V3InlineMonoText(text: went.line, proseStyle: secondary),
+      ],
     );
   }
 }

@@ -187,6 +187,10 @@ class V3CalendarTimeline extends StatelessWidget {
 
   /// Wall minute now; null away from today.
   final int? nowMinute;
+
+  /// A past day: plans in the grey card with a graphite title (entry 54,
+  /// PROPOSED rule 4).
+  final bool greyPlans;
   final V3AvatarPerson viewer;
   final V3AvatarPerson? partner;
   final String? partnerName;
@@ -201,6 +205,7 @@ class V3CalendarTimeline extends StatelessWidget {
     required this.startHour,
     required this.endHour,
     required this.nowMinute,
+    this.greyPlans = false,
     required this.viewer,
     required this.partner,
     required this.partnerName,
@@ -308,8 +313,7 @@ class V3CalendarTimeline extends StatelessWidget {
             V3Size.avatarTiny -
             (roomy ? avatars : 0) -
             1;
-        return _textHeight(i.title, V3Text.calHabit, scaler, text) +
-            V3Space.xs;
+        return _textHeight(i.title, V3Text.calHabit, scaler, text) + V3Space.xs;
     }
   }
 
@@ -425,6 +429,7 @@ class V3CalendarTimeline extends StatelessWidget {
                           return switch (p.item.kind) {
                             V3ScheduleKind.plan => _PlanCard(
                               item: p.item,
+                              grey: greyPlans,
                               clash: clashIds.contains(p.item.id),
                               people: roomy ? _people(p.item.owner) : null,
                               tall:
@@ -503,8 +508,12 @@ class _PlanCard extends StatelessWidget {
   final List<V3AvatarPerson>? people;
   final bool tall;
 
+  /// A plan on a day gone by.
+  final bool grey;
+
   const _PlanCard({
     required this.item,
+    this.grey = false,
     this.clash = false,
     required this.people,
     required this.tall,
@@ -512,7 +521,7 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final both = item.owner == V3TimeOwner.both;
+    final both = item.owner == V3TimeOwner.both && !grey;
     return Container(
       decoration: CoveShape.decoration(
         V3Radius.event,

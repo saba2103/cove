@@ -500,4 +500,13 @@ const _wording = <String>{
   'A free day for both of you. Add a plan to keep it that way, or not.',
   'Habits today',
   'TRACKER',
+  // V3.17c: a later day and a past day (change log 54, 692:41579,
+  // 692:41642); PROPOSED / NO-FRAME words flagged in the V3.17c report.
+  'How it went',
+  'How it went:',
+  'was the one that slipped.',
+  'All of it done.',
+  'Nothing planned for both of you yet. Add a plan to keep it.',
+  'No free time together.',
+  'No free time.',
 };

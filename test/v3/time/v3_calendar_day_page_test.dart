@@ -366,8 +366,10 @@ void main() {
       tester,
     ) async {
       await _pump(tester, day: DateTime(2026, 10, 20));
-      expect(find.text('TUESDAY'), findsOneWidget);
-      expect(_text('3 plans, 1 habit done'), findsWidgets);
+      // V3.17c: HOW IT WENT in place of the weekday section.
+      expect(find.text('TUESDAY'), findsNothing);
+      expect(find.byKey(V3CalendarDayPage.wentCardKey), findsOneWidget);
+      expect(find.text('HOW IT WENT'), findsOneWidget);
       expect(find.byKey(V3CalendarDayPage.freeStripKey), findsNothing);
       expect(find.text('Fill the gaps'), findsNothing);
     });
