@@ -256,6 +256,7 @@ Future<String?> openHowDoYouGetPaid(
 }) async {
   final picked = await V3Popup.show<V3HowPaid>(
     context: context,
+    // PROPOSED (V3.16j): screen-reader words, no frame.
     barrierLabel: 'Close How do you get paid',
     builder: (_) => const V3HowDoYouGetPaidPopup(),
   );

@@ -394,6 +394,7 @@ class V3GiveItAJobSheet extends ConsumerStatefulWidget {
     final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
     await V3Sheet.show<void>(
       context: context,
+      // PROPOSED (V3.16j): screen-reader words, no frame.
       barrierLabel: 'Close Plan it',
       builder: (dialogContext) => V3GiveItAJobSheet(
         monthOverride: month,

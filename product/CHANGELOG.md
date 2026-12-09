@@ -140,6 +140,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Tests: `test/v3/v3_16f_income_test.dart` (Expected on picks, Unplanned maths, expected not counted until its date or Got it, the skipped month and clearing it on SQLite, the card, Money without it, on the way, Skipped in October and Undo, Saba's view, the pop-up both ways, the view's Skip and Got it, Over by with Skip a SIP and Trim the budget, no goals, 200% on 320 x 568). Updated income page, phase 3, Plan it, money page and income sheets tests for the new words.
     - Goldens: `v3_16f_{income,income_over,income_on_the_way,income_skipped,add_income_expected,how_paid,plan_over}` at 393 and 320; Income and Plan it goldens re-recorded for the new card and words.
 
+- **Phase 16 (`V3.16j`): Phase 16 hardening (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Add a spend stays quick with a long history:** Cove's category guess no longer reads every past spend on each key; it looks the name up in an index built once per spends snapshot (4.56 ms to 5 µs a key with 5,000 spends). The guess itself is unchanged.
+    - Nothing else changes on screen.
+  - *Under the Hood*:
+    - `V3SpendNameIndex` and `guessV3SpendCategoryFromIndex` in `spend_category_guess.dart`, built by `v3SpendNameIndexProvider` in `v3_spend_category_tiles.dart` and read by step 1. Old guess function kept with its signature. Tests: `test/v3/v3_16j_spend_name_index_test.dart` (one build per snapshot, same answers as the old scan).
+    - Skip end to end (`v3_phase16_skip_e2e_test.dart`): a bill, a subscription, an EMI, a savings put-in and a salary, skipped this month and a past month, on two phones; every figure moves only as the rule says and Undo puts it back exactly; the item comes back on its next due date.
+    - View sweep (`v3_phase16_view_sweep_test.dart`): Saba + Ancy = Together for Bills left, Loans left to pay, Income and the Skipped lists; the loan-free date is each person's own. Unplanned follows the V3.15d rule (the shared spend budget counts whole in each view), so it does not add up literally.
+    - Mine / hers (`v3_phase16_mine_hers_test.dart`): bills, loans, savings, income and stopped accounts saved by each person read right on both phones.
+    - Tone and privacy (`v3_phase16_privacy_tone_test.dart`, base 219079e9): no banned word in new strings, every new string listed with its source, no new log, card fields take four digits only.
+    - Data (`v3_phase16_release_data_test.dart`, `test/helpers/phase16_figures.dart`, fixture from alpha.6): schema stays v22; a realistic v22 database opens unchanged; 7,344 Together figures equal alpha.6 except the moves a skipped EMI makes to the loan-free plan (V3.16b, V3.16c).
+    - Performance (`test/performance/v3_phase16_perf_test.dart`): step 1 typing with 5,000 spends, Bills with a Skipped list, Loans with 19 loans and the extra chips (desktop).
+
 ## [3.1.0-alpha.6] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)

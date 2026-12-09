@@ -175,9 +175,9 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
   /// Cove's guess while nothing is tapped (change 20).
   V3SpendCategoryGuess? _guess(List<String> ranked) {
     if (_pickedCategory != null) return null;
-    final byName = guessV3SpendCategoryFromName(
+    final byName = guessV3SpendCategoryFromIndex(
       name: _nameController.text,
-      expenses: ref.watch(v3AllDayToDaySpendsProvider),
+      index: ref.watch(v3SpendNameIndexProvider),
       available: ranked,
     );
     return byName ??

@@ -22,6 +22,12 @@ final v3SpendCategoryUseThisMonthProvider = Provider<Map<String, int>>((ref) {
   return countV3SpendCategoryUse(ref.watch(v3MonthSpendsProvider(month)));
 });
 
+/// Past spends' names for Cove's guess, built once per spends snapshot
+/// (V3.16j item 7): a key in the name field looks up, it does not rescan.
+final v3SpendNameIndexProvider = Provider<V3SpendNameIndex>((ref) {
+  return V3SpendNameIndex.build(ref.watch(v3AllDayToDaySpendsProvider));
+});
+
 /// Every visible category, most used this month first (change 20).
 final v3RankedSpendCategoriesProvider = Provider<List<String>>((ref) {
   return rankV3SpendCategories(

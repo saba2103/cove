@@ -99,6 +99,75 @@ V3SpendCategoryGuess? timeOfDayV3SpendCategory({
   return V3SpendCategoryGuess(cat, V3SpendCategoryGuessReason.time);
 }
 
+/// The past spends' names, built once per spends snapshot, so a key in
+/// New spend's name field does a prefix look-up instead of sorting and
+/// normalising every spend (V3.16j item 7).
+///
+/// Holds each normalised title once (sorted, for a binary-search prefix
+/// range) with its distinct categories, newest first, each with its rank in
+/// the newest-first order of every spend.
+class V3SpendNameIndex {
+  final List<String> _titles;
+  final List<List<(int, String)>> _categories;
+
+  V3SpendNameIndex._(this._titles, this._categories);
+
+  /// The index for no spends.
+  static final V3SpendNameIndex empty = V3SpendNameIndex._(const [], const []);
+
+  /// How many distinct names the index holds.
+  int get length => _titles.length;
+
+  factory V3SpendNameIndex.build(Iterable<LocalExpense> expenses) {
+    final byTitle = <String, List<(int, String)>>{};
+    final sorted = sortSpendsByDateDesc(expenses);
+    for (var rank = 0; rank < sorted.length; rank++) {
+      final e = sorted[rank];
+      final label = resolveSpendCategoryLabel(e.category);
+      final key = v3CategoryKey(label);
+      final cats = byTitle.putIfAbsent(
+        normalizeSpendTitleForComparison(e.title),
+        () => <(int, String)>[],
+      );
+      if (cats.any((c) => v3CategoryKey(c.$2) == key)) continue;
+      cats.add((rank, label));
+    }
+    final titles = byTitle.keys.toList()..sort();
+    return V3SpendNameIndex._(
+      titles,
+      <List<(int, String)>>[for (final t in titles) byTitle[t]!],
+    );
+  }
+
+  /// The category (from [available]) of the newest spend whose normalised
+  /// title starts with [prefix], or `null`.
+  String? lastCategoryFor(String prefix, List<String> available) {
+    var lo = 0;
+    var hi = _titles.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_titles[mid].compareTo(prefix) < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    int? bestRank;
+    String? best;
+    for (var i = lo; i < _titles.length && _titles[i].startsWith(prefix); i++) {
+      for (final (rank, label) in _categories[i]) {
+        if (bestRank != null && rank >= bestRank) break;
+        final cat = _find(available, label);
+        if (cat == null) continue;
+        bestRank = rank;
+        best = cat;
+        break;
+      }
+    }
+    return best;
+  }
+}
+
 /// Cove's guess from a typed [name] (change 20, PROPOSED order p16a item 4):
 /// the category of the last spend whose name starts with it, then words it
 /// knows in the name. `null` under three letters or when nothing matches.
@@ -107,17 +176,27 @@ V3SpendCategoryGuess? guessV3SpendCategoryFromName({
   required String name,
   required Iterable<LocalExpense> expenses,
   required List<String> available,
+}) => guessV3SpendCategoryFromIndex(
+  name: name,
+  index: V3SpendNameIndex.build(expenses),
+  available: available,
+);
+
+/// [guessV3SpendCategoryFromName] over a prebuilt [index]
+/// (`v3SpendNameIndexProvider`).
+V3SpendCategoryGuess? guessV3SpendCategoryFromIndex({
+  required String name,
+  required V3SpendNameIndex index,
+  required List<String> available,
 }) {
   final q = name.trim().toLowerCase();
   if (q.length < 3) return null;
-  final norm = normalizeSpendTitleForComparison(q);
-  for (final e in sortSpendsByDateDesc(expenses)) {
-    if (!isDayToDaySpend(e)) continue;
-    if (!normalizeSpendTitleForComparison(e.title).startsWith(norm)) continue;
-    final cat = _find(available, resolveSpendCategoryLabel(e.category));
-    if (cat != null) {
-      return V3SpendCategoryGuess(cat, V3SpendCategoryGuessReason.name);
-    }
+  final byName = index.lastCategoryFor(
+    normalizeSpendTitleForComparison(q),
+    available,
+  );
+  if (byName != null) {
+    return V3SpendCategoryGuess(byName, V3SpendCategoryGuessReason.name);
   }
   for (final entry in kV3SpendCategoryWords.entries) {
     if (!entry.value.any(q.contains)) continue;
