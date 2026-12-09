@@ -1550,7 +1550,8 @@ class _V3SavingFolioSheetState extends State<V3SavingFolioSheet> {
 /// `"+ New"` custom saving kind pop-up (`V3.6c` item 3; change 59, Figma
 /// `692:33044`: caps NEW SAVING KIND, "What is it?"):
 /// - `NAME` (required)
-/// - `"Grows at a rate a year"` (optional annual `%` rate for rate-based kinds)
+/// - `"Grows at a fixed yearly rate"` switch; `RATE A YEAR` shows while it is
+///   on (V3.16e, change 53)
 /// - Writes immediately through [SavingsRepository.addCustomKind] (or
 ///   [onCreateOverride] in standalone previews), showing a `3.2 s` Undo toast
 ///   and returning the created `kindKey` so it appears as a selected chip right
@@ -1568,6 +1569,8 @@ class V3NewSavingKindSheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_new_saving_kind_rate_error');
   static const ValueKey<String> saveButtonKey =
       ValueKey<String>('v3_new_saving_kind_save_button');
+  static const ValueKey<String> fixedRateSwitchKey =
+      ValueKey<String>('v3_new_saving_kind_fixed_rate_switch');
 
   final V3ToastHostState? toastHost;
   final Future<String?> Function(String name, double? ratePct)?
@@ -1613,6 +1616,17 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
 
   bool _submitAttempted = false;
   bool _busy = false;
+  bool _fixedRate = false;
+
+  static const String _fixedOnLine =
+      'Cove works out what it’s worth each month.';
+  static const String _fixedOffLine =
+      'Off: you update what it’s worth yourself.';
+
+  void _toggleFixedRate() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _fixedRate = !_fixedRate);
+  }
 
   @override
   void initState() {
@@ -1638,7 +1652,7 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
 
   bool get _hasUnsavedInput =>
       _nameController.text.trim().isNotEmpty ||
-      _rateController.text.trim().isNotEmpty;
+      (_fixedRate && _rateController.text.trim().isNotEmpty);
 
   void _close([String? createdKey]) {
     if (widget.onCompleted != null) {
@@ -1696,7 +1710,7 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
     final now = ref.watch(homeClockNowProvider);
     final validation = evaluateNewSavingKindForm(
       rawName: _nameController.text,
-      rawRatePct: _rateController.text,
+      rawRatePct: _fixedRate ? _rateController.text : '',
     );
     final showNameError = validation.nameError != null && _submitAttempted;
     final showRateError = validation.rateError != null &&
@@ -1763,17 +1777,60 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
                 style: V3Text.small.copyWith(color: V3Colors.burnt),
               ),
             ],
-            const SizedBox(height: V3Space.lg),
-            Text(
-              'Grows at a rate a year',
-              style: V3Text.rowTitle
-                  .copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink)
-                  .resolveBold(context),
+            const SizedBox(height: V3Space.md),
+            // 692:33044 / prototype wave9 newKind: the switch, its line, and
+            // Rate a year only while it is on.
+            Semantics(
+              toggled: _fixedRate,
+              button: true,
+              label: 'Grows at a fixed yearly rate',
+              hint: _fixedRate ? _fixedOnLine : _fixedOffLine,
+              excludeSemantics: true,
+              onTap: _toggleFixedRate,
+              child: GestureDetector(
+                key: V3NewSavingKindSheet.fixedRateSwitchKey,
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleFixedRate,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minHeight: V3Size.minTapTarget),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Grows at a fixed yearly rate',
+                              style: V3Text.secondary
+                                  .copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: V3Colors.ink,
+                                  )
+                                  .resolveBold(context),
+                            ),
+                            const SizedBox(height: V3Space.xxs),
+                            Text(
+                              _fixedRate ? _fixedOnLine : _fixedOffLine,
+                              style: V3Text.small
+                                  .copyWith(color: V3Colors.graphite),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: V3Space.gridGap),
+                      _V3KindRateSwitch(on: _fixedRate),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: V3Space.xxs),
+            if (_fixedRate) ...[
+            const SizedBox(height: V3Space.md),
             Text(
-              'Optional. Leave blank if you type values yourself.',
-              style: V3Text.small.copyWith(color: V3Colors.graphite),
+              'RATE A YEAR',
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             GestureDetector(
@@ -1794,7 +1851,7 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
                     children: [
                       Expanded(
                         child: Semantics(
-                          label: 'Grows at a rate a year',
+                          label: 'Rate a year',
                           child: TextField(
                             key: V3NewSavingKindSheet.rateInputKey,
                             controller: _rateController,
@@ -1820,7 +1877,7 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
                               contentPadding: EdgeInsets.symmetric(
                                 vertical: ratePad,
                               ),
-                              hintText: '7.5',
+                              hintText: '7.1',
                               hintStyle: hintStyle,
                             ),
                             onChanged: (_) => setState(() {}),
@@ -1853,10 +1910,11 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
                 ),
               ),
             ],
+            ],
             const SizedBox(height: V3Space.xl),
             V3Button.primary(
               key: V3NewSavingKindSheet.saveButtonKey,
-              label: 'Save',
+              label: 'Add kind',
               expand: true,
               onPressed: _busy ? null : () => _handleSave(validation, now),
             ),
@@ -1865,6 +1923,38 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
       ),
     );
   }
+}
+
+/// The green switch of "Grows at a fixed yearly rate" (692:33044).
+class _V3KindRateSwitch extends StatelessWidget {
+  final bool on;
+  const _V3KindRateSwitch({required this.on});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: V3Size.switchWidth,
+        height: V3Size.switchHeight,
+        padding: const EdgeInsets.all(V3Space.xxs + 1),
+        decoration: ShapeDecoration(
+          color: on ? V3Colors.good : V3Colors.bg,
+          shape: CoveShape.border(
+            V3Radius.pill,
+            side: on
+                ? BorderSide.none
+                : const BorderSide(color: V3Colors.midMark),
+            smoothing: 0,
+          ),
+        ),
+        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: V3Size.switchHeight - V3Space.sm + V3Space.xxs,
+          height: V3Size.switchHeight - V3Space.sm + V3Space.xxs,
+          decoration: BoxDecoration(
+            color: on ? V3Colors.paper : V3Colors.midMark,
+            shape: BoxShape.circle,
+          ),
+        ),
+      );
 }
 
 /// "Stop the monthly put-in?" (`V3.6c` item 4 & Rule 6; a pop-up since

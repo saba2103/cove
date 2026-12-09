@@ -67,6 +67,22 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Tests: `test/v3/v3_16d_new_spend_test.dart` (the five, each guess step and none, the guess stopping after a tap, Next carrying the name, the guessed category driving the over-budget note, discard, More counts and picking, + New, step 2, the six-day window, 200% on 320 x 568). Step 1, step 2, category list, Phase 2 hardening and Phase 14 tests were updated to the grid.
     - Goldens: `v3_16d_{step1_empty,step1_guess,more,step2}` at 393 and 320. The step 1, Note sheet, When row, Which day? and text-scale goldens were re-recorded.
 
+- **Phase 16 (`V3.16e`): savings screens from the Dec frames (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Bring in › Where you stand** (change 23, 692:32263): **Now** is the hero on the left (mono 40, ₹ at half), **You put in** sits on the right (mono 20, graphite), the two bottoms aligned, 12 above the bar. At large text Now comes first and You put in goes under it. Phase 15's who-put-in is unchanged.
+    - **Edit SIP and Edit one-time saving** (692:32904, 692:32984) show the goal as chips under GOAL · OPTIONAL: No goal, each goal and + New goal. Add SIP and Add one-time keep the Goal picker from change 67. Stop this SIP and "SIP · STOPPED" are unchanged.
+    - **New saving kind** (692:33044): a **Grows at a fixed yearly rate** switch with its line ("Cove works out what it’s worth each month." or "Off: you update what it’s worth yourself."). RATE A YEAR shows only while the switch is on. The button reads **Add kind**. A new kind still shows at once in the kind chips of Add SIP and Add one-time.
+    - **All history** (692:33117) replaces the debug stub. Under "History" and "19 put-ins", every month sits under an ink rule with its name and total, newest first, then each put-in. Tap one to open it. The foot reads "Every put-in since you started. Tap one to change it." It follows the view switch. From a goal or a holding it shows only that goal's or that kind's put-ins.
+    - **Goal reached, the quiet card** (692:33158): at the top of Savings, "✓ GOAL REACHED · 25 JAN", "Amma & Appa’s gift · ₹40K", "Close it, or keep putting in for a bigger one.", and **Close goal** (asks first) and **Raise the goal** (opens Edit goal). There is one card at a time, and it goes when the goal is closed or raised. It replaces the "Done with it? / Mark it used / Not yet" card on Savings. A full emergency fund keeps its own card. The celebration page and the goal page's card are unchanged.
+  - *Under the Hood*:
+    - Tokens `V3Text.monoStand` (40/40, −5%) and `V3Text.monoPutIn` (20, −3%), from the prototype's `.piv-h` and `.piv-n`.
+    - `lib/v3/savings/v3_savings_history_page.dart`: `V3SavingsHistoryPage`, `filterSavingHistoryGroups` and `formatSavingHistoryCount`. `V3SavingsHistorySliver.pageStyle` draws the page's month headers. The Savings, goal and holding pages lost their `_openStub`.
+    - `lib/v3/savings/v3_goal_reached_card.dart`: `v3GoalReachedQuietProvider` (the first reached, open goal in the view) and `V3GoalReachedQuietCard`. `V3Button.secondary` gained `fill` so its pills show on a white card.
+    - `V3NewSavingKindSheet.fixedRateSwitchKey`. With the switch off, no rate is saved.
+    - No schema change (v22).
+    - Tests: `test/v3/v3_16e_savings_screens_test.dart` covers Where you stand order, sizes and bottoms, goal chips on both edits, the switch and rate, All history grouping, count, foot, tap and view, the quiet card shown once, and 200% at 320 x 568. Updated tests: celebrations (the quiet card goes after Close or Raise, Close asks, Raise opens Edit goal), saving sheets (the kind persists and reaches Add SIP's chips), Bring in's reading order, and the All history links.
+    - Goldens: `v3_16e_{where_you_stand,edit_sip_goal,edit_one_time_goal,new_saving_kind,all_history,goal_reached_card}` at 393 and 320. `v3_bring_in_3_where_you_stand` and `v3_savings_goal_reached_card` were re-recorded.
+
 ## [3.1.0-alpha.6] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)

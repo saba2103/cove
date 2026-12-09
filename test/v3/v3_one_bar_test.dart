@@ -19,7 +19,8 @@ import 'package:cove/v3/home/v3_home_photos_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
-import 'package:cove/v3/savings/v3_savings.dart' show V3SavingsFixture;
+import 'package:cove/v3/savings/v3_savings.dart'
+    show V3SavingsFixture, V3SavingsHistoryPage;
 import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_month_page.dart';
@@ -85,6 +86,7 @@ const Map<String, List<String>> kBarPages = {
   ],
   'lib/v3/more/v3_todo_page.dart': ['V3TodoPage'],
   'lib/v3/savings/v3_saving_celebration_page.dart': ['V3SavingCelebrationPage'],
+  'lib/v3/savings/v3_savings_history_page.dart': ['V3SavingsHistoryPage'],
   'lib/v3/savings/v3_savings_page.dart': ['V3SavingsPage'],
   'lib/v3/shell/v3_nav.dart': [], // the bar itself
   'lib/v3/shell/v3_shell.dart': [], // the shell's own bar
@@ -155,6 +157,10 @@ final Map<String, (String, Widget Function())> _withBar = {
             partnerLabel: 'Ancy',
           ),
         ),
+  ),
+  'V3SavingsHistoryPage': (
+    'v3_savings_goals_tab',
+    () => const V3SavingsHistoryPage(),
   ),
   'V3SavingCelebrationPage': (
     'v3_saving_celebration_goal_reached',

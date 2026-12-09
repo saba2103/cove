@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +36,7 @@ export 'v3_saving_pickers.dart' show V3CloseGoalConfirmSheet;
 import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_saving_celebration_page.dart';
 import 'v3_saving_sheets.dart';
+import 'v3_savings_history_page.dart';
 import 'v3_savings_page_sections.dart';
 
 /// Green line under a reached goal (`486:24808`).
@@ -230,28 +230,10 @@ class V3GoalView extends ConsumerStatefulWidget {
 class _V3GoalViewState extends ConsumerState<V3GoalView> {
   bool _busy = false;
 
-  bool get _isDebugBuild => widget.isDebugBuildOverride ?? kDebugMode;
 
   /// The sheet's own toast host, so a toast shows over the view.
   V3ToastHostState? _toastHost(BuildContext context) =>
       V3ItemSheet.maybeOf(context)?.toastHost ?? V3ToastHost.maybeOf(context);
-
-  Future<void> _openStub(BuildContext context, String title) async {
-    if (!_isDebugBuild) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (_) => Padding(
-        key: V3GoalView.stubSheetKey,
-        padding: const EdgeInsets.fromLTRB(
-          V3Space.pageMargin,
-          V3Space.lg,
-          V3Space.pageMargin,
-          V3Space.sheetBottom,
-        ),
-        child: Text(title, style: V3Text.sheetTitle.copyWith(color: V3Colors.ink)),
-      ),
-    );
-  }
 
   void _didYouPutItIn(BuildContext context, V3ComingUpSipItem item) {
     if (widget.onOpenDidYouPutItIn != null) {
@@ -320,7 +302,7 @@ class _V3GoalViewState extends ConsumerState<V3GoalView> {
       widget.onOpenAllHistory!();
       return;
     }
-    unawaited(_openStub(context, 'History'));
+    unawaited(V3SavingsHistoryPage.push(context, goalId: widget.goalId));
   }
 
   Future<void> _addSaving(BuildContext context) => openAddSaving(

@@ -149,6 +149,10 @@ class V3BringInSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> autoKey = ValueKey<String>('v3_bring_in_auto');
   static const ValueKey<String> byYouKey = ValueKey<String>('v3_bring_in_by_you');
   static const ValueKey<String> heroKey = ValueKey<String>('v3_bring_in_hero');
+  static const ValueKey<String> nowFigureKey =
+      ValueKey<String>('v3_bring_in_now_figure');
+  static const ValueKey<String> putInFigureKey =
+      ValueKey<String>('v3_bring_in_put_in_figure');
   static const ValueKey<String> resultKey = ValueKey<String>('v3_bring_in_result');
   static const ValueKey<String> calmLineKey =
       ValueKey<String>('v3_bring_in_calm_line');
@@ -845,32 +849,38 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
     final putText = '₹${formatCoveAmount(put)}';
     final worthText = '₹${formatCoveAmount(worth)}';
 
-    final putBlock = Column(
+    // Change 23 (692:32263, prototype .piv): Now is the hero on the left
+    // (mono 40, ₹ at half), You put in sits on the right (mono 20,
+    // graphite), the two bottoms aligned.
+    final stacked = scale > 1.35;
+    final nowBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _caps('YOU PUT IN'),
-        const SizedBox(height: V3Space.xxs),
-        CoveAmount(
-          amount: put,
-          style: V3Text.monoCard.copyWith(color: V3Colors.graphite),
+        _caps('NOW'),
+        const SizedBox(height: V3Space.navPadding),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: CoveAmount(
+            key: V3BringInSheet.nowFigureKey,
+            amount: worth,
+            style: V3Text.monoStand.copyWith(color: V3Colors.ink),
+          ),
         ),
       ],
     );
-    final nowBlock = Column(
+    final putBlock = Column(
       crossAxisAlignment:
-          scale > 1.35 ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _caps('NOW'),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment:
-              scale > 1.35 ? Alignment.centerLeft : Alignment.centerRight,
-          child: CoveAmount(
-            amount: worth,
-            style: V3Text.monoHero.copyWith(color: V3Colors.ink),
-          ),
+        _caps('YOU PUT IN'),
+        const SizedBox(height: V3Space.xs),
+        CoveAmount(
+          key: V3BringInSheet.putInFigureKey,
+          amount: put,
+          style: V3Text.monoPutIn.copyWith(color: V3Colors.graphite),
         ),
       ],
     );
@@ -900,25 +910,25 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
         Semantics(
           key: V3BringInSheet.heroKey,
           container: true,
-          label: 'You put in $putText. Now $worthText. ${summary.resultLine}.',
+          label: 'Now $worthText. You put in $putText. ${summary.resultLine}.',
           excludeSemantics: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (scale > 1.35) ...[
-                putBlock,
-                const SizedBox(height: V3Space.sm),
+              if (stacked) ...[
                 nowBlock,
+                const SizedBox(height: V3Space.sm),
+                putBlock,
               ] else
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    putBlock,
-                    const SizedBox(width: V3Space.sm),
                     Expanded(child: nowBlock),
+                    const SizedBox(width: V3Space.lg),
+                    putBlock,
                   ],
                 ),
-              const SizedBox(height: V3Space.xs),
+              const SizedBox(height: V3Space.gridGap),
               V3TickBar(
                 count: 60,
                 filledShare: share,

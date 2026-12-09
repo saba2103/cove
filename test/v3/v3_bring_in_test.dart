@@ -738,7 +738,7 @@ void main() {
         ));
         await tester.pumpAndSettle();
         final hero = find.bySemanticsLabel(
-          'You put in ₹3,20,000. Now ₹2,85,000. −₹35,000 · −11% down, for now.',
+          'Now ₹2,85,000. You put in ₹3,20,000. −₹35,000 · −11% down, for now.',
         );
         expect(hero, findsOneWidget);
         final order = <Finder>[

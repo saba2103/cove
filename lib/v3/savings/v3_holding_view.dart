@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +18,7 @@ import 'v3_edit_holding_form.dart';
 import 'v3_saving_detail_widgets.dart';
 import 'v3_saving_sheets.dart';
 import 'v3_update_values_sheet.dart';
+import 'v3_savings_history_page.dart';
 import 'v3_savings_page_sections.dart' show V3SectionMeta;
 import '../commitments/commitment_providers.dart'
     show v3ViewerCommitmentRoleProvider;
@@ -139,27 +139,9 @@ class V3HoldingView extends ConsumerStatefulWidget {
 }
 
 class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
-  bool get _isDebugBuild => widget.isDebugBuildOverride ?? kDebugMode;
 
   V3ToastHostState? _toastHost(BuildContext context) =>
       V3ItemSheet.maybeOf(context)?.toastHost ?? V3ToastHost.maybeOf(context);
-
-  Future<void> _openStub(BuildContext context, String title) async {
-    if (!_isDebugBuild) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (_) => Padding(
-        key: V3HoldingView.stubSheetKey,
-        padding: const EdgeInsets.fromLTRB(
-          V3Space.pageMargin,
-          V3Space.lg,
-          V3Space.pageMargin,
-          V3Space.sheetBottom,
-        ),
-        child: Text(title, style: V3Text.sheetTitle.copyWith(color: V3Colors.ink)),
-      ),
-    );
-  }
 
   void _update(BuildContext context) {
     if (widget.onOpenUpdateValues != null) {
@@ -176,7 +158,7 @@ class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
       widget.onOpenAllHistory!();
       return;
     }
-    unawaited(_openStub(context, 'History'));
+    unawaited(V3SavingsHistoryPage.push(context, kindKey: widget.kindKey));
   }
 
   /// Every SIP and saving row opens its detail (`V3.10e`).

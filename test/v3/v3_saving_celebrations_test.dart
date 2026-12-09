@@ -879,10 +879,15 @@ void main() {
         final f = V3SavingsFixtures.oneGoalReached();
         await _pump(tester, f, const V3SavingsPage(isDebugBuildOverride: true));
         expect(find.byKey(V3SavingCelebrationPage.pageKey), findsNothing);
-        expect(find.byKey(V3SavingsPage.celebrationCardKey), findsOneWidget);
-        expect(find.text('Bought it?'), findsOneWidget);
-        // One burnt button: the fund block's Raise waits while the card is on top.
-        expect(find.byKey(V3SavingsPage.raiseGoalButtonKey), findsNothing);
+        // V3.16e: the quiet card (692:33158), once, with its two words.
+        expect(find.byKey(V3SavingsPage.goalReachedCardKey), findsOneWidget);
+        expect(find.byKey(V3SavingsPage.celebrationCardKey), findsNothing);
+        expect(find.text('Close goal'), findsOneWidget);
+        expect(find.text('Raise the goal'), findsOneWidget);
+        expect(
+          find.text('Close it, or keep putting in for a bigger one.'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -899,31 +904,66 @@ void main() {
       );
     });
 
-    testWidgets('Savings card: Not yet takes it away for good', (tester) async {
-      final f = V3SavingsFixtures.oneGoalReached();
-      await _pump(tester, f, const V3SavingsPage(isDebugBuildOverride: true));
-      await tester.tap(find.byKey(V3SavingCelebrationCard.secondaryKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3SavingsPage.celebrationCardKey), findsNothing);
-      await _pump(tester, f, const V3SavingsPage(isDebugBuildOverride: true));
-      expect(find.byKey(V3SavingsPage.celebrationCardKey), findsNothing);
-    });
-
-    testWidgets('Savings card: Mark it used writes and shows the toast', (
+    testWidgets('Savings quiet card goes after Close goal or Raise the goal', (
       tester,
     ) async {
       final f = V3SavingsFixtures.oneGoalReached();
-      final repo = _RecordingRepo();
+      LocalSavingGoal gift(V3SavingsFixture x) =>
+          x.goals.firstWhere((g) => g.id == _gift);
+      V3SavingsFixture withGift(LocalSavingGoal g) => V3SavingsFixture(
+            scenario: f.scenario,
+            accountBase: f.accountBase,
+            kindRows: f.kindRows,
+            goals: [
+              for (final x in f.goals) x.id == _gift ? g : x,
+            ],
+            plans: f.plans,
+            entries: f.entries,
+            values: f.values,
+            subscriptions: f.subscriptions,
+            payments: f.payments,
+          );
+      // Not yet on the celebration page does not hide the quiet card.
+      await _pump(tester, f, const V3SavingsPage(isDebugBuildOverride: true));
+      expect(find.byKey(V3SavingsPage.goalReachedCardKey), findsOneWidget);
+      // Closed: gone.
+      final closed = withGift(
+        gift(f).copyWith(closedAt: Value(DateTime.utc(2027, 1, 26))),
+      );
       await _pump(
         tester,
-        f,
+        closed,
         const V3SavingsPage(isDebugBuildOverride: true),
-        extra: [savingsRepositoryProvider.overrideWithValue(repo)],
       );
-      await tester.tap(find.byKey(V3SavingCelebrationCard.primaryKey));
+      expect(find.byKey(V3SavingsPage.goalReachedCardKey), findsNothing);
+      // Raised past what is in it: gone.
+      final raised = withGift(
+        gift(f).copyWith(targetAmount: gift(f).targetAmount * 2),
+      );
+      await _pump(
+        tester,
+        raised,
+        const V3SavingsPage(isDebugBuildOverride: true),
+      );
+      expect(find.byKey(V3SavingsPage.goalReachedCardKey), findsNothing);
+    });
+
+    testWidgets('Savings quiet card: Close goal asks first', (tester) async {
+      final f = V3SavingsFixtures.oneGoalReached();
+      await _pump(tester, f, const V3SavingsPage(isDebugBuildOverride: true));
+      await tester.tap(find.byKey(V3GoalReachedQuietCard.closeKey));
       await tester.pumpAndSettle();
-      expect(repo.used.single.id, _gift);
-      expect(find.text('Used. Goal closed'), findsOneWidget);
+      expect(find.byKey(V3CloseGoalConfirmSheet.sheetKey), findsOneWidget);
+    });
+
+    testWidgets('Savings quiet card: Raise the goal opens Edit goal', (
+      tester,
+    ) async {
+      final f = V3SavingsFixtures.oneGoalReached();
+      await _pump(tester, f, const V3SavingsPage(isDebugBuildOverride: true));
+      await tester.tap(find.byKey(V3GoalReachedQuietCard.raiseKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(V3GoalSheet), findsOneWidget);
     });
 
     testWidgets('fund full on the goal page: the Go for three months card', (

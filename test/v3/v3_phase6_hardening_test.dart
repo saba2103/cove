@@ -495,19 +495,17 @@ void main() {
         );
         final texts = _screenTexts(tester);
         _expectShown(texts, [
-          'Bought it?',
-          'Mark it used. Cove closes the goal and takes ₹40,000 out of Savings.',
-          'Mark it used',
-          'Not yet',
+          // V3.16e: the quiet card (692:33158).
+          'Close it, or keep putting in for a bigger one.',
+          'Close goal',
+          'Raise the goal',
           'Amma & Appa’s gift',
           '₹40K of ₹40K',
           '100%',
           'Goal reached',
           'SAVED FROM PAY · JANUARY',
         ], 'Goal reached');
-        expect(find.byKey(V3SavingsPage.celebrationCardKey), findsOneWidget);
-        // One burnt button: the fund's Raise waits while the card is on top.
-        expect(find.byKey(V3SavingsPage.raiseGoalButtonKey), findsNothing);
+        expect(find.byKey(V3SavingsPage.goalReachedCardKey), findsOneWidget);
         _expectCalmCopy(texts, 'Goal reached');
       });
     });

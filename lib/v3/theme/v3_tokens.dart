@@ -622,6 +622,24 @@ abstract final class V3TypeTokens {
     letterSpacing: -1.3,
     fontFeatures: [FontFeature.tabularFigures()],
   );
+  /// Bring in Where you stand Now hero (change 23, prototype .piv-h: SpaceMonoCove 40/40, -5% tracking; U+20B9 rendered at 50%; 692:32263).
+  static const TextStyle monoStand = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 40.0,
+    fontWeight: FontWeight.w400,
+    height: 1.0,
+    letterSpacing: -2.0,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Bring in Where you stand You put in figure (change 23, prototype .piv-n: SpaceMonoCove 20, -3% tracking; 692:32263).
+  static const TextStyle monoPutIn = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 20.0,
+    fontWeight: FontWeight.w400,
+    height: 1.2,
+    letterSpacing: -0.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
   /// Big mono readout (SpaceMonoCove Medium 44, tracking -1.76dp; U+20B9 rendered at 50%; 486:11301).
   static const TextStyle monoBig = TextStyle(
     fontFamily: 'SpaceMonoCove',

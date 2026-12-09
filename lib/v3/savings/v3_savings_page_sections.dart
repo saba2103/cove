@@ -1895,11 +1895,16 @@ class V3SavingsHistorySliver extends StatelessWidget {
   /// Opens a row's SIP or saving detail (`V3.10e`).
   final ValueChanged<V3SavingHistoryItem>? onTapRow;
 
+  /// All history (`692:33117`): each month under an ink rule, its name in
+  /// sentence case and its total always shown (V3.16e).
+  final bool pageStyle;
+
   const V3SavingsHistorySliver({
     super.key,
     required this.groups,
     required this.referenceYear,
     this.onTapRow,
+    this.pageStyle = false,
   });
 
   @override
@@ -1919,6 +1924,50 @@ class V3SavingsHistorySliver extends StatelessWidget {
           final label = year == referenceYear
               ? cell.monthUpperName
               : cell.headerWithOptionalYear(referenceYear);
+          if (pageStyle) {
+            final sentence =
+                label[0] + label.substring(1).toLowerCase();
+            return Container(
+              key: V3SavingsPage.historyMonthKey(cell.monthKey),
+              margin: EdgeInsets.only(top: i == 0 ? 0 : V3Space.lg),
+              padding: const EdgeInsets.only(
+                top: V3Space.sm,
+                bottom: V3Space.xs,
+              ),
+              decoration: const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: V3Colors.ink, width: V3Size.hairline),
+                ),
+              ),
+              child: Semantics(
+                header: true,
+                label: '$sentence, ${cell.formattedMonthTotal}',
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sentence,
+                        style: V3Text.small
+                            .copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: V3Colors.ink,
+                            )
+                            .resolveBold(context),
+                      ),
+                    ),
+                    Text(
+                      cell.formattedMonthTotal,
+                      style: V3Text.monoSmall.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: V3Colors.graphite,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           return Padding(
             key: V3SavingsPage.historyMonthKey(cell.monthKey),
             padding: const EdgeInsets.only(top: V3Space.md, bottom: V3Space.xs),

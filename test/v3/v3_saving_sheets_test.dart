@@ -885,12 +885,18 @@ void main() {
           await tester.tap(find.byKey(V3SavingSheet.addKindChipKey));
           await tester.pumpAndSettle();
           expect(find.byKey(V3NewSavingKindSheet.sheetKey), findsOneWidget);
-          expect(find.text('Grows at a rate a year'), findsOneWidget);
+          // V3.16e (692:33044): the switch hides Rate a year until on.
+          expect(find.text('Grows at a fixed yearly rate'), findsOneWidget);
+          expect(find.byKey(V3NewSavingKindSheet.rateInputKey), findsNothing);
+          expect(find.text('Add kind'), findsOneWidget);
 
           await tester.enterText(
             find.byKey(V3NewSavingKindSheet.nameInputKey),
             'Recurring deposit',
           );
+          await tester.tap(find.byKey(V3NewSavingKindSheet.fixedRateSwitchKey));
+          await tester.pumpAndSettle();
+          expect(find.text('RATE A YEAR'), findsOneWidget);
           await tester.enterText(
             find.byKey(V3NewSavingKindSheet.rateInputKey),
             '7.2',
@@ -925,6 +931,21 @@ void main() {
           expect(rdHolding.netPutInPaise, 1500000);
           expect(rdHolding.kind.isRateBased, isTrue);
           expect(rdHolding.kind.ratePct, 7.2);
+
+          // The kind persists and reaches Add SIP's kind chips.
+          await tester.pumpAndSettle(const Duration(seconds: 4));
+          unawaited(
+            openAddSaving(
+              hostContext,
+              tab: V3SavingTab.sip,
+              toastHost: toastKey.currentState,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(V3SavingSheet.kindChipKey(rdHolding.kind.key)),
+            findsOneWidget,
+          );
         });
       });
     });

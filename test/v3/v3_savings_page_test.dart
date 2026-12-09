@@ -84,17 +84,11 @@ Future<void> _scrollTo(
   await tester.pumpAndSettle();
 }
 
-Future<void> _expectStub(WidgetTester tester, String title) async {
+/// V3.16e: All history opens the History page.
+Future<void> _expectHistoryPage(WidgetTester tester) async {
   await tester.pumpAndSettle();
-  expect(find.byKey(V3SavingsPage.stubSheetKey), findsOneWidget);
-  expect(
-    find.descendant(
-      of: find.byKey(V3SavingsPage.stubSheetKey),
-      matching: find.text(title),
-    ),
-    findsOneWidget,
-  );
-  Navigator.of(tester.element(find.byKey(V3SavingsPage.stubSheetKey))).pop();
+  expect(find.byKey(V3SavingsHistoryPage.pageKey), findsOneWidget);
+  Navigator.of(tester.element(find.byKey(V3SavingsHistoryPage.pageKey))).pop();
   await tester.pumpAndSettle();
 }
 
@@ -312,7 +306,7 @@ void main() {
       expect(history.first.monthKey.compareTo(history[1].monthKey), greaterThan(0));
       expectTrailingArrow(tester, find.byKey(V3SavingsPage.allHistoryKey));
       await tester.tap(find.byKey(V3SavingsPage.allHistoryKey));
-      await _expectStub(tester, 'History');
+      await _expectHistoryPage(tester);
     });
   });
 

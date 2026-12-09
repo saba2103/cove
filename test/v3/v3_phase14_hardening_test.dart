@@ -339,13 +339,7 @@ const Map<String, String> _sheetAllow = {
       'a voice note player',
   // Filters.
   'lib/v3/spends/v3_spends_filter_sheet.dart::V3SpendsFilterSheet': 'filter',
-  // Debug-only placeholders (never in a release build) and the gallery.
-  'lib/v3/savings/v3_savings_page.dart::_V3SavingsPageState':
-      'debug-only placeholder',
-  'lib/v3/savings/v3_goal_view.dart::_V3GoalViewState':
-      'debug-only placeholder',
-  'lib/v3/savings/v3_holding_view.dart::_V3HoldingViewState':
-      'debug-only placeholder',
+  // The gallery.
   'lib/v3/gallery/v3_gallery_screen.dart::_V3GalleryScreenState':
       'developer gallery',
 };

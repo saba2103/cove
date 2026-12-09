@@ -105,13 +105,11 @@ Future<void> _expectSheet(WidgetTester tester, Key sheetKey) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _expectStub(WidgetTester tester, Key stubKey, String title) async {
+/// V3.16e: All history opens the History page.
+Future<void> _expectHistoryPage(WidgetTester tester) async {
   await tester.pumpAndSettle();
-  expect(
-    find.descendant(of: find.byKey(stubKey), matching: find.text(title)),
-    findsOneWidget,
-  );
-  Navigator.of(tester.element(find.byKey(stubKey))).pop();
+  expect(find.byKey(V3SavingsHistoryPage.pageKey), findsOneWidget);
+  Navigator.of(tester.element(find.byKey(V3SavingsHistoryPage.pageKey))).pop();
   await tester.pumpAndSettle();
 }
 
@@ -203,7 +201,7 @@ void main() {
       await tester.tap(find.byKey(V3GoalView.tickLinkKey));
       await _expectSheet(tester, V3DidYouPutItInSheet.sheetKey);
       await tester.tap(find.byKey(V3GoalView.allHistoryKey));
-      await _expectStub(tester, V3GoalView.stubSheetKey, 'History');
+      await _expectHistoryPage(tester);
     });
 
     testWidgets('screen reader reads the month circles', (tester) async {
@@ -278,7 +276,6 @@ void main() {
       await tester.tap(find.byKey(V3GoalView.keepSavedKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3GoalView.reachedCardKey), findsNothing);
-      expect(find.byKey(V3GoalView.stubSheetKey), findsNothing);
     });
 
     test('reached wording: gift only for gift goals', () {
@@ -504,7 +501,7 @@ void main() {
       await tester.ensureVisible(find.byKey(V3HoldingView.allHistoryKey));
       expectTrailingArrow(tester, find.byKey(V3HoldingView.allHistoryKey));
       await tester.tap(find.byKey(V3HoldingView.allHistoryKey));
-      await _expectStub(tester, V3HoldingView.stubSheetKey, 'History');
+      await _expectHistoryPage(tester);
     });
 
     testWidgets('typed value older than a month shows the Values card',

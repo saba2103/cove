@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +14,6 @@ import '../home/home_headline.dart';
 import '../shell/v3_shell.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
-import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import '../view/v3_view_pill.dart';
 import '../view/v3_view_scope.dart';
@@ -29,11 +27,13 @@ import 'v3_did_you_put_it_in_sheet.dart';
 import 'v3_update_values_sheet.dart';
 import 'v3_saving_pickers.dart' show showV3SavingToast;
 import 'saving_celebrations.dart';
+import 'v3_goal_reached_card.dart';
 import 'v3_goal_view.dart';
 import 'v3_saving_celebration_page.dart';
 import 'v3_saving_detail_sheet.dart';
 import 'v3_holding_view.dart';
 import 'v3_saving_sheets.dart';
+import 'v3_savings_history_page.dart';
 import 'v3_savings_page_sections.dart';
 
 /// The one card that may sit on top of a page (`04-states-and-reminders.md`,
@@ -97,6 +97,8 @@ class V3SavingsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_savings_missed_skip');
   static const ValueKey<String> celebrationCardKey =
       ValueKey<String>('v3_savings_celebration_card');
+  static const ValueKey<String> goalReachedCardKey =
+      ValueKey<String>('v3_savings_goal_reached_card');
   static const ValueKey<String> savedFromPayKey =
       ValueKey<String>('v3_savings_saved_from_pay');
   static const ValueKey<String> savedFromPayBarKey =
@@ -173,7 +175,7 @@ class V3SavingsPage extends ConsumerStatefulWidget {
 
   /// Test hooks. When `null`: goal and kind push the V3.6e pages, Update
   /// values, Did you put it in and Skip use the V3.6f sheets and writes, and
-  /// All history opens a debug-only stub sheet.
+  /// All history pushes [V3SavingsHistoryPage] (V3.16e).
   final ValueChanged<String>? onOpenGoal;
   final ValueChanged<String>? onOpenKind;
   final VoidCallback? onOpenUpdateValues;
@@ -241,7 +243,6 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
   ScrollController get _scrollController =>
       widget.scrollController ?? _fallbackScrollController;
 
-  bool get _isDebugBuild => widget.isDebugBuildOverride ?? kDebugMode;
 
   @override
   void initState() {
@@ -312,28 +313,6 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
   Future<void> _handleNavAdd(BuildContext context) async {
     final now = ref.homeNow();
     await V3AddFlow.show(context, anchor: now);
-  }
-
-  /// Debug-only placeholder for a destination a later prompt builds. Shows
-  /// only the destination's own title from its frame.
-  Future<void> _openStub(BuildContext context, String title) async {
-    if (!_isDebugBuild) return;
-    await V3Sheet.show<void>(
-      context: context,
-      builder: (sheetContext) => Padding(
-        key: V3SavingsPage.stubSheetKey,
-        padding: const EdgeInsets.fromLTRB(
-          V3Space.pageMargin,
-          V3Space.lg,
-          V3Space.pageMargin,
-          V3Space.sheetBottom,
-        ),
-        child: Text(
-          title,
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
-      ),
-    );
   }
 
   Future<void> _openAddSaving(BuildContext context) async {
@@ -419,7 +398,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       widget.onOpenAllHistory!();
       return;
     }
-    unawaited(_openStub(context, 'History'));
+    unawaited(V3SavingsHistoryPage.push(context));
   }
 
   /// Every row that shows a SIP or a saving opens its detail (`V3.10e`).
@@ -550,10 +529,15 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
     }
 
     final missedItem = ref.watch(v3MissedSavingItemsProvider).firstOrNull;
-    final celebration = ref.watch(v3SavingCelebrationCardProvider);
+    // V3.16e: a full emergency fund keeps its card; any other reached goal
+    // shows the quiet card (692:33158) until it is closed or raised.
+    final pending = ref.watch(v3SavingCelebrationCardProvider);
+    final celebration = pending != null && pending.isFundFull ? pending : null;
+    final reachedGoal =
+        celebration == null ? ref.watch(v3GoalReachedQuietProvider) : null;
     final topCard = resolveV3TopCard(
       missedSaving: missedItem != null,
-      goalReached: celebration != null,
+      goalReached: celebration != null || reachedGoal != null,
     );
     final missedLayout = topCard == V3TopCardKind.missedSaving;
     final celebrationOnTop = topCard == V3TopCardKind.goalReached;
@@ -602,12 +586,18 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       if (celebrationOnTop) {
         addBox(
           1.5,
-          V3SavingCelebrationCard(
-            key: V3SavingsPage.celebrationCardKey,
-            data: celebration!,
-            toastHost: () => _toastHost(hostContext),
-          ),
-          gapAfter: V3Space.pickerSectionTop,
+          celebration != null
+              ? V3SavingCelebrationCard(
+                  key: V3SavingsPage.celebrationCardKey,
+                  data: celebration,
+                  toastHost: () => _toastHost(hostContext),
+                )
+              : V3GoalReachedQuietCard(
+                  key: V3SavingsPage.goalReachedCardKey,
+                  goal: reachedGoal!,
+                  toastHost: () => _toastHost(hostContext),
+                ),
+          gapAfter: V3Space.lg,
         );
       }
       addBox(
@@ -649,7 +639,7 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
             key: V3SavingsPage.emergencyFundKey,
             summary: ef,
             busy: _efBusy,
-            showActions: !celebrationOnTop,
+            showActions: celebration == null,
             onRaise: () => _raiseEmergencyFund(hostContext, ef),
             onKeep: () => _keepEmergencyFund(hostContext, ef),
           ),

@@ -62,6 +62,12 @@ abstract final class V3Text {
   /// Card and sheet figure — SpaceMonoCove Regular `26`, tracking `-1.30`.
   static const TextStyle monoCard = V3TypeTokens.monoCard;
 
+  /// Where you stand Now hero — SpaceMonoCove Regular `40/40`, `-5%` (`₹` at 50%; change 23).
+  static const TextStyle monoStand = V3TypeTokens.monoStand;
+
+  /// Where you stand You put in — SpaceMonoCove Regular `20`, `-3%` (change 23).
+  static const TextStyle monoPutIn = V3TypeTokens.monoPutIn;
+
   /// Big mono readout — SpaceMonoCove Medium `44`, tracking `-1.76` (`₹` at 50% via `CoveAmount`).
   static const TextStyle monoBig = V3TypeTokens.monoBig;
 
@@ -120,6 +126,8 @@ abstract final class V3Text {
     'monoHero': monoHero,
     'monoWidget': monoWidget,
     'monoCard': monoCard,
+    'monoStand': monoStand,
+    'monoPutIn': monoPutIn,
     'monoBig': monoBig,
     'monoAmountInput': monoAmountInput,
     'monoClock': monoClock,

@@ -57,6 +57,10 @@ class V3Button extends StatelessWidget {
   /// 0.4, prototype `.btn[disabled]`).
   final double disabledOpacity;
 
+  /// A secondary button's fill when it sits on a white card (`V3Colors.bg`
+  /// on the goal-reached card, 692:33167). Null keeps the default.
+  final Color? fill;
+
   const V3Button({
     super.key,
     required this.label,
@@ -72,7 +76,7 @@ class V3Button extends StatelessWidget {
     this.semanticLabel,
     this.autofocus = false,
     this.disabledOpacity = 0.35,
-  });
+  }) : fill = null;
 
   const V3Button.primary({
     super.key,
@@ -88,7 +92,8 @@ class V3Button extends StatelessWidget {
     this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.primary,
         outlined = false,
-        foregroundColor = null;
+        foregroundColor = null,
+        fill = null;
 
   const V3Button.ink({
     super.key,
@@ -104,7 +109,8 @@ class V3Button extends StatelessWidget {
     this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.ink,
         outlined = false,
-        foregroundColor = null;
+        foregroundColor = null,
+        fill = null;
 
   const V3Button.secondary({
     super.key,
@@ -119,6 +125,7 @@ class V3Button extends StatelessWidget {
     this.semanticLabel,
     this.autofocus = false,
     this.disabledOpacity = 0.35,
+    this.fill,
   })  : variant = V3ButtonVariant.secondary,
         foregroundColor = null;
 
@@ -136,7 +143,8 @@ class V3Button extends StatelessWidget {
     this.autofocus = false,
     this.disabledOpacity = 0.35,
   })  : variant = V3ButtonVariant.quiet,
-        outlined = false;
+        outlined = false,
+        fill = null;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +172,7 @@ class V3Button extends StatelessWidget {
       V3ButtonVariant.primary => V3Colors.burnt,
       V3ButtonVariant.ink => V3Colors.ink,
       V3ButtonVariant.secondary =>
-        outlined ? Colors.transparent : V3Colors.paper,
+        outlined ? Colors.transparent : (fill ?? V3Colors.paper),
       V3ButtonVariant.quiet => Colors.transparent,
     };
 

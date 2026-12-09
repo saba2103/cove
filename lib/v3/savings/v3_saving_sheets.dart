@@ -1947,6 +1947,44 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
               ),
             ), validation.parsedAmount),
           ],
+          if (widget.isEdit) ...[
+            // V3.16e: Edit SIP / Edit one-time show the goals as chips
+            // (692:32904, 692:32984); Add keeps the Goal picker (change 67).
+            const SizedBox(height: V3Space.lg),
+            Text(
+              'GOAL · OPTIONAL',
+              key: V3SavingSheet.goalHeaderKey,
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: chipRunSpacing,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                V3Chip(
+                  key: V3SavingSheet.noGoalChipKey,
+                  label: 'No goal',
+                  selected: _selectedGoalId == null,
+                  onSelected: (_) => setState(() => _selectedGoalId = null),
+                ),
+                for (final goal in visibleGoals)
+                  V3Chip(
+                    key: V3SavingSheet.goalChipKey(goal.id),
+                    label: goal.name,
+                    selected: _selectedGoalId == goal.id,
+                    onSelected: (_) =>
+                        setState(() => _selectedGoalId = goal.id),
+                  ),
+                V3DashedSavingChip(
+                  key: V3SavingSheet.newGoalChipKey,
+                  label: '+ New goal',
+                  semanticLabel: 'Add new goal',
+                  onTap: () => _handleAddGoalTap(now),
+                ),
+              ],
+            ),
+          ] else
           _stableRow(V3IncomeActionRow(
             rowKey: V3SavingSheet.goalRowKey,
             label: 'Goal',
@@ -1954,7 +1992,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             showTopBorder: true,
             onTap: () => _openGoalPicker(visibleGoals, now),
           ), '$now|${visibleGoals.length}'),
-          if (!isSip) ...[
+          if (!isSip && !widget.isEdit) ...[
             const SizedBox(height: V3Space.sm),
             Text(
               kOneTimeGoalOptionalHelperLine,
