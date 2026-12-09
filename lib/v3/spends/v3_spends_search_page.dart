@@ -544,6 +544,7 @@ class _V3SearchNoResults extends StatelessWidget {
           header: true,
           child: V3InlineMonoText(
             text: query.isEmpty
+                // NO-FRAME: filters alone match nothing (V3.16i, the prototype's words).
                 ? 'Nothing with these filters'
                 : 'Nothing matches “$query”',
             proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),

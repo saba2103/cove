@@ -30,6 +30,7 @@ String sameSpendWhenWords(
   final diff = today.difference(day).inDays;
   if (diff == 0) return 'today';
   if (diff == 1) return 'yesterday';
+  // NO-FRAME: the past-day heading "on Thu 15 Oct" (V3.16d, prototype pattern).
   return 'on ${DateFormat('EEE d MMM').format(day)}';
 }
 

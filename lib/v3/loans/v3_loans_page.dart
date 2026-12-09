@@ -865,6 +865,7 @@ class _V3MissedLoanEmiCard extends StatelessWidget {
                   semanticLabel: 'Mark ${item.subscription.name} paid',
                   onTap: onMarkPaid,
                 ),
+                // NO-FRAME: a third button on the missed EMI card (V3.16b).
                 // V3.16b: Skip this month beside Mark it paid.
                 _V3MissedRemindTonightButton(
                   key: V3LoansPage.missedSkipButtonKey,

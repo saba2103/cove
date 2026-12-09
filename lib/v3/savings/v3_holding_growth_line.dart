@@ -37,6 +37,7 @@ class V3HoldingGrowthLine extends StatelessWidget {
 
     final caps = V3Text.tinyCaps.copyWith(color: V3Colors.graphite);
     final month = growth.firstMonthKey;
+    // NO-FRAME: the month only, also across years (V3.16h, PROPOSED).
     final startLabel = month == null
         ? ''
         : shortSpendMonthName(parseCommitmentMonthKey(month).month)

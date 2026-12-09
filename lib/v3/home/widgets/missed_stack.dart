@@ -982,6 +982,7 @@ class _MissedStackCard extends StatelessWidget {
   final VoidCallback onPrimary;
   final VoidCallback? onSecondary;
 
+  // NO-FRAME: a third button on the missed EMI card (V3.16b).
   /// A missed EMI's Skip this month (`V3.16b`); unused for bills and savings.
   final VoidCallback? onSkipEmi;
 
@@ -1026,6 +1027,7 @@ class _MissedStackCard extends StatelessWidget {
       ? 'Remind me tonight'
       : 'Skip this month';
 
+  // NO-FRAME: the spoken "Skip <bill> for <Month>" (V3.16a, PROPOSED).
   /// A bill's Skip names the bill and the month (V3.16a).
   String get _secondarySemantic => item.kind == V3MissedStackKind.bill
       ? 'Skip ${item.name} for '

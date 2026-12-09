@@ -143,6 +143,7 @@ class _V3SavingsHistoryPageState extends ConsumerState<V3SavingsHistoryPage> {
     var groups = ref.watch(v3ViewSavingHistoryGroupsProvider);
     final goalId = widget.goalId;
     final kindKey = widget.kindKey;
+    // NO-FRAME: All history from a goal or a holding (V3.16e, reuses 692:33117).
     if (goalId != null) {
       groups = filterSavingHistoryGroups(
         groups,

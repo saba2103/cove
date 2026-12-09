@@ -4,7 +4,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.7] — in progress
+## [3.1.0-alpha.7] — 2026-12-09
+
+### Release Summary — Cove 3.1.0-alpha.7 (`3.1.0-alpha.7+21`, display `v3.1-alpha.7`)
+- **Outcome**:
+  - **Skip this month on bills and loans (and a salary).** A bill, a subscription or a loan EMI still to pay has Mark as paid and Skip this month. A skipped month is not counted and comes back next month; a skipped EMI moves the loan-free date out a month. Bills, Loans and Income list it under **Skipped in <Month>** with Undo, and the toast has Undo too. A salary can skip a month the same way.
+  - **Get loan-free sooner** replaces Smallest first / Costliest first: one date and how many months sooner. Pay a bit more says the new date and **which loan the extra money goes into**.
+  - **A new spend asks what it was first** and guesses the category from the name you used before, words it knows, or the time of day. Five most-used squares and **More ›** for the rest. Same spend looks six days either side.
+  - **Savings from the new frames:** Bring in's Where you stand, Edit SIP and one-time with goal chips, New saving kind with a fixed yearly rate, All history, and the quiet Goal reached card.
+  - **Income:** **Unplanned** leads, expected income and **Money on the way** (counted once it lands or on Got it), and a plan bigger than the pay says Over by with Skip a SIP and Trim the budget.
+  - **Accounts and cards:** add and edit cards and accounts, link EMIs to a card, **Stop tracking** an account (read only under **Stopped**, Track it again). Nothing is lost.
+  - **Close early** says the **interest you skip**, with each loan's own rate.
+  - **One label style** on the Money pages, one top card on Bills and a category, a ring on a goal, a growth line on a holding.
+  - **Search with no results** says so and offers Clear search and filters. Reports open on the Spent card.
+  - **Still to come in 3.1:** time, file sync, documents, joining and the release.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.7+21`, `kCoveCurrentAppVersion = '3.1.0-alpha.7'`; About reads `Cove v3.1-alpha.7 (21) · Designed for Two`, Profile `v3.1-alpha.7`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**: no migration, no Supabase migration and no change to `notify-partner`. A skip is a `skipped` row in `LocalCommitmentPayments` and syncs like any payment.
+  - The changes are V3.16a to V3.16j (below). V3.16k adds `test/v3/v3_alpha7_release_data_test.dart` (the lived-in v22 copy opened on both phones in Together, Saba's and Ancy's view: nothing lost; a bill and a loan EMI skipped and undone; a spend saved with a guessed category; Get loan-free sooner with each chip; an account stopped and tracked again; the totals above each list add up), NO-FRAME comments at Phase 16 widgets, and `test/compare/v3_16k_unframed_render.dart`. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA7.md`](./ROLLOUT_V3_1_ALPHA7.md).
 
 ### Added
 - **Phase 16 (`V3.16a`): bills Mark as paid and Skip this month (`Dec 9, 2026`)**:

@@ -1001,6 +1001,7 @@ class _V3LoanMissedCard extends StatelessWidget {
                     size: V3ButtonSize.small,
                     onPressed: onMarkPaid,
                   ),
+                  // NO-FRAME: a third button on the missed EMI card (V3.16b).
                   // V3.16b: Skip this month beside Mark it paid.
                   V3Button.secondary(
                     key: V3LoanView.missedSkipButtonKey,
