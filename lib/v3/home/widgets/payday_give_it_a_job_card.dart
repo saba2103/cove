@@ -21,8 +21,8 @@ import '../v3_home_data.dart';
 ///   `missedPayment` and `monthReportReady`.
 /// - Title: `"₹1,55,783 has no plan yet"` (`SpaceMonoCove` figure + `Urbanist`
 ///   SemiBold prose).
-/// - Subtitle: `"Give it a job before it blends into the month. Savings first?"`
-/// - Actions: burnt `"Give it a job"` (opens [V3GiveItAJobSheet]) and outlined
+/// - Subtitle: `"Plan it before it blends into the month. Savings first?"`
+/// - Actions: burnt `"Plan it"` (entry 69; opens [V3GiveItAJobSheet]) and outlined
 ///   `"Later"` (dismisses the card for this month with a `3.2 s` Undo toast).
 class V3PaydayGiveItAJobCard extends ConsumerWidget {
   static const ValueKey<String> cardKey =
@@ -54,7 +54,7 @@ class V3PaydayGiveItAJobCard extends ConsumerWidget {
       compact: false,
     );
     const subtitleText =
-        'Give it a job before it blends into the month. Savings first?';
+        'Plan it before it blends into the month. Savings first?';
     final boldText = MediaQuery.boldTextOf(context);
 
     void handleGiveItAJob() {
@@ -154,7 +154,7 @@ class V3PaydayGiveItAJobCard extends ConsumerWidget {
                 children: [
                   V3Button.primary(
                     key: giveItAJobButtonKey,
-                    label: 'Give it a job',
+                    label: 'Plan it',
                     size: V3ButtonSize.small,
                     onPressed: handleGiveItAJob,
                   ),

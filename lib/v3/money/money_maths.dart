@@ -402,6 +402,9 @@ class MonthIncomeFigures {
   /// Expected income rows in [month] (`"ON THE WAY"`).
   final List<IncomeMonthItem> expectedItems;
 
+  /// Monthly incomes skipped for [month] (`V3.16f`, `"Skipped in <Month>"`).
+  final List<IncomeMonthItem> skippedItems;
+
   /// Per-person earnings respecting `visibility == 'total'`.
   final WhoEarnsWhat whoEarnsWhat;
 
@@ -415,9 +418,11 @@ class MonthIncomeFigures {
     required this.countLine,
     required List<IncomeMonthItem> landedItems,
     required List<IncomeMonthItem> expectedItems,
+    List<IncomeMonthItem> skippedItems = const <IncomeMonthItem>[],
     required this.whoEarnsWhat,
   })  : landedItems = List<IncomeMonthItem>.unmodifiable(landedItems),
-        expectedItems = List<IncomeMonthItem>.unmodifiable(expectedItems);
+        expectedItems = List<IncomeMonthItem>.unmodifiable(expectedItems),
+        skippedItems = List<IncomeMonthItem>.unmodifiable(skippedItems);
 
   bool get hasLandedIncome => moneyAmountInPaise(incomeThisMonth) > 0;
   bool get hasRegularPay => moneyAmountInPaise(regularPay) > 0;
@@ -435,6 +440,7 @@ class MonthIncomeFigures {
           countLine == other.countLine &&
           listEquals(landedItems, other.landedItems) &&
           listEquals(expectedItems, other.expectedItems) &&
+          listEquals(skippedItems, other.skippedItems) &&
           whoEarnsWhat == other.whoEarnsWhat;
 
   @override
@@ -446,6 +452,7 @@ class MonthIncomeFigures {
         countLine,
         Object.hashAll(landedItems),
         Object.hashAll(expectedItems),
+        Object.hashAll(skippedItems),
         whoEarnsWhat,
       );
 }
@@ -499,6 +506,7 @@ MonthIncomeFigures computeMonthIncomeFigures({
     int amountPaise,
   })>[];
   final expectedItems = <IncomeMonthItem>[];
+  final skippedItems = <IncomeMonthItem>[];
 
   for (final income in incomes) {
     final res = resolveIncomeStatusForMonth(
@@ -571,6 +579,26 @@ MonthIncomeFigures computeMonthIncomeFigures({
         isWithheld: isWithheld,
         amountPaise: effPaise,
       ));
+    } else if (res.isSkipped) {
+      final skipPaise = moneyAmountInPaise(res.scheduledAmount ?? 0.0);
+      if (skipPaise <= 0) continue;
+      final source = income.source.trim();
+      skippedItems.add(
+        IncomeMonthItem(
+          income: income,
+          resolution: res,
+          isViewer: isViewer,
+          ownerLabel: ownerText,
+          titleLabel: '${income.name} · $ownerText',
+          subtitleLabel: [
+            if (source.isNotEmpty) source,
+            'Every month',
+          ].join(' · '),
+          isAmountWithheld: isWithheld,
+          visibleAmount: isWithheld ? null : paiseToRupees(skipPaise),
+          landedSharePercent: 0,
+        ),
+      );
     } else if (res.isExpected) {
       final expPaise = moneyAmountInPaise(res.effectiveAmount ?? 0.0);
       if (expPaise <= 0) continue;
@@ -743,6 +771,7 @@ MonthIncomeFigures computeMonthIncomeFigures({
     countLine: countLine,
     landedItems: landedItems,
     expectedItems: expectedItems,
+    skippedItems: skippedItems,
     whoEarnsWhat: whoEarns,
   );
 }
@@ -1314,7 +1343,7 @@ MoneyOverviewSplit computeMoneyOverviewSplit({
 /// Ordered slice identifier in [PayPlan] (`No job yet`, `Savings`,
 /// `Spend budget`, `Loans`, `Bills` in `486:12890`).
 enum PayPlanSliceKind {
-  noJobYet('No job yet'),
+  noJobYet('Unplanned'),
   savings('Savings'),
   spendBudget('Spend budget'),
   loans('Loans'),

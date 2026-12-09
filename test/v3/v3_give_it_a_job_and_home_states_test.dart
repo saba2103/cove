@@ -515,7 +515,7 @@ void main() {
         );
 
         expect(find.text('PAYDAY · 1 NOV', findRichText: true), findsOneWidget);
-        expect(find.text('Give it a job'), findsOneWidget);
+        expect(find.text('Plan it'), findsOneWidget);
         expect(
           find.text(
             '₹5.1L came in. Savings go first, then the rest.',
@@ -572,7 +572,7 @@ void main() {
         );
         expect(find.text('SIPs on the 25th', findRichText: true), findsOneWidget);
         expect(find.text('₹19,000', findRichText: true), findsOneWidget);
-        expect(find.text('NO JOB YET'), findsOneWidget);
+        expect(find.text('UNPLANNED'), findsOneWidget);
         expect(find.text('30% OF PAY', findRichText: true), findsOneWidget);
         expect(find.text('₹1,55,783', findRichText: true), findsOneWidget);
         expect(find.byType(V3TickBar), findsOneWidget);
@@ -788,7 +788,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Give it a job before it blends into the month. Savings first?'),
+          find.text('Plan it before it blends into the month. Savings first?'),
           findsOneWidget,
         );
 
@@ -988,6 +988,10 @@ void main() {
         // The burnt button ("Add your income") opens New income -> save.
         await tester.ensureVisible(find.byKey(V3HomeDayOneBody.stepIncomeKey));
         await tester.tap(find.byKey(V3HomeDayOneBody.stepIncomeKey));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(V3HowDoYouGetPaidPopup.rowKey(V3HowPaid.salary)),
+        );
         await tester.pumpAndSettle();
         expect(find.byKey(V3AddIncomeSheet.sheetKey), findsOneWidget);
         await tester.enterText(

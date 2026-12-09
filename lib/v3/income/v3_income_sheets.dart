@@ -172,13 +172,123 @@ Widget _buildIncomeModalBackdrop({
 Future<String?> openAddIncome(
   BuildContext context, {
   IncomeKind kind = IncomeKind.monthly,
+  bool expected = false,
   V3ToastHostState? toastHost,
 }) {
   return V3AddIncomeSheet.show(
     context: context,
     initialKind: kind,
+    initialExpected: expected,
     toastHost: toastHost,
   );
+}
+
+/// How the pop-up's two rows answer (`V3.16f`).
+enum V3HowPaid { salary, varies }
+
+/// "How do you get paid?" (`V3.16f`; Figma 692:15205, entry 77; prototype
+/// `spends.js` `SHEETS.howPaid`, a pop-up per `wave11.js`): Fixed salary
+/// opens New income (Every month); It varies opens One-time income with
+/// Expected picked, so Cove learns when the next money should land.
+class V3HowDoYouGetPaidPopup extends StatelessWidget {
+  static const ValueKey<String> popupKey =
+      ValueKey<String>('v3_how_paid_popup');
+  static ValueKey<String> rowKey(V3HowPaid v) =>
+      ValueKey<String>('v3_how_paid_${v.name}');
+
+  const V3HowDoYouGetPaidPopup({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(V3HowPaid v, String title, String line, {bool last = false}) =>
+        V3Row(
+          key: rowKey(v),
+          title: title,
+          subLine: line,
+          showSeparator: !last,
+          trailing: V3Icons.of(
+            V3IconKey.chevronRight,
+            size: V3Size.chevron,
+            color: V3Colors.graphite,
+            excludeFromSemantics: true,
+          ),
+          semanticLabel: '$title. $line',
+          excludeSemanticsWhenLabeled: true,
+          onTap: () => Navigator.of(context).pop(v),
+        );
+    return V3Popup(
+      key: popupKey,
+      capsLabel: 'Income',
+      title: 'How do you get paid?',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Transform.translate(
+            offset: const Offset(0, -V3Space.sm),
+            child: Text(
+              'Cove plans the month around it.',
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+          ),
+          row(
+            V3HowPaid.salary,
+            'Fixed salary',
+            'Same amount, same day, every month',
+          ),
+          row(
+            V3HowPaid.varies,
+            'It varies',
+            'Freelance, business or gigs',
+            last: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks "How do you get paid?", then opens the matching Add income sheet.
+/// Resolves to the saved income id, or `null`.
+Future<String?> openHowDoYouGetPaid(
+  BuildContext context, {
+  V3ToastHostState? toastHost,
+}) async {
+  final picked = await V3Popup.show<V3HowPaid>(
+    context: context,
+    barrierLabel: 'Close How do you get paid',
+    builder: (_) => const V3HowDoYouGetPaidPopup(),
+  );
+  if (picked == null || !context.mounted) return null;
+  return openAddIncome(
+    context,
+    kind: picked == V3HowPaid.salary ? IncomeKind.monthly : IncomeKind.oneTime,
+    expected: picked == V3HowPaid.varies,
+    toastHost: toastHost,
+  );
+}
+
+/// "Expected on" quick picks inside this month (`V3.16f`, prototype
+/// `spends.js` `expOpts`): In a week, In 2 weeks, Month end, each capped at
+/// the month's last day, later than today and not repeated; on the last day
+/// only Today.
+List<({String label, DateTime date})> buildExpectedOnOptions(DateTime today) {
+  final d = today.day;
+  final m = DateTime.utc(today.year, today.month + 1, 0).day;
+  if (d >= m) {
+    return [(label: 'Today', date: DateTime.utc(today.year, today.month, m))];
+  }
+  final raw = <(String, int)>[
+    ('In a week', (d + 7).clamp(1, m)),
+    ('In 2 weeks', (d + 14).clamp(1, m)),
+    ('Month end', m),
+  ];
+  final seen = <int>{};
+  return [
+    for (final (label, day) in raw)
+      if (day > d && seen.add(day))
+        (label: label, date: DateTime.utc(today.year, today.month, day)),
+  ];
 }
 
 /// Opens the Cove v3 **Edit salary** (`kind == 'monthly'`) or **Edit one-time
@@ -325,7 +435,20 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
   static ValueKey<String> visibilityChipKey(IncomeVisibility v) =>
       ValueKey<String>('v3_add_income_visibility_${v.name}');
 
+  /// STATUS chips and the Expected on picks (`V3.16f`, 692:15084).
+  static const ValueKey<String> cameInChipKey =
+      ValueKey<String>('v3_add_income_status_came_in');
+  static const ValueKey<String> expectedChipKey =
+      ValueKey<String>('v3_add_income_status_expected');
+  static const ValueKey<String> expectedOnGroupKey =
+      ValueKey<String>('v3_add_income_expected_on');
+  static ValueKey<String> expectedOnChipKey(int day) =>
+      ValueKey<String>('v3_add_income_expected_on_$day');
+
   final IncomeKind initialKind;
+
+  /// One-time only: opens with Expected picked (It varies).
+  final bool initialExpected;
   final V3AddIncomeDraft? initialDraft;
   final BuildContext? hostContext;
   final V3ToastHostState? toastHost;
@@ -334,6 +457,7 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
   const V3AddIncomeSheet({
     super.key,
     this.initialKind = IncomeKind.monthly,
+    this.initialExpected = false,
     this.initialDraft,
     this.hostContext,
     this.toastHost,
@@ -343,6 +467,7 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
   static Future<String?> show({
     required BuildContext context,
     IncomeKind initialKind = IncomeKind.monthly,
+    bool initialExpected = false,
     V3AddIncomeDraft? initialDraft,
     V3ToastHostState? toastHost,
   }) async {
@@ -356,6 +481,7 @@ class V3AddIncomeSheet extends ConsumerStatefulWidget {
         scrimKeyName: 'v3_add_income_scrim_tap',
         sheet: V3AddIncomeSheet(
           initialKind: initialKind,
+          initialExpected: initialExpected,
           initialDraft: initialDraft,
           hostContext: context,
           toastHost: resolvedToastHost,
@@ -409,10 +535,16 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
   /// The goal chosen under `"PUT SOME ASIDE?"` (one-time only, `V3.6i`).
   String? _putAsideGoalId;
 
+  /// STATUS (`V3.16f`): Expected saves a later date, so it is not counted
+  /// until that day or until "Got it".
+  late bool _expected;
+  DateTime? _expectedOn;
+
   @override
   void initState() {
     super.initState();
     _kind = widget.initialKind;
+    _expected = widget.initialExpected;
     final draft = widget.initialDraft;
 
     _category = draft?.category ??
@@ -499,6 +631,14 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
       return incomeCalendarDateUtc(_customReceivedOn!);
     }
     return incomeCalendarDateUtc(today);
+  }
+
+  /// The picked Expected on date, or the first option.
+  DateTime _effectiveExpectedOn(DateTime today) {
+    final options = buildExpectedOnOptions(today);
+    final picked = _expectedOn;
+    if (picked != null && options.any((o) => o.date == picked)) return picked;
+    return options.first.date;
   }
 
   void _closeSheet([String? savedId]) {
@@ -687,7 +827,9 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
         );
       } else {
         final goal = _resolvePutAsideGoal();
-        final receivedOn = _effectiveReceivedOn(today);
+        final receivedOn = _expected
+            ? _effectiveExpectedOn(today)
+            : _effectiveReceivedOn(today);
         final incomeRes = await controller.addOneTimeIncome(
           name: cleanName.isNotEmpty ? cleanName : null,
           category: _category,
@@ -775,7 +917,8 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
     final title = _isMonthly ? 'New income' : 'One-time income';
     final subtitle = _isMonthly
         ? 'Add it once. Cove does the rest.'
-        : 'Freelance, a bonus, rent: add it any day.';
+        : 'Freelance, a bonus or rent. Add it when it comes in, or when you '
+            'expect it.';
     final whoseDisplay =
         _whose == V3IncomeWhose.partner ? identity.otherPersonName : 'You';
     final visibilityDisplay = _visibility == IncomeVisibility.total
@@ -893,6 +1036,66 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
             ),
             const SizedBox(height: V3Space.md),
           ] else ...[
+            Text(
+              'STATUS',
+              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: chipRunSpacing,
+              children: [
+                V3Chip(
+                  key: V3AddIncomeSheet.cameInChipKey,
+                  label: 'Received',
+                  selected: !_expected,
+                  onSelected: (_) => setState(() => _expected = false),
+                ),
+                V3Chip(
+                  key: V3AddIncomeSheet.expectedChipKey,
+                  label: 'Expected',
+                  selected: _expected,
+                  onSelected: (_) => setState(() => _expected = true),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.md),
+          ],
+          if (!_isMonthly && _expected) ...[
+            Column(
+              key: V3AddIncomeSheet.expectedOnGroupKey,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'EXPECTED ON',
+                  style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                ),
+                const SizedBox(height: V3Space.xs),
+                Wrap(
+                  spacing: V3Space.sm,
+                  runSpacing: chipRunSpacing,
+                  children: [
+                    for (final o in buildExpectedOnOptions(today))
+                      V3Chip(
+                        key: V3AddIncomeSheet.expectedOnChipKey(o.date.day),
+                        label:
+                            '${o.label} · ${formatIncomeDayMon(o.date, referenceYear: today.year)}',
+                        monoFigures: true,
+                        selected: o.date == _effectiveExpectedOn(today),
+                        onSelected: (_) =>
+                            setState(() => _expectedOn = o.date),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: V3Space.xs),
+                Text(
+                  'It counts once it lands. Till then, Money shows the date.',
+                  style: V3Text.small.copyWith(color: V3Colors.graphite),
+                ),
+              ],
+            ),
+            const SizedBox(height: V3Space.md),
+          ] else if (!_isMonthly) ...[
             V3IncomeActionRow(
               rowKey: V3AddIncomeSheet.comesInOnRowKey,
               label: resolveAddOneTimeDateRowTitle(

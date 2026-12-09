@@ -351,7 +351,7 @@ void main() {
 
           expect(find.byKey(V3IncomePage.pageKey), findsOneWidget);
           expect(find.text('Income'), findsOneWidget);
-          expect(find.text('THIS MONTH'), findsOneWidget);
+          expect(find.text('UNPLANNED · OCTOBER'), findsOneWidget);
           expect(find.textContaining('5,50,000', findRichText: true), findsOneWidget);
           expect(find.text('WHERE IT CAME FROM'), findsOneWidget);
           expect(
@@ -375,7 +375,10 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.text('Give it a job before it blends into the month. Savings first.'),
+            find.textContaining(
+              'Plan it before it blends into the month. Savings first.',
+              findRichText: true,
+            ),
             findsOneWidget,
           );
           expect(find.byKey(V3IncomePage.changeBudgetButtonKey), findsOneWidget);
@@ -587,12 +590,15 @@ void main() {
           );
           expect(find.text('WHERE THE PAY GOES'), findsOneWidget);
           expect(
-            find.bySemanticsLabel(RegExp(r'No job yet −₹25\.2K')),
+            find.bySemanticsLabel(RegExp(r'Unplanned −₹25\.2K')),
             findsOneWidget,
           );
           expect(
-            find.text('Give it a job before it blends into the month. Savings first.'),
-            findsNothing,
+            find.textContaining(
+              'Nothing moves till you pick.',
+              findRichText: true,
+            ),
+            findsOneWidget,
           );
         });
 
@@ -686,9 +692,12 @@ void main() {
           await tester.tap(find.text('INCOME'));
           await tester.pumpAndSettle();
           expect(find.byKey(V3IncomePage.pageKey), findsOneWidget);
-          expect(find.text('THIS MONTH'), findsOneWidget);
-          expect(find.textContaining('5,10,000', findRichText: true), findsOneWidget);
-          expect(find.text('Today'), findsOneWidget);
+          expect(find.textContaining('· NOVEMBER'), findsOneWidget);
+          expect(find.text('/₹5,10,000'), findsOneWidget);
+          expect(
+            find.text('Payday in · Today', findRichText: true),
+            findsOneWidget,
+          );
 
           // 3. Viewing completed October on V3IncomePage shows OCTOBER ₹5,50,000.
           await _pumpPhase3Surface(
@@ -697,10 +706,9 @@ void main() {
             overrides: monthEnd.providerOverrides(selectedMonth: '2026-10'),
             home: const V3IncomePage(monthOverride: '2026-10'),
           );
-          expect(find.text('OCTOBER'), findsOneWidget);
-          expect(find.textContaining('5,50,000', findRichText: true), findsOneWidget);
+          expect(find.textContaining('· OCTOBER'), findsOneWidget);
           expect(
-            find.textContaining('2 salaries · 1 freelance job', findRichText: true),
+            find.text('₹5,50,000 this month', findRichText: true),
             findsOneWidget,
           );
         });
@@ -1110,7 +1118,7 @@ void main() {
 
             final incTitleIdx = incLabels.indexOf('Income');
             final addBtnIdx = incIdx('Add income');
-            final heroIdx = incIdx('This month: ₹5,50,000');
+            final heroIdx = incIdx('UNPLANNED · OCTOBER');
             final fromHdrIdx = incIdx('WHERE IT CAME FROM');
             final row1Idx = incIdx('Salary · You');
             final payHdrIdx = incIdx('WHERE THE PAY GOES');
@@ -1125,12 +1133,13 @@ void main() {
             expect(incTitleIdx, incBackIdx + 1);
             expect(addBtnIdx, greaterThan(incTitleIdx));
             expect(heroIdx, greaterThan(addBtnIdx));
-            expect(fromHdrIdx, greaterThan(heroIdx));
+            // V3.16f: Change budget sits on the top card, before the lists.
+            expect(changeBudIdx, greaterThan(heroIdx));
+            expect(fromHdrIdx, greaterThan(changeBudIdx));
             expect(row1Idx, greaterThan(fromHdrIdx));
             expect(payHdrIdx, greaterThan(row1Idx));
             expect(payBarsIdx, greaterThan(payHdrIdx));
-            expect(changeBudIdx, greaterThan(payBarsIdx));
-            expect(incNavHomeIdx, greaterThan(changeBudIdx));
+            expect(incNavHomeIdx, greaterThan(payBarsIdx));
 
             // 3. V3AddIncomeSheet reading order: Every month / One-time -> New income -> fields -> Save income
             await _pumpPhase3Surface(
@@ -1226,8 +1235,8 @@ void main() {
             final jobLabels = _nonEmptySemanticLabels(tester);
             int jobIdx(String needle) =>
                 jobLabels.indexWhere((s) => s.contains(needle));
-            expect(jobIdx('Give it a job'), lessThan(jobIdx('NO JOB YET')));
-            expect(jobIdx('NO JOB YET'), lessThan(jobIdx('Emergency fund')));
+            expect(jobIdx('Plan it'), lessThan(jobIdx('UNPLANNED')));
+            expect(jobIdx('UNPLANNED'), lessThan(jobIdx('Emergency fund')));
             expect(jobIdx('Emergency fund'), lessThan(jobIdx('Give ₹50K a job')));
             expect(jobIdx('Give ₹50K a job'), lessThan(jobIdx('Not now')));
           });

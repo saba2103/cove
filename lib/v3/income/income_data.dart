@@ -2869,6 +2869,46 @@ class IncomeController {
     );
   }
 
+  /// Removes the explicit receipt for [incomeId] in [month], so the month
+  /// reads by its schedule again (`V3.16f`: the Skipped list's Undo after the
+  /// toast is gone). A no-op when there is none.
+  Future<void> clearIncomeReceipt({
+    required String incomeId,
+    required String month,
+    DateTime? nowOverride,
+  }) async {
+    if (!isValidIncomeMonthKey(month)) {
+      throw ArgumentError.value(
+        month,
+        'month',
+        'Expected canonical YYYY-MM month key.',
+      );
+    }
+    final homeId = _requireHomeId();
+    final previous = await _db.getIncomeReceipt(incomeId, month);
+    if (previous == null) return;
+    final actorId = _resolveActorId();
+    final nowUtc = _monotonicTimestampAfter(
+      previous.updatedAt ?? DateTime.utc(1970),
+      nowOverride: nowOverride,
+    );
+    await _emitAndEnsureApplied(
+      homeId: homeId,
+      eventType: IncomeEventTypes.receiptDeleted,
+      payload: <String, dynamic>{
+        'home_id': homeId,
+        'income_id': incomeId,
+        'month': month,
+        'deleted_at': nowUtc.toIso8601String(),
+        'marked_by': actorId,
+      },
+      timestampUtc: nowUtc,
+      actorId: actorId,
+      verifyApplied: () async =>
+          (await _db.getIncomeReceipt(incomeId, month)) == null,
+    );
+  }
+
   Future<IncomeMutationResult> _setIncomeReceipt({
     required String homeId,
     required String incomeId,

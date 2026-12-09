@@ -920,6 +920,11 @@ void main() {
         // Step 1: Tap "Add your income" -> save ₹3,20,000 monthly salary via V3AddIncomeSheet.
         await tester.tap(find.byKey(V3MoneyPage.dayOneStepKey(1)));
         await tester.pumpAndSettle();
+        // V3.16f: How do you get paid? first.
+        await tester.tap(
+          find.byKey(V3HowDoYouGetPaidPopup.rowKey(V3HowPaid.salary)),
+        );
+        await tester.pumpAndSettle();
         expect(find.byKey(V3AddIncomeSheet.sheetKey), findsOneWidget);
 
         await tester.enterText(

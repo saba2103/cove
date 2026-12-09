@@ -5,7 +5,6 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../add/v3_add_picker_sheet.dart';
-import '../../income/income_data.dart';
 import '../../income/v3_income_sheets.dart';
 import '../../spends/v3_budget_setup_sheet.dart';
 import '../../theme/v3_tokens.dart';
@@ -71,9 +70,9 @@ class V3HomeDayOneBody extends ConsumerWidget {
             return;
           }
           unawaited(
-            openAddIncome(
+            // V3.16f: the first question is How do you get paid?
+            openHowDoYouGetPaid(
               context,
-              kind: IncomeKind.monthly,
               toastHost: V3ToastHost.maybeOf(context),
             ),
           );

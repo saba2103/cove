@@ -113,6 +113,20 @@ class V3IncomePage extends ConsumerStatefulWidget {
   static const ValueKey<String> giveItAJobStubSheetKey =
       ValueKey<String>('v3_income_give_it_a_job_stub_sheet');
 
+  /// The top card's title (`"UNPLANNED · OCTOBER"`, `V3.16f`, 692:14620).
+  static const ValueKey<String> topCardTitleKey =
+      ValueKey<String>('v3_income_top_card_title');
+  static const ValueKey<String> topCardHeroKey =
+      ValueKey<String>('v3_income_top_card_hero');
+  static const ValueKey<String> topCardNoteKey =
+      ValueKey<String>('v3_income_top_card_note');
+
+  /// `"Skipped in <Month>"` (`V3.16f`, a skipped salary month).
+  static const ValueKey<String> skippedSectionKey =
+      ValueKey<String>('v3_income_skipped_section');
+  static ValueKey<String> skippedUndoKey(String id) =>
+      ValueKey<String>('v3_income_skipped_undo_$id');
+
   static ValueKey<String> incomeRowKey(String id) =>
       ValueKey<String>('v3_income_row_$id');
 
@@ -249,6 +263,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
   Future<void> _handleAddIncome(
     BuildContext context, {
     required IncomeKind kind,
+    bool expected = false,
   }) async {
     if (widget.onOpenAddIncome != null) {
       widget.onOpenAddIncome!(kind);
@@ -258,7 +273,38 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
     await openAddIncome(
       context,
       kind: kind,
+      expected: expected,
       toastHost: toastHost,
+    );
+  }
+
+  /// The header `+` and Day one's first step ask "How do you get paid?"
+  /// first (`V3.16f`, 692:15205; prototype `sheet|howPaid`).
+  Future<void> _handleHowPaid(BuildContext context) async {
+    if (widget.onOpenAddIncome != null) {
+      widget.onOpenAddIncome!(IncomeKind.monthly);
+      return;
+    }
+    await openHowDoYouGetPaid(
+      context,
+      toastHost: V3ToastHost.maybeOf(context),
+    );
+  }
+
+  Future<void> _handleUndoSkip(
+    BuildContext context,
+    IncomeMonthItem item,
+    String monthName,
+  ) async {
+    await ref.read(incomeControllerProvider).clearIncomeReceipt(
+          incomeId: item.income.id,
+          month: item.resolution.creditMonth,
+          nowOverride: ref.homeNow(),
+        );
+    if (!context.mounted) return;
+    // NO-FRAME: the Skipped list's Undo toast, as Bills (V3.16a).
+    V3ToastHost.maybeOf(context)?.show(
+      CoveToastEntry(message: '${item.income.name} is back in $monthName'),
     );
   }
 
@@ -356,10 +402,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
           explicitChildNodes: true,
           child: Builder(
             builder: (bodyContext) => _V3IncomeDayOneBody(
-              onTapAddMonthly: () => _handleAddIncome(
-                bodyContext,
-                kind: IncomeKind.monthly,
-              ),
+              onTapAddMonthly: () => _handleHowPaid(bodyContext),
               onTapAddOneTime: () => _handleAddIncome(
                 bodyContext,
                 kind: IncomeKind.oneTime,
@@ -379,8 +422,7 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
       final payPlan = ref.watch(v3ViewPayPlanForMonthProvider(viewedMonth));
       Widget addButton(BuildContext headerContext) => _V3IncomeHeaderAddButton(
             key: V3IncomePage.headerAddButtonKey,
-            onTap: () =>
-                _handleAddIncome(headerContext, kind: IncomeKind.monthly),
+            onTap: () => _handleHowPaid(headerContext),
           );
       final hasGoals = ref.watch(v3HasSavingsGoalsProvider);
       final isCurrentMonth = viewedMonth == currentMonthKey;
@@ -424,11 +466,17 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
                   sortKey: const OrdinalSortKey(2.0),
                   container: true,
                   explicitChildNodes: true,
-                  child: _V3IncomeThisMonthHero(
+                  child: _V3IncomeTopCard(
                     key: V3IncomePage.thisMonthHeroKey,
                     figures: figures,
                     payday: payday,
+                    payPlan: payPlan,
                     isCurrentMonth: isCurrentMonth,
+                    canPlan: hasGoals,
+                    onTapPlanIt: () =>
+                        _handleGiveItAJob(bodyContext, viewedMonth),
+                    onTapChangeBudget: () =>
+                        _handleChangeBudget(bodyContext, viewedMonth),
                     onTapAddExpectedDate: payday.kind == PaydayStatusKind.noDate
                         ? () => _handleAddIncome(
                               bodyContext,
@@ -446,6 +494,9 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
                   explicitChildNodes: true,
                   child: _V3WhereItCameFromSection(
                     key: V3IncomePage.whereItCameFromKey,
+                    total: figures.incomeThisMonth,
+                    hasWithheld:
+                        figures.landedItems.any((e) => e.isAmountWithheld),
                     items: figures.landedItems,
                     onTapItem: (id) => _handleEditIncome(bodyContext, id),
                   ),
@@ -469,6 +520,25 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
                   ),
                 ),
               ],
+              if (figures.skippedItems.isNotEmpty) ...[
+                const SizedBox(height: V3Space.xl),
+                Semantics(
+                  sortKey: const OrdinalSortKey(4.5),
+                  container: true,
+                  explicitChildNodes: true,
+                  child: _V3IncomeSkippedSection(
+                    key: V3IncomePage.skippedSectionKey,
+                    monthName: figures.monthName,
+                    items: figures.skippedItems,
+                    onTapItem: (id) => _handleEditIncome(bodyContext, id),
+                    onUndo: (item) => _handleUndoSkip(
+                      bodyContext,
+                      item,
+                      figures.monthName,
+                    ),
+                  ),
+                ),
+              ],
               if (_showPayGoesSection) ...[
                 const SizedBox(height: V3Space.xl + V3Space.sm),
                 RepaintBoundary(
@@ -479,14 +549,10 @@ class _V3IncomePageState extends ConsumerState<V3IncomePage> {
                     child: _V3WhereThePayGoesSection(
                       key: V3IncomePage.wherePayGoesKey,
                       payPlan: payPlan,
-                      hasGoals: hasGoals,
-                      onTapGiveItAJob: () =>
-                          _handleGiveItAJob(bodyContext, viewedMonth),
-                      onTapChangeBudget: () =>
-                          _handleChangeBudget(bodyContext, viewedMonth),
                       onTapAddExpectedMoney: () => _handleAddIncome(
                         bodyContext,
                         kind: IncomeKind.oneTime,
+                        expected: true,
                       ),
                     ),
                   ),
@@ -587,115 +653,100 @@ class _V3IncomeHeaderAddButton extends StatelessWidget {
   }
 }
 
-/// `"THIS MONTH"` hero block (`Figma 486:12897`):
-/// - Two `1dp` [V3Colors.ghost] rules (`213 : 120` split with `20dp` gap).
-/// - Left: `"THIS MONTH"` (or `"<MONTH>"` when viewing a completed past month),
-///   hero figure in full Indian grouping, and count line.
-/// - Right: `"PAYDAY IN"` + `"11 days"` (`"Your pay in"`, `"<Name>’s pay in"`,
-///   `"Expected in"`, or `"Next money"` + `"Add a date"`).
-class _V3IncomeThisMonthHero extends StatelessWidget {
+/// The top card (`V3.16f`; Figma 692:14620 `Card · Unplanned in October`,
+/// entry 77; prototype `wave1.js` `.tc`): Income leads with what has no plan
+/// yet, so Money and Income do not repeat each other.
+///
+/// - **Unplanned · Month** with Payday in on the right; the unplanned part
+///   of the salaries in full, `/₹5,10,000` after it; the line; **Plan it**
+///   (burnt) and **Change budget**.
+/// - **Planned · Month** once every rupee has a job ("Every rupee of the
+///   salaries has a job."), no buttons.
+/// - **Over the pay** (NO-FRAME, PROPOSED): the title stays Unplanned, the
+///   hero is the overshoot in burnt with a true minus, the line is the Over
+///   by card's "Trim a part, or let a SIP skip October. Nothing moves till
+///   you pick.", and Plan it opens the plan with its Over by card.
+/// - **No fixed salary**: **This month**, what came in and the count line.
+class _V3IncomeTopCard extends StatelessWidget {
   final MonthIncomeFigures figures;
   final PaydaySummary payday;
+  final PayPlan payPlan;
   final bool isCurrentMonth;
+  final bool canPlan;
+  final VoidCallback onTapPlanIt;
+  final VoidCallback onTapChangeBudget;
   final VoidCallback? onTapAddExpectedDate;
 
-  const _V3IncomeThisMonthHero({
+  const _V3IncomeTopCard({
     super.key,
     required this.figures,
     required this.payday,
+    required this.payPlan,
     required this.isCurrentMonth,
+    required this.canPlan,
+    required this.onTapPlanIt,
+    required this.onTapChangeBudget,
     this.onTapAddExpectedDate,
   });
-
-  String _eyebrowLabel() =>
-      isCurrentMonth ? 'THIS MONTH' : figures.monthName.toUpperCase();
-
-  String _semanticSummary() {
-    final eyebrow = isCurrentMonth ? 'This month' : figures.monthName;
-    final heroStr =
-        formatCoveCurrency(figures.incomeThisMonth, '₹', compact: false);
-    if (onTapAddExpectedDate != null) {
-      return '$eyebrow: $heroStr, ${figures.countLine}.';
-    }
-    return '$eyebrow: $heroStr, ${figures.countLine}. ${payday.fullLabel}.';
-  }
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackColumns = textScale > 1.25;
+    final hasPay = payPlan.hasRegularPay;
+    final over = payPlan.isOverPay;
+    final unplanned = payPlan.hasUnplannedPay;
+    final month = figures.monthName;
 
-    const ghostRule = ColoredBox(
-      color: V3Colors.ghost,
-      child: SizedBox(height: V3Size.hairline, width: double.infinity),
-    );
+    final String title;
+    final double hero;
+    final String note;
+    if (!hasPay) {
+      title = isCurrentMonth ? 'This month' : month;
+      hero = figures.incomeThisMonth;
+      note = figures.countLine;
+    } else if (over) {
+      title = 'Unplanned · $month';
+      hero = -payPlan.overshoot;
+      // The Over by card's line (692:32570); the burnt hero says the amount.
+      note = 'Trim a part, or let a SIP skip $month. Nothing moves till you '
+          'pick.';
+    } else if (unplanned) {
+      title = 'Unplanned · $month';
+      hero = payPlan.noJobYet;
+      note = 'Of the salaries, this has no plan yet. Plan it before it '
+          'blends into the month. Savings first.';
+    } else {
+      title = 'Planned · $month';
+      hero = payPlan.regularPay;
+      note = 'Every rupee of the salaries has a job.';
+    }
+    final showActions = hasPay && (unplanned || over);
 
-    final eyebrowText = Text(
-      _eyebrowLabel(),
-      style: V3Text.monoCaps.copyWith(
-        fontWeight: FontWeight.w400,
-        color: V3Colors.graphite,
-      ),
-    );
-
-    final heroFigure = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: V3MonoFloorBox.figureOnly(
-        child: CoveAmount(
-          amount: figures.incomeThisMonth,
-          compact: false,
-          style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
-          color: V3Colors.ink,
+    final titleText = Semantics(
+      header: true,
+      child: Text(
+        title.toUpperCase(),
+        key: V3IncomePage.topCardTitleKey,
+        style: V3Text.tinyCaps.copyWith(
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.96,
+          color: V3Colors.graphite,
         ),
       ),
     );
 
-    final countLineText = V3InlineMonoText(
-      text: figures.countLine,
-      proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-      monoStyle: V3Text.monoSmall.copyWith(
-        fontWeight: FontWeight.w400,
-        color: V3Colors.graphite,
-      ),
-    );
-
-    Widget paydayColumn({required CrossAxisAlignment alignment}) {
-      final textAlign = alignment == CrossAxisAlignment.end
-          ? TextAlign.right
-          : TextAlign.left;
-      final content = Column(
+    Widget paydayPart() {
+      final text = V3InlineMonoText(
         key: V3IncomePage.paydayBlockKey,
-        crossAxisAlignment: alignment,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            payday.label.toUpperCase(),
-            textAlign: textAlign,
-            style: V3Text.monoCaps.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-          const SizedBox(height: V3Space.xxs),
-          V3InlineMonoText(
-            text: payday.valueLabel,
-            textAlign: textAlign,
-            proseStyle: V3Text.small.copyWith(
-              color: payday.hasDate ? V3Colors.ink : V3Colors.graphite,
-            ),
-            monoStyle: V3Text.monoRow.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.ink,
-            ),
-          ),
-        ],
+        text: payday.fullLabel,
+        textAlign: TextAlign.right,
+        proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+        monoStyle: V3Text.monoSmall.copyWith(
+          fontWeight: FontWeight.w700,
+          color: V3Colors.ink,
+        ),
       );
-
-      if (onTapAddExpectedDate == null) {
-        return ExcludeSemantics(child: content);
-      }
-
+      if (onTapAddExpectedDate == null) return text;
       return Semantics(
         button: true,
         enabled: true,
@@ -710,99 +761,154 @@ class _V3IncomeThisMonthHero extends StatelessWidget {
               minWidth: V3Size.minTapTarget,
               minHeight: V3Size.minTapTarget,
             ),
-            child: Align(
-              alignment: alignment == CrossAxisAlignment.end
-                  ? Alignment.topRight
-                  : Alignment.centerLeft,
-              child: content,
-            ),
+            child: Align(alignment: Alignment.centerRight, child: text),
           ),
         ),
       );
     }
 
-    if (stackColumns) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final heroRow = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        key: V3IncomePage.topCardHeroKey,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            container: true,
-            label: _semanticSummary(),
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ghostRule,
-                const SizedBox(height: V3Space.gridGap),
-                eyebrowText,
-                const SizedBox(height: V3Space.sm),
-                heroFigure,
-                const SizedBox(height: V3Space.sm),
-                countLineText,
-              ],
+          V3MonoFloorBox.figureOnly(
+            child: CoveAmount(
+              amount: hero,
+              compact: false,
+              style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
+              color: over ? V3Colors.burnt : V3Colors.ink,
             ),
           ),
-          const SizedBox(height: V3Space.md),
-          ghostRule,
-          const SizedBox(height: V3Space.sheetTopPadding),
-          paydayColumn(alignment: CrossAxisAlignment.start),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Row(
-          children: [
-            Expanded(flex: 213, child: ghostRule),
-            SizedBox(width: V3Space.pageMargin),
-            Expanded(flex: 120, child: ghostRule),
-          ],
-        ),
-        Stack(
-          children: [
-            Semantics(
-              container: true,
-              label: _semanticSummary(),
-              excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: V3Space.gridGap),
-                  eyebrowText,
-                  const SizedBox(height: V3Space.sm),
-                  heroFigure,
-                  const SizedBox(height: V3Space.sm),
-                  countLineText,
-                ],
+          if (hasPay) ...[
+            const SizedBox(width: V3Space.xs),
+            Text(
+              '/₹${formatCoveAmount(payPlan.regularPay)}',
+              style: V3Text.monoAmount.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
               ),
             ),
-            Positioned(
-              top: V3Space.sheetTopPadding,
-              right: 0,
-              child: paydayColumn(alignment: CrossAxisAlignment.end),
+          ],
+        ],
+      ),
+    );
+
+    final heroSpoken = over
+        ? 'over by ₹${formatCoveAmount(payPlan.overshoot)}'
+        : '₹${formatCoveAmount(hero)}'
+            '${hasPay ? ' of ₹${formatCoveAmount(payPlan.regularPay)}' : ''}';
+
+    return V3WidgetCard(
+      variant: V3CardVariant.paper,
+      padding: const EdgeInsets.all(V3Space.pageMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (textScale > 1.35)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleText,
+                const SizedBox(height: V3Space.xxs),
+                paydayPart(),
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: titleText),
+                const SizedBox(width: V3Space.sm),
+                paydayPart(),
+              ],
+            ),
+          const SizedBox(height: V3Space.sm),
+          Semantics(
+            label: heroSpoken,
+            excludeSemantics: true,
+            child: heroRow,
+          ),
+          const SizedBox(height: V3Space.xs),
+          V3InlineMonoText(
+            key: V3IncomePage.topCardNoteKey,
+            text: note,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.graphite,
+            ),
+          ),
+          if (showActions) ...[
+            const SizedBox(height: V3Space.gridGap),
+            Wrap(
+              spacing: V3Space.sm,
+              runSpacing: V3Space.xs,
+              children: [
+                if (canPlan || over) ...[
+                  V3Button.primary(
+                    key: V3IncomePage.giveItAJobButtonKey,
+                    size: V3ButtonSize.small,
+                    label: 'Plan it',
+                    onPressed: onTapPlanIt,
+                  ),
+                  V3Button.secondary(
+                    key: V3IncomePage.changeBudgetButtonKey,
+                    size: V3ButtonSize.small,
+                    outlined: true,
+                    label: 'Change budget',
+                    onPressed: onTapChangeBudget,
+                  ),
+                ] else
+                  V3Button.primary(
+                    key: V3IncomePage.changeBudgetButtonKey,
+                    size: V3ButtonSize.small,
+                    label: 'Change budget',
+                    onPressed: onTapChangeBudget,
+                  ),
+              ],
             ),
           ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 /// `"WHERE IT CAME FROM"` landed-incomes section (`Figma 486:12905`).
 class _V3WhereItCameFromSection extends StatelessWidget {
+  final double total;
+  final bool hasWithheld;
   final List<IncomeMonthItem> items;
   final ValueChanged<String> onTapItem;
 
   const _V3WhereItCameFromSection({
     super.key,
+    required this.total,
+    required this.hasWithheld,
     required this.items,
     required this.onTapItem,
   });
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final label = Semantics(
+      header: true,
+      child: Text(
+        'WHERE IT CAME FROM',
+        style: V3Text.monoCaps.copyWith(
+          fontWeight: FontWeight.w400,
+          color: V3Colors.graphite,
+        ),
+      ),
+    );
+    // V3.16f (entry 77): the month's total moves here from the old hero.
+    final showTotal = items.isNotEmpty && !hasWithheld;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -811,16 +917,23 @@ class _V3WhereItCameFromSection extends StatelessWidget {
           child: SizedBox(height: V3Size.hairline, width: double.infinity),
         ),
         const SizedBox(height: V3Space.gridGap),
-        Semantics(
-          header: true,
-          child: Text(
-            'WHERE IT CAME FROM',
-            style: V3Text.monoCaps.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
+        if (!showTotal)
+          label
+        else
+          CoveReflowRow(
+            trailingGap: V3Space.sm,
+            stackGap: V3Space.xxs,
+            allowStack: textScale > 1.35,
+            body: label,
+            trailing: V3InlineMonoText(
+              text: '${formatCoveCurrency(total, '₹', compact: false)} this month',
+              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoRow.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.ink,
+              ),
             ),
           ),
-        ),
         const SizedBox(height: V3Space.sm),
         if (items.isEmpty)
           Padding(
@@ -916,6 +1029,60 @@ class _V3OnTheWaySection extends StatelessWidget {
   }
 }
 
+/// `"Skipped in <Month>"` (`V3.16f`, PROPOSED as V3.16a's bills): a salary
+/// skipped for the month, not counted in the pay, with Undo under each
+/// (NO-FRAME: the frame shows only the view's Skip this month).
+class _V3IncomeSkippedSection extends StatelessWidget {
+  final String monthName;
+  final List<IncomeMonthItem> items;
+  final ValueChanged<String> onTapItem;
+  final ValueChanged<IncomeMonthItem> onUndo;
+
+  const _V3IncomeSkippedSection({
+    super.key,
+    required this.monthName,
+    required this.items,
+    required this.onTapItem,
+    required this.onUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        V3Section(label: 'Skipped in $monthName'),
+        for (var i = 0; i < items.length; i++) ...[
+          _V3IncomeMonthRow(
+            key: V3IncomePage.incomeRowKey(items[i].income.id),
+            item: items[i],
+            showSeparator: false,
+            amountColor: V3Colors.midText,
+            onTap: items[i].isAmountWithheld
+                ? null
+                : () => onTapItem(items[i].income.id),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: V3Button.quiet(
+              key: V3IncomePage.skippedUndoKey(items[i].income.id),
+              label: 'Undo',
+              size: V3ButtonSize.small,
+              semanticLabel: 'Undo skip, ${items[i].income.name} for $monthName',
+              onPressed: () => onUndo(items[i]),
+            ),
+          ),
+          if (i < items.length - 1)
+            const ColoredBox(
+              color: V3Colors.line,
+              child: SizedBox(height: V3Size.hairline),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 class _V3IncomeMonthRow extends StatelessWidget {
   final IncomeMonthItem item;
   final bool showSeparator;
@@ -1006,17 +1173,11 @@ Widget _withPaidForLine(Widget subLine, String? paidForLabel) {
 /// (`Figma 486:12926`, `486:13025`, `486:12922`, `486:12924`, `wave1.js:370-381`).
 class _V3WhereThePayGoesSection extends StatelessWidget {
   final PayPlan payPlan;
-  final bool hasGoals;
-  final VoidCallback onTapGiveItAJob;
-  final VoidCallback onTapChangeBudget;
   final VoidCallback onTapAddExpectedMoney;
 
   const _V3WhereThePayGoesSection({
     super.key,
     required this.payPlan,
-    required this.hasGoals,
-    required this.onTapGiveItAJob,
-    required this.onTapChangeBudget,
     required this.onTapAddExpectedMoney,
   });
 
@@ -1045,7 +1206,6 @@ class _V3WhereThePayGoesSection extends StatelessWidget {
     final salariesReadout =
         '${formatCoveCurrency(payPlan.regularPay, '₹', compact: true)} salaries a month';
     final splitItems = payPlan.toIncomePageSplitBarItems();
-    final showGiveItAJobButton = hasGoals && payPlan.hasUnplannedPay;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1082,66 +1242,6 @@ class _V3WhereThePayGoesSection extends StatelessWidget {
         V3SplitBars(
           items: splitItems,
           semanticTitle: 'Where the pay goes',
-        ),
-        const SizedBox(height: V3Space.lg),
-        if (payPlan.hasUnplannedPay) ...[
-          Text(
-            'Give it a job before it blends into the month. Savings first.',
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-        ] else if (!payPlan.isOverPay) ...[
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              V3Icons.of(
-                V3IconKey.tick,
-                size: V3Size.chevron,
-                color: V3Colors.good,
-                excludeFromSemantics: true,
-              ),
-              const SizedBox(width: V3Space.xs),
-              Flexible(
-                child: Text(
-                  'Every rupee has a job.',
-                  style: V3Text.secondary.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: V3Colors.goodTextOnBg,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: V3Space.gridGap),
-        ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Wrap(
-            spacing: V3Space.sm,
-            runSpacing: V3Space.xs,
-            children: [
-              if (showGiveItAJobButton) ...[
-                V3Button.primary(
-                  key: V3IncomePage.giveItAJobButtonKey,
-                  size: V3ButtonSize.small,
-                  label: 'Give it a job',
-                  onPressed: onTapGiveItAJob,
-                ),
-                V3Button.secondary(
-                  key: V3IncomePage.changeBudgetButtonKey,
-                  size: V3ButtonSize.small,
-                  label: 'Change budget',
-                  onPressed: onTapChangeBudget,
-                ),
-              ] else
-                V3Button.primary(
-                  key: V3IncomePage.changeBudgetButtonKey,
-                  size: V3ButtonSize.small,
-                  label: 'Change budget',
-                  onPressed: onTapChangeBudget,
-                ),
-            ],
-          ),
         ),
       ],
     );

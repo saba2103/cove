@@ -540,7 +540,10 @@ void main() {
 
         expect(find.text('One-time income'), findsOneWidget);
         expect(
-          find.text('Freelance, a bonus, rent: add it any day.'),
+          find.text(
+            'Freelance, a bonus or rent. Add it when it comes in, or when you '
+            'expect it.',
+          ),
           findsOneWidget,
         );
         expect(find.text('AMOUNT'), findsOneWidget);

@@ -82,6 +82,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - No schema change (v22).
     - Tests: `test/v3/v3_16e_savings_screens_test.dart` covers Where you stand order, sizes and bottoms, goal chips on both edits, the switch and rate, All history grouping, count, foot, tap and view, the quiet card shown once, and 200% at 320 x 568. Updated tests: celebrations (the quiet card goes after Close or Raise, Close asks, Raise opens Edit goal), saving sheets (the kind persists and reaches Add SIP's chips), Bring in's reading order, and the All history links.
     - Goldens: `v3_16e_{where_you_stand,edit_sip_goal,edit_one_time_goal,new_saving_kind,all_history,goal_reached_card}` at 393 and 320. `v3_bring_in_3_where_you_stand` and `v3_savings_goal_reached_card` were re-recorded.
+- **Phase 16 (`V3.16f`): income expected, unplanned and plan over the pay (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Income leads with Unplanned** (692:14620): a white card "UNPLANNED · OCTOBER", Payday in on the right, the unplanned part of the salaries with "/₹5,10,000", the line and **Plan it** / **Change budget**. Planned and no-salary versions as the prototype. The month total moves to Where it came from; the nudge and buttons under the graph are gone. Money keeps its Income row and does not repeat the card.
+    - **"No job yet" is "Unplanned", "Give it a job" is "Plan it"** on Income, the payday sheet and Home's payday card (entry 69).
+    - **How do you get paid?** pop-up (692:15205) from Income's +, the day-one first steps on Income, Money and Home. It varies opens One-time income with **Expected** picked.
+    - **One-time, expected** (692:15084): STATUS Received / Expected (NO-FRAME word: the frame's "Came in" is a banned phrase), EXPECTED ON (In a week · 28 Oct, In 2 weeks · 31 Oct) and "It counts once it lands. Till then, Money shows the date.". Category chips are Salary, Freelance, Rent received, Bonus, Interest, Gift, + New.
+    - **Money on the way** (692:15224): not counted until its date or until **Got it** on its view ("₹40,000 is in", Undo).
+    - **Plan over the pay** (692:32535): the plan shows **Over by ₹…** (the real overshoot) with **Skip a SIP** (pick a SIP, skips this month only, toast with Undo) and **Trim the budget** (Budget setup with the trim filled in, its own toast with Undo). Income's card shows the overshoot in burnt and opens the plan.
+    - **Skip this month on a salary** (692:15076, PROPOSED): toast "Skipped for October" with Undo; "Skipped in October" on Income with Undo per row. The month's pay is not counted; the salary comes back next month.
+  - *Under the Hood*:
+    - `MonthIncomeFigures.skippedItems`; `IncomeController.clearIncomeReceipt` (`income_receipt_deleted`); `V3HowDoYouGetPaidPopup` / `openHowDoYouGetPaid`; `buildExpectedOnOptions`; `V3AddIncomeSheet.initialExpected`; the Over by card in `v3_give_it_a_job_sheet.dart`; the top card in `v3_income_page.dart`. No schema change (v22). Decisions in `product/INCOME_V3.md` § 16.
+    - Tests: `test/v3/v3_16f_income_test.dart` (Expected on picks, Unplanned maths, expected not counted until its date or Got it, the skipped month and clearing it on SQLite, the card, Money without it, on the way, Skipped in October and Undo, Saba's view, the pop-up both ways, the view's Skip and Got it, Over by with Skip a SIP and Trim the budget, no goals, 200% on 320 x 568). Updated income page, phase 3, Plan it, money page and income sheets tests for the new words.
+    - Goldens: `v3_16f_{income,income_over,income_on_the_way,income_skipped,add_income_expected,how_paid,plan_over}` at 393 and 320; Income and Plan it goldens re-recorded for the new card and words.
 
 ## [3.1.0-alpha.6] — 2026-12-09
 

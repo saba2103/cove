@@ -15,8 +15,13 @@ import '../money/money_maths.dart';
 import '../money/money_providers.dart';
 import '../money/money_sources.dart';
 import '../reports/report_data.dart';
+import '../../core/shape/cove_shape.dart';
+import '../savings/saving_maths.dart' show V3ComingUpSipItem;
 import '../savings/saving_models.dart' show ResolvedSavingSip;
-import '../savings/saving_providers.dart' show v3SavingSipsProvider;
+import '../savings/saving_providers.dart'
+    show v3ComingUpSummaryProvider, v3SavingSipsProvider;
+import '../savings/v3_did_you_put_it_in_sheet.dart' show skipSavingInstalment;
+import '../spends/v3_budget_setup_sheet.dart';
 import '../spends/spend_maths.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -322,6 +327,14 @@ class V3GiveItAJobSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> notNowButtonKey =
       ValueKey<String>('v3_give_it_a_job_not_now_button');
 
+  /// The Over by card and its two buttons (`V3.16f`, 692:32570).
+  static const ValueKey<String> overCardKey =
+      ValueKey<String>('v3_plan_it_over_card');
+  static const ValueKey<String> skipASipButtonKey =
+      ValueKey<String>('v3_plan_it_skip_a_sip');
+  static const ValueKey<String> trimBudgetButtonKey =
+      ValueKey<String>('v3_plan_it_trim_budget');
+
   static ValueKey<String> breakdownRowKey(String title) =>
       ValueKey<String>('v3_give_it_a_job_row_$title');
 
@@ -369,20 +382,19 @@ class V3GiveItAJobSheet extends ConsumerStatefulWidget {
     V3ToastHostState? toastHost,
   }) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    if (!container.read(v3HasSavingsGoalsProvider)) {
-      return false;
-    }
     final now = container.homeNow();
     final month = monthOverride ?? formatIncomeMonthKey(now);
     final payPlan = container.read(v3PayPlanForMonthProvider(month));
-    if (!payPlan.hasUnplannedPay) {
-      return false;
+    // V3.16f: a plan over the pay always opens, to show Over by.
+    if (!payPlan.isOverPay) {
+      if (!container.read(v3HasSavingsGoalsProvider)) return false;
+      if (!payPlan.hasUnplannedPay) return false;
     }
 
     final resolvedToastHost = toastHost ?? V3ToastHost.maybeOf(context);
     await V3Sheet.show<void>(
       context: context,
-      barrierLabel: 'Close Give it a job',
+      barrierLabel: 'Close Plan it',
       builder: (dialogContext) => V3GiveItAJobSheet(
         monthOverride: month,
         scrollController: scrollController,
@@ -506,6 +518,45 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
     }
   }
 
+  /// This plan month's SIPs not put in or skipped yet (`V3.16f`).
+  List<V3ComingUpSipItem> _sipsToSkip(String month) {
+    final summary = ref.watch(v3ComingUpSummaryProvider);
+    final List<V3ComingUpSipItem> items;
+    if (month == summary.thisMonthKey) {
+      items = [...summary.missedThisMonthItems, ...summary.thisMonthItems];
+    } else if (month == summary.nextMonthKey) {
+      items = summary.nextMonthItems;
+    } else {
+      items = const <V3ComingUpSipItem>[];
+    }
+    return [
+      for (final i in items)
+        if (!i.isPutIn && !i.isSkipped) i,
+    ];
+  }
+
+  /// Skip a SIP: skips the picked SIP for this month only, with the savings
+  /// skip and its toast (`V3.16f`, as Skip this month on Savings).
+  Future<void> _skipASip(V3ComingUpSipItem item) async {
+    await skipSavingInstalment(
+      ref: ref,
+      context: context,
+      item: item,
+      toastHost: widget.toastHost ?? V3ToastHost.maybeOf(context),
+    );
+  }
+
+  /// Trim the budget: Budget setup with the month's budget less the overshoot
+  /// filled in; it saves with its own toast and Undo (`V3.16f`).
+  Future<void> _trimBudget(String month, double budget, double over) async {
+    final trimmed = math.max(0.0, budget - over);
+    await V3BudgetSetupSheet.show(
+      context: context,
+      monthOverride: month,
+      initialTotalOverride: trimmed > 0 ? trimmed : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(homeClockNowProvider);
@@ -598,7 +649,7 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
             Semantics(
               header: true,
               child: Text(
-                'Give it a job',
+                'Plan it',
                 style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
               ),
             ),
@@ -627,13 +678,26 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
                   ),
                 ),
             ],
+            if (payPlan.isOverPay) ...[
+              const SizedBox(height: V3Space.pageMargin),
+              _PlanOverCard(
+                key: V3GiveItAJobSheet.overCardKey,
+                over: payPlan.overshoot,
+                monthName: fullSpendMonthName(parseIncomeMonthKey(month).month),
+                sips: _sipsToSkip(month),
+                onSkip: (item) => unawaited(_skipASip(item)),
+                onTrim: () => unawaited(
+                  _trimBudget(month, payPlan.spendBudget, payPlan.overshoot),
+                ),
+              ),
+            ],
             const SizedBox(height: V3Space.pageMargin),
             CoveReflowRow(
               allowStack: textScale > 1.35,
               stackGap: V3Space.xxs,
               trailingGap: V3Space.sm,
               body: Text(
-                'NO JOB YET',
+                'UNPLANNED',
                 style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
               ),
               trailing: V3InlineMonoText(
@@ -896,6 +960,153 @@ class _GiveItAJobBreakdownRowWidget extends StatelessWidget {
             ],
           ),
           trailing: amountWidget,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// "Over by ₹12,000" (`V3.16f`; Figma 692:32570, entry 53; prototype
+/// `wave9.js` `dv-over`): a white card with a 1.5 burnt edge above
+/// Unplanned, when the parts add up to more than the pay. The amount is
+/// said in words too, so the warning is not colour only.
+class _PlanOverCard extends StatelessWidget {
+  final double over;
+  final String monthName;
+  final List<V3ComingUpSipItem> sips;
+  final ValueChanged<V3ComingUpSipItem> onSkip;
+  final VoidCallback onTrim;
+
+  const _PlanOverCard({
+    super.key,
+    required this.over,
+    required this.monthName,
+    required this.sips,
+    required this.onSkip,
+    required this.onTrim,
+  });
+
+  Future<void> _pickSip(BuildContext context) async {
+    final picked = await V3Picker.show<V3ComingUpSipItem>(
+      context,
+      builder: (popContext) => V3Picker(
+        // NO-FRAME: the pick behind Skip a SIP; words PROPOSED.
+        label: 'Skip a SIP',
+        line: 'It skips $monthName only.',
+        chooser: V3PickerRows<V3ComingUpSipItem>(
+          options: [
+            for (final i in sips)
+              V3PickerOption<V3ComingUpSipItem>(
+                i,
+                i.goalName ?? i.kindLabel,
+                '₹${formatCoveAmount(i.amountPaise / 100)} · ${i.formattedDate}',
+              ),
+          ],
+          isPicked: (_) => false,
+          onPick: (v) => Navigator.of(popContext).pop(V3Picked(v)),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    onSkip(picked.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = '₹${formatCoveAmount(over)}';
+    final scaled = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
+    final buttons = <Widget>[
+      if (sips.isNotEmpty)
+        V3Button.secondary(
+          key: V3GiveItAJobSheet.skipASipButtonKey,
+          size: V3ButtonSize.small,
+          outlined: true,
+          label: 'Skip a SIP',
+          expand: scaled,
+          onPressed: () => unawaited(_pickSip(context)),
+        ),
+      V3Button.secondary(
+        key: V3GiveItAJobSheet.trimBudgetButtonKey,
+        size: V3ButtonSize.small,
+        outlined: true,
+        label: 'Trim the budget',
+        expand: scaled,
+        onPressed: onTrim,
+      ),
+    ];
+    return DecoratedBox(
+      decoration: CoveShape.decoration(
+        V3Radius.card,
+        color: V3Colors.paper,
+        side: const BorderSide(color: V3Colors.burnt, width: V3Size.iconStroke),
+        smoothing: V3Radius.smoothing,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(V3Space.cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              label: 'Over by $amount',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  V3Icons.of(
+                    V3IconKey.warning,
+                    size: V3Size.chevron,
+                    color: V3Colors.burnt,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: V3Space.xs),
+                  Flexible(
+                    child: V3InlineMonoText(
+                      text: 'OVER BY $amount',
+                      proseStyle:
+                          V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+                      monoStyle: V3Text.monoCaps.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: V3Colors.burnt,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: V3Space.xs),
+            V3InlineMonoText(
+              text: 'The plan is $amount more than the pay.',
+              proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+              monoStyle: V3Text.monoAmount.copyWith(
+                fontWeight: FontWeight.w600,
+                color: V3Colors.ink,
+              ),
+            ),
+            const SizedBox(height: V3Space.xxs),
+            Text(
+              'Trim a part, or let a SIP skip $monthName. Nothing moves till '
+              'you pick.',
+              style: V3Text.small.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.gridGap),
+            if (scaled)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < buttons.length; i++) ...[
+                    if (i > 0) const SizedBox(height: V3Space.sm),
+                    buttons[i],
+                  ],
+                ],
+              )
+            else
+              Wrap(
+                spacing: V3Space.sm,
+                runSpacing: V3Space.xs,
+                children: buttons,
+              ),
+          ],
         ),
       ),
     );

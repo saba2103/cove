@@ -223,15 +223,27 @@ void main() {
         expect(find.byKey(V3Nav.addKey), findsOneWidget);
         expect(find.text('Money'), findsOneWidget);
 
-        // 2. THIS MONTH hero block.
-        expect(find.text('THIS MONTH'), findsOneWidget);
-        expect(find.text('₹5,50,000', findRichText: true), findsOneWidget);
+        // 2. V3.16f: the Unplanned card leads (692:14620).
+        final plan = fixture.payPlanForMonth();
+        expect(find.text('UNPLANNED · OCTOBER'), findsOneWidget);
         expect(
-          find.text('2 salaries · 1 freelance job', findRichText: true),
+          find.text('₹${formatCoveAmount(plan.noJobYet)}', findRichText: true),
           findsOneWidget,
         );
-        expect(find.text('PAYDAY IN'), findsOneWidget);
-        expect(find.text('11 days', findRichText: true), findsOneWidget);
+        expect(find.text('/₹5,10,000'), findsOneWidget);
+        expect(
+          find.text(
+            'Of the salaries, this has no plan yet. Plan it before it blends '
+            'into the month. Savings first.',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Payday in 11 days', findRichText: true), findsOneWidget);
+        expect(
+          find.text('₹5,50,000 this month', findRichText: true),
+          findsOneWidget,
+        );
 
         // 3. WHERE IT CAME FROM rows.
         expect(find.text('WHERE IT CAME FROM'), findsOneWidget);
@@ -269,19 +281,20 @@ void main() {
         final splitBars = tester.widget<V3SplitBars>(find.byType(V3SplitBars));
         expect(
           splitBars.items.map((e) => e.label).toList(),
-          equals(<String>['No job yet', 'Spend budget', 'Loans', 'Bills']),
+          equals(<String>['Unplanned', 'Spend budget', 'Loans', 'Bills']),
         );
         // Staircase closes up cleanly (3 * 42 + 40 = 166dp instead of 208dp).
         expect(tester.getSize(find.byType(V3SplitBars)).height, 166.0);
 
+        // V3.16f: the nudge under the graph is gone (it is on the card).
         expect(
           find.text(
             'Give it a job before it blends into the month. Savings first.',
           ),
-          findsOneWidget,
+          findsNothing,
         );
 
-        // No goals yet -> "Give it a job" absent; "Change budget" is primary burnt.
+        // No goals yet -> "Plan it" absent; "Change budget" is primary burnt.
         expect(find.byKey(V3IncomePage.giveItAJobButtonKey), findsNothing);
         final changeBtn = tester.widget<V3Button>(
           find.byKey(V3IncomePage.changeBudgetButtonKey),
@@ -332,8 +345,14 @@ void main() {
         expect(find.byKey(V3IncomePage.dayOneStepKey(2)), findsNothing);
         expect(find.text('STEP 1 OF 2'), findsOneWidget);
 
-        // Card 01 opens New income in "Every month" mode.
+        // Card 01 asks How do you get paid? (V3.16f), then Fixed salary
+        // opens New income in "Every month" mode.
         await tester.tap(find.byKey(V3IncomePage.dayOneStepKey(1)));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3HowDoYouGetPaidPopup.popupKey), findsOneWidget);
+        await tester.tap(
+          find.byKey(V3HowDoYouGetPaidPopup.rowKey(V3HowPaid.salary)),
+        );
         await tester.pumpAndSettle();
         expect(find.byKey(V3AddIncomeSheet.sheetKey), findsOneWidget);
         expect(
@@ -362,19 +381,17 @@ void main() {
       final fixture = V3IncomeFixtures.missedPayment();
       await _pumpIncomePage(tester, fixture: fixture);
 
-      expect(find.text('THIS MONTH'), findsOneWidget);
-      expect(find.text('₹5,50,000', findRichText: true), findsOneWidget);
+      expect(find.text('UNPLANNED · OCTOBER'), findsOneWidget);
       expect(
-        find.text('2 salaries · 1 freelance job', findRichText: true),
+        find.text('₹5,50,000 this month', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('PAYDAY IN'), findsOneWidget);
-      expect(find.text('6 days', findRichText: true), findsOneWidget);
+      expect(find.text('Payday in 6 days', findRichText: true), findsOneWidget);
       expect(find.textContaining('Wedding loan'), findsNothing);
     });
 
     testWidgets(
-        '4. Over budget (pay plan overshoots regular pay): No job yet shows −₹25.2K in burnt with zero invented prose',
+        '4. Over budget (pay plan overshoots regular pay): Unplanned shows −₹25.2K in burnt; the card says the overshoot and offers Plan it',
         (tester) async {
       final handle = tester.ensureSemantics();
       try {
@@ -391,30 +408,40 @@ void main() {
         );
 
         final splitBars = tester.widget<V3SplitBars>(find.byType(V3SplitBars));
-        expect(splitBars.items.first.label, 'No job yet');
+        expect(splitBars.items.first.label, 'Unplanned');
         expect(splitBars.items.first.amount, -25217.0);
         expect(splitBars.items.first.barColor, V3Colors.burnt);
         expect(splitBars.items.first.amountColor, V3Colors.burnt);
 
         expect(
-          find.bySemanticsLabel(RegExp(r'No job yet −₹25\.2K')),
+          find.bySemanticsLabel(RegExp(r'Unplanned −₹25\.2K')),
           findsOneWidget,
         );
 
-        // No invented overshoot prose, and "Give it a job" hidden when noJobYet == 0.
+        // V3.16f (NO-FRAME): the card says the overshoot in words, burnt,
+        // and Plan it opens the plan with its Over by card.
+        expect(find.text('UNPLANNED · OCTOBER'), findsOneWidget);
         expect(
           find.text(
-            'Give it a job before it blends into the month. Savings first.',
+            'Trim a part, or let a SIP skip October. Nothing moves till you '
+            'pick.',
+            findRichText: true,
           ),
-          findsNothing,
+          findsOneWidget,
         );
+        expect(find.bySemanticsLabel('over by ₹25,217'), findsOneWidget);
         expect(find.text('Every rupee has a job.'), findsNothing);
-        expect(find.byKey(V3IncomePage.giveItAJobButtonKey), findsNothing);
+        expect(
+          tester
+              .widget<V3Button>(find.byKey(V3IncomePage.giveItAJobButtonKey))
+              .label,
+          'Plan it',
+        );
 
         final changeBtn = tester.widget<V3Button>(
           find.byKey(V3IncomePage.changeBudgetButtonKey),
         );
-        expect(changeBtn.variant, V3ButtonVariant.primary);
+        expect(changeBtn.variant, V3ButtonVariant.secondary);
       } finally {
         handle.dispose();
       }
@@ -427,24 +454,20 @@ void main() {
       final octAtNov1 = V3IncomeFixtures.monthEnd();
       await _pumpIncomePage(tester, fixture: octAtNov1);
 
-      expect(find.text('OCTOBER'), findsOneWidget);
-      expect(find.text('THIS MONTH'), findsNothing);
-      expect(find.text('₹5,50,000', findRichText: true), findsOneWidget);
+      expect(find.textContaining('· OCTOBER'), findsOneWidget);
       expect(
-        find.text('2 salaries · 1 freelance job', findRichText: true),
+        find.text('₹5,50,000 this month', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('PAYDAY IN'), findsOneWidget);
-      expect(find.text('Today', findRichText: true), findsOneWidget);
+      expect(find.text('Payday in · Today', findRichText: true), findsOneWidget);
 
       // On Mon 2 Nov 2026 viewing completed October: next payday is 1 Dec (29 days).
       final octAtNov2 = V3IncomeFixtures.monthEnd(
         nowOverride: DateTime(2026, 11, 2, 10, 20),
       );
       await _pumpIncomePage(tester, fixture: octAtNov2);
-      expect(find.text('OCTOBER'), findsOneWidget);
-      expect(find.text('PAYDAY IN'), findsOneWidget);
-      expect(find.text('29 days', findRichText: true), findsOneWidget);
+      expect(find.textContaining('· OCTOBER'), findsOneWidget);
+      expect(find.text('Payday in 29 days', findRichText: true), findsOneWidget);
     });
   });
 
@@ -459,8 +482,12 @@ void main() {
         size: const Size(393, 1100),
       );
 
-      // Header + -> New income (Every month).
+      // Header + -> How do you get paid? -> New income (Every month).
       await tester.tap(find.byKey(V3IncomePage.headerAddButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3HowDoYouGetPaidPopup.rowKey(V3HowPaid.salary)),
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(V3AddIncomeSheet.sheetKey), findsOneWidget);
       Navigator.of(tester.element(find.byKey(V3AddIncomeSheet.sheetKey))).pop();
@@ -488,7 +515,7 @@ void main() {
     });
 
     testWidgets(
-        'partner visibility == total shows share-only 35%, hides ₹1,90,000, keeps household hero ₹5,50,000, and disables edit tap',
+        'partner visibility == total shows share-only 35%, hides ₹1,90,000 and the month total, and disables edit tap',
         (tester) async {
       final handle = tester.ensureSemantics();
       try {
@@ -501,7 +528,9 @@ void main() {
           size: const Size(393, 1100),
         );
 
-        expect(find.text('₹5,50,000', findRichText: true), findsOneWidget);
+        // V3.16f: the total sits on Where it came from; with a withheld
+        // amount it is not shown (it would give the amount away).
+        expect(find.textContaining('this month'), findsNothing);
         expect(find.text('Salary · Ancy', findRichText: true), findsOneWidget);
         expect(find.text('35%'), findsOneWidget);
         expect(find.text('₹1,90,000', findRichText: true), findsNothing);
@@ -525,7 +554,7 @@ void main() {
     });
 
     testWidgets(
-        'gated buttons: with goals present, "Give it a job" is burnt primary and "Change budget" is white secondary opening V3BudgetSetupSheet',
+        'gated buttons: with goals present, "Plan it" is burnt primary and "Change budget" is white secondary opening V3BudgetSetupSheet',
         (tester) async {
       final fixture = V3IncomeFixtures.today();
       await _pumpIncomePage(
@@ -542,7 +571,7 @@ void main() {
         find.byKey(V3IncomePage.changeBudgetButtonKey),
       );
       expect(giveBtn.variant, V3ButtonVariant.primary);
-      expect(giveBtn.label, 'Give it a job');
+      expect(giveBtn.label, 'Plan it');
       expect(changeBtn.variant, V3ButtonVariant.secondary);
       expect(changeBtn.label, 'Change budget');
 
@@ -560,7 +589,7 @@ void main() {
     });
 
     testWidgets(
-        'Savings row appears automatically once MoneySavingsSource reports hasData == true, and "Every rupee has a job." renders when unplanned pay is 0',
+        'Savings row appears automatically once MoneySavingsSource reports hasData == true, and the card reads Planned when unplanned pay is 0',
         (tester) async {
       // Exact allocation: 510000 - (145907 + 139310 + 19000 + 205783) = 0.
       final fixture = V3IncomeFixtures.overBudget(spendBudgetOverride: 205783);
@@ -582,7 +611,7 @@ void main() {
       expect(
         splitBars.items.map((e) => e.label).toList(),
         equals(<String>[
-          'No job yet',
+          'Unplanned',
           'Savings',
           'Spend budget',
           'Loans',
@@ -590,8 +619,14 @@ void main() {
         ]),
       );
       expect(tester.getSize(find.byType(V3SplitBars)).height, 208.0);
-      expect(find.text('Every rupee has a job.'), findsOneWidget);
+      expect(find.text('PLANNED · OCTOBER'), findsOneWidget);
+      expect(
+        find.text('Every rupee of the salaries has a job.', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Every rupee has a job.'), findsNothing);
       expect(find.byKey(V3IncomePage.giveItAJobButtonKey), findsNothing);
+      expect(find.byKey(V3IncomePage.changeBudgetButtonKey), findsNothing);
     });
 
     testWidgets(
@@ -607,8 +642,9 @@ void main() {
         size: const Size(393, 1100),
       );
 
-      expect(find.text('EXPECTED IN'), findsOneWidget);
-      expect(find.text('7 days', findRichText: true), findsOneWidget);
+      // V3.16f: no fixed salary, so the card reads This month.
+      expect(find.text('THIS MONTH'), findsOneWidget);
+      expect(find.text('Expected in 7 days', findRichText: true), findsOneWidget);
       expect(find.text('ON THE WAY'), findsOneWidget);
       expect(
         find.text('₹25,000 not counted yet', findRichText: true),
@@ -628,6 +664,12 @@ void main() {
       expect(
         tester.widget<Text>(find.byKey(V3AddIncomeSheet.titleKey)).data,
         'One-time income',
+      );
+      // V3.16f: it opens with Expected picked.
+      expect(
+        tester.widget<V3Chip>(find.byKey(V3AddIncomeSheet.expectedChipKey))
+            .selected,
+        isTrue,
       );
     });
 
@@ -651,7 +693,7 @@ void main() {
       await tester.tap(find.text('INCOME'));
       await tester.pumpAndSettle();
       expect(find.byType(V3IncomePage), findsOneWidget);
-      expect(find.text('THIS MONTH'), findsOneWidget);
+      expect(find.text('UNPLANNED · OCTOBER'), findsOneWidget);
 
       // Pop back via Money nav tap -> returns to V3MoneyPage.
       await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.money)).last);
@@ -697,7 +739,7 @@ void main() {
       await tester.longPress(find.byKey(V3SpendsPage.debugIncomeEntryKey));
       await tester.pumpAndSettle();
       expect(find.byType(V3IncomePage), findsOneWidget);
-      expect(find.text('THIS MONTH'), findsOneWidget);
+      expect(find.text('UNPLANNED · OCTOBER'), findsOneWidget);
 
       // 3. Debug gallery button also pushes V3IncomePage.
       await _pumpIncomePage(
@@ -776,6 +818,10 @@ void main() {
 
       await tester.tap(find.byKey(V3IncomePage.dayOneStepKey(1)));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3HowDoYouGetPaidPopup.rowKey(V3HowPaid.salary)),
+      );
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(V3AddIncomeSheet.amountInputKey),
@@ -787,9 +833,11 @@ void main() {
       await tester.tap(find.byKey(V3AddIncomeSheet.saveButtonKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('THIS MONTH'), findsOneWidget);
-      expect(find.text('₹3,20,000', findRichText: true), findsNWidgets(2));
-      expect(find.text('1 salary', findRichText: true), findsOneWidget);
+      expect(find.text('/₹3,20,000'), findsOneWidget);
+      expect(
+        find.text('₹3,20,000 this month', findRichText: true),
+        findsOneWidget,
+      );
 
       // Flush 3.2s toast timer and Drift StreamQueryStore zero-duration close timers.
       await tester.pump(const Duration(seconds: 4));

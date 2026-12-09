@@ -293,11 +293,8 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
     }
     final toastHost =
         V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
-    await openAddIncome(
-      context,
-      kind: IncomeKind.monthly,
-      toastHost: toastHost,
-    );
+    // V3.16f: the first question is How do you get paid?
+    await openHowDoYouGetPaid(context, toastHost: toastHost);
   }
 
   Future<void> _openDayOneAddBill(BuildContext context) async {

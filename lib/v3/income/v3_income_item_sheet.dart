@@ -14,11 +14,13 @@ import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../money/money_maths.dart';
+import '../spends/spend_maths.dart' show fullSpendMonthName;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
 import 'income_sheet_helpers.dart';
+import 'v3_income_pickers.dart' show showV3IncomeToast;
 import 'v3_income_sheets.dart';
 
 /// An income as an item sheet (V3.14d, changes 27, 44; Figma `692:14909`
@@ -49,6 +51,15 @@ abstract final class V3IncomeItem {
   /// The pencil.
   static const ValueKey<String> editKey =
       ValueKey<String>('v3_income_view_edit');
+
+  /// Skip this month on a salary (`V3.16f`, 692:15076, PROPOSED as bills).
+  static const ValueKey<String> skipKey =
+      ValueKey<String>('v3_income_view_skip');
+
+  /// "Got it" while the money is on the way (`V3.16f`; prototype
+  /// `wave1.js` `oneLanded`).
+  static const ValueKey<String> cameInKey =
+      ValueKey<String>('v3_income_view_came_in');
 
   static bool _isOneTime(LocalIncome i) =>
       i.kind == IncomeKind.oneTime.wireValue;
@@ -234,6 +245,88 @@ class V3IncomeView extends ConsumerWidget {
       }
     }
 
+    // This month's state (`V3.16f`): on the way shows Got it; a salary
+    // not skipped shows Skip this month.
+    final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+    final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
+    final monthKey = formatIncomeMonthKey(zonedNow);
+    IncomeMonthResolution? res;
+    for (final r in ref.watch(v3IncomeResolutionsForMonthProvider(monthKey))) {
+      if (r.incomeId == income.id) res = r;
+    }
+    final monthName = fullSpendMonthName(zonedNow.month);
+    final canLand = res != null && res.isExpected;
+    final canSkip = !oneTime && res != null && !res.isSkipped;
+    V3ToastHostState? toasts() =>
+        sheet?.widget.pageToastHost ?? V3ToastHost.maybeOf(context);
+
+    Future<void> markCameIn() async {
+      final r = res!;
+      final host = toasts();
+      final result = await ref.read(incomeControllerProvider).markIncomeLanded(
+            incomeId: income.id,
+            month: r.creditMonth,
+            nowOverride: ref.homeNow(),
+          );
+      close();
+      final amt = r.effectiveAmount ?? amount ?? 0;
+      showV3IncomeToast(
+        context: null,
+        toastHost: host,
+        message: '₹${formatCoveAmount(amt)} is in',
+        onUndo: () => unawaited(result.undo()),
+      );
+    }
+
+    Future<void> skipMonth() async {
+      final r = res!;
+      final host = toasts();
+      final result = await ref.read(incomeControllerProvider).markIncomeSkipped(
+            incomeId: income.id,
+            month: r.creditMonth,
+            nowOverride: ref.homeNow(),
+          );
+      close();
+      showV3IncomeToast(
+        context: null,
+        toastHost: host,
+        message: 'Skipped for $monthName',
+        onUndo: () => unawaited(result.undo()),
+      );
+    }
+
+    final closeButton = V3Button.secondary(
+      key: V3IncomeItem.closeButtonKey,
+      label: 'Close',
+      expand: true,
+      onPressed: close,
+    );
+    final skipButton = V3Button.secondary(
+      key: V3IncomeItem.skipKey,
+      label: 'Skip this month',
+      semanticLabel: 'Skip ${income.name} for $monthName',
+      expand: true,
+      onPressed: () => unawaited(skipMonth()),
+    );
+    final Widget actions;
+    if (canLand) {
+      actions = _IncomeActionPair(
+        first: V3Button.primary(
+          key: V3IncomeItem.cameInKey,
+          // NO-FRAME: the prompt's "Got it" (rule 1 bans "came in", so the
+          // prototype's "It came in" is not used).
+          label: 'Got it',
+          expand: true,
+          onPressed: () => unawaited(markCameIn()),
+        ),
+        second: canSkip ? skipButton : closeButton,
+      );
+    } else if (canSkip) {
+      actions = _IncomeActionPair(first: skipButton, second: closeButton);
+    } else {
+      actions = closeButton;
+    }
+
     return Column(
       key: V3IncomeItem.viewKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -319,13 +412,33 @@ class V3IncomeView extends ConsumerWidget {
           style: V3Text.small.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.pageMargin),
-        V3Button.secondary(
-          key: V3IncomeItem.closeButtonKey,
-          label: 'Close',
-          expand: true,
-          onPressed: close,
-        ),
+        actions,
         const SizedBox(height: V3Space.pageMargin),
+      ],
+    );
+  }
+}
+
+/// Two buttons side by side, or stacked at large text (as Bills, V3.16a).
+class _IncomeActionPair extends StatelessWidget {
+  final Widget first;
+  final Widget second;
+
+  const _IncomeActionPair({required this.first, required this.second});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [first, const SizedBox(height: V3Space.sm), second],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: V3Space.sm),
+        Expanded(child: second),
       ],
     );
   }
