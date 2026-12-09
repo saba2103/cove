@@ -49,6 +49,10 @@ class V3SpendsSearchPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_spends_search_clear');
   static const ValueKey<String> summaryKey =
       ValueKey<String>('v3_spends_search_summary');
+  static const ValueKey<String> noResultsKey =
+      ValueKey<String>('v3_spends_search_no_results');
+  static const ValueKey<String> clearSearchAndFiltersKey =
+      ValueKey<String>('v3_spends_search_clear_all');
   static const ValueKey<String> earlierSectionKey =
       ValueKey<String>('v3_spends_search_earlier_section');
 
@@ -142,6 +146,19 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
     _debounceTimer?.cancel();
     _controller.clear();
     setState(() => _committedQuery = '');
+  }
+
+  /// "Clear search and filters" (`692:32532`, `wave9.js` `qReset`): empties
+  /// the query and the filters; the month stays as it was.
+  void _handleClearSearchAndFilters() {
+    _handleClearQuery();
+    final filter = ref.read(v3SpendsFilterProvider);
+    ref.read(v3SpendsFilterProvider.notifier).setFilter(
+          V3SpendFilter(
+            monthMode: filter.monthMode,
+            specificMonth: filter.specificMonth,
+          ),
+        );
   }
 
   Future<void> _openFilterSheet(BuildContext context) async {
@@ -389,6 +406,30 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
                 ),
               ),
 
+            // 4b. Nothing matches (`692:32509`, change log 53, `wave9.js`).
+            if (listEntries.isEmpty &&
+                result.earlierMonths.isEmpty &&
+                (_committedQuery.trim().isNotEmpty ||
+                    filter !=
+                        V3SpendFilter(
+                          monthMode: filter.monthMode,
+                          specificMonth: filter.specificMonth,
+                        )))
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  left: hPad,
+                  right: hPad,
+                  top: V3Space.xl,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: _V3SearchNoResults(
+                    key: V3SpendsSearchPage.noResultsKey,
+                    query: _committedQuery.trim(),
+                    onClear: _handleClearSearchAndFilters,
+                  ),
+                ),
+              ),
+
             // 5. `"Earlier"` past-months section (`486:14215`..`486:14218`)
             if (result.earlierMonths.isNotEmpty)
               SliverPadding(
@@ -476,6 +517,52 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
     return V3ToastHost(
       aboveNavBar: widget.hasBottomNav,
       child: scaffold,
+    );
+  }
+}
+
+/// The empty result (`692:32509`): "Nothing matches “pottery class”" (or
+/// "Nothing with these filters" with no words typed), the hint, and a white
+/// "Clear search and filters" (`692:32532`).
+class _V3SearchNoResults extends StatelessWidget {
+  final String query;
+  final VoidCallback onClear;
+
+  const _V3SearchNoResults({
+    super.key,
+    required this.query,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: V3InlineMonoText(
+            text: query.isEmpty
+                ? 'Nothing with these filters'
+                : 'Nothing matches “$query”',
+            proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+            monoStyle: V3Text.monoRow.copyWith(color: V3Colors.ink),
+          ),
+        ),
+        const SizedBox(height: V3Space.xxs),
+        Text(
+          'Try a shop name or a category, or clear the filters.',
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.md),
+        V3Button.secondary(
+          key: V3SpendsSearchPage.clearSearchAndFiltersKey,
+          label: 'Clear search and filters',
+          size: V3ButtonSize.small,
+          onPressed: onClear,
+        ),
+      ],
     );
   }
 }

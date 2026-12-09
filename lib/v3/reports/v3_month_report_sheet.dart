@@ -31,6 +31,7 @@ import '../widgets/v3_widgets.dart';
 import 'report_data.dart';
 import 'report_maths.dart';
 import 'report_providers.dart';
+import 'v3_report_spent_card.dart';
 
 /// Returns `true` when the topmost route on [context]'s [Navigator] is a modal
 /// [PopupRoute] (dialog, bottom sheet, menu, or `showGeneralDialog`).
@@ -492,7 +493,10 @@ class _V3MonthReportSheetState extends ConsumerState<V3MonthReportSheet> {
               container: true,
               label: _composeHeroSemanticLabel(report.header),
               excludeSemantics: true,
-              child: _ReportHeroBlock(header: report.header),
+              child: V3ReportSpentCard(
+                header: report.header,
+                heroAmountKey: V3MonthReportSheet.heroAmountKey,
+              ),
             ),
           ),
 
@@ -730,115 +734,6 @@ class _ReportTitleHeader extends StatelessWidget {
           key: V3MonthReportSheet.titleKey,
           style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
         ),
-      ],
-    );
-  }
-}
-
-class _ReportHeroBlock extends StatelessWidget {
-  final ReportHeader header;
-
-  const _ReportHeroBlock({required this.header});
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-
-    final spentEyebrow = Text(
-      header.spentEyebrow,
-      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-    );
-
-    final Widget? budgetLabel = header.budgetLabel != null
-        ? V3InlineMonoText(
-            text: header.budgetLabel!,
-            proseStyle: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoCaps.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          )
-        : null;
-
-    final statusColor =
-        header.isOverBudget ? V3Colors.burnt : V3Colors.goodTextOnBg;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (budgetLabel == null)
-          spentEyebrow
-        else if (textScale > _kLargeTextStackThreshold)
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: V3Space.gridGap,
-            runSpacing: V3Space.xxs,
-            children: [spentEyebrow, budgetLabel],
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: spentEyebrow),
-              budgetLabel,
-            ],
-          ),
-        const SizedBox(height: V3Space.sm),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: V3MonoFloorBox.figureOnly(
-              child: CoveAmount(
-                key: V3MonthReportSheet.heroAmountKey,
-                amount: header.spent,
-                compact: false,
-                style: V3Text.monoAmountInput,
-                color: V3Colors.ink,
-              ),
-            ),
-          ),
-        ),
-        if (header.budgetStatusLine != null) ...[
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            key: V3MonthReportSheet.budgetStatusKey,
-            text: header.budgetStatusLine!,
-            proseStyle: V3Text.rowTitle.copyWith(color: statusColor),
-            monoStyle: V3Text.monoAmount.copyWith(
-              fontWeight: FontWeight.w400,
-              color: statusColor,
-            ),
-          ),
-        ],
-        if (header.previousMonthComparisonLine != null) ...[
-          const SizedBox(height: V3Space.xxs),
-          V3InlineMonoText(
-            key: V3MonthReportSheet.comparisonLineKey,
-            text: header.previousMonthComparisonLine!,
-            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-            monoStyle: V3Text.monoSmall.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
-          ),
-        ],
-        if (header.budgetBar != null) ...[
-          const SizedBox(height: V3Space.md),
-          _TwoSegmentBar(
-            key: V3MonthReportSheet.headerBarKey,
-            height: V3Space.sheetTopPadding,
-            baseFraction: header.budgetBar!.baseFraction,
-            tailFraction: header.budgetBar!.tailFraction,
-            baseColor: V3Colors.midMark,
-            tailColor: header.budgetBar!.isOverBudget
-                ? V3Colors.burnt
-                : V3Colors.good,
-          ),
-        ],
       ],
     );
   }
@@ -2225,7 +2120,6 @@ class _TwoSegmentBar extends StatelessWidget {
   final Color tailColor;
 
   const _TwoSegmentBar({
-    super.key,
     required this.height,
     required this.baseFraction,
     required this.tailFraction,

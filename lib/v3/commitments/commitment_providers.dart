@@ -580,7 +580,7 @@ final v3CloseEarlyPickedIdsProvider =
 /// Live [CloseEarlySummary] recomputed as [v3CloseEarlyPickedIdsProvider] changes.
 final v3CloseEarlySummaryProvider = Provider<CloseEarlySummary>((ref) {
   final runningLoans = ref.watch(
-    v3LoansOverviewProvider.select((o) => o.runningLoans),
+    v3ViewLoansOverviewProvider.select((o) => o.runningLoans),
   );
   final pickedIds = ref.watch(v3CloseEarlyPickedIdsProvider);
   final regularPay = ref.watch(
@@ -597,7 +597,7 @@ final v3CloseEarlySummaryProvider = Provider<CloseEarlySummary>((ref) {
 final v3CloseEarlyForIdsProvider =
     Provider.family<CloseEarlySummary, Set<String>>((ref, pickedIds) {
   final runningLoans = ref.watch(
-    v3LoansOverviewProvider.select((o) => o.runningLoans),
+    v3ViewLoansOverviewProvider.select((o) => o.runningLoans),
   );
   final regularPay = ref.watch(
     v3CurrentMonthIncomeFiguresProvider.select((f) => f.regularPay),

@@ -1760,11 +1760,28 @@ class CloseEarlySummary {
   /// Sum of monthly EMIs freed (`₹12,000` in `"₹12,000 more in hand every month"`).
   final double moreInHandPerMonth;
 
-  /// `12 * moreInHandPerMonth` (`₹1,44,000` in `"OVER THE NEXT YEAR"`, `V3.4b` item 6).
+  /// Freed EMIs over the next 12 months (`₹1,44,000` in `"OVER THE NEXT
+  /// YEAR"`): each loan's monthly EMI × `min(12, months left)` (`V3.16i`).
   final double overNextYear;
 
-  /// Sum of `leftToPay` across [pickedLoans] (`₹2,08,000` in `"TO CLOSE THEM NOW"`).
+  /// The payoff across [pickedLoans] (`₹2,03,802` in `"TO CLOSE THEM NOW"`,
+  /// change log 77): what's left on each loan without the interest still to
+  /// come ([loanPayoffNow]).
   final double toCloseNow;
+
+  /// Interest still to come on [pickedLoans] that closing now skips
+  /// (`"INTEREST YOU SKIP"`, change log 77): `Σ (EMI × left − payoff)`.
+  final double interestSkipped;
+
+  /// Picked loans with a rate above 0 (they carry interest).
+  final int pickedWithRateCount;
+
+  /// Picked loans that are no-cost (or 0% a year): no interest to save.
+  final int pickedNoCostCount;
+
+  /// Picked loans with no rate added: they add no interest (never a guessed
+  /// rate) and their payoff is what's left on them.
+  final int pickedNoRateCount;
 
   /// Remaining monthly EMIs after closing [pickedLoans] (`₹1,27,310` on `486:19708`).
   final double remainingMonthlyEmis;
@@ -1784,6 +1801,10 @@ class CloseEarlySummary {
     required this.moreInHandPerMonth,
     required this.overNextYear,
     required this.toCloseNow,
+    this.interestSkipped = 0.0,
+    this.pickedWithRateCount = 0,
+    this.pickedNoCostCount = 0,
+    this.pickedNoRateCount = 0,
     required this.remainingMonthlyEmis,
     required this.remainingLeftToPay,
     required this.newLoanFreeMonth,
@@ -1806,6 +1827,34 @@ class CloseEarlySummary {
   /// `"Mark 3 as closed"` (`486:19439`).
   String get markClosedButtonLabel => 'Mark $pickedCount as closed';
 
+  /// The line under `"INTEREST YOU SKIP"` (change log 77, `wave11.js`).
+  String get interestLine {
+    const rates = ' Rates are what you added on each loan.';
+    final noCost = pickedNoCostCount == 0
+        ? ''
+        : ' $pickedNoCostCount of these '
+            '${pickedNoCostCount == 1 ? 'is a no-cost EMI' : 'are no-cost EMIs'}'
+            ': no interest to save there.';
+    // NO-FRAME: a picked loan with no rate added (PROPOSED, V3.16i).
+    final noRate = pickedNoRateCount == 0
+        ? ''
+        : ' $pickedNoRateCount of these '
+            '${pickedNoRateCount == 1 ? 'has' : 'have'}'
+            ' no rate added: Cove counts no interest there.';
+    if (pickedCount > 0 &&
+        pickedWithRateCount == 0 &&
+        pickedNoRateCount == 0) {
+      return 'These are no-cost EMIs, so closing them saves no interest. '
+          'It frees the money each month.$rates';
+    }
+    if (pickedCount > 0 && pickedWithRateCount == 0) {
+      return '${'$noCost$noRate'.trimLeft()} It frees the money each month.'
+          '$rates';
+    }
+    return 'Closing now pays what\'s left on the loan, not the interest still '
+        'to come.$noCost$noRate$rates';
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1815,6 +1864,10 @@ class CloseEarlySummary {
           areSameMoneyAmounts(moreInHandPerMonth, other.moreInHandPerMonth) &&
           areSameMoneyAmounts(overNextYear, other.overNextYear) &&
           areSameMoneyAmounts(toCloseNow, other.toCloseNow) &&
+          areSameMoneyAmounts(interestSkipped, other.interestSkipped) &&
+          pickedWithRateCount == other.pickedWithRateCount &&
+          pickedNoCostCount == other.pickedNoCostCount &&
+          pickedNoRateCount == other.pickedNoRateCount &&
           areSameMoneyAmounts(
             remainingMonthlyEmis,
             other.remainingMonthlyEmis,
@@ -1831,6 +1884,8 @@ class CloseEarlySummary {
         moneyAmountInPaise(moreInHandPerMonth),
         moneyAmountInPaise(overNextYear),
         moneyAmountInPaise(toCloseNow),
+        moneyAmountInPaise(interestSkipped),
+        Object.hash(pickedWithRateCount, pickedNoCostCount, pickedNoRateCount),
         moneyAmountInPaise(remainingMonthlyEmis),
         moneyAmountInPaise(remainingLeftToPay),
         newLoanFreeMonth,
@@ -1838,6 +1893,32 @@ class CloseEarlySummary {
         newShareOfPay,
       );
 }
+
+/// What it costs to close [loan] now (change log 77, `wave11.js`
+/// `emiPrincipal`): the present value of the EMIs left at the loan's own
+/// yearly rate, `P = A × (1 − (1 + i)^−n) / i`, where `A` is the instalment,
+/// `n` the instalments left and `i = rate / 100 × cycleMonths / 12`. A no-cost
+/// loan, a 0% loan, or a loan with no rate added pays what's left (`A × n`):
+/// Cove never guesses a rate.
+double loanPayoffNow(LoanSummaryItem loan) {
+  final n = loan.leftInstallments;
+  if (n <= 0) return 0.0;
+  final left = paiseToRupees(moneyAmountInPaise(loan.installmentAmount) * n);
+  final rate = loan.effectiveInterestRate;
+  if (loan.isNoCost || rate == null || !rate.isFinite || rate <= 0) {
+    return left;
+  }
+  final i = rate / 100.0 * loan.cycleMonths / 12.0;
+  final p = loan.installmentAmount * (1 - math.pow(1 + i, -n)) / i;
+  return math.min(left, p.roundToDouble());
+}
+
+/// Interest still to come on [loan] (`A × n − payoff`, change log 77).
+double loanInterestLeft(LoanSummaryItem loan) =>
+    paiseToRupees(
+      moneyAmountInPaise(loan.installmentAmount) * loan.leftInstallments -
+          moneyAmountInPaise(loanPayoffNow(loan)),
+    );
 
 /// Pure calculation of [CloseEarlySummary] (`V3.4b` item 6).
 CloseEarlySummary computeCloseEarlySummary({
@@ -1852,6 +1933,11 @@ CloseEarlySummary computeCloseEarlySummary({
   var totalMonthlyPaise = 0;
   var pickedMonthlyPaise = 0;
   var pickedCloseNowPaise = 0;
+  var pickedYearPaise = 0;
+  var interestPaise = 0;
+  var withRate = 0;
+  var noCost = 0;
+  var noRate = 0;
   var remMonthlyPaise = 0;
   var remLeftPaise = 0;
   String? newFreeMonth;
@@ -1863,7 +1949,19 @@ CloseEarlySummary computeCloseEarlySummary({
     if (pickedLoanIds.contains(loan.subscription.id)) {
       picked.add(loan);
       pickedMonthlyPaise += mP;
-      pickedCloseNowPaise += lP;
+      pickedCloseNowPaise += moneyAmountInPaise(loanPayoffNow(loan));
+      interestPaise += moneyAmountInPaise(loanInterestLeft(loan));
+      // Over the next year only the months still left are freed.
+      final monthsLeft = loan.leftInstallments * loan.cycleMonths;
+      pickedYearPaise += mP * math.min(12, monthsLeft);
+      final rate = loan.effectiveInterestRate;
+      if (loan.isNoCost || rate == 0.0) {
+        noCost += 1;
+      } else if (rate == null || !rate.isFinite || rate < 0) {
+        noRate += 1;
+      } else {
+        withRate += 1;
+      }
     } else {
       remaining.add(loan);
       remMonthlyPaise += mP;
@@ -1875,7 +1973,7 @@ CloseEarlySummary computeCloseEarlySummary({
     }
   }
 
-  final overYearPaise = pickedMonthlyPaise * 12;
+  final overYearPaise = pickedYearPaise;
   final prevShare = computeLoanShareOfPay(
     monthlyEmis: paiseToRupees(totalMonthlyPaise),
     regularPay: regularPay,
@@ -1891,6 +1989,10 @@ CloseEarlySummary computeCloseEarlySummary({
     moreInHandPerMonth: paiseToRupees(pickedMonthlyPaise),
     overNextYear: paiseToRupees(overYearPaise),
     toCloseNow: paiseToRupees(pickedCloseNowPaise),
+    interestSkipped: paiseToRupees(interestPaise),
+    pickedWithRateCount: withRate,
+    pickedNoCostCount: noCost,
+    pickedNoRateCount: noRate,
     remainingMonthlyEmis: paiseToRupees(remMonthlyPaise),
     remainingLeftToPay: paiseToRupees(remLeftPaise),
     newLoanFreeMonth: newFreeMonth,

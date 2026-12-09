@@ -275,14 +275,15 @@ void main() {
         find.byKey(V3LoansPage.payoffCurveKey),
       );
       expect(curve.startLabel, 'Apr ’26');
-      expect(curve.endLabel, 'Loan-free · Aug ’29');
+      // Said once, in Loan-free in (change log 69 §2).
+      expect(curve.endLabel, isNull);
       expect(curve.todayLabel, 'Today');
       expect(curve.todayIndex, 6);
       expect(curve.values.last, 0.0);
       expect(find.text('Apr ’26', findRichText: true), findsOneWidget);
       expect(
         find.text('Loan-free · Aug ’29', findRichText: true),
-        findsOneWidget,
+        findsNothing,
       );
 
       expect(find.text('Every month'), findsOneWidget);

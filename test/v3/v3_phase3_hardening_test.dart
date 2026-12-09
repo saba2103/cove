@@ -402,7 +402,7 @@ void main() {
           expect(find.text('SPENT IN SEPTEMBER'), findsOneWidget);
           expect(find.textContaining('46,180', findRichText: true), findsWidgets);
           expect(
-            find.textContaining('₹3,820 under budget', findRichText: true),
+            find.text('of ₹50,000', findRichText: true),
             findsOneWidget,
           );
           expect(find.text('Seen'), findsNWidgets(2));
@@ -484,7 +484,7 @@ void main() {
           );
           expect(find.text('June report'), findsOneWidget);
           expect(find.text('SPENT IN JUNE'), findsOneWidget);
-          expect(find.byKey(V3MonthReportSheet.comparisonLineKey), findsNothing);
+          expect(find.textContaining('vs ', findRichText: true), findsNothing);
           expect(find.text('Worth it?'), findsNothing);
         });
       },
@@ -547,7 +547,7 @@ void main() {
           expect(find.text('October report'), findsOneWidget);
           expect(find.textContaining('47,961', findRichText: true), findsWidgets);
           expect(
-            find.textContaining('₹2,039 under budget', findRichText: true),
+            find.text('of ₹50,000', findRichText: true),
             findsOneWidget,
           );
           expect(find.textContaining('73,162', findRichText: true), findsNothing);
@@ -624,11 +624,11 @@ void main() {
           expect(find.text('1 NOV 2026'), findsOneWidget);
           expect(find.textContaining('52,340', findRichText: true), findsWidgets);
           expect(
-            find.textContaining('₹2,340 over budget', findRichText: true),
-            findsOneWidget,
+            find.text('₹2,340 over', findRichText: true),
+            findsWidgets,
           );
           expect(
-            find.textContaining('₹6,160 more than September', findRichText: true),
+            find.text('vs Sep', findRichText: true),
             findsOneWidget,
           );
           expect(find.text('Over budget'), findsOneWidget);

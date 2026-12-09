@@ -22,6 +22,7 @@ import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'loan_page_helpers.dart' show formatLoanInterestValue;
 import 'v3_loan_celebrations.dart';
 import 'v3_loan_view.dart';
 import 'v3_loan_sheet.dart';
@@ -76,6 +77,9 @@ class V3CloseEarlyPage extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> toCloseNowAmountKey = ValueKey<String>(
     'v3_close_early_to_close_now_amount',
+  );
+  static const ValueKey<String> interestSkipAmountKey = ValueKey<String>(
+    'v3_close_early_interest_skip_amount',
   );
   static const ValueKey<String> cardFootnoteKey = ValueKey<String>(
     'v3_close_early_card_footnote',
@@ -365,7 +369,7 @@ class _V3CloseEarlyPageState extends ConsumerState<V3CloseEarlyPage> {
     // on every tap, and the page (every sliver and every visible row) would be
     // built again each time. The summary card, the Mark button and each row
     // watch only what they show.
-    final overview = ref.watch(v3LoansOverviewProvider);
+    final overview = ref.watch(v3ViewLoansOverviewProvider);
     final sortMode = ref.watch(v3SelectedLoanSortProvider);
     final foldedGroups = ref.watch(v3FoldedLoanGroupsProvider);
     final currencySymbol = ref.watch(currencyPreferenceProvider).symbol;
@@ -805,6 +809,8 @@ class _V3CloseEarlySummaryCard extends StatelessWidget {
       amount: summary.overNextYear,
       currencySymbol: currencySymbol,
       amountKey: V3CloseEarlyPage.overNextYearAmountKey,
+      amountColor:
+          summary.overNextYear > 0 ? V3Colors.goodText : V3Colors.ink,
     );
     final toCloseNowCell = _V3CloseEarlyStatCell(
       label: 'TO CLOSE THEM NOW',
@@ -880,13 +886,84 @@ class _V3CloseEarlySummaryCard extends StatelessWidget {
             const SizedBox(height: V3Space.md + V3Space.xxs),
             statsLayout,
             const SizedBox(height: V3Space.cardPadding),
-            Text(
-              'That’s what’s left on them. Your lender’s payoff figure is often a little lower.',
+            _V3CloseEarlyInterestRow(
+              amount: summary.interestSkipped,
+              currencySymbol: currencySymbol,
+            ),
+            const SizedBox(height: V3Space.xs),
+            V3InlineMonoText(
               key: V3CloseEarlyPage.cardFootnoteKey,
-              style: V3Text.small.copyWith(color: V3Colors.graphite),
+              text: summary.interestLine,
+              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+              monoStyle: V3Text.monoSmall.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// `"INTEREST YOU SKIP"` with the amount on the right (change log 77,
+/// `692:23509`, `style.css` `.ce-int`): a hairline above, green when there is
+/// interest to skip.
+class _V3CloseEarlyInterestRow extends StatelessWidget {
+  final double amount;
+  final String currencySymbol;
+
+  const _V3CloseEarlyInterestRow({
+    required this.amount,
+    required this.currencySymbol,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final formatted = formatCoveCurrency(amount, currencySymbol);
+    const label = 'INTEREST YOU SKIP';
+    final labelText = Text(
+      label,
+      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+    );
+    final figure = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: CoveAmount(
+        key: V3CloseEarlyPage.interestSkipAmountKey,
+        amount: amount,
+        symbol: currencySymbol,
+        compact: false,
+        style: V3Text.monoAmount,
+        color: amount > 0 ? V3Colors.goodText : V3Colors.ink,
+      ),
+    );
+    return Semantics(
+      container: true,
+      label: 'Interest you skip: $formatted',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(height: V3Size.hairline, color: V3Colors.line),
+          const SizedBox(height: V3Space.sm),
+          if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35) ...[
+            labelText,
+            const SizedBox(height: V3Space.xxs),
+            Align(alignment: Alignment.centerLeft, child: figure),
+          ] else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(child: labelText),
+                const SizedBox(width: V3Space.sm),
+                Flexible(child: figure),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -897,12 +974,14 @@ class _V3CloseEarlyStatCell extends StatelessWidget {
   final double amount;
   final String currencySymbol;
   final Key amountKey;
+  final Color amountColor;
 
   const _V3CloseEarlyStatCell({
     required this.label,
     required this.amount,
     required this.currencySymbol,
     required this.amountKey,
+    this.amountColor = V3Colors.ink,
   });
 
   @override
@@ -936,7 +1015,7 @@ class _V3CloseEarlyStatCell extends StatelessWidget {
               symbol: currencySymbol,
               compact: false,
               style: V3Text.monoAmount,
-              color: V3Colors.ink,
+              color: amountColor,
             ),
           ),
         ],
@@ -1229,7 +1308,17 @@ class _V3CloseEarlyLoanRow extends StatelessWidget {
     final lenderLabel = (loan.lender?.trim().isNotEmpty ?? false)
         ? loan.lender!.trim()
         : loan.loanTypeLabel;
-    final subline = '$lenderLabel · ${loan.leftInstallments} left';
+    // Each loan's rate first (change log 77): "15% a year" or "No-cost";
+    // a loan with no rate added shows none.
+    final rateLabel = formatLoanInterestValue(
+      isNoCost: loan.isNoCost || loan.effectiveInterestRate == 0.0,
+      interestRate: loan.effectiveInterestRate,
+    );
+    final subline = [
+      ?rateLabel,
+      lenderLabel,
+      '${loan.leftInstallments} left',
+    ].join(' · ');
     final formattedLeft = formatCoveCurrency(
       loan.leftToPay,
       currencySymbol,

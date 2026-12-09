@@ -1156,7 +1156,8 @@ class _V3LeftToPayCard extends StatelessWidget {
               values: curveValues,
               todayIndex: windowTodayIndex,
               startLabel: windowStartLabel,
-              endLabel: curve.loanFreeFootLabel,
+              // The loan-free date is said once, in Loan-free in below
+              // (change log 69 §2): the line ends on its dot, no label.
               dotRingColor: V3Colors.paper,
             ),
             const SizedBox(height: V3Space.cardPadding),

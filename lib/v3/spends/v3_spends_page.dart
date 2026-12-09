@@ -1003,28 +1003,28 @@ class _BudgetStatsRow extends StatelessWidget {
     final nextMonthShort = shortSpendMonthName(totals.nextMonthStart.month);
 
     final col1 = isOver
-        ? _BudgetStatCell(
+        ? V3SpentStatCell(
             label: 'Over by',
             amount: totals.overBy,
             amountColor: V3Colors.burnt,
           )
-        : _BudgetStatCell(
+        : V3SpentStatCell(
             label: 'Left',
             amount: (totals.left ?? 0.0) < 0 ? 0.0 : (totals.left ?? 0.0),
           );
 
-    final col2 = _BudgetStatCell(
+    final col2 = V3SpentStatCell(
       label: 'Your pace',
       amount: totals.pace,
       unitSuffix: 'a day',
     );
 
     final col3 = isOver
-        ? _BudgetStatCell.words(
+        ? V3SpentStatCell.words(
             label: 'Till 1 $nextMonthShort',
             wordValue: 'Hold big spends',
           )
-        : _BudgetStatCell(
+        : V3SpentStatCell(
             label: 'Keep to',
             amount: totals.keepTo ?? 0,
             unitSuffix: 'a day',
@@ -1062,26 +1062,35 @@ class _BudgetStatsRow extends StatelessWidget {
   }
 }
 
-class _BudgetStatCell extends StatelessWidget {
+/// One stat under the Spent card (label over a short figure). Shared by the
+/// Spends page and the month report's Spent card (`V3.16i`, change log 69).
+class V3SpentStatCell extends StatelessWidget {
   final String label;
   final num? amount;
   final Color amountColor;
   final String? unitSuffix;
   final String? wordValue;
 
-  const _BudgetStatCell({
+  /// `'+'` or `'−'` before the figure (the report's "vs Sep" change).
+  final String? sign;
+
+  const V3SpentStatCell({
+    super.key,
     required this.label,
     required num this.amount,
     this.amountColor = V3Colors.ink,
     this.unitSuffix,
+    this.sign,
   }) : wordValue = null;
 
-  const _BudgetStatCell.words({
+  const V3SpentStatCell.words({
+    super.key,
     required this.label,
     required String this.wordValue,
   })  : amount = null,
         amountColor = V3Colors.ink,
-        unitSuffix = null;
+        unitSuffix = null,
+        sign = null;
 
   @override
   Widget build(BuildContext context) {
@@ -1101,12 +1110,29 @@ class _BudgetStatCell extends StatelessWidget {
         style: V3Text.pill.copyWith(color: V3Colors.ink),
       );
     } else {
-      final figure = CoveAmount(
+      final amountWidget = CoveAmount(
         amount: amount!,
         compact: true,
         style: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400),
         color: amountColor,
       );
+      final Widget figure = sign == null
+          ? amountWidget
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  sign!,
+                  style: V3Text.monoRow.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: amountColor,
+                  ),
+                ),
+                amountWidget,
+              ],
+            );
       if (unitSuffix == null) {
         valueWidget = V3MonoFloorBox.figureOnly(child: figure);
       } else {

@@ -657,7 +657,6 @@ void main() {
         'LEFT TO PAY',
         'All loans',
         '₹23,28,098',
-        'Loan-free · Aug ’29',
         'Every month',
         '₹1.39L',
         'Paid back',
@@ -1925,17 +1924,14 @@ void main() {
               final r = box.localToGlobal(Offset.zero) & box.size;
               if (footerRect.inflate(1).overlaps(r)) rects[text] = r;
             }
+            // The loan-free date is said once, in Loan-free in (change log
+            // 69 §2): the footer keeps only the start label.
             expect(
               rects.length,
-              2,
-              reason: 'start and end label, got ${rects.keys.toList()}',
+              1,
+              reason: 'start label only, got ${rects.keys.toList()}',
             );
             final list = rects.values.toList();
-            expect(
-              list[0].deflate(0.5).overlaps(list[1].deflate(0.5)),
-              isFalse,
-              reason: 'footer labels overlap: $rects',
-            );
             for (final r in list) {
               expect(r.left, greaterThanOrEqualTo(canvasRect.left - 0.5));
               expect(r.right, lessThanOrEqualTo(canvasRect.right + 0.5));

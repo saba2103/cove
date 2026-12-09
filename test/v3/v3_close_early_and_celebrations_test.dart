@@ -425,9 +425,7 @@ void main() {
       expect(find.text('OVER THE NEXT YEAR'), findsOneWidget);
       expect(find.text('TO CLOSE THEM NOW'), findsOneWidget);
       expect(
-        find.text(
-          'That’s what’s left on them. Your lender’s payoff figure is often a little lower.',
-        ),
+        find.text('INTEREST YOU SKIP'),
         findsOneWidget,
       );
       expect(find.text('By who'), findsOneWidget);

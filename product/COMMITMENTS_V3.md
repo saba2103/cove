@@ -242,3 +242,11 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
 - **The headline** is the no-extra roll date and "N months sooner" than paying each loan alone. A chip does not change it. The live date goes in the line under the chips ("+₹2K a month: loan-free Jan ’28, 2 more months sooner."), as in the prototype, so the date is said once. When the extra does not move the date: "+₹5K a month: the last EMI still lands in Mar ’28."
 - **Which loan:** the running loan with least left. Its months before and after are its close months in the rolled plan without and with the extra (`LoanPlanExtraTarget`).
 - **One loan** (nothing rolls): "Pay a little more each month and it ends sooner." in place of the date (the prototype's words, NO-FRAME), and no which-loan line. **No running loans in the view:** the block is not shown.
+
+## Close early: interest you skip (V3.16i, 9 Dec 2026; change 77)
+
+- **Where the rate lives.** `LocalSubscriptions.interestRate`, percent a year, nullable. `interestKind == 'no_cost'` reads as 0. `LoanSummaryItem.effectiveInterestRate` is null when no rate was added.
+- **Payoff now** (`loanPayoffNow`): `P = A × (1 − (1 + i)^−n) / i`, with `A` the instalment, `n` the instalments left and `i = rate / 100 × cycleMonths / 12`, rounded to the rupee and never above `A × n`. **Interest you skip** is `A × n − P`, summed over the picked loans. To close them now is `Σ P`.
+- **No rate, never a guess.** A loan with no rate pays what's left and adds ₹0; the line says so ("1 of these has no rate added: Cove counts no interest there.", PROPOSED, NO-FRAME). A no-cost or 0% loan is named as a no-cost EMI.
+- **Over the next year** is each picked EMI × `min(12, months left)`.
+- **The loan-free date is said once** on Loans (change 69 §2): in Loan-free in, not at the end of the Left to pay line.
