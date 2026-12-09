@@ -17,6 +17,7 @@ class FakeHabitWriter implements V3HabitWriter {
   final List<String> keeps = [];
   final List<({String id, DateTime? until})> pauses = [];
   final List<({String id, bool stopped})> stops = [];
+  final List<({String id, String? startedOn, DateTime? stoppedAt})> runs = [];
   final List<({HabitFormDraft draft, String? wasId, DateTime startOn})> saves =
       [];
 
@@ -34,6 +35,14 @@ class FakeHabitWriter implements V3HabitWriter {
   @override
   Future<void> stop(LocalHabit habit, {required bool stopped}) async =>
       stops.add((id: habit.id, stopped: stopped));
+
+  @override
+  Future<void> setRun(
+    LocalHabit habit, {
+    required String? startedOn,
+    required DateTime? stoppedAt,
+  }) async =>
+      runs.add((id: habit.id, startedOn: startedOn, stoppedAt: stoppedAt));
 
   @override
   Future<String> save(
@@ -253,3 +262,52 @@ List<Override> habitsOverrides({
   ),
   v3HabitWriterProvider.overrideWithValue(writer ?? FakeHabitWriter()),
 ];
+
+// V3.17g fixtures: the rest-days month and a stopped habit.
+
+/// Morning walk and Gym every day from 1 Oct, all kept up to yesterday
+/// except Gym on [missed] (days of October).
+V3TimeSources restSources({
+  Set<int> missed = const {},
+  bool keptToday = false,
+}) {
+  final checkins = <LocalHabitCheckin>[];
+  for (var day = 1; day <= (keptToday ? 21 : 20); day++) {
+    final d = DateTime.utc(2026, 10, day);
+    checkins.add(checkin('h_walk', d, kYou));
+    if (!missed.contains(day)) checkins.add(checkin('h_gym', d, kYou));
+  }
+  return V3TimeSources(
+    habits: [
+      habitRow('h_walk', 'Morning walk', startedOn: '2026-10-01'),
+      habitRow('h_gym', 'Gym', startedOn: '2026-10-01'),
+    ],
+    checkins: checkins,
+  );
+}
+
+/// Habits with Stretch stopped on 2 Oct after a 41-day run.
+V3TimeSources stoppedSources() {
+  final base = HabitsFixture.sources();
+  final checkins = <LocalHabitCheckin>[
+    ...base.checkins.where((c) => c.habitId != 'h_old'),
+    for (
+      var d = DateTime.utc(2026, 8, 22);
+      d.isBefore(DateTime.utc(2026, 10, 2));
+      d = addDays(d, 1)
+    )
+      checkin('h_old', d, kYou),
+  ];
+  return V3TimeSources(
+    habits: [
+      ...base.habits,
+      habitRow(
+        'h_old',
+        'Stretch',
+        startedOn: '2026-08-22',
+        stoppedAt: DateTime.utc(2026, 10, 2, 6),
+      ),
+    ],
+    checkins: checkins,
+  );
+}

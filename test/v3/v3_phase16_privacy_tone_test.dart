@@ -527,4 +527,18 @@ const _wording = <String>{
   'days all done',
   'none done',
   '% done',
+  // V3.17g: One miss is fine (692:42460), the Stopped list (692:42561), the
+  // stick card (692:42580); PROPOSED words flagged in the V3.17g report.
+  'Miss a day and Cove uses a rest day, so the streak stays. Two a month,',
+  'and they don\u2019t carry over.',
+  ', missed. The streak stayed at',
+  '0 left in',
+  '. A miss this month ends the streak.',
+  '. A miss ended the streak on',
+  '· best',
+  'Start again',
+  'Started again. Day 1 is today',
+  'IT STUCK',
+  'It stuck.',
+  'It\u2019s part of your day now. Cove stops nudging you about it.',
 };

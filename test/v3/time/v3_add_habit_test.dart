@@ -578,9 +578,8 @@ void main() {
       );
     });
 
-    testWidgets('the quiet card on Habits and Time, gone once opened', (
-      tester,
-    ) async {
+    testWidgets('the quiet card (692:42580): IT STUCK, the real streak, '
+        'Nice puts it away for good', (tester) async {
       final s = _sticksSources(from: from66, to: _today);
       await _pump(
         tester,
@@ -591,10 +590,44 @@ void main() {
       expect(find.byKey(V3HabitSticksSlot.cardKey), findsOneWidget);
       // It never opened by itself.
       expect(find.byKey(V3HabitSticksPage.pageKey), findsNothing);
-      await _tap(tester, V3HabitSticksSlot.cardKey);
-      expect(find.byKey(V3HabitSticksPage.pageKey), findsOneWidget);
-      await _tap(tester, V3HabitSticksPage.notNowKey);
-      expect(find.byKey(V3HabitSticksPage.pageKey), findsNothing);
+      expect(find.text('IT STUCK'), findsOneWidget);
+      expect(_text('Morning walk, 66 days in a row'), findsOneWidget);
+      expect(
+        find.text(
+          'It’s part of your day now. Cove stops nudging you about it.',
+        ),
+        findsOneWidget,
+      );
+      // "stuck" is no longer the card's title.
+      expect(find.text('Morning walk stuck'), findsNothing);
+      await _tap(tester, V3HabitSticksSlot.niceKey);
+      expect(find.byKey(V3HabitSticksSlot.cardKey), findsNothing);
+      // It does not come back for that habit.
+      await _pump(
+        tester,
+        sources: s,
+        home: const V3HabitsPage(hasBottomNav: false),
+        height: 2400,
+      );
+      expect(find.byKey(V3HabitSticksSlot.cardKey), findsNothing);
+    });
+
+    testWidgets('the card stays 7 days, with the streak that day', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        sources: _sticksSources(from: addDays(from66, -6), to: _today),
+        home: const V3HabitsPage(hasBottomNav: false),
+        height: 2400,
+      );
+      expect(_text('Morning walk, 72 days in a row'), findsOneWidget);
+      await _pump(
+        tester,
+        sources: _sticksSources(from: addDays(from66, -7), to: _today),
+        home: const V3HabitsPage(hasBottomNav: false),
+        height: 2400,
+      );
       expect(find.byKey(V3HabitSticksSlot.cardKey), findsNothing);
     });
 

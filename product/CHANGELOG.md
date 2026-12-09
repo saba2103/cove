@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.8] — in progress
 
 ### Added
+- **Phase 17 (`V3.17g`): rest days, Stopped habits, the stick card and the edit forms (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **One miss is fine** is a real page now: what a rest day does, this month with done days green, rest days hatched and today ringed, the **Used** list ("Fri 9 Oct · Gym, missed. The streak stayed at 6.") and how many are left. It shows the person in view.
+    - **Stopped habits** sit quietly at the foot of Habits ("Stopped 2 Oct · best 41 days") with **Start again**: day 1 is today, with the old settings, and the toast has Undo.
+    - **A habit sticks** card: IT STUCK, "Morning walk, 30 days in a row" (the real streak), "It's part of your day now…" and **Nice**, which puts it away for good. On Habits and under the Day view's strip, for 7 days.
+    - **Edit habit** has With under How often; **Edit routine** ends on Stop this routine, as the frames draw them.
+  - *Under the Hood*:
+    - `computeRestDaysPage` / `RestDaysPageData` and `StoppedHabit` in `habits_data.dart`; `HabitsPageData.stopped` is now `List<StoppedHabit>`. `V3RestDaysPage(member:)` rebuilt in `v3_habit_sheets.dart` (NO-FRAME flag removed). `V3HabitWriter.setRun` (patches `started_on` and `stopped_at`, private v2 rows included). `V3HabitSticksSlot` rebuilt with `niceKey`; hidden in the partner's view on the Day page. The Stopped list's and Stop this routine's NO-FRAME flags removed.
+    - Tests: `test/v3/time/v3_habits_extras_17g_test.dart` (rest-day month none / one / both used and the ending miss, the page, Start again and Undo, partner view, stick card on the Day view and Nice, edit form order); the stick card test in `v3_add_habit_test.dart` rewritten (shows, the real streak, Nice, never returns, gone on day 7). Goldens: `v3_17g_{rest_days,habits_stopped,stick_habits,stick_day}` at 393 and 320; `v3_13g_one_miss_is_fine`, `v3_14f_edit_habit` and `v3_14f_edit_routine` re-recorded.
 - **Phase 17 (`V3.17a`): Time opens on the calendar's Day view (`Dec 9, 2026`)**:
   - *Outcome*:
     - **The Time tab is the Day view**, today: the Day / Week / Month control, the week strip, the view switch and the schedule. Week and Month open in place inside Time with no back arrow, and Time opens on today's Day again when you come back. The old Time page (Next up, the strip, Routines today, the three doors) is gone.

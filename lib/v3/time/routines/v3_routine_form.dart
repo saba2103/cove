@@ -475,11 +475,15 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
           value: routineRemindLine(d, people),
           onTap: () => unawaited(_pickRemind(people)),
         ),
-        const SizedBox(height: V3Space.gridGap),
-        Text(
-          'Shows on both calendars on the day.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        ),
+        // Edit routine ends on Stop this routine under Remind (692:42355);
+        // the line is New routine's (486:31760).
+        if (!_embedded) ...[
+          const SizedBox(height: V3Space.gridGap),
+          Text(
+            'Shows on both calendars on the day.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+        ],
         if (_embedded) ...[
           const SizedBox(height: V3Space.sm),
           V3ConfirmLink(
@@ -504,7 +508,7 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
         ],
         if (_editing && !_embedded) ...[
           const SizedBox(height: V3Space.xs),
-          // NO-FRAME: "Stop this routine" (prototype `addRoutine`).
+          // "Stop this routine" (692:42355, confirm 692:39582).
           V3Button.quiet(
             key: V3RoutineForm.stopKey,
             label: 'Stop this routine',

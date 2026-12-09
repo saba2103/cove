@@ -37,6 +37,7 @@ import 'calendar_agenda.dart' show V3AgendaCard;
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
 import 'calendar_providers.dart';
+import '../../view/v3_view.dart' show V3View;
 import 'calendar_timeline.dart';
 import 'routines_foot.dart';
 
@@ -497,8 +498,9 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
           ),
         ),
         // A habit that stuck (V3.9g), moved here from the old Time page
-        // (V3.17a; frame 692:42597 puts it under the strip).
-        if (day == today)
+        // (V3.17a; frame 692:42597 puts it under the strip). Yours only:
+        // not in your partner's view.
+        if (day == today && ref.watch(v3CalendarWhoProvider) != V3View.partner)
           _sorted(
             2.6,
             const V3HabitSticksSlot(

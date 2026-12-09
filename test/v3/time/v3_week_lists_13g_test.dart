@@ -101,7 +101,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        const V3RestDaysPage(),
+        const V3RestDaysPage(member: V3TimeFixture.youId),
         size: Size(width, 900),
         textScale: 2,
       );

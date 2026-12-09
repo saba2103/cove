@@ -540,7 +540,7 @@ List<A11ySurface> buildV3Phase7ScreenA11ySurfaces() {
     screen(
       id: 'v3_rest_days_page',
       title: 'V3RestDaysPage (One miss is fine · no frame)',
-      build: () => const V3RestDaysPage(),
+      build: () => const V3RestDaysPage(member: V3TimeFixture.youId),
       overrides: habitsOverrides,
     ),
     screen(

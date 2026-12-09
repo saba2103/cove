@@ -198,7 +198,7 @@ void main() {
       await v3ScreenGoldenMatrix(
         tester,
         'v3_13g_one_miss_is_fine',
-        const V3RestDaysPage(),
+        const V3RestDaysPage(member: V3TimeFixture.youId),
         widths: const [Size(393, 852), Size(320, 852)],
         clock: Clock.fixed(_now),
       );

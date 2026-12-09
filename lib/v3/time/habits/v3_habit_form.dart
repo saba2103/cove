@@ -319,6 +319,33 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
     final d = _draft;
     final startLine = _editing ? null : habitStartLine(d, _today());
     final hasTime = d.whenMinutes != null;
+    // With: under How often in Edit habit (692:42410), after Remind me in
+    // Add habit (486:32722).
+    final withWho = <Widget>[
+      if (people.partnerId != null) ...[
+        const SizedBox(height: V3Space.md),
+        const _Caps('With'),
+        const SizedBox(height: V3Space.sm),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: V3Space.sm,
+          children: [
+            V3Chip(
+              key: V3HabitForm.justYouKey,
+              label: 'Just you',
+              selected: !d.withBoth,
+              onSelected: (_) => _set(d.copyWith(withBoth: false)),
+            ),
+            V3Chip(
+              key: V3HabitForm.withPartnerKey,
+              label: habitWithLabel(people),
+              selected: d.withBoth,
+              onSelected: (_) => _set(d.copyWith(withBoth: true)),
+            ),
+          ],
+        ),
+      ],
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -360,6 +387,7 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
           _DayCircles(on: d.days, onToggle: (day) => _set(d.toggleDay(day))),
         const SizedBox(height: V3Space.sm),
         V3TimeSheetMeta(habitOftenLine(d), key: V3HabitForm.oftenLineKey),
+        if (_embedded) ...withWho,
         const SizedBox(height: V3Space.gridGap),
         AddPlanRow(
           key: V3HabitForm.whenKey,
@@ -373,29 +401,7 @@ class _V3HabitFormState extends ConsumerState<V3HabitForm> {
           value: habitFormRemindLine(d),
           onTap: hasTime ? () => unawaited(_pickRemind()) : null,
         ),
-        if (people.partnerId != null) ...[
-          const SizedBox(height: V3Space.md),
-          const _Caps('With'),
-          const SizedBox(height: V3Space.sm),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: V3Space.sm,
-            children: [
-              V3Chip(
-                key: V3HabitForm.justYouKey,
-                label: 'Just you',
-                selected: !d.withBoth,
-                onSelected: (_) => _set(d.copyWith(withBoth: false)),
-              ),
-              V3Chip(
-                key: V3HabitForm.withPartnerKey,
-                label: habitWithLabel(people),
-                selected: d.withBoth,
-                onSelected: (_) => _set(d.copyWith(withBoth: true)),
-              ),
-            ],
-          ),
-        ],
+        if (!_embedded) ...withWho,
         if (startLine != null) ...[
           const SizedBox(height: V3Space.md),
           V3TimeSheetMeta(startLine, key: V3HabitForm.startKey),

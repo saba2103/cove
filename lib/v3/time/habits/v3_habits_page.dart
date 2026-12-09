@@ -20,7 +20,7 @@ import '../../widgets/v3_widgets.dart';
 import '../calendar/calendar_day_data.dart';
 import '../calendar/calendar_header.dart' show calendarBottomNav;
 import '../calendar/calendar_timeline.dart' show V3HabitMarkCircle;
-import '../sheets/v3_plan_sheet.dart' show timeSheetNow;
+import '../sheets/v3_plan_sheet.dart' show showTimeSheetToast, timeSheetNow;
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
 import '../time_page_providers.dart';
@@ -91,6 +91,8 @@ class V3HabitsPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_habits_group_${w.name}');
   static ValueKey<String> rowKey(String id) =>
       ValueKey<String>('v3_habits_row_$id');
+  static ValueKey<String> startAgainKey(String id) =>
+      ValueKey<String>('v3_habits_start_again_$id');
   static ValueKey<String> circleKey(String id) =>
       ValueKey<String>('v3_habits_circle_$id');
 
@@ -166,6 +168,22 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         V3HabitSticksPage.present(context, stuck);
       }
     }
+  }
+
+  /// Start again (692:42561): today is day 1, with the old settings; the
+  /// Undo puts the old start and stop back.
+  Future<void> _startAgain(LocalHabit row, DateTime today) async {
+    final host =
+        V3ToastHost.maybeOf(context) ?? _localToastHostKey.currentState;
+    final writer = ref.read(v3HabitWriterProvider);
+    await writer.setRun(row, startedOn: isoDate(today), stoppedAt: null);
+    showTimeSheetToast(
+      host,
+      'Started again. Day 1 is today',
+      onUndo: () => unawaited(
+        writer.setRun(row, startedOn: row.startedOn, stoppedAt: row.stoppedAt),
+      ),
+    );
   }
 
   @override
@@ -338,6 +356,12 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
                 final row = rows[id];
                 if (row != null) unawaited(_keep(row, today, kept));
               },
+        onStartAgain: viewingPartner
+            ? null
+            : (id) {
+                final row = rows[id];
+                if (row != null) unawaited(_startAgain(row, today));
+              },
         onOpen: (id) => unawaited(
           V3HabitItem.open(
             context,
@@ -374,6 +398,7 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     required String partnerName,
     required void Function(String id, bool kept)? onKeep,
     required ValueChanged<String> onOpen,
+    ValueChanged<String>? onStartAgain,
   }) {
     final whose = viewingPartner ? "${partnerName.toUpperCase()}'S" : 'YOUR';
     final s = data.streak;
@@ -476,7 +501,8 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
             _RestRow(
               key: V3HabitsPage.restKey,
               line: restDaysLine(data.restDaysLeft, data.today.month),
-              onTap: () => unawaited(V3RestDaysPage.push(context)),
+              onTap: () =>
+                  unawaited(V3RestDaysPage.push(context, member: data.member)),
             ),
           ),
         ],
@@ -513,7 +539,9 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
             ),
           ),
         ],
-        if (data.stopped.isNotEmpty) ...[
+        // The quiet Stopped list (692:42561); yours only, like the
+        // prototype (Ancy's view has none).
+        if (data.stopped.isNotEmpty && onStartAgain != null) ...[
           const SizedBox(height: V3Space.xl),
           _sorted(
             20,
@@ -522,20 +550,18 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // NO-FRAME: the quiet "Stopped" list at the foot.
                 V3Section(
                   label: 'Stopped',
                   readout: '${data.stopped.length}',
                   strongRule: false,
                 ),
                 for (var i = 0; i < data.stopped.length; i++)
-                  _HabitRowView(
+                  _StoppedRow(
                     key: V3HabitsPage.rowKey(data.stopped[i].id),
-                    row: data.stopped[i],
+                    habit: data.stopped[i],
                     topRule: i > 0,
-                    stopped: true,
-                    onKeep: null,
                     onOpen: () => onOpen(data.stopped[i].id),
+                    onStartAgain: () => onStartAgain(data.stopped[i].id),
                   ),
               ],
             ),
@@ -838,7 +864,6 @@ const double _kCheckColumn = V3Size.avatar + 12;
 class _HabitRowView extends StatelessWidget {
   final HabitRow row;
   final bool topRule;
-  final bool stopped;
   final VoidCallback? onKeep;
   final VoidCallback onOpen;
 
@@ -848,12 +873,11 @@ class _HabitRowView extends StatelessWidget {
     required this.topRule,
     required this.onKeep,
     required this.onOpen,
-    this.stopped = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final greyed = row.paused || stopped;
+    final greyed = row.paused;
     final canKeep = onKeep != null && !greyed;
     final mark = V3HabitMarkCircle(
       mark: switch (row.circle) {
@@ -969,11 +993,104 @@ class _HabitRowView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: V3Space.sheetTopPadding),
         child: Row(
           children: [
-            if (!stopped) circle,
+            circle,
             Expanded(child: open),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One stopped habit (692:42561): the name in graphite, "Stopped 2 Oct ·
+/// best 41 days", and Start again.
+class _StoppedRow extends StatelessWidget {
+  final StoppedHabit habit;
+  final bool topRule;
+  final VoidCallback onOpen;
+  final VoidCallback onStartAgain;
+
+  const _StoppedRow({
+    super.key,
+    required this.habit,
+    required this.topRule,
+    required this.onOpen,
+    required this.onStartAgain,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Semantics(
+      button: true,
+      label: '${habit.name}. ${habit.line}',
+      excludeSemantics: true,
+      onTap: onOpen,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onOpen,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              habit.name,
+              style: V3Text.rowTitle.copyWith(color: V3Colors.graphite),
+            ),
+            const SizedBox(height: V3Space.xs),
+            V3HabitMonoText(
+              habit.line,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+          ],
+        ),
+      ),
+    );
+    final again = V3MinTapArea(
+      child: Semantics(
+        button: true,
+        label: 'Start ${habit.name} again',
+        excludeSemantics: true,
+        onTap: onStartAgain,
+        child: GestureDetector(
+          key: V3HabitsPage.startAgainKey(habit.id),
+          behavior: HitTestBehavior.opaque,
+          onTap: onStartAgain,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+            child: Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              child: Text(
+                'Start again',
+                style: V3Text.secondary.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: V3Colors.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Container(
+      decoration: topRule
+          ? const BoxDecoration(
+              border: Border(top: BorderSide(color: V3Colors.line)),
+            )
+          : null,
+      padding: const EdgeInsets.symmetric(vertical: V3Space.sheetTopPadding),
+      child: MediaQuery.textScalerOf(context).scale(1) > 1.35
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [words, again],
+            )
+          : Row(
+              children: [
+                Expanded(child: words),
+                const SizedBox(width: V3Space.sm),
+                again,
+              ],
+            ),
     );
   }
 }

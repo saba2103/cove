@@ -1153,7 +1153,7 @@ void main() {
     );
     testWidgets(
       'habit_one_miss_is_fine',
-      (t) => habit(t, 'habit_one_miss_is_fine', const V3RestDaysPage()),
+      (t) => habit(t, 'habit_one_miss_is_fine', const V3RestDaysPage(member: V3TimeFixture.youId)),
     );
     testWidgets(
       'habits_stopped_list',

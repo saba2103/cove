@@ -113,6 +113,13 @@ class _NoHabitWriter implements V3HabitWriter {
       Future<void>.value();
 
   @override
+  Future<void> setRun(
+    LocalHabit habit, {
+    required String? startedOn,
+    required DateTime? stoppedAt,
+  }) => Future<void>.value();
+
+  @override
   Future<String> save(
     HabitFormDraft draft, {
     LocalHabit? was,

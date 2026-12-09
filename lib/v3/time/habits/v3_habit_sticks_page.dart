@@ -20,6 +20,7 @@ import '../time_occurrences.dart';
 import '../time_page_providers.dart';
 import 'habit_form_data.dart' show nextMonday;
 import 'habit_sticks.dart';
+import 'habits_data.dart' show computeHabitDetail;
 import 'v3_habit_form.dart';
 
 /// "Habit sticks" (`V3.7l` item 4, Figma 486:32958): the day a habit's kept
@@ -257,14 +258,28 @@ class _V3HabitSticksPageState extends ConsumerState<V3HabitSticksPage> {
   }
 }
 
-/// The quiet card on top of Time and Habits while a habit that stuck has not
-/// been opened. Empty when there is none.
-// NO-FRAME: the "Habit sticks" card on Time and Habits (built from the
-// savings reached card, V3.6h).
+/// The quiet card on Habits and the Day view (692:42580, 692:42597, change
+/// 54): for [kHabitSticksCardDays] days after a habit stuck, IT STUCK, the
+/// habit and its streak, and Nice, which puts it away for good for that
+/// habit. Empty when there is none.
 class V3HabitSticksSlot extends ConsumerWidget {
   static const ValueKey<String> cardKey = ValueKey<String>(
     'v3_habit_sticks_slot',
   );
+  static const ValueKey<String> niceKey = ValueKey<String>(
+    'v3_habit_sticks_nice',
+  );
+
+  /// "IT STUCK".
+  static const String label = 'IT STUCK';
+
+  /// "It's part of your day now. Cove stops nudging you about it."
+  static const String line =
+      'It’s part of your day now. Cove stops nudging you about it.';
+
+  /// "Morning walk, 30 days in a row".
+  static String titleFor(String name, int streak) =>
+      '$name, $streak ${streak == 1 ? 'day' : 'days'} in a row';
 
   final EdgeInsets padding;
   const V3HabitSticksSlot({super.key, this.padding = EdgeInsets.zero});
@@ -276,81 +291,117 @@ class V3HabitSticksSlot extends ConsumerWidget {
     final people = ref.watch(v3TimePeopleProvider);
     final seen = ref.watch(v3HabitSticksSeenProvider);
     final now = timeSheetNow(ref);
+    final today = civilDate(now.zone.toWall(now.instant));
     final m = pendingHabitSticks(
       sources: sources,
       people: people,
       member: people.viewerId,
-      today: civilDate(now.zone.toWall(now.instant)),
+      today: today,
       seen: seen,
     );
     if (m == null) return const SizedBox.shrink();
-    final shape = CoveShape.border(
-      V3Radius.card,
-      smoothing: V3Radius.smoothing,
+    final streak =
+        computeHabitDetail(
+          sources: sources,
+          people: people,
+          habitId: m.habitId,
+          member: people.viewerId,
+          today: today,
+        )?.streak.current ??
+        0;
+    final title = titleFor(m.name, streak);
+    void nice() => unawaited(
+      ref
+          .read(v3HabitSticksSeenProvider.notifier)
+          .markSeen(HabitSticksMoment.seenKey(m.habitId, people.viewerId)),
     );
+    final good = V3Text.tinyCaps.copyWith(color: V3Colors.goodText);
     return Padding(
       padding: padding,
-      child: Semantics(
-        button: true,
-        label: '${m.title}. ${HabitSticksMoment.line}',
-        excludeSemantics: true,
-        child: Material(
+      child: Container(
+        key: cardKey,
+        decoration: CoveShape.decoration(
+          V3Radius.card,
           color: V3Colors.paper,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: cardKey,
-            customBorder: shape,
-            onTap: () => unawaited(V3HabitSticksPage.push(context, moment: m)),
-            child: Padding(
-              padding: const EdgeInsets.all(V3Space.md),
-              child: Row(
+          smoothing: V3Radius.smoothing,
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          V3Space.md,
+          V3Space.cardPadding,
+          V3Space.md,
+          V3Space.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              container: true,
+              label: 'It stuck. $title. $line',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        V3InlineMonoText(
-                          text: m.eyebrow,
-                          proseStyle: V3Text.tinyCaps.copyWith(
-                            color: V3Colors.goodText,
-                          ),
-                          monoStyle: V3Text.monoCaps.copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: V3Colors.goodText,
-                          ),
-                        ),
-                        const SizedBox(height: V3Space.xs),
-                        Text(
-                          m.title,
-                          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                        ),
-                        const SizedBox(height: V3Space.xs),
-                        V3InlineMonoText(
-                          text: HabitSticksMoment.line,
-                          proseStyle: V3Text.secondary.copyWith(
-                            color: V3Colors.graphite,
-                          ),
-                          monoStyle: V3Text.monoRow.copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: V3Colors.graphite,
-                          ),
-                        ),
-                      ],
+                  Row(
+                    children: [
+                      V3Icons.of(
+                        V3IconKey.check,
+                        size: V3Size.legendDot,
+                        color: V3Colors.goodText,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: V3Space.navPadding),
+                      Flexible(child: Text(label, style: good)),
+                    ],
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  V3InlineMonoText(
+                    text: title,
+                    proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+                    monoStyle: V3Text.monoRow.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: V3Colors.ink,
                     ),
                   ),
-                  const SizedBox(width: V3Space.sm),
-                  V3Icons.of(
-                    V3IconKey.chevronRight,
-                    size: V3Size.addHeaderChevron,
-                    color: V3Colors.midMark,
-                    excludeFromSemantics: true,
+                  const SizedBox(height: V3Space.xxs),
+                  Text(
+                    line,
+                    style: V3Text.secondary.copyWith(color: V3Colors.graphite),
                   ),
                 ],
               ),
             ),
-          ),
+            V3MinTapArea(
+              child: Semantics(
+                button: true,
+                label: 'Nice',
+                excludeSemantics: true,
+                onTap: nice,
+                child: GestureDetector(
+                  key: niceKey,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: nice,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: V3Size.minTapTarget,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      child: Text(
+                        'Nice',
+                        style: V3Text.secondary.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: V3Colors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

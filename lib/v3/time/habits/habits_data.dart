@@ -298,7 +298,9 @@ class HabitsPageData {
   final List<HabitInput> left;
   final int restDaysLeft;
   final List<(HabitWhen, List<HabitRow>)> groups;
-  final List<HabitRow> stopped;
+
+  /// The quiet Stopped list at the foot (692:42561).
+  final List<StoppedHabit> stopped;
 
   const HabitsPageData({
     required this.today,
@@ -520,9 +522,202 @@ HabitsPageData computeHabitsPage({
     restDaysLeft: rest.leftIn(t.year, t.month),
     groups: groups,
     stopped: [
-      for (final (r, h) in all)
-        if (_isStopped(h, t)) _row(r, h, member, people, t, keeps, rest),
-    ],
+      for (final (_, h) in all)
+        if (_isStopped(h, t))
+          StoppedHabit(
+            id: h.id,
+            name: h.name,
+            stoppedOn: h.stoppedOn!,
+            best: habitStreak(
+              habit: h,
+              member: member,
+              today: t,
+              keeps: keeps,
+              rest: rest,
+            ).best,
+            isWeek: !h.isDayHabit,
+          ),
+    ]..sort((a, b) => b.stoppedOn.compareTo(a.stoppedOn)),
+  );
+}
+
+/// `2 Oct`.
+String formatDayMonthShort(DateTime d) =>
+    '${d.day} ${_monthShort[d.month - 1]}';
+
+/// One habit in the Stopped list at the foot of Habits (692:42561).
+@immutable
+class StoppedHabit {
+  final String id;
+  final String name;
+  final DateTime stoppedOn;
+
+  /// The best run it had, in days (weeks for a week habit).
+  final int best;
+  final bool isWeek;
+
+  const StoppedHabit({
+    required this.id,
+    required this.name,
+    required this.stoppedOn,
+    required this.best,
+    required this.isWeek,
+  });
+
+  /// "Stopped 2 Oct · best 41 days".
+  String get line {
+    final unit = isWeek ? 'week' : 'day';
+    return 'Stopped ${formatDayMonthShort(stoppedOn)} · best $best '
+        '$unit${best == 1 ? '' : 's'}';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// One miss is fine (692:42460): the month of rest days
+// ---------------------------------------------------------------------------
+
+/// A day of the rest-days month.
+enum RestDayCell { kept, rest, missed, open }
+
+/// A rest day used this month: the day, the habits missed, and the streak
+/// it kept.
+@immutable
+class RestDayUse {
+  final DateTime day;
+  final List<String> missed;
+
+  /// The every-habit streak the rest day held.
+  final int streak;
+
+  const RestDayUse({
+    required this.day,
+    required this.missed,
+    required this.streak,
+  });
+
+  /// "Gym, missed. The streak stayed at 6."
+  String get line {
+    final names = missed.length <= 1
+        ? missed.join()
+        : '${missed.sublist(0, missed.length - 1).join(', ')} and '
+              '${missed.last}';
+    return '$names, missed. The streak stayed at $streak.';
+  }
+}
+
+@immutable
+class RestDaysPageData {
+  final int year;
+  final int month;
+
+  /// Day 1 first.
+  final List<RestDayCell> cells;
+
+  /// Index of today in [cells].
+  final int todayIndex;
+  final List<RestDayUse> used;
+
+  /// The first miss this month with no rest day left: the streak ended.
+  final DateTime? endedOn;
+
+  const RestDaysPageData({
+    required this.year,
+    required this.month,
+    required this.cells,
+    required this.todayIndex,
+    required this.used,
+    required this.endedOn,
+  });
+
+  /// Monday-first blank tiles before day 1.
+  int get leadingBlanks => DateTime.utc(year, month).weekday - 1;
+  int get left => math.max(0, kRestDaysPerMonth - used.length);
+  String get monthWord => monthName(month);
+
+  /// "1 of 2 used".
+  String get usedLine => '${used.length} of $kRestDaysPerMonth used';
+
+  /// "1 left in October." The frame's "1 left in October. A second miss
+  /// this month ends the streak." does not add up with two rest days a
+  /// month, so the second sentence shows only once none is left.
+  // PROPOSED: the none-left and ended sentences (flagged in V3.17g).
+  String get footLine {
+    if (endedOn != null) {
+      return '0 left in $monthWord. A miss ended the streak on '
+          '${formatDayMonth(endedOn!)}.';
+    }
+    if (left == 0) {
+      return '0 left in $monthWord. A miss this month ends the streak.';
+    }
+    return '$left left in $monthWord.';
+  }
+}
+
+/// One miss is fine for [member], on today's month.
+RestDaysPageData computeRestDaysPage({
+  required V3TimeSources sources,
+  required String member,
+  required DateTime today,
+}) {
+  final t = civilDate(today);
+  final keeps = HabitKeeps.fromCheckins(sources.checkins);
+  final inputs = [
+    for (final (_, h) in _habitsOf(sources, member))
+      if (h.isDayHabit) h,
+  ];
+  final rest = _restOf(sources, inputs, member, keeps, t);
+  final levels = monthGrid(
+    habits: inputs,
+    member: member,
+    year: t.year,
+    month: t.month,
+    today: t,
+    keeps: keeps,
+    rest: rest,
+  );
+  final cells = <RestDayCell>[];
+  final used = <RestDayUse>[];
+  DateTime? endedOn;
+  for (var i = 0; i < levels.length; i++) {
+    final day = DateTime.utc(t.year, t.month, i + 1);
+    final cell = switch (levels[i]) {
+      HabitDayLevel.all => RestDayCell.kept,
+      HabitDayLevel.rest => RestDayCell.rest,
+      HabitDayLevel.noHabits || HabitDayLevel.future => RestDayCell.open,
+      _ => day == t ? RestDayCell.open : RestDayCell.missed,
+    };
+    cells.add(cell);
+    if (cell == RestDayCell.missed) endedOn ??= day;
+    if (cell == RestDayCell.rest) {
+      used.add(
+        RestDayUse(
+          day: day,
+          missed: [
+            for (final h in inputs)
+              if (h.isFor(member) &&
+                  h.isDueOn(day) &&
+                  !isPausedOn(h, member, day, keeps) &&
+                  !keeps.kept(h.id, member, day))
+                h.name,
+          ],
+          streak: everyHabitStreak(
+            habits: inputs,
+            member: member,
+            today: day,
+            keeps: keeps,
+            rest: rest,
+          ).current,
+        ),
+      );
+    }
+  }
+  return RestDaysPageData(
+    year: t.year,
+    month: t.month,
+    cells: cells,
+    todayIndex: t.day - 1,
+    used: used,
+    endedOn: endedOn,
   );
 }
 

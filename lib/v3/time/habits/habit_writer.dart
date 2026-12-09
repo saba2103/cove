@@ -27,6 +27,15 @@ abstract class V3HabitWriter {
   /// Stops [habit] now; [stopped] false is the Undo.
   Future<void> stop(LocalHabit habit, {required bool stopped});
 
+  /// Start again (V3.17g): sets the habit's run, its [startedOn]
+  /// (`yyyy-MM-dd`) and [stoppedAt]. Start again is today and no stop; the
+  /// Undo writes the old two back.
+  Future<void> setRun(
+    LocalHabit habit, {
+    required String? startedOn,
+    required DateTime? stoppedAt,
+  });
+
   /// Add habit (`V3.7l`): writes [draft] as a new shared habit starting on
   /// [startOn], or over [was] (Edit habit). Returns the habit's id.
   Future<String> save(
@@ -110,6 +119,9 @@ class _EmitHabitWriter implements V3HabitWriter {
           pausedUntil: fields.containsKey(TimePayloadKeys.pausedUntil)
               ? Value(fields[TimePayloadKeys.pausedUntil] as String?)
               : const Value.absent(),
+          startedOn: fields.containsKey(TimePayloadKeys.startedOn)
+              ? Value(fields[TimePayloadKeys.startedOn] as String?)
+              : const Value.absent(),
           stoppedAt: fields.containsKey(TimePayloadKeys.stoppedAt)
               ? Value(
                   DateTime.tryParse(
@@ -140,6 +152,16 @@ class _EmitHabitWriter implements V3HabitWriter {
             ? clock.now().toUtc().toIso8601String()
             : null,
       });
+
+  @override
+  Future<void> setRun(
+    LocalHabit habit, {
+    required String? startedOn,
+    required DateTime? stoppedAt,
+  }) => _patch(habit, {
+    TimePayloadKeys.startedOn: startedOn,
+    TimePayloadKeys.stoppedAt: stoppedAt?.toUtc().toIso8601String(),
+  });
 
   @override
   Future<String> save(
