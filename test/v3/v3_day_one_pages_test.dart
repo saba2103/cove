@@ -10,7 +10,8 @@ import 'package:cove/v3/time/routines/v3_routine_form.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_page_data.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
+import 'package:cove/v3/widgets/v3_day_one.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../golden/golden_harness.dart';
 import 'time/habits_harness.dart';
 import 'time/routines_harness.dart';
+import 'time/calendar_day_harness.dart';
 import 'time/time_page_harness.dart';
 
 Future<void> _pump(
@@ -158,24 +160,28 @@ void main() {
     });
   });
 
-  group('Time (486:35924)', () {
+  // V3.17a: Time's day one is the Day view's empty day with the starters
+  // (NO-FRAME).
+  group('Time (Day view, day one)', () {
+    List<Override> dayOne() => calendarDayOverrides(
+      sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
+    );
+
     testWidgets('empty tab: three rows open plan, routine and habit', (
       tester,
     ) async {
       var plans = 0;
       await _pump(
         tester,
-        V3TimePage(onAddPlan: () => plans++),
-        timePageOverrides(
-          sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
-        ),
+        V3CalendarDayPage(hasBottomNav: false, onAddPlan: () => plans++),
+        dayOne(),
       );
-      expect(find.byKey(V3TimePage.dayOneKey), findsOneWidget);
-      expect(find.text('Your time, together'), findsOneWidget);
-      await tester.tap(find.byKey(V3TimePage.dayOneCardKey(1)));
+      expect(find.byKey(V3CalendarDayPage.dayOneKey), findsOneWidget);
+      expect(find.text('Nothing planned'), findsOneWidget);
+      await tester.tap(find.byKey(V3DayOneSteps.firstButtonKey));
       await tester.pumpAndSettle();
       expect(plans, 1);
-      await tester.tap(find.byKey(V3TimePage.dayOneCardKey(2)));
+      await tester.tap(find.byKey(V3CalendarDayPage.dayOneStepKey(2)));
       await tester.pumpAndSettle();
       expect(find.byKey(V3RoutineForm.formKey), findsOneWidget);
     });
@@ -183,19 +189,21 @@ void main() {
     testWidgets('the habit row opens Start a habit', (tester) async {
       await _pump(
         tester,
-        const V3TimePage(),
-        timePageOverrides(
-          sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
-        ),
+        const V3CalendarDayPage(hasBottomNav: false),
+        dayOne(),
       );
-      await tester.tap(find.byKey(V3TimePage.dayOneCardKey(3)));
+      await tester.tap(find.byKey(V3CalendarDayPage.dayOneStepKey(3)));
       await tester.pumpAndSettle();
       expect(find.byKey(V3HabitForm.formKey), findsOneWidget);
     });
 
     testWidgets('never over data', (tester) async {
-      await _pump(tester, const V3TimePage(), timePageOverrides());
-      expect(find.byKey(V3TimePage.dayOneKey), findsNothing);
+      await _pump(
+        tester,
+        const V3CalendarDayPage(hasBottomNav: false),
+        calendarDayOverrides(),
+      );
+      expect(find.byKey(V3CalendarDayPage.dayOneKey), findsNothing);
     });
   });
 

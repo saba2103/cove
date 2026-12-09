@@ -19,7 +19,7 @@ import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/v3_time_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -239,29 +239,22 @@ void main() {
   const tall = Size(411, 5000);
 
   group('Item 4 — screen reader names and order', () {
-    testWidgets('Time: next up, the free strip as one sentence, routines', (
+    testWidgets('Time (V3.17a): the Day view, then Habits today', (
       tester,
     ) async {
       final h = tester.ensureSemantics();
-      await _pumpSurface(tester, byId('v3_time_page'), size: tall);
+      await _pumpSurface(tester, byId('v3_time_tab'), size: tall);
       final labels = _traversal(tester);
       _expectInOrder(labels, [
-        _is('Time'),
-        _starts('Next up, in 30 min: Call with Amma at 7:00 PM.'),
-        _is('Today'),
-        _is(
-          'Today from 6 AM to 11 PM: plans, routines and free time '
-          'together, now 6:30 PM.',
-        ),
-        _is('Routines today'),
-        _is('Water the plants, 7:30 AM · Yours. Mark done for today'),
-        _is("Lyla and Cabo's dinner, 6:35 PM · Ancy’s. Mark done for today"),
-        _starts('Calendar. '),
-        _starts('Routines. '),
-        _starts('Habits. '),
+        _is('Wednesday'),
+        _is('View, Together'),
+        _is('Day'),
+        _is('Wednesday 21 Oct, today. plans, selected'),
+        _is('Schedule'),
+        _is('Plan, Call with Amma, 7 to 8 PM, Both of you'),
+        _is('Habits today'),
+        _is('Tracker'),
       ]);
-      // Each routine is read once (its words are in the circle's name).
-      expect(labels.where((l) => l == 'Water the plants'), isEmpty);
       h.dispose();
     });
 
@@ -594,7 +587,7 @@ void main() {
       tester,
     ) async {
       for (final id in const [
-        'v3_time_page',
+        'v3_time_tab',
         'v3_calendar_day_both',
         'v3_calendar_week_both',
         'v3_calendar_month_both',
@@ -686,7 +679,7 @@ void main() {
         final tallView = Size(size.width, 5000);
         for (final (name, page, overrides)
             in <(String, Widget, List<Override>)>[
-              ('Time', const V3TimePage(), day),
+              ('Time', const V3TimeTab(), day),
               ('Day', const V3CalendarDayPage(hasBottomNav: false), day),
               (
                 'Day, Fri 23 clash',

@@ -23,9 +23,7 @@ import 'package:cove/v3/spends/v3_spends.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
-import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_page_data.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
 import 'package:cove/v3/widgets/v3_day_one.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
@@ -65,8 +63,6 @@ final List<DayOnePage> dayOnePages = [
       () => V3CommitmentFixtures.dayOne().providerOverrides(), V3CommitmentFixtures.dayOne().now),
   DayOnePage(V3Art.savings, 'Watch it grow', () => const V3SavingsPage(),
       () => V3SavingsFixtures.dayOne().providerOverrides(), V3SavingsFixtures.dayOne().now),
-  DayOnePage(V3Art.time, 'Your time, together', () => const V3TimePage(),
-      () => timePageOverrides(sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()))),
   DayOnePage(V3Art.routines, 'Jobs at home, shared fairly', () => const V3RoutinesPage(hasBottomNav: false),
       () => routinesOverrides(sources: const V3TimeSources())),
   DayOnePage(V3Art.habits, 'Small things, every day', () => const V3HabitsPage(hasBottomNav: false),
@@ -244,7 +240,7 @@ void main() {
       'lib/v3/bills/v3_bills_page.dart',
       'lib/v3/loans/v3_loans_page.dart',
       'lib/v3/savings/v3_savings_page_sections.dart',
-      'lib/v3/time/v3_time_page.dart',
+      'lib/v3/time/calendar/v3_calendar_day_page.dart',
       'lib/v3/time/routines/v3_routines_page.dart',
       'lib/v3/time/habits/v3_habits_page.dart',
       'lib/v3/more/v3_todo_page.dart',

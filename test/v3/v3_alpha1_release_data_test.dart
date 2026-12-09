@@ -43,7 +43,7 @@ import 'package:cove/v3/spends/v3_spends_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/v3_time_tab.dart';
 import 'package:cove/v3/documents/paper_lock.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
@@ -247,7 +247,7 @@ void main() {
       'Bills': () => const V3BillsPage(hasBottomNav: false),
       'Loans': () => const V3LoansPage(hasBottomNav: false),
       'Savings': () => const V3SavingsPage(hasBottomNav: false),
-      'Time': () => const V3TimePage(),
+      'Time': () => const V3TimeTab(),
       'Routines': () => const V3RoutinesPage(hasBottomNav: false),
       'Habits': () => const V3HabitsPage(hasBottomNav: false),
       'To-do': () => const V3TodoPage(hasBottomNav: false),

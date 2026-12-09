@@ -12,7 +12,7 @@ import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_page_data.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/v3_time_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../v3/joining_harness.dart';
 import '../v3/time/habits_harness.dart';
 import '../v3/time/routines_harness.dart';
+import '../v3/time/calendar_day_harness.dart';
 import '../v3/time/time_page_harness.dart';
 import 'golden_harness.dart';
 
@@ -78,8 +79,8 @@ void main() {
     await _matrix(
       tester,
       'v3k_time_day_one',
-      const V3TimePage(),
-      timePageOverrides(
+      const V3TimeTab(),
+      calendarDayOverrides(
         sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
       ),
     );

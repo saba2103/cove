@@ -65,7 +65,15 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
   - Every habit kept: days on which every due day habit of yours was kept, or a rest day; days with none due are skipped. Week habits are left out.
   - Month grid: all, most (at least half), some (less than half), none, rest, no habits, future.
 
-## The Time page (`V3.7c`)
+## The Time tab is the Day view (`V3.17a`, change 39, 9 Dec 2026)
+- **The Time tab opens on today's Day view** (`V3TimeTab`, `lib/v3/time/v3_time_tab.dart`). Day, Week and Month swap in place inside the tab (`V3TimeTabScope`; `openCalendarView` uses it, and still replaces the route for a Day page pushed elsewhere). A tab root has no back arrow. Leaving the tab drops its state, so Time opens on today's Day again; the view switch goes back to Together through `AppShell` as before (V3.15b).
+- **The old Time page is retired** (`v3_time_page.dart` deleted). Its data (`computeTimePage`) stays: Home's Time widgets read it, and `v3TimeIsDayOneProvider` reads its day-one rule. The habit-sticks quiet card moved to the Day view under the strip (today only). `RoutineFilter` is gone; `RoutinesPageData.total` replaces its counts.
+- **The routine tick:** the Day view's routine rows open the calendar routine sheet (692:35715: Skip tonight, Ask Ancy, both with a 5-second Undo). "Done for today" stays on the Routines list's sheet. No Day-view tick was invented (Saba to confirm; V3.17e builds the Routines foot).
+- **Habits today** (PROPOSED, NO-FRAME): today only, after Fill the gaps. "Habits today" with TRACKER → (opens Habits), "<n> left today" (day habits not yet kept; "All done today" at 0), then each habit of the day in the view, timed or not, as All day draws them. Hidden with no habits. It follows the view switch.
+- **Day one** (PROPOSED, NO-FRAME): no plans, no active routines, no habits. The Day view keeps its title, control and strip, then "Nothing planned" with the empty-day line (692:42650) and the shared day-one steps with the old page's three starters (Add a plan, Set up routines, Start a habit).
+- Deep links, notifications and Home widgets are unchanged: anything that opened the Time tab now lands on the Day view; Routines and Habits still push their pages.
+
+## The old Time page (`V3.7c`, retired in V3.17a)
 - **Next up** is the next timed plan today that has not started, for either of you. With none left today it is the first timed plan in the next 60 days, labelled with its day ("Fri 23") in graphite, not burnt. All-day plans and big days are never Next up; the Calendar row names the next big day within a week.
 - **The strip** has one tick per 15 minutes from 6 AM to 11 PM (69 ticks, as the prototype). A tick is a plan if a plan for either of you covers it, a routine if a routine does, free together if it is inside a free window from the shared rule, otherwise quiet. Ticks before now are dimmed by the strip.
 - **The sentence** names each window's start: none "No free time together today." (no frame), one "Free together at 8:00.", two "… at 8:00 and 9:30.", more "… at 6:00, 7:30, 8:45 and 9:30.".

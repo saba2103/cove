@@ -85,6 +85,8 @@ class _AppShellState extends ConsumerState<AppShell>
   set _v3Place(V3NavPlace place) {
     if (place == _v3PlaceValue) return;
     _v3PlaceValue = place;
+    // Time opens on today's Day view (`V3.17a`), so the + anchors on today.
+    if (place == V3NavPlace.time) _selectedCalendarDate = clock.now();
     void reset() {
       if (mounted) ref.read(v3ViewProvider.notifier).tabChanged();
     }
@@ -880,7 +882,6 @@ class _AppShellState extends ConsumerState<AppShell>
               onSelect: _handleV3PlaceSelect,
               onAdd: _handleAddTap,
               onAddWithContext: _handleAddTap,
-              selectedCalendarDate: _selectedCalendarDate,
               onSelectedCalendarDateChanged: (d) {
                 _selectedCalendarDate = d;
               },

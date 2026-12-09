@@ -13,7 +13,9 @@ import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/calendar/calendar_screen.dart';
 import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
+import 'package:cove/v3/time/calendar/v3_calendar_week_page.dart';
+import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/features/changelog/changelog_models.dart';
 import 'package:cove/features/expenses/expenses_screen.dart';
 import 'package:cove/features/habits/habits_screen.dart';
@@ -635,11 +637,30 @@ void main() {
           equals(Brightness.light),
         );
 
-        // 3. Time -> V3TimePage (V3.7c).
+        // 3. Time -> the calendar's Day view (V3.17a), no back arrow.
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.time)));
         await tester.pumpAndSettle();
-        expect(find.byType(V3TimePage), findsOneWidget);
+        expect(find.byType(V3CalendarDayPage), findsOneWidget);
         expect(find.byType(CalendarScreen), findsNothing);
+        expect(find.bySemanticsLabel('Back'), findsNothing);
+        // Week swaps in place inside the tab; the view pick holds there.
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(V3CalendarDayPage)),
+        );
+        container.read(v3ViewProvider.notifier).pick(V3View.viewer);
+        await tester.tap(find.byKey(V3CalendarDayPage.viewKey('week')));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3CalendarWeekPage), findsOneWidget);
+        expect(find.byType(V3Nav), findsWidgets);
+        expect(container.read(v3ViewProvider), V3View.viewer);
+        // Leaving Time and coming back: Day again, on Together.
+        await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.money)));
+        await tester.pumpAndSettle();
+        expect(container.read(v3ViewProvider), V3View.together);
+        await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.time)));
+        await tester.pumpAndSettle();
+        expect(find.byType(V3CalendarDayPage), findsOneWidget);
+        expect(find.byType(V3CalendarWeekPage), findsNothing);
 
         // 4. More -> V3MorePage (V3.8b).
         await tester.tap(find.byKey(V3Nav.placeKey(V3NavPlace.more)));
@@ -860,12 +881,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ActivityScreen), findsOneWidget);
 
-        // Widget URI: cove://widget/arc -> the Time page (V3.7c)
+        // Widget URI: cove://widget/arc -> the Time tab, the Day view (V3.17a)
         fakeBridge.clickController.add(Uri.parse('cove://widget/arc'));
         await tester.pump();
         await tester.pumpAndSettle();
         expect(find.byType(ActivityScreen), findsNothing);
-        expect(find.byType(V3TimePage), findsOneWidget);
+        expect(find.byType(V3CalendarDayPage), findsOneWidget);
 
         // Widget URI: cove://widget/sheet?kind=routine -> V3RoutinesPage
         fakeBridge.clickController.add(
@@ -883,7 +904,7 @@ void main() {
         await tester.pump();
         await tester.pumpAndSettle();
         expect(find.byType(V3RoutinesPage), findsNothing);
-        expect(find.byType(V3TimePage), findsOneWidget);
+        expect(find.byType(V3CalendarDayPage), findsOneWidget);
         expect(find.byType(CalendarScreen), findsNothing);
 
         // Widget URI: cove://widget/slip?listId=list_1 -> the To-do page
@@ -971,7 +992,7 @@ void main() {
         await tester.pump();
         await tester.pumpAndSettle();
         expect(find.byType(CalendarScreen), findsOneWidget);
-        expect(find.byType(V3TimePage), findsNothing);
+        expect(find.byType(V3CalendarDayPage), findsNothing);
       });
 
       await tester.pumpWidget(const SizedBox.shrink());

@@ -11,6 +11,9 @@ const String _namesFile = 'lib/v3/widgets/v3_illustration_names.dart';
 /// Files no release screen uses yet, each with the reason. Remove a line when
 /// a screen starts using the file; the test fails if a listed file is used.
 const Map<String, String> kUnusedIllustrationsAllowList = <String, String>{
+  'time': 'V3.17a: Time opens on the Day view; its day one is the empty day '
+      'with the starters and no picture (NO-FRAME, Saba to confirm). Kept in '
+      'case the picture comes back.',
   'welcome': 'V3.12g: the Welcome wheel replaced it on Welcome; V3.12g keeps '
       'the asset (no other screen uses it yet). Delete it or reuse it later.',
 };

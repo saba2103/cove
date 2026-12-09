@@ -547,6 +547,10 @@ class V3CalendarDayData {
   final List<V3CalendarAllDayPlan> allDayPlans;
   final List<V3CalendarAllDayHabit> allDayHabits;
 
+  /// Every habit of the day in the view, timed or not, whatever the
+  /// Schedule chips say ("Habits today", `V3.17a`).
+  final List<V3CalendarAllDayHabit> habitsToday;
+
   /// Spent on the day; null when there is nothing to say.
   final double? spent;
   final V3CalendarFree free;
@@ -567,6 +571,7 @@ class V3CalendarDayData {
     required this.bigDay,
     required this.allDayPlans,
     required this.allDayHabits,
+    this.habitsToday = const <V3CalendarAllDayHabit>[],
     required this.spent,
     required this.free,
     required this.items,
@@ -575,6 +580,12 @@ class V3CalendarDayData {
   });
 
   bool get isToday => day == today;
+
+  /// Day habits not yet kept (the prototype's count: a week habit is never
+  /// "left" on one day).
+  int get habitsLeftToday =>
+      habitsToday.where((h) => h.target == null && !h.keptOnDay).length;
+
   bool get isPast => day.isBefore(today);
 
   /// `21 Oct · today`.
@@ -720,6 +731,7 @@ V3CalendarDayData computeCalendarDay({
       h.withBoth ? V3TimeOwner.both : timeOwnerOf(h.owner, people);
 
   final allDayHabits = <V3CalendarAllDayHabit>[];
+  final habitsToday = <V3CalendarAllDayHabit>[];
   final habitItems = <V3ScheduleItem>[];
   final monday = weekStartOf(d);
   for (final h in parsed.habits) {
@@ -730,6 +742,9 @@ V3CalendarDayData computeCalendarDay({
     final minute = habitMinute(h, parsed.whenKinds[h.id]);
     if (h.isDayHabit) {
       if (!h.isDueOn(d)) continue;
+      habitsToday.add(
+        V3CalendarAllDayHabit(habitId: h.id, name: h.name, keptOnDay: kept),
+      );
       if (minute == null) {
         allDayHabits.add(
           V3CalendarAllDayHabit(habitId: h.id, name: h.name, keptOnDay: kept),
@@ -750,6 +765,15 @@ V3CalendarDayData computeCalendarDay({
       continue;
     }
     final done = sessionsInWeek(h, member, monday, d, parsed.keeps);
+    habitsToday.add(
+      V3CalendarAllDayHabit(
+        habitId: h.id,
+        name: h.name,
+        done: math.min(done, h.timesAWeek),
+        target: h.timesAWeek,
+        keptOnDay: kept,
+      ),
+    );
     if (h.withBoth || minute == null) {
       allDayHabits.add(
         V3CalendarAllDayHabit(
@@ -960,6 +984,7 @@ V3CalendarDayData computeCalendarDay({
     bigDay: bigDay,
     allDayPlans: allDayPlans,
     allDayHabits: allDayHabits,
+    habitsToday: habitsToday,
     spent: spent,
     free: free,
     items: visible,

@@ -1185,11 +1185,10 @@ void main() {
         ];
         expect(where, isEmpty, reason: gone);
       }
-      // RoutineFilter survives only as maths no page passes.
+      // RoutineFilter is gone (V3.17a): no file names it.
       final routineUses = [
         for (final (p, s) in all)
-          if (s.contains('RoutineFilter') && !p.endsWith('routines_data.dart'))
-            p,
+          if (s.contains('RoutineFilter')) p,
       ];
       expect(routineUses, isEmpty);
       final page = File(
@@ -1219,10 +1218,6 @@ const Map<String, String> _allowedPeopleEnums = {
       "an account's owner on the Add / Edit account sheet, "
       'an item field',
   'RoutineWho': "a routine's owner in the routine form, an item field",
-  'RoutineFilter':
-      'the old Routines chips maths; no page passes a filter '
-      '(the pill replaced them in V3.15b); computeRoutinesPage keeps the '
-      'parameter at its default and v3_routines_test still reads its counts',
   'AddPlanWho': "a plan's people in Add a plan, an item field",
   'V3WhoPick': 'the Who picker (V3.14i): a value for one item being edited',
   'V3SpendWhoFilter':

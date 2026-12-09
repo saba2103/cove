@@ -4,6 +4,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.8] — in progress
+
+### Added
+- **Phase 17 (`V3.17a`): Time opens on the calendar's Day view (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **The Time tab is the Day view**, today: the Day / Week / Month control, the week strip, the view switch and the schedule. Week and Month open in place inside Time with no back arrow, and Time opens on today's Day again when you come back. The old Time page (Next up, the strip, Routines today, the three doors) is gone.
+    - **Habits today** (PROPOSED, no design yet) sits at the foot of today: **Tracker →** opens Habits, "<n> left today", then today's habits. It follows the view switch and hides when there are no habits.
+    - **Day one on Time** (PROPOSED, no design yet): "Nothing planned", the empty day's line, then Add a plan, Set up routines and Start a habit.
+    - The quiet "a habit stuck" card now shows on the Day view, under the strip.
+  - *Under the Hood*:
+    - New `V3TimeTab` / `V3TimeTabScope` (`lib/v3/time/v3_time_tab.dart`); the shell's Time case uses it and `openCalendarView` swaps views through the scope. Day, Week and Month take the tab's scroll controller (tap Time again to go to the top). `AppShell` puts the calendar day back on today when you enter Time.
+    - `V3CalendarDayData.habitsToday` and `habitsLeftToday`; `v3TimeIsDayOneProvider`. `V3CalendarDayPage` gains `onOpenHabits`, `onAddPlan` and `scrollController`.
+    - Deleted `v3_time_page.dart` (and `formatClockWithMinutes`, `formatTimePageDate`, `kRoutineTickUndo`, which nothing else used) and `RoutineFilter` (`RoutinesPageData.total` replaces its counts). `computeTimePage` stays for Home.
+    - Tests: `test/v3/time/v3_time_tab_test.dart` (the tab, the view swap and hold, Habits today shown, hidden and by view, day one, Skip tonight with its 5-second Undo from a Day-view routine row, 200% on 320 x 568, reading order); the old page's data tests moved to `time_page_data_test.dart`; the shell, day-one, smoke, a11y and routines tests point at the Day view. Goldens: `v3_time_tab_{together,saba}` at 393 and 320, `v3_time_tab_day_one` at 393 and 320 (1x and 2x); `v3k_time_day_one` and `text_scale_52/v3_time_tab` re-recorded; the `v3_time_page*` goldens deleted.
+
 ## [3.1.0-alpha.7] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.7 (`3.1.0-alpha.7+21`, display `v3.1-alpha.7`)

@@ -23,7 +23,7 @@ import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
 import '../time/habits/habit_reminders.dart';
 import '../time/routines/routine_reminder_sync.dart';
-import '../time/v3_time_page.dart';
+import '../time/v3_time_tab.dart';
 import '../widgets/v3_toast.dart';
 import 'v3_nav.dart';
 
@@ -35,7 +35,7 @@ export 'v3_shell_flag.dart';
 /// - [V3NavPlace.home] -> [V3Home]
 /// - [V3NavPlace.money] -> [V3MoneyPage] (with [V3SpendsPage] & `V3IncomePage`
 ///   inside Money)
-/// - [V3NavPlace.time] -> [V3TimePage] (`V3.7c`)
+/// - [V3NavPlace.time] -> [V3TimeTab], the calendar's Day view (`V3.17a`)
 /// - [V3NavPlace.more] -> [V3MorePage] (`V3.8b`)
 ///
 /// When a notification tap or Android home-screen widget URI deep-links to a
@@ -60,7 +60,6 @@ class V3Shell extends ConsumerStatefulWidget {
   final ValueChanged<V3NavPlace> onSelect;
   final VoidCallback onAdd;
   final ValueChanged<BuildContext>? onAddWithContext;
-  final DateTime? selectedCalendarDate;
   final ValueChanged<DateTime>? onSelectedCalendarDateChanged;
   final Widget? v2OverrideChild;
   final VoidCallback? onOpenHomeSettings;
@@ -73,7 +72,6 @@ class V3Shell extends ConsumerStatefulWidget {
     required this.onSelect,
     required this.onAdd,
     this.onAddWithContext,
-    this.selectedCalendarDate,
     this.onSelectedCalendarDateChanged,
     this.v2OverrideChild,
     this.onOpenHomeSettings,
@@ -198,9 +196,8 @@ class _V3ShellState extends ConsumerState<V3Shell>
           onSelectNavPlace: (place) => _handleSelectPlace(context, place),
         );
       case V3NavPlace.time:
-        return V3TimePage(
+        return V3TimeTab(
           scrollController: _timeScrollController,
-          selectedCalendarDate: widget.selectedCalendarDate,
           onSelectedCalendarDateChanged: widget.onSelectedCalendarDateChanged,
         );
       case V3NavPlace.more:

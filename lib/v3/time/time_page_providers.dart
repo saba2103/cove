@@ -124,7 +124,13 @@ final v3TimePeopleProvider = Provider<V3TimePeople>((ref) {
   );
 });
 
-/// The page, from the sources.
+/// A couple with no plans, routines or habits yet: the Time tab's day one
+/// (`V3.17a`).
+final v3TimeIsDayOneProvider = Provider<bool>(
+  (ref) => ref.watch(v3TimePageDataProvider).value?.isDayOne ?? false,
+);
+
+/// Today's time at a glance, from the sources (Home's Time widgets read it).
 final v3TimePageDataProvider = Provider<AsyncValue<V3TimePageData>>((ref) {
   final sources = ref.watch(v3TimeSourcesProvider);
   final people = ref.watch(v3TimePeopleProvider);

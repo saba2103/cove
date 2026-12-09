@@ -34,7 +34,7 @@ import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/routines/v3_routines_page.dart';
 import 'package:cove/v3/time/time_bought/time_bought_words.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/v3_time_tab.dart';
 import 'package:cove/v3/widgets/v3_dropdown_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,7 +50,7 @@ import '../golden/v3_profile_golden_test.dart' show profileOverrides;
 import '../golden/v3_todo_page_golden_test.dart' show todoGoldenOverrides;
 import 'time/habits_harness.dart';
 import 'time/routines_harness.dart';
-import 'time/time_page_harness.dart';
+import 'time/calendar_day_harness.dart';
 
 class _StubAppDatabase extends Fake implements AppDatabase {
   @override
@@ -121,8 +121,8 @@ final _pages = <_Page>[
   ),
   (
     name: 'Time',
-    page: const V3TimePage(),
-    overrides: () => timePageOverrides(),
+    page: const V3TimeTab(),
+    overrides: () => calendarDayOverrides(),
     now: V3TimeFixture.now,
   ),
   (

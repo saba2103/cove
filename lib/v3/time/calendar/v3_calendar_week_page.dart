@@ -48,6 +48,9 @@ class V3CalendarWeekPage extends ConsumerStatefulWidget {
   final ValueChanged<DateTime>? onDayChanged;
   final bool hasBottomNav;
 
+  /// The Time tab's controller (tap Time again to go to the top).
+  final ScrollController? scrollController;
+
   /// Test hooks; null opens the real destinations.
   final void Function(V3CalendarView view, DateTime day)? onOpenView;
   final ValueChanged<V3AgendaPlan>? onOpenPlan;
@@ -57,6 +60,7 @@ class V3CalendarWeekPage extends ConsumerStatefulWidget {
     this.initialDay,
     this.onDayChanged,
     this.hasBottomNav = true,
+    this.scrollController,
     this.onOpenView,
     this.onOpenPlan,
   });
@@ -117,6 +121,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
 
     return V3Scaffold(
       key: V3CalendarWeekPage.pageKey,
+      controller: widget.scrollController,
       hasBottomNav: widget.hasBottomNav,
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.pickerGap,

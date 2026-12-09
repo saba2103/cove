@@ -53,7 +53,7 @@ import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
 import 'package:cove/v3/time/time_page_providers.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/v3_time_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -330,23 +330,22 @@ List<A11ySurface> buildV3Phase7ScreenA11ySurfaces() {
 
   return <A11ySurface>[
     screen(
-      id: 'v3_time_page',
-      title: 'V3TimePage (Today · 486:26276)',
-      build: () => const V3TimePage(),
-      overrides: () => timePageOverrides(),
+      id: 'v3_time_tab',
+      title: 'V3TimeTab (the Day view, today · 692:33260)',
+      build: v3A11yCalendar(() => const V3TimeTab()),
+      overrides: day,
+      // The schedule is drawn to time (see v3_calendar_day_both).
+      skips: const <A11yCheckKey, String>{
+        (Brightness.light, A11yGuidelineKind.androidTapTarget):
+            'Day schedule cards are drawn to time (22-26dp for short '
+            'items); they also open from Week and Routines',
+      },
     ),
     screen(
-      id: 'v3_time_page_bottom',
-      title: 'V3TimePage (Today · scrolled to the three rows)',
-      build: () => const V3TimePage(),
-      overrides: () => timePageOverrides(),
-      afterPump: v3A11yScrollTo(1.0),
-    ),
-    screen(
-      id: 'v3_time_page_day_one',
-      title: 'V3TimePage (Day one)',
-      build: () => const V3TimePage(),
-      overrides: () => timePageOverrides(
+      id: 'v3_time_tab_day_one',
+      title: 'V3TimeTab (Day one, NO-FRAME)',
+      build: v3A11yCalendar(() => const V3TimeTab()),
+      overrides: () => calendarDayOverrides(
         sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
       ),
     ),

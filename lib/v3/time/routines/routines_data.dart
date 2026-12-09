@@ -11,9 +11,6 @@ import '../../view/v3_view.dart';
 
 // Words and maths of the Routines page and the routine form (`V3.7i`).
 
-/// The filter chips: All, Yours, Ancy's, Together.
-enum RoutineFilter { all, yours, partner, together }
-
 /// The three groups: Every day (every day and some days), Every week, Every
 /// month.
 enum RoutineGroup {
@@ -34,22 +31,6 @@ enum RoutineGroup {
 /// `Ancy's`.
 String partnerPossessive(V3TimePeople people) =>
     "${people.partnerName ?? 'Partner'}'s";
-
-/// The chip's word.
-String routineFilterLabel(RoutineFilter f, V3TimePeople people) => switch (f) {
-  RoutineFilter.all => 'All',
-  RoutineFilter.yours => 'Yours',
-  RoutineFilter.partner => partnerPossessive(people),
-  RoutineFilter.together => 'Together',
-};
-
-bool routineMatches(RoutineFilter f, V3TimeOwner owner) => switch (f) {
-  RoutineFilter.all => true,
-  RoutineFilter.yours => owner == V3TimeOwner.viewer,
-  RoutineFilter.partner =>
-    owner == V3TimeOwner.partner || owner == V3TimeOwner.other,
-  RoutineFilter.together => owner == V3TimeOwner.both,
-};
 
 /// Whether a job with [owner] shows in [view] (`V3.15b`, change 36): a
 /// person's own jobs plus the shared ones; Together shows every job.
@@ -99,14 +80,15 @@ class RoutineListRow {
 /// The page.
 @immutable
 class RoutinesPageData {
-  final Map<RoutineFilter, int> counts;
+  /// Every active job at home, whatever the view.
+  final int total;
   final List<(RoutineGroup, List<RoutineListRow>)> groups;
 
   /// No routine at all (not just none under the chip).
   final bool isEmpty;
 
   const RoutinesPageData({
-    required this.counts,
+    required this.total,
     required this.groups,
     required this.isEmpty,
   });
@@ -120,14 +102,13 @@ String ordinalSuffix(int n) =>
 String routineFrequencyLine(RoutineInput r) =>
     '${routineFrequencyLabel(r)} · ${formatDuration(routineTakes(r))}';
 
-/// Builds the page from rows for [filter]. [today] is a civil date; [now] is
+/// Builds the page from rows for [view]. [today] is a civil date; [now] is
 /// the instant (for the asks).
 RoutinesPageData computeRoutinesPage({
   required V3TimeSources sources,
   required V3TimePeople people,
   required DateTime today,
   required DateTime now,
-  RoutineFilter filter = RoutineFilter.all,
   V3View view = V3View.together,
   List<LocalTimeAsk> asks = const <LocalTimeAsk>[],
 }) {
@@ -184,10 +165,6 @@ RoutinesPageData computeRoutinesPage({
     );
   }
 
-  final counts = {
-    for (final f in RoutineFilter.values)
-      f: all.where((row) => routineMatches(f, row.owner)).length,
-  };
   int byTime(RoutineListRow a, RoutineListRow b) {
     if (a.input.frequency == RoutineFrequency.monthly &&
         b.input.frequency == RoutineFrequency.monthly) {
@@ -205,14 +182,17 @@ RoutinesPageData computeRoutinesPage({
             .where(
               (row) =>
                   RoutineGroup.of(row.input.frequency) == g &&
-                  routineMatches(filter, row.owner) &&
                   routineInView(view, row.owner),
             )
             .toList()
           ..sort(byTime);
     if (rows.isNotEmpty) groups.add((g, rows));
   }
-  return RoutinesPageData(counts: counts, groups: groups, isEmpty: all.isEmpty);
+  return RoutinesPageData(
+    total: all.length,
+    groups: groups,
+    isEmpty: all.isEmpty,
+  );
 }
 
 // ---------------------------------------------------------------------------

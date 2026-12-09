@@ -113,7 +113,7 @@ const Set<String> _kGoldenScreenIds = <String>{
   'v3_savings_day_one',
   'v3_goal_page_on_track',
   'v3_saving_kind_page_mutual_funds',
-  'v3_time_page',
+  'v3_time_tab',
   'v3_calendar_day_both',
   'v3_calendar_week_both',
   'v3_calendar_month_both',

@@ -35,14 +35,14 @@ Finder _text(String s) => find.textContaining(s, findRichText: true);
 
 RoutinesPageData _page(
   V3TimeSources s, {
-  RoutineFilter filter = RoutineFilter.all,
+  V3View view = V3View.together,
   DateTime? today,
 }) => computeRoutinesPage(
   sources: s,
   people: kTimePagePeople,
   today: today ?? _today,
   now: kTimePageNow,
-  filter: filter,
+  view: view,
 );
 
 Future<void> _pump(
@@ -133,14 +133,15 @@ void main() {
   group('grouping and counts', () {
     final s = V3TimeFixture.today().toSources();
 
-    test('All 11, Yours 4, Ancy\'s 4, Together 3', () {
+    test('11 jobs: yours 4, Ancy\'s 4, together 3', () {
       final p = _page(s);
-      expect(p.counts, {
-        RoutineFilter.all: 11,
-        RoutineFilter.yours: 4,
-        RoutineFilter.partner: 4,
-        RoutineFilter.together: 3,
-      });
+      expect(p.total, 11);
+      int owned(V3TimeOwner o) => [
+        for (final g in p.groups) ...g.$2.where((r) => r.owner == o),
+      ].length;
+      expect(owned(V3TimeOwner.viewer), 4);
+      expect(owned(V3TimeOwner.partner), 4);
+      expect(owned(V3TimeOwner.both), 3);
       expect(
         [for (final g in p.groups) (g.$1, g.$2.length)],
         [
@@ -172,21 +173,14 @@ void main() {
       expect(month.first.frequencyLine, 'On the 1st · 5 min');
     });
 
-    test('each chip keeps only its owner, and empty groups are left out', () {
-      int rows(RoutineFilter f) =>
-          _page(s, filter: f).groups.fold(0, (n, g) => n + g.$2.length);
-      expect(rows(RoutineFilter.yours), 4);
-      expect(rows(RoutineFilter.partner), 4);
-      expect(rows(RoutineFilter.together), 3);
-      // Together has only daily jobs: one group.
-      expect(_page(s, filter: RoutineFilter.together).groups.map((g) => g.$1), [
-        RoutineGroup.day,
-      ]);
-      // Counts stay the same whatever the chip.
-      expect(
-        _page(s, filter: RoutineFilter.yours).counts[RoutineFilter.all],
-        11,
-      );
+    test('each view keeps its own jobs and the shared ones', () {
+      int rows(V3View v) =>
+          _page(s, view: v).groups.fold(0, (n, g) => n + g.$2.length);
+      expect(rows(V3View.together), 11);
+      expect(rows(V3View.viewer), 7);
+      expect(rows(V3View.partner), 7);
+      // The total stays the same whatever the view.
+      expect(_page(s, view: V3View.viewer).total, 11);
     });
 
     test('a skipped date and a handover show on the row', () {
@@ -232,7 +226,7 @@ void main() {
           e.id == 're_gas' ? e.copyWith(isActive: const Value(false)) : e,
       ];
       final p = _page(_sourcesWith(events: events));
-      expect(p.counts[RoutineFilter.all], 10);
+      expect(p.total, 10);
       expect(p.groups[2].$2.map((r) => r.id), ['re_purifier']);
     });
   });
@@ -376,8 +370,7 @@ void main() {
         routineEvents: await db.select(db.localRoutineEvents).get(),
       );
       final p = _page(sources);
-      expect(p.counts[RoutineFilter.all], 4);
-      expect(p.counts[RoutineFilter.yours], 4);
+      expect(p.total, 4);
       final day = p.groups.first.$2;
       expect(p.groups.first.$1, RoutineGroup.day);
       expect(day.map((r) => r.title), ['Gym', 'School run', 'Dishes']);

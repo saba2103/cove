@@ -12,6 +12,7 @@ import '../../theme/v3_type.dart';
 import '../../view/v3_view_pill.dart';
 import '../../widgets/v3_widgets.dart';
 import '../time_occurrences.dart';
+import '../v3_time_tab.dart';
 import 'calendar_day_data.dart';
 import 'v3_calendar_day_page.dart';
 import 'v3_calendar_month_page.dart';
@@ -34,7 +35,8 @@ abstract final class V3CalendarKeys {
 }
 
 /// Swaps the calendar page for [view] on [day], with no slide, so the views
-/// read as one page. The selected day carries over.
+/// read as one page. The selected day carries over. On the Time tab the tab
+/// swaps it in place (`V3.17a`); a pushed calendar replaces its route.
 void openCalendarView(
   BuildContext context,
   V3CalendarView view,
@@ -42,6 +44,12 @@ void openCalendarView(
   ValueChanged<DateTime>? onDayChanged,
 }) {
   final d = civilDate(day);
+  final tab = V3TimeTabScope.maybeOf(context);
+  if (tab != null) {
+    tab.show(view, d);
+    onDayChanged?.call(d);
+    return;
+  }
   final Widget page = switch (view) {
     V3CalendarView.day => V3CalendarDayPage(
       initialDay: d,

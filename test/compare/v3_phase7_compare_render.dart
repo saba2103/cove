@@ -43,7 +43,7 @@ import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
 import 'package:cove/v3/time/time_page_providers.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/v3_time_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -218,9 +218,9 @@ void main() {
       await shot(
         t,
         '486-26276',
-        const V3TimePage(),
+        const V3TimeTab(),
         height: 1194,
-        overrides: timePageOverrides(),
+        overrides: calendarDayOverrides(),
       );
     });
 
@@ -676,9 +676,9 @@ void main() {
       await shot(
         t,
         'time_day_one',
-        const V3TimePage(),
+        const V3TimeTab(),
         dir: u,
-        overrides: timePageOverrides(
+        overrides: calendarDayOverrides(
           sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
         ),
       );
@@ -687,18 +687,18 @@ void main() {
       await shot(
         t,
         'time_next_up_empty',
-        const V3TimePage(),
+        const V3TimeTab(),
         dir: u,
-        overrides: timePageOverrides(sources: AsyncValue.data(withPlans([]))),
+        overrides: calendarDayOverrides(sources: AsyncValue.data(withPlans([]))),
       );
     });
     testWidgets('time_next_up_later_day', (t) async {
       await shot(
         t,
         'time_next_up_later_day',
-        const V3TimePage(),
+        const V3TimeTab(),
         dir: u,
-        overrides: timePageOverrides(
+        overrides: calendarDayOverrides(
           sources: AsyncValue.data(
             withPlans([
               for (final p in todayPlans)
@@ -712,28 +712,28 @@ void main() {
       await shot(
         t,
         'time_no_free_time',
-        const V3TimePage(),
+        const V3TimeTab(),
         dir: u,
-        overrides: timePageOverrides(sources: AsyncValue.data(busyEvening)),
+        overrides: calendarDayOverrides(sources: AsyncValue.data(busyEvening)),
       );
     });
     testWidgets('time_error', (t) async {
       await shot(
         t,
         'time_error',
-        const V3TimePage(),
+        const V3TimeTab(),
         dir: u,
-        overrides: timePageOverrides(sources: failed),
+        overrides: calendarDayOverrides(sources: failed),
       );
     });
     testWidgets('time_ask_card', (t) async {
       await shot(
         t,
         'time_ask_card',
-        const V3TimePage(),
+        const V3TimeTab(),
         dir: u,
         overrides: [
-          ...timePageOverrides(),
+          ...calendarDayOverrides(),
           v3TimeAsksProvider.overrideWith(
             (ref) => Stream.value(V3TimeFixture.today().asks),
           ),
@@ -1002,7 +1002,7 @@ void main() {
         const V3RoutinesPage(hasBottomNav: false),
         dir: u,
         overrides: [
-          ...timePageOverrides(sources: failed),
+          ...calendarDayOverrides(sources: failed),
           v3TimeBoughtProvider.overrideWithValue(const TimeBought([])),
           v3AsksNowProvider.overrideWithValue(const <LocalTimeAsk>[]),
           v3RoutineWriterProvider.overrideWithValue(FakeRoutineWriter()),
@@ -1127,7 +1127,7 @@ void main() {
       overrides: async == null
           ? habitsOverrides(sources: sources)
           : [
-              ...timePageOverrides(sources: async),
+              ...calendarDayOverrides(sources: async),
               v3HabitWriterProvider.overrideWithValue(FakeHabitWriter()),
             ],
       onCapture: onCapture,

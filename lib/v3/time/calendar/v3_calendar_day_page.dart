@@ -14,6 +14,7 @@ import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../spends/v3_day_spend_sheet.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
 import '../asks/ask_data.dart' show clashCountLabel;
 import '../asks/ask_providers.dart';
@@ -26,7 +27,11 @@ import '../time_page_data.dart' show joinWithAnd, V3TimeOwner;
 import '../time_page_providers.dart';
 import '../sheets/v3_plan_sheet.dart';
 import '../sheets/v3_routine_sheet.dart';
+import '../habits/v3_habit_form.dart';
+import '../habits/v3_habit_sticks_page.dart';
 import '../habits/v3_habit_view.dart';
+import '../habits/v3_habits_page.dart';
+import '../routines/v3_routine_form.dart';
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
 import 'calendar_providers.dart';
@@ -40,7 +45,8 @@ const int _kWeekPagerCentre = 5200;
 
 /// The Calendar Day page (`V3.7d`; Figma 486:26393, 486:27468, 486:28810,
 /// 486:30704): the day, who is shown, free time, the schedule and Fill the
-/// gaps.
+/// gaps. Since `V3.17a` (change 39) it is the Time tab's root, with Habits
+/// today at its foot and the day-one starters.
 class V3CalendarDayPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/time/calendar/day';
 
@@ -82,6 +88,15 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
     'v3_calendar_empty',
   );
   static const ValueKey<String> gapsKey = ValueKey<String>('v3_calendar_gaps');
+  static const ValueKey<String> habitsTodayKey = ValueKey<String>(
+    'v3_calendar_habits_today',
+  );
+  static const ValueKey<String> trackerKey = ValueKey<String>(
+    'v3_calendar_tracker',
+  );
+  static const ValueKey<String> dayOneKey = ValueKey<String>(
+    'v3_calendar_day_one',
+  );
   static const ValueKey<String> loadingKey = ValueKey<String>(
     'v3_calendar_loading',
   );
@@ -98,6 +113,10 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_calendar_chip_$chip');
   static ValueKey<String> habitRowKey(String id) =>
       ValueKey<String>('v3_calendar_habit_$id');
+  static ValueKey<String> habitTodayRowKey(String id) =>
+      ValueKey<String>('v3_calendar_habit_today_$id');
+  static ValueKey<String> dayOneStepKey(int step) =>
+      ValueKey<String>('v3_calendar_day_one_$step');
   static ValueKey<String> gapAddKey(String id) =>
       ValueKey<String>('v3_calendar_gap_add_$id');
 
@@ -105,6 +124,10 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
   final DateTime? initialDay;
   final ValueChanged<DateTime>? onDayChanged;
   final bool hasBottomNav;
+
+  /// The Time tab's controller (tap Time again to go to the top); null uses
+  /// the page's own.
+  final ScrollController? scrollController;
 
   /// Opens "Earlier today" on first show (null: closed on today, open on
   /// other days).
@@ -115,20 +138,26 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
   final ValueChanged<V3ScheduleItem>? onOpenItem;
   final ValueChanged<String>? onOpenHabit;
   final ValueChanged<DateTime>? onOpenSpends;
+  final VoidCallback? onOpenHabits;
+  final VoidCallback? onAddPlan;
 
   const V3CalendarDayPage({
     super.key,
     this.initialDay,
     this.onDayChanged,
     this.hasBottomNav = true,
+    this.scrollController,
     this.initialEarlierOpen,
     this.onOpenView,
     this.onOpenItem,
     this.onOpenHabit,
     this.onOpenSpends,
+    this.onOpenHabits,
+    this.onAddPlan,
   });
 
-  /// Opens the Day page from the Time page.
+  /// Opens the Day page over the current page (Home's plan rows, an ask
+  /// notification). The Time tab shows it as its root instead.
   static Future<void> push(
     BuildContext context, {
     DateTime? day,
@@ -149,7 +178,8 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   final GlobalKey<V3ToastHostState> _localToastHostKey =
       GlobalKey<V3ToastHostState>();
   final GlobalKey _gapsGlobalKey = GlobalKey();
-  final ScrollController _scroll = ScrollController();
+  final ScrollController _ownScroll = ScrollController();
+  ScrollController get _scroll => widget.scrollController ?? _ownScroll;
   late final PageController _weeks = PageController(
     initialPage: _kWeekPagerCentre,
   );
@@ -170,7 +200,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
 
   @override
   void dispose() {
-    _scroll.dispose();
+    _ownScroll.dispose();
     _weeks.dispose();
     super.dispose();
   }
@@ -264,6 +294,18 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
         habitId: habitId,
         toastHost: _toastHost(context),
       ),
+    );
+  }
+
+  void _openHabits(BuildContext context) {
+    if (widget.onOpenHabits != null) return widget.onOpenHabits!();
+    unawaited(V3HabitsPage.push(context));
+  }
+
+  void _addPlan(BuildContext context, DateTime day) {
+    if (widget.onAddPlan != null) return widget.onAddPlan!();
+    unawaited(
+      V3AddFlow.show(context, anchor: day, initialType: V3AddType.plan),
     );
   }
 
@@ -411,6 +453,15 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
             toastHost: _toastHost,
           ),
         ),
+        // A habit that stuck (V3.9g), moved here from the old Time page
+        // (V3.17a; frame 692:42597 puts it under the strip).
+        if (day == today)
+          _sorted(
+            2.6,
+            const V3HabitSticksSlot(
+              padding: EdgeInsets.only(top: V3Space.xs, bottom: V3Space.xs),
+            ),
+          ),
         content,
       ],
     );
@@ -445,7 +496,11 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
             ),
           ),
         ),
-        data: (data) => body(_content(context, data)),
+        data: (data) => body(
+          ref.watch(v3TimeIsDayOneProvider)
+              ? _dayOne(context, data.day)
+              : _content(context, data),
+        ),
       ),
     );
   }
@@ -539,9 +594,74 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
               ),
             ),
           ),
+        if (data.isToday && data.habitsToday.isNotEmpty)
+          _sorted(
+            7,
+            _HabitsToday(
+              key: V3CalendarDayPage.habitsTodayKey,
+              data: data,
+              onTracker: () => _openHabits(context),
+              onHabit: (id) => _openHabit(context, id),
+            ),
+          ),
       ],
     );
   }
+
+  /// Day one for Time (`V3.17a`): no plans, routines or habits yet.
+  // NO-FRAME: the empty day (692:42650) with the old Time page's three
+  // starters (486:35924) under it, in the shared day-one steps.
+  Widget _dayOne(BuildContext context, DateTime day) => _sorted(
+    3,
+    Padding(
+      key: V3CalendarDayPage.dayOneKey,
+      padding: const EdgeInsets.only(top: V3Space.pickerSectionTop),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Nothing planned',
+              style: V3Text.cardTitle.copyWith(
+                fontWeight: FontWeight.w700,
+                color: V3Colors.ink,
+              ),
+            ),
+          ),
+          const SizedBox(height: V3Space.xs),
+          Text(
+            'A free day for both of you. Add a plan to keep it that way, or not.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.pickerSectionTop),
+          V3DayOneSteps(
+            steps: [
+              V3DayOneStep(
+                key: V3CalendarDayPage.dayOneStepKey(1),
+                title: 'Add a plan',
+                subtitle: 'Dinner, a call, a trip.',
+                onTap: () => _addPlan(context, day),
+              ),
+              V3DayOneStep(
+                key: V3CalendarDayPage.dayOneStepKey(2),
+                title: 'Set up routines',
+                subtitle: 'Jobs at home, one owner each.',
+                onTap: () => unawaited(V3RoutineForm.show(context)),
+              ),
+              V3DayOneStep(
+                key: V3CalendarDayPage.dayOneStepKey(3),
+                title: 'Start a habit',
+                subtitle: 'Something small, every day.',
+                onTap: () => unawaited(V3HabitForm.show(context)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 
   int _endHour(List<V3ScheduleItem> items) {
     var end = 23;
@@ -1356,6 +1476,89 @@ class _ShowChip extends StatelessWidget {
 // =============================================================================
 // Fill the gaps
 // =============================================================================
+
+// =============================================================================
+// Habits today
+// =============================================================================
+
+/// "Habits today" with "Tracker →" (`V3.17a`, PROPOSED 1; prototype
+/// `wave2.js` Time). Today's habits in the view, as All day lists them.
+// NO-FRAME: Habits today at the foot of the Day view (Figma's Day view
+// 692:33260 has no such section yet).
+class _HabitsToday extends StatelessWidget {
+  final V3CalendarDayData data;
+  final VoidCallback onTracker;
+  final ValueChanged<String> onHabit;
+
+  const _HabitsToday({
+    super.key,
+    required this.data,
+    required this.onTracker,
+    required this.onHabit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final left = data.habitsLeftToday;
+    final linkStyle = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
+    final tracker = Semantics(
+      button: true,
+      label: 'Tracker',
+      excludeSemantics: true,
+      onTap: onTracker,
+      child: GestureDetector(
+        key: V3CalendarDayPage.trackerKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTracker,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('TRACKER', style: linkStyle),
+              const SizedBox(width: V3Space.xs),
+              V3Icons.of(
+                V3IconKey.arrowRight,
+                size: V3Size.linkArrow,
+                color: V3Colors.graphite,
+                excludeFromSemantics: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: V3Space.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          V3Section(label: 'Habits today', trailing: tracker),
+          V3InlineMonoText(
+            text: left == 0 ? 'All done today' : '$left left today',
+            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          for (final h in data.habitsToday)
+            _AllDayRow(
+              key: V3CalendarDayPage.habitTodayRowKey(h.habitId),
+              mark: V3HabitMarkCircle(
+                mark: h.keptOnDay
+                    ? V3HabitMark.kept
+                    : h.target == null
+                    ? V3HabitMark.empty
+                    : V3HabitMark.ring,
+                done: h.done ?? 0,
+                target: h.target ?? 0,
+              ),
+              text: h.sentence,
+              onTap: () => onHabit(h.habitId),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _Gaps extends StatelessWidget {
   final List<GapMatch> gaps;

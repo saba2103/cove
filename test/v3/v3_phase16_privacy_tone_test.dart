@@ -495,4 +495,9 @@ const _wording = <String>{
   'no rate added: Cove counts no interest there.',
   // V3.16k (the release: version label, no new words).
   '3.1.0-alpha.7', 'Cove v3.1-alpha.7 (21) · Designed for Two',
+  // V3.17a: the empty day (frame 692:42650) and Habits today (PROPOSED,
+  // NO-FRAME, prototype wave2.js).
+  'A free day for both of you. Add a plan to keep it that way, or not.',
+  'Habits today',
+  'TRACKER',
 };

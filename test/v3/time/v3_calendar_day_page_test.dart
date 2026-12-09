@@ -226,7 +226,13 @@ void main() {
       expect(find.text('21 Oct · today'), findsOneWidget);
       expect(find.bySemanticsLabel('View, Together'), findsOneWidget);
       expect(_text("Riya's birthday is on Friday"), findsOneWidget);
-      expect(_text('Cook at home, 0 of 5 this week'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(V3CalendarDayPage.allDayKey),
+          matching: _text('Cook at home, 0 of 5 this week'),
+        ),
+        findsOneWidget,
+      );
       expect(_text('₹5,631 spent today'), findsOneWidget);
       expect(find.text('REST OF TODAY'), findsOneWidget);
       expect(_text('free together, in 2 gaps'), findsOneWidget);
@@ -384,7 +390,8 @@ void main() {
         tester,
         sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
       );
-      expect(find.byKey(V3CalendarDayPage.emptyKey), findsOneWidget);
+      // V3.17a: with no plans, routines or habits it is Time's day one.
+      expect(find.byKey(V3CalendarDayPage.dayOneKey), findsOneWidget);
       expect(find.byKey(V3CalendarDayPage.bigDayRowKey), findsNothing);
 
       final many = [

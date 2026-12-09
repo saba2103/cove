@@ -15,7 +15,7 @@ import 'package:cove/v3/time/habits/v3_habits_page.dart';
 import 'package:cove/v3/time/time_data.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
-import 'package:cove/v3/time/v3_time_page.dart';
+import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
 import 'package:cove/v3/widgets/v3_celebration_queue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -602,7 +602,7 @@ void main() {
       await _pump(
         tester,
         sources: _sticksSources(from: from66, to: _today),
-        home: const V3TimePage(),
+        home: const V3CalendarDayPage(hasBottomNav: false),
         height: 2400,
       );
       expect(find.byKey(V3HabitSticksSlot.cardKey), findsOneWidget);
