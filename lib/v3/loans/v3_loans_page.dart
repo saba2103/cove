@@ -63,16 +63,15 @@ import 'v3_loan_sheet.dart';
 ///   replaces Share of your pay (change log 29).
 /// - **`"LOAN-FREE IN"` (`486:16933`)**: `1dp` `ink` top rule, `"LOAN-FREE IN"`,
 ///   big mono month & year (`"Aug ’29"`), and `"<Name> ends last. <N> EMIs to go."`.
-/// - **`"Your plan"` (`486:16881`)**: two squircle radio cards, `"Smallest first"`
-///   (`"<Name> closes first, <Mon ’YY>."`) and `"Costliest first"` (disabled
-///   with `"Least interest. Add each loan’s rate to see it."` until every
-///   running loan has a rate; persisted locally via [v3SelectedLoanPlanStrategyProvider]).
-/// - **`"ROLL EACH CLOSED EMI INTO THE NEXT LOAN"` + `"PAY A BIT MORE"`
-///   (`486:16892` .. `486:16908`)**: live recomputed plan month (`"Mar ’28"`),
-///   green `"17 months sooner"`, subline (`"Loan-free by then, paying the same ₹1.39L a month."`,
-///   updating live with `"+₹XK a month: loan-free ..."` when an extra chip is
-///   selected), and `36dp` choice chips (`No extra`, `+₹2K`, `+₹5K`, `+₹10K`).
-///   Changes nothing stored in SQLite or the sync outbox.
+/// - **`"Get loan-free sooner"` (`V3.16c`, change logs 17 and 66, `692:20429`,
+///   `692:20528`)**: the date if each finished EMI rolls into the next loan
+///   (`"Mar ’28"`), green `"17 months sooner"`, `"When a loan ends, put its EMI
+///   into the next one. Same ₹1.39L a month."`, then `"PAY A BIT MORE"` chips
+///   (`No extra`, `+₹2K`, `+₹5K`, `+₹10K`) with the live line (`"+₹2K a month:
+///   loan-free Jan ’28, 2 more months sooner."` or `"... the last EMI still
+///   lands in Mar ’28."`) and which loan it goes into (least left first). One
+///   loan: `"Pay a little more each month and it ends sooner."` Changes nothing
+///   stored in SQLite or the sync outbox.
 /// - **`"Coming up"` (`486:16913`)**: dated groups (`"22 OCT · TOMORROW"` with
 ///   day total when `> 1` loan falls on that day), rows with loan name,
 ///   `"Merchant EMI · Bajaj Finserv"` subtitle, and full mono amount; tapping
@@ -117,12 +116,6 @@ class V3LoansPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loans_loan_free_in_readout');
   static const ValueKey<String> yourPlanSectionKey =
       ValueKey<String>('v3_loans_your_plan_section');
-  static const ValueKey<String> smallestFirstCardKey =
-      ValueKey<String>('v3_loans_plan_smallest_first');
-  static const ValueKey<String> costliestFirstCardKey =
-      ValueKey<String>('v3_loans_plan_costliest_first');
-  static const ValueKey<String> rollSectionKey =
-      ValueKey<String>('v3_loans_roll_section');
   static const ValueKey<String> rollMonthReadoutKey =
       ValueKey<String>('v3_loans_roll_month_readout');
   static const ValueKey<String> rollSoonerLabelKey =
@@ -131,6 +124,14 @@ class V3LoansPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_loans_roll_subline');
   static const ValueKey<String> extraChipsRowKey =
       ValueKey<String>('v3_loans_extra_chips_row');
+
+  /// The line under Pay a bit more's chips (`V3.16c`).
+  static const ValueKey<String> extraImpactLineKey =
+      ValueKey<String>('v3_loans_extra_impact_line');
+
+  /// Which loan the extra goes into (`V3.16c`, change log 66).
+  static const ValueKey<String> whichLoanLineKey =
+      ValueKey<String>('v3_loans_which_loan_line');
   static const ValueKey<String> comingUpSectionKey =
       ValueKey<String>('v3_loans_coming_up_section');
 
@@ -586,39 +587,35 @@ class _V3LoansPageState extends ConsumerState<V3LoansPage> {
               ),
             ),
           ),
-          const SizedBox(height: V3Space.xl),
-          Semantics(
-            sortKey: const OrdinalSortKey(6.0),
-            container: true,
-            explicitChildNodes: true,
-            child: RepaintBoundary(
-              child: Consumer(
-                builder: (context, ref, _) {
-                  final plan = ref.watch(v3ViewLoanPlanComparisonProvider);
-                  final selectedExtra = ref.watch(
-                    v3SelectedLoanExtraChipProvider,
-                  );
-                  return _V3YourPlanSection(
-                    key: V3LoansPage.yourPlanSectionKey,
-                    plan: plan,
-                    selectedExtra: selectedExtra,
-                    onSelectStrategy: (strategy) {
-                      unawaited(
+          // No running loans in this view: nothing to make sooner (V3.16c).
+          if (overview.hasRunningLoans) ...[
+            const SizedBox(height: V3Space.xl),
+            Semantics(
+              sortKey: const OrdinalSortKey(6.0),
+              container: true,
+              explicitChildNodes: true,
+              child: RepaintBoundary(
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final plan = ref.watch(v3ViewLoanPlanComparisonProvider);
+                    final selectedExtra = ref.watch(
+                      v3SelectedLoanExtraChipProvider,
+                    );
+                    return _V3LoanFreeSoonerSection(
+                      key: V3LoansPage.yourPlanSectionKey,
+                      plan: plan,
+                      selectedExtra: selectedExtra,
+                      onSelectExtra: (extraRupees) {
                         ref
-                            .read(v3SelectedLoanPlanStrategyProvider.notifier)
-                            .select(strategy),
-                      );
-                    },
-                    onSelectExtra: (extraRupees) {
-                      ref
-                          .read(v3SelectedLoanExtraChipProvider.notifier)
-                          .select(extraRupees);
-                    },
-                  );
-                },
+                            .read(v3SelectedLoanExtraChipProvider.notifier)
+                            .select(extraRupees);
+                      },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: V3Space.xl),
           Semantics(
             sortKey: const OrdinalSortKey(7.0),
@@ -1395,20 +1392,18 @@ class _V3LoanFreeInSection extends StatelessWidget {
 }
 
 // =============================================================================
-// 6. `"YOUR PLAN"`, `"ROLL EACH CLOSED EMI"` & `"PAY A BIT MORE"` (`486:16881`)
+// 6. `"Get loan-free sooner"` & `"PAY A BIT MORE"` (change logs 17 and 66)
 // =============================================================================
 
-class _V3YourPlanSection extends StatelessWidget {
+class _V3LoanFreeSoonerSection extends StatelessWidget {
   final LoanPlanComparison plan;
   final int selectedExtra;
-  final ValueChanged<LoanPlanStrategy> onSelectStrategy;
   final ValueChanged<int> onSelectExtra;
 
-  const _V3YourPlanSection({
+  const _V3LoanFreeSoonerSection({
     super.key,
     required this.plan,
     required this.selectedExtra,
-    required this.onSelectStrategy,
     required this.onSelectExtra,
   });
 
@@ -1416,111 +1411,70 @@ class _V3YourPlanSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final boldText = MediaQuery.boldTextOf(context);
-    final isSmallestSelected =
-        plan.effectiveStrategy == LoanPlanStrategy.smallestFirst;
-    final isCostliestSelected =
-        plan.effectiveStrategy == LoanPlanStrategy.costliestFirst &&
-            plan.canUseCostliestFirst;
+    final lineProse = V3Text.small.copyWith(color: V3Colors.graphite);
+    final lineMono = V3Text.monoSmall.copyWith(
+      fontWeight: FontWeight.w400,
+      color: V3Colors.graphite,
+    );
 
     final rollMonthWidget = _buildMonoMonthYearReadout(
       key: V3LoansPage.rollMonthReadoutKey,
-      label: plan.activePlan.loanFreeShortLabel,
+      label: plan.rolledNoExtra.loanFreeShortLabel,
       monoStyle: V3Text.monoCard
-          .copyWith(
-            fontWeight: FontWeight.w400,
-            color: V3Colors.ink,
-          )
+          .copyWith(fontWeight: FontWeight.w400, color: V3Colors.ink)
           .withBoldText(boldText),
       apostropheStyle: V3Text.headline
-          .copyWith(
-            fontWeight: FontWeight.w500,
-            color: V3Colors.ink,
-          )
+          .copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink)
           .withBoldText(boldText),
     );
     final rollSoonerWidget = V3InlineMonoText(
       key: V3LoansPage.rollSoonerLabelKey,
-      text: plan.activeMonthsSoonerLabel,
+      text: plan.rolledMonthsSoonerLabel,
       proseStyle: V3Text.cardTitle.copyWith(color: V3Colors.goodTextOnBg),
       monoStyle: V3Text.monoAmount.copyWith(color: V3Colors.goodTextOnBg),
     );
-
-    final rollSublineText =
-        plan.formatExtraImpactLine() ?? plan.formatRolledSamePayLine();
+    final impactLine = plan.formatExtraImpactLine();
+    final whichLoanLine = plan.formatWhichLoanLine();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const V3Section(label: 'Your plan'),
-        const SizedBox(height: V3Space.xxs),
-        _V3PlanRadioCard(
-          key: V3LoansPage.smallestFirstCardKey,
-          title: 'Smallest first',
-          subtitle: plan.smallestFirstSubtitle,
-          selected: isSmallestSelected,
-          enabled: true,
-          onTap: () => onSelectStrategy(LoanPlanStrategy.smallestFirst),
-        ),
-        const SizedBox(height: V3Space.sm),
-        _V3PlanRadioCard(
-          key: V3LoansPage.costliestFirstCardKey,
-          title: 'Costliest first',
-          subtitle: plan.costliestFirstSubtitle,
-          selected: isCostliestSelected,
-          enabled: plan.canUseCostliestFirst,
-          onTap: plan.canUseCostliestFirst
-              ? () => onSelectStrategy(LoanPlanStrategy.costliestFirst)
-              : null,
-        ),
-        const SizedBox(height: V3Space.md),
-        Column(
-          key: V3LoansPage.rollSectionKey,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              height: V3Size.hairline,
-              color: V3Colors.line,
+        const V3Section(label: 'Get loan-free sooner'),
+        if (plan.rollsSooner) ...[
+          const SizedBox(height: V3Space.xxs),
+          if (textScale > 1.35)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: V3Space.sm,
+              runSpacing: V3Space.xxs,
+              children: [rollMonthWidget, rollSoonerWidget],
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(child: rollMonthWidget),
+                const SizedBox(width: V3Space.sm),
+                Flexible(child: rollSoonerWidget),
+              ],
             ),
-            const SizedBox(height: V3Space.cardPadding),
-            Semantics(
-              header: true,
-              child: Text(
-                'ROLL EACH CLOSED EMI INTO THE NEXT LOAN',
-                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-              ),
-            ),
-            const SizedBox(height: V3Space.navPadding),
-            if (textScale > 1.35)
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: V3Space.sm,
-                runSpacing: V3Space.xxs,
-                children: [rollMonthWidget, rollSoonerWidget],
-              )
-            else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(child: rollMonthWidget),
-                  const SizedBox(width: V3Space.sm),
-                  Flexible(child: rollSoonerWidget),
-                ],
-              ),
-            const SizedBox(height: V3Space.xs),
-            V3InlineMonoText(
-              key: V3LoansPage.rollSublineKey,
-              text: rollSublineText,
-              proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.monoSmall.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
-            ),
-          ],
-        ),
+          const SizedBox(height: V3Space.xs),
+          V3InlineMonoText(
+            key: V3LoansPage.rollSublineKey,
+            text: plan.formatRolledSamePayLine(),
+            proseStyle: lineProse,
+            monoStyle: lineMono,
+          ),
+        ] else
+          // One loan: nothing rolls (NO-FRAME, the prototype's words).
+          Text(
+            LoanPlanComparison.nothingToRollLine,
+            key: V3LoansPage.rollSublineKey,
+            style: lineProse,
+          ),
         const SizedBox(height: V3Space.pickerGap),
         Semantics(
           header: true,
@@ -1550,112 +1504,28 @@ class _V3YourPlanSection extends StatelessWidget {
               ),
           ],
         ),
-      ],
-    );
-  }
-}
-
-/// Squircle radio card (`486:16884` & `486:16888`, `.w1-opt` in `style.css:446`).
-class _V3PlanRadioCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  const _V3PlanRadioCard({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.enabled,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final borderSide = selected
-        ? const BorderSide(color: V3Colors.ink, width: V3Size.iconStroke)
-        : BorderSide.none;
-    final cardShape = CoveShape.border(
-      V3Radius.card,
-      side: borderSide,
-      smoothing: V3Radius.smoothing,
-    );
-
-    final radioIndicator = Padding(
-      padding: const EdgeInsets.only(top: V3Space.xxs),
-      child: Container(
-        width: V3Size.avatarTiny,
-        height: V3Size.avatarTiny,
-        decoration: CoveShape.decoration(
-          V3Size.avatarTiny / 2,
-          color: V3Colors.paper,
-          side: selected
-              ? const BorderSide(color: V3Colors.ink, width: V3Space.navPadding)
-              : const BorderSide(
-                  color: V3Colors.midMark,
-                  width: V3Size.iconStroke,
-                ),
-          smoothing: 0.0,
-        ),
-      ),
-    );
-
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      selected: selected,
-      button: true,
-      enabled: enabled,
-      onTap: enabled ? onTap : null,
-      label: '$title. $subtitle',
-      excludeSemantics: true,
-      child: Material(
-        color: V3Colors.paper,
-        shape: cardShape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: cardShape,
-          onTap: enabled ? onTap : null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: V3Size.avatarHero),
-            child: Padding(
-              padding: const EdgeInsets.all(V3Space.cardPadding),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  radioIndicator,
-                  const SizedBox(width: V3Space.gridGap),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-                        ),
-                        const SizedBox(height: V3Space.xxs),
-                        V3InlineMonoText(
-                          text: subtitle,
-                          proseStyle: V3Text.secondary.copyWith(
-                            color: V3Colors.graphite,
-                          ),
-                          monoStyle: V3Text.monoRow.copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: V3Colors.graphite,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+        if (impactLine != null) ...[
+          const SizedBox(height: V3Space.xs),
+          Semantics(
+            liveRegion: true,
+            child: V3InlineMonoText(
+              key: V3LoansPage.extraImpactLineKey,
+              text: impactLine,
+              proseStyle: lineProse,
+              monoStyle: lineMono,
             ),
           ),
-        ),
-      ),
+        ],
+        if (whichLoanLine != null) ...[
+          const SizedBox(height: V3Space.navPadding),
+          V3InlineMonoText(
+            key: V3LoansPage.whichLoanLineKey,
+            text: whichLoanLine,
+            proseStyle: lineProse,
+            monoStyle: lineMono,
+          ),
+        ],
+      ],
     );
   }
 }

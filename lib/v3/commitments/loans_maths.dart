@@ -1230,9 +1230,6 @@ class LoanPlanClosure {
   /// `"Dec ’26"`.
   String get closedInShortLabel => formatShortLoanMonthYear(closedInMonth);
 
-  /// `"AC instalment closes first, Dec ’26."` (`486:16887` & `wave1.js:50`).
-  String get closesFirstSubtitle => '$name closes first, $closedInShortLabel.';
-
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1311,6 +1308,9 @@ class _SimLoanState {
   final int orderIndex;
   final int amtPaise;
   final double? rate;
+
+  /// Months this loan's EMI is skipped (`V3.16b`): no EMI that month.
+  final Set<String> skippedMonths;
   int balPaise;
   int? doneStep;
 
@@ -1321,6 +1321,7 @@ class _SimLoanState {
     required this.amtPaise,
     required this.balPaise,
     required this.rate,
+    required this.skippedMonths,
   });
 }
 
@@ -1392,6 +1393,7 @@ LoanPlanSimulation computeLoanPlan({
         amtPaise: amtP,
         balPaise: balP,
         rate: e.effectiveInterestRate,
+        skippedMonths: e.skippedMonths.toSet(),
       ),
     );
   }
@@ -1414,8 +1416,10 @@ LoanPlanSimulation computeLoanPlan({
 
   while (states.any((x) => x.balPaise > 0) && m < maxSteps) {
     m += 1;
+    final stepMonth = addCommitmentMonths(anchorMonth, m - 1);
     for (final x in states) {
-      if (x.balPaise > 0) {
+      // A skipped EMI pays nothing that month, so the loan ends a month later.
+      if (x.balPaise > 0 && !x.skippedMonths.contains(stepMonth)) {
         x.balPaise -= math.min(x.amtPaise, x.balPaise);
       }
     }
@@ -1472,7 +1476,7 @@ LoanPlanSimulation computeLoanPlan({
   );
 }
 
-/// Complete `"Your plan"` + `"Roll each closed EMI"` + `"Pay a bit more"` view
+/// Complete `"Get loan-free sooner"` + `"Pay a bit more"` view
 /// model (`486:16881`, `wave1.js:35-58`, `V3.4b` item 5).
 @immutable
 class LoanPlanComparison {
@@ -1501,6 +1505,10 @@ class LoanPlanComparison {
   /// Sum of active monthly EMIs (`₹1,39,310` -> `₹1.39L`).
   final double currentMonthlyEmis;
 
+  /// The loan the extra goes into first (least left), when two or more loans
+  /// run (change log 66).
+  final LoanPlanExtraTarget? extraTarget;
+
   const LoanPlanComparison({
     required this.effectiveStrategy,
     required this.canUseCostliestFirst,
@@ -1510,49 +1518,40 @@ class LoanPlanComparison {
     required this.selectedExtra,
     this.rolledClosedEmi = 0.0,
     required this.currentMonthlyEmis,
+    this.extraTarget,
   });
-
-  static const String costliestMissingRateLine =
-      'Least interest. Add each loan’s rate to see it.';
 
   /// Months saved by rolling closed EMIs (`baseline.months - rolledNoExtra.months`, `17`).
   int get rolledMonthsSooner =>
       math.max(0, baseline.months - rolledNoExtra.months);
-
-  /// Total months saved by rolling + [selectedExtra] (`baseline.months - activePlan.months`).
-  int get activeMonthsSooner =>
-      math.max(0, baseline.months - activePlan.months);
 
   /// Additional months saved by [selectedExtra] beyond rolling alone
   /// (`rolledNoExtra.months - activePlan.months`).
   int get extraAdditionalMonthsSooner =>
       math.max(0, rolledNoExtra.months - activePlan.months);
 
-  /// `"17 months sooner"` (`486:16896`).
+  /// `true` when rolling finished EMIs ends sooner than paying each loan alone
+  /// (two or more loans ending apart). One loan has nothing to roll.
+  bool get rollsSooner => rolledMonthsSooner > 0;
+
+  /// `"17 months sooner"` (Get loan-free sooner, change log 17).
   String get rolledMonthsSoonerLabel =>
       '$rolledMonthsSooner ${rolledMonthsSooner == 1 ? 'month' : 'months'} sooner';
 
-  String get activeMonthsSoonerLabel =>
-      '$activeMonthsSooner ${activeMonthsSooner == 1 ? 'month' : 'months'} sooner';
+  /// Shown instead of the date when nothing rolls (`wave1.js` `loansPage`).
+  static const String nothingToRollLine =
+      'Pay a little more each month and it ends sooner.';
 
-  /// Subtitle under `Smallest first` (`"AC instalment closes first, Dec ’26."`).
-  String get smallestFirstSubtitle =>
-      rolledNoExtra.firstClosed?.closesFirstSubtitle ?? 'Quick wins first.';
-
-  /// Subtitle under `Costliest first`.
-  String get costliestFirstSubtitle {
-    if (!canUseCostliestFirst) return costliestMissingRateLine;
-    return activePlan.firstClosed?.closesFirstSubtitle ?? 'Least interest.';
-  }
-
-  /// `"Loan-free by then, paying the same ₹1.39L a month."` (`486:16897`).
+  /// `"When a loan ends, put its EMI into the next one. Same ₹1.39L a month."`
   String formatRolledSamePayLine({String currencySymbol = '₹'}) {
     final totalSamePay = currentMonthlyEmis + math.max(0.0, rolledClosedEmi);
-    return 'Loan-free by then, paying the same '
+    return 'When a loan ends, put its EMI into the next one. Same '
         '${formatCoveCurrency(totalSamePay, currencySymbol, compact: true)} a month.';
   }
 
-  /// Extra chip caption (`"+₹2K a month: loan-free Jan ’28, 2 more months sooner."`, `wave1.js:58`).
+  /// `"+₹2K a month: loan-free Jan ’28, 2 more months sooner."`, or, when the
+  /// extra does not move the date, `"+₹5K a month: the last EMI still lands in
+  /// Mar ’28."` (change log 66). Null with No extra.
   String? formatExtraImpactLine({String currencySymbol = '₹'}) {
     if (moneyAmountInPaise(selectedExtra) <= 0) return null;
     final extraShort = formatCoveCurrency(
@@ -1561,9 +1560,26 @@ class LoanPlanComparison {
       compact: true,
     );
     final more = extraAdditionalMonthsSooner;
+    if (more == 0) {
+      return '+$extraShort a month: the last EMI still lands in '
+          '${activePlan.loanFreeShortLabel}.';
+    }
     final unit = more == 1 ? 'month' : 'months';
     return '+$extraShort a month: loan-free ${activePlan.loanFreeShortLabel}, '
         '$more more $unit sooner.';
+  }
+
+  /// `"Put it into Merchant loan first, the least left (₹5,200). It ends in 1
+  /// month instead of 4, then its EMI rolls into the next."` (change log 66).
+  /// Null with No extra, or when there is no next loan to roll into.
+  String? formatWhichLoanLine({String currencySymbol = '₹'}) {
+    final t = extraTarget;
+    if (t == null || moneyAmountInPaise(selectedExtra) <= 0) return null;
+    final left = formatCoveCurrency(t.leftToPay, currencySymbol);
+    final unit = t.monthsWithExtra == 1 ? 'month' : 'months';
+    return 'Put it into ${t.name} first, the least left ($left). '
+        'It ends in ${t.monthsWithExtra} $unit instead of '
+        '${t.monthsWithoutExtra}, then its EMI rolls into the next.';
   }
 
   @override
@@ -1577,7 +1593,8 @@ class LoanPlanComparison {
           activePlan == other.activePlan &&
           areSameMoneyAmounts(selectedExtra, other.selectedExtra) &&
           areSameMoneyAmounts(rolledClosedEmi, other.rolledClosedEmi) &&
-          areSameMoneyAmounts(currentMonthlyEmis, other.currentMonthlyEmis);
+          areSameMoneyAmounts(currentMonthlyEmis, other.currentMonthlyEmis) &&
+          extraTarget == other.extraTarget;
 
   @override
   int get hashCode => Object.hash(
@@ -1589,8 +1606,51 @@ class LoanPlanComparison {
         moneyAmountInPaise(selectedExtra),
         moneyAmountInPaise(rolledClosedEmi),
         moneyAmountInPaise(currentMonthlyEmis),
+        extraTarget,
       );
 }
+
+/// The loan with least left, where Pay a bit more goes first (change log 66).
+@immutable
+class LoanPlanExtraTarget {
+  final String id;
+  final String name;
+  final double leftToPay;
+
+  /// Months until it ends with no extra (the rolled plan).
+  final int monthsWithoutExtra;
+
+  /// Months until it ends with the picked extra.
+  final int monthsWithExtra;
+
+  const LoanPlanExtraTarget({
+    required this.id,
+    required this.name,
+    required this.leftToPay,
+    required this.monthsWithoutExtra,
+    required this.monthsWithExtra,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LoanPlanExtraTarget &&
+          id == other.id &&
+          name == other.name &&
+          areSameMoneyAmounts(leftToPay, other.leftToPay) &&
+          monthsWithoutExtra == other.monthsWithoutExtra &&
+          monthsWithExtra == other.monthsWithExtra;
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        name,
+        moneyAmountInPaise(leftToPay),
+        monthsWithoutExtra,
+        monthsWithExtra,
+      );
+}
+
 
 /// Computes [LoanPlanComparison] (`V3.4b` item 5), falling back to
 /// [LoanPlanStrategy.smallestFirst] whenever [preferredStrategy] is
@@ -1641,15 +1701,48 @@ LoanPlanComparison computeLoanPlanComparison({
           strategy: strategy,
         );
 
+  LoanPlanExtraTarget? extraTarget;
+  final payable = active
+      .where((l) =>
+          moneyAmountInPaise(l.monthlyEmi) > 0 &&
+          moneyAmountInPaise(l.leftToPay) > 0)
+      .toList(growable: false);
+  if (payable.length > 1 && moneyAmountInPaise(cleanExtra) > 0) {
+    // Least left first, the order the plan pays extra in (ties keep list order).
+    var t = payable.first;
+    for (final l in payable.skip(1)) {
+      if (moneyAmountInPaise(l.leftToPay) < moneyAmountInPaise(t.leftToPay)) {
+        t = l;
+      }
+    }
+    int? closeStep(LoanPlanSimulation sim) => sim.closes
+        .where((c) => c.id == t.subscription.id)
+        .firstOrNull
+        ?.stepMonth;
+    final before = closeStep(rolled);
+    final after = closeStep(withExtra);
+    if (before != null && after != null) {
+      extraTarget = LoanPlanExtraTarget(
+        id: t.subscription.id,
+        name: t.subscription.name,
+        leftToPay: t.leftToPay,
+        monthsWithoutExtra: before,
+        monthsWithExtra: after,
+      );
+    }
+  }
+
   return LoanPlanComparison(
     effectiveStrategy: strategy,
     canUseCostliestFirst: costliestAvailable,
+
     baseline: baseline,
     rolledNoExtra: rolled,
     activePlan: withExtra,
     selectedExtra: paiseToRupees(moneyAmountInPaise(cleanExtra)),
     rolledClosedEmi: paiseToRupees(moneyAmountInPaise(cleanRolled)),
     currentMonthlyEmis: paiseToRupees(monthlyPaise),
+    extraTarget: extraTarget,
   );
 }
 

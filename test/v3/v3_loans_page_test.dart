@@ -28,7 +28,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show DebugSemanticsDumpOrder, RenderParagraph, SemanticsFlag, SemanticsNode;
+    show DebugSemanticsDumpOrder, RenderParagraph, SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -243,7 +243,7 @@ void main() {
 
   group('V3LoansPage — Sections 1 to 7 from Today fixture (486:16857)', () {
     testWidgets(
-        'renders header with +, LEFT TO PAY hero & curve, Who pays the EMIs, LOAN-FREE IN, Your plan, Roll & extra chips, and Coming up',
+        'renders header with +, LEFT TO PAY hero & curve, Who pays the EMIs, LOAN-FREE IN, Get loan-free sooner, and Coming up',
         (tester) async {
       final fixture = V3CommitmentFixtures.today();
       await _pumpLoansPage(
@@ -304,94 +304,8 @@ void main() {
   });
 
   group(
-      'V3LoansPage — Plan controls recomputation, Costliest first guard & preference, zero DB writes',
+      'V3LoansPage — Get loan-free sooner recomputes live, zero DB writes',
       () {
-    testWidgets(
-        'disables Costliest first when rates are missing; enables and persists preference when all running loans have rates',
-        (tester) async {
-      final semanticsHandle = tester.ensureSemantics();
-      try {
-        // 1. Missing rates -> Costliest first disabled (`SemanticsFlag.isEnabled == false`)
-        final missingRates = V3CommitmentFixtures.today();
-        await _pumpLoansPage(
-          tester,
-          fixture: missingRates,
-          size: const Size(393, 2200),
-        );
-
-        final costliestDisabledSemantics = tester
-            .getSemantics(find.byKey(V3LoansPage.costliestFirstCardKey))
-            .getSemanticsData();
-        // ignore: deprecated_member_use
-        expect(
-          // ignore: deprecated_member_use
-          costliestDisabledSemantics.hasFlag(SemanticsFlag.isEnabled),
-          isFalse,
-        );
-
-        await tester.tap(find.byKey(V3LoansPage.costliestFirstCardKey));
-        await tester.pumpAndSettle();
-
-        final smallestSemantics = tester
-            .getSemantics(find.byKey(V3LoansPage.smallestFirstCardKey))
-            .getSemanticsData();
-        // ignore: deprecated_member_use
-        expect(smallestSemantics.hasFlag(SemanticsFlag.isChecked), isTrue);
-
-        // 2. All loans rated -> Costliest first enabled, selectable, persisted in SharedPreferences
-        final allRated = V3CommitmentFixtures.withAllLoanInterestRates(
-          V3CommitmentFixtures.today(),
-        );
-        await _pumpLoansPage(
-          tester,
-          fixture: allRated,
-          size: const Size(393, 2200),
-        );
-
-        final costliestEnabledSemantics = tester
-            .getSemantics(find.byKey(V3LoansPage.costliestFirstCardKey))
-            .getSemanticsData();
-        // ignore: deprecated_member_use
-        expect(
-          // ignore: deprecated_member_use
-          costliestEnabledSemantics.hasFlag(SemanticsFlag.isEnabled),
-          isTrue,
-        );
-
-        await tester.tap(find.byKey(V3LoansPage.costliestFirstCardKey));
-        await tester.pumpAndSettle();
-
-        final afterTapCostliest = tester
-            .getSemantics(find.byKey(V3LoansPage.costliestFirstCardKey))
-            .getSemanticsData();
-        // ignore: deprecated_member_use
-        expect(afterTapCostliest.hasFlag(SemanticsFlag.isChecked), isTrue);
-
-        final prefs = await SharedPreferences.getInstance();
-        expect(
-          prefs.getString(
-            '${V3SelectedLoanPlanStrategyNotifier.prefKeyPrefix}${allRated.home.id}',
-          ),
-          equals(LoanPlanStrategy.costliestFirst.name),
-        );
-
-        // Clear in-memory cache and re-pump -> hydrates `costliestFirst` from SharedPreferences
-        V3SelectedLoanPlanStrategyNotifier.resetTestState();
-        await _pumpLoansPage(
-          tester,
-          fixture: allRated,
-          size: const Size(393, 2200),
-        );
-        final rehydratedSemantics = tester
-            .getSemantics(find.byKey(V3LoansPage.costliestFirstCardKey))
-            .getSemanticsData();
-        // ignore: deprecated_member_use
-        expect(rehydratedSemantics.hasFlag(SemanticsFlag.isChecked), isTrue);
-      } finally {
-        semanticsHandle.dispose();
-      }
-    });
-
     testWidgets(
         'live SQLite: extra chips (+₹2K, +₹5K, +₹10K, No extra) recompute month and sooner count live while writing nothing to SQLite or outbox',
         (tester) async {
@@ -471,30 +385,29 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.text('Loan-free by then, paying the same ₹1.39L a month.',
+            find.text(
+                'When a loan ends, put its EMI into the next one. Same ₹1.39L a month.',
                 findRichText: true),
             findsOneWidget,
           );
 
-          // Tap `+₹10K` -> recomputes live to `Feb ’28`, `18 months sooner`
+          // Tap `+₹10K` -> the line under the chips: `Feb ’28`, 1 more month
           await tester.tap(find.byKey(V3LoansPage.extraChipKey(10000)));
           await tester.pumpAndSettle();
 
-          expect(find.text('Feb ’28', findRichText: true), findsOneWidget);
           expect(
-            find.text('18 months sooner', findRichText: true),
-            findsOneWidget,
-          );
-          expect(
-            find.textContaining('+₹10K a month: loan-free', findRichText: true),
+            find.text(
+                '+₹10K a month: loan-free Feb ’28, 1 more month sooner.',
+                findRichText: true),
             findsOneWidget,
           );
 
-          // Tap `+₹5K` -> updates live
+          // Tap `+₹5K` -> the date does not move (change log 66)
           await tester.tap(find.byKey(V3LoansPage.extraChipKey(5000)));
           await tester.pumpAndSettle();
           expect(
-            find.textContaining('+₹5K a month: loan-free', findRichText: true),
+            find.text('+₹5K a month: the last EMI still lands in Mar ’28.',
+                findRichText: true),
             findsOneWidget,
           );
 
@@ -502,11 +415,8 @@ void main() {
           await tester.tap(find.byKey(V3LoansPage.extraChipKey(0)));
           await tester.pumpAndSettle();
           expect(find.text('Mar ’28', findRichText: true), findsOneWidget);
-          expect(
-            find.text('Loan-free by then, paying the same ₹1.39L a month.',
-                findRichText: true),
-            findsOneWidget,
-          );
+          expect(find.byKey(V3LoansPage.extraImpactLineKey), findsNothing);
+          expect(find.byKey(V3LoansPage.whichLoanLineKey), findsNothing);
 
           // Zero stored rows or outbox events touched!
           final subsAfter = await db.select(db.localSubscriptions).get();
@@ -1033,8 +943,6 @@ void main() {
           find.byKey(V3LoansPage.missedMarkPaidButtonKey),
           find.byKey(V3LoansPage.missedRemindTonightButtonKey),
           find.byKey(V3LoansPage.allLoansButtonKey),
-          find.byKey(V3LoansPage.smallestFirstCardKey),
-          find.byKey(V3LoansPage.costliestFirstCardKey),
           for (final extra in kLoanPlanExtraOptions)
             find.byKey(V3LoansPage.extraChipKey(extra)),
           find.byKey(V3LoansPage.loanRowKey('e15')),
@@ -1068,7 +976,7 @@ void main() {
         final leftToPayIdx = idxOf('Left to pay, ₹');
         final shareIdx = idxOf('WHO PAYS THE EMIS, A MONTH');
         final loanFreeIdx = idxOf('LOAN-FREE IN');
-        final planIdx = idxOf('Your plan');
+        final planIdx = idxOf('Get loan-free sooner');
         final comingUpIdx = idxOf('Coming up');
         final navIdx = idxOf('Money');
 

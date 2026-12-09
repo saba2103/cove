@@ -319,8 +319,9 @@ final v3FoldedLoanGroupsProvider =
   V3FoldedLoanGroupsNotifier.new,
 );
 
-/// Device-local preference for `"Your plan"` radio choice (`Smallest first` /
-/// `Costliest first`, `V3.4b` item 5 & `V3.4e` item 5).
+/// Device-local plan order (`Smallest first` / `Costliest first`, `V3.4b`
+/// item 5). V3.16c took its cards off Loans, so nothing sets it any more; the
+/// loan-closed celebration still reads a saved pick.
 class V3SelectedLoanPlanStrategyNotifier extends Notifier<LoanPlanStrategy> {
   static const String prefKeyPrefix = 'v3_loan_plan_strategy_';
   static final Map<String, LoanPlanStrategy> _cache =
@@ -485,12 +486,12 @@ final v3LoansBaseOverviewProvider = Provider<LoansOverviewSummary>((ref) {
 final v3LoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
   final base = ref.watch(v3LoansBaseOverviewProvider);
   final sortMode = ref.watch(v3SelectedLoanSortProvider);
-  final planStrategy = ref.watch(v3SelectedLoanPlanStrategyProvider);
   final extra = ref.watch(v3SelectedLoanExtraChipProvider);
   final rolledClosedEmi = ref.watch(v3LoanPlanRolledClosedEmiProvider);
   return base.withSortAndPlan(
     sortMode: sortMode,
-    planStrategy: planStrategy,
+    // Get loan-free sooner always pays least left first (V3.16c).
+    planStrategy: LoanPlanStrategy.smallestFirst,
     selectedExtra: extra.toDouble(),
     rolledClosedEmi: rolledClosedEmi,
   );
@@ -538,7 +539,7 @@ final v3ViewLoansOverviewProvider = Provider<LoansOverviewSummary>((ref) {
   }
   return ref.watch(v3ViewLoansBaseOverviewProvider).withSortAndPlan(
         sortMode: ref.watch(v3SelectedLoanSortProvider),
-        planStrategy: ref.watch(v3SelectedLoanPlanStrategyProvider),
+        planStrategy: LoanPlanStrategy.smallestFirst,
         selectedExtra: ref.watch(v3SelectedLoanExtraChipProvider).toDouble(),
         rolledClosedEmi: ref.watch(v3LoanPlanRolledClosedEmiProvider),
       );

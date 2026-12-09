@@ -819,18 +819,11 @@ void main() {
       expect(plan.rolledNoExtra.loanFreeShortLabel, 'Mar ’28');
       expect(plan.rolledMonthsSooner, 17);
       expect(plan.rolledMonthsSoonerLabel, '17 months sooner');
-      expect(
-        plan.smallestFirstSubtitle,
-        'AC instalment closes first, Dec ’26.',
-      );
+      expect(plan.rolledNoExtra.closes.first.name, 'AC instalment');
       expect(plan.canUseCostliestFirst, isFalse);
       expect(
-        plan.costliestFirstSubtitle,
-        'Least interest. Add each loan’s rate to see it.',
-      );
-      expect(
         plan.formatRolledSamePayLine(),
-        'Loan-free by then, paying the same ₹1.39L a month.',
+        'When a loan ends, put its EMI into the next one. Same ₹1.39L a month.',
       );
 
       // Extra chips (`0`, `+₹2K`, `+₹5K`, `+₹10K`): deterministic and monotonically faster:
@@ -871,7 +864,6 @@ void main() {
       );
       expect(overview.plan.rolledNoExtra.months, 17);
       expect(overview.plan.rolledMonthsSooner, 17);
-      expect(overview.plan.costliestFirstSubtitle, contains('closes first'));
     });
   });
 

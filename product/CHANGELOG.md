@@ -37,6 +37,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Tests: `test/v3/v3_16b_loan_skip_test.dart` covers a bank loan (with Money and Home), a card EMI, a missed EMI, the last EMI, two loans, Saba's view, auto-debit, the list Undo and both phones. A `V3.16b` group in `v3_bill_sheets_test.dart` covers the sheet and the list, the toast Undo, missed cards, 200% on 320 x 568 and the Home stack.
     - Goldens: `v3_16b_loan_sheet_{due,skipped}` and `v3_16b_loans_skipped` at 393 and 320. The `v3_home_missed_stack_*` goldens were re-recorded: the EMI card now has three buttons.
 
+- **Phase 16 (`V3.16c`): Get loan-free sooner and the which-loan line (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **"Your plan" is now "Get loan-free sooner"** (changes 17 and 66). It shows the date you are loan-free if each finished EMI rolls into the next loan ("Mar ’28"), "17 months sooner" in green, and "When a loan ends, put its EMI into the next one. Same ₹1.39L a month." The Smallest first and Costliest first cards are gone. The plan always pays the loan with least left first.
+    - **Pay a bit more** (No extra, +₹2K, +₹5K, +₹10K) adds a line under the chips: "+₹10K a month: loan-free Feb ’28, 1 more month sooner.", or "+₹5K a month: the last EMI still lands in Mar ’28." when the date does not move. It never says "0 months sooner".
+    - **Which loan:** "Put it into Merchant loan first, the least left (₹5,200). It ends in 1 month instead of 4, then its EMI rolls into the next." The name, the amount and the months come from your loans.
+    - With one loan the date line reads "Pay a little more each month and it ends sooner." (NO-FRAME) and there is no which-loan line. With no running loans the block is gone. The missed page shows it under the Missed card. A person's view plans only that person's EMIs, and a skipped EMI moves its loan out a month.
+  - *Under the Hood*:
+    - `computeLoanPlan` steps over each loan's `skippedMonths`. `LoanPlanComparison` gained `rollsSooner`, `nothingToRollLine`, `formatWhichLoanLine` and `extraTarget` (`LoanPlanExtraTarget`). `formatRolledSamePayLine` and `formatExtraImpactLine` use the new words. The card-only getters were removed (`smallestFirstSubtitle`, `costliestFirstSubtitle`, `activeMonthsSooner*`, `LoanPlanClosure.closesFirstSubtitle`).
+    - `v3LoansOverviewProvider` and `v3ViewLoansOverviewProvider` pin Smallest first. `canUseCostliestFirstPlan` and the Costliest first simulation are kept.
+    - `_V3YourPlanSection` and `_V3PlanRadioCard` were replaced by `_V3LoanFreeSoonerSection`. New keys: `extraImpactLineKey` and `whichLoanLineKey`. The card keys and `rollSectionKey` are gone.
+    - Tests: `test/v3/v3_16c_loan_free_sooner_test.dart` covers each chip, least left, the sentence, zero months, one loan, a skip, a person's view, the old strategy pick, the page, the missed page, no loans, and 200% on 320 x 568. The loans page, maths and Phase 4 hardening tests were updated.
+    - Goldens: `v3_16c_loans_{no_extra,plus_5k}` at 393 and 320. Any golden that shows the old plan cards was re-recorded.
+
 ## [3.1.0-alpha.6] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)

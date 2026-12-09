@@ -670,11 +670,7 @@ void main() {
         'LOAN-FREE IN',
         'Aug ’29',
         'Wedding loan ends last. 34 EMIs to go.',
-        'Your plan',
-        'Smallest first',
-        'AC instalment closes first, Dec ’26.',
-        'Costliest first',
-        'Least interest. Add each loan’s rate to see it.',
+        'Get loan-free sooner',
         'Mar ’28',
         '17 months sooner',
         'PAY A BIT MORE',
@@ -785,7 +781,6 @@ void main() {
           'LEFT TO PAY',
           '₹23,22,824',
           '47%',
-          'AC instalment closes first, Nov ’26.',
           'Nothing else due in October.',
         ], 'Loans, Missed');
         _expectCopyRules(w, 'Loans, Missed');
@@ -853,7 +848,6 @@ void main() {
         '82%',
         '₹19.2L left',
         'Wedding loan ends last. 33 EMIs to go.',
-        'AC instalment closes first, Nov ’26.',
         '16 months sooner',
         'Nothing else due in October.',
       ], 'Loans, Over budget');
@@ -902,7 +896,6 @@ void main() {
           '₹22,85,273',
           '48%',
           'Wedding loan ends last. 33 EMIs to go.',
-          'AC instalment closes first, Dec ’26.',
           '16 months sooner',
           'Coming up',
           '3 NOV',
@@ -1517,10 +1510,7 @@ void main() {
             'You, ₹1,14,100, 82 percent, ₹19.5L left',
             'Ancy, ₹25,210, 18 percent, ₹3.81L left',
             'LOAN-FREE IN',
-            'Your plan',
-            'Smallest first',
-            'Costliest first',
-            'ROLL EACH CLOSED EMI INTO THE NEXT LOAN',
+            'Get loan-free sooner',
             'PAY A BIT MORE',
             'No extra monthly payment',
             'Coming up',
@@ -1565,11 +1555,7 @@ void main() {
             'Ancy, 3 loans',
           ], 'All loans');
 
-          await _pump(
-            tester,
-            fixture: missed,
-            home: loanSheetHost('e1'),
-          );
+          await _pump(tester, fixture: missed, home: loanSheetHost('e1'));
           // V3.14d: a tall item sheet; its pencil and Close lead.
           _expectReadInOrder(_readerLabels(tester), <String>[
             'Edit',

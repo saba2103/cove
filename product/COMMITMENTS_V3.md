@@ -234,4 +234,11 @@ Phase 4 (`V3.4b`) adds pure integer-paise calculation engines and Riverpod provi
 - **The schedule.** A skipped month is not an installment: the schedule walk steps over it. The last EMI and the loan-free month move out one cycle per skip (`LoanEmiScheduleSummary.skippedMonths`, `loanInstallmentMonthAt`). A month past the old end is a real due month when skips moved the end there. So skipping the last EMI makes it due again next month.
 - **Which month.** The sheet acts on this month's EMI while it is due and no missed card shows. The missed cards act on the missed due date. An auto-debit EMI that the app has already marked shows no Skip.
 - **Same as bills:** the toast, the Undo, "Skipped in <Month>" (at the foot of Loans) and its per-row Undo.
-- **Not moved yet:** "Roll each closed EMI into the next loan" and the plan cards simulate from the EMIs left, so their date does not include a skip. V3.16c replaces them.
+- **The plan reads skips (V3.16c):** `computeLoanPlan` pays no EMI in a loan's skipped month, so Get loan-free sooner moves out with it.
+
+## Get loan-free sooner (V3.16c, 9 Dec 2026; changes 17 and 66)
+
+- **One block, one order.** "Your plan" and its Smallest first / Costliest first cards are gone. The plan always pays least left first (the providers pin `LoanPlanStrategy.smallestFirst`). `canUseCostliestFirstPlan` and the Costliest first maths stay; the loan-closed celebration still reads a saved strategy pick, which nothing can set now.
+- **The headline** is the no-extra roll date and "N months sooner" than paying each loan alone. A chip does not change it. The live date goes in the line under the chips ("+₹2K a month: loan-free Jan ’28, 2 more months sooner."), as in the prototype, so the date is said once. When the extra does not move the date: "+₹5K a month: the last EMI still lands in Mar ’28."
+- **Which loan:** the running loan with least left. Its months before and after are its close months in the rolled plan without and with the extra (`LoanPlanExtraTarget`).
+- **One loan** (nothing rolls): "Pay a little more each month and it ends sooner." in place of the date (the prototype's words, NO-FRAME), and no which-loan line. **No running loans in the view:** the block is not shown.
