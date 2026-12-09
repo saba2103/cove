@@ -37,6 +37,10 @@ class V3AgendaBody extends StatelessWidget {
   final String? partnerName;
   final ValueChanged<V3AgendaPlan> onPlan;
 
+  /// A week ahead or gone (692:41660): the time sits inside the card, before
+  /// the faces, with no time column.
+  final bool timeInCard;
+
   const V3AgendaBody({
     super.key,
     required this.day,
@@ -45,6 +49,7 @@ class V3AgendaBody extends StatelessWidget {
     required this.partner,
     required this.partnerName,
     required this.onPlan,
+    this.timeInCard = false,
   });
 
   @override
@@ -71,6 +76,7 @@ class V3AgendaBody extends StatelessWidget {
           people: _people(p.owner),
           semantics: _planSemantics(p),
           onTap: () => onPlan(p),
+          timeInCard: timeInCard,
         ),
       for (final l in day.lines)
         _AgendaMarkRow(
@@ -208,6 +214,7 @@ class _AgendaPlanRow extends StatelessWidget {
   final List<V3AvatarPerson>? people;
   final String semantics;
   final VoidCallback onTap;
+  final bool timeInCard;
 
   const _AgendaPlanRow({
     super.key,
@@ -215,6 +222,7 @@ class _AgendaPlanRow extends StatelessWidget {
     required this.people,
     required this.semantics,
     required this.onTap,
+    this.timeInCard = false,
   });
 
   @override
@@ -271,6 +279,10 @@ class _AgendaPlanRow extends StatelessWidget {
               ],
             ),
           ),
+          if (timeInCard && plan.startMinute != null) ...[
+            const SizedBox(width: V3Space.sm),
+            time,
+          ],
           if (people != null) ...[
             const SizedBox(width: V3Space.sm),
             V3AvatarStack(people: people!, size: V3AvatarSize.s20),
@@ -286,7 +298,9 @@ class _AgendaPlanRow extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: _stacked(context)
+        child: timeInCard
+            ? card
+            : _stacked(context)
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -315,4 +329,51 @@ class _AgendaPlanRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The white card of a day or a week that is not now: FREE TOGETHER, HOW
+/// IT WENT (entry 54; the Day page and the Week page).
+class V3AgendaCard extends StatelessWidget {
+  final String label;
+  final Color labelColor;
+  final String sentence;
+  final List<Widget> children;
+
+  const V3AgendaCard({
+    super.key,
+    required this.label,
+    required this.labelColor,
+    required this.sentence,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: V3Space.md),
+    child: Semantics(
+      container: true,
+      label: sentence,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(V3Space.md),
+        decoration: CoveShape.decoration(
+          V3Radius.card,
+          color: V3Colors.paper,
+          smoothing: V3Radius.smoothing,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: V3Text.widgetCaps.copyWith(color: labelColor),
+            ),
+            const SizedBox(height: V3Space.xs),
+            ...children,
+          ],
+        ),
+      ),
+    ),
+  );
 }

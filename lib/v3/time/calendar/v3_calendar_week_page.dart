@@ -23,7 +23,10 @@ import 'calendar_range_data.dart';
 const double kCalendarSwipeVelocity = 300;
 
 /// The Calendar Week page (`V3.7e`; Figma 486:26934, 486:29282): free time
-/// left in the week, its seven bars and each day as a row.
+/// left in the week, its seven bars and each day as a row. A week ahead
+/// shows its free evenings and a week gone how it went, each with one row
+/// per day (`V3.17d`, entries 54 and 76; 692:41660, 692:41749). ‹ › on the
+/// label row step one week.
 class V3CalendarWeekPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_calendar_week');
   static const ValueKey<String> freeKey = ValueKey<String>(
@@ -42,6 +45,21 @@ class V3CalendarWeekPage extends ConsumerStatefulWidget {
       ValueKey<String>('v3_calendar_week_day_${isoDate(d)}');
   static ValueKey<String> dateKey(DateTime d) =>
       ValueKey<String>('v3_calendar_week_date_${isoDate(d)}');
+  static const ValueKey<String> labelRowKey = ValueKey<String>(
+    'v3_calendar_week_label_row',
+  );
+  static const ValueKey<String> prevKey = ValueKey<String>(
+    'v3_calendar_week_prev',
+  );
+  static const ValueKey<String> nextKey = ValueKey<String>(
+    'v3_calendar_week_next',
+  );
+  static const ValueKey<String> eveningsKey = ValueKey<String>(
+    'v3_calendar_week_evenings',
+  );
+  static const ValueKey<String> wentKey = ValueKey<String>(
+    'v3_calendar_week_went',
+  );
 
   /// Any day of the week shown (civil date); null is today.
   final DateTime? initialDay;
@@ -114,7 +132,9 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
       1,
       V3PageHeader(
         title: weekTitle(monday, today),
-        subtitle: dayRangeLabel(monday, addDays(monday, 6)),
+        subtitle: weekStartOf(today) == monday
+            ? dayRangeLabel(monday, addDays(monday, 6))
+            : weekRangeLabel(monday, addDays(monday, 6)),
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
     );
@@ -166,7 +186,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
                   ),
                 ),
               ],
-              data: (data) => _content(context, data),
+              data: (data) => _content(context, data, day),
             ),
           ],
         ),
@@ -174,13 +194,76 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
     );
   }
 
-  List<Widget> _content(BuildContext context, V3CalendarWeekData data) {
+  List<Widget> _content(
+    BuildContext context,
+    V3CalendarWeekData data,
+    DateTime day,
+  ) {
     final header = ref.watch(v3HomeHeaderProvider);
     final people = ref.watch(v3TimePeopleProvider);
+    V3AgendaBody bodyOf(V3AgendaDay d, {bool timeInCard = false}) =>
+        V3AgendaBody(
+          timeInCard: timeInCard,
+          day: d,
+          who: data.who,
+          viewer: header.viewer,
+          partner: header.partner,
+          partnerName: people.partnerName,
+          onPlan: (p) => _openPlan(p, d.day),
+        );
+    final labelRow = _sorted(
+      2,
+      Padding(
+        padding: const EdgeInsets.only(top: V3Space.md),
+        child: _WeekLabelRow(
+          key: V3CalendarWeekPage.labelRowKey,
+          label: data.label,
+          range: data.labelRange,
+          onPrev: () => _moveWeek(day, -1),
+          onNext: () => _moveWeek(day, 1),
+        ),
+      ),
+    );
+    if (!data.isThisWeek) {
+      final went = data.went;
+      return [
+        labelRow,
+        if (data.isPastWeek && !went.isEmpty)
+          _sorted(
+            2.5,
+            _WeekWentCard(key: V3CalendarWeekPage.wentKey, went: went),
+          )
+        else if (!data.isPastWeek)
+          _sorted(
+            2.5,
+            _WeekEveningsCard(key: V3CalendarWeekPage.eveningsKey, data: data),
+          ),
+        _sorted(
+          3,
+          Padding(
+            key: V3CalendarWeekPage.daysKey,
+            padding: const EdgeInsets.only(top: V3Space.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < data.days.length; i++)
+                  _otherWeekRow(
+                    data.days[i],
+                    last: i == data.days.length - 1,
+                    past: data.isPastWeek,
+                    bodyOf: bodyOf,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
     final readout = data.readout(calendarAmount);
     return [
-      if (data.freeLabel != null)
-        _sorted(2, _WeekFree(key: V3CalendarWeekPage.freeKey, data: data)),
+      labelRow,
+      _sorted(2.5, _WeekFree(key: V3CalendarWeekPage.freeKey, data: data)),
       _sorted(
         3,
         Padding(
@@ -205,17 +288,11 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
                 _WeekDayRow(
                   key: V3CalendarWeekPage.dayRowKey(data.days[i].day),
                   day: data.days[i],
+                  semantics: data.days[i].semantics,
                   last: i == data.days.length - 1,
                   onOpenDay: () =>
                       _openView(V3CalendarView.day, data.days[i].day),
-                  body: V3AgendaBody(
-                    day: data.days[i],
-                    who: data.who,
-                    viewer: header.viewer,
-                    partner: header.partner,
-                    partnerName: people.partnerName,
-                    onPlan: (p) => _openPlan(p, data.days[i].day),
-                  ),
+                  body: bodyOf(data.days[i]),
                 ),
             ],
           ),
@@ -223,6 +300,250 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
       ),
     ];
   }
+
+  /// A day of a week ahead or gone (692:41660, 692:41749): its plans, or
+  /// "Free" / "Nothing planned". The small lines of this week are not shown.
+  Widget _otherWeekRow(
+    V3AgendaDay d, {
+    required bool last,
+    required bool past,
+    required V3AgendaBody Function(V3AgendaDay, {bool timeInCard}) bodyOf,
+  }) {
+    final shown = V3AgendaDay(
+      day: d.day,
+      isToday: d.isToday,
+      isPast: d.isPast,
+      gifts: d.gifts,
+      plans: d.plans,
+      lines: const <V3AgendaLine>[],
+      freeMinutes: d.freeMinutes,
+      due: d.due,
+    );
+    final empty = d.plans.isEmpty && d.gifts.isEmpty;
+    final word = past ? 'Nothing planned' : 'Free';
+    return _WeekDayRow(
+      key: V3CalendarWeekPage.dayRowKey(d.day),
+      day: d,
+      compact: true,
+      semantics: empty ? '${shown.semantics} $word.' : shown.semantics,
+      last: last,
+      onOpenDay: () => _openView(V3CalendarView.day, d.day),
+      body: empty
+          // The row already says it.
+          ? ExcludeSemantics(
+              child: Text(
+                word,
+                style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              ),
+            )
+          : bodyOf(shown, timeInCard: true),
+    );
+  }
+}
+
+// =============================================================================
+// The label row and its arrows (entry 76)
+// =============================================================================
+
+/// `REST OF THE WEEK · 21 TO 25 OCT ‹ ›` (692:34031, 692:41680, 692:41769):
+/// the words and dates wrap; the arrows stay at the end of the row.
+class _WeekLabelRow extends StatelessWidget {
+  final String label;
+  final String range;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+
+  const _WeekLabelRow({
+    super.key,
+    required this.label,
+    required this.range,
+    required this.onPrev,
+    required this.onNext,
+  });
+
+  /// One arrow: a 16 glyph in a 44 square, the glyph moved [shift] off
+  /// centre so the pair sits 16 apart.
+  Widget _arrow(
+    Key key,
+    V3IconKey icon,
+    String label,
+    VoidCallback onTap,
+    double shift,
+  ) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: GestureDetector(
+      key: key,
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: V3Size.minTapTarget,
+        child: Transform.translate(
+          offset: Offset(shift, 0),
+          child: Center(
+            child: V3Icons.of(
+              icon,
+              size: V3Size.chevron,
+              color: V3Colors.ink,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    // Glyph centres 32 apart (16 glyph, 16 gap) in two 44 targets.
+    const shift = (V3Size.minTapTarget - 2 * V3Size.chevron) / 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(height: V3Size.hairline, color: V3Colors.ink),
+        Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: V3Space.sm,
+                  runSpacing: V3Space.xs,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        label.toUpperCase(),
+                        style: V3Text.widgetCaps.copyWith(
+                          color: V3Colors.graphite,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      range,
+                      style: V3Text.monoCaps.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: V3Colors.graphite,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _arrow(
+              V3CalendarWeekPage.prevKey,
+              V3IconKey.chevronLeft,
+              'Last week',
+              onPrev,
+              shift,
+            ),
+            _arrow(
+              V3CalendarWeekPage.nextKey,
+              V3IconKey.chevronRight,
+              'Next week',
+              onNext,
+              -shift,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// =============================================================================
+// A week ahead, a week gone (entry 54)
+// =============================================================================
+
+/// FREE TOGETHER on a week ahead (692:41692): `11 h in 4 evenings`.
+class _WeekEveningsCard extends StatelessWidget {
+  final V3CalendarWeekData data;
+
+  const _WeekEveningsCard({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final together = data.who == V3CalendarWho.together;
+    final label = together ? 'Free together' : 'Free';
+    // NO-FRAME (PROPOSED): a week ahead with no free evening (the Day page's
+    // words for a later day with no free window).
+    final title =
+        data.eveningsTitle ??
+        (together ? 'No free time together.' : 'No free time.');
+    final line = data.eveningsLine;
+    return V3AgendaCard(
+      label: label,
+      labelColor: V3Colors.goodText,
+      sentence: [
+        '$label: ${title.endsWith('.') ? title : '$title.'}',
+        ?line,
+      ].join(' '),
+      children: [
+        V3InlineMonoText(
+          text: title,
+          proseStyle: V3Text.planTitle.copyWith(
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
+            color: V3Colors.ink,
+          ),
+        ),
+        if (line != null) ...[
+          const SizedBox(height: V3Space.xs),
+          Text(
+            line,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// HOW THE WEEK WENT on a week gone (692:41749): **41** of 46 done. Never
+/// red, never a score or a percentage.
+class _WeekWentCard extends StatelessWidget {
+  final V3DayWent went;
+
+  const _WeekWentCard({super.key, required this.went});
+
+  @override
+  Widget build(BuildContext context) => V3AgendaCard(
+    label: 'How the week went',
+    labelColor: V3Colors.graphite,
+    sentence: 'How the week went: ${went.done} ${went.ofLine}. ${went.counts}',
+    children: [
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: V3Space.sm,
+        children: [
+          Text(
+            '${went.done}',
+            style: V3Text.monoStand.copyWith(
+              fontWeight: FontWeight.w500,
+              color: V3Colors.ink,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: V3Space.xs),
+            child: V3InlineMonoText(
+              text: went.ofLine,
+              proseStyle: V3Text.secondary.copyWith(color: V3Colors.ink),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: V3Space.xs),
+      V3InlineMonoText(
+        text: went.counts,
+        proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+      ),
+    ],
+  );
 }
 
 // =============================================================================
@@ -263,22 +584,11 @@ class _WeekFree extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
         data.figure.length > 4;
     return Padding(
-      padding: const EdgeInsets.only(top: V3Space.xl),
+      padding: const EdgeInsets.only(top: V3Space.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          V3Section(
-            label: data.freeLabel!, // NO-FRAME: "The week" ahead of this one.
-            uppercase: true,
-            trailing: Text(
-              data.freeRange!,
-              style: V3Text.monoCaps.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
-            ),
-          ),
           Semantics(
             container: true,
             label:
@@ -395,6 +705,10 @@ class _WeekDayRow extends StatelessWidget {
   final bool last;
   final VoidCallback onOpenDay;
   final Widget body;
+  final String semantics;
+
+  /// A week ahead or gone: the day letter over a small date (692:41660).
+  final bool compact;
 
   const _WeekDayRow({
     super.key,
@@ -402,6 +716,8 @@ class _WeekDayRow extends StatelessWidget {
     required this.last,
     required this.onOpenDay,
     required this.body,
+    required this.semantics,
+    this.compact = false,
   });
 
   @override
@@ -423,20 +739,33 @@ class _WeekDayRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '${day.day.day}',
-                style: V3Text.monoCard.copyWith(
-                  color: day.isPast ? V3Colors.midText : V3Colors.ink,
-                ),
-              ),
-              Text(
-                day.weekdayLabel,
-                style: V3Text.tinyCaps.copyWith(
-                  color: day.isToday ? V3Colors.burnt : V3Colors.graphite,
-                ),
-              ),
-            ],
+            children: compact
+                ? [
+                    Text(
+                      'MTWTFSS'[day.day.weekday - 1],
+                      style: V3Text.tinyCaps.copyWith(color: V3Colors.ink),
+                    ),
+                    Text(
+                      '${day.day.day}',
+                      style: V3Text.monoSmall.copyWith(
+                        color: V3Colors.graphite,
+                      ),
+                    ),
+                  ]
+                : [
+                    Text(
+                      '${day.day.day}',
+                      style: V3Text.monoCard.copyWith(
+                        color: day.isPast ? V3Colors.midText : V3Colors.ink,
+                      ),
+                    ),
+                    Text(
+                      day.weekdayLabel,
+                      style: V3Text.tinyCaps.copyWith(
+                        color: day.isToday ? V3Colors.burnt : V3Colors.graphite,
+                      ),
+                    ),
+                  ],
           ),
         ),
       ),
@@ -446,7 +775,7 @@ class _WeekDayRow extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       button: true,
-      label: day.semantics,
+      label: semantics,
       hint: 'Opens the day',
       onTap: onOpenDay,
       child: GestureDetector(
@@ -454,7 +783,9 @@ class _WeekDayRow extends StatelessWidget {
         excludeFromSemantics: true,
         onTap: onOpenDay,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: V3Space.md),
+          padding: EdgeInsets.symmetric(
+            vertical: compact ? V3Space.xs : V3Space.md,
+          ),
           decoration: last
               ? null
               : const BoxDecoration(
@@ -473,8 +804,13 @@ class _WeekDayRow extends StatelessWidget {
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    SizedBox(width: V3Size.iconPlate + V3Space.xs, child: date),
-                    const SizedBox(width: V3Space.gridGap),
+                    SizedBox(
+                      width: compact
+                          ? V3Size.minTapTarget
+                          : V3Size.iconPlate + V3Space.xs,
+                      child: date,
+                    ),
+                    SizedBox(width: compact ? V3Space.sm : V3Space.gridGap),
                     Expanded(child: body),
                   ],
                 ),

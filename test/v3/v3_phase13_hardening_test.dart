@@ -84,8 +84,8 @@ const Map<String, List<String>> _order = {
   'v3_big_days_long_171': ["Big days: Amma and Appa's wedding anniversary dinner, Sun 8 Nov, in 18 days."],
   'v3_delete_link_p13': ['Delete this loan'],
   'v3_waiting_card_p13': ['Waiting for Ancy. It goes on both calendars once Ancy says yes.'],
-  'v3_calendar_week_last': ['12 to 18 Oct', 'Last week', 'View, Together', 'Day', 'Week', 'Month', 'Day by day'],
-  'v3_calendar_week_next': ['26 Oct to 1 Nov', 'Next week', 'View, Together', 'Day', 'Week', 'Month', 'Day by day'],
+  'v3_calendar_week_last': ['12 Oct to 18 Oct', 'View, Together', 'Day', 'Week', 'Month', 'THE WEEK GONE', 'Last week', 'Next week'],
+  'v3_calendar_week_next': ['26 Oct to 1 Nov', 'View, Together', 'Day', 'Week', 'Month', 'THE WEEK AHEAD', 'Last week', 'Next week'],
 };
 
 Map<String, A11ySurface>? _cache;

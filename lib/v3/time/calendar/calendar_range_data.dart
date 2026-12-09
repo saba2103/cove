@@ -23,6 +23,11 @@ const int kWeekBarMaxLines = 21;
 /// From this minute today's free line says "tonight" rather than "today".
 const int kTonightFromMinute = 17 * 60;
 
+/// An evening is 5 to 10 PM (`01-spec/03-rules-and-maths.md`): the Week
+/// ahead's FREE TOGETHER card counts free time inside it (entry 54).
+const int kEveningFromMinute = 17 * 60;
+const int kEveningToMinute = 22 * 60;
+
 const List<String> _monthLong = <String>[
   'January',
   'February',
@@ -58,6 +63,14 @@ String dayRangeLabel(DateTime from, DateTime to) {
       : '${from.day} ${monthShort(from.month)}';
   return '$start to ${to.day} ${monthShort(to.month)}';
 }
+
+/// `26 Oct to 1 Nov`, `12 Oct to 18 Oct`: a week other than this one names
+/// both months (entry 76, the prototype's `calWeek` wrap).
+String weekRangeLabel(DateTime from, DateTime to) =>
+    '${from.day} ${monthShort(from.month)} to ${to.day} ${monthShort(to.month)}';
+
+/// `Mon`, `Tue`.
+String weekdayShortName(DateTime day) => weekdayLong(day).substring(0, 3);
 
 /// `This week`, `Next week`, `Last week`, `Week of 2 Nov`.
 // NO-FRAME: the titles of weeks other than this one.
@@ -205,6 +218,13 @@ class V3AgendaDay {
   /// Unpaid bills and EMIs that fall due on the day.
   final double due;
 
+  /// Free minutes between 5 and 10 PM ([kEveningFromMinute]); 0 on a past
+  /// day.
+  final int eveningFreeMinutes;
+
+  /// What was due on a past day and what got done; null on today and later.
+  final V3DayWent? went;
+
   const V3AgendaDay({
     required this.day,
     required this.isToday,
@@ -214,6 +234,8 @@ class V3AgendaDay {
     required this.lines,
     required this.freeMinutes,
     required this.due,
+    this.eveningFreeMinutes = 0,
+    this.went,
   });
 
   /// `MON`, `TODAY`.
@@ -248,7 +270,9 @@ class V3AgendaDay {
       _listEq(other.plans, plans) &&
       _listEq(other.lines, lines) &&
       other.freeMinutes == freeMinutes &&
-      other.due == due;
+      other.due == due &&
+      other.eveningFreeMinutes == eveningFreeMinutes &&
+      other.went == went;
 
   @override
   int get hashCode => Object.hash(
@@ -258,6 +282,8 @@ class V3AgendaDay {
     Object.hashAll(lines),
     freeMinutes,
     due,
+    eveningFreeMinutes,
+    went,
   );
 }
 
@@ -391,6 +417,7 @@ List<V3AgendaDay> computeAgendaDays({
     }
 
     var freeMinutes = 0;
+    var eveningFree = 0;
     if (!isPast) {
       final free = freeDayFor(
         day: d,
@@ -400,6 +427,11 @@ List<V3AgendaDay> computeAgendaDays({
         zone: zone,
       );
       freeMinutes = free.totalMinutes;
+      for (final w in free.windows) {
+        final s = math.max(w.displayStartMinutes, kEveningFromMinute);
+        final e = math.min(w.rawEndMinutes, kEveningToMinute);
+        if (e > s) eveningFree += e - s;
+      }
       if (free.windows.isNotEmpty) {
         final String text;
         if (isToday) {
@@ -421,6 +453,7 @@ List<V3AgendaDay> computeAgendaDays({
       }
     }
 
+    V3DayWent? went;
     if (!d.isAfter(today)) {
       var n = 0;
       var keptCount = 0;
@@ -430,6 +463,31 @@ List<V3AgendaDay> computeAgendaDays({
         if (isPausedOn(h, member, d, p.keeps)) continue;
         n++;
         if (p.keeps.kept(h.id, member, d)) keptCount++;
+      }
+      if (isPast) {
+        // The Day page's HOW IT WENT rule (V3.17c): a plan on a day gone by
+        // happened; a routine is done when it was ticked.
+        final planIds = {
+          for (final pl in plans)
+            if (!pl.isBigDay) pl.planId,
+        };
+        final dayKey = isoDate(d);
+        final ticked = {
+          for (final t in inputs.sources.ticks)
+            if (t.date == dayKey) t.routineEventId,
+        };
+        final routineIds = [
+          for (final o in occurrences)
+            if (o.isRoutine && o.day == d) o.sourceId,
+        ];
+        went = V3DayWent(
+          plans: planIds.length,
+          plansDone: planIds.length,
+          habits: n,
+          habitsDone: keptCount,
+          routines: routineIds.length,
+          routinesDone: routineIds.where(ticked.contains).length,
+        );
       }
       final spent = spentByDay[d] ?? 0;
       final parts = <String>[
@@ -462,6 +520,8 @@ List<V3AgendaDay> computeAgendaDays({
         lines: lines,
         freeMinutes: freeMinutes,
         due: due,
+        eveningFreeMinutes: eveningFree,
+        went: went,
       ),
     );
   }
@@ -541,13 +601,81 @@ class V3CalendarWeekData {
   /// null for a week that is over.
   DateTime? get freeFrom => isPastWeek ? null : (isThisWeek ? today : monday);
 
-  /// `Rest of the week`, `The week`, or null.
-  String? get freeLabel =>
-      freeFrom == null ? null : (isThisWeek ? 'Rest of the week' : 'The week');
+  /// The label row (entry 76): `Rest of the week`, `The week ahead`, `The
+  /// week gone`. Weeks further away share the words of next and last week.
+  String get label => isThisWeek
+      ? 'Rest of the week'
+      : (isPastWeek ? 'The week gone' : 'The week ahead');
 
-  /// `21 TO 25 OCT`.
-  String? get freeRange =>
-      freeFrom == null ? null : dayRangeLabel(freeFrom!, sunday).toUpperCase();
+  /// `21 TO 25 OCT` this week (from today), `26 OCT TO 1 NOV` another week.
+  String get labelRange =>
+      (isThisWeek
+              ? dayRangeLabel(today, sunday)
+              : weekRangeLabel(monday, sunday))
+          .toUpperCase();
+
+  /// The page's sub-line: `19 to 25 Oct` this week, `26 Oct to 1 Nov`
+  /// another week (692:41660, 692:41749).
+  String get subtitle => isThisWeek ? range : weekRangeLabel(monday, sunday);
+
+  // --- A week ahead: FREE TOGETHER (entry 54, 692:41692) --------------------
+
+  /// Free minutes in the week's evenings (5 to 10 PM).
+  int get eveningMinutes =>
+      days.fold<int>(0, (s, d) => s + d.eveningFreeMinutes);
+
+  /// Days with at least [kFreeTogetherMinMinutes] free in the evening.
+  List<DateTime> get freeEvenings => [
+    for (final d in days)
+      if (d.eveningFreeMinutes >= kFreeTogetherMinMinutes) d.day,
+  ];
+
+  /// `11 h in 4 evenings`; null with no free evening.
+  String? get eveningsTitle {
+    final n = freeEvenings.length;
+    if (n == 0) return null;
+    final h = eveningMinutes ~/ 60;
+    final figure = h == 0 ? '$eveningMinutes min' : '$h h';
+    return '$figure in $n ${n == 1 ? 'evening' : 'evenings'}';
+  }
+
+  /// `Tue, Wed, Thu and Sat evenings are open for both of you.`
+  String? get eveningsLine {
+    final names = [for (final d in freeEvenings) weekdayShortName(d)];
+    if (names.isEmpty) return null;
+    final list = joinWithAnd(names);
+    final verb = names.length == 1 ? 'evening is' : 'evenings are';
+    // NO-FRAME (PROPOSED): one person's view drops "for both of you".
+    return who == V3CalendarWho.together
+        ? '$list $verb open for both of you.'
+        : '$list $verb open.';
+  }
+
+  // --- A week gone: HOW THE WEEK WENT (entry 54, 692:41749) -----------------
+
+  /// Plans, habits and routines due in the week and done, summed by day.
+  V3DayWent get went {
+    var plans = 0, plansDone = 0, habits = 0, habitsDone = 0;
+    var routines = 0, routinesDone = 0;
+    for (final d in days) {
+      final w = d.went;
+      if (w == null) continue;
+      plans += w.plans;
+      plansDone += w.plansDone;
+      habits += w.habits;
+      habitsDone += w.habitsDone;
+      routines += w.routines;
+      routinesDone += w.routinesDone;
+    }
+    return V3DayWent(
+      plans: plans,
+      plansDone: plansDone,
+      habits: habits,
+      habitsDone: habitsDone,
+      routines: routines,
+      routinesDone: routinesDone,
+    );
+  }
 
   int get freeMinutes => days.fold<int>(0, (s, d) => s + d.freeMinutes);
 

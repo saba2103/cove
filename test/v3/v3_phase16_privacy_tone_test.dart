@@ -509,4 +509,13 @@ const _wording = <String>{
   'Nothing planned for both of you yet. Add a plan to keep it.',
   'No free time together.',
   'No free time.',
+  // V3.17d: the week ahead and the week gone (change log 54 and 76,
+  // 692:41660, 692:41749); PROPOSED / NO-FRAME words flagged in the V3.17d
+  // report.
+  'How the week went',
+  'How the week went:',
+  'The week ahead',
+  'The week gone',
+  'evenings are',
+  'open for both of you.',
 };

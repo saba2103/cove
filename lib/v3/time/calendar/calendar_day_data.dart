@@ -606,17 +606,21 @@ class V3DayWent {
   /// `of 7 done`.
   String get ofLine => 'of $total done';
 
-  /// `Habits 3 of 4 · routines 3 of 3. Gym was the one that slipped.`
-  String get line {
+  /// `Plans 3 of 3 · habits 23 of 28 · routines 15 of 15.` (the week gone,
+  /// 692:41749); empty with nothing due.
+  String get counts {
     final parts = <String>[
       if (plans > 0) 'plans $plansDone of $plans',
       if (habits > 0) 'habits $habitsDone of $habits',
       if (routines > 0) 'routines $routinesDone of $routines',
     ];
-    final counts = parts.join(' · ');
-    final head = counts.isEmpty
-        ? ''
-        : '${counts[0].toUpperCase()}${counts.substring(1)}. ';
+    final c = parts.join(' · ');
+    return c.isEmpty ? '' : '${c[0].toUpperCase()}${c.substring(1)}.';
+  }
+
+  /// `Habits 3 of 4 · routines 3 of 3. Gym was the one that slipped.`
+  String get line {
+    final head = counts.isEmpty ? '' : '$counts ';
     final String tail;
     if (slipped.isEmpty) {
       // NO-FRAME (PROPOSED): nothing slipped.

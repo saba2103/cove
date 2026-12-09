@@ -143,8 +143,8 @@ void main() {
       final w = _week();
       expect(w.title, 'This week');
       expect(w.range, '19 to 25 Oct');
-      expect(w.freeLabel, 'Rest of the week');
-      expect(w.freeRange, '21 TO 25 OCT');
+      expect(w.label, 'Rest of the week');
+      expect(w.labelRange, '21 TO 25 OCT');
       expect(w.days.map((d) => d.day.day), [19, 20, 21, 22, 23, 24, 25]);
       expect(w.days[2].isToday, isTrue);
       expect(w.days[2].weekdayLabel, 'TODAY');
@@ -225,13 +225,14 @@ void main() {
       expect(w.monday, DateTime.utc(2026, 9, 28));
       expect(w.range, '28 Sep to 4 Oct');
       expect(w.title, 'Week of 28 Sep');
-      expect(w.freeLabel, isNull, reason: 'a week that is over');
+      expect(w.label, 'The week gone');
+      expect(w.freeFrom, isNull, reason: 'a week that is over');
       expect(
         dayRangeLabel(DateTime.utc(2026, 12, 28), DateTime.utc(2027, 1, 3)),
         '28 Dec to 3 Jan',
       );
       expect(_week(day: DateTime.utc(2026, 10, 27)).title, 'Next week');
-      expect(_week(day: DateTime.utc(2026, 10, 27)).freeLabel, 'The week');
+      expect(_week(day: DateTime.utc(2026, 10, 27)).label, 'The week ahead');
       expect(_week(day: DateTime.utc(2026, 10, 14)).title, 'Last week');
     });
 

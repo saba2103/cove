@@ -32,6 +32,7 @@ import '../habits/v3_habit_sticks_page.dart';
 import '../habits/v3_habit_view.dart';
 import '../habits/v3_habits_page.dart';
 import '../routines/v3_routine_form.dart';
+import 'calendar_agenda.dart' show V3AgendaCard;
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
 import 'calendar_providers.dart';
@@ -1241,51 +1242,6 @@ class _FreeSection extends StatelessWidget {
 // A later day, a past day (entry 54, 692:41579, 692:41642)
 // =============================================================================
 
-/// The white card under the week strip on a day that is not today.
-class _DayCard extends StatelessWidget {
-  final String label;
-  final Color labelColor;
-  final String sentence;
-  final List<Widget> children;
-
-  const _DayCard({
-    required this.label,
-    required this.labelColor,
-    required this.sentence,
-    required this.children,
-  });
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: V3Space.md),
-    child: Semantics(
-      container: true,
-      label: sentence,
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.all(V3Space.md),
-        decoration: CoveShape.decoration(
-          V3Radius.card,
-          color: V3Colors.paper,
-          smoothing: V3Radius.smoothing,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label.toUpperCase(),
-              style: V3Text.widgetCaps.copyWith(color: labelColor),
-            ),
-            const SizedBox(height: V3Space.xs),
-            ...children,
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// FREE TOGETHER on a later day: the longest free window (692:41579).
 class _LaterDayCard extends StatelessWidget {
   final V3CalendarDayData data;
@@ -1310,7 +1266,7 @@ class _LaterDayCard extends StatelessWidget {
         ? title
         : '${formatClockRange(w.displayStartMinutes, w.rawEndMinutes)}, '
               '${formatDuration(w.rawEndMinutes - w.displayStartMinutes)}.';
-    return _DayCard(
+    return V3AgendaCard(
       label: label,
       labelColor: V3Colors.goodText,
       sentence: ['$label: $spoken', ?meta, ?free.otherLine].join(' '),
@@ -1349,7 +1305,7 @@ class _HowItWentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secondary = V3Text.secondary.copyWith(color: V3Colors.graphite);
-    return _DayCard(
+    return V3AgendaCard(
       label: 'How it went',
       labelColor: V3Colors.graphite,
       sentence: went.sentence,

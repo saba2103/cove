@@ -35,6 +35,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `calendar_day_data.dart`: `V3DayWent` (counts, `line`, `sentence`), `V3CalendarDayData.went` and `isLater`, `V3CalendarFree.longest`, `laterLine` and `sharedPlanOnDay`, `formatHoursSpaced`. `V3CalendarTimeline.greyPlans`.
     - `v3_calendar_day_page.dart`: `_LaterDayCard`, `_HowItWentCard` on a shared `_DayCard`; `_FreeSection` now shows on today only.
     - Tests: `test/v3/time/v3_day_later_past_test.dart` (all done, one, two and three slipped, nothing due, the three views, a later day with and without a shared plan, no Now line off today, today unchanged, moving days, 200 percent on 320 x 568) with `day_went_harness.dart`. Goldens: `v3_day_later_together`, `v3_day_past_together`, `v3_day_past_ancy` at 393 and 320.
+- **Phase 17 (`V3.17d`): the Week view's arrows, next week and last week (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **‹ › on the week's label row** (change 76), after the dates: **REST OF THE WEEK · 21 TO 25 OCT**, **THE WEEK AHEAD · 26 OCT TO 1 NOV**, **THE WEEK GONE · 12 OCT TO 18 OCT**. They step one week either way (as the swipe does); from next week ‹ comes back to this week. Each is a 44 square, read as "Last week" / "Next week". The header has no week links.
+    - **A week ahead:** a **FREE TOGETHER** card ("FREE" in one person's view), "25 h in 6 evenings" and the evenings by name, then one row per day: its plans with the time in the card, or "Free".
+    - **A week gone:** a **HOW THE WEEK WENT** card, the done figure "of n done" and "Plans · habits · routines" counts, then one row per day: its plans in grey, or "Nothing planned". Never red, never a percentage.
+    - This week keeps its figure, bars and Day by day.
+  - *Under the Hood*:
+    - `calendar_range_data.dart`: `V3AgendaDay.eveningFreeMinutes` (free windows clipped to 5 to 10 PM, `kEveningFromMinute` / `kEveningToMinute`) and `V3AgendaDay.went` (a past day's `V3DayWent`, the Day page's rule); `V3CalendarWeekData.label`, `labelRange`, `subtitle`, `eveningsTitle`, `eveningsLine`, `freeEvenings` and `went`; `weekRangeLabel`, `weekdayShortName`. `freeLabel` / `freeRange` are gone. `V3DayWent.counts`.
+    - `v3_calendar_week_page.dart`: `_WeekLabelRow` (label and dates wrap, arrows stay at the end), `_WeekEveningsCard`, `_WeekWentCard`, compact day rows. `V3AgendaCard` (was the Day page's `_DayCard`) and `V3AgendaBody.timeInCard` move to `calendar_agenda.dart`.
+    - Tests: `test/v3/time/v3_week_arrows_test.dart` (labels, month and year ends, back from next week, next and last week figures for Together, Saba and Ancy, the empty week ahead, arrow labels and taps, 200 percent on 320 x 568 for each week) with `week_arrows_harness.dart`. Goldens: `v3_week_arrows_{this,next,last}` at 393 and 320; the changed week goldens re-recorded.
 
 ## [3.1.0-alpha.7] — 2026-12-09
 
