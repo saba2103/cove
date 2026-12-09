@@ -563,4 +563,8 @@ const _wording = <String>{
   'you can\u2019t today',
   'from now on?',
   'tonight?',
+  // V3.17i: empty lines on Time (change log 54, frames 692:42666, 692:42698, 692:42723).
+  'An empty week',
+  'None yet',
+  'Start with one small thing you want to do every day.',
 };

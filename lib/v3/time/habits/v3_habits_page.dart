@@ -33,6 +33,7 @@ import 'habit_reminders.dart';
 import 'habit_sticks.dart';
 import 'v3_habit_form.dart';
 import 'v3_habit_sticks_page.dart';
+import '../time_empty.dart';
 
 /// The "End of day" row ("How was today? Three good things") opens Mood
 /// (`V3.8e` item 9; hidden by `V3.7k` until Mood shipped).
@@ -334,7 +335,10 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         onEndOfDay: () => unawaited(V3MoodPage.push(context)),
       );
     } else if (data.isEmpty) {
-      content = _Empty(onAdd: () => unawaited(openAddHabit(context)));
+      // Ancy's view is read only (change 36): the lines, no Add.
+      content = _Empty(
+        onAdd: viewingPartner ? null : () => unawaited(openAddHabit(context)),
+      );
     } else {
       final rows = {for (final h in sources.value!.habits) h.id: h};
       content = _body(
@@ -1129,32 +1133,23 @@ class _DayOne extends StatelessWidget {
   );
 }
 
-/// The person shown has no habits while the other one does.
-// NO-FRAME: one person's empty Habits list (the old day one line).
+/// The person shown has no habits while the other one does (692:42723;
+/// `V3.17i`).
 class _Empty extends StatelessWidget {
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   const _Empty({required this.onAdd});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Padding(
     key: V3HabitsPage.emptyKey,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(height: V3Size.hairline, color: V3Colors.ink),
-      const SizedBox(height: V3Space.lg),
-      Text(
-        'Start one. Cove counts the streak, and one miss is fine.',
-        style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-      ),
-      const SizedBox(height: V3Space.lg),
-      V3Button.primary(
-        key: V3HabitsPage.emptyAddKey,
-        label: 'Start a habit',
-        expand: true,
-        onPressed: onAdd,
-      ),
-    ],
+    padding: const EdgeInsets.only(top: V3Space.sm),
+    child: V3TimeEmpty(
+      title: 'No habits yet',
+      line: 'Start with one small thing you want to do every day.',
+      actionLabel: 'Add a habit',
+      actionKey: V3HabitsPage.emptyAddKey,
+      onAction: onAdd,
+    ),
   );
 }
 

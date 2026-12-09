@@ -370,7 +370,14 @@ void main() {
         bills: const [],
       );
       expect(find.text('Day by day'), findsOneWidget);
-      expect(_text('plans'), findsNothing);
+      // V3.17i: the empty week's lines, routines and habits still by day.
+      expect(find.text('An empty week'), findsOneWidget);
+      expect(
+        find.text(
+          'No plans yet for either of you. Routines and habits still show on each day.',
+        ),
+        findsOneWidget,
+      );
       expect(_text('Both free all day'), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     });
@@ -522,9 +529,18 @@ void main() {
         sources: AsyncValue.data(V3TimeFixture.dayOne().toSources()),
         bills: const [],
       );
-      expect(find.text('Nothing planned in October.'), findsOneWidget);
+      // V3.17i (692:42682): the month's name, the line, Add a plan.
+      expect(find.text('No plans in October yet'), findsOneWidget);
+      expect(
+        find.text(
+          "Birthdays and bills show up here on their own once they're in.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(V3CalendarMonthPage.emptyAddKey), findsOneWidget);
       expect(find.byKey(V3CalendarMonthPage.legendKey), findsNothing);
-      expect(find.text('No plans. A good day to keep free.'), findsOneWidget);
+      // Said once: the selected day does not repeat it.
+      expect(find.text('No plans. A good day to keep free.'), findsNothing);
     });
 
     testWidgets('Open the day and a plan', (tester) async {

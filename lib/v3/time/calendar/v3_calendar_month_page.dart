@@ -5,7 +5,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shape/cove_shape.dart';
-import '../../add/v3_inline_mono_text.dart';
+import '../../add/v3_add.dart';
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
@@ -19,6 +19,8 @@ import 'calendar_header.dart';
 import 'calendar_providers.dart';
 import 'calendar_range_data.dart';
 import 'v3_calendar_week_page.dart' show kCalendarSwipeVelocity;
+import '../../view/v3_view.dart' show V3View;
+import '../time_empty.dart';
 
 /// The Calendar Month page (`V3.7e`; Figma 486:27237, 486:29576): the grid
 /// with its dots and, under it, the selected day.
@@ -29,6 +31,9 @@ class V3CalendarMonthPage extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> legendKey = ValueKey<String>(
     'v3_calendar_month_legend',
+  );
+  static const ValueKey<String> emptyAddKey = ValueKey<String>(
+    'v3_calendar_month_empty_add',
   );
   static const ValueKey<String> emptyKey = ValueKey<String>(
     'v3_calendar_month_empty',
@@ -115,16 +120,28 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
     final today = ref.watch(v3CalendarTodayProvider);
     final day = _day ?? today;
     final first = DateTime.utc(day.year, day.month);
-    final hasPartner = ref.watch(v3TimePeopleProvider).partnerId != null;
+    final people = ref.watch(v3TimePeopleProvider);
+    final hasPartner = people.partnerId != null;
+    final partnerName = people.partnerName ?? 'Partner';
     final month = ref.watch(v3CalendarMonthDataProvider(first));
     final selected = ref.watch(v3CalendarAgendaDayProvider(day));
+    final plansFailed = ref.watch(v3PartnerPlansFailedProvider);
+    final retry = ref.watch(v3PartnerPlansRetryProvider);
+    final monthEmpty = month.value?.isEmpty ?? false;
+    // 692:41989: "Ancy's month · 8 plans" in the partner's view.
+    final lead =
+        hasPartner && ref.watch(v3CalendarWhoProvider) == V3View.partner
+        ? partnerViewSub(partnerName, 'month')
+        : null;
 
     final header = _sorted(
       1,
       V3PageHeader(
         title: monthLong(day.month),
         fitTitle: true,
-        subtitle: month.value?.subtitle ?? '${day.year}',
+        subtitle: lead == null
+            ? (month.value?.subtitle ?? '${day.year}')
+            : (month.value?.subtitleLed(lead) ?? lead),
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
     );
@@ -132,6 +149,7 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
     return V3Scaffold(
       key: V3CalendarMonthPage.pageKey,
       controller: widget.scrollController,
+      onRefresh: plansFailed ? retry : null,
       hasBottomNav: widget.hasBottomNav,
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.pickerGap,
@@ -152,6 +170,11 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
               onTap: (v) => _openView(v, day),
             ),
           ),
+          if (plansFailed)
+            _sorted(
+              1.8,
+              V3PartnerPlansErrorCard(partnerName: partnerName, onRetry: retry),
+            ),
           if (month.value case final V3CalendarMonthData m) ...[
             _sorted(
               2,
@@ -173,11 +196,33 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
             _sorted(
               2.5,
               _Legend(
-                empty: m.isEmpty ? 'Nothing planned in ${m.title}.' : null,
+                empty: m.isEmpty,
                 onPrev: () => _select(addMonthsKeepingDay(day, -1)),
                 onNext: () => _select(addMonthsKeepingDay(day, 1)),
               ),
             ),
+            // An empty month (692:42682; `V3.17i`).
+            if (m.isEmpty)
+              _sorted(
+                2.6,
+                Padding(
+                  padding: const EdgeInsets.only(top: V3Space.md),
+                  child: V3TimeEmpty(
+                    key: V3CalendarMonthPage.emptyKey,
+                    title: emptyMonthTitle(m.title),
+                    line: kEmptyMonthLine,
+                    actionLabel: 'Add a plan',
+                    actionKey: V3CalendarMonthPage.emptyAddKey,
+                    onAction: () => unawaited(
+                      V3AddFlow.show(
+                        context,
+                        anchor: day,
+                        initialType: V3AddType.plan,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ] else
             const SizedBox(height: V3Size.rowHeight),
           if (selected.value case final V3AgendaDay a)
@@ -186,6 +231,7 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
               _SelectedDay(
                 key: V3CalendarMonthPage.selectedKey,
                 day: a,
+                monthEmpty: monthEmpty,
                 body: V3AgendaBody(
                   day: a,
                   who: ref.watch(v3CalendarWhoProvider),
@@ -355,10 +401,10 @@ class _MonthCell extends StatelessWidget {
   }
 }
 
-/// "Plans, Over, Big day, Due" with the month arrows on the right, or the
-/// one line for a month with nothing in it.
+/// "Plans, Over, Big day, Due" with the month arrows on the right; a month
+/// with nothing in it keeps only the arrows (its words sit under them).
 class _Legend extends StatelessWidget {
-  final String? empty;
+  final bool empty;
   final VoidCallback onPrev;
   final VoidCallback onNext;
 
@@ -409,13 +455,8 @@ class _Legend extends StatelessWidget {
             ),
           ),
         );
-    final Widget left = empty != null
-        // NO-FRAME: a month with nothing in it.
-        ? Text(
-            empty!,
-            key: V3CalendarMonthPage.emptyKey,
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-          )
+    final Widget left = empty
+        ? const SizedBox.shrink()
         : ExcludeSemantics(
             key: V3CalendarMonthPage.legendKey,
             child: Wrap(
@@ -480,6 +521,9 @@ class _Legend extends StatelessWidget {
 
 class _SelectedDay extends StatelessWidget {
   final V3AgendaDay day;
+
+  /// The month says it has no plans; the day does not say it again.
+  final bool monthEmpty;
   final Widget body;
   final VoidCallback onOpenDay;
 
@@ -488,6 +532,7 @@ class _SelectedDay extends StatelessWidget {
     required this.day,
     required this.body,
     required this.onOpenDay,
+    this.monthEmpty = false,
   });
 
   @override
@@ -514,7 +559,7 @@ class _SelectedDay extends StatelessWidget {
                   ),
           ),
           const SizedBox(height: V3Space.cardPadding),
-          if (n == 0 && day.gifts.isEmpty) ...[
+          if (n == 0 && day.gifts.isEmpty && !monthEmpty) ...[
             // Prototype calMonth: a day with no plans.
             Text(
               'No plans. A good day to keep free.',

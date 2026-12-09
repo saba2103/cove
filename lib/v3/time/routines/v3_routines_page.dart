@@ -26,6 +26,7 @@ import '../time_bought/v3_time_bought_block.dart';
 import 'routine_reminder_sync.dart';
 import 'routines_data.dart';
 import 'v3_routine_form.dart';
+import '../time_empty.dart';
 
 /// The Routines page (`V3.7i`, Figma 486:31291): jobs at home, one owner
 /// each, grouped by how often they run. The view switch (`V3.15b`) shows a
@@ -37,6 +38,12 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_routines_page');
   static const ValueKey<String> backKey = ValueKey<String>('v3_routines_back');
   static const ValueKey<String> addKey = ValueKey<String>('v3_routines_add');
+  static const ValueKey<String> viewEmptyKey = ValueKey<String>(
+    'v3_routines_view_empty',
+  );
+  static const ValueKey<String> viewEmptyAddKey = ValueKey<String>(
+    'v3_routines_view_empty_add',
+  );
   static const ValueKey<String> emptyKey = ValueKey<String>(
     'v3_routines_empty',
   );
@@ -166,6 +173,9 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
         backButtonKey: V3RoutinesPage.backKey,
         subtitle: dayOne
             ? null
+            // 692:42698: a view with none says "None yet".
+            : (data != null && !data.isEmpty && data.groups.isEmpty)
+            ? 'None yet'
             : (personSub ??
                   'Jobs at home. One owner each, from noticing to done.'),
         trailing: dayOne
@@ -207,6 +217,21 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
                 ),
               ),
             )
+          : data.groups.isEmpty
+          // This view has none while the home has some (692:42698;
+          // `V3.17i`).
+          ? Padding(
+              padding: const EdgeInsets.only(top: V3Space.sm),
+              child: V3TimeEmpty(
+                key: V3RoutinesPage.viewEmptyKey,
+                title: 'No routines yet',
+                line:
+                    "Add the jobs that come round, like the recycling or the dogs' dinner. Pick who owns each.",
+                actionLabel: 'Add a routine',
+                actionKey: V3RoutinesPage.viewEmptyAddKey,
+                onAction: () => _add(context),
+              ),
+            )
           : _body(context, data, people);
       final bought = ref.watch(v3TimeBoughtProvider);
       content = Column(
@@ -226,7 +251,7 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
                 ),
               ),
             ),
-          if (!data.isEmpty)
+          if (data.groups.isNotEmpty)
             _sorted(
               21,
               Padding(

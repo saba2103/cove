@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../add/v3_inline_mono_text.dart';
+import '../../add/v3_add.dart';
 import '../../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
@@ -18,6 +18,8 @@ import 'calendar_day_data.dart';
 import 'calendar_header.dart';
 import 'calendar_providers.dart';
 import 'calendar_range_data.dart';
+import '../../view/v3_view.dart' show V3View;
+import '../time_empty.dart';
 
 /// A fling faster than this (dp/s) moves a week or a month.
 const double kCalendarSwipeVelocity = 300;
@@ -29,6 +31,12 @@ const double kCalendarSwipeVelocity = 300;
 /// label row step one week.
 class V3CalendarWeekPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_calendar_week');
+  static const ValueKey<String> emptyKey = ValueKey<String>(
+    'v3_calendar_week_empty',
+  );
+  static const ValueKey<String> emptyAddKey = ValueKey<String>(
+    'v3_calendar_week_empty_add',
+  );
   static const ValueKey<String> freeKey = ValueKey<String>(
     'v3_calendar_week_free',
   );
@@ -125,16 +133,24 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
     final today = ref.watch(v3CalendarTodayProvider);
     final day = _day ?? today;
     final monday = weekStartOf(day);
-    final hasPartner = ref.watch(v3TimePeopleProvider).partnerId != null;
+    final people = ref.watch(v3TimePeopleProvider);
+    final hasPartner = people.partnerId != null;
     final async = ref.watch(v3CalendarWeekDataProvider(monday));
+    final plansFailed = ref.watch(v3PartnerPlansFailedProvider);
+    final retry = ref.watch(v3PartnerPlansRetryProvider);
+    final range = weekStartOf(today) == monday
+        ? dayRangeLabel(monday, addDays(monday, 6))
+        : weekRangeLabel(monday, addDays(monday, 6));
 
     final header = _sorted(
       1,
       V3PageHeader(
         title: weekTitle(monday, today),
-        subtitle: weekStartOf(today) == monday
-            ? dayRangeLabel(monday, addDays(monday, 6))
-            : weekRangeLabel(monday, addDays(monday, 6)),
+        // 692:41916: "Ancy's week · 19 to 25 Oct" in the partner's view.
+        subtitle:
+            hasPartner && ref.watch(v3CalendarWhoProvider) == V3View.partner
+            ? '${partnerViewSub(people.partnerName ?? 'Partner', 'week')} · $range'
+            : range,
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
     );
@@ -142,6 +158,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
     return V3Scaffold(
       key: V3CalendarWeekPage.pageKey,
       controller: widget.scrollController,
+      onRefresh: plansFailed ? retry : null,
       hasBottomNav: widget.hasBottomNav,
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.pickerGap,
@@ -169,6 +186,14 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
                 onTap: (v) => _openView(v, day),
               ),
             ),
+            if (plansFailed)
+              _sorted(
+                1.8,
+                V3PartnerPlansErrorCard(
+                  partnerName: people.partnerName ?? 'Partner',
+                  onRetry: retry,
+                ),
+              ),
             ...async.when(
               loading: () => [
                 const SizedBox(
@@ -211,6 +236,30 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
           partnerName: people.partnerName,
           onPlan: (p) => _openPlan(p, d.day),
         );
+    // An empty week (692:42666; `V3.17i`).
+    // A week gone keeps its rows ("Nothing planned"): "yet" is for later.
+    final empty = data.hasNoPlans && !data.isPastWeek
+        ? _sorted(
+            2.6,
+            Padding(
+              padding: const EdgeInsets.only(top: V3Space.lg),
+              child: V3TimeEmpty(
+                key: V3CalendarWeekPage.emptyKey,
+                title: 'An empty week',
+                line: emptyWeekLine(data.who, people.partnerName ?? 'Partner'),
+                actionLabel: 'Add a plan',
+                actionKey: V3CalendarWeekPage.emptyAddKey,
+                onAction: () => unawaited(
+                  V3AddFlow.show(
+                    context,
+                    anchor: data.isThisWeek ? data.today : data.monday,
+                    initialType: V3AddType.plan,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null;
     final labelRow = _sorted(
       2,
       Padding(
@@ -233,37 +282,42 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
             2.5,
             _WeekWentCard(key: V3CalendarWeekPage.wentKey, went: went),
           )
-        else if (!data.isPastWeek)
+        else if (!data.isPastWeek && empty == null)
           _sorted(
             2.5,
             _WeekEveningsCard(key: V3CalendarWeekPage.eveningsKey, data: data),
           ),
-        _sorted(
-          3,
-          Padding(
-            key: V3CalendarWeekPage.daysKey,
-            padding: const EdgeInsets.only(top: V3Space.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < data.days.length; i++)
-                  _otherWeekRow(
-                    data.days[i],
-                    last: i == data.days.length - 1,
-                    past: data.isPastWeek,
-                    bodyOf: bodyOf,
-                  ),
-              ],
+        // Another empty week: the block says it once, not seven times.
+        if (empty != null)
+          empty
+        else
+          _sorted(
+            3,
+            Padding(
+              key: V3CalendarWeekPage.daysKey,
+              padding: const EdgeInsets.only(top: V3Space.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < data.days.length; i++)
+                    _otherWeekRow(
+                      data.days[i],
+                      last: i == data.days.length - 1,
+                      past: data.isPastWeek,
+                      bodyOf: bodyOf,
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
       ];
     }
     final readout = data.readout(calendarAmount);
     return [
       labelRow,
       _sorted(2.5, _WeekFree(key: V3CalendarWeekPage.freeKey, data: data)),
+      ?empty,
       _sorted(
         3,
         Padding(

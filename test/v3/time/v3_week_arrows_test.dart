@@ -287,14 +287,18 @@ void main() {
       expect(find.text('FREE TOGETHER'), findsNothing);
     });
 
-    testWidgets('an empty week ahead: every day Free', (tester) async {
+    testWidgets('an empty week ahead: the empty week lines (V3.17i)', (
+      tester,
+    ) async {
       await _pump(
         tester,
         day: kWeekAhead,
         sources: weekSources(withPlans: false),
       );
-      expect(find.text('Free'), findsNWidgets(7));
-      expect(_text('31 h in 7 evenings'), findsOneWidget);
+      // 692:42666: the block says it once, not "Free" seven times.
+      expect(find.text('Free'), findsNothing);
+      expect(find.text('An empty week'), findsOneWidget);
+      expect(_text('31 h in 7 evenings'), findsNothing);
     });
 
     testWidgets('the arrows have labels and step the week', (tester) async {

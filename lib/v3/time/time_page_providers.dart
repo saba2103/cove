@@ -91,11 +91,19 @@ final v3TimeSourcesProvider = Provider<AsyncValue<V3TimeSources>>((ref) {
     ref.watch(activeHomeAllHabitCheckinsProvider),
     ref.watch(v3TimeRestDaysProvider),
   ];
-  for (final p in parts) {
+  // With a partner, plans that cannot be read do not stop the page: the
+  // Calendar says "Couldn't load <partner>'s plans" over what was last read
+  // (`V3.17i`, see [v3PartnerPlansFailedProvider]).
+  final plansFailed =
+      parts[0].hasError && ref.watch(activeHomeHasPartnerProvider);
+  for (var i = 0; i < parts.length; i++) {
+    final p = parts[i];
+    if (i == 0 && plansFailed) continue;
     if (p.hasError) return AsyncValue.error(p.error!, p.stackTrace!);
   }
-  if (parts.any((p) => !p.hasValue)) return const AsyncValue.loading();
-  List<T> v<T>(int i) => parts[i].value!.cast<T>();
+  if (!plansFailed && !parts[0].hasValue) return const AsyncValue.loading();
+  if (parts.skip(1).any((p) => !p.hasValue)) return const AsyncValue.loading();
+  List<T> v<T>(int i) => (parts[i].value ?? const <Object?>[]).cast<T>();
   return AsyncValue.data(
     V3TimeSources(
       plans: v<LocalCalendarEvent>(0),
@@ -110,6 +118,27 @@ final v3TimeSourcesProvider = Provider<AsyncValue<V3TimeSources>>((ref) {
     ),
   );
 });
+
+/// The partner's plans could not be read (`V3.17i`, 692:42748): the
+/// calendar's plans failed to load with a partner in the home.
+final v3PartnerPlansFailedProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(activeHomeHasPartnerProvider) &&
+      ref.watch(activeHomeCalendarEventsProvider).hasError,
+);
+
+/// Pull down to try again: re-reads the plans; done when the read answers.
+final v3PartnerPlansRetryProvider = Provider<Future<void> Function()>(
+  (ref) => () async {
+    try {
+      await ref
+          .refresh(activeHomeCalendarEventsProvider.future)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Still failing: the line stays.
+    }
+  },
+);
 
 /// You and your partner, for the owner words and the tick.
 final v3TimePeopleProvider = Provider<V3TimePeople>((ref) {

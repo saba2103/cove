@@ -756,7 +756,9 @@ void main() {
       expect(_text('Thu 22 Oct · 8 PM'), findsOneWidget);
       expect(find.byKey(V3AskCard.freeKey), findsOneWidget);
       final cardTop = tester.getTopLeft(find.byKey(V3AskCard.cardKey)).dy;
-      final allDay = tester.getTopLeft(find.text('Schedule')).dy;
+      final allDay = tester
+          .getTopLeft(find.byKey(V3CalendarDayPage.scheduleKey))
+          .dy;
       expect(cardTop < allDay, isTrue);
     });
 
@@ -1203,9 +1205,7 @@ void main() {
           ProviderScope(
             overrides: [
               ...timeSheetOverrides(sources: _sources([mine]), writer: w),
-              v3TimeAsksProvider.overrideWith(
-                (ref) => Stream.value([sent()]),
-              ),
+              v3TimeAsksProvider.overrideWith((ref) => Stream.value([sent()])),
               v3AskWriterProvider.overrideWithValue(r.writer),
             ],
             child: const MaterialApp(
@@ -1265,7 +1265,9 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('Cancel the ask: asks once, the plan goes, with Undo', (tester) async {
+    testWidgets('Cancel the ask: asks once, the plan goes, with Undo', (
+      tester,
+    ) async {
       final h = await pumpSheet(tester);
       await tester.tap(find.byKey(V3PlanSheet.cancelAskKey));
       await tester.pumpAndSettle();
@@ -1349,7 +1351,11 @@ void main() {
       expect(find.text('Move it'), findsOneWidget);
       expect(find.text('Keep Thu'), findsOneWidget);
       final cardTop = tester.getTopLeft(find.byKey(V3AskCard.cardKey)).dy;
-      expect(cardTop < tester.getTopLeft(find.text('Schedule')).dy, isTrue);
+      expect(
+        cardTop <
+            tester.getTopLeft(find.byKey(V3CalendarDayPage.scheduleKey)).dy,
+        isTrue,
+      );
     });
 
     testWidgets('Move it moves the plan and closes the ask', (tester) async {

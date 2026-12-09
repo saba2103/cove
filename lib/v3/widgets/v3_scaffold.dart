@@ -27,6 +27,9 @@ class V3Scaffold extends StatelessWidget {
   final double? topPadding;
   final Color backgroundColor;
 
+  /// Pull down to try again (`V3.17i`); null keeps the page as it was.
+  final RefreshCallback? onRefresh;
+
   const V3Scaffold({
     super.key,
     this.header,
@@ -38,6 +41,7 @@ class V3Scaffold extends StatelessWidget {
     this.headerGap = V3Space.md,
     this.topPadding,
     this.backgroundColor = V3Colors.bg,
+    this.onRefresh,
   }) : bodySlivers = null;
 
   /// Sliver-backed [CustomScrollView] variant of [V3Scaffold] so long lists
@@ -54,8 +58,9 @@ class V3Scaffold extends StatelessWidget {
     this.headerGap = V3Space.md,
     this.topPadding,
     this.backgroundColor = V3Colors.bg,
-  })  : body = null,
-        scrollable = true;
+  }) : body = null,
+       scrollable = true,
+       onRefresh = null;
 
   /// Safe-area-aware top offset: at least [V3Space.headerTop] (`64dp`) from the
   /// top of the screen, and at least `MediaQuery.paddingOf(context).top + V3Space.md`
@@ -138,6 +143,9 @@ class V3Scaffold extends StatelessWidget {
     } else if (scrollable) {
       content = SingleChildScrollView(
         controller: controller,
+        physics: onRefresh == null
+            ? null
+            : const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(
           left: V3Space.pageMargin,
           right: V3Space.pageMargin,
@@ -148,15 +156,21 @@ class V3Scaffold extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (header != null) ...[
-                header!,
-                SizedBox(height: headerGap),
-              ],
+              if (header != null) ...[header!, SizedBox(height: headerGap)],
               body!,
             ],
           ),
         ),
       );
+      if (onRefresh != null) {
+        content = RefreshIndicator(
+          color: V3Colors.ink,
+          backgroundColor: V3Colors.paper,
+          edgeOffset: topPad,
+          onRefresh: onRefresh!,
+          child: content,
+        );
+      }
     } else {
       content = Padding(
         padding: EdgeInsets.only(
@@ -169,10 +183,7 @@ class V3Scaffold extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (header != null) ...[
-                header!,
-                SizedBox(height: headerGap),
-              ],
+              if (header != null) ...[header!, SizedBox(height: headerGap)],
               Expanded(child: body!),
             ],
           ),

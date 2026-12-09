@@ -39,6 +39,7 @@ import 'calendar_header.dart';
 import 'calendar_providers.dart';
 import '../../view/v3_view.dart' show V3View;
 import 'calendar_timeline.dart';
+import '../time_empty.dart';
 import 'routines_foot.dart';
 
 /// How long a Fill the gaps add keeps its Undo.
@@ -93,6 +94,9 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> hiddenNoteKey = ValueKey<String>(
     'v3_calendar_hidden_note',
+  );
+  static const ValueKey<String> emptyAddKey = ValueKey<String>(
+    'v3_calendar_empty_add',
   );
   static const ValueKey<String> emptyKey = ValueKey<String>(
     'v3_calendar_empty',
@@ -449,15 +453,23 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   Widget _buildPage(BuildContext context) {
     final today = ref.watch(v3CalendarTodayProvider);
     final day = _day ?? today;
-    final hasPartner = ref.watch(v3TimePeopleProvider).partnerId != null;
+    final people = ref.watch(v3TimePeopleProvider);
+    final hasPartner = people.partnerId != null;
+    final partnerName = people.partnerName ?? 'Partner';
     final async = ref.watch(v3CalendarDayDataProvider(day));
+    final plansFailed = ref.watch(v3PartnerPlansFailedProvider);
+    final retry = ref.watch(v3PartnerPlansRetryProvider);
 
     final header = _sorted(
       1,
       V3PageHeader(
         title: weekdayLong(day),
         fitTitle: true,
-        subtitle: calendarDaySubtitle(day, today),
+        // 692:41837: "Ancy's day · 21 Oct" in the partner's view.
+        subtitle:
+            hasPartner && ref.watch(v3CalendarWhoProvider) == V3View.partner
+            ? '${partnerViewSub(partnerName, 'day')} · ${day.day} ${monthShort(day.month)}'
+            : calendarDaySubtitle(day, today),
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
     );
@@ -490,6 +502,11 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
             },
           ),
         ),
+        if (plansFailed)
+          _sorted(
+            2.4,
+            V3PartnerPlansErrorCard(partnerName: partnerName, onRetry: retry),
+          ),
         _sorted(
           2.5,
           V3AskSlot(
@@ -514,6 +531,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
     return V3Scaffold(
       key: V3CalendarDayPage.pageKey,
       controller: _scroll,
+      onRefresh: plansFailed ? retry : null,
       hasBottomNav: widget.hasBottomNav,
       topPadding: V3Scaffold.topPaddingFor(context),
       headerGap: V3Space.pickerGap,
@@ -611,6 +629,8 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
                       data.day,
                     ),
                   ),
+            partnerName: people.partnerName ?? 'Partner',
+            onAddPlan: () => _addPlan(context, data.day),
             earlierOpen: earlierOpen,
             onToggleEarlier: () => setState(() => _earlierOpen = !earlierOpen),
             onChip: (show) =>
@@ -678,6 +698,8 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   /// null when a past day had nothing due.
   Widget? _dayCard(V3CalendarDayData data) {
     if (data.isLater) {
+      // An empty later day says it once, in the schedule (692:42650).
+      if (!data.dayHasAnything) return null;
       return _sorted(
         2.8,
         _LaterDayCard(key: V3CalendarDayPage.laterCardKey, data: data),
@@ -1408,9 +1430,15 @@ class _Schedule extends StatelessWidget {
   final ValueChanged<V3CalendarShow> onChip;
   final Widget Function(List<V3ScheduleItem> items, int startHour) timeline;
 
+  /// The partner's name, for the empty day's line in their view.
+  final String partnerName;
+  final VoidCallback onAddPlan;
+
   const _Schedule({
     super.key,
     required this.data,
+    required this.partnerName,
+    required this.onAddPlan,
     this.clash,
     this.readout,
     required this.earlierOpen,
@@ -1502,15 +1530,19 @@ class _Schedule extends StatelessWidget {
     );
 
     final summary = data.earlierSummary();
+    // An empty day is only its lines (692:42650): no Schedule, no chips.
+    final blank = !data.dayHasAnything && !data.isPast;
     final children = <Widget>[
-      V3Section(
-        label: 'Schedule',
-        trailing: V3InlineMonoText(
-          text: readout ?? data.scheduleReadout(),
-          proseStyle: secondary,
+      if (!blank) ...[
+        V3Section(
+          label: 'Schedule',
+          trailing: V3InlineMonoText(
+            text: readout ?? data.scheduleReadout(),
+            proseStyle: secondary,
+          ),
         ),
-      ),
-      chips,
+        chips,
+      ],
       ?clash,
       if (hasEarlier)
         Semantics(
@@ -1558,18 +1590,26 @@ class _Schedule extends StatelessWidget {
             ),
           ),
         ),
-      const SizedBox(height: V3Space.lg),
+      if (!blank) const SizedBox(height: V3Space.lg),
     ];
 
     if (!data.dayHasAnything) {
       children.add(
-        Text(
-          data.isPast
-              ? 'Nothing was planned.'
-              : 'Nothing planned yet. The evening is yours.',
-          key: V3CalendarDayPage.emptyKey,
-          style: secondary,
-        ),
+        data.isPast
+            ? Text(
+                'Nothing was planned.',
+                key: V3CalendarDayPage.emptyKey,
+                style: secondary,
+              )
+            // An empty day (692:42650; `V3.17i`).
+            : V3TimeEmpty(
+                key: V3CalendarDayPage.emptyKey,
+                title: 'Nothing planned',
+                line: emptyDayLine(data.who, partnerName),
+                actionLabel: 'Add a plan',
+                actionKey: V3CalendarDayPage.emptyAddKey,
+                onAction: onAddPlan,
+              ),
       );
     } else {
       children.add(timeline(items, startHour));

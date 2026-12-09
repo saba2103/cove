@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.8] — in progress
 
 ### Added
+- **Phase 17 (`V3.17i`): empty and error lines, Ancy's view lines (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **Every empty Time page says something kind and one useful thing** (change 54): "Nothing planned" for an empty day, "An empty week", "No plans in December yet", "No routines yet" and "No habits yet", each with its line and one white Add button. In one person's view the day and week say "for you" or "for Ancy" (PROPOSED).
+    - **Couldn't load Ancy's plans**: if her plans can't be read, a quiet card sits over your own plans; pull down to try again. A screen reader offers "Try again".
+    - **Ancy's view** reads "Ancy's day", "Ancy's week" and "Ancy's month" under the title.
+  - *Under the Hood*:
+    - New `lib/v3/time/time_empty.dart` (`V3TimeEmpty`, `V3PartnerPlansErrorCard`, `emptyDayLine`, `emptyWeekLine`, `emptyMonthTitle`, `partnerViewSub`). `v3PartnerPlansFailedProvider` and `v3PartnerPlansRetryProvider`; `v3TimeSourcesProvider` goes on without the plans when their read fails with a partner. `V3Scaffold.onRefresh` (pull to refresh, off by default).
+    - Day: `_Schedule` draws the empty block (`emptyKey`, `emptyAddKey`) and hides its heading and chips on an empty day; no later-day card then. Week: `V3CalendarWeekData.hasNoPlans`, `emptyKey`, `emptyAddKey`. Month: `V3CalendarMonthData.subtitleLed`, `emptyKey` now the block, `emptyAddKey`; "Nothing planned in <Month>." removed. Routines: `viewEmptyKey`, `viewEmptyAddKey`. Habits: `_Empty` rebuilt.
+    - Tests: `test/v3/time/v3_time_empty_17i_test.dart` (each empty state from a fixture in the three views, the month name, the past day, routines and habits only, the error line over your plans, pull down clears it, Try again, 200 percent on 320 x 568, the sub-lines, Ancy's habits by view). Goldens `v3_time_empty_{day,week,month,routines,habits}`, `v3_time_couldnt_load`, `v3_time_ancys_{day,week,month}` at 320 and 393. Updated: `v3_week_arrows_test.dart`, `v3_calendar_week_month_test.dart`, `v3_asks_test.dart`.
 - **Phase 17 (`V3.17h`): asking Ancy (`Dec 10, 2026`)**:
   - *Outcome*:
     - **Add a plan** for both has an **Ask Ancy first** switch above the button: on, the button reads **Ask Ancy** and the plan waits for her yes; off, Save plan saves it as before.

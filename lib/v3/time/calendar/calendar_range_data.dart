@@ -697,6 +697,9 @@ class V3CalendarWeekData {
   }
 
   int get planCount => days.fold<int>(0, (s, d) => s + d.plans.length);
+
+  /// No plans and no birthdays in the week (`V3.17i`, "An empty week").
+  bool get hasNoPlans => planCount == 0 && days.every((d) => d.gifts.isEmpty);
   double get dueTotal => days.fold<double>(0, (s, d) => s + d.due);
 
   /// `8 plans · ₹53,075 due`; null when there is neither.
@@ -810,8 +813,12 @@ class V3CalendarMonthData {
   String get title => monthLong(month);
 
   /// `2026 · 13 plans · 3 birthdays`.
-  String get subtitle => [
-    '$year',
+  String get subtitle => subtitleLed('$year');
+
+  /// The sub-line led by [lead] in place of the year (`Ancy's month · 8
+  /// plans`, 692:41989).
+  String subtitleLed(String lead) => [
+    lead,
     if (planCount > 0) plansCount(planCount),
     if (birthdayCount > 0)
       '$birthdayCount ${birthdayCount == 1 ? 'birthday' : 'birthdays'}',
