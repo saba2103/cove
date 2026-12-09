@@ -387,8 +387,12 @@ void main() {
         await tester.tap(find.byKey(V3AddType.spend.tileKey));
         await tester.pumpAndSettle();
 
+        // V3.16d: step 1 is taller, so the keys can sit below the fold.
+        await tester.ensureVisible(find.byKey(V3Keypad.digitKey(8)));
         await tester.tap(find.byKey(V3Keypad.digitKey(8)));
         await tester.tap(find.byKey(V3Keypad.digitKey(4)));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('How much?'));
         await tester.pumpAndSettle();
 
         await tester.drag(

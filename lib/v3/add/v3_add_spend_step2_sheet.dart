@@ -131,8 +131,8 @@ class V3SpendStep2Draft {
 /// Figma `486:15535`, `486:15590`, `486:15713`, `486:16147`, `486:16202`,
 /// `486:16228`; `03-prototype/src/spends.js` & `wave4.js`):
 ///
-/// 1. Header line `"₹2,491 on Gifts"` (`SpaceMonoCove` `26dp` figure + `Urbanist`
-///    Bold `26dp` category).
+/// 1. The name as the title with `"₹842 · Groceries"` under it (change 20,
+///    692:18587); with no name, `"₹2,491 on Gifts"`.
 /// 2. `WHOSE` chips (`Both`, `You`, `<Partner>`) with real household profile
 ///    names and avatars ([V3AvatarStack]), defaulting to `Both` (`You` in a solo
 ///    home), and the dynamic sub-line (`"Split evenly, ₹<half> each."`,
@@ -142,11 +142,11 @@ class V3SpendStep2Draft {
 ///    `bank_transfer`).
 /// 4. `When` row opening [V3SpendWhenPickerSheet] (`"Which day?"`: the last
 ///    seven days; change 28, the day only, the time kept quietly).
-/// 5. `Note` row opening [V3SpendNoteSheet] (`"Add a note"`: optional `title`
-///    with category `RECENT` chips; when blank, the spend's `title` defaults to
-///    the category name, matching v2).
+/// 5. `Note` row opening [V3SpendNoteSheet]: the real note, or
+///    `"Anything to remember"` (change 20).
 /// 6. Same-spend guard ([detectSameSpend] + [V3SameSpendSheet]): when `Save spend`
-///    finds the same resolved title and amount already logged today, shows
+///    finds the same title and amount within six days either side of the
+///    spend's day (change 69), shows
 ///    `"ADDED ALREADY?"` (`"Add it again"` / `"Don’t add"`); `"Don’t add"`
 ///    closes without saving and shows `"Not added. The first one stays."` on the
 ///    Spends destination.
@@ -334,17 +334,24 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
 
     final categoryLabel = resolveSpendCategoryLabel(widget.step1Draft.category);
     final trimmedNote = _note.trim();
-    final resolvedTitle =
-        trimmedNote.isNotEmpty ? trimmedNote : categoryLabel;
+    final name = widget.step1Draft.name.trim();
+    // Change 20: the name from step 1 is the title and the note stays a
+    // note. With no name, the note (or the category) is the title, as before.
+    final resolvedTitle = name.isNotEmpty
+        ? name
+        : (trimmedNote.isNotEmpty ? trimmedNote : categoryLabel);
+    final savedNote =
+        name.isNotEmpty && trimmedNote.isNotEmpty ? trimmedNote : null;
     final chosenWhen = _effectiveWhen(now);
 
-    if (!forceSave && v3DateOnly(chosenWhen) == v3DateOnly(now)) {
+    if (!forceSave) {
       final allSpends = ref.read(v3AllDayToDaySpendsProvider);
+      // Change 69: the same name and amount within six days either side.
       final duplicate = detectSameSpend(
         title: resolvedTitle,
         amount: widget.step1Draft.amount,
         expenses: allSpends,
-        now: now,
+        now: chosenWhen,
         timeZoneOffset: tzOffset,
       );
       if (duplicate != null) {
@@ -401,7 +408,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
         expenseDate: chosenWhen,
         paidBy: paidBy,
         category: categoryLabel,
-        notes: null,
+        notes: savedNote,
         paymentMethod: _paymentMethod.wireValue,
         accountRef: savedAccountRef,
         isTransfer: false,
@@ -488,8 +495,38 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     _closeSheet();
   }
 
+  /// Change 20 (692:18587): the name as the title, `"₹842 · Groceries"`
+  /// under it. With no name, the `"₹2,491 on Gifts"` heading (486:15535).
   Widget _buildHeading(BuildContext context, String categoryLabel) {
     final amountFormatted = formatCoveAmount(widget.step1Draft.amount);
+    final name = widget.step1Draft.name.trim();
+    if (name.isNotEmpty) {
+      return Column(
+        key: V3AddSpendStep2Sheet.headingKey,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              name,
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.xxs),
+          V3InlineMonoText(
+            text: '₹$amountFormatted · $categoryLabel',
+            proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.secondary.copyWith(
+              fontFamily: V3Text.monoFamily,
+              fontWeight: FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: V3Colors.graphite,
+            ),
+          ),
+        ],
+      );
+    }
     final figureStyle = V3Text.monoCard
         .copyWith(color: V3Colors.ink)
         .resolveBold(context);
@@ -877,6 +914,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
           partnerUserId: header.partnerUserId ?? partnerProfile.userId,
         ),
         timeZoneOffset: tzOffset,
+        now: now,
         onAddAgain: () => unawaited(_attemptSave(forceSave: true)),
         onDontAdd: _handleSameSpendDontAdd,
       );
@@ -901,7 +939,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     );
 
     final noteValueWidget = Text(
-      hasNote ? trimmedNote : 'Add',
+      hasNote ? trimmedNote : 'Anything to remember',
       textAlign: TextAlign.right,
       maxLines: textScale > 1.0 ? null : 1,
       overflow: textScale > 1.0 ? null : TextOverflow.ellipsis,
@@ -982,7 +1020,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
                     rowKey: V3AddSpendStep2Sheet.noteRowKey,
                     label: 'Note',
                     valueWidget: noteValueWidget,
-                    semanticValue: hasNote ? trimmedNote : 'Add optional note',
+                    semanticValue: hasNote ? trimmedNote : 'Anything to remember',
                     topRuleColor: V3Colors.line,
                     onTap: () => _openNoteSheet(categoryLabel, now, hasPartner),
                   ),

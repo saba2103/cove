@@ -23,6 +23,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'add_spend_test_helpers.dart';
 
 import '../a11y/v3_phase2_a11y_surfaces.dart';
 import '../golden/golden_harness.dart';
@@ -379,15 +380,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(V3AddType.spend.tileKey));
           await tester.pumpAndSettle();
-          await tester.drag(
-            find.byKey(V3AddSpendStep1Sheet.categoryScrollKey),
-            const Offset(-250, 0),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Travel')),
-          );
-          await tester.pumpAndSettle();
+          await pickSpendCategory(tester, 'Travel');
           await _tapKeypadDigits(tester, '2500');
           await tester.pumpAndSettle();
           expect(

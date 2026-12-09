@@ -5,5 +5,6 @@ export 'v3_add_spend_step1_sheet.dart';
 export 'v3_add_spend_step2_sheet.dart';
 export 'v3_inline_mono_text.dart';
 export 'v3_same_spend_sheet.dart';
+export 'v3_spend_category_tiles.dart';
 export 'v3_spend_note_sheet.dart';
 export 'v3_spend_when_picker_sheet.dart';

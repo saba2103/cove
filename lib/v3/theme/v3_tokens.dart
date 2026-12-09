@@ -171,6 +171,8 @@ abstract final class V3Radius {
   static const double dropdown = 20.0;
   /// 36dp chip and small button corner radius (486:14108, 486:8139).
   static const double chip = 18.0;
+  /// New spend category tile corner radius, 38dp tile (change 20, 692:18531).
+  static const double categoryTile = 19.0;
   /// 38dp header month pill corner radius (486:13472).
   static const double monthPill = 19.0;
   /// Toast / undo bar squircle pill radius (486:16377).
@@ -364,6 +366,12 @@ abstract final class V3Size {
   static const double primaryIcon = 48.0;
   /// Side-by-side sheet action button height (486:14144, 486:14146).
   static const double buttonCompactHeight = 48.0;
+  /// New spend category grid tile height (change 20, 692:18531).
+  static const double categoryTileHeight = 38.0;
+  /// More: every category tile height (change 20, 692:19155).
+  static const double categoryAllTileHeight = 48.0;
+  /// Narrowest New spend category grid that keeps three squares across; narrower drops to two so no name is cut (change 20).
+  static const double categoryGridThreeAcross = 330.0;
   /// Visual height of a V3Keypad key row (>= 44dp target floor; 486:15502, 486:15876).
   static const double keypadKeyHeight = 50.0;
   /// Active black pill height inside the floating nav bar (486:7999).

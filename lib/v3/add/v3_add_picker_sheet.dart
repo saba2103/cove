@@ -735,8 +735,8 @@ class _V3AddFlowState extends State<V3AddFlow> {
       case _V3AddRoutePage.spendStep1:
         return V3AddSpendStep1Sheet(
           initialRawAmount: _spendDraft?.rawAmount ?? '',
-          initialCategory:
-              _spendDraft?.category ?? V3AddSpendStep1Sheet.defaultInitialCategory,
+          initialName: _spendDraft?.name ?? '',
+          initialCategory: _spendDraft?.category,
           onBack: _openedAtPicker ? _returnToPicker : null,
           onClose: _closeDialog,
           onNext: _advanceToSpendStep2,

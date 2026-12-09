@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../sync/db/app_database.dart';
 import '../spends/spend_maths.dart';
-import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../widgets/v3_chip.dart';
 import '../widgets/v3_sheet.dart';
 
 /// Maximum number of recent category spend notes offered as quick chips on
@@ -56,11 +54,11 @@ List<String> recentCategorySpendNotes({
 /// (`V3.2e` item 4; Figma `486:15713` / `486:15769` `Picker sheet · Note`,
 /// `spends.js:300–301`).
 ///
-/// - `Note` is the spend's `title` (`LocalExpenses.title`). When left empty,
-///   saving Step 2 falls back to the chosen category name as the spend's title.
+/// - A real note (change 20): the name is asked on step 1, so the recent-name
+///   chips are gone. With no name, the note still becomes the title.
 /// - Shows `"Add a note"` (`V3Text.sheetTitle`), `NOTE` caps label, `22dp`
-///   Medium `Urbanist` text field (`"Where, or what for"` placeholder, `1.5dp`
-///   `burnt` cursor, `1.5dp` `ink` underline), and `RECENT` category chips.
+///   Medium `Urbanist` text field (`"Anything to remember"` placeholder,
+///   `1.5dp` `burnt` cursor, `1.5dp` `ink` underline).
 class V3SpendNoteSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_spend_note_sheet');
@@ -135,13 +133,7 @@ class _V3SpendNoteSheetState extends ConsumerState<V3SpendNoteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
-    final recentNotes = recentCategorySpendNotes(
-      category: widget.category,
-      expenses: allSpends,
-    );
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final wrapRecent = textScale > 1.35;
 
     final inputTextStyle = V3Text.planTitle
         .copyWith(
@@ -230,7 +222,7 @@ class _V3SpendNoteSheetState extends ConsumerState<V3SpendNoteSheet> {
                                   V3Space.navPadding,
                               bottom: V3Space.sheetTopPadding,
                             ),
-                            hintText: 'Where, or what for',
+                            hintText: 'Anything to remember',
                             hintStyle: hintTextStyle,
                           ),
                           onChanged: (_) => setState(() {}),
@@ -243,58 +235,8 @@ class _V3SpendNoteSheetState extends ConsumerState<V3SpendNoteSheet> {
               ],
             ),
           ),
-          if (recentNotes.isNotEmpty) ...[
-            const SizedBox(height: V3Space.md),
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-              child: Text(
-                'RECENT',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-              ),
-            ),
-            const SizedBox(height: V3Space.sm),
-            if (wrapRecent)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-                child: Wrap(
-                  spacing: V3Space.sm,
-                  runSpacing: V3Space.xs,
-                  children: [
-                    for (final recent in recentNotes)
-                      _buildRecentChip(recent),
-                  ],
-                ),
-              )
-            else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < recentNotes.length; i++) ...[
-                      if (i > 0) const SizedBox(width: V3Space.sm),
-                      _buildRecentChip(recentNotes[i]),
-                    ],
-                  ],
-                ),
-              ),
-          ],
         ],
       ),
-    );
-  }
-
-  Widget _buildRecentChip(String recent) {
-    final isSelected = normalizeSpendTitleForComparison(_controller.text) ==
-        normalizeSpendTitleForComparison(recent);
-    return V3Chip(
-      key: V3SpendNoteSheet.recentChipKey(recent),
-      label: recent,
-      selected: isSelected,
-      onSelected: (_) => _commit(recent),
     );
   }
 }

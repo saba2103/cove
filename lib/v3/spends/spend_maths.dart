@@ -2242,11 +2242,15 @@ List<LocalExpense> recentRepeatableSpends({
 /// Finds the most recent existing day-to-day spend with:
 /// - the same title (ignoring case, spaces, and apostrophe style),
 /// - the same rupee/paise amount, and
-/// - the same calendar day as [now] (by default `maxDaySpan == 0`, i.e. today;
-///   pass `maxDaySpan: 1` for a 1-day window).
+/// - within [maxDaySpan] calendar days either side of [now], the day of the
+///   spend being added ([kV3SameSpendWindowDays], six, by default; change 69).
 ///
 /// Transfers, bill/EMI mirrors, [deletedIds], and [editingExpenseId] (`"Edits
 /// never ask"`) are excluded.
+/// Days either side of a new spend's day that count as "the same spend"
+/// (change 69, PROPOSED p16a item 5).
+const int kV3SameSpendWindowDays = 6;
+
 LocalExpense? detectSameSpend({
   required String title,
   required double amount,
@@ -2255,7 +2259,7 @@ LocalExpense? detectSameSpend({
   Duration? timeZoneOffset,
   String? editingExpenseId,
   Set<String> deletedIds = const <String>{},
-  int maxDaySpan = 0,
+  int maxDaySpan = kV3SameSpendWindowDays,
 }) {
   final normalizedTarget = normalizeSpendTitleForComparison(title);
   if (normalizedTarget.isEmpty || !amount.isFinite || amount <= 0.0) {
@@ -2316,6 +2320,7 @@ bool hasSameSpendToday({
         timeZoneOffset: timeZoneOffset,
         editingExpenseId: editingExpenseId,
         deletedIds: deletedIds,
+        maxDaySpan: 0,
       ) !=
       null;
 }

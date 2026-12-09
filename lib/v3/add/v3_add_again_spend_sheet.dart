@@ -247,6 +247,7 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
         existingSpend: sameSpend,
         header: header,
         timeZoneOffset: tzOffset,
+        now: now,
       );
       if (!mounted) return;
       if (decision != V3SameSpendDecision.addAgain) {

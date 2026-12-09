@@ -37,6 +37,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
 
+import 'add_spend_test_helpers.dart';
+
 class _TestAuthNotifier extends AuthNotifier {
   final CoveUser? user;
   _TestAuthNotifier(this.user);
@@ -391,18 +393,14 @@ Widget _step2TestApp({
 
 Future<void> _tapDigits(WidgetTester tester, List<int> digits) async {
   for (final digit in digits) {
+    await tester.ensureVisible(find.byKey(V3Keypad.digitKey(digit)));
     await tester.tap(find.byKey(V3Keypad.digitKey(digit)));
     await tester.pump();
   }
 }
 
-Future<void> _selectStep1Category(WidgetTester tester, String label) async {
-  final chipFinder = find.byKey(V3AddSpendStep1Sheet.categoryChipKey(label));
-  await tester.ensureVisible(chipFinder);
-  await tester.pumpAndSettle();
-  await tester.tap(chipFinder);
-  await tester.pumpAndSettle();
-}
+Future<void> _selectStep1Category(WidgetTester tester, String label) =>
+    pickSpendCategory(tester, label);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -945,6 +943,9 @@ void main() {
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[1, 1, 8, 0]);
           await _selectStep1Category(tester, 'Gifts');
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
           await tester.pumpAndSettle();
 
@@ -987,6 +988,11 @@ void main() {
           await tester.tap(find.byKey(V3AddType.spend.tileKey));
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[3, 2, 0]);
+          // V3.16d: Cove now guesses (Gifts is the most used here); pick.
+          await _selectStep1Category(tester, 'Groceries');
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
           await tester.pumpAndSettle();
 
@@ -1188,23 +1194,16 @@ void main() {
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[2, 4, 9, 1]);
           await _selectStep1Category(tester, 'Gifts');
+          // V3.16d: the name is asked on step 1 (was the Note's RECENT chip).
+          await tester.enterText(
+            find.byKey(V3AddSpendStep1Sheet.nameFieldKey),
+            'Diwali gifts for Amma, Appa',
+          );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
-          await tester.pumpAndSettle();
-
-          // Pick RECENT chip "Diwali gifts for Amma, Appa" from Note sheet.
-          await tester.tap(find.byKey(V3AddSpendStep2Sheet.noteRowKey));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(
-              V3SpendNoteSheet.recentChipKey('Diwali gifts for Amma, Appa'),
-            ),
-            findsOneWidget,
-          );
-          await tester.tap(
-            find.byKey(
-              V3SpendNoteSheet.recentChipKey('Diwali gifts for Amma, Appa'),
-            ),
-          );
           await tester.pumpAndSettle();
 
           // Press Save spend -> guard triggers!
@@ -1241,17 +1240,18 @@ void main() {
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[2, 4, 9, 1]);
           await _selectStep1Category(tester, 'Gifts');
+          // V3.16d: the name is asked on step 1 (was the Note's RECENT chip).
+          await tester.enterText(
+            find.byKey(V3AddSpendStep1Sheet.nameFieldKey),
+            'Diwali gifts for Amma, Appa',
+          );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
           await tester.pumpAndSettle();
 
-          await tester.tap(find.byKey(V3AddSpendStep2Sheet.noteRowKey));
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.byKey(
-              V3SpendNoteSheet.recentChipKey('Diwali gifts for Amma, Appa'),
-            ),
-          );
-          await tester.pumpAndSettle();
 
           await tester.tap(find.byKey(V3AddSpendStep2Sheet.saveButtonKey));
           await tester.pumpAndSettle();
@@ -1324,6 +1324,15 @@ void main() {
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[2, 4, 9, 1]);
           await _selectStep1Category(tester, 'Gifts');
+          // V3.16d: the name is asked on step 1 (was the Note's RECENT chip).
+          await tester.enterText(
+            find.byKey(V3AddSpendStep1Sheet.nameFieldKey),
+            'Diwali gifts for Amma, Appa',
+          );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
           await tester.pumpAndSettle();
 
@@ -1345,6 +1354,9 @@ void main() {
           expect(find.text('New spend · 1/2'), findsOneWidget);
           expect(find.text('₹2,491'), findsOneWidget);
 
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
           await tester.pumpAndSettle();
           expect(find.text('New spend · 2/2'), findsOneWidget);

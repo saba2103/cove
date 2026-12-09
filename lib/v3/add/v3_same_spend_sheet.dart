@@ -1,4 +1,6 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
@@ -11,6 +13,26 @@ import '../widgets/v3_button.dart';
 import '../widgets/v3_popup.dart';
 import 'v3_inline_mono_text.dart';
 
+/// When the first spend was added, from today (change 69; `wave4.js`
+/// `SHEETS.sameSpend`): `today`, `yesterday`, else `on Mon 19 Oct`.
+String sameSpendWhenWords(
+  DateTime spentAt, {
+  required DateTime now,
+  Duration? timeZoneOffset,
+}) {
+  final at = timeZoneOffset != null
+      ? spentAt.toUtc().add(timeZoneOffset)
+      : (now.isUtc ? spentAt.toUtc() : spentAt.toLocal());
+  final zonedNow =
+      timeZoneOffset != null && now.isUtc ? now.add(timeZoneOffset) : now;
+  final today = DateTime(zonedNow.year, zonedNow.month, zonedNow.day);
+  final day = DateTime(at.year, at.month, at.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return 'today';
+  if (diff == 1) return 'yesterday';
+  return 'on ${DateFormat('EEE d MMM').format(day)}';
+}
+
 /// Choice returned by [V3SameSpendSheet.show].
 enum V3SameSpendDecision {
   addAgain,
@@ -20,7 +42,8 @@ enum V3SameSpendDecision {
 /// Same-spend duplicate confirmation sheet (`486:16202` `Same spend 2: Added already?`
 /// and `05-copy.md` § Key strings to reuse):
 /// - Caps label: `ADDED ALREADY?`
-/// - Heading: `<Name> added this today` / `You added this today`
+/// - Heading: `<Name> added this today` / `You added this yesterday` /
+///   `You added this on Mon 19 Oct` ([sameSpendWhenWords])
 /// - Sub-copy: `Same name, same amount. Add it again only if you paid twice.`
 /// - White `r14` card showing the existing spend's category colour mark, title,
 ///   `<Category> · <Who>` (change 28: no time for a spend), and [CoveAmount].
@@ -39,11 +62,15 @@ class V3SameSpendSheet extends StatelessWidget {
   final VoidCallback onAddAgain;
   final VoidCallback onDontAdd;
 
+  /// Today, for "today" / "yesterday" / "on Mon 19 Oct" (defaults to the clock).
+  final DateTime? now;
+
   const V3SameSpendSheet({
     super.key,
     required this.existingSpend,
     required this.header,
     this.timeZoneOffset,
+    this.now,
     required this.onAddAgain,
     required this.onDontAdd,
   });
@@ -53,6 +80,7 @@ class V3SameSpendSheet extends StatelessWidget {
     required LocalExpense existingSpend,
     required V3HomeHeaderData header,
     Duration? timeZoneOffset,
+    DateTime? now,
   }) {
     return V3Popup.show<V3SameSpendDecision>(
       context: context,
@@ -61,6 +89,7 @@ class V3SameSpendSheet extends StatelessWidget {
         existingSpend: existingSpend,
         header: header,
         timeZoneOffset: timeZoneOffset,
+        now: now,
         onAddAgain: () =>
             Navigator.of(dialogContext).pop(V3SameSpendDecision.addAgain),
         onDontAdd: () =>
@@ -80,7 +109,8 @@ class V3SameSpendSheet extends StatelessWidget {
         ? header.partner!.name.trim()
         : 'Partner';
     final actorLabel = byViewer ? 'You' : partnerName;
-    final heading = '$actorLabel added this today';
+    final heading =
+        '$actorLabel added this ${sameSpendWhenWords(existingSpend.expenseDate, now: now ?? clock.now(), timeZoneOffset: timeZoneOffset)}';
 
     final categoryLabel = resolveSpendCategoryLabel(existingSpend.category);
     final dotColor = resolveV3SpendCategoryMarkColor(existingSpend.category);

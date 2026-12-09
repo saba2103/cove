@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/shape/cove_shape.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../home/home_headline.dart';
 import '../money/money_providers.dart';
+import '../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../spends/budget_months.dart';
+import '../spends/spend_category_guess.dart';
 import '../spends/spend_maths.dart';
 import '../spends/spend_providers.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_button.dart';
-import '../widgets/v3_chip.dart';
 import '../widgets/v3_keypad.dart';
 import '../widgets/v3_primary_icons.dart';
 import 'v3_add_sheet_frame.dart';
 import 'v3_inline_mono_text.dart';
+import 'v3_spend_category_tiles.dart';
 
 /// Validated Step 1 Spend draft passed to Step 2 (`V3.2d` -> `V3.2e`).
 @immutable
@@ -29,10 +30,14 @@ class V3SpendStep1Draft {
   /// Chosen category label (`'Groceries'`, `'Gifts'`, `'Entertainment'`, ...).
   final String category;
 
+  /// What was it? (change 20): the spend's name, `''` when left blank.
+  final String name;
+
   const V3SpendStep1Draft({
     required this.rawAmount,
     required this.amount,
     required this.category,
+    this.name = '',
   });
 
   @override
@@ -41,34 +46,30 @@ class V3SpendStep1Draft {
       other is V3SpendStep1Draft &&
           rawAmount == other.rawAmount &&
           areSameSpendAmounts(amount, other.amount) &&
-          category == other.category;
+          category == other.category &&
+          name == other.name;
 
   @override
   int get hashCode =>
-      Object.hash(rawAmount, spendAmountInPaise(amount), category);
+      Object.hash(rawAmount, spendAmountInPaise(amount), category, name);
 }
 
-/// Step 1 (`"How much?"`) of the v3 Add a spend flow (`V3.2d`; Figma
-/// `486:15469`, `486:14414`, `486:14477`, `486:15924`; `03-prototype/src/spends.js`
-/// & `wave1.js`):
+/// Step 1 (`"How much?"`) of the v3 Add a spend flow (`V3.2d`, V3.16d;
+/// Figma 692:18504, change 20; `wave6.js`):
 ///
-/// 1. `64dp` `SpaceMonoCove` amount readout with Indian grouping, `50%` `₹`,
-///    blinking `2×44dp` burnt caret, max `2` decimal places (paise kept),
-///    leading-zero and second-point ignore, and a quiet horizontal shake (no
-///    extra copy) when refusing amounts strictly above `₹1 crore`.
-/// 2. Single-row horizontal scrolling category chips with each category's
-///    colour dot (`8×8dp` `r2` squircle), selected chip outlined (`paper` +
-///    `1.5dp` `ink`), defaulting to `'Groceries'` (`spends.js:248`), covering
-///    every category via [v3PickerCategoriesProvider] (the eight v3 categories
-///    in the frame's order first, then all others by spend count).
-/// 3. Single live note line under the amount from `V3.2b` ([resolveAddSpendHint]):
-///    category over-budget (`burnt`, wins when both apply), month over-budget
-///    (`burnt`), or big-spend pause (`ink` SemiBold), hidden when no budget is
-///    set. `"Money left"` is absent (Phase 3 Income).
-/// 4. Primary `burnt` `"Next"` button, disabled until `amount > 0` and a
-///    category is selected.
-/// 5. Rule 6 behaviour via [V3AddSheetFrame]: `<` returns to the `+` picker;
-///    closing with an amount typed prompts `"Discard this?"`.
+/// 1. `64dp` `SpaceMonoCove` amount readout from the 50-high keypad.
+/// 2. The live note ([resolveAddSpendHint]): over budget (692:17093), the
+///    category over its budget (692:17156), or a big spend, a small pause
+///    (692:18941); then `"Money left"`.
+/// 3. `WHAT WAS IT?`: the name field. As it is typed Cove guesses the
+///    category (PROPOSED order, p16a item 4): the last spend with that name,
+///    words it knows, else the time of day. Tapping a category stops it.
+/// 4. `CATEGORY`: the five most used this month in a 3 x 2 grid with
+///    `More ›` ([V3SpendCategoryMoreSheet]); a guess outside the five takes
+///    the fifth square.
+/// 5. Primary `burnt` `"Next"`, disabled until `amount > 0` and a category.
+/// 6. Rule 6 via [V3AddSheetFrame]: closing with something typed asks
+///    `"Discard this?"`.
 class V3AddSpendStep1Sheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_add_spend_step1_sheet');
@@ -78,27 +79,31 @@ class V3AddSpendStep1Sheet extends ConsumerStatefulWidget {
       ValueKey<String>('v3_add_spend_money_left_row');
   static const ValueKey<String> moneyLeftValueKey =
       ValueKey<String>('v3_add_spend_money_left_value');
-  static const ValueKey<String> categoryScrollKey =
-      ValueKey<String>('v3_add_spend_category_scroll');
+  static const ValueKey<String> categoryGridKey =
+      ValueKey<String>('v3_add_spend_category_grid');
+  static const ValueKey<String> moreTileKey =
+      ValueKey<String>('v3_add_spend_category_more');
+  static const ValueKey<String> guessLineKey =
+      ValueKey<String>('v3_add_spend_category_guess_line');
+  static const ValueKey<String> nameFieldKey =
+      ValueKey<String>('v3_add_spend_name_field');
   static const ValueKey<String> nextButtonKey =
       ValueKey<String>('v3_add_spend_next_button');
 
-  /// Default category selected on open (`spends.js:248` & `486:15469`).
+  /// The prototype's opening category before the guess (`spends.js:248`).
   static const String defaultInitialCategory = 'Groceries';
 
   static ValueKey<String> categoryChipKey(String label) =>
       ValueKey<String>('v3_add_spend_category_chip_$label');
 
-  static ValueKey<String> categoryDotKey(String label) =>
-      ValueKey<String>('v3_add_spend_category_dot_$label');
-
   final VoidCallback? onBack;
   final VoidCallback? onClose;
   final ValueChanged<V3SpendStep1Draft>? onNext;
   final String initialRawAmount;
+  final String initialName;
 
-  /// Initial selected category label. Defaults to [defaultInitialCategory]
-  /// (`'Groceries'`); pass `null` to start with no category selected.
+  /// The category already chosen (coming back from step 2). `null` lets Cove
+  /// guess it.
   final String? initialCategory;
 
   /// Forces the `500ms` caret blink timer inside `flutter_test` when verifying
@@ -111,7 +116,8 @@ class V3AddSpendStep1Sheet extends ConsumerStatefulWidget {
     this.onClose,
     this.onNext,
     this.initialRawAmount = '',
-    this.initialCategory = defaultInitialCategory,
+    this.initialName = '',
+    this.initialCategory,
     this.debugForceCaretBlink = false,
   });
 
@@ -122,31 +128,23 @@ class V3AddSpendStep1Sheet extends ConsumerStatefulWidget {
 
 class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
   late String _rawAmount;
-  String? _selectedCategory;
-  int _shakeTrigger = 0;
+  late final TextEditingController _nameController;
+  final FocusNode _nameFocus = FocusNode();
 
-  final ScrollController _chipScrollController = ScrollController();
-  GlobalKey? _initialScrollTargetKey;
+  /// The category tapped (or carried back from step 2); once set, Cove stops
+  /// guessing for this spend.
+  String? _pickedCategory;
+  int _shakeTrigger = 0;
 
   @override
   void initState() {
     super.initState();
     _rawAmount = widget.initialRawAmount;
+    _nameController = TextEditingController(text: widget.initialName);
     final initCat = widget.initialCategory?.trim();
-    _selectedCategory = (initCat != null && initCat.isNotEmpty)
+    _pickedCategory = (initCat != null && initCat.isNotEmpty)
         ? resolveSpendCategoryLabel(initCat)
         : null;
-
-    if (_selectedCategory != null &&
-        _selectedCategory != V3AddSpendStep1Sheet.defaultInitialCategory) {
-      _initialScrollTargetKey = GlobalKey();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _initialScrollTargetKey?.currentContext;
-        if (ctx != null) {
-          _scrollChipContextIntoView(ctx, animate: false);
-        }
-      });
-    }
   }
 
   @override
@@ -157,25 +155,16 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
     }
     if (widget.initialCategory != oldWidget.initialCategory) {
       final initCat = widget.initialCategory?.trim();
-      _selectedCategory = (initCat != null && initCat.isNotEmpty)
+      _pickedCategory = (initCat != null && initCat.isNotEmpty)
           ? resolveSpendCategoryLabel(initCat)
           : null;
-      if (_selectedCategory != null &&
-          _selectedCategory != V3AddSpendStep1Sheet.defaultInitialCategory) {
-        _initialScrollTargetKey ??= GlobalKey();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final ctx = _initialScrollTargetKey?.currentContext;
-          if (ctx != null) {
-            _scrollChipContextIntoView(ctx, animate: false);
-          }
-        });
-      }
     }
   }
 
   @override
   void dispose() {
-    _chipScrollController.dispose();
+    _nameController.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -183,60 +172,23 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
 
   bool get _hasPositiveAmount => spendAmountInPaise(_amount) > 0;
 
-  bool get _hasSelectedCategory =>
-      _selectedCategory != null && _selectedCategory!.trim().isNotEmpty;
-
-  bool get _canProceed => _hasPositiveAmount && _hasSelectedCategory;
-
-  void _scrollChipContextIntoView(
-    BuildContext chipContext, {
-    required bool animate,
-  }) {
-    if (!mounted || !_chipScrollController.hasClients) return;
-    final chipBox = chipContext.findRenderObject();
-    final scrollBox = _chipScrollController
-        .position
-        .context
-        .storageContext
-        .findRenderObject();
-    if (chipBox is! RenderBox || scrollBox is! RenderBox) return;
-
-    final viewportWidth = scrollBox.size.width;
-    const minVisibleX = V3Space.pageMargin;
-    final maxVisibleX = viewportWidth - V3Space.pageMargin;
-    if (maxVisibleX <= minVisibleX) return;
-
-    final chipLeft = chipBox.localToGlobal(Offset.zero, ancestor: scrollBox).dx;
-    final chipRight = chipLeft + chipBox.size.width;
-
-    var delta = 0.0;
-    if (chipLeft < minVisibleX) {
-      delta = chipLeft - minVisibleX;
-    } else if (chipRight > maxVisibleX) {
-      delta = chipRight - maxVisibleX;
-    }
-    if (delta.abs() < 0.5) return;
-
-    final position = _chipScrollController.position;
-    final target = (position.pixels + delta).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
+  /// Cove's guess while nothing is tapped (change 20).
+  V3SpendCategoryGuess? _guess(List<String> ranked) {
+    if (_pickedCategory != null) return null;
+    final byName = guessV3SpendCategoryFromName(
+      name: _nameController.text,
+      expenses: ref.watch(v3AllDayToDaySpendsProvider),
+      available: ranked,
     );
-    final duration = animate
-        ? V3Motion.resolve(context, V3Motion.quick)
-        : Duration.zero;
-    if (duration == Duration.zero) {
-      _chipScrollController.jumpTo(target);
-    } else {
-      _chipScrollController.animateTo(
-        target,
-        duration: duration,
-        curve: V3Motion.easing,
-      );
-    }
+    return byName ??
+        timeOfDayV3SpendCategory(
+          now: ref.watch(homeClockNowProvider),
+          ranked: ranked,
+        );
   }
 
   void _handleDigit(int digit) {
+    _nameFocus.unfocus();
     final result = applyV3KeypadDigit(_rawAmount, digit);
     if (result.exceededMax) {
       setState(() => _shakeTrigger += 1);
@@ -248,6 +200,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
   }
 
   void _handleDecimal() {
+    _nameFocus.unfocus();
     final next = applyV3KeypadDecimalPoint(_rawAmount);
     if (next != _rawAmount) {
       setState(() => _rawAmount = next);
@@ -255,6 +208,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
   }
 
   void _handleBackspace() {
+    _nameFocus.unfocus();
     final next = applyV3KeypadBackspace(_rawAmount);
     if (next != _rawAmount) {
       setState(() => _rawAmount = next);
@@ -267,35 +221,33 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
     }
   }
 
-  void _handleSelectCategory(
-    BuildContext chipContext,
-    String label,
-    bool selected,
-  ) {
-    setState(() {
-      _selectedCategory = selected ? label : null;
-    });
-    if (selected) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (chipContext.mounted) {
-          _scrollChipContextIntoView(chipContext, animate: true);
-        }
-      });
-    }
+  void _pick(String label) {
+    setState(() => _pickedCategory = label);
   }
 
-  void _handleNext() {
-    if (!_canProceed) return;
+  Future<void> _openMore(String? current) async {
+    _nameFocus.unfocus();
+    final picked = await V3SpendCategoryMoreSheet.show(
+      context,
+      selected: current,
+    );
+    if (!mounted || picked == null) return;
+    _pick(picked);
+  }
+
+  void _handleNext(String? category) {
+    if (!_hasPositiveAmount || category == null) return;
     widget.onNext?.call(
       V3SpendStep1Draft(
         rawAmount: _rawAmount,
         amount: _amount,
-        category: _selectedCategory!,
+        category: category,
+        name: _nameController.text.trim(),
       ),
     );
   }
 
-  Widget _buildLiveNote(BuildContext context) {
+  Widget _buildLiveNote(BuildContext context, String? category) {
     if (!_hasPositiveAmount) return const SizedBox.shrink();
 
     final now = ref.watch(homeClockNowProvider);
@@ -308,7 +260,7 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
       monthSpends: monthSpends,
       monthBudget: monthBudget,
       month: monthKey,
-      selectedCategory: _selectedCategory,
+      selectedCategory: category,
     );
     if (hint == null) return const SizedBox.shrink();
 
@@ -441,130 +393,131 @@ class _V3AddSpendStep1SheetState extends ConsumerState<V3AddSpendStep1Sheet> {
     );
   }
 
-  Widget _buildCategoryChips(
-    BuildContext context,
-    List<V3SpendCategoryOption> categories,
-  ) {
-    final targetKey = _initialScrollTargetKey;
-    return RepaintBoundary(
-      child: SingleChildScrollView(
-        key: V3AddSpendStep1Sheet.categoryScrollKey,
-        controller: _chipScrollController,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-        child: Row(
-          children: [
-            for (var i = 0; i < categories.length; i++) ...[
-              if (i > 0) const SizedBox(width: V3Space.sm),
-              _buildCategoryChip(categories[i], targetKey: targetKey),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryChip(
-    V3SpendCategoryOption option, {
-    GlobalKey? targetKey,
+  Widget _buildCategoryGrid(
+    BuildContext context, {
+    required List<String> ranked,
+    required String? selected,
+    required V3SpendCategoryGuess? guess,
   }) {
-    final isSelected = _selectedCategory != null &&
-        _selectedCategory!.toLowerCase() == option.label.toLowerCase();
-    final attachTargetKey = targetKey != null &&
-        isSelected &&
-        option.label != V3AddSpendStep1Sheet.defaultInitialCategory;
-
-    final chip = Builder(
-      builder: (chipContext) => V3Chip(
-        key: V3AddSpendStep1Sheet.categoryChipKey(option.label),
-        label: option.label,
-        selected: isSelected,
-        onSelected: (nextSelected) =>
-            _handleSelectCategory(chipContext, option.label, nextSelected),
-        leading: Container(
-          key: V3AddSpendStep1Sheet.categoryDotKey(option.label),
-          width: V3Space.sm,
-          height: V3Space.sm,
-          decoration: CoveShape.decoration(
-            V3Space.xxs,
-            color: option.color,
-            smoothing: V3Radius.smoothing,
+    final top = topFiveV3SpendCategories(ranked, picked: selected);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final tiles = <Widget>[
+      for (final label in top)
+        V3SpendCategoryTile(
+          key: V3AddSpendStep1Sheet.categoryChipKey(label),
+          label: label,
+          selected: selected != null &&
+              v3CategoryKey(selected) == v3CategoryKey(label),
+          suggested: guess != null &&
+              v3CategoryKey(guess.category) == v3CategoryKey(label),
+          onTap: () => _pick(label),
+        ),
+      V3SpendCategoryMoreTile(
+        key: V3AddSpendStep1Sheet.moreTileKey,
+        onTap: () => _openMore(selected),
+      ),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'CATEGORY',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xs),
+        // Three across as the frame; two at 320 wide and one at large text,
+        // so no name is cut and nothing scrolls sideways (change 20).
+        LayoutBuilder(
+          builder: (context, constraints) => V3SpendCategoryGrid(
+            key: V3AddSpendStep1Sheet.categoryGridKey,
+            columns: textScale > 1.35
+                ? 1
+                : constraints.maxWidth < V3Size.categoryGridThreeAcross
+                ? 2
+                : 3,
+            children: tiles,
           ),
         ),
-      ),
+        if (guess != null)
+          V3InlineMonoText(
+            key: V3AddSpendStep1Sheet.guessLineKey,
+            text: guess.line(_nameController.text),
+            proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.graphite,
+            ),
+          ),
+      ],
     );
-
-    if (attachTargetKey) {
-      return KeyedSubtree(key: targetKey, child: chip);
-    }
-    return chip;
   }
 
   @override
   Widget build(BuildContext context) {
-    final categories = ref.watch(v3PickerCategoriesProvider);
+    final ranked = ref.watch(v3RankedSpendCategoriesProvider);
+    final guess = _guess(ranked);
+    final category = _pickedCategory ?? guess?.category;
+    final canProceed = _hasPositiveAmount && category != null;
 
     return V3AddSheetFrame(
       key: V3AddSpendStep1Sheet.sheetKey,
       typeIcon: V3PrimaryIconKey.spend,
       headerTitle: 'New spend',
       stepLabel: '1/2',
-      hasUnsavedInput: _rawAmount.isNotEmpty,
+      hasUnsavedInput:
+          _rawAmount.isNotEmpty || _nameController.text.trim().isNotEmpty,
       onBack: widget.onBack,
       onCloseConfirmed: widget.onClose,
-      bodyHorizontalPadding: 0.0,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'How much?',
-                    style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-                  ),
-                ),
-                const SizedBox(height: V3Space.xs),
-                V3KeypadAmountReadout(
-                  rawAmount: _rawAmount,
-                  shakeTrigger: _shakeTrigger,
-                  debugForceBlink: widget.debugForceCaretBlink,
-                ),
-                _buildLiveNote(context),
-                _buildMoneyLeftRow(context),
-              ],
+          Semantics(
+            header: true,
+            child: Text(
+              'How much?',
+              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
             ),
           ),
+          const SizedBox(height: V3Space.xs),
+          V3KeypadAmountReadout(
+            rawAmount: _rawAmount,
+            shakeTrigger: _shakeTrigger,
+            debugForceBlink: widget.debugForceCaretBlink,
+          ),
+          _buildLiveNote(context, category),
+          _buildMoneyLeftRow(context),
           const SizedBox(height: V3Space.md),
-          _buildCategoryChips(context, categories),
-          const SizedBox(height: V3Space.sm),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                V3Keypad(
-                  onDigit: _handleDigit,
-                  onDecimalPoint: _handleDecimal,
-                  onBackspace: _handleBackspace,
-                  onClearAll: _handleClearAll,
-                ),
-                const SizedBox(height: V3Space.gridGap),
-                V3Button.primary(
-                  key: V3AddSpendStep1Sheet.nextButtonKey,
-                  label: 'Next',
-                  expand: true,
-                  onPressed: _canProceed ? _handleNext : null,
-                ),
-              ],
-            ),
+          V3IncomeUnderlineTextField(
+            fieldKey: V3AddSpendStep1Sheet.nameFieldKey,
+            capsLabel: 'WHAT WAS IT?',
+            semanticLabel: 'What was it?',
+            hintText: 'Swiggy, dinner',
+            controller: _nameController,
+            focusNode: _nameFocus,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: V3Space.md),
+          _buildCategoryGrid(
+            context,
+            ranked: ranked,
+            selected: category,
+            guess: guess,
+          ),
+          const SizedBox(height: V3Space.xs),
+          V3Keypad(
+            onDigit: _handleDigit,
+            onDecimalPoint: _handleDecimal,
+            onBackspace: _handleBackspace,
+            onClearAll: _handleClearAll,
+          ),
+          const SizedBox(height: V3Space.gridGap),
+          V3Button.primary(
+            key: V3AddSpendStep1Sheet.nextButtonKey,
+            label: 'Next',
+            expand: true,
+            onPressed: canProceed ? () => _handleNext(category) : null,
           ),
         ],
       ),

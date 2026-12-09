@@ -219,6 +219,7 @@ void main() {
                             partnerUserId: V3SpendFixture.partnerUserId,
                           ),
                           timeZoneOffset: Duration.zero,
+                          now: fixture.now,
                           onAddAgain: _noop,
                           onDontAdd: _noop,
                         ),

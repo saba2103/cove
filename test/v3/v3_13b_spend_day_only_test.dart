@@ -208,13 +208,13 @@ void main() {
         )?.id,
         'x',
       );
-      // A different day is not the same spend.
+      // V3.16d (change 69): more than six days away is not the same spend.
       expect(
         detectSameSpend(
           title: 'Namdhari’s',
           amount: 842,
           expenses: [
-            saved.copyWith(expenseDate: DateTime(2026, 10, 19, 18, 30)),
+            saved.copyWith(expenseDate: DateTime(2026, 10, 14, 18, 30)),
           ],
           now: now,
         ),

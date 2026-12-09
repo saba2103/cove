@@ -50,6 +50,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Tests: `test/v3/v3_16c_loan_free_sooner_test.dart` covers each chip, least left, the sentence, zero months, one loan, a skip, a person's view, the old strategy pick, the page, the missed page, no loans, and 200% on 320 x 568. The loans page, maths and Phase 4 hardening tests were updated.
     - Goldens: `v3_16c_loans_{no_extra,plus_5k}` at 393 and 320. Any golden that shows the old plan cards was re-recorded.
 
+- **Phase 16 (`V3.16d`): new spend asks what it was first (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Step 1 asks "WHAT WAS IT?"** under the amount, then **CATEGORY**: your five most-used categories this month in a 3 x 2 grid with **More ›** (change 20, 692:18504). Nothing scrolls sideways any more.
+    - **Cove guesses the category** as you type: a name you used before ("Picked from “Namdhari’s” last time. Tap to change."), words it knows such as Swiggy, Uber or vet ("Picked from the name."), or the time of day before you type ("Picked for this time of day."). One tap changes it, and then it stops guessing. Screen readers hear "Category, Groceries, suggested". (PROPOSED order.)
+    - **More** lists every category two to a row with how many times you used it this month, and **+ New** opens the New category form (692:19155).
+    - **Step 2 leads with the name**, with "₹842 · Groceries" under it, and the Note row shows the real note or "Anything to remember". The Note sheet no longer shows recent names.
+    - **Same spend** now looks six days either side of the spend's day, also for a past day, and says when the first one was added (today, yesterday, or on the day) (change 69, PROPOSED).
+    - Over budget, a big spend, Add again and Discard this are unchanged.
+  - *Under the Hood*:
+    - `lib/v3/spends/spend_category_guess.dart`: `kV3SpendCategoryWords`, `countV3SpendCategoryUse`, `rankV3SpendCategories`, `topFiveV3SpendCategories`, `timeOfDayV3SpendCategory`, `guessV3SpendCategoryFromName`, `V3SpendCategoryGuess`.
+    - `lib/v3/add/v3_spend_category_tiles.dart`: `V3SpendCategoryTile`, `V3SpendCategoryMoreTile`, `V3SpendCategoryGrid`, `V3SpendCategoryMoreSheet` (on the bottom-sheet allow list: the frame draws a sheet), and `v3SpendCategoryUseThisMonthProvider` / `v3RankedSpendCategoriesProvider` built on `v3PickerCategoriesProvider`.
+    - `V3SpendStep1Draft.name`. `V3AddSpendStep1Sheet` gained `initialName`; `initialCategory: null` now means Cove guesses. The chip scroller (`categoryScrollKey`) is gone, and the name field reuses `V3IncomeUnderlineTextField`.
+    - Step 2 saves `title` = name and `notes` = the note. `detectSameSpend` defaults to `kV3SameSpendWindowDays` (6), and the check runs on every save. `hasSameSpendToday` keeps a span of 0. `sameSpendWhenWords` and `V3SameSpendSheet.now` were added.
+    - Tokens: `V3Radius.categoryTile` (19), `V3Size.categoryTileHeight` (38), `categoryAllTileHeight` (48), `categoryGridThreeAcross` (330).
+    - Tests: `test/v3/v3_16d_new_spend_test.dart` (the five, each guess step and none, the guess stopping after a tap, Next carrying the name, the guessed category driving the over-budget note, discard, More counts and picking, + New, step 2, the six-day window, 200% on 320 x 568). Step 1, step 2, category list, Phase 2 hardening and Phase 14 tests were updated to the grid.
+    - Goldens: `v3_16d_{step1_empty,step1_guess,more,step2}` at 393 and 320. The step 1, Note sheet, When row, Which day? and text-scale goldens were re-recorded.
+
 ## [3.1.0-alpha.6] — 2026-12-09
 
 ### Release Summary — Cove 3.1.0-alpha.6 (`3.1.0-alpha.6+20`, display `v3.1-alpha.6`)

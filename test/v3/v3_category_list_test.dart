@@ -19,6 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart';
 
+import 'add_spend_test_helpers.dart';
+
 /// Starts the settings notifier with [initial] instead of SharedPreferences.
 class _Settings extends V3CategorySettingsNotifier {
   final V3CategorySettings initial;
@@ -132,8 +134,13 @@ void main() {
 
     test('Add, Edit, Filter and Budget setup read the one provider', () {
       String read(String p) => File(p).readAsStringSync();
+      // V3.16d: step 1 and More rank the picker list by this month's use.
       expect(
         read('lib/v3/add/v3_add_spend_step1_sheet.dart'),
+        contains('v3RankedSpendCategoriesProvider'),
+      );
+      expect(
+        read('lib/v3/add/v3_spend_category_tiles.dart'),
         contains('v3PickerCategoriesProvider'),
       );
       expect(
@@ -322,14 +329,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final chip = find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Books'));
-        await tester.dragUntilVisible(
-          chip,
-          find.byKey(V3AddSpendStep1Sheet.categoryScrollKey),
-          const Offset(-200, 0),
-        );
-        await tester.tap(chip);
-        await tester.pumpAndSettle();
+        await pickSpendCategory(tester, 'Books');
         await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
         await tester.pumpAndSettle();
       });

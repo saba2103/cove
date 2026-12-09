@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
+import 'add_spend_test_helpers.dart';
 
 class _FixedStep1SavingsSource implements MoneySavingsSource {
   final MoneySavingsSnapshot snapshot;
@@ -98,6 +99,7 @@ V3SpendFixture _beforeToitFixture() {
 
 Future<void> _tapDigits(WidgetTester tester, Iterable<int> digits) async {
   for (final d in digits) {
+    await tester.ensureVisible(find.byKey(V3Keypad.digitKey(d)));
     await tester.tap(find.byKey(V3Keypad.digitKey(d)));
     await tester.pump();
   }
@@ -386,44 +388,13 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Default selection is Groceries (selected = true), Next enabled.
-          final groceriesChip = tester.widget<V3Chip>(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Groceries')),
-          );
-          expect(groceriesChip.selected, isTrue);
+          // Coming back with Groceries: its square is picked, Next enabled.
+          expect(isSpendCategoryPicked(tester, 'Groceries'), isTrue);
           expect(
             tester
                 .widget<V3Button>(find.byKey(V3AddSpendStep1Sheet.nextButtonKey))
                 .onPressed,
             isNotNull,
-          );
-
-          // Deselecting Groceries leaves no category selected -> Next disables!
-          await tester.tap(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Groceries')),
-          );
-          await tester.pumpAndSettle();
-          expect(
-            tester
-                .widget<V3Button>(find.byKey(V3AddSpendStep1Sheet.nextButtonKey))
-                .onPressed,
-            isNull,
-          );
-
-          // Scroll the chip row right to reach Shopping, General, and Books.
-          await tester.drag(
-            find.byKey(V3AddSpendStep1Sheet.categoryScrollKey),
-            const Offset(-600, 0),
-          );
-          await tester.pumpAndSettle();
-
-          expect(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Shopping')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('General')),
-            findsOneWidget,
           );
 
           // Verify Shopping uses v2 colour and General uses neutral V3Colors.mid.
@@ -434,11 +405,10 @@ void main() {
           expect(shoppingOption.color, CoveTokens.light.categoryHealth);
           expect(generalOption.color, V3Colors.mid);
 
-          // Selecting Shopping re-enables Next!
-          await tester.tap(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Shopping')),
-          );
-          await tester.pumpAndSettle();
+          // Shopping is outside the five: More picks it and it takes the
+          // fifth square.
+          await pickSpendCategory(tester, 'Shopping');
+          expect(isSpendCategoryPicked(tester, 'Shopping'), isTrue);
           expect(
             tester
                 .widget<V3Button>(find.byKey(V3AddSpendStep1Sheet.nextButtonKey))
@@ -477,15 +447,7 @@ void main() {
           // Clear and select Gifts (scroll chip row to Gifts), then type ₹6,500 -> Big spend pause!
           await tester.longPress(find.byKey(V3Keypad.backspaceKey));
           await tester.pump();
-          await tester.drag(
-            find.byKey(V3AddSpendStep1Sheet.categoryScrollKey),
-            const Offset(-500, 0),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Gifts')),
-          );
-          await tester.pumpAndSettle();
+          await pickSpendCategory(tester, 'Gifts');
 
           await _tapDigits(tester, const <int>[6, 5, 0, 0]);
           expect(find.text('₹6,500'), findsOneWidget);
@@ -513,15 +475,7 @@ void main() {
 
           // Scroll back left and pick Groceries (₹8,630 spent of ₹12,000 budget):
           // Both category AND month cross -> Category note wins (one note at a time)!
-          await tester.drag(
-            find.byKey(V3AddSpendStep1Sheet.categoryScrollKey),
-            const Offset(500, 0),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Groceries')),
-          );
-          await tester.pumpAndSettle();
+          await pickSpendCategory(tester, 'Groceries');
 
           expect(
             find.text('This takes Groceries ₹9,050 over its ₹12,000 budget.'),
@@ -768,11 +722,11 @@ void main() {
           await tester.tap(find.byKey(V3AddType.spend.tileKey));
           await tester.pumpAndSettle();
           await _tapDigits(tester, const <int>[8, 4, 2]);
-          await tester.tap(
-            find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Eating out')),
-          );
-          await tester.pumpAndSettle();
+          await pickSpendCategory(tester, 'Eating out');
 
+          await tester.ensureVisible(
+            find.byKey(V3AddSpendStep1Sheet.nextButtonKey),
+          );
           await tester.tap(find.byKey(V3AddSpendStep1Sheet.nextButtonKey));
           await tester.pumpAndSettle();
 
@@ -784,14 +738,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('New spend · 1/2'), findsOneWidget);
           expect(find.text('₹842'), findsOneWidget);
-          expect(
-            tester
-                .widget<V3Chip>(
-                  find.byKey(V3AddSpendStep1Sheet.categoryChipKey('Eating out')),
-                )
-                .selected,
-            isTrue,
-          );
+          expect(isSpendCategoryPicked(tester, 'Eating out'), isTrue);
 
           // Closing with ₹842 typed prompts "Discard this?".
           await tester.tap(find.byKey(const ValueKey('v3_sheet_grabber')));

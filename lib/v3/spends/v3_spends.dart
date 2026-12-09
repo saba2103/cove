@@ -5,6 +5,7 @@ export 'budget_months.dart';
 export 'category_edits.dart';
 export 'v3_category_form.dart';
 export 'spend_fixtures.dart';
+export 'spend_category_guess.dart';
 export 'spend_maths.dart';
 export 'spend_providers.dart';
 export 'v3_budget_held_celebration_page.dart';

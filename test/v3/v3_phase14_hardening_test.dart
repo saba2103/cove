@@ -307,6 +307,8 @@ const Map<String, String> _sheetAllow = {
       'one-field edit form with the keyboard',
   'lib/v3/add/v3_spend_note_sheet.dart::V3SpendNoteSheet':
       'one-field edit form with the keyboard',
+  'lib/v3/add/v3_spend_category_tiles.dart::V3SpendCategoryMoreSheet':
+      'list of every category: the frame draws a sheet (692:19155, V3.16d)',
   'lib/v3/spends/v3_edit_spend_sheet.dart::V3EditSpendNoteSheet':
       'one-field edit form with the keyboard',
   // Multi-step adds and flows.
