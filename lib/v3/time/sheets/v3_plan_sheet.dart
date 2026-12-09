@@ -1,7 +1,9 @@
 import 'dart:async';
 
-import '../asks/ask_data.dart' show askSentAbout;
-import '../asks/ask_providers.dart' show v3AsksNowProvider;
+import '../asks/ask_data.dart' show askSentAbout, askWhenLabel;
+import '../asks/ask_providers.dart'
+    show V3AskReminders, v3AskClockProvider, v3AsksNowProvider;
+import '../asks/ask_writer.dart' show v3AskWriterProvider;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,7 +131,7 @@ abstract final class V3PlanSheetItem {
       name: n.isEmpty ? 'Plan' : n,
       editTitle: editTitle,
       editKey: V3PlanSheet.editKey,
-      leading: const V3TimeSheetTag(label: 'Plan'),
+      leading: _V3PlanTag(planId: planId),
       editGate: (_, pencil) => _V3PlanEditGate(planId: planId, child: pencil),
       view: (_) => V3PlanSheet(planId: planId),
       edit: (_, form) => V3EditPlanForm(
@@ -139,6 +141,45 @@ abstract final class V3PlanSheetItem {
       ),
     );
   }
+}
+
+/// The waiting ask you sent about [planId], if any.
+LocalTimeAsk? _waitingAsk(WidgetRef ref, String planId) {
+  final people = ref.watch(v3TimePeopleProvider);
+  return askSentAbout(
+    ref.watch(v3AsksNowProvider),
+    planId,
+    people.viewerId,
+    timeSheetNow(ref).instant,
+  );
+}
+
+/// `Plan`, or `Plan · waiting for Ancy` (692:42161).
+class _V3PlanTag extends ConsumerWidget {
+  final String planId;
+  const _V3PlanTag({required this.planId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (_waitingAsk(ref, planId) == null) {
+      return const V3TimeSheetTag(label: 'Plan');
+    }
+    final name = ref.watch(v3TimePeopleProvider).partnerName ?? 'your partner';
+    return V3TimeSheetTag(label: 'Plan · waiting for $name');
+  }
+}
+
+/// `Just now`, `2 min ago`, `3 hours ago`, `2 days ago`: how long ago an ask
+/// went (the waiting sheet's Asked row).
+// NO-FRAME: every age but the frame's "2 min ago".
+String askedAgo(DateTime asked, DateTime now) {
+  final d = now.difference(asked);
+  if (d.inMinutes < 1) return 'Just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24) {
+    return d.inHours == 1 ? '1 hour ago' : '${d.inHours} hours ago';
+  }
+  return d.inDays == 1 ? '1 day ago' : '${d.inDays} days ago';
 }
 
 /// The pencil only on a plan you can change that isn't waiting for Ancy.
@@ -155,16 +196,7 @@ class _V3PlanEditGate extends ConsumerWidget {
     if (!canChange(timeOwnerOf(p.owner ?? kOwnerBoth, people))) {
       return const SizedBox.shrink();
     }
-    final now = timeSheetNow(ref);
-    final waiting =
-        askSentAbout(
-          ref.watch(v3AsksNowProvider),
-          p.id,
-          people.viewerId,
-          now.instant,
-        ) !=
-        null;
-    if (waiting) return const SizedBox.shrink();
+    if (_waitingAsk(ref, p.id) != null) return const SizedBox.shrink();
     return child;
   }
 }
@@ -177,6 +209,13 @@ class V3PlanSheet extends ConsumerStatefulWidget {
     'v3_plan_sheet_waiting',
   );
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_plan_sheet');
+  static const ValueKey<String> askedRowKey = ValueKey<String>(
+    'v3_plan_asked',
+  );
+  static const ValueKey<String> remindKey = ValueKey<String>('v3_plan_remind');
+  static const ValueKey<String> cancelAskKey = ValueKey<String>(
+    'v3_plan_cancel_ask',
+  );
   static const ValueKey<String> editKey = ValueKey<String>('v3_plan_edit');
   static const ValueKey<String> timeRowKey = ValueKey<String>('v3_plan_time');
   static const ValueKey<String> repeatsRowKey = ValueKey<String>(
@@ -325,6 +364,94 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     );
   }
 
+  V3ToastHostState? _host() =>
+      V3ItemSheet.maybeOf(context)?.widget.pageToastHost ??
+      V3ToastHost.maybeOf(context);
+
+  /// Remind Ancy (PROPOSED 5): the ask's notification once more, at most
+  /// once an hour per ask; inside the hour nothing is sent and the toast
+  /// says so.
+  Future<void> _remind(LocalTimeAsk ask, String title, String partner) async {
+    final host = _host();
+    final now = ref.read(v3AskClockProvider).instant;
+    if (!await V3AskReminders.mayRemind(ask.id, now)) {
+      // NO-FRAME: the toast when Remind Ancy is tapped again inside the hour.
+      showTimeSheetToast(host, 'Already nudged $partner. Try again in an hour');
+      return;
+    }
+    await ref.read(v3AskWriterProvider).remind(ask, title: title);
+    await V3AskReminders.mark(ask.id, now);
+    showTimeSheetToast(host, 'Nudged $partner');
+  }
+
+  /// Cancel the ask: asks once (Cancel plan's confirm, V3.14b), then the
+  /// waiting plan leaves the calendar with Undo. The ask itself is left as
+  /// it is: with its plan gone it shows nowhere, and Undo brings both back.
+  Future<void> _cancelAsk(LocalCalendarEvent p, V3TimePeople people) =>
+      _cancel(p, people);
+
+  /// Plan · waiting for Ancy (692:42161): Time, Asked, the white card, then
+  /// Remind Ancy and Cancel the ask.
+  Widget _waiting(
+    LocalCalendarEvent p,
+    LocalTimeAsk ask,
+    V3TimePeople people,
+    ({DateTime instant, CoveTimeZone zone}) now,
+  ) {
+    final partner = people.partnerName ?? 'your partner';
+    return Padding(
+      key: V3PlanSheet.sheetKey,
+      padding: const EdgeInsets.only(bottom: V3Space.pageMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          V3TimeSheetTitle(p.title),
+          const SizedBox(height: V3Space.lg),
+          V3TimeDetailRow(
+            key: V3PlanSheet.timeRowKey,
+            label: 'Time',
+            value: p.isAllDay
+                ? planTimeValue(p, now.zone)
+                : askWhenLabel(p.startTime, now.zone),
+            firstRule: true,
+          ),
+          V3TimeDetailRow(
+            key: V3PlanSheet.askedRowKey,
+            label: 'Asked',
+            value: askedAgo(ask.createdAt, now.instant),
+          ),
+          // "Waiting for Ancy" as a white card (change 78: banners are white).
+          const SizedBox(height: V3Space.lg),
+          V3WaitingCard(
+            key: V3PlanSheet.waitingKey,
+            partnerName: people.partnerName,
+            partner: timeSheetPeople(ref, V3TimeOwner.partner).first,
+          ),
+          const SizedBox(height: V3Space.lg),
+          V3TimeSheetActions(
+            first: V3Button.secondary(
+              key: V3PlanSheet.remindKey,
+              label: 'Remind $partner',
+              size: V3ButtonSize.compact,
+              expand: true,
+              onPressed: () => unawaited(_remind(ask, p.title, partner)),
+            ),
+            second: V3Button(
+              key: V3PlanSheet.cancelAskKey,
+              label: 'Cancel the ask',
+              variant: V3ButtonVariant.secondary,
+              foregroundColor: V3Colors.burnt,
+              size: V3ButtonSize.compact,
+              expand: true,
+              onPressed: () => unawaited(_cancelAsk(p, people)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sources = ref.watch(v3TimeSourcesProvider).value;
@@ -334,14 +461,8 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     if (p == null || sources == null) return const SizedBox.shrink();
 
     final owner = timeOwnerOf(p.owner ?? kOwnerBoth, people);
-    final waiting =
-        askSentAbout(
-          ref.watch(v3AsksNowProvider),
-          p.id,
-          people.viewerId,
-          now.instant,
-        ) !=
-        null;
+    final ask = _waitingAsk(ref, p.id);
+    if (ask != null) return _waiting(p, ask, people, now);
     final editable = canChange(owner);
     final note = _sharedNote(owner, people);
     final input = PlanInput.fromRow(p);
@@ -403,16 +524,7 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
               start: planStartMinute(p, now.zone),
             ),
           ),
-          // "Waiting for Ancy" as a white card (Plan · waiting for Ancy,
-          // 692:42161; change 78: banners are white).
-          if (waiting) ...[
-            const SizedBox(height: V3Space.lg),
-            V3WaitingCard(
-              key: V3PlanSheet.waitingKey,
-              partnerName: people.partnerName,
-              partner: timeSheetPeople(ref, V3TimeOwner.partner).first,
-            ),
-          ] else if (editable) ...[
+          if (editable) ...[
             const SizedBox(height: V3Space.lg),
             V3TimeSheetActions(
               first: V3Button.secondary(

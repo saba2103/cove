@@ -39,8 +39,9 @@ String ownClashLine(TimeOccurrence o, String newName) =>
 
 /// Your own clash (change 54 and 59; Figma 692:42189, prototype
 /// `SHEETS.ownClash`): Save finds that the new plan, for you alone, sits on
-/// one of your plans. **Move one** keeps you on When; **Keep both** saves.
-/// Resolves to `true` on Keep both; Move one, the dim and back give `false`.
+/// one of your plans. **Move one** opens Move it to (52) for the new plan;
+/// **Keep both** saves. Resolves to `true` on Keep both, `false` on Move one
+/// and null on the dim or back (you stay on When).
 class V3OwnClashPopup extends StatelessWidget {
   static const ValueKey<String> popupKey = ValueKey<String>(
     'v3_own_clash_popup',
@@ -61,20 +62,19 @@ class V3OwnClashPopup extends StatelessWidget {
     required this.mine,
   });
 
-  static Future<bool> show(
+  static Future<bool?> show(
     BuildContext context, {
     required String title,
     required String line,
     required OwnClashPlan theirs,
     required OwnClashPlan mine,
   }) async {
-    final r = await V3Popup.show<bool>(
+    return V3Popup.show<bool>(
       context: context,
       barrierLabel: 'Move one',
       builder: (_) =>
           V3OwnClashPopup(title: title, line: line, theirs: theirs, mine: mine),
     );
-    return r == true;
   }
 
   @override
@@ -212,7 +212,7 @@ class _PlanRow extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      label: '$name, $time',
+      label: isNew ? '${plan.title}, new, $time' : '$name, $time',
       excludeSemantics: true,
       child: isNew
           ? CustomPaint(painter: const _DashedPainter(), child: row)

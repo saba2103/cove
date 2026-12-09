@@ -40,6 +40,7 @@ class V3AskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (data.question != null) return _question(context);
     final meta = V3Text.secondary.copyWith(color: V3Colors.graphite);
     final mono = V3Text.monoRow.copyWith(
       fontWeight: FontWeight.w400,
@@ -129,14 +130,14 @@ class V3AskCard extends StatelessWidget {
               builder: (context, c) {
                 final yes = V3Button.primary(
                   key: V3AskCard.yesKey,
-                  label: 'I’m in',
+                  label: data.yesLabel,
                   size: V3ButtonSize.small,
                   expand: true,
                   onPressed: onYes,
                 );
                 final no = V3Button.secondary(
                   key: V3AskCard.noKey,
-                  label: 'Not this time',
+                  label: data.noLabel,
                   size: V3ButtonSize.small,
                   outlined: true,
                   expand: true,
@@ -145,7 +146,7 @@ class V3AskCard extends StatelessWidget {
                 // Side by side (486:30212) while both labels fit on one
                 // line; stacked on narrow phones and large text.
                 final label = TextPainter(
-                  text: TextSpan(text: 'Not this time', style: V3Text.pill),
+                  text: TextSpan(text: data.noLabel, style: V3Text.pill),
                   textDirection: TextDirection.ltr,
                   textScaler: MediaQuery.textScalerOf(context),
                   maxLines: 1,
@@ -176,10 +177,104 @@ class V3AskCard extends StatelessWidget {
       ),
     );
   }
+
+  /// A move or a hand-over (692:42218, 692:42274; prototype `askCard`): the
+  /// asker's face on the left, `ANCY ASKED YOU`, the ask as one question,
+  /// why, then the two answers. Read as one sentence, then the two buttons.
+  Widget _question(BuildContext context) {
+    final meta = V3Text.small.copyWith(color: V3Colors.graphite);
+    final mono = meta.copyWith(
+      fontFamily: V3Text.monoFamily,
+      fontWeight: FontWeight.w400,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final q = V3Text.cardTitle.copyWith(color: V3Colors.ink);
+    final line = data.line;
+    final yes = V3Button.primary(
+      key: V3AskCard.yesKey,
+      label: data.yesLabel,
+      size: V3ButtonSize.small,
+      onPressed: onYes,
+    );
+    final no = V3Button.secondary(
+      key: V3AskCard.noKey,
+      label: data.noLabel,
+      size: V3ButtonSize.small,
+      onPressed: onNo,
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Container(
+        width: double.infinity,
+        decoration: CoveShape.decoration(
+          V3Radius.card,
+          color: V3Colors.paper,
+          smoothing: V3Radius.smoothing,
+        ),
+        padding: const EdgeInsets.all(V3Space.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (asker != null) ...[
+              V3AvatarStack(people: [asker!], size: V3AvatarSize.s28),
+              const SizedBox(width: V3Space.gridGap),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    label: data.semantics,
+                    excludeSemantics: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          data.label,
+                          style: V3Text.widgetCaps.copyWith(
+                            color: V3Colors.graphite,
+                          ),
+                        ),
+                        const SizedBox(height: V3Space.xxs),
+                        V3InlineMonoText(
+                          text: data.question!,
+                          proseStyle: q,
+                          monoStyle: q.copyWith(
+                            fontFamily: V3Text.monoFamily,
+                            fontWeight: FontWeight.w400,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (line != null)
+                          V3InlineMonoText(
+                            text: line,
+                            proseStyle: meta,
+                            monoStyle: mono,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: V3Space.gridGap),
+                  Wrap(
+                    spacing: V3Space.sm,
+                    runSpacing: V3Space.sm,
+                    children: [yes, no],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-// NO-FRAME: the card for a move ask and a hand-over ask reuses 486:30203;
-// the toasts after answering come from the prototype (`ask|yes`, `ask|no`).
+// The toasts after answering come from the prototype (`ask|yes`, `ask|no`,
+// `askAns`).
 /// Shows the one waiting ask on top of the Day page and the Time page, and
 /// closes asks whose time has passed. Shows nothing when none is waiting.
 class V3AskSlot extends ConsumerStatefulWidget {
@@ -241,10 +336,16 @@ class _V3AskSlotState extends ConsumerState<V3AskSlot> {
           routine: routine,
           zone: ref.read(v3AskClockProvider).zone,
         );
-        showTimeSheetToast(host, '${data.title} is on. $partner knows');
+        showTimeSheetToast(
+          host,
+          data.yesToast ?? '${data.title} is on. $partner knows',
+        );
       } else {
         await writer.decline(ask, title: data.title);
-        showTimeSheetToast(host, 'Cove let $partner know, kindly');
+        showTimeSheetToast(
+          host,
+          data.noToast ?? 'Cove let $partner know, kindly',
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _answered.remove(ask.id));

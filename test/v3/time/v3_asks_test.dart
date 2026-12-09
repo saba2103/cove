@@ -21,6 +21,7 @@ import 'package:cove/v3/time/time_data.dart';
 import 'package:cove/v3/time/time_fixtures.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
+import 'package:cove/v3/widgets/v3_widgets.dart' show V3ToastHost;
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'add_plan_harness.dart';
 import 'calendar_day_harness.dart';
-import 'time_sheets_harness.dart' show TimeSheetLauncher;
+import 'time_sheets_harness.dart'
+    show FakeTimeSheetWriter, TimeSheetLauncher, timeSheetOverrides;
 import 'time_page_harness.dart';
 
 // PLACEHOLDER figures from frames 486:30144 and 486:30961 (decision 11).
@@ -259,13 +261,15 @@ Future<void> _pumpDay(
   _Recorder? recorder,
   DateTime? day,
   double textScale = 1,
+  V3TimeSources? sources,
+  Size size = const Size(411, 3000),
   Map<String, Object> prefs = const {},
   ValueChanged<V3ScheduleItem>? onOpenItem,
   List<Override> extra = const [],
 }) async {
   SharedPreferences.setMockInitialValues({...calendarPrefs(), ...prefs});
   tester.view
-    ..physicalSize = const Size(411, 3000) * 2
+    ..physicalSize = size * 2
     ..devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   final r = recorder ?? _Recorder();
@@ -273,7 +277,9 @@ Future<void> _pumpDay(
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          ...calendarDayOverrides(sources: AsyncValue.data(_sources(plans))),
+          ...calendarDayOverrides(
+            sources: AsyncValue.data(sources ?? _sources(plans)),
+          ),
           v3TimeAsksProvider.overrideWith((ref) => Stream.value(asks)),
           v3AskWriterProvider.overrideWithValue(r.writer),
           ...extra,
@@ -281,7 +287,7 @@ Future<void> _pumpDay(
         child: MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(
-              size: const Size(411, 3000),
+              size: size,
               textScaler: TextScaler.linear(textScale),
             ),
             child: V3CalendarDayPage(
@@ -1084,15 +1090,36 @@ void main() {
       });
     }
 
-    testWidgets('for both: Ask Ancy next to Save plan asks instead of adding', (
+    testWidgets('Ask Ancy first, off: Save plan saves it for both', (
       tester,
     ) async {
       final writer = FakeAddPlanWriter();
       final r = _Recorder();
       await open(tester, writer: writer, recorder: r);
       await nameAndNext(tester, name: 'Movie night at home');
-      expect(find.byKey(V3AddPlanFlow.saveKey), findsOneWidget);
-      expect(find.byKey(V3AddPlanFlow.askKey), findsOneWidget);
+      expect(find.byKey(V3AddPlanFlow.askFirstKey), findsOneWidget);
+      expect(find.text('Ask Ancy first'), findsOneWidget);
+      expect(find.text('Off: it goes on both calendars now.'), findsOneWidget);
+      expect(find.byKey(V3AddPlanFlow.askKey), findsNothing);
+      await tapKey(tester, V3AddPlanFlow.saveKey);
+      expect(writer.rows.single.owner, kOwnerBoth);
+      expect(r.types, isEmpty);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('Ask Ancy first, on: the button reads Ask Ancy and asks', (
+      tester,
+    ) async {
+      final writer = FakeAddPlanWriter();
+      final r = _Recorder();
+      await open(tester, writer: writer, recorder: r);
+      await nameAndNext(tester, name: 'Movie night at home');
+      await tapKey(tester, V3AddPlanFlow.askFirstKey);
+      expect(
+        find.text('It shows as Waiting for Ancy till Ancy says yes.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(V3AddPlanFlow.saveKey), findsNothing);
       expect(find.text('Ask Ancy'), findsOneWidget);
       await tapKey(tester, V3AddPlanFlow.askKey);
       final row = writer.rows.single;
@@ -1104,10 +1131,11 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('for you alone: no Ask Ancy', (tester) async {
+    testWidgets('for you alone: no Ask Ancy first', (tester) async {
       await open(tester, writer: FakeAddPlanWriter(), recorder: _Recorder());
       await tapKey(tester, V3AddPlanFlow.whoKey(AddPlanWho.you));
       await nameAndNext(tester, name: 'Haircut');
+      expect(find.byKey(V3AddPlanFlow.askFirstKey), findsNothing);
       expect(find.byKey(V3AddPlanFlow.askKey), findsNothing);
     });
 
@@ -1148,6 +1176,313 @@ void main() {
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 4));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // V3.17h: asking Ancy (change 54)
+  // ---------------------------------------------------------------------------
+
+  group('V3.17h waiting for Ancy (692:42161)', () {
+    final mine = _movie.copyWith(owner: const Value(_you));
+    LocalTimeAsk sent() => _ask(
+      'a',
+      from: _you,
+      to: _ancy,
+      created: _now.subtract(const Duration(minutes: 2)),
+    );
+
+    Future<({_Recorder r, FakeTimeSheetWriter w})> pumpSheet(
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final r = _Recorder();
+      final w = FakeTimeSheetWriter();
+      await withClock(Clock.fixed(_now), () async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ...timeSheetOverrides(sources: _sources([mine]), writer: w),
+              v3TimeAsksProvider.overrideWith(
+                (ref) => Stream.value([sent()]),
+              ),
+              v3AskWriterProvider.overrideWithValue(r.writer),
+            ],
+            child: const MaterialApp(
+              home: V3ToastHost(
+                child: Scaffold(body: V3PlanSheet(planId: 'p_movie')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      });
+      return (r: r, w: w);
+    }
+
+    testWidgets('Time, Asked 2 min ago, the card, Remind and Cancel', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+      expect(_text('Thu 22 Oct · 8 PM'), findsOneWidget);
+      expect(find.text('Asked'), findsOneWidget);
+      expect(_text('2 min ago'), findsOneWidget);
+      expect(find.byKey(V3PlanSheet.waitingKey), findsOneWidget);
+      expect(
+        _text('It goes on both calendars once Ancy says yes.'),
+        findsOneWidget,
+      );
+      expect(find.text('Remind Ancy'), findsOneWidget);
+      expect(find.text('Cancel the ask'), findsOneWidget);
+      expect(find.byKey(V3PlanSheet.repeatsRowKey), findsNothing);
+      expect(find.byKey(V3PlanSheet.moveKey), findsNothing);
+    });
+
+    testWidgets('Remind Ancy once, then again inside the hour does nothing', (
+      tester,
+    ) async {
+      final h = await pumpSheet(tester);
+      await tester.tap(find.byKey(V3PlanSheet.remindKey));
+      await tester.pumpAndSettle();
+      expect(h.r.types, [TimeEventTypes.askCreated]);
+      expect(h.r.events.single.payload['id'], 'a');
+      expect(h.r.events.single.payload['status'], kAskWaiting);
+      expect(
+        h.r.events.single.payload[kAskSubjectTitleKey],
+        'Movie night at home',
+      );
+      expect(find.text('Nudged Ancy'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(V3PlanSheet.remindKey));
+      await tester.pumpAndSettle();
+      expect(h.r.types, [TimeEventTypes.askCreated], reason: 'not sent again');
+      expect(
+        find.text('Already nudged Ancy. Try again in an hour'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('Cancel the ask: asks once, the plan goes, with Undo', (tester) async {
+      final h = await pumpSheet(tester);
+      await tester.tap(find.byKey(V3PlanSheet.cancelAskKey));
+      await tester.pumpAndSettle();
+      expect(h.w.cancelled, isEmpty, reason: 'asks first');
+      await tester.tap(find.byKey(V3CancelPlanConfirmSheet.confirmKey));
+      await tester.pumpAndSettle();
+      expect(h.w.cancelled, ['p_movie']);
+      expect(find.text('Movie night at home cancelled'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(h.w.uncancelled, ['p_movie']);
+      expect(h.r.types, isEmpty, reason: 'the ask is left as it is');
+    });
+
+    test('once an hour per ask, kept on this phone', () async {
+      SharedPreferences.setMockInitialValues({});
+      final t = DateTime.utc(2026, 10, 21, 13);
+      expect(await V3AskReminders.mayRemind('a', t), isTrue);
+      await V3AskReminders.mark('a', t);
+      expect(
+        await V3AskReminders.mayRemind('a', t.add(const Duration(minutes: 59))),
+        isFalse,
+      );
+      expect(await V3AskReminders.mayRemind('b', t), isTrue);
+      expect(
+        await V3AskReminders.mayRemind('a', t.add(const Duration(hours: 1))),
+        isTrue,
+      );
+    });
+
+    test('a reminder never reopens an answered ask', () async {
+      final ancy = _Phone(_ancy);
+      final you = _Phone(_you);
+      addTearDown(() async {
+        await ancy.db.close();
+        await you.db.close();
+      });
+      await you.addPlan(mine);
+      final id = await you.writer.askToJoin(plan: mine, toMember: _ancy);
+      await you.relayTo(ancy);
+      final waiting = (await you.ask(id))!;
+      await ancy.writer.decline((await ancy.ask(id))!, title: mine.title);
+      await ancy.relayTo(you);
+      // A stale copy on a slow phone: the writer sends it, the store ignores it.
+      await you.writer.remind(waiting, title: mine.title);
+      await you.relayTo(ancy);
+      for (final p in [you, ancy]) {
+        expect((await p.ask(id))!.status, kAskDeclined);
+      }
+    });
+  });
+
+  group('V3.17h ask cards on the Day view (692:42218, 692:42274)', () {
+    // Ancy asks you to move your Gym (Thu 8 PM) to Sat 7 PM: it clashes with
+    // her Movie night at home.
+    final move = _ask(
+      'm',
+      subject: 'p_gym',
+      start: DateTime(2026, 10, 24, 19),
+      end: DateTime(2026, 10, 24, 20),
+    );
+    final hand = _ask(
+      'h',
+      kind: 'handover',
+      subject: 're_bedsheets',
+      scope: 'tonight',
+      start: DateTime(2026, 10, 21, 21),
+      end: DateTime(2026, 10, 21, 21, 30),
+    );
+
+    testWidgets('a move reads as one question with Move it and Keep Thu', (
+      tester,
+    ) async {
+      await _pumpDay(tester, plans: [_movie, _gym], asks: [move]);
+      expect(find.text('ANCY ASKED YOU'), findsOneWidget);
+      expect(_text('Move Gym to Sat, 7 PM?'), findsOneWidget);
+      expect(
+        _text('It clashes with Ancy’s Movie night at home on Thu.'),
+        findsOneWidget,
+      );
+      expect(find.text('Move it'), findsOneWidget);
+      expect(find.text('Keep Thu'), findsOneWidget);
+      final cardTop = tester.getTopLeft(find.byKey(V3AskCard.cardKey)).dy;
+      expect(cardTop < tester.getTopLeft(find.text('Schedule')).dy, isTrue);
+    });
+
+    testWidgets('Move it moves the plan and closes the ask', (tester) async {
+      final r = _Recorder();
+      await _pumpDay(tester, plans: [_movie, _gym], asks: [move], recorder: r);
+      await tester.tap(find.byKey(V3AskCard.yesKey));
+      await tester.pump();
+      expect(r.types, ['calendar_event_updated', TimeEventTypes.askAnswered]);
+      expect(
+        r.events.first.payload['start_time'],
+        DateTime(2026, 10, 24, 19).toUtc().toIso8601String(),
+      );
+      expect(r.events.last.payload['status'], kAskAccepted);
+      expect(find.byKey(V3AskCard.cardKey), findsNothing);
+      expect(find.text('Moved to Sat, 7 PM. Ancy gets told'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('Keep Thu says no and the plan stays', (tester) async {
+      final r = _Recorder();
+      await _pumpDay(tester, plans: [_movie, _gym], asks: [move], recorder: r);
+      await tester.tap(find.byKey(V3AskCard.noKey));
+      await tester.pump();
+      expect(r.types, [TimeEventTypes.askAnswered]);
+      expect(r.events.single.payload['status'], kAskDeclined);
+      expect(find.text('Gym stays on Thu. Ancy gets told'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a hand-over: Take it and Can’t today', (tester) async {
+      final sources = V3TimeFixture.today().toSources();
+      await _pumpDay(tester, plans: const [], sources: sources, asks: [hand]);
+      expect(_text('Take Change the bedsheets tonight?'), findsOneWidget);
+      expect(_text('It’s at 9 PM.'), findsOneWidget);
+      expect(find.text('Take it'), findsOneWidget);
+      expect(find.text('Can’t today'), findsOneWidget);
+    });
+
+    testWidgets('Take it: tonight is yours', (tester) async {
+      final r = _Recorder();
+      await _pumpDay(
+        tester,
+        plans: const [],
+        sources: V3TimeFixture.today().toSources(),
+        asks: [hand],
+        recorder: r,
+      );
+      await tester.tap(find.byKey(V3AskCard.yesKey));
+      await tester.pump();
+      expect(r.types, [
+        TimeEventTypes.routineOwnerOverrideSet,
+        TimeEventTypes.askAnswered,
+      ]);
+      expect(r.events.first.payload['member_id'], _you);
+      expect(r.events.last.payload['status'], kAskAccepted);
+      expect(find.text('It’s yours tonight. Ancy gets told'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('Can’t today answers no, quietly (PROPOSED 6)', (tester) async {
+      final r = _Recorder();
+      await _pumpDay(
+        tester,
+        plans: const [],
+        sources: V3TimeFixture.today().toSources(),
+        asks: [hand],
+        recorder: r,
+      );
+      await tester.tap(find.byKey(V3AskCard.noKey));
+      await tester.pump();
+      expect(r.types, [TimeEventTypes.askAnswered]);
+      expect(r.events.single.payload['status'], kAskDeclined);
+      expect(find.byKey(V3AskCard.cardKey), findsNothing);
+      expect(find.text('Told Ancy you can’t today'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('200% on 320 x 568: one sentence, then the two actions', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpDay(
+        tester,
+        plans: [_movie, _gym],
+        asks: [move],
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      final card = find.bySemanticsLabel(
+        'Ancy asked you, Move Gym to Sat, 7 PM?, '
+        'It clashes with Ancy’s Movie night at home on Thu.',
+      );
+      expect(card, findsOneWidget);
+      final order = <int>[];
+      void visit(SemanticsNode n) {
+        order.add(n.id);
+        for (final c in n.debugListChildrenInOrder(
+          DebugSemanticsDumpOrder.traversalOrder,
+        )) {
+          visit(c);
+        }
+      }
+
+      visit(
+        tester
+            .binding
+            .renderViews
+            .first
+            .owner!
+            .semanticsOwner!
+            .rootSemanticsNode!,
+      );
+      int at(Finder f) => order.indexOf(tester.getSemantics(f).id);
+      expect(at(card) < at(find.byKey(V3AskCard.yesKey)), isTrue);
+      expect(
+        at(find.byKey(V3AskCard.yesKey)) < at(find.byKey(V3AskCard.noKey)),
+        isTrue,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a hand-over holds at 200% on 320 x 568', (tester) async {
+      await _pumpDay(
+        tester,
+        plans: const [],
+        sources: V3TimeFixture.today().toSources(),
+        asks: [hand],
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(V3AskCard.cardKey), findsOneWidget);
     });
   });
 }

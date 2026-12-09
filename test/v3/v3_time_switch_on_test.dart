@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
@@ -83,14 +85,16 @@ class _StubAppDatabase extends Fake implements AppDatabase {
 List<Override> _timeOverrides({
   V3TimeSources? sources,
   List<LocalTimeAsk> asks = const [],
+  Stream<List<LocalTimeAsk>>? askStream,
+  V3TimePeople people = _people,
   V3HabitWriter? habitWriter,
 }) => [
   appDatabaseProvider.overrideWithValue(_StubAppDatabase()),
   v3TimeSourcesProvider.overrideWithValue(
     AsyncValue.data(sources ?? V3TimeFixture.today().toSources()),
   ),
-  v3TimePeopleProvider.overrideWithValue(_people),
-  v3TimeAsksProvider.overrideWith((ref) => Stream.value(asks)),
+  v3TimePeopleProvider.overrideWithValue(people),
+  v3TimeAsksProvider.overrideWith((ref) => askStream ?? Stream.value(asks)),
   if (habitWriter != null) v3HabitWriterProvider.overrideWithValue(habitWriter),
 ];
 
@@ -498,6 +502,50 @@ void main() {
     testWidgets('a habit with no id opens Habits', (tester) async {
       await tap(tester, V3TimeNotificationTarget.habit, null);
       expect(find.byType(V3HabitsPage), findsOneWidget);
+    });
+  });
+
+  group('V3.17h Home: the ask card till you answer (692:42330)', () {
+    final waiting = V3TimeFixture.today().asks.firstWhere(
+      (a) => a.status == 'waiting',
+    );
+
+    testWidgets('above the widgets; gone once answered on the other phone', (
+      tester,
+    ) async {
+      final asks = StreamController<List<LocalTimeAsk>>.broadcast();
+      addTearDown(asks.close);
+      await _pumpHome(tester, time: _timeOverrides(askStream: asks.stream));
+      asks.add([waiting]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3HomeStateCardSlot.timeAskSlotKey), findsOneWidget);
+      expect(_text('ANCY ASKED YOU'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(V3HomeStateCardSlot.timeAskSlotKey)).dy <
+            tester.getTopLeft(find.byKey(V3HabitWidget.cardKey)).dy,
+        isTrue,
+      );
+      // Answered on the other phone: the sync brings the answer here.
+      asks.add([waiting.copyWith(status: 'accepted')]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3HomeStateCardSlot.timeAskSlotKey), findsNothing);
+    });
+
+    testWidgets('the phone that asked shows no card (two viewer ids)', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        time: _timeOverrides(
+          asks: [waiting],
+          people: const V3TimePeople(
+            viewerId: V3TimeFixture.ancyId,
+            partnerId: V3TimeFixture.youId,
+            partnerName: 'Saba',
+          ),
+        ),
+      );
+      expect(find.byKey(V3HomeStateCardSlot.timeAskSlotKey), findsNothing);
     });
   });
 }

@@ -17,7 +17,9 @@ import '../calendar/calendar_day_data.dart' show CalendarParsed;
 import '../clashes.dart';
 import '../free_together.dart';
 import '../sheets/time_sheet_data.dart' show formatTimeReminder;
+import '../../pickers/v3_choice_pickers.dart' show showV3MovePicker;
 import '../../pickers/v3_row_pickers.dart';
+import '../move_plan.dart' show movePlanOptions;
 import '../time_picker_context.dart';
 import '../sheets/time_sheet_widgets.dart';
 import '../sheets/v3_plan_sheet.dart'
@@ -66,6 +68,9 @@ class V3AddPlanFlow extends ConsumerStatefulWidget {
     'v3_add_plan_anyway',
   );
   static const ValueKey<String> askKey = ValueKey<String>('v3_add_plan_ask');
+  static const ValueKey<String> askFirstKey = ValueKey<String>(
+    'v3_add_plan_ask_first',
+  );
   static const ValueKey<String> askMoveKey = ValueKey<String>(
     'v3_add_plan_ask_move',
   );
@@ -94,6 +99,9 @@ class V3AddPlanFlow extends ConsumerStatefulWidget {
   final AddPlanWho initialWho;
   final AddPlanRepeat initialRepeat;
 
+  /// Ask Ancy first, on (goldens).
+  final bool initialAskFirst;
+
   const V3AddPlanFlow({
     super.key,
     this.initialDay,
@@ -103,6 +111,7 @@ class V3AddPlanFlow extends ConsumerStatefulWidget {
     this.initialName = '',
     this.initialWho = AddPlanWho.both,
     this.initialRepeat = AddPlanRepeat.once,
+    this.initialAskFirst = false,
   });
 
   /// Opens the flow on its own.
@@ -131,6 +140,9 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
   late AddPlanRepeat _repeat = widget.initialRepeat;
   late bool _opening = widget.initialStep != V3AddPlanStep.what;
   bool _bigDay = false;
+
+  /// Ask Ancy first (change 54). Off by default: Save plan saves as before.
+  late bool _askFirst = widget.initialAskFirst;
   int? _reminder = kAddPlanDefaultReminder;
 
   /// The chosen time; null until step 2 opens.
@@ -176,13 +188,14 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
     return check.busyPeople.length == 1 && check.busyPeople.contains(viewer);
   }
 
-  /// Your own clash (692:42189): Keep both saves; Move one stays on When.
+  /// Your own clash (692:42189): Keep both saves; Move one opens Move it to
+  /// for the new plan; the dim or back stays on When.
   Future<void> _askOwnClash(ProposedPlanCheck check) async {
     final people = ref.read(v3TimePeopleProvider);
     final o = check.clashesWith.first;
     final name = _name.text.trim();
     final theirOwner = timeOwnerOf(o.owner, people);
-    final keep = await V3OwnClashPopup.show(
+    final choice = await V3OwnClashPopup.show(
       context,
       title: ownClashTitle(o),
       line: ownClashLine(o, name),
@@ -202,8 +215,57 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
         both: _who == AddPlanWho.both,
       ),
     );
-    if (!keep || !mounted) return;
-    await _write(_draft());
+    if (choice == null || !mounted) return;
+    if (choice) {
+      await _write(_draft());
+    } else {
+      await _moveOne();
+    }
+  }
+
+  /// Move one (change 52, 692:46070): the Move picker for the new plan, with
+  /// each way's time and who is free. A way picked moves the plan there and
+  /// saves it (Save's check runs again); Pick a day and time opens Pick a
+  /// day; closing it stays on When.
+  Future<void> _moveOne() async {
+    final c = _ctx();
+    final parsed = c.parsed;
+    final s = _slot!;
+    final name = _name.text.trim();
+    final options = movePlanOptions(
+      planId: '',
+      owner: addPlanOwner(_who, c.people),
+      day: s.day,
+      start: s.startMinute,
+      length: s.lengthMinutes,
+      plans: parsed?.plans ?? const [],
+      routines: parsed?.routines ?? const [],
+      people: c.people,
+      now: c.now.instant,
+      zone: c.now.zone,
+    );
+    final pick = await showV3MovePicker(
+      context,
+      name: name,
+      day: s.day,
+      start: s.startMinute,
+      options: options,
+    );
+    if (pick == null || !mounted) return;
+    final o = pick.option;
+    if (o == null) {
+      await _pickDay();
+      return;
+    }
+    setState(() {
+      _slot = AddPlanSlot(
+        day: o.day,
+        startMinute: o.start,
+        endMinute: o.start + s.lengthMinutes,
+      );
+      _window = null;
+    });
+    await _save();
   }
 
   /// Save's check (V3.7b): what the plan overlaps and the windows nearby.
@@ -412,31 +474,46 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
     return null;
   }
 
-  // NO-FRAME: "Ask Ancy" next to Save plan (and in the clash step), with the
-  // toast "Asked Ancy"; built from the Add plan buttons (486:29844).
+  /// Ask Ancy first (change 54, 692:42114): a switch above the button on a
+  /// plan for both. On, the button reads Ask Ancy and the plan waits for
+  /// Ancy; off, Save plan saves it for both as before.
   Widget _saveButtons(V3TimePeople people, AddPlanSlot s) {
-    final save = V3Button.primary(
-      key: V3AddPlanFlow.saveKey,
-      label: 'Save plan',
-      expand: true,
-      onPressed: s.isValid && !_saving ? () => unawaited(_save()) : null,
-    );
-    if (!_canAsk(people)) return save;
-    return Row(
+    final ready = s.isValid && !_saving;
+    if (!_canAsk(people)) {
+      return V3Button.primary(
+        key: V3AddPlanFlow.saveKey,
+        label: 'Save plan',
+        expand: true,
+        onPressed: ready ? () => unawaited(_save()) : null,
+      );
+    }
+    final name = people.partnerName ?? 'your partner';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(child: save),
-        const SizedBox(width: V3Space.sheetTopPadding),
-        Expanded(
-          child: V3Button.secondary(
+        _AskFirstRow(
+          name: name,
+          on: _askFirst,
+          onChanged: () => setState(() => _askFirst = !_askFirst),
+        ),
+        const SizedBox(height: V3Space.md),
+        if (_askFirst)
+          V3Button.primary(
             key: V3AddPlanFlow.askKey,
-            label: 'Ask ${people.partnerName ?? 'your partner'}',
-            outlined: true,
+            label: 'Ask $name',
             expand: true,
-            onPressed: s.isValid && !_saving
+            onPressed: ready
                 ? () => unawaited(_write(_draft(), askJoin: true))
                 : null,
+          )
+        else
+          V3Button.primary(
+            key: V3AddPlanFlow.saveKey,
+            label: 'Save plan',
+            expand: true,
+            onPressed: ready ? () => unawaited(_save()) : null,
           ),
-        ),
       ],
     );
   }
@@ -1006,6 +1083,70 @@ class _RadioRow extends StatelessWidget {
 }
 
 /// "Big day" with its switch.
+/// `Ask Ancy first` with its line and the switch (692:42114; prototype
+/// `askFirst`). The off line is the prototype's.
+class _AskFirstRow extends StatelessWidget {
+  final String name;
+  final bool on;
+  final VoidCallback onChanged;
+  const _AskFirstRow({
+    required this.name,
+    required this.on,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = 'Ask $name first';
+    final line = on
+        ? 'It shows as Waiting for $name till $name says yes.'
+        : 'Off: it goes on both calendars now.';
+    return Semantics(
+      key: V3AddPlanFlow.askFirstKey,
+      toggled: on,
+      button: true,
+      label: '$title. $line',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onChanged,
+        excludeFromSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: V3Text.cardTitle.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: V3Colors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: V3Space.xxs),
+                      Text(
+                        line,
+                        style: V3Text.small.copyWith(color: V3Colors.graphite),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: V3Space.gridGap),
+                V3TimeSwitch(on: on),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BigDayRow extends StatelessWidget {
   final bool on;
   final VoidCallback onChanged;

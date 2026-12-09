@@ -208,6 +208,21 @@ class V3AskWriter {
     await _answer(ask, kAskDeclined, title);
   }
 
+  /// Remind Ancy (PROPOSED 5): sends the waiting [ask] again, unchanged, so
+  /// the person asked gets the ask's own notification once more ("Saba asked
+  /// you: …"). The row is the same; an answered ask never reopens.
+  Future<void> remind(LocalTimeAsk ask, {required String title}) async {
+    if (ask.status != kAskWaiting) return;
+    await emit(
+      eventType: TimeEventTypes.askCreated,
+      payload: {
+        ...TimePayloadCodec.encodeAsk(ask),
+        kAskSubjectTitleKey: title,
+      },
+      targetHomeId: homeId(),
+    );
+  }
+
   /// Closes waiting asks whose time has passed. No notification.
   Future<void> closeStale(List<LocalTimeAsk> asks) async {
     final at = now();

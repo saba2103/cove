@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.8] — in progress
 
 ### Added
+- **Phase 17 (`V3.17h`): asking Ancy (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **Add a plan** for both has an **Ask Ancy first** switch above the button: on, the button reads **Ask Ancy** and the plan waits for her yes; off, Save plan saves it as before.
+    - **A plan waiting for Ancy** shows how long ago you asked, the Waiting for Ancy card, **Remind Ancy** (once an hour; a second tap inside the hour says so) and **Cancel the ask** (asks once, then Undo).
+    - **Your own clash**: Move one opens Move it to for the new plan; pick a way and it saves there.
+    - **Ancy's asks read as one question** on the Day view and on Home: "Move Movie night to Sat, 7 PM?" with Move it / Keep Fri, and "Take <routine> tonight?" with Take it / Can't today. The card goes once you answer, on both phones.
+  - *Under the Hood*:
+    - `V3AskCardData` gains `question`, `line`, `yesLabel`, `noLabel` and the two toasts; `computeAskCard` takes `now`; `busyAt(ownOnly:)`. `V3AskCard` draws the question layout for a move and a hand-over. `V3AskWriter.remind` re-sends the ask unchanged; `V3AskReminders` keeps the hourly limit on this phone. No new table, no migration.
+    - `V3PlanSheet` draws the waiting sheet (`askedRowKey`, `remindKey`, `cancelAskKey`, `askedAgo`), the tag reads "Plan · waiting for Ancy". `V3AddPlanFlow` gets `askFirstKey` and `initialAskFirst`; `V3OwnClashPopup.show` returns `bool?` (Keep both / Move one / dismissed).
+    - Tests: `v3_asks_test.dart` (Ask Ancy first on and off, the waiting sheet, Remind once and inside the hour, the hourly limit, a late reminder never reopens, Cancel the ask asks first and Undo, move asks yes and no, hand-over Take it and Can't today, 200% on 320 x 568 and reading order); `v3_add_plan_test.dart` (Move one picks a way and saves, closing stays, the dashed plan reads "new"); `v3_time_switch_on_test.dart` (Home's card goes on the other phone's answer; the asking phone shows none). Goldens: `v3_17h_{add_plan_ask_first,waiting,own_clash,ask_move,ask_hand_over,home_ask}` at 393 and 320; `v3_add_plan_when_once` re-recorded.
 - **Phase 17 (`V3.17g`): rest days, Stopped habits, the stick card and the edit forms (`Dec 10, 2026`)**:
   - *Outcome*:
     - **One miss is fine** is a real page now: what a rest day does, this month with done days green, rest days hatched and today ringed, the **Used** list ("Fri 9 Oct · Gym, missed. The streak stayed at 6.") and how many are left. It shows the person in view.

@@ -87,6 +87,7 @@ final v3AskCardsProvider = Provider<List<V3AskCardData>>((ref) {
         parsed: parsed,
         people: people,
         zone: n.zone,
+        now: n.instant,
       ),
   ];
 });
@@ -125,3 +126,34 @@ final v3ClashCardProvider = Provider.family<V3ClashCardData?, DateTime>((
 final v3AskClockProvider = Provider<({DateTime instant, CoveTimeZone zone})>(
   calendarNow,
 );
+
+/// When this phone last sent Remind Ancy for each ask (PROPOSED 5), kept on
+/// this phone only (never synced): at most one reminder an hour per ask.
+abstract final class V3AskReminders {
+  static const String prefsPrefix = 'v3_ask_reminded_';
+  static const Duration gap = Duration(hours: 1);
+
+  /// Whether a reminder for [askId] may go at [now].
+  static Future<bool> mayRemind(String askId, DateTime now) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final at = prefs.getInt('$prefsPrefix$askId');
+      if (at == null) return true;
+      return !now.toUtc().isBefore(
+        DateTime.fromMillisecondsSinceEpoch(at, isUtc: true).add(gap),
+      );
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> mark(String askId, DateTime now) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(
+        '$prefsPrefix$askId',
+        now.toUtc().millisecondsSinceEpoch,
+      );
+    } catch (_) {}
+  }
+}

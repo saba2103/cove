@@ -116,6 +116,25 @@ class V3AskCardData {
   /// What the person asked has then (`Gym`), for [V3AskFreeWords.busy].
   final String? busyWith;
 
+  /// A move or a hand-over (change 54, 692:42218 and 692:42274): the ask as
+  /// one question (`Move Movie night to Sat, 7 PM?`). Null for a join ask,
+  /// which keeps 486:30203's name and time.
+  final String? question;
+
+  /// The line under [question]; null when there is nothing to say.
+  final String? line;
+
+  /// `I’m in`, `Move it`, `Take it`.
+  final String yesLabel;
+
+  /// `Not this time`, `Keep Fri`, `Can’t today`.
+  final String noLabel;
+
+  /// The toasts after a move or a hand-over is answered (prototype
+  /// `askAns`); null for a join ask, which keeps its own.
+  final String? yesToast;
+  final String? noToast;
+
   const V3AskCardData({
     required this.ask,
     required this.type,
@@ -124,6 +143,12 @@ class V3AskCardData {
     required this.when,
     required this.freeWords,
     this.busyWith,
+    this.question,
+    this.line,
+    this.yesLabel = 'I’m in',
+    this.noLabel = 'Not this time',
+    this.yesToast,
+    this.noToast,
   });
 
   /// `You're both free` or `You have Gym then.`; null for none.
@@ -133,16 +158,26 @@ class V3AskCardData {
     V3AskFreeWords.none => null,
   };
 
-  /// What a screen reader says for the card.
-  String get semantics => [
-    label.toLowerCase().replaceFirstMapped(
+  /// What a screen reader says for the card: one sentence, then the two
+  /// actions read as buttons.
+  String get semantics {
+    final who = label.toLowerCase().replaceFirstMapped(
       RegExp(r'^\w'),
       (m) => m[0]!.toUpperCase(),
-    ),
-    title,
-    ?when,
-    ?freeLine,
-  ].join(', ');
+    );
+    final q = question;
+    if (q != null) return [who, q, ?line].join(', ');
+    return [who, title, ?when, ?freeLine].join(', ');
+  }
+}
+
+/// `Sat` for a civil date.
+String _weekday(DateTime day) => formatDayShort(day).split(' ').first;
+
+/// `Sat, 7 PM` for the instant [at].
+String askDayClock(DateTime at, CoveTimeZone zone) {
+  final w = zone.toWall(at);
+  return '${_weekday(civilDate(w))}, ${formatClock(w.hour * 60 + w.minute)}';
 }
 
 /// `Thu 22 Oct` for a civil date.
@@ -156,7 +191,8 @@ String askWhenLabel(DateTime start, CoveTimeZone zone) {
 }
 
 /// The first plan or routine of [member] overlapping `[start, end)`, leaving
-/// out [exceptId] (the plan or routine the ask is about).
+/// out [exceptId] (the plan or routine the ask is about). [ownOnly] skips
+/// what [member] shares (a plan for both).
 TimeOccurrence? busyAt({
   required CalendarParsed parsed,
   required String member,
@@ -164,6 +200,7 @@ TimeOccurrence? busyAt({
   required DateTime end,
   required String exceptId,
   required CoveTimeZone zone,
+  bool ownOnly = false,
 }) {
   final ws = zone.toWall(start);
   final day = civilDate(ws);
@@ -179,12 +216,14 @@ TimeOccurrence? busyAt({
   );
   for (final o in near) {
     if (o.isAllDay) continue;
+    if (ownOnly && o.owner != member) continue;
     if (o.startOn(day) < e && s < o.endOn(day)) return o;
   }
   return null;
 }
 
 /// The card for [ask], or null when its plan or routine is not on this phone.
+/// [now] tells a hand-over for tonight from one for another day.
 V3AskCardData? computeAskCard({
   required LocalTimeAsk ask,
   required List<LocalCalendarEvent> plans,
@@ -192,6 +231,7 @@ V3AskCardData? computeAskCard({
   required CalendarParsed parsed,
   required V3TimePeople people,
   required CoveTimeZone zone,
+  DateTime? now,
 }) {
   final byId = {for (final p in plans) p.id: p};
   final type = askTypeOf(ask, byId);
@@ -245,6 +285,64 @@ V3AskCardData? computeAskCard({
       }
     }
   }
+  final freeLine = switch (words) {
+    V3AskFreeWords.bothFree => 'You’re both free',
+    V3AskFreeWords.busy => 'You have $busyWith then.',
+    V3AskFreeWords.none => null,
+  };
+  String? question;
+  String? line;
+  var yes = 'I’m in';
+  var no = 'Not this time';
+  String? yesToast;
+  String? noToast;
+  if (type == V3AskType.move && start != null) {
+    // A move (692:42218): "Move Movie night to Sat, 7 PM?", Move it /
+    // Keep Fri, and why: what of the asker's sits on the plan now.
+    final p = byId[ask.subjectId]!;
+    final was = _weekday(civilDate(zone.toWall(p.startTime)));
+    question = 'Move $title to ${askDayClock(start, zone)}?';
+    yes = 'Move it';
+    no = 'Keep $was';
+    yesToast = 'Moved to ${askDayClock(start, zone)}. $name gets told';
+    // NO-FRAME: the prototype's "Kept on Fri" uses a banned word.
+    noToast = '$title stays on $was. $name gets told';
+    final theirs = busyAt(
+      parsed: parsed,
+      member: ask.fromMember,
+      start: p.startTime,
+      end: p.endTime,
+      exceptId: p.id,
+      zone: zone,
+      ownOnly: true,
+    );
+    line = theirs == null
+        ? freeLine
+        : 'It clashes with $name’s ${theirs.title} on $was.';
+  } else if (type == V3AskType.handover) {
+    // A hand-over (692:42274): "Take Lyla and Cabo's dinner tonight?",
+    // Take it / Can't today (PROPOSED 6).
+    yes = 'Take it';
+    no = 'Can’t today';
+    noToast = 'Told $name you can’t today';
+    // NO-FRAME: on a night other than tonight, and from now on.
+    yesToast = 'It’s yours. $name gets told';
+    if (start == null) {
+      // NO-FRAME: a "From now on" hand-over.
+      question = 'Take $title from now on?';
+      line = when;
+    } else {
+      final w = zone.toWall(start);
+      final day = civilDate(w);
+      final today = now == null ? null : civilDate(zone.toWall(now));
+      // NO-FRAME: a hand-over for a night other than tonight.
+      question = day == today
+          ? 'Take $title tonight?'
+          : 'Take $title on ${formatDayMonth(day)}?';
+      if (day == today) yesToast = 'It’s yours tonight. $name gets told';
+      line = 'It’s at ${formatClock(w.hour * 60 + w.minute)}.';
+    }
+  }
   return V3AskCardData(
     ask: ask,
     type: type,
@@ -253,6 +351,12 @@ V3AskCardData? computeAskCard({
     when: when,
     freeWords: words,
     busyWith: busyWith,
+    question: question,
+    line: line,
+    yesLabel: yes,
+    noLabel: no,
+    yesToast: yesToast,
+    noToast: noToast,
   );
 }
 

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_add_picker_sheet.dart';
@@ -521,13 +522,42 @@ void main() {
       expect(find.text('Add it anyway'), findsNothing);
     });
 
-    testWidgets('Move one goes back to When and saves nothing', (tester) async {
+    testWidgets('Move one opens Move it to; a way picked saves it there', (
+      tester,
+    ) async {
       final writer = FakeAddPlanWriter();
       await toOwnClash(tester, writer);
       await tapKey(tester, V3OwnClashPopup.moveKey);
       expect(find.byKey(V3OwnClashPopup.popupKey), findsNothing);
+      expect(find.text('MOVE IT TO'), findsOneWidget);
+      expect(find.text('Tomorrow, same time'), findsOneWidget);
+      expect(writer.rows, isEmpty);
+      await withClock(Clock.fixed(kTimePageNow), () async {
+        await tester.tap(find.text('Tomorrow, same time'));
+        await tester.pumpAndSettle();
+      });
+      final p = writer.rows.single;
+      expect(p.title, 'Movie night');
+      expect(p.startTime.toLocal(), DateTime(2026, 10, 24, 19));
+    });
+
+    testWidgets('Move one, then closing the picker, stays on When', (
+      tester,
+    ) async {
+      final writer = FakeAddPlanWriter();
+      await toOwnClash(tester, writer);
+      await tapKey(tester, V3OwnClashPopup.moveKey);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
       expect(find.text('When?'), findsOneWidget);
       expect(writer.rows, isEmpty);
+    });
+
+    testWidgets('the dashed plan reads "new"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await toOwnClash(tester, FakeAddPlanWriter());
+      expect(find.bySemanticsLabel('Movie night, new, 7 PM'), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('Keep both saves it as it is', (tester) async {
