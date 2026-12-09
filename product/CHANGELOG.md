@@ -4,7 +4,23 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.8] — in progress
+## [3.1.0-alpha.8] — 2026-12-10
+
+### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)
+- **Outcome**:
+  - **Time opens on the calendar's Day view**, today. The old Time page (Next up, the day strip, Routines today, the three doors) is gone. Week and Month open in place; Habits today with Tracker → leads to Habits.
+  - **Routines are one hairline at the foot of Time**, one dot per routine today, done, next or later. Swipe along it; All routines opens the Routines page.
+  - **A later day shows what is free** (FREE TOGETHER, or FREE in one person's view) and **a past day shows how it went** (HOW IT WENT: what was done and what slipped). Past plans are grey.
+  - **The Week has ‹ › arrows** on its label row, with a **next week** card (free evenings together) and a **last week** card (how the week went).
+  - **Calendar text is smaller**: events 14, month dates 16, week-strip dates 17.
+  - **Habits matches its design**: the month with each day's share, the rows by time of day, **rest days** (One miss is fine), a quiet **Stopped** list with Start again, and a quiet **"it stuck"** card.
+  - **Asking Ancy**: Ask Ancy first when you add a plan, the plan **waits for her answer** (Remind Ancy, Cancel the ask), your own clash offers Move one, and **her asks reach you on the page you are on** (the Day view and Home) as one question.
+  - **Kind empty and error lines on every Time page**: an empty day, week, month, Routines and Habits each say something and offer one Add; if Ancy's plans can't be read, a quiet card says so over yours.
+  - **Still to come in 3.1:** file sync, Documents, joining and the release.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.8+22`, `kCoveCurrentAppVersion = '3.1.0-alpha.8'`; About reads `Cove v3.1-alpha.8 (22) · Designed for Two`, Profile `v3.1-alpha.8`. `tool/check_version.dart` passes.
+  - Database schema stays **v22**: no migration, no Supabase migration and no change to `notify-partner`. Asks, rest days and stopped habits use tables v22 already has.
+  - The changes are V3.17a to V3.17j (below). V3.17k adds `test/v3/v3_alpha8_release_data_test.dart` (the lived-in v22 copy opened on both phones in Together, Saba's and Ancy's view: nothing lost; today, a later and a past day, this, next and last week, the month, Routines, Habits, the waiting plan and the ask cards; a routine ticked and undone; a habit stopped and started again; the numbers above each list add up), NO-FRAME comments at the Phase 17 widgets that had none, and `test/compare/v3_17k_unframed_render.dart`. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA8.md`](./ROLLOUT_V3_1_ALPHA8.md).
 
 ### Added
 - **Phase 17 (`V3.17j`): Phase 17 hardening (`Dec 10, 2026`)**:

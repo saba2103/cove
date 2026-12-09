@@ -23,6 +23,7 @@ const int kWeekBarMaxLines = 21;
 /// From this minute today's free line says "tonight" rather than "today".
 const int kTonightFromMinute = 17 * 60;
 
+// NO-FRAME (PROPOSED): an evening counts with 30 free minutes or more.
 /// An evening is 5 to 10 PM (`01-spec/03-rules-and-maths.md`): the Week
 /// ahead's FREE TOGETHER card counts free time inside it (entry 54).
 const int kEveningFromMinute = 17 * 60;
@@ -601,6 +602,7 @@ class V3CalendarWeekData {
   /// null for a week that is over.
   DateTime? get freeFrom => isPastWeek ? null : (isThisWeek ? today : monday);
 
+  // NO-FRAME: weeks two or more away share next and last week's words.
   /// The label row (entry 76): `Rest of the week`, `The week ahead`, `The
   /// week gone`. Weeks further away share the words of next and last week.
   String get label => isThisWeek

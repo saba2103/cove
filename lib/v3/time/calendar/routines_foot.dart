@@ -109,6 +109,7 @@ class V3RoutinesFoot extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // NO-FRAME: no routines in the foot (692:42698's words).
                   Text(
                     'No routines yet',
                     style: V3Text.cardTitle.copyWith(
@@ -125,6 +126,7 @@ class V3RoutinesFoot extends StatelessWidget {
               ),
             )
           else
+            // NO-FRAME (PROPOSED): "All handled today" when every one is done.
             V3InlineMonoText(
               text:
                   '${left == 0 ? 'All handled today' : '$left left today'} · $jobsAtHome jobs at home',
@@ -217,6 +219,7 @@ class _LineState extends State<_Line> {
           fit: OverflowBoxFit.deferToChild,
           minWidth: viewport,
           maxWidth: viewport,
+          // NO-FRAME: the screen-reader words of the line and each stop.
           child: Semantics(
             label: "Today's routines",
             container: true,

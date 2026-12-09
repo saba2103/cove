@@ -539,4 +539,6 @@ const _wording = <String>{
   'Yours are here. Pull down to try again.',
   'None yet',
   'Start with one small thing you want to do every day.',
+  // V3.17k (the release: version label, no new words).
+  '3.1.0-alpha.8', 'Cove v3.1-alpha.8 (22) · Designed for Two',
 };

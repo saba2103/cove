@@ -223,6 +223,7 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
     }
   }
 
+  // NO-FRAME: Move one moves the new plan, never the one already saved.
   /// Move one (change 52, 692:46070): the Move picker for the new plan, with
   /// each way's time and who is free. A way picked moves the plan there and
   /// saves it (Save's check runs again); Pick a day and time opens Pick a
@@ -1100,6 +1101,7 @@ class _AskFirstRow extends StatelessWidget {
     final title = 'Ask $name first';
     final line = on
         ? 'It shows as Waiting for $name till $name says yes.'
+        // NO-FRAME: the line with Ask first off (prototype `addPlan2`).
         : 'Off: it goes on both calendars now.';
     return Semantics(
       key: V3AddPlanFlow.askFirstKey,

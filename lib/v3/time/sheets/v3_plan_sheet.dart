@@ -384,6 +384,7 @@ class _V3PlanSheetState extends ConsumerState<V3PlanSheet> {
     showTimeSheetToast(host, 'Nudged $partner');
   }
 
+  // NO-FRAME: Cancel the ask asks first (the confirm guard).
   /// Cancel the ask: asks once (Cancel plan's confirm, V3.14b), then the
   /// waiting plan leaves the calendar with Undo. The ask itself is left as
   /// it is: with its plan gone it shows nowhere, and Undo brings both back.

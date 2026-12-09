@@ -289,6 +289,7 @@ class V3HabitMonthGrid extends StatelessWidget {
   }
 
   /// One day read aloud: "21 October, today, 67% done".
+  // NO-FRAME: the screen-reader words per day ("nothing due", "rest day").
   static String dayLabel(HabitMonth month, int i) {
     final share = i < month.shares.length ? month.shares[i] : null;
     final level = month.levels[i];
@@ -410,6 +411,7 @@ class V3HabitMonthGrid extends StatelessWidget {
     final today = i == month.todayIndex;
     final share = i < month.shares.length ? month.shares[i] : null;
     final ahead = level == HabitDayLevel.future;
+    // NO-FRAME: a rest day in the month (share tint and the rest mark).
     final rest = level == HabitDayLevel.rest;
     // Past days: paper under the share's green, no outline. A day ahead: a
     // 1 px line outline, no fill. Today: a 2 px burnt outline over its share.

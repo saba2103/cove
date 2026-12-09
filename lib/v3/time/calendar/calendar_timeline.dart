@@ -188,6 +188,7 @@ class V3CalendarTimeline extends StatelessWidget {
   /// Wall minute now; null away from today.
   final int? nowMinute;
 
+  // NO-FRAME (PROPOSED 4): past-day greying; shared plans lose the tint.
   /// A past day: plans in the grey card with a graphite title (entry 54,
   /// PROPOSED rule 4).
   final bool greyPlans;

@@ -237,6 +237,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
           onPlan: (p) => _openPlan(p, d.day),
         );
     // An empty week (692:42666; `V3.17i`).
+    // NO-FRAME: this week keeps its chart; a week ahead drops Free together.
     // A week gone keeps its rows ("Nothing planned"): "yet" is for later.
     final empty = data.hasNoPlans && !data.isPastWeek
         ? _sorted(

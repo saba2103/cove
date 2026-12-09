@@ -208,6 +208,7 @@ class V3AskWriter {
     await _answer(ask, kAskDeclined, title);
   }
 
+  // NO-FRAME: Remind Ancy's notification repeats the ask's own words.
   /// Remind Ancy (PROPOSED 5): sends the waiting [ask] again, unchanged, so
   /// the person asked gets the ask's own notification once more ("Saba asked
   /// you: …"). The row is the same; an answered ask never reopens.

@@ -322,6 +322,7 @@ V3AskCardData? computeAskCard({
   } else if (type == V3AskType.handover) {
     // A hand-over (692:42274): "Take Lyla and Cabo's dinner tonight?",
     // Take it / Can't today (PROPOSED 6).
+    // NO-FRAME: Can't today's answer on the asker's phone.
     yes = 'Take it';
     no = 'Can’t today';
     noToast = 'Told $name you can’t today';

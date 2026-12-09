@@ -717,6 +717,8 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
     );
   }
 
+  // NO-FRAME (PROPOSED): FREE for one person's view, the plans in HOW IT
+  // WENT's line, and no card on a past day with nothing due.
   /// FREE TOGETHER on a later day, HOW IT WENT on a past day (entry 54);
   /// null when a past day had nothing due.
   Widget? _dayCard(V3CalendarDayData data) {

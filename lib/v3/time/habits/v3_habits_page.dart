@@ -335,7 +335,7 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
         onEndOfDay: () => unawaited(V3MoodPage.push(context)),
       );
     } else if (data.isEmpty) {
-      // Ancy's view is read only (change 36): the lines, no Add.
+      // NO-FRAME: Ancy's view is read only (change 36): the lines, no Add.
       content = _Empty(
         onAdd: viewingPartner ? null : () => unawaited(openAddHabit(context)),
       );

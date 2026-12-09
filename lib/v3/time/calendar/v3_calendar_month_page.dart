@@ -202,6 +202,7 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
               ),
             ),
             // An empty month (692:42682; `V3.17i`).
+            // NO-FRAME: placed under the grid (the frame has no grid).
             if (m.isEmpty)
               _sorted(
                 2.6,

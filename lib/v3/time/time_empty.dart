@@ -102,6 +102,8 @@ class V3TimeEmpty extends StatelessWidget {
   );
 }
 
+// NO-FRAME: drawn on Day only; also under the tabs on Week and Month, and
+// its warning mark is graphite (the prototype's is burnt).
 /// Couldn't load the partner's plans (692:42748): a quiet white card, never
 /// red. Pull down to try again; a screen reader gets "Try again" on it.
 class V3PartnerPlansErrorCard extends StatelessWidget {
