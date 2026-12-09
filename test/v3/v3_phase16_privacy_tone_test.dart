@@ -518,4 +518,13 @@ const _wording = <String>{
   'The week gone',
   'evenings are',
   'open for both of you.',
+  // V3.17e: Routines at the foot of Time (frame 692:33794, 692:42698).
+  'All routines',
+  'No routines yet',
+  "Add the jobs that come round, like the recycling or the dogs' dinner. Pick who owns each.",
+  // V3.17f: the month read aloud ("12 of 21 days all done", entry 73;
+  // each day as the prototype's aria-label, time.js).
+  'days all done',
+  'none done',
+  '% done',
 };

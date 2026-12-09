@@ -200,3 +200,11 @@ Pure Dart in `lib/v3/time/`; no UI and no database calls. Providers read rows, t
 - **Opening:** scrolled so the next routine is second from the left; with none next, + New routine is. Stops widen with the text size (128 at 100%).
 - **Tap a stop** opens the routine's own sheet (the Routines list variant, 692:39034, with Done for today and its Undo). This answers V3.17a's open question: the tick from Time is made on that sheet. The stop never ticks.
 - **The link** reads "All routines →" in sentence case as Figma 692:33794 draws it (the prototype's `.lab` shows it in caps like TRACKER).
+
+## Habits as the frame shows it (`V3.17f`, change log 73)
+- **A day's share** is the person's due day habits done that day, out of those due; a weekly-target habit joins the count only on a day it was done (prototype `time.js`). Paused habits do not count. A day with nothing due has no share: no fill, no outline, the date in graphite.
+- **Tint:** `habit/kept` (`savingsRamp5`, #8EB759) over `paper` at 0.85 times the share. The streak itself still counts only "all done" and rest days.
+- **A rest day** on the month keeps its share's tint and the small rest mark, with no outline (entry 73: no outlines on past days). The hatched rest day stays on the One miss is fine page (V3.17g).
+- **The Habits check** is `V3HabitMarkCircle(segmented: true)`; the calendar's habit circles keep the continuous ring.
+- **Arrows:** two 48 targets, glyphs 16 apart; the pair sits 16 into the page margin so the right glyph meets the content edge.
+

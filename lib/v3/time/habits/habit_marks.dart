@@ -7,7 +7,7 @@ import '../../add/v3_inline_mono_text.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
-import '../habit_maths.dart' show HabitDayLevel;
+import '../habit_maths.dart' show HabitDayLevel, habitShareOpacity;
 import 'habits_data.dart';
 
 // The habit marks drawn in code (`V3.7k`): the row's 14-day strip, one
@@ -22,9 +22,9 @@ Color _tickColor(HabitTick t) => switch (t) {
   HabitTick.missed || HabitTick.off => V3Colors.line,
 };
 
-/// The row's strip: 14 ticks, 1.5 wide and 12 tall, 3.5 apart (486:32157).
+/// The row's strip: 14 lines, 2 wide and 12 tall, 3.5 apart (entry 73).
 class V3HabitRowStrip extends StatelessWidget {
-  static const double _w = 1.5;
+  static const double _w = 2;
   static const double _gap = 3.5;
   static const double _h = 12;
   final List<HabitTick> ticks;
@@ -213,19 +213,21 @@ class _WeekBarsPainter extends CustomPainter {
   bool shouldRepaint(_WeekBarsPainter old) => old.bars != bars;
 }
 
-/// The month grid's tile colours: none is paper; some, most and all step up
-/// the savings ramp (Figma uses one green, `habit/kept`, for every level).
-Color? habitLevelFill(HabitDayLevel l) => switch (l) {
-  HabitDayLevel.all => V3Colors.savingsRamp5,
-  HabitDayLevel.most => V3Colors.savingsRamp6,
-  HabitDayLevel.some => V3Colors.savingsRamp8,
-  HabitDayLevel.none => V3Colors.paper,
-  _ => null,
-};
+/// A past day's tile: `paper` with one `habit/kept` on top at 0.85 times
+/// the share of that day's habits done (entry 73): all done 0.85, 2 of 3
+/// 0.57, 1 of 2 0.42, none plain white.
+Color habitShareFill(double share) => Color.alphaBlend(
+  V3Colors.savingsRamp5.withValues(alpha: habitShareOpacity(share)),
+  V3Colors.paper,
+);
+
+/// The key's five steps (entry 73).
+const List<double> kHabitKeySteps = [0, 0.21, 0.42, 0.64, 0.85];
 
 /// The month: name, arrows, M to S, a tile per day and the None to All done
-/// key (486:32157). Today has the burnt outline; a used rest day is an
-/// outlined tile with the rest mark.
+/// key (entry 73). Past days are tinted by their share, with no outline;
+/// days ahead are outlined; today has the burnt outline over its share; a
+/// used rest day keeps its share with the small rest mark.
 class V3HabitMonthGrid extends StatelessWidget {
   static const ValueKey<String> prevKey = ValueKey<String>('v3_habits_prev');
   static const ValueKey<String> nextKey = ValueKey<String>('v3_habits_next');
@@ -244,38 +246,73 @@ class V3HabitMonthGrid extends StatelessWidget {
     required this.onNext,
   });
 
-  Widget _arrow(Key key, V3IconKey icon, String label, VoidCallback? onTap) =>
-      Semantics(
-        button: true,
-        enabled: onTap != null,
-        label: label,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: GestureDetector(
-          key: key,
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: V3Size.minTapTarget,
-            child: Center(
-              child: V3Icons.of(
-                icon,
-                size: V3Size.chevron,
-                color: onTap == null ? V3Colors.ghost : V3Colors.ink,
-                excludeFromSemantics: true,
-              ),
+  /// One arrow: a 16 glyph in a 48 target, moved [shift] off centre.
+  Widget _arrow(
+    Key key,
+    V3IconKey icon,
+    String label,
+    VoidCallback? onTap,
+    double shift,
+  ) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    label: label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: GestureDetector(
+      key: key,
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: V3Size.minTapTarget,
+        child: Transform.translate(
+          offset: Offset(shift, 0),
+          child: Center(
+            child: V3Icons.of(
+              icon,
+              size: V3Size.chevron,
+              color: onTap == null ? V3Colors.ghost : V3Colors.ink,
+              excludeFromSemantics: true,
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
+
+  /// "12 of 21 days all done" (entry 73, item 6).
+  static String summaryOf(HabitMonth month) {
+    final rest = month.restDays;
+    return '${monthName(month.month)}. ${month.allKept} of ${month.counted} '
+        'days all done'
+        '${rest > 0 ? ', $rest rest ${rest == 1 ? 'day' : 'days'}' : ''}.';
+  }
+
+  /// One day read aloud: "21 October, today, 67% done".
+  static String dayLabel(HabitMonth month, int i) {
+    final share = i < month.shares.length ? month.shares[i] : null;
+    final level = month.levels[i];
+    final today = i == month.todayIndex;
+    final state = level == HabitDayLevel.future
+        ? 'ahead'
+        : share == null
+        ? 'nothing due'
+        : share >= 1
+        ? 'all done'
+        : share <= 0
+        ? 'none done'
+        : '${(share * 100).round()}% done';
+    return '${i + 1} ${monthName(month.month)}, '
+        '${today ? 'today, ' : ''}$state'
+        '${level == HabitDayLevel.rest ? ', rest day' : ''}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final name = monthName(month.month);
-    final summary =
-        '$name. ${month.allKept} of ${month.counted} days all kept'
-        '${month.restDays > 0 ? ', ${month.restDays} rest ${month.restDays == 1 ? 'day' : 'days'}' : ''}.';
     const gap = V3Space.navPadding;
+    // Glyphs 16 with 16 between (entry 73) in two 48 targets; the pair
+    // moves 16 into the page margin so the right glyph meets the edge.
+    const inner = V3Size.minTapTarget - 2 * V3Size.chevron;
     final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -285,21 +322,31 @@ class V3HabitMonthGrid extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                name,
+                monthName(month.month),
                 style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
               ),
             ),
-            _arrow(
-              prevKey,
-              V3IconKey.chevronLeft,
-              'Month before',
-              month.canGoBack ? onPrev : null,
-            ),
-            _arrow(
-              nextKey,
-              V3IconKey.chevronRight,
-              'Month after',
-              month.canGoForward ? onNext : null,
+            Transform.translate(
+              offset: const Offset(V3Size.chevron, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _arrow(
+                    prevKey,
+                    V3IconKey.chevronLeft,
+                    'Month before',
+                    month.canGoBack ? onPrev : null,
+                    inner,
+                  ),
+                  _arrow(
+                    nextKey,
+                    V3IconKey.chevronRight,
+                    'Month after',
+                    month.canGoForward ? onNext : null,
+                    0,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -323,8 +370,8 @@ class V3HabitMonthGrid extends StatelessWidget {
         Semantics(
           key: gridKey,
           container: true,
-          label: summary,
-          excludeSemantics: true,
+          explicitChildNodes: true,
+          label: summaryOf(month),
           child: LayoutBuilder(
             builder: (context, c) {
               final tile = (c.maxWidth - 6 * gap) / 7;
@@ -361,13 +408,15 @@ class V3HabitMonthGrid extends StatelessWidget {
     if (i < 0 || i >= month.levels.length) return const SizedBox.shrink();
     final level = month.levels[i];
     final today = i == month.todayIndex;
-    final fill = habitLevelFill(level);
+    final share = i < month.shares.length ? month.shares[i] : null;
+    final ahead = level == HabitDayLevel.future;
     final rest = level == HabitDayLevel.rest;
+    // Past days: paper under the share's green, no outline. A day ahead: a
+    // 1 px line outline, no fill. Today: a 2 px burnt outline over its share.
+    final fill = share == null ? null : habitShareFill(share);
     final side = today
         ? const BorderSide(color: V3Colors.burnt, width: V3Size.avatarRing)
-        : rest
-        ? const BorderSide(color: V3Colors.good, width: V3Size.iconStroke)
-        : fill == null
+        : ahead
         ? const BorderSide(color: V3Colors.line)
         : BorderSide.none;
     final number = Text(
@@ -375,51 +424,63 @@ class V3HabitMonthGrid extends StatelessWidget {
       maxLines: 1,
       style: V3Text.monoSmall.copyWith(
         fontWeight: FontWeight.w400,
-        color: fill == null && !rest ? V3Colors.graphite : V3Colors.ink,
+        color: fill == null ? V3Colors.graphite : V3Colors.ink,
       ),
     );
-    return Container(
-      key: tileKey(i + 1),
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: CoveShape.border(
-          V3Radius.calendarCell,
-          side: side,
-          smoothing: V3Radius.smoothing,
-        ),
-      ),
-      padding: const EdgeInsets.all(V3Space.xxs),
-      child: Stack(
-        children: [
-          Center(
-            child: FittedBox(fit: BoxFit.scaleDown, child: number),
+    return Semantics(
+      label: dayLabel(month, i),
+      excludeSemantics: true,
+      child: Container(
+        key: tileKey(i + 1),
+        decoration: ShapeDecoration(
+          color: fill,
+          shape: CoveShape.border(
+            V3Radius.calendarCell,
+            side: side,
+            smoothing: V3Radius.smoothing,
           ),
-          if (rest)
-            Align(
-              alignment: Alignment.topRight,
-              child: V3Icons.of(
-                V3IconKey.rest,
-                size: V3Size.legendDot,
-                color: V3Colors.goodTextOnBg,
-                excludeFromSemantics: true,
-              ),
+        ),
+        padding: const EdgeInsets.all(V3Space.xxs),
+        child: Stack(
+          children: [
+            Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: number),
             ),
-        ],
+            if (rest)
+              Align(
+                alignment: Alignment.topRight,
+                child: V3Icons.of(
+                  V3IconKey.rest,
+                  size: V3Size.legendDot,
+                  color: V3Colors.goodTextOnBg,
+                  excludeFromSemantics: true,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
+/// None, five steps 48 by 5 (radius 3) at the share opacities, All done.
 class _Key extends StatelessWidget {
+  static const double _stepWidth = 48;
+  static const double _stepHeight = 5;
+
   @override
   Widget build(BuildContext context) {
     final word = V3Text.small.copyWith(color: V3Colors.graphite);
-    Widget step(Color c) => Expanded(
+    Widget step(double k) => Flexible(
       child: Container(
-        height: 5,
+        width: _stepWidth,
+        height: _stepHeight,
         decoration: CoveShape.decoration(
           V3Radius.swatch,
-          color: c,
+          color: Color.alphaBlend(
+            V3Colors.savingsRamp5.withValues(alpha: k),
+            V3Colors.paper,
+          ),
           smoothing: V3Radius.smoothing,
         ),
       ),
@@ -428,16 +489,13 @@ class _Key extends StatelessWidget {
     final scaled = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     Widget wrapWord(Widget w) => scaled ? Flexible(child: w) : w;
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         wrapWord(Text('None', style: word)),
-        const SizedBox(width: V3Space.navPadding),
-        step(V3Colors.paper),
-        const SizedBox(width: V3Space.navPadding),
-        step(V3Colors.savingsRamp8),
-        const SizedBox(width: V3Space.navPadding),
-        step(V3Colors.savingsRamp6),
-        const SizedBox(width: V3Space.navPadding),
-        step(V3Colors.savingsRamp5),
+        for (final k in kHabitKeySteps) ...[
+          const SizedBox(width: V3Space.navPadding),
+          step(k),
+        ],
         const SizedBox(width: V3Space.navPadding),
         wrapWord(Text('All done', textAlign: TextAlign.right, style: word)),
       ],

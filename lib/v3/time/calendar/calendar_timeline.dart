@@ -719,11 +719,16 @@ class _HabitRow extends StatelessWidget {
 
 /// A habit's circle: green with a tick when kept, a ring with progress for
 /// a "times a week" habit, an empty circle when not yet (486:26610, 486:26829).
+///
+/// [segmented] is the Habits page's check (entry 73): to do is white inside
+/// its outline, and a weekly target is a 2.5 ring with one segment per time,
+/// done ones green and the rest ghost.
 class V3HabitMarkCircle extends StatelessWidget {
   final V3HabitMark mark;
   final int done;
   final int target;
   final double size;
+  final bool segmented;
 
   const V3HabitMarkCircle({
     super.key,
@@ -731,6 +736,7 @@ class V3HabitMarkCircle extends StatelessWidget {
     this.done = 0,
     this.target = 0,
     this.size = V3Size.avatarTiny,
+    this.segmented = false,
   });
 
   @override
@@ -752,14 +758,18 @@ class V3HabitMarkCircle extends StatelessWidget {
             ),
           ),
         ),
+        V3HabitMark.ring when segmented => CustomPaint(
+          painter: V3HabitSegmentsPainter(done: done, target: target),
+        ),
         V3HabitMark.ring => CustomPaint(
           painter: _RingPainter(
             share: target <= 0 ? 0 : (done / target).clamp(0.0, 1.0),
           ),
         ),
-        V3HabitMark.empty => const DecoratedBox(
+        V3HabitMark.empty => DecoratedBox(
           decoration: ShapeDecoration(
-            shape: CircleBorder(
+            color: segmented ? V3Colors.paper : null,
+            shape: const CircleBorder(
               side: BorderSide(
                 color: V3Colors.midMark,
                 width: V3Size.iconStroke,
@@ -770,6 +780,41 @@ class V3HabitMarkCircle extends StatelessWidget {
       },
     );
   }
+}
+
+/// One arc per time in the week, 3.2 apart along the ring, from the top:
+/// the first [done] green, the rest ghost (prototype `habCirc()`).
+class V3HabitSegmentsPainter extends CustomPainter {
+  static const double stroke = 2.5;
+  static const double gap = 3.2;
+  final int done;
+  final int target;
+  const V3HabitSegmentsPainter({required this.done, required this.target});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = math.max(1, target);
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    final r = rect.width / 2;
+    final each = math.pi * 2 / n;
+    final gapAngle = n == 1 ? 0.0 : gap / r;
+    for (var i = 0; i < n; i++) {
+      canvas.drawArc(
+        rect,
+        -math.pi / 2 + i * each + gapAngle / 2,
+        each - gapAngle,
+        false,
+        Paint()
+          ..color = i < done ? V3Colors.good : V3Colors.ghost
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant V3HabitSegmentsPainter old) =>
+      old.done != done || old.target != target;
 }
 
 class _RingPainter extends CustomPainter {

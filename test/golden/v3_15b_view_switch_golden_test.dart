@@ -139,4 +139,16 @@ void main() {
       clock: Clock.fixed(kTimePageNow),
     );
   });
+
+  testWidgets("Habits in Saba's view (692:39797, V3.17f)", (tester) async {
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_17f_habits_saba',
+      const V3HabitsPage(hasBottomNav: false),
+      widths: _sizes(1500),
+      textScales: const [1.0],
+      overrides: habitsOverrides(),
+      clock: Clock.fixed(kTimePageNow),
+    );
+  });
 }

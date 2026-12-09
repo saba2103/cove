@@ -192,7 +192,8 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     final together = _who == V3View.together && partner != null;
     final header3 = ref.watch(v3HomeHeaderProvider);
     final viewerName = header3.viewer.name;
-    final partnerName = header3.partner?.name ?? people.partnerName ?? 'Your partner';
+    final partnerName =
+        header3.partner?.name ?? people.partnerName ?? 'Your partner';
     final member = viewingPartner ? partner : people.viewerId;
 
     final src = sources.value;
@@ -831,6 +832,9 @@ class _Group extends StatelessWidget {
   );
 }
 
+const double _kRowHeight = 80;
+const double _kCheckColumn = V3Size.avatar + 12;
+
 class _HabitRowView extends StatelessWidget {
   final HabitRow row;
   final bool topRule;
@@ -860,13 +864,15 @@ class _HabitRowView extends StatelessWidget {
       done: row.done,
       target: row.target,
       size: V3Size.avatar,
+      segmented: true,
     );
     final state = row.keptToday
         ? 'kept today'
         : row.isWeek
         ? '${row.done} of ${row.target} this week'
         : 'not yet today';
-    // A 44dp column (the frame); V3MinTapArea grows the target to 48.
+    // The 28 check and a 12 gap (entry 73); V3MinTapArea grows the target
+    // to 48.
     final circle = V3MinTapArea(
       child: Semantics(
         button: canKeep,
@@ -883,7 +889,7 @@ class _HabitRowView extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: canKeep ? onKeep : null,
           child: SizedBox(
-            width: V3Size.caretHeight,
+            width: _kCheckColumn,
             height: V3Size.minTapTarget,
             child: Align(alignment: Alignment.centerLeft, child: mark),
           ),
@@ -958,10 +964,9 @@ class _HabitRowView extends StatelessWidget {
                 border: Border(top: BorderSide(color: V3Colors.line)),
               )
             : null,
-        padding: EdgeInsets.only(
-          top: topRule ? V3Space.cardPadding : V3Space.sm,
-          bottom: V3Space.cardPadding,
-        ),
+        // 80 high, 10 above and below (entry 73, prototype `.hb-row`).
+        constraints: const BoxConstraints(minHeight: _kRowHeight),
+        padding: const EdgeInsets.symmetric(vertical: V3Space.sheetTopPadding),
         child: Row(
           children: [
             if (!stopped) circle,
@@ -1071,14 +1076,13 @@ class _TogetherBody extends StatelessWidget {
       fontFamily: V3Text.monoFamily,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    Widget card(V3View who, HabitsTogetherCard c, V3AvatarPerson p) =>
-        Expanded(
-          child: _TogetherCard(
-            key: V3HabitsPage.togetherCardKey(who),
-            card: c,
-            person: p,
-          ),
-        );
+    Widget card(V3View who, HabitsTogetherCard c, V3AvatarPerson p) => Expanded(
+      child: _TogetherCard(
+        key: V3HabitsPage.togetherCardKey(who),
+        card: c,
+        person: p,
+      ),
+    );
     return Column(
       key: V3HabitsPage.togetherKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,

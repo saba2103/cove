@@ -385,7 +385,10 @@ void main() {
       _expectInOrder(labels, [
         _is('Habits'),
         _starts('Your streak: 22 days in a row'),
-        _is('October. 20 of 21 days all kept.'),
+        _is('October. 20 of 21 days all done.'),
+        _is('1 October, all done'),
+        _starts('21 October, today, '),
+        _is('31 October, ahead'),
         _starts('One miss is fine. 2 rest days left in October.'),
         _is('MORNING'),
         _is('Undo Morning walk for today'),

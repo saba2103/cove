@@ -55,6 +55,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `calendar_day_data.dart`: `V3RoutineStop`, `V3RoutineStopState`, `routineNextIndex`, `routineStopStates`, `routineTickSplit`, `routineLineOpeningOffset`; `V3CalendarDayData.routineStops` (today only), `jobsAtHome`, `routinesLeftToday`.
     - New `lib/v3/time/calendar/routines_foot.dart` (`V3RoutinesFoot`: the ticks painter, the stops, the dashed + stop). `V3CalendarDayPage` gains `onOpenRoutine`, `onOpenRoutines` and `onAddRoutine`.
     - Tests: `test/v3/time/v3_routines_foot_test.dart` (time order, states from the clock, the tick split, the opening offset, the edges, tap opens and does not tick, All routines, + New routine, all done, Saba, Ancy, Together photos, no routines, 11 routines scrolling, other days, labels, 200% on 320 x 568). Goldens: `v3_routines_foot_{start,midday,all_done}` at 393 and 320; today's Day goldens re-recorded with the new foot.
+- **Phase 17 (`V3.17f`): Habits as the frame shows it (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **The month** (change 73): each past day is white with one green on top at 0.85 times the share of that day's habits done (all done 0.85, 2 of 3 0.57, 1 of 2 0.42, none plain white), with no outline. Days ahead are a thin grey outline with the date in graphite; today is a burnt outline over its share so far. A used rest day keeps its share with its small rest mark. The month's arrows are 16 with 16 between them.
+    - **The key** is None, five steps (0, 0.21, 0.42, 0.64, 0.85), All done.
+    - **Each habit row** is 80 high: done is a green check, to do a white circle with a grey outline, a weekly target a ring with one segment per time (done green, the rest grey). The 14-day line is 2 wide.
+    - The screen reader reads the month as "October. 12 of 21 days all done." and then each day ("21 October, today, 67% done").
+  - *Under the Hood*:
+    - `habit_maths.dart`: `habitDayShare` (due day habits, plus a weekly habit only on a day it was done, as the prototype) and `habitShareOpacity`. `HabitMonth.shares`.
+    - `habit_marks.dart`: `habitShareFill`, `kHabitKeySteps`, `V3HabitMonthGrid.summaryOf` / `dayLabel`; the grid's days are reachable; `habitLevelFill` (the stepped ramp) is gone.
+    - `calendar_timeline.dart`: `V3HabitMarkCircle.segmented` and `V3HabitSegmentsPainter` (2.5 stroke, 3.2 gaps). The calendar's own habit circles are unchanged.
+    - Tests: a `V3.17f` group in `test/v3/time/v3_habits_test.dart` (share to opacity, day shares and weekly habits, past / ahead / today tiles, the key, each check state, the ring segments, row height, the 14-day line, reading order, 200% on 320 x 568, the sub-line, Ancy's "with you", Together without a flame); the rest-day tile test now expects no outline. Goldens: new `v3_17f_habits_saba` at 393 and 320; Habits, Ancy's view, one-arrow and 200% Habits goldens re-recorded. The Phase 16 wording list gains this prompt's three screen-reader pieces and V3.17e's three Routines strings, which were missing.
 
 ## [3.1.0-alpha.7] — 2026-12-09
 

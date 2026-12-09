@@ -11,6 +11,8 @@ import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/time/habit_maths.dart';
+import 'package:cove/v3/time/calendar/calendar_day_data.dart' show V3HabitMark;
+import 'package:cove/v3/time/calendar/calendar_timeline.dart';
 import 'package:cove/v3/time/habits/habit_marks.dart';
 import 'package:cove/v3/time/habits/habit_writer.dart';
 import 'package:cove/v3/time/habits/habits_data.dart';
@@ -23,6 +25,8 @@ import 'package:cove/v3/time/time_page_data.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'dart:ui' show PictureRecorder;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +105,7 @@ V3TimeSources _twoDayHabits(Map<String, List<int>> keptOn) => V3TimeSources(
 );
 
 void main() {
+  _v317fTests();
   group('the page for each person', () {
     test('you: count, streak, groups, rows and lines', () {
       final p = _page();
@@ -246,7 +251,7 @@ void main() {
       expect(m.leadingBlanks, 3); // 1 Oct 2026 is a Thursday
     });
 
-    testWidgets('tiles: today burnt outline, rest day outlined with a word', (
+    testWidgets('tiles: today burnt outline, rest day with its mark', (
       tester,
     ) async {
       await _pump(
@@ -261,7 +266,7 @@ void main() {
       // The grid says it in words, rest days included.
       expect(
         tester.getSemantics(find.byKey(V3HabitMonthGrid.gridKey)).label,
-        'October. 2 of 21 days all kept, 2 rest days.',
+        'October. 2 of 21 days all done, 2 rest days.',
       );
       handle.dispose();
       ShapeDecoration deco(int day) =>
@@ -269,11 +274,11 @@ void main() {
                   .widget<Container>(find.byKey(V3HabitMonthGrid.tileKey(day)))
                   .decoration!
               as ShapeDecoration;
-      // A rest day: outlined, not filled, with the rest mark (not colour
-      // alone).
+      // A rest day (entry 73): no outline, its share's tint (none done is
+      // plain white), and the rest mark so it is not colour alone.
       final rest = deco(3);
-      expect((rest.shape as OutlinedBorder).side.width, greaterThan(0));
-      expect(rest.color, isNull);
+      expect((rest.shape as OutlinedBorder).side, BorderSide.none);
+      expect(rest.color, habitShareFill(0));
       expect(
         find.descendant(
           of: find.byKey(V3HabitMonthGrid.tileKey(3)),
@@ -347,10 +352,7 @@ void main() {
     });
 
     testWidgets('Morning walk page (486:32418)', (tester) async {
-      await _pump(
-        tester,
-        home: habitSheetHost('h_walk'),
-      );
+      await _pump(tester, home: habitSheetHost('h_walk'));
       for (final t in [
         'Morning walk',
         'DAY STREAK',
@@ -392,10 +394,7 @@ void main() {
     });
 
     testWidgets('Gym page (486:32590)', (tester) async {
-      await _pump(
-        tester,
-        home: habitSheetHost('h_gym'),
-      );
+      await _pump(tester, home: habitSheetHost('h_gym'));
       for (final t in [
         'WEEK STREAK',
         'BEST 9 WEEKS',
@@ -423,10 +422,7 @@ void main() {
     });
 
     testWidgets("Ancy's habit is read only", (tester) async {
-      await _pump(
-        tester,
-        home: habitSheetHost('h_yoga', member: kAncy),
-      );
+      await _pump(tester, home: habitSheetHost('h_yoga', member: kAncy));
       expect(find.text('Yoga'), findsOneWidget);
       expect(find.byKey(V3HabitView.editKey), findsNothing);
       expect(find.byKey(V3HabitView.pauseKey), findsNothing);
@@ -478,11 +474,7 @@ void main() {
   group('pause and stop', () {
     testWidgets('Pause: a number of days, a toast with Undo', (tester) async {
       final writer = FakeHabitWriter();
-      await _pump(
-        tester,
-        writer: writer,
-        home: habitSheetHost('h_walk'),
-      );
+      await _pump(tester, writer: writer, home: habitSheetHost('h_walk'));
       await tester.tap(find.byKey(V3HabitView.pauseKey));
       await tester.pumpAndSettle();
       // V3.14i: the Pause picker previews; Done keeps it.
@@ -671,10 +663,7 @@ void main() {
   testWidgets('End of day is not on Ancy\'s view', (tester) async {
     await _pump(
       tester,
-      home: const V3HabitsPage(
-        hasBottomNav: false,
-        initialWho: V3View.partner,
-      ),
+      home: const V3HabitsPage(hasBottomNav: false, initialWho: V3View.partner),
     );
     expect(find.byKey(V3HabitsPage.endOfDayKey), findsNothing);
   });
@@ -779,10 +768,7 @@ void main() {
   group('text and screen reader', () {
     for (final (name, home) in [
       ('Habits', const V3HabitsPage(hasBottomNav: false) as Widget),
-      (
-        'Morning walk',
-        habitSheetHost('h_walk'),
-      ),
+      ('Morning walk', habitSheetHost('h_walk')),
       ('Gym', habitSheetHost('h_gym')),
     ]) {
       for (final width in [320.0, 411.0]) {
@@ -810,17 +796,14 @@ void main() {
       );
       expect(
         tester.getSemantics(find.byKey(V3HabitMonthGrid.gridKey)).label,
-        'October. 20 of 21 days all kept.',
+        'October. 20 of 21 days all done.',
       );
       handle.dispose();
     });
 
     testWidgets('one habit reads its streak as a sentence', (tester) async {
       final handle = tester.ensureSemantics();
-      await _pump(
-        tester,
-        home: habitSheetHost('h_walk'),
-      );
+      await _pump(tester, home: habitSheetHost('h_walk'));
       expect(
         tester.getSemantics(find.byKey(V3HabitView.heroKey)).label,
         'Day streak: 23 days in a row, since tue 29 sep. Best 36 days.',
@@ -1040,4 +1023,252 @@ class _Home extends Notifier<String?> implements ActiveHomeNotifier {
 
   @override
   void setActiveHome(String homeId) => state = homeId;
+}
+
+/// Records the stroke colour of each arc drawn.
+class _CountingCanvas implements Canvas {
+  final Canvas _inner;
+  final List<int> colours = [];
+  _CountingCanvas(this._inner);
+
+  @override
+  void drawArc(
+    Rect rect,
+    double startAngle,
+    double sweepAngle,
+    bool useCenter,
+    Paint paint,
+  ) {
+    colours.add(paint.color.toARGB32());
+    _inner.drawArc(rect, startAngle, sweepAngle, useCenter, paint);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void _v317fTests() {
+  group('V3.17f habits as the frame shows it (entry 73)', () {
+    ShapeDecoration deco(WidgetTester tester, int day) =>
+        tester
+                .widget<Container>(find.byKey(V3HabitMonthGrid.tileKey(day)))
+                .decoration!
+            as ShapeDecoration;
+
+    test('share to opacity: 1, 2 of 3, 1 of 2, none', () {
+      expect(habitShareOpacity(1), closeTo(0.85, 1e-9));
+      expect(habitShareOpacity(2 / 3), closeTo(0.57, 0.005));
+      expect(habitShareOpacity(1 / 2), closeTo(0.42, 0.006));
+      expect(habitShareOpacity(0), 0);
+      expect(habitShareFill(0), V3Colors.paper);
+      expect(habitShareFill(1), isNot(V3Colors.paper));
+    });
+
+    test(
+      'a day share counts due day habits; ahead and nothing due are null',
+      () {
+        final s = _twoDayHabits({
+          'a': [1, 2],
+          'b': [1],
+        });
+        final m = _page(sources: s).month;
+        expect(m.shares[0], closeTo(2 / 3, 1e-9));
+        expect(m.shares[1], closeTo(1 / 3, 1e-9));
+        expect(m.shares[4], 0);
+        expect(m.shares[21], isNull); // 22 Oct is ahead
+        expect(m.shares.length, 31);
+      },
+    );
+
+    test('a weekly habit counts only on a day it was done', () {
+      final s = V3TimeSources(
+        habits: [
+          habitRow('a', 'A', startedOn: '2026-10-01', whenKind: 'morning'),
+          habitRow(
+            'w',
+            'W',
+            startedOn: '2026-10-01',
+            whenKind: 'evening',
+            cadence: 'times_a_week',
+            target: 3,
+          ),
+        ],
+        checkins: [
+          checkin('a', DateTime.utc(2026, 10, 5), kYou),
+          checkin('w', DateTime.utc(2026, 10, 6), kYou),
+        ],
+      );
+      final m = _page(sources: s).month;
+      expect(m.shares[4], 1); // 5 Oct: A done, W not counted
+      expect(m.shares[5], closeTo(0.5, 1e-9)); // 6 Oct: W done, A missed
+    });
+
+    testWidgets(
+      'past days fill without outline, ahead outlined, today ringed',
+      (tester) async {
+        await _pump(tester);
+        final past = deco(tester, 5);
+        expect((past.shape as OutlinedBorder).side, BorderSide.none);
+        expect(past.color, habitShareFill(1));
+        final ahead = deco(tester, 22);
+        expect(ahead.color, isNull);
+        expect((ahead.shape as OutlinedBorder).side.color, V3Colors.line);
+        expect((ahead.shape as OutlinedBorder).side.width, 1);
+        final today = deco(tester, 21);
+        expect((today.shape as OutlinedBorder).side.color, V3Colors.burnt);
+        expect((today.shape as OutlinedBorder).side.width, 2);
+        final m = _page().month;
+        expect(today.color, habitShareFill(m.shares[20]!));
+      },
+    );
+
+    testWidgets('the key: None, five steps 48 by 5, All done', (tester) async {
+      await _pump(tester);
+      expect(kHabitKeySteps, [0, 0.21, 0.42, 0.64, 0.85]);
+      final steps = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.constraints?.maxWidth == 48 &&
+            w.constraints?.maxHeight == 5,
+      );
+      expect(steps, findsNWidgets(5));
+      // 48 wide at most (they give way to the words on a narrow phone).
+      final size = tester.getSize(steps.first);
+      expect(size.width, inInclusiveRange(30, 48));
+      expect(size.height, 5);
+    });
+
+    testWidgets('each check state, the weekly ring segments', (tester) async {
+      await _pump(tester);
+      V3HabitMarkCircle mark(String id) => tester.widget<V3HabitMarkCircle>(
+        find.descendant(
+          of: find.byKey(V3HabitsPage.rowKey(id)),
+          matching: find.byType(V3HabitMarkCircle),
+        ),
+      );
+      expect(mark('h_walk').mark, V3HabitMark.kept);
+      expect(mark('h_read').mark, V3HabitMark.empty);
+      expect(mark('h_read').segmented, isTrue);
+      final read = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byWidget(mark('h_read')),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final shape = read.decoration as ShapeDecoration;
+      expect(shape.color, V3Colors.paper);
+      expect((shape.shape as CircleBorder).side.width, 1.5);
+      expect(mark('h_gym').mark, V3HabitMark.ring);
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byWidget(mark('h_gym')),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      final seg = paint.painter! as V3HabitSegmentsPainter;
+      expect((seg.done, seg.target), (2, 3));
+      expect(V3HabitSegmentsPainter.stroke, 2.5);
+      expect(tester.getSize(find.byWidget(mark('h_gym'))), const Size(28, 28));
+    });
+
+    testWidgets('the segments paint one arc per time', (tester) async {
+      final rec = PictureRecorder();
+      final canvas = _CountingCanvas(Canvas(rec));
+      const V3HabitSegmentsPainter(
+        done: 2,
+        target: 5,
+      ).paint(canvas, const Size(28, 28));
+      expect(canvas.colours, [
+        for (final c in [
+          V3Colors.good,
+          V3Colors.good,
+          V3Colors.ghost,
+          V3Colors.ghost,
+          V3Colors.ghost,
+        ])
+          c.toARGB32(),
+      ]);
+      rec.endRecording();
+    });
+
+    testWidgets('rows are 80 high; the 14-day line is 2 by 12, 3.5 apart', (
+      tester,
+    ) async {
+      await _pump(tester);
+      for (final id in ['h_walk', 'h_gym', 'h_cook', 'h_read']) {
+        expect(
+          tester.getSize(find.byKey(V3HabitsPage.rowKey(id))).height,
+          greaterThanOrEqualTo(80),
+        );
+      }
+      final strip = find.descendant(
+        of: find.byKey(V3HabitsPage.rowKey('h_walk')),
+        matching: find.byType(V3HabitRowStrip),
+      );
+      expect(tester.getSize(strip), const Size(14 * 5.5 - 3.5, 12));
+    });
+
+    testWidgets('screen reader: row, month summary, each day', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(
+            r'^Gym\. 3 a week\. 2 of 3 this week\. 6 week streak\. '
+            r'Last 14 days: \d+ kept',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('October. 20 of 21 days all done.'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('5 October, all done'), findsOneWidget);
+      expect(find.bySemanticsLabel('25 October, ahead'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^21 October, today, \d+% done$')),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('200% text on 320 by 568 lays out', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, textScale: 2, width: 320, height: 568);
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel('5 October, all done'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets(
+      "the sub-line is the real count; Ancy's view reads 'with you'",
+      (tester) async {
+        await _pump(tester);
+        expect(_text('4 habits'), findsOneWidget);
+        await tester.tap(find.byKey(V3HabitsPage.personKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3ViewKeys.row(V3View.partner)));
+        await tester.pumpAndSettle();
+        expect(_text('read only'), findsOneWidget);
+        expect(_text('Every day · with you'), findsWidgets);
+      },
+    );
+
+    testWidgets('Together cards carry no flame', (tester) async {
+      await _pump(
+        tester,
+        home: const V3HabitsPage(
+          hasBottomNav: false,
+          initialWho: V3View.together,
+        ),
+      );
+      expect(find.text('SABA'), findsOneWidget);
+      expect(find.text('ANCY'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is V3Icon && w.icon == V3IconKey.flame),
+        findsNothing,
+      );
+    });
+  });
 }

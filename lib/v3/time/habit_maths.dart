@@ -806,6 +806,37 @@ HabitDayLevel habitDayLevel({
   return kept * 2 >= due ? HabitDayLevel.most : HabitDayLevel.some;
 }
 
+/// The share of [member]'s habits done on [day], 0 to 1, for the month's
+/// tint (entry 73): due day habits, plus a weekly-target habit only on a day
+/// it was done. Null for a day ahead or a day with nothing due.
+double? habitDayShare({
+  required List<HabitInput> habits,
+  required String member,
+  required DateTime day,
+  required DateTime today,
+  required HabitKeeps keeps,
+}) {
+  final d = civilDate(day);
+  if (d.isAfter(civilDate(today))) return null;
+  var due = 0;
+  var kept = 0;
+  for (final h in habits) {
+    if (!h.isFor(member)) continue;
+    if (h.isDayHabit) {
+      if (!h.isDueOn(d) || isPausedOn(h, member, d, keeps)) continue;
+      due++;
+      if (keeps.kept(h.id, member, d)) kept++;
+    } else if (h.isActiveOn(d) && keeps.kept(h.id, member, d)) {
+      due++;
+      kept++;
+    }
+  }
+  return due == 0 ? null : kept / due;
+}
+
+/// The month tint's opacity: 0.85 times the day's share (entry 73).
+double habitShareOpacity(double share) => 0.85 * share.clamp(0.0, 1.0);
+
 /// The month grid for [year] and [month], day 1 first.
 List<HabitDayLevel> monthGrid({
   required List<HabitInput> habits,

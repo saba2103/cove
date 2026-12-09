@@ -254,6 +254,9 @@ class HabitMonth {
   final int month;
   final List<HabitDayLevel> levels;
 
+  /// The share of each day's habits done (null: ahead, or nothing due).
+  final List<double?> shares;
+
   /// Index of today in [levels], or -1.
   final int todayIndex;
   final bool canGoBack;
@@ -263,6 +266,7 @@ class HabitMonth {
     required this.year,
     required this.month,
     required this.levels,
+    this.shares = const [],
     required this.todayIndex,
     required this.canGoBack,
     required this.canGoForward,
@@ -414,6 +418,16 @@ HabitMonth _habitMonth(
       keeps: keeps,
       rest: rest,
     ),
+    shares: [
+      for (var day = 1; day <= daysInMonth(y, m); day++)
+        habitDayShare(
+          habits: inputs,
+          member: member,
+          day: DateTime.utc(y, m, day),
+          today: t,
+          keeps: keeps,
+        ),
+    ],
     todayIndex: (y == t.year && m == t.month) ? t.day - 1 : -1,
     canGoBack: (y * 12 + m) > (earliest.year * 12 + earliest.month),
     canGoForward: (y * 12 + m) < (t.year * 12 + t.month),
