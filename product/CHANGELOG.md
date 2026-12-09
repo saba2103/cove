@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.8] — in progress
 
 ### Added
+- **Phase 17 (`V3.17j`): Phase 17 hardening (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **Your partner's habit opens read only from the Day view:** in Together or Ancy's view, tapping Ancy's habit no longer offers the pencil, Pause or Stop on Saba's phone (and the reverse). Nothing else changes on screen.
+  - *Under the Hood*:
+    - `_habitMember` in `v3_calendar_day_page.dart` passes the person the view shows the habit for to `V3HabitItem.open`, by the Day maths' rule.
+    - Time end to end (`v3_phase17_time_e2e_test.dart`): day one, today, a later and a past day in the three views; the Week across a month and a year end; every routine and habit from the Day view; Ask Ancy first on one phone answered on the other; Home widget and notification links.
+    - View sweep (`v3_phase17_view_sweep_test.dart`): HOW IT WENT, the week-gone done card, plan counts add up as Saba + Ancy − shared = Together; free time together is the overlap; partner habits read only.
+    - Tone and privacy (`v3_phase17_privacy_tone_test.dart`, base bcc42f68): no banned word, every new string listed with its source, no new log, Remind Ancy's title only in the encrypted ask payload. The Phase 16 test is pinned to bcc42f68 and its Phase 17 entries moved.
+    - Data (`v3_phase17_release_data_test.dart`, `test/helpers/phase17_figures.dart`, fixture from alpha.7): schema stays v22; a realistic v22 database opens unchanged; Home's Time figures equal alpha.7 except the move and hand-over ask cards' screen-reader sentence (V3.17h).
+    - Performance (`test/performance/v3_phase17_perf_test.dart`): Day with 30 items, Habits today and the Routines line; Week with 60; Month with 150 (desktop); the routine ticks are one painter.
 - **Phase 17 (`V3.17i`): empty and error lines, Ancy's view lines (`Dec 10, 2026`)**:
   - *Outcome*:
     - **Every empty Time page says something kind and one useful thing** (change 54): "Nothing planned" for an empty day, "An empty week", "No plans in December yet", "No routines yet" and "No habits yet", each with its line and one white Add button. In one person's view the day and week say "for you" or "for Ancy" (PROPOSED).

@@ -315,9 +315,32 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
       V3HabitItem.open(
         context,
         habitId: habitId,
+        member: _habitMember(habitId),
         toastHost: _toastHost(context),
       ),
     );
+  }
+
+  /// Who a habit opens as: the person the view shows it for (the Day
+  /// maths' `memberFor`), so your partner's habit opens read only, with
+  /// no pencil, Pause or Stop (V3.17j).
+  String? _habitMember(String habitId) {
+    final people = ref.read(v3TimePeopleProvider);
+    final partner = people.partnerId;
+    if (partner == null) return null;
+    switch (ref.read(v3CalendarWhoProvider)) {
+      case V3View.viewer:
+        return people.viewerId;
+      case V3View.partner:
+        return partner;
+      case V3View.together:
+        for (final h in ref.read(v3TimeSourcesProvider).value?.habits ?? []) {
+          if (h.id != habitId) continue;
+          final mine = h.createdBy == people.viewerId || (h.withBoth ?? false);
+          return mine ? people.viewerId : partner;
+        }
+        return null;
+    }
   }
 
   void _openHabits(BuildContext context) {

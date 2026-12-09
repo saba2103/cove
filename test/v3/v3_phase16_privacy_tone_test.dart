@@ -15,8 +15,9 @@
 //     more than four digits (the field never cuts them, V3.5b), and so does
 //     the data layer.
 //
-// The diff runs from the base to the working tree; pin an end here when
-// Phase 17 starts (as V3.16a pinned the Phase 15 test to 219079e9).
+// The diff runs from the base to bcc42f68 (release 3.1.0-alpha.7, the end of
+// Phase 16), pinned by V3.17j; Phase 17 strings are listed in
+// test/v3/v3_phase17_privacy_tone_test.dart.
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -32,6 +33,7 @@ import '../golden/golden_harness.dart';
 import 'account_sheet_harness.dart';
 
 const _base = '219079e9'; // release 3.1.0-alpha.6
+const _end = 'bcc42f68'; // release 3.1.0-alpha.7
 
 const _banned = <String>[
   'overdue',
@@ -74,6 +76,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -148,6 +151,7 @@ List<String> _newFiles() {
     '--name-only',
     '--diff-filter=A',
     _base,
+    _end,
     '--',
     'lib',
   ]);
@@ -495,76 +499,4 @@ const _wording = <String>{
   'no rate added: Cove counts no interest there.',
   // V3.16k (the release: version label, no new words).
   '3.1.0-alpha.7', 'Cove v3.1-alpha.7 (21) · Designed for Two',
-  // V3.17a: the empty day (frame 692:42650) and Habits today (PROPOSED,
-  // NO-FRAME, prototype wave2.js).
-  'A free day for both of you. Add a plan to keep it that way, or not.',
-  'Habits today',
-  'TRACKER',
-  // V3.17c: a later day and a past day (change log 54, 692:41579,
-  // 692:41642); PROPOSED / NO-FRAME words flagged in the V3.17c report.
-  'How it went',
-  'How it went:',
-  'was the one that slipped.',
-  'All of it done.',
-  'Nothing planned for both of you yet. Add a plan to keep it.',
-  'No free time together.',
-  'No free time.',
-  // V3.17d: the week ahead and the week gone (change log 54 and 76,
-  // 692:41660, 692:41749); PROPOSED / NO-FRAME words flagged in the V3.17d
-  // report.
-  'How the week went',
-  'How the week went:',
-  'The week ahead',
-  'The week gone',
-  'evenings are',
-  'open for both of you.',
-  // V3.17e: Routines at the foot of Time (frame 692:33794, 692:42698).
-  'All routines',
-  'No routines yet',
-  "Add the jobs that come round, like the recycling or the dogs' dinner. Pick who owns each.",
-  // V3.17f: the month read aloud ("12 of 21 days all done", entry 73;
-  // each day as the prototype's aria-label, time.js).
-  'days all done',
-  'none done',
-  '% done',
-  // V3.17g: One miss is fine (692:42460), the Stopped list (692:42561), the
-  // stick card (692:42580); PROPOSED words flagged in the V3.17g report.
-  'Miss a day and Cove uses a rest day, so the streak stays. Two a month,',
-  'and they don\u2019t carry over.',
-  ', missed. The streak stayed at',
-  '0 left in',
-  '. A miss this month ends the streak.',
-  '. A miss ended the streak on',
-  '· best',
-  'Start again',
-  'Started again. Day 1 is today',
-  'IT STUCK',
-  'It stuck.',
-  'It\u2019s part of your day now. Cove stops nudging you about it.',
-  // V3.17h: asking Ancy (change 54); NO-FRAME words flagged in the V3.17h
-  // report.
-  ', new,',
-  '. Try again in an hour',
-  'Already nudged',
-  'Nudged',
-  '1 hour ago',
-  'hours ago',
-  'min ago',
-  'Cancel the ask',
-  'Can\u2019t today',
-  'It clashes with',
-  'It shows as Waiting for',
-  'Off: it goes on both calendars now.',
-  'It\u2019s at',
-  'It\u2019s yours tonight.',
-  'It\u2019s yours.',
-  'Take it',
-  'Told',
-  'you can\u2019t today',
-  'from now on?',
-  'tonight?',
-  // V3.17i: empty lines on Time (change log 54, frames 692:42666, 692:42698, 692:42723).
-  'An empty week',
-  'None yet',
-  'Start with one small thing you want to do every day.',
 };

@@ -1,0 +1,3141 @@
+{
+ "commit": "bcc42f68",
+ "figures": {
+  "2026-12-05T08:00:00.000 saba": {
+   "headline": [
+    "Two payments slipped by.",
+    "Sort them today."
+   ],
+   "busy": [
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "h_daily",
+    "h_private"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "plan_01",
+    "title": "Plan 1",
+    "start": "2026-12-05T19:00:00.000",
+    "end": "2026-12-05T21:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_daily",
+    "week": [
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "today",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_daily",
+      "name": "h_daily",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_weekly",
+      "name": "h_weekly",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": true,
+      "perWeek": 1,
+      "often": "1 a week, Sat",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_custom",
+      "name": "h_custom",
+      "streak": 0,
+      "done": false,
+      "due": false,
+      "weekly": false,
+      "perWeek": 3,
+      "often": "Mon, Wed and Fri",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_private",
+      "name": "h_private",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_read",
+      "name": "Read 20 pages",
+      "streak": 2,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 5,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-05T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Ancy"
+    ],
+    "partner": "Ancy",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     635,
+     120
+    ],
+    "weekMinutes": 1630,
+    "line": "Today · 2 gaps",
+    "big": [
+     "10h 35",
+     null
+    ],
+    "label": "27h this week",
+    "semantics": "Free together: today, 2 gaps left, the next 10 hours 35 minutes. 27 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_1",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Plan 1",
+     "when": null,
+     "free": "none",
+     "busyWith": null,
+     "freeLine": null,
+     "semantics": "Ancy asked you, Plan 1"
+    },
+    {
+     "id": "ask_p17_move",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Movie night",
+     "when": "Sat 12 Dec · 7 PM",
+     "free": "busy",
+     "busyWith": "Plan 1",
+     "freeLine": "You have Plan 1 then.",
+     "semantics": "Ancy asked you, Movie night, Sat 12 Dec · 7 PM, You have Plan 1 then."
+    },
+    {
+     "id": "ask_p17_hand",
+     "type": "handover",
+     "label": "ANCY ASKED YOU",
+     "title": "Lyla and Cabo’s dinner",
+     "when": "Wed 9 Dec · 6:35 PM",
+     "free": "bothFree",
+     "busyWith": null,
+     "freeLine": "You’re both free",
+     "semantics": "Ancy asked you, Lyla and Cabo’s dinner, Wed 9 Dec · 6:35 PM, You’re both free"
+    }
+   ],
+   "clash": {
+    "kind": "own",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-05T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_12",
+     "title": "Plan 12",
+     "day": "2026-12-05T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 61,
+    "label": "CLASH AT 7 PM",
+    "theirs": null,
+    "ours": null,
+    "asked": null
+   },
+   "timePage": {
+    "today": "2026-12-05T00:00:00.000Z",
+    "nowMinute": 480,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ],
+     [
+      "ev_r_one",
+      "Walk r_one",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 14,
+    "habits": 7,
+    "habitsLeft": 2,
+    "streak": 0
+   }
+  },
+  "2026-12-05T08:00:00.000 ancy": {
+   "headline": [
+    "One saving slipped by.",
+    "Sort it today."
+   ],
+   "busy": [
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "Evening walk"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "plan_01",
+    "title": "Plan 1",
+    "start": "2026-12-05T19:00:00.000",
+    "end": "2026-12-05T21:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_p17_walk",
+    "week": [
+     "empty",
+     "ticked",
+     "ticked",
+     "ticked",
+     "ticked",
+     "today",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 4,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_yoga",
+      "name": "Yoga",
+      "streak": 35,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-05T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Saba"
+    ],
+    "partner": "Saba",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     635,
+     120
+    ],
+    "weekMinutes": 1630,
+    "line": "Today · 2 gaps",
+    "big": [
+     "10h 35",
+     null
+    ],
+    "label": "27h this week",
+    "semantics": "Free together: today, 2 gaps left, the next 10 hours 35 minutes. 27 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_p17_wait",
+     "type": "join",
+     "label": "SABA ASKED YOU",
+     "title": "Dinner at Toit",
+     "when": "Sat 12 Dec · 7:30 PM",
+     "free": "busy",
+     "busyWith": "Plan 11",
+     "freeLine": "You have Plan 11 then.",
+     "semantics": "Saba asked you, Dinner at Toit, Sat 12 Dec · 7:30 PM, You have Plan 11 then."
+    }
+   ],
+   "clash": {
+    "kind": "partner",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-05T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_12",
+     "title": "Plan 12",
+     "day": "2026-12-05T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 65,
+    "label": "CLASH AT 7 PM",
+    "theirs": "plan_01",
+    "ours": "plan_12",
+    "asked": "ask_1"
+   },
+   "timePage": {
+    "today": "2026-12-05T00:00:00.000Z",
+    "nowMinute": 480,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ],
+     [
+      "ev_r_one",
+      "Walk r_one",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 14,
+    "habits": 2,
+    "habitsLeft": 1,
+    "streak": 4
+   }
+  },
+  "2026-12-09T18:30:00.000 saba": {
+   "headline": [
+    "Two payments slipped by.",
+    "Sort them today."
+   ],
+   "busy": [
+    [
+     450,
+     465
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "h_daily",
+    "h_private"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "plan_01",
+    "title": "Plan 1",
+    "start": "2026-12-09T19:00:00.000",
+    "end": "2026-12-09T21:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_daily",
+    "week": [
+     "empty",
+     "empty",
+     "today",
+     "empty",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_daily",
+      "name": "h_daily",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_weekly",
+      "name": "h_weekly",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": true,
+      "perWeek": 1,
+      "often": "1 a week, Sat",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_custom",
+      "name": "h_custom",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": 3,
+      "often": "Mon, Wed and Fri",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_private",
+      "name": "h_private",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_read",
+      "name": "Read 20 pages",
+      "streak": 1,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 3,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-09T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 2,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Ancy"
+    ],
+    "partner": "Ancy",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     120
+    ],
+    "weekMinutes": 3325,
+    "line": "Today · 1 gap",
+    "big": [
+     "2h",
+     null
+    ],
+    "label": "55h this week",
+    "semantics": "Free together: today, 1 gap left, the next 2 hours. 55 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_1",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Plan 1",
+     "when": null,
+     "free": "none",
+     "busyWith": null,
+     "freeLine": null,
+     "semantics": "Ancy asked you, Plan 1"
+    },
+    {
+     "id": "ask_p17_move",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Movie night",
+     "when": "Sat 12 Dec · 7 PM",
+     "free": "busy",
+     "busyWith": "Plan 1",
+     "freeLine": "You have Plan 1 then.",
+     "semantics": "Ancy asked you, Movie night, Sat 12 Dec · 7 PM, You have Plan 1 then."
+    },
+    {
+     "id": "ask_p17_hand",
+     "type": "handover",
+     "label": "ANCY ASKED YOU",
+     "title": "Lyla and Cabo’s dinner",
+     "when": "Wed 9 Dec · 6:35 PM",
+     "free": "bothFree",
+     "busyWith": null,
+     "freeLine": "You’re both free",
+     "semantics": "Ancy asked you, Lyla and Cabo’s dinner, Wed 9 Dec · 6:35 PM, You’re both free"
+    }
+   ],
+   "clash": {
+    "kind": "own",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-09T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_16",
+     "title": "Plan 16",
+     "day": "2026-12-09T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "minute": 1140,
+    "count": 69,
+    "label": "CLASH AT 7 PM",
+    "theirs": null,
+    "ours": null,
+    "asked": null
+   },
+   "timePage": {
+    "today": "2026-12-09T00:00:00.000Z",
+    "nowMinute": 1110,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ],
+     [
+      "ev_r_some",
+      "Walk r_some",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 2,
+    "plansToday": 14,
+    "habits": 7,
+    "habitsLeft": 3,
+    "streak": 0
+   }
+  },
+  "2026-12-09T18:30:00.000 ancy": {
+   "headline": [
+    "One saving slipped by.",
+    "Sort it today."
+   ],
+   "busy": [
+    [
+     450,
+     465
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [],
+   "habitsDoneCount": 2,
+   "nextPlan": {
+    "id": "plan_01",
+    "title": "Plan 1",
+    "start": "2026-12-09T19:00:00.000",
+    "end": "2026-12-09T21:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_p17_walk",
+    "week": [
+     "ticked",
+     "ticked",
+     "ticked",
+     "empty",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 9,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_yoga",
+      "name": "Yoga",
+      "streak": 39,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-09T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 2,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Saba"
+    ],
+    "partner": "Saba",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     120
+    ],
+    "weekMinutes": 3325,
+    "line": "Today · 1 gap",
+    "big": [
+     "2h",
+     null
+    ],
+    "label": "55h this week",
+    "semantics": "Free together: today, 1 gap left, the next 2 hours. 55 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_p17_wait",
+     "type": "join",
+     "label": "SABA ASKED YOU",
+     "title": "Dinner at Toit",
+     "when": "Sat 12 Dec · 7:30 PM",
+     "free": "busy",
+     "busyWith": "Plan 11",
+     "freeLine": "You have Plan 11 then.",
+     "semantics": "Saba asked you, Dinner at Toit, Sat 12 Dec · 7:30 PM, You have Plan 11 then."
+    }
+   ],
+   "clash": {
+    "kind": "partner",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-09T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_21",
+     "title": "Plan 21",
+     "day": "2026-12-09T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 69,
+    "label": "CLASH AT 7 PM",
+    "theirs": "plan_01",
+    "ours": "plan_21",
+    "asked": "ask_1"
+   },
+   "timePage": {
+    "today": "2026-12-09T00:00:00.000Z",
+    "nowMinute": 1110,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ],
+     [
+      "ev_r_some",
+      "Walk r_some",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 2,
+    "plansToday": 14,
+    "habits": 2,
+    "habitsLeft": 0,
+    "streak": 9
+   }
+  },
+  "2026-12-10T12:00:00.000 saba": {
+   "headline": [
+    "Two payments slipped by.",
+    "Sort them today."
+   ],
+   "busy": [
+    [
+     540,
+     560
+    ],
+    [
+     780,
+     840
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1260
+    ],
+    [
+     1200,
+     1290
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "h_daily",
+    "h_private"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "p17_lunch",
+    "title": "Lunch with Meera",
+    "start": "2026-12-10T13:00:00.000",
+    "end": "2026-12-10T14:00:00.000",
+    "allDay": false,
+    "people": [
+     "Ancy"
+    ]
+   },
+   "habit": {
+    "selected": "h_daily",
+    "week": [
+     "empty",
+     "empty",
+     "empty",
+     "today",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_daily",
+      "name": "h_daily",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_weekly",
+      "name": "h_weekly",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": true,
+      "perWeek": 1,
+      "often": "1 a week, Sat",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_custom",
+      "name": "h_custom",
+      "streak": 0,
+      "done": false,
+      "due": false,
+      "weekly": false,
+      "perWeek": 3,
+      "often": "Mon, Wed and Fri",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_private",
+      "name": "h_private",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_read",
+      "name": "Read 20 pages",
+      "streak": 2,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 4,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-10T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Ancy"
+    ],
+    "partner": "Ancy",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     60,
+     275,
+     90
+    ],
+    "weekMinutes": 2865,
+    "line": "Today · 3 gaps",
+    "big": [
+     "1h",
+     null
+    ],
+    "label": "47h this week",
+    "semantics": "Free together: today, 3 gaps left, the next 1 hour. 47 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_1",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Plan 1",
+     "when": null,
+     "free": "none",
+     "busyWith": null,
+     "freeLine": null,
+     "semantics": "Ancy asked you, Plan 1"
+    },
+    {
+     "id": "ask_p17_move",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Movie night",
+     "when": "Sat 12 Dec · 7 PM",
+     "free": "busy",
+     "busyWith": "Plan 1",
+     "freeLine": "You have Plan 1 then.",
+     "semantics": "Ancy asked you, Movie night, Sat 12 Dec · 7 PM, You have Plan 1 then."
+    }
+   ],
+   "clash": {
+    "kind": "own",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_16",
+     "title": "Plan 16",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "minute": 1140,
+    "count": 86,
+    "label": "CLASH AT 7 PM",
+    "theirs": null,
+    "ours": null,
+    "asked": null
+   },
+   "timePage": {
+    "today": "2026-12-10T00:00:00.000Z",
+    "nowMinute": 720,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_p17_plants",
+      "Water the plants",
+      540,
+      "partner"
+     ],
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 17,
+    "habits": 7,
+    "habitsLeft": 2,
+    "streak": 0
+   }
+  },
+  "2026-12-10T12:00:00.000 ancy": {
+   "headline": [
+    "One saving slipped by.",
+    "Sort it today."
+   ],
+   "busy": [
+    [
+     540,
+     560
+    ],
+    [
+     780,
+     840
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1260
+    ],
+    [
+     1200,
+     1290
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "Evening walk"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "p17_lunch",
+    "title": "Lunch with Meera",
+    "start": "2026-12-10T13:00:00.000",
+    "end": "2026-12-10T14:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_p17_walk",
+    "week": [
+     "ticked",
+     "ticked",
+     "ticked",
+     "today",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 9,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_yoga",
+      "name": "Yoga",
+      "streak": 40,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-10T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Saba"
+    ],
+    "partner": "Saba",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     60,
+     275,
+     90
+    ],
+    "weekMinutes": 2865,
+    "line": "Today · 3 gaps",
+    "big": [
+     "1h",
+     null
+    ],
+    "label": "47h this week",
+    "semantics": "Free together: today, 3 gaps left, the next 1 hour. 47 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_p17_wait",
+     "type": "join",
+     "label": "SABA ASKED YOU",
+     "title": "Dinner at Toit",
+     "when": "Sat 12 Dec · 7:30 PM",
+     "free": "busy",
+     "busyWith": "Plan 11",
+     "freeLine": "You have Plan 11 then.",
+     "semantics": "Saba asked you, Dinner at Toit, Sat 12 Dec · 7:30 PM, You have Plan 11 then."
+    }
+   ],
+   "clash": {
+    "kind": "partner",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_21",
+     "title": "Plan 21",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 71,
+    "label": "CLASH AT 7 PM",
+    "theirs": "plan_01",
+    "ours": "plan_21",
+    "asked": "ask_1"
+   },
+   "timePage": {
+    "today": "2026-12-10T00:00:00.000Z",
+    "nowMinute": 720,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_p17_plants",
+      "Water the plants",
+      540,
+      "viewer"
+     ],
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 17,
+    "habits": 2,
+    "habitsLeft": 1,
+    "streak": 9
+   }
+  },
+  "2026-12-10T19:45:00.000 saba": {
+   "headline": [
+    "Two payments slipped by.",
+    "Sort them today."
+   ],
+   "busy": [
+    [
+     540,
+     560
+    ],
+    [
+     780,
+     840
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1260
+    ],
+    [
+     1200,
+     1290
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "h_daily",
+    "h_private"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "p17_call",
+    "title": "Call with Amma",
+    "start": "2026-12-10T20:00:00.000",
+    "end": "2026-12-10T21:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_daily",
+    "week": [
+     "empty",
+     "empty",
+     "empty",
+     "today",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_daily",
+      "name": "h_daily",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_weekly",
+      "name": "h_weekly",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": true,
+      "perWeek": 1,
+      "often": "1 a week, Sat",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_custom",
+      "name": "h_custom",
+      "streak": 0,
+      "done": false,
+      "due": false,
+      "weekly": false,
+      "perWeek": 3,
+      "often": "Mon, Wed and Fri",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_private",
+      "name": "h_private",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_read",
+      "name": "Read 20 pages",
+      "streak": 2,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 4,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-10T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Ancy"
+    ],
+    "partner": "Ancy",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     90
+    ],
+    "weekMinutes": 2530,
+    "line": "Today · 1 short gap",
+    "big": [
+     "1h 30",
+     null
+    ],
+    "label": "42h this week",
+    "semantics": "Free together: today, 1 short gap left, the next 1 hour 30 minutes. 42 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_1",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Plan 1",
+     "when": null,
+     "free": "none",
+     "busyWith": null,
+     "freeLine": null,
+     "semantics": "Ancy asked you, Plan 1"
+    },
+    {
+     "id": "ask_p17_move",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Movie night",
+     "when": "Sat 12 Dec · 7 PM",
+     "free": "busy",
+     "busyWith": "Plan 1",
+     "freeLine": "You have Plan 1 then.",
+     "semantics": "Ancy asked you, Movie night, Sat 12 Dec · 7 PM, You have Plan 1 then."
+    }
+   ],
+   "clash": {
+    "kind": "own",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_16",
+     "title": "Plan 16",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "minute": 1140,
+    "count": 86,
+    "label": "CLASH AT 7 PM",
+    "theirs": null,
+    "ours": null,
+    "asked": null
+   },
+   "timePage": {
+    "today": "2026-12-10T00:00:00.000Z",
+    "nowMinute": 1185,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_p17_plants",
+      "Water the plants",
+      540,
+      "partner"
+     ],
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 17,
+    "habits": 7,
+    "habitsLeft": 2,
+    "streak": 0
+   }
+  },
+  "2026-12-10T19:45:00.000 ancy": {
+   "headline": [
+    "One saving slipped by.",
+    "Sort it today."
+   ],
+   "busy": [
+    [
+     540,
+     560
+    ],
+    [
+     780,
+     840
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1260
+    ],
+    [
+     1200,
+     1290
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "Evening walk"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": {
+    "id": "p17_call",
+    "title": "Call with Amma",
+    "start": "2026-12-10T20:00:00.000",
+    "end": "2026-12-10T21:00:00.000",
+    "allDay": false,
+    "people": [
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_p17_walk",
+    "week": [
+     "ticked",
+     "ticked",
+     "ticked",
+     "today",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 9,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_yoga",
+      "name": "Yoga",
+      "streak": 40,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-10T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 2,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Saba"
+    ],
+    "partner": "Saba",
+    "line": "2 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 2 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     90
+    ],
+    "weekMinutes": 2530,
+    "line": "Today · 1 short gap",
+    "big": [
+     "1h 30",
+     null
+    ],
+    "label": "42h this week",
+    "semantics": "Free together: today, 1 short gap left, the next 1 hour 30 minutes. 42 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_p17_wait",
+     "type": "join",
+     "label": "SABA ASKED YOU",
+     "title": "Dinner at Toit",
+     "when": "Sat 12 Dec · 7:30 PM",
+     "free": "busy",
+     "busyWith": "Plan 11",
+     "freeLine": "You have Plan 11 then.",
+     "semantics": "Saba asked you, Dinner at Toit, Sat 12 Dec · 7:30 PM, You have Plan 11 then."
+    }
+   ],
+   "clash": {
+    "kind": "partner",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_21",
+     "title": "Plan 21",
+     "day": "2026-12-10T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 71,
+    "label": "CLASH AT 7 PM",
+    "theirs": "plan_01",
+    "ours": "plan_21",
+    "asked": "ask_1"
+   },
+   "timePage": {
+    "today": "2026-12-10T00:00:00.000Z",
+    "nowMinute": 1185,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_p17_plants",
+      "Water the plants",
+      540,
+      "viewer"
+     ],
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 17,
+    "habits": 2,
+    "habitsLeft": 1,
+    "streak": 9
+   }
+  },
+  "2026-12-13T21:00:00.000 saba": {
+   "headline": [
+    "Three payments slipped by.",
+    "Sort them today."
+   ],
+   "busy": [
+    [
+     540,
+     660
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "h_daily",
+    "h_private"
+   ],
+   "habitsDoneCount": 1,
+   "nextPlan": null,
+   "habit": {
+    "selected": "h_daily",
+    "week": [
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "today"
+    ],
+    "habits": [
+     {
+      "id": "h_daily",
+      "name": "h_daily",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_weekly",
+      "name": "h_weekly",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": true,
+      "perWeek": 1,
+      "often": "1 a week, Sat",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_custom",
+      "name": "h_custom",
+      "streak": 0,
+      "done": false,
+      "due": false,
+      "weekly": false,
+      "perWeek": 3,
+      "often": "Mon, Wed and Fri",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_private",
+      "name": "h_private",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_read",
+      "name": "Read 20 pages",
+      "streak": 5,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 1,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-13T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 1,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Ancy"
+    ],
+    "partner": "Ancy",
+    "line": "1 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 1 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     120
+    ],
+    "weekMinutes": 120,
+    "line": "Today · 1 gap",
+    "big": [
+     "2h",
+     null
+    ],
+    "label": "2h this week",
+    "semantics": "Free together: today, 1 gap left, the next 2 hours. 2 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_1",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Plan 1",
+     "when": null,
+     "free": "none",
+     "busyWith": null,
+     "freeLine": null,
+     "semantics": "Ancy asked you, Plan 1"
+    }
+   ],
+   "clash": {
+    "kind": "own",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-13T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_16",
+     "title": "Plan 16",
+     "day": "2026-12-13T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "minute": 1140,
+    "count": 79,
+    "label": "CLASH AT 7 PM",
+    "theirs": null,
+    "ours": null,
+    "asked": null
+   },
+   "timePage": {
+    "today": "2026-12-13T00:00:00.000Z",
+    "nowMinute": 1260,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 16,
+    "habits": 7,
+    "habitsLeft": 2,
+    "streak": 0
+   }
+  },
+  "2026-12-13T21:00:00.000 ancy": {
+   "headline": [
+    "One saving slipped by.",
+    "Sort it today."
+   ],
+   "busy": [
+    [
+     540,
+     660
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [],
+   "habitsDoneCount": 2,
+   "nextPlan": null,
+   "habit": {
+    "selected": "h_p17_walk",
+    "week": [
+     "ticked",
+     "ticked",
+     "ticked",
+     "empty",
+     "ticked",
+     "ticked",
+     "ticked"
+    ],
+    "habits": [
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 3,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_yoga",
+      "name": "Yoga",
+      "streak": 43,
+      "done": true,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2026-12-13T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 1,
+    "done": 1,
+    "nextTitle": "Walk r_daily",
+    "nextStart": 1200,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Saba"
+    ],
+    "partner": "Saba",
+    "line": "1 left today",
+    "label": "Walk r_daily",
+    "time": [
+     "8:00",
+     "PM"
+    ],
+    "semantics": "Routines: next, Walk r_daily at 8:00 PM, together. 1 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     120
+    ],
+    "weekMinutes": 120,
+    "line": "Today · 1 gap",
+    "big": [
+     "2h",
+     null
+    ],
+    "label": "2h this week",
+    "semantics": "Free together: today, 1 gap left, the next 2 hours. 2 hours this week."
+   },
+   "askCards": [],
+   "clash": {
+    "kind": "partner",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2026-12-13T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_21",
+     "title": "Plan 21",
+     "day": "2026-12-13T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 75,
+    "label": "CLASH AT 7 PM",
+    "theirs": "plan_01",
+    "ours": "plan_21",
+    "asked": "ask_1"
+   },
+   "timePage": {
+    "today": "2026-12-13T00:00:00.000Z",
+    "nowMinute": 1260,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 1,
+    "plansToday": 16,
+    "habits": 2,
+    "habitsLeft": 0,
+    "streak": 3
+   }
+  },
+  "2027-01-04T07:00:00.000 saba": {
+   "headline": [
+    "Three payments slipped by.",
+    "Sort them today."
+   ],
+   "busy": [
+    [
+     450,
+     510
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "h_daily",
+    "h_private",
+    "Read 20 pages"
+   ],
+   "habitsDoneCount": 0,
+   "nextPlan": {
+    "id": "p17_new_year",
+    "title": "New year walk",
+    "start": "2027-01-04T07:30:00.000",
+    "end": "2027-01-04T08:30:00.000",
+    "allDay": false,
+    "people": [
+     "Saba",
+     "Ancy"
+    ]
+   },
+   "habit": {
+    "selected": "h_daily",
+    "week": [
+     "today",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_daily",
+      "name": "h_daily",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_weekly",
+      "name": "h_weekly",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": true,
+      "perWeek": 1,
+      "often": "1 a week, Sat",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_custom",
+      "name": "h_custom",
+      "streak": 1,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": 3,
+      "often": "Mon, Wed and Fri",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_private",
+      "name": "h_private",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_read",
+      "name": "Read 20 pages",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2027-01-04T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 3,
+    "done": 0,
+    "nextTitle": "Lyla and Cabo’s dinner",
+    "nextStart": 1115,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Ancy"
+    ],
+    "partner": "Ancy",
+    "line": "3 left today",
+    "label": "Lyla and Cabo’s dinner",
+    "time": [
+     "6:35",
+     "PM"
+    ],
+    "semantics": "Routines: next, Lyla and Cabo’s dinner at 6:35 PM, together. 3 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     30,
+     605,
+     120
+    ],
+    "weekMinutes": 5970,
+    "line": "Today · 3 gaps",
+    "big": [
+     "30",
+     " min"
+    ],
+    "label": "99h this week",
+    "semantics": "Free together: today, 3 gaps left, the next 30 minutes. 99 hours this week."
+   },
+   "askCards": [
+    {
+     "id": "ask_1",
+     "type": "move",
+     "label": "ANCY ASKED YOU",
+     "title": "Plan 1",
+     "when": null,
+     "free": "none",
+     "busyWith": null,
+     "freeLine": null,
+     "semantics": "Ancy asked you, Plan 1"
+    }
+   ],
+   "clash": {
+    "kind": "own",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2027-01-04T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_16",
+     "title": "Plan 16",
+     "day": "2027-01-04T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "minute": 1140,
+    "count": 56,
+    "label": "CLASH AT 7 PM",
+    "theirs": null,
+    "ours": null,
+    "asked": null
+   },
+   "timePage": {
+    "today": "2027-01-04T00:00:00.000Z",
+    "nowMinute": 420,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_p17_dogs",
+      "Lyla and Cabo’s dinner",
+      1115,
+      "both"
+     ],
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ],
+     [
+      "ev_r_some",
+      "Walk r_some",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 0,
+    "plansToday": 15,
+    "habits": 7,
+    "habitsLeft": 5,
+    "streak": 0
+   }
+  },
+  "2027-01-04T07:00:00.000 ancy": {
+   "headline": [
+    "One saving slipped by.",
+    "Sort it today."
+   ],
+   "busy": [
+    [
+     450,
+     510
+    ],
+    [
+     1115,
+     1130
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1140,
+     1260
+    ],
+    [
+     1200,
+     1230
+    ],
+    [
+     1200,
+     1230
+    ]
+   ],
+   "freeDayEnd": 1380,
+   "habitsLeftNames": [
+    "Evening walk",
+    "Yoga"
+   ],
+   "habitsDoneCount": 0,
+   "nextPlan": {
+    "id": "p17_new_year",
+    "title": "New year walk",
+    "start": "2027-01-04T07:30:00.000",
+    "end": "2027-01-04T08:30:00.000",
+    "allDay": false,
+    "people": [
+     "Saba",
+     "Saba"
+    ]
+   },
+   "habit": {
+    "selected": "h_p17_walk",
+    "week": [
+     "today",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty",
+     "empty"
+    ],
+    "habits": [
+     {
+      "id": "h_p17_walk",
+      "name": "Evening walk",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     },
+     {
+      "id": "h_p17_yoga",
+      "name": "Yoga",
+      "streak": 0,
+      "done": false,
+      "due": true,
+      "weekly": false,
+      "perWeek": null,
+      "often": "Every day",
+      "canCheckIn": true
+     }
+    ]
+   },
+   "bigDays": {
+    "id": "plan_11",
+    "title": "Plan 11",
+    "day": "2027-01-04T00:00:00.000Z",
+    "daysAway": 0,
+    "count": "Today"
+   },
+   "routines": {
+    "has": true,
+    "left": 3,
+    "done": 0,
+    "nextTitle": "Lyla and Cabo’s dinner",
+    "nextStart": 1115,
+    "nextOwner": "both",
+    "people": [
+     "Saba",
+     "Saba"
+    ],
+    "partner": "Saba",
+    "line": "3 left today",
+    "label": "Lyla and Cabo’s dinner",
+    "time": [
+     "6:35",
+     "PM"
+    ],
+    "semantics": "Routines: next, Lyla and Cabo’s dinner at 6:35 PM, together. 3 left today."
+   },
+   "freeTogether": {
+    "has": true,
+    "windows": [
+     30,
+     605,
+     120
+    ],
+    "weekMinutes": 5970,
+    "line": "Today · 3 gaps",
+    "big": [
+     "30",
+     " min"
+    ],
+    "label": "99h this week",
+    "semantics": "Free together: today, 3 gaps left, the next 30 minutes. 99 hours this week."
+   },
+   "askCards": [],
+   "clash": {
+    "kind": "partner",
+    "first": {
+     "id": "plan_01",
+     "title": "Plan 1",
+     "day": "2027-01-04T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "user_saba"
+    },
+    "second": {
+     "id": "plan_21",
+     "title": "Plan 21",
+     "day": "2027-01-04T00:00:00.000Z",
+     "start": 1140,
+     "end": 1260,
+     "owner": "both"
+    },
+    "minute": 1140,
+    "count": 56,
+    "label": "CLASH AT 7 PM",
+    "theirs": "plan_01",
+    "ours": "plan_21",
+    "asked": "ask_1"
+   },
+   "timePage": {
+    "today": "2027-01-04T00:00:00.000Z",
+    "nowMinute": 420,
+    "isDayOne": false,
+    "routinesLeft": [
+     [
+      "ev_p17_dogs",
+      "Lyla and Cabo’s dinner",
+      1115,
+      "both"
+     ],
+     [
+      "ev_r_daily",
+      "Walk r_daily",
+      1200,
+      "both"
+     ],
+     [
+      "ev_r_some",
+      "Walk r_some",
+      1200,
+      "both"
+     ]
+    ],
+    "routinesDone": 0,
+    "plansToday": 15,
+    "habits": 2,
+    "habitsLeft": 2,
+    "streak": 0
+   }
+  }
+ }
+}
